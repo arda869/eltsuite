@@ -1,0 +1,704 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Make it less terrible",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Make it less terrible",
+        "instructions": "These six products are terrible, and nobody has bought one. Can you and your partner save two of them?",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Choose two products. What’s the one good thing about each idea? Change the product until someone would really buy it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Plan a one-minute pitch for your better product."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Pitch it to another pair. They say “We’d buy it” or “Not yet”, and give you one more change."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u48pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A man stands in the rain under an umbrella with holes in it.",
+                                "placement": {
+                                  "widthMm": 64,
+                                  "heightMm": 36,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 417
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cueCards",
+              "attrs": {
+                "id": "u48cue2",
+                "layout": "cards",
+                "print": "inline",
+                "cards": [
+                  {
+                    "id": "u48k3",
+                    "kicker": "",
+                    "title": "The silent alarm clock",
+                    "text": "It never makes a sound, so it never wakes anyone up.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u48k4",
+                    "kicker": "",
+                    "title": "The fresh-air umbrella",
+                    "text": "It has twelve holes in it, to let the air through.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u48k5",
+                    "kicker": "",
+                    "title": "The one-page diary",
+                    "text": "A whole year on a single page.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u48k6",
+                    "kicker": "",
+                    "title": "Massage shoes",
+                    "text": "They have small stones inside.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u48k7",
+                    "kicker": "",
+                    "title": "The two-kilo phone case",
+                    "text": "Nobody will ever steal your phone.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u48k8",
+                    "kicker": "",
+                    "title": "The clear shower curtain",
+                    "text": "You can watch TV from the shower.",
+                    "points": [],
+                    "close": "",
+                    "note": ""
+                  }
+                ]
+              }
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 14,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 80
+                  },
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "It’s for people who…"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "The problem it solves"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "How it works now"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Why you’d buy it"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 80
+                  },
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It’s designed to… so that… · It would work better if it… · Instead of …ing, it could…"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We’d buy it. · Not yet: what if it also…?"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners take two terrible product ideas, find what is good in each and change them until somebody would buy them. Then they pitch one to other pairs and improve it again."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To turn a terrible product into one another pair would buy."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each pair."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Purpose and suggestions for improvement"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s designed to… so that you don’t have to…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It would work better if it had… Instead of ringing, it could…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Describe a terrible product of your own: a chocolate teapot. Ask who would buy it. Then ask how to make it less terrible."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "so that…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "in order to…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It would work better if…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Instead of …ing, it could…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs and give out the worksheets. Read the six ideas together."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs choose two. For each, they find the one good thing hidden in the idea and change the product until a real person would buy it."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with the teapot: who it could be for and what you would change."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs work on their two products, then choose one and plan a one-minute pitch in the table. Set a time limit of twelve minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners explain the purpose of each change."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Each pair pitches to another pair. The listeners say "
+                        },
+                        {
+                          "type": "text",
+                          "text": "We’d buy it",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " or "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Not yet",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and suggest one more change. Pairs move on and pitch again with the change added."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask which product improved most and what changed. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Pairs invent a seventh terrible product for another pair to rescue."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "048",
+    "title": "Make it less terrible",
+    "summary": "Learners rescue two terrible product ideas, pitch one to other pairs and improve it with their suggestions.",
+    "focus": "Purpose and improvement: so that, in order to, It would work better if…",
+    "level": "B2",
+    "minutes": 30,
+    "interaction": "Pairs, Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "A silent alarm clock, an umbrella with holes, a two-kilo phone case. Pairs find what is good in two bad ideas, redesign them and pitch one for a minute. Each audience adds a change before the next pitch.",
+    "leadIn": "Ask learners about the worst thing they have ever bought. Why did they buy it?"
+  }
+}

@@ -21,6 +21,8 @@ export type MiniPlayerProps = {
   /** Each word answered, right or wrong, by the person at this screen. */
   onAnswer?: (a: MiniAnswer) => void;
   onDone?: (r: MiniResult) => void;
+  /** In a task, as learners see it: a game that can’t be played yet says so in words for them. */
+  learner?: boolean;
   /** Go straight in, without the start screen. */
   start?: boolean;
   /** The play kept with a learner's answers, or by several people together. With `onPlay`, whoever holds it says what it
@@ -59,7 +61,7 @@ const NOBODY: MiniPerson[] = [];
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
 const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
-export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   const [own, setOwn] = useState<MiniPlay | null>(null);
@@ -368,6 +370,7 @@ export function MiniPlayer({ game, onAnswer, onDone, start = false, saved, onPla
   }, [panelId]);
 
   const problem = kind.problem?.(game.items);
+  if (learner && (problem || !words.length)) return <div className="mini-outer"><p className="mini-none">This game isn’t ready yet. Your teacher is still making it.</p></div>;
   if (problem) return <div className="mini-outer"><p className="mini-none">{problem}</p></div>;
   if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' ? `No ${kind.noun[1]} yet. Add some, and the game appears here.` : 'No words yet. Add words and clues, and the game appears here.'}</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };

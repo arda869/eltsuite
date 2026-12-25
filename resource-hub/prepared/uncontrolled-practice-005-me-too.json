@@ -1,0 +1,995 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Me too",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Me too",
+        "instructions": "Play in groups. Say true things about you. Who is the same?",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Finish the sentence. It must be true."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The other players say “Me too” or “Not me”."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Does someone say “Me too”? Move on one more square."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u5pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "Three people at a table. Two have the same drink and one has a different one.",
+                                "placement": {
+                                  "widthMm": 64,
+                                  "heightMm": 36,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 417
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u5act2",
+                "kind": "board",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": false,
+                  "mover": "die"
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Start",
+                    "special": "start",
+                    "activityItemId": "u5act2c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph"
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "In the morning, I…",
+                    "activityItemId": "u5act2c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "In the morning, I…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I never eat…",
+                    "activityItemId": "u5act2c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I never eat…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "On Sundays, I…",
+                    "activityItemId": "u5act2c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "On Sundays, I…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I like…",
+                    "activityItemId": "u5act2c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I like…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I get up at…",
+                    "activityItemId": "u5act2c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I get up at…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Throw again",
+                    "special": "again",
+                    "activityItemId": "u5act2c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Throw again"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I don’t like…",
+                    "activityItemId": "u5act2c8"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I don’t like…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "After class, I…",
+                    "activityItemId": "u5act2c9"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "After class, I…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I have two…",
+                    "activityItemId": "u5act2c10"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I have two…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I can’t…",
+                    "activityItemId": "u5act2c11"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I can’t…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "In the evening, I…",
+                    "activityItemId": "u5act2c12"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "In the evening, I…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I go to bed at…",
+                    "activityItemId": "u5act2c13"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I go to bed at…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Go back two",
+                    "special": "back",
+                    "move": 2,
+                    "activityItemId": "u5act2c14"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Go back two"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I love…",
+                    "activityItemId": "u5act2c15"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I love…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "At the weekend, I…",
+                    "activityItemId": "u5act2c16"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "At the weekend, I…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I drink a lot of…",
+                    "activityItemId": "u5act2c17"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I drink a lot of…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I often watch…",
+                    "activityItemId": "u5act2c18"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I often watch…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "For lunch, I usually have…",
+                    "activityItemId": "u5act2c19"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "For lunch, I usually have…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Miss a turn",
+                    "special": "miss",
+                    "activityItemId": "u5act2c20"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Miss a turn"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I can…",
+                    "activityItemId": "u5act2c21"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I can…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I want a new…",
+                    "activityItemId": "u5act2c22"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I want a new…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "I don’t have…",
+                    "activityItemId": "u5act2c23"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "I don’t have…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "My favourite day is…",
+                    "activityItemId": "u5act2c24"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "My favourite day is…"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Finish",
+                    "special": "finish",
+                    "activityItemId": "u5act2c25"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " I get up at six. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Me too. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "C:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Not me. I get up at eight."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners play a board game. They finish sentences so they are true for them and find out who in the group is the same."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out what the players have in common."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each group of three or four. Each group needs a dice and a counter for each player."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Present simple, positive and negative, about you"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I get up at seven. Me too. / Not me.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I don’t like fish.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "In the morning, I…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board and finish it about you. Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Who is the same?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Teach "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Me too",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Not me",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". Model and drill them."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of three or four and give out the worksheets, dice and counters."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Go through the three steps with the class. Demonstrate one turn with a group, using a sentence that is not on the board."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Explain that when someone says "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Me too",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", the speaker moves on one more square."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners play. Set a time limit of fifteen minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners say whole sentences and that the others answer every time."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a group finishes early, they play again and must say new things."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask each group for one thing that is true for everyone. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners write three sentences about another player from memory. That player says if they are right."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "005",
+    "title": "Me too",
+    "summary": "Learners finish sentences about themselves and move on when someone in the group is the same.",
+    "focus": "Present simple about you: I get up at…, I don’t like…",
+    "level": "A1",
+    "minutes": 25,
+    "interaction": "Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "A board game of sentence starts about everyday life. Players say something true, and the others answer “Me too” or “Not me”. A shared answer moves the speaker on.",
+    "leadIn": "Say three true things about your day. After each one, ask who is the same and count hands."
+  }
+}

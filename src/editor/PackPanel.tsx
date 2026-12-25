@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import type { ElementProps } from './elementKinds';
 import { PCheck, PField, PFold, PHint, PNotes, PRich, PRow, PRows, PSeg, PSelect } from './ElementPanel';
@@ -8,6 +8,7 @@ import { PanePicture } from './PanePicture';
 import { useImageSrc } from './PackNode';
 import { useEditorClass } from './context';
 import { PIC_SIZES } from './Picture';
+import { Several } from './Several';
 import { usePackWriting } from './packWriting';
 import { speak } from '../lib/media';
 import { layoutCrossword, newPackData, tokenise, type PackKind } from '../lib/pack';
@@ -49,14 +50,6 @@ export function LineRows({ f, label, list, items, also = [], name, add, placehol
       ))}
     </PRows>
   );
-}
-
-/** A few words in one box, separated by commas. It keeps what was typed until the box is left. */
-function Several({ label, value, set, placeholder }: { label: string; value: string[]; set: (v: string[]) => void; placeholder: string }) {
-  const [t, setT] = useState(value.join(', '));
-  const typing = useRef(false);
-  useEffect(() => { if (!typing.current) setT(value.join(', ')); }, [value]);
-  return <input aria-label={label} value={t} placeholder={placeholder} onFocus={() => { typing.current = true; }} onChange={(e) => { setT(e.target.value); set(e.target.value.split(/[|,]/).map((x) => x.trim()).filter(Boolean)); }} onBlur={() => { typing.current = false; setT(value.join(', ')); }} />;
 }
 
 /** Answers that count as right: one a row, so an answer may have a comma of its own. */
@@ -195,6 +188,7 @@ function Odd(f: Form) {
           </PRow>
         ))}
       </PRows>
+      {ws.some((w) => w.trim()) && !ws[d.odd]?.trim() && <PHint>Choose the word that doesn’t belong. Until you do, this isn’t marked.</PHint>}
       <PCheck on={!!d.reason} tip="You read it. It isn’t marked." set={(v) => set({ reason: v })}>Ask learners why</PCheck>
     </>
   );

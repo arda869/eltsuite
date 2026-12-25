@@ -2,7 +2,9 @@ import { copySoundStems, loadTeacherManifestStrict, setManifestScript } from './
 import { addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { get, ref, set } from 'firebase/database';
 import { db, rtdb } from './firebase';
-import { keyRef, notesRef, tasksCol } from './tasks';
+import { notesRef, tasksCol } from './tasks';
+import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
+import { forAnyone, partsFor, readTaskParts, writeTaskParts } from './taskParts';
 import { mediaCol, mediaDoc } from './media';
 import { pagesOf } from '../components/LessonBoard';
 import type { Item } from './classes';
@@ -87,9 +89,11 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
   const item = strip(itemSnap.data());
   const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
   const tasks: LessonBundle['tasks'] = [];
+  const media: LessonBundle['media'] = {};
   for (const d of snap.docs) {
-    const [k, n] = await Promise.all([getDoc(keyRef(classId, itemId, d.id)), getDoc(notesRef(classId, itemId, d.id))]);
-    tasks.push({ id: d.id, data: strip(d.data()), key: k.exists() ? k.data() : {}, ...(n.exists() ? { notes: strip(n.data()) } : {}) });
+    const [parts, n] = await Promise.all([readTaskParts(classId, itemId, d.id, strip(d.data())), getDoc(notesRef(classId, itemId, d.id))]);
+    const { data, key } = await packActivityPictures(parts, classId, (id, picture) => { media[id] = picture; });
+    tasks.push({ id: d.id, data: forAnyone(data), key, ...(n.exists() ? { notes: strip(n.data()) } : {}) });
   }
   const boards: LessonBundle['boards'] = {};
   const pages = pagesOf({ id: itemId, ...item } as Item);
@@ -102,8 +106,8 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
   const ids = new Set<string>();
   mediaIds(tasks, ids);
   mediaIds(boards, ids);
-  const media: LessonBundle['media'] = {};
   for (const id of ids) {
+    if (travels(id)) continue;
     const m = await getDoc(doc(db, 'classes', classId, 'media', id)).catch(() => null);
     if (!m?.exists()) continue;
     const d = (await loadTeacherManifestStrict(classId,id)) ?? m.data();
@@ -142,6 +146,7 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   const mediaMap: Record<string, string> = {};
   const all = b.media ?? {};
   for (const [id, m] of Object.entries(all)) {
+    if (travels(id)) continue; // an activity's picture, put back with its activity
     if (/_p\d+$/.test(id) && all[id.replace(/_p\d+$/, '')]) continue; // a part of a sound, copied with it
     if (m.kind === 'audio' || m.kind === 'link') {
       const r = doc(collection(db, 'classes', classId, 'media'));
@@ -187,16 +192,15 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
   await b0.commit();
   for (let i = 0; i < b.tasks.length; i++) {
     const t = b.tasks[i];
-    const data: DocumentData = withoutExam(remap(t.data, mediaMap) as DocumentData);
+    const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(t.data, mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));
+    const data = forAnyone(parts.data);
     // task family links point at the new ids
     if (typeof data.family === 'string' && taskMap[data.family]) data.family = taskMap[data.family];
     if (Array.isArray(data.variants)) data.variants = data.variants.map((v: string) => taskMap[v] ?? v);
     // References from other tasks find this one by its anchor, which stays the same in the copy.
     if (!data.anchor) data.anchor = t.id;
     const batch = writeBatch(db);
-    batch.set(taskRefs[i], { ...data, createdAt: serverTimestamp() });
-    batch.set(keyRef(classId, itemRef.id, taskRefs[i].id), remap(t.key, mediaMap) as DocumentData);
-    if (t.notes) batch.set(notesRef(classId, itemRef.id, taskRefs[i].id), { ...t.notes, updatedAt: serverTimestamp() });
+    writeTaskParts(batch, classId, itemRef.id, taskRefs[i].id, { data: { ...data, createdAt: serverTimestamp() }, key: parts.key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await batch.commit();
   }
   await placePlan(b.plan, classId, itemRef.id, taskMap, 'other');

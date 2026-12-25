@@ -1,0 +1,1118 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Were you there too?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Were you there too?",
+        "instructions": "You were on holiday last year. So was everyone in your class. Was anyone in the same place at the same time?",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          354
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take a card. Think: what was the weather like? What did you do?"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Walk around. Ask where, when and which hotel."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Find the person with the same city, month and hotel. Sit down and talk about your holiday."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          326
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u25pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "Two travellers meet by chance at a hotel desk.",
+                                "placement": {
+                                  "widthMm": 75,
+                                  "heightMm": 50,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 489
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 9,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 110
+                  },
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Mar"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Mar"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 110
+                  },
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Lisbon",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Vienna",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Vienna",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in May"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 110
+                  },
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Vienna",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Mar"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Vienna",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Mar"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Cairo",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Cairo",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in August"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Hotel Sol"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 12,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "My holiday"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "The weather"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "What I did"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "The food"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Notes"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Where were you last year? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " I was in Lisbon. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Me too. When were you there?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Where did you stay? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " At the Hotel Sol."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Each learner has a card about a holiday last year. They walk around and ask questions to find the one person who was in the same city, in the same month, at the same hotel."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the one person who was in the same place at the same time."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for every twelve learners and cut out the cards. The cards are in pairs, left and right: with fewer learners, take out whole rows. With an odd number, take a card yourself."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Was",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and "
+                },
+                {
+                  "type": "text",
+                  "text": "were",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "; past simple questions"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where were you last year? When were you there?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Where did you stay? Was it good?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell the class where you were on holiday last year. Elicit questions and write them on the board: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Where were you? When were you there? Where did you stay?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Mix the cards and give one to each learner. They read it and keep it secret."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give learners one minute to think of two more details: what the weather was like and what they did there."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner, using a card you invent: Rome, in March, at the Hotel Roma."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners stand up and ask their classmates. They must ask all three questions: many people were in the same city or the same hotel."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners ask and answer and don’t show their cards."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "When two learners find each other, they sit down together and talk about the holiday: the weather, the food, what they did."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask a few pairs where they were and what they did. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell their partner about a real trip: where, when, where they stayed and what it was like."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "025",
+    "title": "Were you there too?",
+    "summary": "Learners ask about last year’s holiday to find the one classmate who was in the same place at the same time.",
+    "focus": "Was and were with past simple questions: Where were you? Where did you stay?",
+    "level": "A2",
+    "minutes": 20,
+    "interaction": "Mingle, Pairs",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "Twelve holiday cards in six pairs. Several people were in the same city or the same hotel, so learners have to ask all three questions to find their partner. Then they talk about the trip.",
+    "leadIn": "Ask learners where they were this time last year. Was anyone in the same place?"
+  }
+}

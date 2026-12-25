@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 
-const built = await build({ stdin: { contents: "export * from './src/flash/text.ts'; export * from './src/flash/sides.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
+const built = await build({ stdin: { contents: "export * from './src/flash/text.ts'; export * from './src/flash/sides.ts'; export { check } from './src/flash/scoring.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
 const target = new URL(`./.flash-cards-${process.pid}.mjs`, import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const F = await import(target.href);
@@ -173,6 +173,14 @@ test('the words in the gap count as well as the expression', () => {
   assert.equal(asked.frontCue.text, 'We ________ until May.');
   assert.deepEqual(F.withGap({ alts: ['postpone it'] }, asked).alts, ['postpone it', 'put it off']);
   assert.deepEqual(F.withGap({ alts: [] }, F.promptOf(F.sidesOf(OLDER, putOff), 'front')).alts, [], 'the same words are not listed twice');
+});
+
+test('every way of writing a card’s word counts the words that fill its gap', async () => {
+  const c = card({ word: 'put off', meaning: 'postpone', example: 'We put it off until May.' }, { gap: { field: 'example', text: 'put it off' } });
+  const s = F.sidesOf(OLDER, c), rule = F.withGap({ alts: [] }, F.promptOf(s, 'front'));
+  assert.equal(F.check('put it off', s.front, rule), 'right');
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['Modes.tsx', 'Session.tsx']) for (const line of (await readFile(new URL(`../src/flash/${f}`, import.meta.url), 'utf8')).split('\n')) if (/= check\(/.test(line)) assert.match(line, /withGap\(|rule\b/, `${f}: ${line.trim()}`);
 });
 
 // ------------------------------------------------------------------ listening

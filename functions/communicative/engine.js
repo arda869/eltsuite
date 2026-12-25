@@ -438,6 +438,26 @@ function highlightScript(text) {
   }
   return { toks, groups, turns };
 }
+var sameWords = (list2) => new Set(list2).size === list2.length ? {} : { same: list2.map((x) => list2.indexOf(x)) };
+function wordSearchLines(r) {
+  const out = /* @__PURE__ */ new Set();
+  for (const x of Array.isArray(r) ? r : []) {
+    const [row, col, dr, dc, len] = String(x).split(",").map(Number);
+    out.add(dr < 0 || dr === 0 && dc < 0 ? (len ? [row + dr * (len - 1), col + dc * (len - 1), -dr || 0, -dc || 0, len] : [row, col, dr, dc]).join(",") : [row, col, dr, dc, ...len ? [len] : []].join(","));
+  }
+  return [...out];
+}
+function otherSpots(grid, size, p) {
+  const own = wordSearchLines([`${p.row},${p.col},${p.dir},${p.word.length}`])[0], out = /* @__PURE__ */ new Set();
+  for (let i = 0; i < grid.length; i++) for (const [dr, dc] of DIRS) {
+    const row = Math.floor(i / size), col = i % size, er = row + dr * (p.word.length - 1), ec = col + dc * (p.word.length - 1);
+    if (er < 0 || er >= size || ec < 0 || ec >= size || [...p.word].some((ch, k) => grid[(row + dr * k) * size + col + dc * k] !== ch)) continue;
+    const line = wordSearchLines([`${row},${col},${dr},${dc},${p.word.length}`])[0];
+    if (line !== own) out.add(line.split(",").slice(0, 4).join(","));
+  }
+  return [...out];
+}
+var typedWords = (d) => ({ typed: (d.words ?? []).map((w) => ({ word: String(w?.word ?? ""), clue: String(w?.clue ?? "") })) });
 function splitPack(t, d, id) {
   switch (t) {
     case "fix": {
@@ -452,7 +472,7 @@ function splitPack(t, d, id) {
       const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
       const mixed = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
+      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci), ...sameWords(mixed.map((x) => x.w)) } };
     }
     case "transform":
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
@@ -464,10 +484,11 @@ function splitPack(t, d, id) {
     case "sentences": {
       const items = clean2(d.items);
       const order = shuffle(items.map((_, i) => i), id);
-      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
+      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)), ...sameWords(order.map((i) => items[i])) } };
     }
     case "label": {
       const pts = (d.points ?? []).filter((p) => String(p.label ?? "").trim());
+      const unnamed = (d.points ?? []).map((p, at) => ({ at, x: p.x, y: p.y, named: !!String(p.label ?? "").trim() })).filter((p) => !p.named).map(({ at, x, y }) => ({ at, x, y }));
       const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean2(d.extras).sort()], id);
       const used = /* @__PURE__ */ new Set();
       const map = pts.map((p) => {
@@ -475,19 +496,19 @@ function splitPack(t, d, id) {
         used.add(i);
         return i;
       });
-      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map } };
+      return { pub: { image: d.image ?? "", ...d.imageSize ? { imageSize: d.imageSize } : {}, points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map, ...sameWords(labels), ...unnamed.length ? { unnamed } : {} } };
     }
     case "odd": {
       const ws = (d.words ?? []).map((w) => String(w ?? "").trim());
       const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a, b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
       const mixed = shuffle(keep, id);
-      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd) } };
+      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd), ...keep.length < ws.length ? { typed: ws, at: Number(d.odd ?? -1) } : {} } };
     }
     case "gapped": {
       const removed = (d.removed ?? []).map((x) => String(x ?? "").trim());
       const extras = clean2(d.extras).sort();
       const opts = shuffle([...removed.map((r, i) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
-      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)) } };
+      return { pub: { text: d.text ?? "", options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_, i) => opts.findIndex((x) => x.i === i)), ...sameWords(opts.map((x) => x.r)) } };
     }
     case "matching": {
       const st = (d.statements ?? []).filter((s) => String(s.text ?? "").trim());
@@ -503,15 +524,15 @@ function splitPack(t, d, id) {
     }
     case "crossword": {
       const { placed, rows, cols } = layoutCrossword(d.words ?? []);
-      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed } };
+      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed, ...typedWords(d) } };
     }
     case "wordsearch": {
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
-      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
+      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word, ...((also) => also.length ? { also } : {})(otherSpots(grid, size, p)) })), ...typedWords(d) } };
     }
     case "snake": {
       const { letters: letters2, placed } = layoutSnake(d.words ?? [], d.decoys ?? "", id);
-      return { pub: { letters: letters2, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "" } };
+      return { pub: { letters: letters2, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? "", ...typedWords(d) } };
     }
   }
 }
@@ -1592,7 +1613,7 @@ function gridWords(c) {
   return { side: all.side.slice(0, most || GRID.side), top: all.top.slice(0, most || GRID.top), pattern: s.gridPattern && s.gridPattern in GRID_PATTERNS ? s.gridPattern : "verbs", tense: s.gridTense && s.gridTense in GRID_TENSES ? s.gridTense : "present", form: s.gridForm === "not" || s.gridForm === "ask" ? s.gridForm : "yes", frame: s.gridFrame ?? "", own: s.gridOwn ?? {}, not: Array.isArray(s.gridNot) ? s.gridNot : [], topFirst: s.gridTopFirst === true };
 }
 var lastFor = null;
-function sameWords(c) {
+function sameWords2(c) {
   const g = gridWords(c), key = JSON.stringify(g);
   if (lastFor?.key !== key) lastFor = { key, g };
   return lastFor.g;
@@ -1743,6 +1764,10 @@ function randomGroups(people, size, random = Math.random) {
   return groups;
 }
 var groupSizeOf = (kind) => ruleOf(kind).size ?? 2;
+function lateRoom(sizes, size) {
+  const least = sizes.indexOf(Math.min(...sizes));
+  return sizes[least] < size || sizes[least] === size && sizes.every((n) => n <= size) ? least : null;
+}
 var WORKED_OUT = ["mode", "way", "dominoPlay", "teamScoring", "timerFor"];
 function savedSettings(settings, saved) {
   const out = { ...settings };
@@ -2128,6 +2153,11 @@ var timeLabel = (t) => {
   const hh = h % 12 || 12;
   return `${hh}${m ? "." + pad(m) : ""} ${h < 12 ? "am" : "pm"}`;
 };
+var onCalendar = (a, at, exact = false) => at.day >= 0 && at.day < calDays(a).length && (a.view === "month" && !exact || calTimes(a).includes(at.time));
+function calKeyOf(a) {
+  const off = [...a.slots.filter((s) => s.blank && !s.example && !onCalendar(a, s)).map((s) => s.id), ...a.expect.filter((x) => x.at.length && !x.at.some((at) => onCalendar(a, at, true))).map((x) => x.id)];
+  return { kind: "calendar", slots: Object.fromEntries(a.slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect, review: !!a.review, ...off.length ? { off } : {} };
+}
 
 // src/lib/clock.ts
 function parseTime(value) {
@@ -2240,7 +2270,7 @@ function splitKey(content, keepActivities = false) {
         out.attrs = { id, kind: a.kind, data: pub2, ...a.kind === "odd" && a.data?.reason ? { reason: true } : {}, ...a.richWords ? { richWords: a.richWords } : {} };
       } else if (n.type === "calendar" && (a.mode ?? "read") !== "read") {
         const slots = a.slots ?? [];
-        key[id] = { kind: "calendar", slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect ?? [], review: !!a.review };
+        key[id] = calKeyOf(calAttrs(a));
         const examples = slots.filter((slot) => slot.blank && slot.example && slot.answers);
         if (examples.length) {
           const entry = key[id];
@@ -2255,7 +2285,7 @@ function splitKey(content, keepActivities = false) {
         if (pairOn(a)) key[id].pair = true;
       } else if (n.type === "clock" && a.mode !== "show") {
         key[id] = { kind: "clock", answer: normaliseTime(a.answer) };
-        out.attrs = { ...a, answer: "" };
+        out.attrs = { ...a, answer: "", ...normaliseTime(a.time) === normaliseTime(a.answer) ? { time: "12:00" } : {} };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
@@ -2305,6 +2335,9 @@ function splitKey(content, keepActivities = false) {
     return out;
   };
   return { content: fillBanks(pub), key, activities };
+}
+function normalise(s) {
+  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 }
 
 // src/communicative/teamGames.ts
@@ -2624,7 +2657,7 @@ var teamOf = (s, personId) => {
 var teamName2 = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
 function auctionOutcome(c, s, lot, selfTeam = "") {
   if (!lot.winner) return "Nobody bought this sentence.";
-  const name = lot.winner === selfTeam ? "Your team" : teamName2(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some((p) => p.teamId) ? "Your team" : "You" : teamName2(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
 }
 var teamsOf = (c, people) => {
@@ -3604,7 +3637,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
   if (!a.type.startsWith("grid")) return false;
   if (!isGrid(c.kind) || !s.grid) throw new Error("Use the controls for this activity.");
   if (s.phase !== "running") throw new Error("Wait for your teacher to start.");
-  const act = a, g = s.grid, w = sameWords(c), mover = moverOf(g), mine = sideOf2(g, actor.id), secret = c.kind === "secretPicture";
+  const act = a, g = s.grid, w = sameWords2(c), mover = moverOf(g), mine = sideOf2(g, actor.id), secret = c.kind === "secretPicture";
   if (g.ends && now >= g.ends && g.step !== "won") {
     if (secret) endSecret(g);
     else endShips(g);
@@ -4215,14 +4248,14 @@ function transition(c, state, a, actor, now, random = Math.random) {
         const marks = s.logicMarks?.[actor.id] ?? {};
         (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_2, col) => {
           const cell = `${row}:${col}`;
-          fields[cell] = marks[cell] === (c.settings.logicSolution[row] === col ? "yes" : "x");
+          const yes = c.settings.logicSolution[row] === col;
+          if (yes || marks[cell]) fields[cell] = marks[cell] === "yes" === yes;
         }));
       }
       if (c.kind === "formFill") {
         const own = s.answers[actor.id] ?? {}, filled2 = (item) => item.fieldKind === "tick" ? (own[item.id] ?? "[]") !== "[]" : !!own[item.id]?.trim();
         if (c.items.some((item) => item.required !== false && !filled2(item))) throw new Error("Complete the required fields first.");
         for (const item of c.items) if (item.accepted?.some((v) => v.trim())) {
-          const normalise2 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
           const normalTick = (v) => {
             let selected;
             try {
@@ -4230,13 +4263,13 @@ function transition(c, state, a, actor, now, random = Math.random) {
             } catch {
               selected = v.split(";").map((x) => x.trim());
             }
-            return Array.isArray(selected) ? selected.map((x) => normalise2(String(x))).sort().join("\0") : "";
+            return Array.isArray(selected) ? selected.map((x) => normalise(String(x))).sort().join("\0") : "";
           };
-          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise2(own[item.id] ?? "") === normalise2(value));
+          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise(own[item.id] ?? "") === normalise(value));
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
@@ -4633,6 +4666,7 @@ export {
   isPair,
   joinFish,
   joinGrid,
+  lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
   lotText,

@@ -1,0 +1,1693 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "The right present",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "The right present",
+        "instructions": "It’s Dana’s birthday on Friday and Marek’s birthday on Saturday. You know Dana. Your partner knows Marek.",
+        "versionGroup": "ab",
+        "version": "A",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask your partner about Marek. Put a tick or a cross for each present."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Answer your partner’s questions about Dana."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Together, choose one present for Dana and one for Marek."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "a cookbook",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic2",
+                                "src": "data:image/png;base64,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",
+                                "alt": "coffee cups",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic3",
+                                "src": "data:image/png;base64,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",
+                                "alt": "a football",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic4",
+                                "src": "data:image/png;base64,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",
+                                "alt": "cinema tickets",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic5",
+                                "src": "data:image/png;base64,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",
+                                "alt": "a bike light",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic6",
+                                "src": "data:image/png;base64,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",
+                                "alt": "chocolates",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "About Dana",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She cooks every day. She has 40 cookbooks."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She doesn’t drink coffee."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She doesn’t like sport."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She loves films."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She doesn’t have a bike."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "She doesn’t eat sweet things."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 6,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Present"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Good for Marek?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Our presents:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " Dana: ______________________   Marek: ______________________"
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Does he like football?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " No, he doesn’t. / Yes, he does."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Let’s get the tickets. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Good idea."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners ask and answer questions about two friends. They use the answers to choose a birthday present for each."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out what two people like and choose a present that suits each of them."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each pair and cut it into A and B."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Present simple questions and short answers with "
+                },
+                {
+                  "type": "text",
+                  "text": "he",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and "
+                },
+                {
+                  "type": "text",
+                  "text": "she",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Does she like coffee? No, she doesn’t.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Does he have a bike? Yes, he does.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Does she like tea?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Does he have a car?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Elicit the short answers. Model and drill the questions."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Check learners know the six presents. Point to the pictures and elicit the words."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs, A and B, and give out the sheets. Make sure they can’t see each other’s sheets."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. Say you have a friend, Sam. The learner asks "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Does Sam like music?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " You answer."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners ask about the other friend and put ticks and crosses in the table. Set a time limit of eight minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners ask full questions and don’t read out the facts."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "When a pair has all the answers, they choose the two presents together."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask a few pairs which presents they chose and why. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answers"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Dana: cinema tickets. Marek: a bike light."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners think of a real friend. Their partner asks five questions and suggests a present."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "title": "The right present",
+        "instructions": "It’s Dana’s birthday on Friday and Marek’s birthday on Saturday. You know Marek. Your partner knows Dana.",
+        "versionGroup": "ab",
+        "version": "B",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask your partner about Dana. Put a tick or a cross for each present."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Answer your partner’s questions about Marek."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Together, choose one present for Dana and one for Marek."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic7",
+                                "src": "data:image/png;base64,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",
+                                "alt": "a cookbook",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic8",
+                                "src": "data:image/png;base64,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",
+                                "alt": "coffee cups",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic9",
+                                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANgAAADYAgMAAAD0TsV+AAAADFBMVEX////y8vI0NDQAAAC6IOWdAAAJxElEQVR42u1aX2hb1xn/nTvdKyeCVYmVrJJGxLY+pOBGeRkM1tFjCARi2PRgF+ZAF6gLacKivi2wdXa77WGUgTIKG2sfXHAeYgeskMDaPfSqYS7sYcXdCmPQMq2NszjWmApyKlnW/fZw/5w/91xZfhzzeZF0dL/zfef3/T3fucDBOBgH42D8nwyW/M80sLLv9WaXiWh5ep9CXCIiIvJe3xfVZQqGV9sH2WUib3n52WWXaIePTFUg8qYB4NgK0b1RqRyXaCmS1huVXZX+Ez1ru6Oyc8irikePj8quSkvvSk+OyM6hntOTfpdGY1elWklWVnprFHbM7aVkGcG2XW9vsiLVrJ4y83KR9jYVt4dMU5kpTbrdvQG5h/KCMpWpFfcEpeRx/FSdspoOre8FSBdMEakCdgfVnvacpf60+W9ht2Sh2xX6E27aw6UsexwZWaInnRpOgVFzOI4dsFUJEVbLA8Wfx6XUcKzhvKylw5NLNk+vIzMUy6LHHVcW6OJhnofVAxuK5XwXVaKuJOOLbAkW1VDtDIGfmswlGghgJxcP80qaeigOksnStFAkIor2kSvwF1mtRFSzaCHZRAZHXCKSMLnIFgt8nqgLN1kF8x2HiEhgYtUKfMkiIo+Xu8lbWy8TEVG0/QIuOrUMEVEzM0je2qRLRBImS1atgDIRUc8hnrg1J4jgwRPOtcLkEvOXmnSTNFftlILIH6CWx5yzECy1Pp+kObfpBmQBJtNOLY+iP9UtJZilRa+GeSZYmNvsAqqB4OmEQJTxMiFZhAnjLJTglQSFl7rlKKtxe+bSjZkKACecayZgMn8vXJjod6tERA+v83BrRN1yx5jy3fGnpEX6ddgVbF0qhpZGX/v7mBGRqYgZPZyZAWZmV2hHzJ01YpL2SuKRYPdsVshNfzHaSaY3TwISkd6i0XFNMb0syTOQzFusZfQdwUtyAaRc47QIr/xfYgkRYHfr0VdqpExA/jqGiJ9MI8mrAxOQaUEmQZYRZGkxHwmZIvGo1xDfd6VYi7gGSp2z0bpdRXgBr8Eqy00hpAK0K8jKzZiQlbbAqS6TSQK3czEyLj2rkNXFLlupeLDjEWaqyZbEjtMxDViegFoNpNK05elC2mTEHEBfTBPjGlmqbzIthQyghk6Wk1gsKmTUMKAakmVbRsjlny2gXdHIKm3j8po6GlmNTFJbXwO5LT4jfVtxyXQySfxI31YYfQXuLY1s12A7IZm0obZGJnHftTUhKcEipb8aUjQOhLWjZ27aut0JJce2nekCaaKd69NIx3zRjQycaRE20wEsejgN4KieNVlvZmbZpQEApiWrUgdwNv2l3tadowng2MoAANwFBZJsC7B/46O5ppHZbQBbz74SFLN69ZoLdHBLi0+5OgDQW1wyioCMt4HHgrlPNLJxX7AWB4CsKiSAc6FOKyrZ96TpuqbuOvB0qJysCuS3DdOhkACbCNX7uEoWzFNOCnkCEhbaIv1CBTIwbfpjjBtDA3Zki7cUssfD+TXZc8IoiUwEYEmB8pT8JaMEQ+YBJ6SzkHIOk1eLk4mixJFTB4tMNLOAKC5bUVEzJfwyJ5NFzi7rU8rdwsFkzA5Fzt7PCpe1Qg9mUnx9X7bIl0TVAOwq/RVrACZtqCxBeUXZZZg8LFnb4dMtiWzKKHtEZkvVXqsSs0itGrSiCFTHWCMOpSNFTRO3VAOlSJyPBCKLQ7ihjxxwNSJbi7l84Fykc6OG1Yy2JOLCd+X0w2Vd+OMxjF0rhz8+f/4YgBWA/fhngurzo3pUBoATJ/4Qfn3w/SsAVrD13oNhR9l0F1dx4aR0SAqHHKJLC3F1g52+GhddySOtGJI2uH2rGakrJ/UGlEZBTG+742uNn4Q/RJDKwlivCHH643cNy+aGQWINWAdzh49wvRikjppDQkgibi02ceLEjsjkcQXpWRewvCNN58xb+VjFSgON20CFZBtf+uCzKWgpOcZJTfmEF5D51q8m9miy5rTqjxF1cDJ9pqIX8Uptzzye7ur+hqeP/pnHUZfJ2JKKFDW4zSbwaT2uYzmJoHBGtxKG+nf+2ohbVEU2DVbZ1cmeuRshKaeOrILInMqtAfCxEMmkFnVWeIFwnMqXt+s8zi1nlNeK3CrbHf/QwC1lBFXM5trTG78fZiQWF1WjFdWQKTz1D4P52uq3hr43m92+OtTHUohxawEM7zYN2mYqODFubD7VGNrfu2BqAxGt5w1HacmWXemwZYlqNts3GIkkLded2/fnbvxgLx+m07KzWyJE2DDaf1YGsq+RNQJ1AthWyUKRn5BDpRXzEfaCSpbn0r8tQyPCb43PkjauSzvWexjlEJNZuu4qVCv+TYQVS0DhedcDMEsbYWfLHz171Xs9Ckt6zyrjT87SJlcCFzVhr3oVXxyKtXXSREQbl2iTA0yS0uOA4+5UfNPx4q1hIiLyDx6SlPf8htDmZCy0S2H/BtfCa9BLmqUtw0E+xLfHdfN6oF4+dYwdpI647whGWP6yVaPa/Cc7eh+hp3UW1mO5WzlaPgoc9m+aZdbjTTVF9KrWXAu4caN/d7SnOpo5ePECQz2tPgIAvKk5T9/UsFVWr6qt1EomqRmnhq03AUTdudzdtvH8H7hOU75ikQCZy/s2u27g1lKiONXRb0QnuCn/r7qxY67YjiPa+wWrls2o9m8l9Tv6brT2ubE631WDpGXs9wEgV8j43N3TKXVhK7EFFB2J7FtPfmUBAB4YyRbVxBZF2a+v3Z7SLdKSa1pjGmUXv/HBRDaZ7ItYWyCQ8UfdOtc6UpbcTvnERDa+1nzu/TbQ3km6WPm0aTjKzuWPLOaRka9g1RywePSjeOeIffW1by6+Btyv3Ewge3DonbgIY6/++7O7LZ577pl6UqFNP5A2F5QN0wUsFRz+Q/UeR+bmNa7Gm+m756yPz42/d3bui8RaoLzdiXFj1wqsNmf9U20OK1eSH4/9MrbUodvnDt2aOHSdv5R8iqA3xOaCBtTJI7WTDk6Vhl0uuvebGhlbdCYXc3jbHXYLXe69o5E5PO9wOPeH3iZnvCuRlHeCa6oLNlB8wzOUbSI8spc3TqtOzpp94PknHg0tx6o7kZR3BDpsR5dRuxO+aW+HOc4WflLYpvpQboy2AiwLUt6o0l735NUgp7FV2pASdG0PMid45Lz0skdx71cOmP82w3FX5FI2ygsORfK4TxW+v1GkEd4cYC5tHF+V3klhq9QDRmBHURW0UwEKozBTSyfa5LY7EjOIa0Eios3LRKO9dhOULqI0xGjDUahGf1fnvEy2NCoVWFUGZWQy2NH29vFaEABnVShuP+PYMhHt3EiiSnwxi00D/ToOxsE4GP+r47+bCHTG3SzRMAAAAABJRU5ErkJggg==",
+                                "alt": "a football",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic10",
+                                "src": "data:image/png;base64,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",
+                                "alt": "cinema tickets",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic11",
+                                "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAANgAAADYAgMAAAD0TsV+AAAADFBMVEX////4+Ph5eXkDAwPQB5UPAAAJMUlEQVR42u1ZXWxb5Rl+PufY1mqJnoY4ookaM63aYFJiLoZURCFfSmgQmYTR6m5KNcqkaqIJqrnoRbWLOmXZuNi0OqyA9iM1SE61OpVO0MIWpjbHlXo1mHC7oiEFRlJaICmlDjOpfWKfZxfn2Dn+TcvdJr9X9omf873f+73v8z7vF6BpTWta05rWtKY1rWlNa1rT/tdNKX1y3Qls+Gst5jK/zmpiq7ERLAwJIcuf8cBnjd/rBuAOV/lI2dgb+BOTGo0T5U87c2rj1TpImgmao27H+5XoQuPT8egkY/Br14C22/dRo/mHnNgDF5dfWQ+MbwMfO825mC8Wlm0ekokQQpYPkcY+Ql++KgKTACK5KdI4ARUAxAY++sxDsi+oGZP7lrNiiOQk5MY+KpFPrqoInkrohnYthHadjN+Gj1v4+z6gk8uvDHEUbrg1mjFgy0Y+5traAJdOMgdAEWKEOcBr+1gPHFwAhIQ/QTMGAAflCCkR3CiOjycmJfyAP6QA6JzYR3IBc/1WJszWRrUWdNJ4BW7rtMRbHpLMiCwACKEVasMGV0mSp6WwdpqKcEl2Fuwz72S2ztbmSZJctnCHdjOHofE5648eMlYbFtUsGI2QALZkA+ZohIWotFzk1ToRmdPpwHkX9KudObk/MgZA7uNSnQNwmaQDF3iRx/4m4T0+BqgeGrJOgrWs0Yk76it0xhTcPZ8EhG7GlHo5cp1O3LlA5i0ArfMpYIRxUTe1bjphzEYvpSTU1vkUOupuDECgHJbRB/uBWOv1lNBzTlAFT6rle77Re+UduDLIQzw8kKoLq3R+xRhIQzn3AMC9F9L1VwNAx+c3893AY++pGfCNPOrCCKDgwF344mOIj76XrHhbrdUyN9ZKb7mcPgs+9G8gXZkWVbDUzErpzepsMiQi3weSG8HYe++FGyWfqcgtM8+noTSECaCQ71Uv2F/XQu/eld7xm7jI1G/Hxa3lfb3ni196Tz+Y/PDBs4oKiD3gmbpZQv3kvGHa1ZOZ2/6k2PEMvCeLGeIPh2qv1ptMPR+QxSR55O2Wgy/JtwF0xAB3CDC8tVKZuYIesYmBV7KvHxaXD2MwIlEs35oc5OWt1QKjdkJfyk5MeB9PwXcIGEokEhpZm4NcvD5/K0ebUC5lxmNPto5h86OlDA/LWudGtF3+7AsjZB3vm+LmCx8/9A42S8C9BwAwlawJS0KNzX6xZsckr2CgdVqoTGPtTIMsES+g96mF2RX7UFegdL8tWd1tKlf7AEJGF+zaSiJvfuuJJJ56WG6Qk7cAgahaTN2k+9izQHXQK2HmKCBEr5ULSKPlHzNQHsknK5RUVQX8EVg7I0oJ2/XgWRQeyYPnG8M+mYb7qSnbRWCnK4ktmRVsOq40hLX8CHCHXitu7sZHgLh6E+LQTrURLD8IwH3g1WkAOwFtB7Dj8jRWz59ON2z6rRaPhzVy8MooJNATlEBnAy5fh9Ho0zh4ZQyAnD2Kxp2j1L1J5oT20lcXIWTnYsFqpXX7FAC05qPWekvih9kZwD03kAUAOcKlqh9LFCWgK1usyCVXoSe8V48HF6181RmvksfhcMjSnN4MSZokOWl6dMY9HC2KWnO0HOXRSGMSCoDBFatFkSRj/pDQTGDWdrOi5WvramTzFZJcLPZhv8arwFHbzawsp5B1NRL4F0leWu+NpgQC4wCgtpevFuTp8N4pSx3sv6aR/DnJ9zSSlmLzZmS1vhP6EgAxTNKIBcw+jRwgOSpGSDMuAAhTrW6bLo6qQAhDJM2TNPpG6CM5FkI4HIIEoERHa0lP1Sqvdt0OxPBmkim0FR0TgRqyKbAg7YbTrpM6acaCXOaiM2g1FHbw2PZ71nFBkqaeQyBTJqH7q8aMYH/8cLHBecyjOkmO6685ebvGhCN6Ws9fLDXG/Kx7ijQDXHWerQhUk/+OwYFSoFq/WoQYZkZnriwlPGYVbPu2TZ7ijr1fphBC5BJplskloVcL1yP3bS2J5U9/AfijvyKZVSqVfjkFKff9ev899quTGR9CN3vjADw7nbgP2qqo+XxqYsZ+GjhuhOAvREmWs4ArW9UIBl48lpqwD+MkzcldWZpTZDkLVJU2NvkGdr3YZ20hQvL6KjMYInkNjcixe1vXpo6t3wCAo70k+TEvtmGIdJKjWiVnBhRMh7AyfT1vp24Wkc+VU8lrGPr8cFERpquk0MTExOuLiwszB6Cc00nyeEEFFIyQhqxFqi0AYH75k613/fmf767+9N6/7Bf3Anj/u2cXYCp/v/lEy77z6TqDDbyDg13btnX4do+iQJKMWNmvCJ0NFPmT23p0c+5P9/dsFTmSNKN2rake3RnOippTHiVJM779OWFYsKIMl+0k4zZOEeX3Ey6bvyfVpw2SLOhjpULqIM0TkAAERsoHsc4iJ8ZdNkyuK9N9pHkCIizRSWbKebJIpS9bMIeAUTBCmpMAhsi1sqBGyeVTCY2kYZBkzlmTitBILiemSI4XymGTJX61YAecE4wojpBxZc4ZzOAS3E+HJYZIg7kIDXMhVMY2U1bDQ7/u5Jceq7DasI8GF3xc5S/HnQQXEsNTNE9DRdR59Or69g1eHOCq2bWpD+U/CEuoQHSs1iSlCIMpL1cLR7o7+iovo0IAgmMOOVOaTvKqAtEPiIN/feZ9pz9rAKYBIF9T0KeBuy8D4tTaczufrXWXVSet52jqXDW7fAPjM9tlNe+nal/O6CS5ynPPdXnHq0mnCKuUavmkVby7xnd/52cfnqgeJdO1L7mCJJkjacwc9B2T1bNMzZAwXYyse/cD+N23q9RSsnZIPCSZt+rvq1l/5XL6WB2C0EgWdFMjyVy8IuDb9Xq84tFIMuvWrOaPkJMYJ+vfW7k1ktekGCFJ88Q67wjXy7816zK7FFNkDCELZ9/FAcDWTYODBTTADecAqBi2atPGqUfuuz+Yb9BJbLes5mHjxJbxxYUJPeMg80rLtq0CwKpycf4HALr9r/a33DILK5f/8+NPY7d12z1kxUXEj3R393RFmLrNW/IOkjQTuxYnJt7SS5Oc2AiXbz8tAZxJ5x/7plJ7fK59Nd2uryvZGG7XhHX+1khxBxfzQrqnbKqP4U5MYm9CJxOhO/xPgArAv3H8qh3dYwGb1rSmNa1pTWta0/5P7L8T/379oI649AAAAABJRU5ErkJggg==",
+                                "alt": "a bike light",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u4pic12",
+                                "src": "data:image/png;base64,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",
+                                "alt": "chocolates",
+                                "placement": {
+                                  "widthMm": 24,
+                                  "heightMm": 24,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 157
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "About Marek",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He never cooks. He eats in cafés."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He drinks tea, not coffee."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He doesn’t like football."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He doesn’t go to the cinema. He watches films at home."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He goes to work by bike. His bike doesn’t have a light."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "He doesn’t eat chocolate."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 6,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Present"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a cookbook"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "coffee cups"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a football"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "cinema tickets"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a bike light"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "chocolates"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Good for Dana?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Our presents:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " Dana: ______________________   Marek: ______________________"
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Does she like football?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " No, she doesn’t. / Yes, she does."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Let’s get the tickets. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Good idea."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "004",
+    "title": "The right present",
+    "summary": "Learners ask about each other’s friend and choose a birthday present for each one.",
+    "focus": "Present simple with he and she: Does she like…? Does he have…?",
+    "level": "A1",
+    "minutes": 20,
+    "interaction": "Pairs",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 1,
+    "description": "Each learner knows six facts about one friend. Their partner asks questions to find out which present is right. Only one present works for each friend.",
+    "leadIn": "Ask learners what a good birthday present is, and what a bad one is. Write two or three ideas on the board."
+  }
+}

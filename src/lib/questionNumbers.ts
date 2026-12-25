@@ -30,9 +30,16 @@ export type QuestionNumbers = {
 };
 
 const isQuestion = (node: JSONContent) => !!node.attrs?.id && !node.attrs.example && NUMBERED_TYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node);
-/** A matching set has a number for each row. */
-const rowsOf = (node: JSONContent) => (node.type === 'match' ? Math.max(1, (node.attrs?.left ?? node.attrs?.pairs ?? []).length) : node.type === 'pq' && node.attrs?.kind === 'matching' ? Math.max(1, (node.attrs.data?.statements ?? []).length) : 1);
-const rowed = (node: JSONContent) => node.type === 'match' || (node.type === 'pq' && node.attrs?.kind === 'matching');
+/** How many numbers a question takes: a matching set and minimal pairs have one for each row. */
+export const rowsOf = (node: JSONContent): number => {
+  const a = node.attrs ?? {};
+  if (node.type === 'match') return Math.max(1, (a.left ?? a.pairs ?? []).length);
+  if (node.type !== 'pq') return 1;
+  // A pair with no word to hear, or one word only, isn't shown to learners yet.
+  if (a.kind === 'pairs') return Math.max(1, ((a.data?.items ?? []) as { say?: string; options?: string[] }[]).filter((it) => it.say?.trim() && (it.options ?? []).filter((o) => o.trim()).length > 1).length);
+  return a.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
+};
+const rowed = (node: JSONContent) => node.type === 'match' || (node.type === 'pq' && ['matching', 'pairs'].includes(node.attrs?.kind));
 
 /** The question elements (an example too) in lines and table rows whose number the teacher typed, and that
  * number. “10 people came” is not a numbered line: a bare number counts only when the next or the one

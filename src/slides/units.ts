@@ -96,7 +96,7 @@ function packUnits(c: Ctx, node: NonNullable<Block['from']>, made: Block[]): Uni
       return [...(list.length ? [c.th.style === 'exam' && names?.kind === 'callout' ? keyBox(c, names.blocks.flatMap((b) => (b.kind === 'p' ? [[{ t: (b.runs[0]?.ol ?? '') + '\u00a0\u00a0\u00a0', bold: true }, ...b.runs.slice(1)]] : []))) : words(c, list, { label: true, color: th.soft, scale: 0.86, keep: true })] : []), lettered(c, asks.map((p) => ({ runs: p.runs.filter((r) => !r.blank), right: p.runs.find((r) => r.blank)?.ans ?? '' })), letters)];
     }
     case 'dictation': { const n = /\((\d+) words\)/.exec(plainRuns(said))?.[1]; return [hint(c, `Listen to your teacher and write the sentence.${n ? ` ${n} words.` : ''}`, num), writeOn(c, ans, { n: 2, w: 9 })]; }
-    case 'pairs': return ps.map((p, i) => beside(c, i || num.length ? [{ num: i + 1 }] : [], pills(c, (p.runs.find((r) => r.options)?.options ?? plainRuns(p.runs).split(': ').pop()!.split(' / ')).map((t) => ({ runs: [{ t }] })), { as: 'big', right: p.runs.find((r) => r.options)?.right?.[0] })));
+    case 'pairs': return ps.slice(1).map((p) => beside(c, p.runs.filter((r) => r.num), pills(c, (p.runs.find((r) => r.options)?.options ?? plainRuns(p.runs.filter((r) => !r.num)).split(' / ')).map((t) => ({ runs: [{ t }] })), { as: 'big', right: p.runs.find((r) => r.options)?.right?.[0] })));
     case 'fix': {
       const from = said.findIndex((r) => r.t?.startsWith('Find and correct')), text = said.slice(from + 1), was = plainRuns(text).split(/\s+/).filter(Boolean), now = (ans ?? '').split(/\s+/).filter(Boolean);
       let a = 0, z = 0;

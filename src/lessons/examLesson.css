@@ -40,7 +40,7 @@
   font-size: 16px;
   line-height: calc(1.58 * var(--dn-line, 1));
 }
-.task-frame[data-lesson-style='exam'] :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4),
+.task-frame[data-lesson-style='exam'] :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4):not(:where(.mini *)),
 .task-frame[data-lesson-style='exam'] :is(.tbox-title, .subtask .st-l) {
   color: var(--exam-navy);
   font-family: var(--exam-face);

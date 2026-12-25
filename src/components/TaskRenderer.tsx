@@ -88,7 +88,7 @@ import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
-import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, saidNumber } from '../lib/questionNumbers';
+import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 
@@ -255,7 +255,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
     if (node.type === 'randomPick') return;
     const a = node.attrs;
     if (a?.id && !a.example && QTYPES.includes(node.type ?? '') && !(node.type === 'pq' && a.kind === 'speaking') && !readOnlyClock(node))
-      n += node.type === 'match' ? Math.max(1, (a.left ?? a.pairs ?? []).length) : node.type === 'pq' && a.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
+      n += rowsOf(node);
     node.content?.forEach(walk);
   };
   if (content) walk(content);

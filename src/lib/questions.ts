@@ -1,7 +1,7 @@
 import { mergePack, scorePack, splitPack, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
-import { calAnswered, scoreCalendar, type CalExpect, type CalKey, type CalSlot } from './calendar';
+import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSlot } from './calendar';
 import { hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
@@ -25,7 +25,7 @@ export type Response = string | number | number[] | JSONContent | null | undefin
 export type Responses = Record<string, Response>;
 
 export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar', 'clock', 'miniGame'] as const;
-export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read') && !(n.type === 'clock' && n.attrs?.mode === 'show');
+export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read') && !(n.type === 'clock' && n.attrs?.mode === 'show') && !(n.type === 'miniGame' && !(n.attrs?.mini?.items ?? []).some((i: { w?: string } | null) => i?.w?.trim())); // a game with no words yet asks nothing
 export function questionAcceptsTypedAnswer(type: string): boolean {
  return ['gap','writing','tt','pq:fix','pq:transform','pq:dictation','pq:crossword'].includes(type);
 }
@@ -139,7 +139,7 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
       } else if (n.type === 'calendar' && (a.mode ?? 'read') !== 'read') {
         // Learners see the times, the locked events and the choices; the answers stay in the key.
         const slots = (a.slots ?? []) as CalSlot[];
-        key[id] = { kind: 'calendar', slots: Object.fromEntries(slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: (a.expect ?? []) as CalExpect[], review: !!a.review };
+        key[id] = calKeyOf(calAttrs(a));
         const examples = slots.filter(slot => slot.blank && slot.example && slot.answers);
         if (examples.length) {
           const entry = key[id] as CalKey;
@@ -155,7 +155,8 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
       } else if (n.type === 'clock' && a.mode !== 'show') {
         // Set the time: learners get the clock; the time they should set stays in the key.
         key[id] = { kind: 'clock', answer: normaliseTime(a.answer) };
-        out.attrs = { ...a, answer: '' };
+        // The hands never start at the answer (a clock that once showed that time starts at twelve).
+        out.attrs = { ...a, answer: '', ...(normaliseTime(a.time) === normaliseTime(a.answer) ? { time: '12:00' } : {}) };
       } else if (n.type === 'writing') {
         key[id] = { kind: 'writing', model: a.model ?? '' };
         out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [] };
@@ -343,11 +344,14 @@ const reflectAnswered = (r: Response) => {
 /** Nothing to check by itself: writing, opinions and forms go to the teacher. Their button says “Hand in”. */
 export const isHandedIn = (q: { type: string }) => q.type === 'writing' || q.type === 'reflect' || q.type === 'tt';
 
+/** A crossword's answer: the letters by square, "row,column". */
+const isLetters = (r: Response) => !!r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 export const isAnswered = (r: Response): boolean =>
   !!r && typeof r === 'object' && !Array.isArray(r) && 'files' in (r as object) ? ((r as { files: unknown[] }).files?.length ?? 0) > 0 :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'pick' in (r as object) ? (Array.isArray((r as { pick: unknown }).pick) ? ((r as { pick: unknown[] }).pick.length > 0) : typeof (r as { pick: unknown }).pick === 'number') :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'mini' in (r as object) ? hasPlayed(r) :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'cal' in (r as object) ? calAnswered(r) :
+  isLetters(r) ? Object.values(r as object).some((x) => String(x ?? '').trim()) :
   !!r && typeof r === 'object' && !Array.isArray(r) && 'ratings' in (r as object) ? reflectAnswered(r) : !!(
   r !== undefined && !(r && typeof r === 'object' && !Array.isArray(r) && !textOf(r)) &&
   r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));

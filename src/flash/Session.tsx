@@ -109,7 +109,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const answerWith = (text: string) => {
     if (!card || !s || fb) return;
     if (kind === 'listen') {
-      const v = check(text, answer, ruleFor(cfg, card, s.frontField, true));
+      const v = check(text, answer, withGap(ruleFor(cfg, card, s.frontField, true), promptOf(s, 'front')));
       const ok = v === 'right';
       spell(card.id, 'spell', seen.current.has(card.id) ? 'answer' : 'none', ok ? 'right' : writtenOut(v, text));
       if (!ok) miss(card.id);

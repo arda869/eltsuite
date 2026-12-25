@@ -51,9 +51,13 @@
 .ca-call-choice .ca-call-text { display: block; color: var(--muted); margin-top: calc(5px * var(--dn-space, 1)); }
 .ca-call-choice .btn { width: 100%; }
 .ca-fsw-progress { display: flex; align-items: center; justify-content: space-between; gap: calc(16px * var(--dn-space, 1)) 16px; margin: 0 0 calc(12px * var(--dn-space, 1)); font: 600 13px var(--sans); }
-.ca-fsw-progress progress { width: 140px; height: 7px; accent-color: var(--accent); }
+.ca-fsw-progress progress { width: 140px; height: 7px; border: 0; border-radius: 999px; overflow: hidden; appearance: none; background: var(--hair); }
+/* Drawn here: a browser's own bar is dark all along when it is empty. */
+.ca-fsw-progress progress::-webkit-progress-bar { background: var(--hair); }
+.ca-fsw-progress progress::-webkit-progress-value { background: var(--accent); }
+.ca-fsw-progress progress::-moz-progress-bar { background: var(--accent); }
 .ca-fsw .ca-fsw-row { padding: calc(14px * var(--dn-space, 1)) 16px; gap: calc(8px * var(--dn-space, 1)) 16px; border-radius: 12px; }
-.ca-fsw .ca-fsw-q { font: 400 17px/calc(1.5 * var(--dn-line, 1)) var(--serif); }
+.ca-fsw .ca-fsw-q { min-width: 0; overflow-wrap: anywhere; font: 400 17px/calc(1.5 * var(--dn-line, 1)) var(--serif); }
 .ca-fsw .ca-fsw-q small { margin-top: 5px; font: italic 400 13px/1.4 var(--serif); }
 .ca-fsw .ca-fsw-name { display: inline-flex; align-items: center; gap: calc(7px * var(--dn-space, 1)) 7px; min-height: 36px; height: auto; padding: calc(4px * var(--dn-space, 1)) 12px; }
 .ca-fsw .ca-fsw-detail { padding-top: calc(4px * var(--dn-space, 1)); font: 400 13px var(--sans); }

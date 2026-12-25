@@ -5,6 +5,7 @@ import { strongAccent } from './lessonStyle';
 import { subTaskPaperInstruction, taskInstructionOnPaper } from './paperInstruction';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
+import { activityAnswerKey } from '../communicative/answerKey';
 import { tilesKeyText } from '../communicative/tiles';
 import { snapKeyText } from '../communicative/snap';
 import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
@@ -18,7 +19,7 @@ import { cueAttrs, cueCardText, cueField } from './cueCards';
 import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../figures/figures';
 import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
-import { calAttrs, calDays, calendarKeyText, scoreCalendar, type CalSlot } from './calendar';
+import { calAttrs, calDays, calendarKeyText, calKeyOf, calShown, onCalendar, scoreCalendar, type CalSlot } from './calendar';
 import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
 import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
 import { isScored, optionLetter } from './surveyScore';
@@ -658,8 +659,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         }
         numbered(a);
         // A learner's copy without the key is already split: print it as they see it.
-        const { pub, key } = a.printPub ? { pub: d, key: null } : splitPack(kind, d, 'ws');
-        if (key) answer(a, packAnswerText({ kind: 'pack', t: kind, k: key }, pub));
+        const { pub, key } = a.printPub ? { pub: d, key: null } : splitPack(kind, d, String(a.id ?? 'ws')); // the same order, letters and grid as on screen
+        // On paper sentences have letters, and learners write the letters in order.
+        if (key) answer(a, kind === 'sentences' ? (key.order as number[]).map((i) => UP[i]).join(', ') : packAnswerText({ kind: 'pack', t: kind, k: key }, pub));
         if (key) marks += Math.max(1, scorePack({ kind: 'pack', t: kind, k: key }, undefined).max);
         const pre = numOf(a);
         const firstMade = cur.length;
@@ -720,8 +722,15 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             cur.push({ kind: 'lines', n, count: 2 });
             break;
           case 'pairs':
-            pub.items.forEach((it: { options: string[] }, i: number) => cur.push({ kind: 'p', runs: [...(i === 0 ? pre : []), { t: `${i + 1}. Circle the word you hear: ` }, { t: it.options.join(' / ') }] }));
+          {
+            // Each pair is a question, numbered on, as on screen.
+            const first = n, count = pub.items.length;
+            n += Math.max(0, count - 1);
+            if (key && count > 1) answers[answers.length - 1].label = `${first}–${first + count - 1}`;
+            cur.push({ kind: 'p', runs: [{ t: 'Circle the word you hear.' }] });
+            pub.items.forEach((it: { options: string[] }, i: number) => cur.push({ kind: 'p', runs: [...(pre.length ? [{ num: first + i }] : []), { t: it.options.join(' / ') }] }));
             break;
+          }
           case 'crossword': {
             const rows: string[][] = Array.from({ length: pub.rows }, () => Array(pub.cols).fill('■'));
             pub.clues.forEach((c: { n: number; dir: string; row: number; col: number; len: number }) => {
@@ -795,8 +804,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'communicativeActivity': {
         const config = configFromNode(node); activities.push(config);
-        // Hangman words and both crossword halves go to the answer key, for the teacher only.
-        for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
+        // Hangman words, both crossword halves, a maze's way out, right matches and corrections go to the answer key, for the teacher only.
+        for (const entry of [...gameAnswerKey(config), ...activityAnswerKey(config)]) answers.push({ n: 0, ...entry });
         for (const item of config.items) {
           activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}, keyed: t.keyed},lessonStyle).blocks;
           // Words with their marks on cards and squares (src/communicative/richFields.ts): each field, and
@@ -904,7 +913,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const cal = calAttrs(a);
         if (cal.mode !== 'read') {
           numbered(a);
-          const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review, ...(isPair(cal) ? { pair: true } : {}) };
+          const key = { ...calKeyOf(cal), ...(isPair(cal) ? { pair: true } : {}) };
           const shared = isPair(cal) ? pairShared(pairFree(cal)) : [];
           const text = isPair(cal) ? (shared.length === 1 ? `Both learners are free: ${pairSlotLabel(cal, shared[0])}` : '') : calendarKeyText(cal, key);
           if (text) answer(a, text);
@@ -1284,9 +1293,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         out.push(shaded(ACC_TINT, [...(b.title ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label(b.title)], spacing: { after: 80 } })] : []), ...b.cells.flatMap((c, i) => [new Paragraph({ keepNext: kn, keepLines: true, children: [label(`${i + 1}${c.label ? '  ' + c.label : ''}`)], spacing: { before: 60 } }), ...(toParas(c.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
       else if (b.kind === 'snake') out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: { before: 120, after: 120 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: b.letters.split('').join(' '), font: SERIF, size: S(24), characterSpacing: 20 })] }));
       else if (b.kind === 'calendar') {
-        const cal = calAttrs(b.attrs);
+        const cal = calShown(calAttrs(b.attrs));
         const days = calDays(cal);
-        const lines = cal.slots.map((x) => `${days[x.day]?.label ?? ''} ${x.time}: ${x.blank && !x.example ? '__________' : x.example ? x.answers?.[0] ?? x.text : x.text}`);
+        const lines = cal.slots.filter((x) => onCalendar(cal, x)).map((x) => `${days[x.day]?.label ?? ''} ${x.time}: ${x.blank && !x.example ? '__________' : x.example ? x.answers?.[0] ?? x.text : x.text}`);
         out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [label('CALENDAR  '), new TextRun({ text: [cal.title, ...lines].filter(Boolean).join(' — '), font: SERIF })] }));
       } else if (b.kind === 'clock') {
         const ck = clockAttrs(b.attrs);

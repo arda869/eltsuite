@@ -2214,6 +2214,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .pq-col { display: flex; flex-direction: column; gap: calc(8px * var(--dn-space, 1)) 8px; min-height: calc(120px * var(--dn-space, 1)); padding: calc(10px * var(--dn-space, 1)) 10px; border: 1px solid var(--hair); border-radius: 14px; background: var(--paper-soft); transition: border-color 0.15s, background 0.15s; }
 .pq-col.ready { border-color: var(--accent); background: rgba(217, 143, 99, 0.05); cursor: pointer; }
 .pq-col-head { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+button.pq-col-head { border: 0; background: none; padding: 0; text-align: left; cursor: inherit; } button.pq-col-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .pq-col-items { display: flex; flex-wrap: wrap; gap: calc(6px * var(--dn-space, 1)) 6px; }
 .pq-col .bank-word { font-family: var(--hand); color: var(--pen); }
 .bank-word.right { border-color: #7f9c84; color: var(--right) !important; }

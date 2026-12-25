@@ -1,6 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { listLabel } from './listLabel';
-import { numberQuestions, saidNumber } from './questionNumbers';
+import { numberQuestions, rowsOf, saidNumber } from './questionNumbers';
 import { isAnswered, questionIds, type Responses } from './questions';
 
 // What a question is called beside its task (the answers pane, one learner's answers): the number the
@@ -42,10 +42,7 @@ const find = (n: JSONContent | null, id: string): JSONContent | null => {
   return null;
 };
 /** How many of the task's numbers a question takes: a matching set has one for each row. */
-const rowsOfQuestion = (doc: JSONContent | null, id: string) => {
-  const n = find(doc, id), a = n?.attrs;
-  return n?.type === 'match' ? Math.max(1, (a?.left ?? a?.pairs ?? []).length) : n?.type === 'pq' && a?.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
-};
+const rowsOfQuestion = (doc: JSONContent | null, id: string) => { const n = find(doc, id); return n ? rowsOf(n) : 1; };
 
 /** “3 of 5 answered”, counted the way the task is numbered: each row of a matching set is one.
  * `drawn`: with it, only the questions on cards drawn so far count (questionIds). */

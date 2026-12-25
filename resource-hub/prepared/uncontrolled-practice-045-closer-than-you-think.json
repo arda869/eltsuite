@@ -1,0 +1,719 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Closer than you think",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Closer than you think",
+        "instructions": "How well can you read your partner? Mark what you think, then guess what they think.",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          320
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Put a cross on each line for your own opinion. Don’t show your partner."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Put a circle where you think your partner’s cross is."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Compare. Talk about the two where you were most wrong. Then try to move your partner one step on one statement."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          360
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u45pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "Two people hide their papers and study each other.",
+                                "placement": {
+                                  "widthMm": 84,
+                                  "heightMm": 56,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 548
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u45act2",
+                "kind": "opinion",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": true,
+                  "lowLabel": "Strongly disagree",
+                  "highLabel": "Strongly agree"
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "People were happier before smartphones.",
+                    "activityItemId": "u45act2c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "People were happier before smartphones."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You can’t be close friends with your boss.",
+                    "activityItemId": "u45act2c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You can’t be close friends with your boss."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Being bored is good for you.",
+                    "activityItemId": "u45act2c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Being bored is good for you."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "It’s rude to be more than ten minutes late.",
+                    "activityItemId": "u45act2c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "It’s rude to be more than ten minutes late."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Experience matters more than qualifications.",
+                    "activityItemId": "u45act2c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Experience matters more than qualifications."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Small talk is a waste of time.",
+                    "activityItemId": "u45act2c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Small talk is a waste of time."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You should never lend money to friends.",
+                    "activityItemId": "u45act2c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You should never lend money to friends."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Predictions within one step:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ____ "
+                },
+                {
+                  "type": "text",
+                  "text": "out of seven.",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I’d say… · I tend to think… · I’m not convinced that… · Up to a point."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I thought you’d agree with that. · What makes you say that? · You’ve got a point."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners mark their own opinion on seven statements, predict their partner’s, then compare. They discuss the ones they got most wrong."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out how well you can predict a partner’s opinions, then try to change one."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Giving and softening opinions"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I’d say… I tend to think… Up to a point.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I’m not convinced that… I thought you’d agree with that.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Small talk is a waste of time",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Say where you stand and soften it: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I tend to think it’s useful, up to a point",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I’d say…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I tend to think…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I’m not convinced that…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Up to a point",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. Learners put a cross on each line for their own view. They work alone and hide their page."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs. Still without talking, they put a circle on each line where they think their partner’s cross is."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. Compare your cross and their circle for one statement."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs compare all seven lines and count how many predictions were within one step. Set a time limit of five minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Pairs then discuss the two statements where they were most wrong about each other. Each learner chooses one statement and tries to move their partner one step. Give ten minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners soften their opinions and respond to each other."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask who predicted best and who changed their mind. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Pairs rewrite the statement they disagreed on most so that both of them can put their cross at "
+                },
+                {
+                  "type": "text",
+                  "text": "Strongly agree",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "045",
+    "title": "Closer than you think",
+    "summary": "Learners mark their opinions, predict their partner’s and discuss the statements they got most wrong.",
+    "focus": "Giving and softening opinions: I’d say, I tend to think, up to a point",
+    "level": "B2",
+    "minutes": 25,
+    "interaction": "Pairs",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 1,
+    "description": "Seven statements about phones, bosses, boredom and money. Learners mark their own view and predict their partner’s, compare the two and try to move each other one step.",
+    "leadIn": "Ask learners how well they think they know the person next to them: out of ten?"
+  }
+}

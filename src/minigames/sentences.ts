@@ -329,6 +329,6 @@ export function lineProblem(game: string, item: MiniItem): string {
   }
   return '';
 }
-/** The lines a sentence game can play: Sentence train needs no clue, and Echo cave has none. */
-export const playableLines = (game: string, items: MiniItem[]): MiniItem[] => items.map((i) => ({ w: i.w.trim(), c: game === 'echo' ? '' : i.c.trim() })).filter((i) => i.w && (game !== 'bugs' || i.c) && !lineProblem(game, i));
+/** The lines a sentence game can play: Sentence train and Echo cave need no clue. */
+export const playableLines = (game: string, items: MiniItem[]): MiniItem[] => items.map((i) => ({ w: i.w.trim(), c: i.c.trim() })).filter((i) => i.w && (game !== 'bugs' || i.c) && !lineProblem(game, i));
 export const lineIn = (game: MiniGame, words: MiniItem[], i: number): Line => lineOf(words[i], namesIn(words), !!game.settings.capitals);

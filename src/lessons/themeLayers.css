@@ -390,7 +390,7 @@
 /* The instruction is in italics however it was written; what is in bold stands upright. */
 /* One readable width for reading and answering. Boards, pictures and activities keep theirs. */
 .task-frame[data-lesson-style='exam'] .frame-body .task-body :is(.para, .mcq-q, .writing-q, .tbox, .pq-mm-q, .match-q, blockquote, ul, ol) { max-width: var(--x-w); }
-.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4) { text-align: left; font: 700 17px/1.35 var(--exam-face); color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4):not(:where(.mini *)) { text-align: left; font: 700 17px/1.35 var(--exam-face); color: var(--x-ink); }
 /* Question numbers: bold, in the class colour, clear of the words on both sides. */
 .task-frame[data-lesson-style='exam'] .q-num, .task-frame[data-lesson-style='exam'] .match-left > li > .q-num, .task-frame[data-lesson-style='exam'] .gap-wrap:has(.drop-slot) > .q-num { font-family: var(--exam-face) !important; font-weight: 700 !important; font-size: 1em !important; color: var(--x-strong) !important; margin: 0 .4em 0 0 !important; }
 .task-frame[data-lesson-style='exam'] .gap-wrap > .q-num { margin-left: .2em !important; }

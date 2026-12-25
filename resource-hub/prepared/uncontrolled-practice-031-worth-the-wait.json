@@ -1,0 +1,680 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Worth the wait?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Worth the wait?",
+        "instructions": "Some people will wait an hour for a good pizza. Others leave after five minutes. What about your group?",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Circle your own answers."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Ask everyone in your group. Put a tick for each answer and ask why."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Decide who is the most patient. Then agree: what is a fair time to wait for a friend?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u31pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A queue outside a small restaurant.",
+                                "placement": {
+                                  "widthMm": 54,
+                                  "heightMm": 36,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 352
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u31act2",
+                "kind": "survey",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": true
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "How long would you wait for a table at a very good restaurant?",
+                    "options": [
+                      "I wouldn’t wait",
+                      "15 minutes",
+                      "30 minutes",
+                      "An hour or more"
+                    ],
+                    "activityItemId": "u31act2c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "How long would you wait for a table at a very good restaurant?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "How long would you wait for a friend who’s late and isn’t answering?",
+                    "options": [
+                      "10 minutes",
+                      "20 minutes",
+                      "40 minutes",
+                      "As long as it takes"
+                    ],
+                    "activityItemId": "u31act2c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "How long would you wait for a friend who’s late and isn’t answering?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "How long would you wait on the phone to speak to a company?",
+                    "options": [
+                      "2 minutes",
+                      "10 minutes",
+                      "30 minutes",
+                      "Until they answer"
+                    ],
+                    "activityItemId": "u31act2c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "How long would you wait on the phone to speak to a company?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "How long would you wait for a reply to an important message before writing again?",
+                    "options": [
+                      "An hour",
+                      "A day",
+                      "Three days",
+                      "A week"
+                    ],
+                    "activityItemId": "u31act2c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "How long would you wait for a reply to an important message before writing again?"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "How long would you queue for free tickets to see your favourite band?",
+                    "options": [
+                      "I wouldn’t queue",
+                      "An hour",
+                      "Half a day",
+                      "All night"
+                    ],
+                    "activityItemId": "u31act2c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "How long would you queue for free tickets to see your favourite band?"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The most patient person in our group:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ______________   "
+                },
+                {
+                  "type": "text",
+                  "text": "A fair time to wait for a friend:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " ______________"
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I’d wait about half an hour, but only if… · I wouldn’t wait at all."
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "It depends on the friend. · Really? Why so long?"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners find out how long the people in their group would wait in five situations, decide who is the most patient and agree a fair time to wait."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the most patient person in the group and agree a fair time to wait for a friend."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Would",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " for imagined situations"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "How long would you wait for a table? I’d wait about twenty minutes.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I wouldn’t wait at all. I’d go somewhere else.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell the class about the last time you waited a long time for something. Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "How long would you wait for a bus before you started walking?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Take a few answers."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I’d wait…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I wouldn’t wait more than…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It depends on…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " on the board. Model and drill the contractions."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. Learners read the five questions and circle their own answers."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of four. Demonstrate with one group: ask the first question, tick the answers and ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Why so long?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners ask everyone in their group and put a tick for each answer. Set a time limit of twelve minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that learners give reasons and that everyone is asked."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Groups decide who is the most patient and who is the least. Then they agree a fair time to wait for a friend who is late."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask each group for its most patient person and its fair time. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell the group about the longest they have ever waited for something, and if it was worth it."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "031",
+    "title": "Worth the wait?",
+    "summary": "Learners find out how long each person in the group would wait in five situations and who is the most patient.",
+    "focus": "Would for imagined situations: How long would you wait? I’d…, I wouldn’t…",
+    "level": "A2/B1",
+    "minutes": 25,
+    "interaction": "Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "A table at a restaurant, a late friend, a company’s phone line. Learners ask everyone in their group how long they would wait and why, find the most patient person and agree a fair time to wait for a friend.",
+    "leadIn": "Ask learners what they do while they are waiting for a bus or a train."
+  }
+}

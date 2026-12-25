@@ -2,7 +2,9 @@ import { currentOrg } from './admin';
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
-import { keyRef, notesRef, tasksCol } from './tasks';
+import { notesRef, tasksCol } from './tasks';
+import { packActivityPictures, unpackActivityPictures } from '../communicative/privatePictures';
+import { forAnyone, partsFor, readTaskParts, writeTaskParts } from './taskParts';
 import { mediaDoc } from './media';
 import { mediaIds, remap } from './fullcopy';
 import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
@@ -117,10 +119,10 @@ async function fillShare(id: string, s: Omit<Share, 'id'>) {
     let order = 0;
     for (const t of snap.docs) {
       if (s.kind === 'task' && t.id !== s.src.taskId) continue;
-      const [k, n] = await Promise.all([getDoc(keyRef(classId, itemId, t.id)), s.notes ? getDoc(notesRef(classId, itemId, t.id)) : Promise.resolve(null)]);
-      const data = strip(t.data());
-      mediaIds(data, ids);
-      await setDoc(doc(db, 'shares', id, 'tasks', t.id), { data, key: k.exists() ? k.data() : {}, ...(n?.exists() ? { notes: strip(n.data()) } : {}), order: order++ });
+      const [parts, n] = await Promise.all([readTaskParts(classId, itemId, t.id, strip(t.data())), s.notes ? getDoc(notesRef(classId, itemId, t.id)) : Promise.resolve(null)]);
+      const { data: all, key } = await packActivityPictures(parts, classId, (picture, d) => setDoc(mediaDoc(space, picture), d)), data = forAnyone(all);
+      mediaIds([data, key], ids);
+      await setDoc(doc(db, 'shares', id, 'tasks', t.id), { data, key, ...(n?.exists() ? { notes: strip(n.data()) } : {}), order: order++ });
       if (data.kind !== 'section') count++;
     }
     await copyMediaKeep(classId, space, ids);
@@ -227,7 +229,9 @@ async function carry(space: string, toClass: string, values: unknown[]) {
   return map;
 }
 export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: string, toItem: string) {
-  const map = await carry('share:' + sh.id, toClass, tasks.map((t) => [t.data, t.key]));
+  const space = 'share:' + sh.id, picture = async (id: string) => (await getDoc(mediaDoc(space, id)).catch(() => null))?.data();
+  tasks = await unpackActivityPictures(tasks, toClass, picture);
+  const map = await carry(space, toClass, tasks.map((t) => [t.data, t.key]));
   const existing = await getDocs(tasksCol(toClass, toItem));
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   let first = '';
@@ -237,12 +241,10 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
     first ||= r.id;
     ids[t.id] = r.id;
     const b = writeBatch(db);
-    const data: DocumentData = withoutExam(remap(t.data, map) as DocumentData);
+    const { data, key } = await partsFor(toClass, { data: forAnyone(withoutExam(remap(t.data, map) as DocumentData)), key: remap(t.key, map) as DocumentData });
     delete data.family;
     delete data.variants;
-    b.set(r, { ...data, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    b.set(keyRef(toClass, toItem, r.id), remap(t.key, map) as DocumentData);
-    if (t.notes) b.set(notesRef(toClass, toItem, r.id), { ...t.notes, updatedAt: serverTimestamp() });
+    writeTaskParts(b, toClass, toItem, r.id, { data: { ...data, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await b.commit();
   }
   // A whole lesson, made as a lesson of its own, brings its plan. Added to a lesson that has tasks, it keeps that lesson's plan.
