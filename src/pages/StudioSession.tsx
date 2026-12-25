@@ -197,7 +197,7 @@ export function StudioSession() {
   useEffect(() => () => void setQuiet(me?.uid, 0), [me?.uid]);
   // My level, ten times a second, for everyone's live view of the tracks.
   useEffect(() => {
-    if (!recording || !s?.startAt || !me || count > 0) return;
+    if (!recording || !s?.startAt || !me || count > 0 || Date.now() + offset.current < s.startAt) return; // not in the count: nobody is recorded yet
     const peaks: number[] = [];
     const buf = new Float32Array(1024);
     const startAt = s.startAt;
@@ -265,7 +265,7 @@ export function StudioSession() {
   // Every recording made here can still be opened: the last one, unless another is chosen.
   const [pickRound, setPickRound] = useState(0);
   const rounds = [...new Set(takes.map((t) => t.round))].sort((a, b) => a - b);
-  const openRound = pickRound && rounds.includes(pickRound) ? pickRound : round;
+  const openRound = pickRound && rounds.includes(pickRound) ? pickRound : rounds.includes(round) ? round : rounds.at(-1) ?? round;
   const openTakes = takes.filter((t) => t.round === openRound);
   // Only the voices this round really has: someone who never recorded isn’t waited for.
   const expected = (s?.members ?? []).filter((u) => roundTakes.some((t) => t.uid === u) || live.some((l) => l.uid === u && l.round === round && l.peaks.length));
@@ -333,9 +333,10 @@ export function StudioSession() {
   const lanes = s.members.map((u) => ({ u, l: live.find((x) => x.uid === u && x.round === round) }));
   const span = Math.max(LIVE_RATE * 30, ...lanes.map((x) => x.l?.peaks.length ?? 0), recording ? Math.ceil((elapsed / 1000) * LIVE_RATE) + LIVE_RATE * 5 : 0);
   const myLevel = levels[me.uid] ?? 0;
-  const stopped = s.state === 'stopped' && round > 0;
-  const missing = expected.filter((u) => u !== me.uid && !roundTakes.some((t) => t.uid === u)).map(nameOf);
   const unsent = voices.list.some((t) => t.round === round);
+  // Stopped in the count, with nothing recorded before: it is as it was before the first recording.
+  const stopped = s.state === 'stopped' && round > 0 && !!(takes.length || expected.length || sending || unsent);
+  const missing = expected.filter((u) => u !== me.uid && !roundTakes.some((t) => t.uid === u)).map(nameOf);
   const isHere = (u: string) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000);
   const end = async () => {
     if (!(await ask('End the session? The tracks here go for everyone who hasn’t kept their own copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
@@ -379,7 +380,7 @@ export function StudioSession() {
             <audio key={u} autoPlay ref={(el) => el && el.srcObject !== st && (el.srcObject = st)} />
           ))}
 
-          {round > 0 && (
+          {(recording || stopped) && (
             <section className="rt-tracks" aria-label={`Round ${round}, as it records`}>
               {lanes.map(({ u, l }, i) => {
                 const take = roundTakes.some((t) => t.uid === u), peaks = l?.peaks ?? [];

@@ -1183,6 +1183,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   const [title, setTitle] = useState(source.title || source.name);
   const [error, setError] = useState('');
+  // What went wrong is read now, not after the last small note has gone.
+  useEffect(() => { if (error || recError) setNoteText(''); }, [error, recError]);
   const [scriptSaving, setScriptSaving] = useState(false);
   // How the editor closes once a save asked for on the way out is done.
   const leaving = useRef<'mark' | (() => void) | null>(null);
