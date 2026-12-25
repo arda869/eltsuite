@@ -15,6 +15,7 @@ import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';
 import { ask, tell } from '../lib/ask';
 import { DOC_NODES, addPictures } from './docKit';
+import { KeepRedo } from './keepRedo';
 import { DocTab, DocumentIndent, DocumentSection, PageBreak, sectionRunning } from './DocumentStructure';
 import { ShowMarks } from './marks';
 import { BUILD } from './guard';
@@ -246,6 +247,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
       RunKeys.configure({ close: () => live.current.close() }),
       Placeholder.configure({ placeholder: part === 'header' ? 'Write the header' : 'Write the footer' }),
       Collaboration.configure({ document: hf.session.doc, field: runField(field) }),
+      KeepRedo,
       CollaborationCursor.configure({ provider: hf.session.provider, user: { name: hf.me.name || 'Someone', color: hf.color, uid: hf.me.uid, build: BUILD } }),
     ],
     editorProps: {

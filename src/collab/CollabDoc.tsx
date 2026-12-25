@@ -97,6 +97,7 @@ import { newIpa } from '../editor/Ipa';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
+import { KeepRedo } from './keepRedo';
 import { wholeText } from './versions';
 import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
@@ -351,6 +352,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         CommentPlaces.configure({ get: () => places.current }),
         Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
         Collaboration.configure({ document: session.doc, field: fieldOf(tabId) }),
+        KeepRedo,
         CollaborationCursor.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
         NewerGuard,
         ShowMarks,
