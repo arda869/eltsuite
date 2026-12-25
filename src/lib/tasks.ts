@@ -19,6 +19,7 @@ import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import { turner } from './keptPlaces';
+import { mergeMark } from './markKeeping';
 import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
 import { noteFeature } from '../discovery/store';
@@ -214,17 +215,21 @@ export async function setCorrection(classId: string, taskId: string, learnerUid:
   await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
 }
 
-// The teacher's mark and comment for a long answer.
-export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark) {
-  const answer = await getDoc(answerRef(classId, taskId, learnerUid));
-  const itemId = answer.data()?.itemId;
-  if (typeof itemId === 'string') {
-    const key = await getDoc(keyRef(classId, itemId, taskId));
-    if (key.data()?.[qid]?.ungraded) mark = { score: null, comment: mark.comment };
-  }
-  const a = answer.data() as AnswerDoc | undefined;
-  await updateDoc(answerRef(classId, taskId, learnerUid), { [`marks.${qid}`]: mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: mark } }) });
-  if (mark.score !== null || mark.comment.trim()) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+// The teacher's mark and comment for a long answer. `was` is what the teacher saw before changing it: what another
+// teacher has changed since stays, and if both changed the same thing nothing is saved and the other mark is given back.
+export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null): Promise<Mark | null> {
+  const ref = answerRef(classId, taskId, learnerUid);
+  const theirs = await runTransaction(db, async (tx) => {
+    const a = (await tx.get(ref)).data() as AnswerDoc | undefined, now = a?.marks?.[qid] ?? null;
+    const key = typeof a?.itemId === 'string' ? (await tx.get(keyRef(classId, a.itemId, taskId))).data() : undefined;
+    const mine: Mark = key?.[qid]?.ungraded ? { score: null, comment: mark.comment } : mark;
+    const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, now);
+    if (both.clash) return now;
+    tx.update(ref, { [`marks.${qid}`]: both.mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: both.mark } }) });
+    return null;
+  });
+  if (!theirs && (mark.score !== null || mark.comment.trim())) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+  return theirs;
 }
 
 export const answerRef = (classId: string, taskId: string, uid: string) => doc(db, 'classes', classId, 'answers', `${taskId}_${uid}`);
