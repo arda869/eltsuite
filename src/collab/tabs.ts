@@ -12,8 +12,15 @@ export const fieldOf = (id: string) => (id === 'default' ? 'default' : `tab-${id
 const listOf = (doc: Y.Doc) => doc.getArray<DocTab>('tabList');
 
 export function readTabs(doc: Y.Doc): DocTab[] {
-  const list = listOf(doc).toArray().filter((t) => t && typeof t.id === 'string');
-  return list.length ? list : [FIRST_TAB];
+  // Two people changing the tabs at once can leave the same tab in the list twice. It is one tab, with one text, so
+  // it shows once: in its first place, under the name somebody gave it when only one of the two has one.
+  const list = new Map<string, DocTab>();
+  for (const t of listOf(doc).toArray()) {
+    if (!t || typeof t.id !== 'string') continue;
+    const was = list.get(t.id);
+    if (!was || (/^Tab \d+$/.test(was.title) && !/^Tab \d+$/.test(t.title))) list.set(t.id, t);
+  }
+  return list.size ? [...list.values()] : [FIRST_TAB];
 }
 
 export function useDocTabs(doc: Y.Doc | undefined) {
@@ -31,15 +38,16 @@ export function useDocTabs(doc: Y.Doc | undefined) {
 
 const newTabId = () => Math.random().toString(36).slice(2, 10);
 
-// The list is written the first time it changes, starting from the one virtual first tab.
-function edit(doc: Y.Doc, f: (list: DocTab[]) => DocTab[]) {
+// Only the tab that changes is written, so what someone else does to the others at the same moment stays. The one
+// virtual first tab is written the first time the list changes.
+function edit(doc: Y.Doc, f: (a: Y.Array<DocTab>, place: (id: string) => number) => void) {
   const a = listOf(doc);
   doc.transact(() => {
-    const next = f(readTabs(doc));
-    a.delete(0, a.length);
-    a.insert(0, next);
+    if (!readTabs(doc).some((t) => a.toArray().some((x) => x?.id === t.id))) a.insert(0, [FIRST_TAB]);
+    f(a, (id) => a.toArray().findIndex((t) => t?.id === id));
   });
 }
+const drop = (a: Y.Array<DocTab>, id: string) => { for (let i = a.length - 1; i >= 0; i--) if (a.get(i)?.id === id) a.delete(i, 1); };
 
 export function nextTabTitle(tabs: DocTab[]) {
   let n = tabs.length + 1;
@@ -49,11 +57,9 @@ export function nextTabTitle(tabs: DocTab[]) {
 
 export function addTab(doc: Y.Doc, title?: string, after?: string): string {
   const id = newTabId();
-  edit(doc, (list) => {
-    const at = after ? list.findIndex((t) => t.id === after) + 1 : list.length;
-    const next = [...list];
-    next.splice(at > 0 ? at : list.length, 0, { id, title: (title || nextTabTitle(list)).slice(0, 80) });
-    return next;
+  edit(doc, (a, place) => {
+    const at = after ? place(after) + 1 : 0;
+    a.insert(at > 0 ? at : a.length, [{ id, title: (title || nextTabTitle(readTabs(doc))).slice(0, 80) }]);
   });
   return id;
 }
@@ -61,17 +67,21 @@ export function addTab(doc: Y.Doc, title?: string, after?: string): string {
 export function renameTab(doc: Y.Doc, id: string, title: string) {
   const t = title.trim().slice(0, 80);
   if (!t) return;
-  edit(doc, (list) => list.map((x) => (x.id === id ? { ...x, title: t } : x)));
+  edit(doc, (a, place) => {
+    const i = place(id);
+    if (i < 0) return;
+    const was = a.get(i);
+    drop(a, id);
+    a.insert(i, [{ ...was, title: t }]);
+  });
 }
 
 export function moveTab(doc: Y.Doc, id: string, by: number) {
-  edit(doc, (list) => {
-    const i = list.findIndex((t) => t.id === id);
-    const j = i + by;
-    if (i < 0 || j < 0 || j >= list.length) return list;
-    const next = [...list];
-    [next[i], next[j]] = [next[j], next[i]];
-    return next;
+  const tabs = readTabs(doc), i = tabs.findIndex((t) => t.id === id), j = i + by;
+  if (i < 0 || j < 0 || j >= tabs.length) return;
+  edit(doc, (a, place) => {
+    drop(a, id);
+    a.insert(place(tabs[j].id) + (by > 0 ? 1 : 0), [tabs[i]]);
   });
 }
 
@@ -92,7 +102,7 @@ export function removeTab(doc: Y.Doc, id: string) {
   const tabs = readTabs(doc);
   if (tabs.length < 2) return;
   doc.transact(() => {
-    edit(doc, (list) => list.filter((t) => t.id !== id));
+    edit(doc, (a) => drop(a, id));
     const f = doc.getXmlFragment(fieldOf(id));
     f.delete(0, f.length);
   });

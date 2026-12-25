@@ -36,6 +36,9 @@ export class RtdbProvider {
   private onSynced: ((p: RtdbProvider) => void)[] = [];
   private awRef: DatabaseReference;
   private dead = false;
+  /** Where this tab keeps what isn’t saved, and what it last put there. Two tabs never write in the same place. */
+  private draft: { key: string; now: string } | null = null;
+  private found = new Map<string, string>();
 
   // folds: may fold the list of changes into a snapshot. In a class notebook only a teacher's screen does.
   constructor(key: string, doc: Y.Doc, uid: string, writable = true, private folds = true) {
@@ -47,8 +50,11 @@ export class RtdbProvider {
     this.awRef = collabRef(key, `aw/${doc.clientID}`);
     if (this.writable) {
       try {
-        const stored = localStorage.getItem(this.draftKey());
-        if (stored) this.pending = [unb64(stored)];
+        // What was not saved last time, from every tab it was written in.
+        for (const k of Object.keys(localStorage)) if (k === this.draftKey() || k.startsWith(this.draftKey() + ':')) {
+          const stored = localStorage.getItem(k);
+          try { if (stored) { this.pending.push(unb64(stored)); this.found.set(k, stored); } } catch { /* not ours to read: it stays */ }
+        }
       } catch { /* Keep edits in memory if device storage is unavailable. */ }
     }
     if (this.pending.length) this.saveStatus = 'pending';
@@ -74,9 +80,19 @@ export class RtdbProvider {
   retrySave() { if (this.writable) this.flush(); }
   private persist() {
     try {
-      const unsaved = [...(this.inFlight ? [this.inFlight] : []), ...this.pending];
-      if (unsaved.length) localStorage.setItem(this.draftKey(), b64(Y.mergeUpdates(unsaved)));
-      else localStorage.removeItem(this.draftKey());
+      const unsaved = [...(this.inFlight ? [this.inFlight] : []), ...this.pending], base = this.draftKey();
+      const kept = this.draft && localStorage.getItem(this.draft.key) === this.draft.now ? this.draft : null;
+      if (unsaved.length) {
+        const key = kept?.key ?? (localStorage.getItem(base) === null ? base : `${base}:${this.doc.clientID}`), now = b64(Y.mergeUpdates(unsaved));
+        localStorage.setItem(key, now);
+        this.draft = { key, now };
+        return;
+      }
+      if (kept) localStorage.removeItem(kept.key);
+      this.draft = null;
+      // Another tab may have written more since: what is there now is its own.
+      this.found.forEach((was, k) => { if (localStorage.getItem(k) === was) localStorage.removeItem(k); });
+      this.found.clear();
     } catch { /* Keep the in-memory queue. */ }
   }
   private connect() {
@@ -92,7 +108,8 @@ export class RtdbProvider {
   }
 
   private async start() {
-    const [snap, list] = await Promise.all([get(collabRef(this.key, 'snap')), get(collabRef(this.key, 'u'))]);
+    // The changes first, then the snapshot: if someone folds the changes into it in between, they are in both, never in neither.
+    const list = await get(collabRef(this.key, 'u')), snap = await get(collabRef(this.key, 'snap'));
     if (this.dead) return;
     Y.transact(
       this.doc,
@@ -178,7 +195,11 @@ export class RtdbProvider {
   async compact() {
     if (!this.writable || !this.folds) return;
     const keys = [...this.seen];
-    const patch: Record<string, unknown> = { snap: { s: b64(Y.encodeStateAsUpdate(this.doc)), at: serverTimestamp(), by: this.uid } };
+    // With whatever someone else folded in meanwhile.
+    const now = await get(collabRef(this.key, 'snap')).catch(() => null);
+    if (!now || this.dead) return;
+    const was = (now.val() as { s?: string } | null)?.s, mine = Y.encodeStateAsUpdate(this.doc);
+    const patch: Record<string, unknown> = { snap: { s: b64(was ? Y.mergeUpdates([unb64(was), mine]) : mine), at: serverTimestamp(), by: this.uid } };
     keys.forEach((k) => (patch['u/' + k] = null));
     await update(collabRef(this.key), patch).catch(() => {});
   }
@@ -222,7 +243,7 @@ export const setLock = (classId: string, key: string, v: boolean) => set(lockRef
 
 // Everything written in a document so far, as one update (for starting another from it).
 export async function readState(key: string, strict=false): Promise<Uint8Array | null> {
-  const [snap, list] = await Promise.all([get(collabRef(key, 'snap')).catch(e => {if(strict)throw e;return null;}), get(collabRef(key, 'u')).catch(e => {if(strict)throw e;return null;})]);
+  const list = await get(collabRef(key, 'u')).catch(e => {if(strict)throw e;return null;}), snap = await get(collabRef(key, 'snap')).catch(e => {if(strict)throw e;return null;});
   const parts: Uint8Array[] = [];
   const s = snap?.val() as { s?: string } | null;
   if (s?.s) parts.push(unb64(s.s));

@@ -29,4 +29,16 @@ const whole = T.allTabsJSON(doc, (f) => ({ content: f.toArray().map((n) => ({ ty
 assert.deepEqual(whole.content.filter((n) => n.type === 'heading').map((n) => n.content[0].text), ['Learner B (copy)', 'Tab 1']);
 T.removeTab(doc, c); assert.throws(() => assert.notEqual(T.readTabs(doc).length, 1));
 T.removeTab(doc, 'default'); assert.equal(T.readTabs(doc).length, 1, 'the last tab stays');
+
+// Two people changing the tabs at the same moment: nothing doubles and no text goes.
+const pair = (f) => { const x = new Y.Doc(), y = new Y.Doc(); x.getXmlFragment('default').insert(0, [para('Aims')]); if (f) f(x); Y.applyUpdate(y, Y.encodeStateAsUpdate(x)); return [x, y, () => { const u = Y.encodeStateAsUpdate(x), v = Y.encodeStateAsUpdate(y); Y.applyUpdate(x, v); Y.applyUpdate(y, u); assert.deepEqual(T.readTabs(x), T.readTabs(y)); }]; };
+const titles = (d) => T.readTabs(d).map((t) => t.title).sort();
+{ const [x, y, meet] = pair(); T.addTab(x, 'Mine'); T.addTab(y, 'Theirs'); meet(); assert.deepEqual(titles(x), ['Mine', 'Tab 1', 'Theirs']); }
+{ let one; const [x, y, meet] = pair((d) => { one = T.addTab(d, 'One'); }); T.renameTab(x, one, 'Renamed'); T.addTab(y, 'Two'); T.moveTab(y, 'default', 1); meet(); assert.deepEqual(titles(x), ['Renamed', 'Tab 1', 'Two']); assert.equal(textOf(x.getXmlFragment('default')), 'Aims'); }
+{ let one; const [x, y, meet] = pair((d) => { one = T.addTab(d, 'One'); d.getXmlFragment(T.fieldOf(one)).insert(0, [para('Kept')]); }); T.removeTab(x, 'default'); T.renameTab(y, one, 'Still here'); meet(); assert.deepEqual(titles(x), ['Still here']); assert.equal(textOf(x.getXmlFragment(T.fieldOf(one))), 'Kept'); }
+// A document doubled by an older version of the app: each tab shows once, with its text, and taking one away leaves the other.
+{ const x = new Y.Doc(); x.getXmlFragment('default').insert(0, [para('Aims')]); x.getXmlFragment('tab-b').insert(0, [para('Lisbon')]);
+  x.getArray('tabList').insert(0, [T.FIRST_TAB, { id: 'b', title: 'Tab 2' }, T.FIRST_TAB, { id: 'b', title: 'Learner B' }]);
+  assert.deepEqual(T.readTabs(x).map((t) => t.title), ['Tab 1', 'Learner B']); assert.equal(textOf(x.getXmlFragment('default')) + textOf(x.getXmlFragment('tab-b')), 'AimsLisbon');
+  T.moveTab(x, 'b', -1); assert.deepEqual(T.readTabs(x).map((t) => t.id), ['b', 'default']); T.removeTab(x, 'default'); assert.deepEqual(T.readTabs(x).map((t) => t.id), ['b']); assert.equal(textOf(x.getXmlFragment('tab-b')), 'Lisbon'); }
 console.log('PASS document tabs');
