@@ -1,3 +1,4 @@
+import { standing } from './keptPlaces';
 import { isAnswered, isHandedIn, questionIds } from './questions';
 import type { AnswerDoc, Task } from './tasks';
 
@@ -15,7 +16,7 @@ export const savesItself = (task: Pick<Task, 'afterCheck' | 'exam'>, qs: { type:
 export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { needsLevel?: boolean }, answer: Pick<AnswerDoc, 'responses' | 'checked'> | undefined, examHandedIn = false): TaskEnd {
   const responses = answer?.responses ?? {};
   const qs = questionIds(task.content ?? null, responses);
-  const answered = qs.filter((q) => isAnswered(responses[q.id])).length;
+  const now = standing(task.content, responses), answered = qs.filter((q) => isAnswered(now[q.id])).length;
   const handIn = !!task.exam || (qs.length > 0 && qs.every(isHandedIn));
   const end = (state: TaskEnd['state']): TaskEnd => ({ state, answered, total: qs.length, handIn });
   if (!qs.length) return end('none');

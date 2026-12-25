@@ -1,3 +1,4 @@
+import { standing } from './keptPlaces';
 import { useEffect, useRef, useState } from 'react';
 import { getDoc } from 'firebase/firestore';
 import { changedAnswers, isLearnerCopy, learnerCopy, mergeAnswer, readAnswers } from './copies';
@@ -67,6 +68,8 @@ export function useLearnCopies(o: Input) {
 export function useKeepShared(o: { classId: string; itemId: string; uid: string; learnerId: string; tasks: Task[]; on: boolean; saves: ResponseSaveQueue; /** They are the learner's own from now on: shown at once on an open task. */ kept: (taskId: string, answers: Responses) => void }) {
   const show = useRef(o.kept);
   show.current = o.kept;
+  const contents = useRef(o.tasks);
+  contents.current = o.tasks;
   const looked = useRef(new Set<string>());
   const { classId, itemId, uid, learnerId, saves } = o;
   const list = o.on ? o.tasks.filter((t) => !t.locked && t.kind !== 'section' && !t.exam).map((t) => `${t.id}|${t.family ?? t.id}`).join() : '';
@@ -80,9 +83,11 @@ export function useKeepShared(o: { classId: string; itemId: string; uid: string;
       const [taskId, main] = entry.split('|');
       void (async () => {
         const saved = readAnswers(await sharedAnswers(classId, main, taskId, uid));
-        if (!Object.values(saved).some(isAnswered) || saves.hasUnsaved(taskId)) return;
+        // An answer to an option taken out since is no answer (keptPlaces.ts).
+        const wrote = (r: Responses) => Object.values(standing(contents.current.find((t) => t.id === taskId)?.content, r)).some(isAnswered);
+        if (!wrote(saved) || saves.hasUnsaved(taskId)) return;
         const mine = (await getDoc(answerRef(classId, taskId, uid))).data() as AnswerDoc | undefined;
-        if (mine?.checked || Object.values(mine?.responses ?? {}).some(isAnswered)) return;
+        if (mine?.checked || wrote(mine?.responses ?? {})) return;
         saves.update({ learnerUid: uid, learnerId, itemId, taskId }, saved);
         show.current(taskId, saved);
       })().catch(() => {});

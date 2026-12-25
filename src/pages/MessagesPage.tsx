@@ -308,7 +308,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     setErr('');
     setBusy(true);
     try {
-      const { content: body, key } = splitKey(content);
+      const { content: body, key } = splitKey(content, false, editing?.content);
       const m = { text: plainOf(content).trim(), content: body, key, blocks: tasky, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: shareAns } : {}) };
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
       const was = { content, replyTo, editing, before: before.current };

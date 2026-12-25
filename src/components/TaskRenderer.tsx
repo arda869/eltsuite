@@ -87,6 +87,7 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
+import { shownAnswers, shownContent, shownKey, turner } from '../lib/keptPlaces';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
@@ -264,7 +265,17 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentIn, responses: responsesIn, onChange, results: resultsIn, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedIn, revealedBeside, flags, onToggleFlag, shared, pickTogether, onSharedDraw, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+  // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
+  // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
+  const turn = useMemo(() => turner(contentSaved), [contentSaved]);
+  const contentIn = useMemo(() => shownContent(contentSaved, { surveys: false }), [contentSaved]);
+  const responsesIn = useMemo(() => (turn ? shownAnswers(contentSaved, responsesSaved) : responsesSaved), [turn, contentSaved, responsesSaved]);
+  const resultsIn = useMemo(() => (resultsSaved ? shownKey(resultsSaved) : resultsSaved), [resultsSaved]), revealedIn = useMemo(() => (revealedSaved ? shownKey(revealedSaved) : revealedSaved), [revealedSaved]);
+  const onChange = !turn || !onAnswer ? onAnswer : (id: string, value: Response) => onAnswer(id, turn(id, value, 'stored'));
+  const shared = !turn || !sharedSaved ? sharedSaved : Object.fromEntries(Object.entries(sharedSaved).map(([id, p]) => [id, turn(id, p, 'shown') as typeof p]));
+  const onSharedDraw = !turn || !onDrawn ? onDrawn : (id: string, next: PickState, seq: number) => onDrawn(id, turn(id, next, 'stored'), seq);
+  const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
   const onThisScreen = useContext(OfflineAnswers);

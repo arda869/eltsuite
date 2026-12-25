@@ -158,6 +158,7 @@ async function beforeOperation(op: string, path: string) {
 export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); return snapDoc(r.path, all()[r.path]); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); return runQuery(q); }
 export const getDocFromServer = getDoc;
+export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];
