@@ -178,7 +178,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const done = roster.map((l) => list.map((i) => itemResult(i, byLearner(l.authUid)).status));
   const of = (n: number) => (n === roster.length ? (n === 1 ? tr('Your one learner has') : tr(`All ${n} learners have`)) : n ? tr(`${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}`) : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
-  const classLine = started ? (handed === started ? `${of(handed)} handed something in.` : `${of(started)} started. ${of(handed)} handed ${handed ? 'something' : 'anything'} in.`) : 'Nobody has started yet.';
+  // One task handed in is not yet the whole lesson.
+  const whole = `finished a whole ${type === 'exam' ? 'exam' : 'lesson'}`;
+  const classLine = started ? (handed === started ? `${of(handed)} ${whole}.` : `${of(started)} started. ${of(handed)} ${whole}${handed ? '' : ' yet'}.`) : 'Nobody has started yet.';
 
   const month = monthNumbers(all);
   // Lessons nobody has started are only counted: a page of “Not started” hides the results there are.
@@ -356,7 +358,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 <>
                   <span className="rp-summary">
                     <span>
-                      <strong>{done}</strong> of {roster.length} handed in
+                      <strong>{done}</strong> of {roster.length} handed in {item.type === 'exam' ? 'the exam' : 'every task'}
                     </span>
                     {item.due && (
                       <span>
