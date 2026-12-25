@@ -6,6 +6,7 @@ import type { ActivityIdentity } from './identity';
 import type { LessonMode } from './lessonMode';
 import { fileLesson, loadPlan, placePlan } from './lessonPlanStore';
 import { lessonTaskBody } from './libtasks';
+import { ownDocuments } from './ownDocuments';
 import { bodyRef } from './privateBodyRef';
 import { newSharedDoc } from './sharedDocs';
 import { versionsIn } from './taskParts';
@@ -36,6 +37,8 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
 }
 
 export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
+  const contents = await ownDocuments(rows.map((r) => r.content));
+  rows = rows.map((r, i) => ({ ...r, content: contents[i] }));
   const itemId = await addItem(c.id, null, title, Date.now(), type);
   // The class lesson starts in the file's mode; the class can change it in the lesson's details.
   if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });

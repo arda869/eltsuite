@@ -13,13 +13,15 @@ test('retention never deletes active files; expires at 30 days or explicit reque
 function fake(data) {
   const events = [];
   const ref = { path: 'sharedDocs/one' };
-  const row = { ref, data: () => data };
+  data.owner ??= 'teacher';
+  const row = { ref, id: 'one', data: () => data, get: (k) => data[k], createTime: { toMillis: () => 1 } };
   const db = {
     runTransaction: async (fn) => fn({ get: async () => ({ exists: true, data: () => data }), update: (_r, p) => { events.push('claim'); Object.assign(data, p); } }),
     collection: (name) => ({ where: () => ({ get: async () => ({ docs: name === 'sharedDocs' ? [row] : [] }) }), select: () => ({ get: async () => ({ docs: [] }) }) }),
+    collectionGroup: () => ({ select: () => ({ get: async () => ({ docs: [] }) }) }),
     recursiveDelete: async () => events.push('firestore'),
   };
-  const rtdb = { ref: () => ({ remove: async () => events.push('rtdb') }) };
+  const kept = {}, rtdb = { ref: (path) => ({ remove: async () => events.push('rtdb'), get: async () => ({ val: () => kept[path] ?? null }), transaction: async (fn) => { kept[path] = fn(kept[path] ?? null) ?? kept[path]; } }) };
   return { db, rtdb, events };
 }
 test('cleanup removes RTDB and recursive payloads after claiming; second run skips restored files', async () => {
@@ -32,7 +34,8 @@ test('cleanup removes RTDB and recursive payloads after claiming; second run ski
 });
 test('payload deletion failure preserves metadata for a later retry', async () => {
   const f = fake({ deletedAt: now - BIN_RETENTION_MS, docKey: 'example' });
-  f.rtdb.ref = () => ({ remove: async () => { throw new Error('connection lost'); } });
+  const { ref } = f.rtdb;
+  f.rtdb.ref = (path) => ({ ...ref(path), remove: async () => { throw new Error('connection lost'); } });
   await assert.rejects(purgeFileBin(f.db, f.rtdb, now), /connection lost/);
   assert.deepEqual(f.events, ['claim']);
 });

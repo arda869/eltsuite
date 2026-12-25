@@ -90,6 +90,7 @@ jobs:
         run: |
           node test/collab-access.mjs
           npx --yes firebase-tools@14 emulators:exec --only database --project demo-phase2-security 'node test/security-phase2-rtdb.mjs && node test/collab-comment-rules.mjs'
+          npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.document-owner.json --project demo-document-owner 'node test/document-owner.mjs'
       - name: Per-user AI allowances and admin security
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-ai-allowances "node test/ai/feature-usage-integration.mjs"
       - name: Stock keys stay on the server (stand-in services and Google Cloud)

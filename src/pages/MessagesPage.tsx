@@ -28,6 +28,7 @@ import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey } from '../l
 import type { Responses } from '../lib/tasks';
 import { addTask, tasksCol } from '../lib/tasks';
 import { ownClassIds } from '../lib/clip';
+import { ownDocuments } from '../lib/ownDocuments';
 import { carryMedia, remap } from '../lib/fullcopy';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { ShareFiles } from './people/ShareFiles';
@@ -841,7 +842,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
     if (!m.content || !toClass || !toItem) return;
     setBusy(true);setError('');
     try {
-      const full = mergeKey(m.content, m.key ?? {});
+      const [full] = await ownDocuments([mergeKey(m.content, m.key ?? {})]);
       const map = await carryMedia('chat:' + c.id, toClass, [full]);
       const ex = await getDocs(tasksCol(toClass, toItem));
       const order = position === 'start' ? Math.min(0,...ex.docs.map(d => Number((d.data() as DocumentData).order ?? 0))) - 1 : ex.docs.reduce((x,d) => Math.max(x,Number((d.data() as DocumentData).order ?? 0)),-1) + 1;

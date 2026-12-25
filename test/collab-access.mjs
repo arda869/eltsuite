@@ -15,7 +15,8 @@ const db = {
     if (path === 'classes/c1/collabs/base') return { get: async () => ({ exists: true, data: () => registry }) };
     return { get: async () => ({ exists: false }) };
   },
-  collection: () => ({ where: () => ({ limit: () => ({ get: async () => ({ empty: true }) }) }) }),
+  collection: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }),
+  collectionGroup: () => ({ select: () => ({ get: async () => ({ docs: [] }) }) }),
 };
 const solo = await inlineDocumentAccess(db, 'c1', { ...registry, docKey: 'base' });
 assert.equal(solo['base~lA'].read.learnerA, true);
@@ -63,6 +64,7 @@ const oldPaused = new Promise(resolve => { oldReached = resolve; });
 const continueOld = new Promise(resolve => { resumeOld = resolve; });
 let pauseGroupGrant = true;
 const raceRealtime = { ref: path => ({
+  get: async () => ({ val: () => raceData.get(path) }),
   transaction: async fn => {
     if (path === 'collabAccess/base~gg1' && pauseGroupGrant) {
       pauseGroupGrant = false;

@@ -5,6 +5,7 @@ import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { activityContentRef, fileLessonOf, keyRef, hasUnresolvedActivities, loadKey, loadNoteDoc, mergeKey, notesRef, splitKey, tasksCol, type Task } from './tasks';
+import { ownDocuments } from './ownDocuments';
 import { exportLesson, type ExportTask, type ImportedTask } from './textformat';
 
 // Reads a lesson with answers and notes, ready for text export.
@@ -56,8 +57,13 @@ export async function createLessonFromImport(classId: string, topicId: string | 
   const b0 = writeBatch(db);
   b0.set(itemRef, { topicId, type: 'lesson', title: title || 'Imported lesson', order, hidden: true, locked: false, taskCount: visibleTaskCount(tasks), createdAt: serverTimestamp() });
   await b0.commit();
-  await appendTasksFromImport(classId, itemRef.id, tasks, 0);
+  await appendTasksFromImport(classId, itemRef.id, await withOwnDocuments(tasks), 0);
   return itemRef.id;
+}
+
+export async function withOwnDocuments(tasks: ImportedTask[]): Promise<ImportedTask[]> {
+  const contents = await ownDocuments(tasks.map((t) => t.content));
+  return tasks.map((t, i) => ({ ...t, content: contents[i] }));
 }
 
 /** Copies a complete version family together. Unassigned companions stay in private bodies until the teacher sets distribution in Classes. */

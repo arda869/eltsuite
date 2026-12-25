@@ -143,3 +143,20 @@ test('a version copied without the others is a task of its own', async () => {
   const [t] = await listed(['classes', C, 'items', 'alone']);
   assert.equal(t.family, undefined); assert.equal(t.variants, undefined); assert.ok(opens(t, 'mia'), 'everyone can open it'); assert.ok(t.content);
 });
+test('a shared document: a class’s own in every copy that comes from a file or a colleague, a file from My Files the same file', async () => {
+  const doc = (docKey, more = {}) => ({ type: 'collab', attrs: { id: docKey, docKey, kind: 'doc', title: 'Write together', scope: 'group', modes: ['edit'], ...more } });
+  const D = 'docs1', keys = (list) => list.flatMap((t) => nodes(t.content)).filter((n) => n.type === 'collab').map((n) => n.attrs.docKey);
+  await fs.setDoc(fs.doc(db, 'classes', C, 'items', D), { title: 'Documents', type: 'lesson', order: 9 });
+  await addTask(C, D, 0, 'task', { title: 'One', instructions: '', content: { type: 'doc', content: [doc('first'), doc('picked', { fileDoc: 'file1' })] } });
+  await addTask(C, D, 1, 'task', { title: 'Two', instructions: '', content: { type: 'doc', content: [doc('first')] } });
+  const own = (list, what) => { const [a, picked, b] = keys(list); assert.ok(a && a !== 'first', `${what}: a document of its own`); assert.equal(b, a, `${what}: used twice, still one document`); assert.equal(picked, 'picked', what); return a; };
+  const me = { uid: 'teacher1', name: 'Arda' }, file = await app.saveLessonToFiles(me, C, D, 'Documents');
+  const rows = (await fs.getDocs(fs.collection(db, 'sharedDocs', file, 'tasks'))).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
+  const made = [];
+  for (const c of [C, 'class2']) made.push(own(await tasksOf(c, await app.addToClass(file, rows, { id: c }, 'Documents')), 'from My Files'));
+  made.push(own(await tasksOf('class2', await app.importBundle('class2', JSON.parse(JSON.stringify(await app.lessonBundle(C, D))))), 'from a kept file'));
+  const id = await app.createShare({ kind: 'lesson', title: 'Documents', from: 'teacher1', fromName: 'Arda', to: [], notes: true, src: { classId: C, itemId: D } }), sh = { ...(await fs.getDoc(fs.doc(db, 'shares', id))).data(), id };
+  made.push(own(await tasksOf('class2', await app.copyLessonInto(sh, await app.shareTasks(id), 'class2')), 'from a colleague'));
+  assert.equal(new Set(made).size, 4);
+  assert.deepEqual(keys(await tasksOf(C, D)), ['first', 'picked', 'first'], 'the lesson that is copied stays as it is');
+});

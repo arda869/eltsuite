@@ -1268,6 +1268,8 @@ service cloud.firestore {
       allow update: if active() && !('purgeRequestedAt' in resource.data) && !('purgingAt' in resource.data)
         && !('purgingAt' in request.resource.data)
         && request.resource.data.get('suiteScriptRef', null) == resource.data.get('suiteScriptRef', null)
+        // whose file it is, and which words are in it, stay as they were when it was made
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['owner', 'docKey'])
         && (!('purgeRequestedAt' in request.resource.data) || resource.data.get('deletedAt', 0) > 0)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['lessonStyle'])
           || request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'])

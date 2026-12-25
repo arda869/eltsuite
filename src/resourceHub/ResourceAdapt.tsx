@@ -8,7 +8,7 @@ import { Select } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { appendTasksFromImport, createLessonFromImport, visibleTaskCount } from '../lib/transfer';
+import { appendTasksFromImport, createLessonFromImport, visibleTaskCount, withOwnDocuments } from '../lib/transfer';
 import { tasksCol } from '../lib/tasks';
 import type { HubActivity } from './catalog';
 import { publishedTasks } from './resourceTasks';
@@ -114,7 +114,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
       if (!itemId && where === 'existing' && lessonId) {
         const existing = await getDocs(tasksCol(selectedClass.id, lessonId));
         const order = existing.docs.reduce((max, task) => Math.max(max, Number(task.data().order) || 0), -1) + 1;
-        await appendTasksFromImport(selectedClass.id, lessonId, tasks, order);
+        await appendTasksFromImport(selectedClass.id, lessonId, await withOwnDocuments(tasks), order);
         const before = existing.docs.filter(task => task.data().kind !== 'section' && !task.data().hidden).length;
         await updateItem(selectedClass.id, lessonId, { taskCount: before + visibleTaskCount(tasks) });
         itemId = lessonId;
