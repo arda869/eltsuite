@@ -416,7 +416,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       await Promise.all(these.map((t) => setTaskFlags(classId, itemId, t.id, { identity: v })));
       setIdOpen(false);
     } catch {
-      void tell('We couldn’t save the activity type just now. Check your connection and try again.');
+      void tell('We couldn’t change the label just now. Check your connection and try again.');
     }
   }
   const vBadge = (t?: Task) => { const l = versionLetter(t?.variant) || (t && !t.variant ? 'A' : ''); return <span className="ver-badge">{l ? <VersionName word={/^learner/i.test(t?.variant ?? '') ? 'Learner' : 'Version'} v={l} /> : <><i aria-hidden="true" />{vLabel(t)}</>}</span>; };
@@ -2551,7 +2551,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           <DraftReview heading={cardDrafts.heading} drafts={cardDrafts.drafts} from="lesson" defaultName={item?.title ? `${item.title}: words` : 'Words from the lesson'} onClose={() => setCardDrafts(null)} onOpenSet={(id) => navigate(`/doc/${id}`)} />
         </Suspense>
       )}
-      {idOpen && task && <IdentityDialog value={task.identity} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
+      {idOpen && task && <IdentityDialog value={task.identity} title={draft?.title ?? task.title} count={task.identity ? 1 + tasks.filter((t) => t.kind !== 'section' && t.identity?.id === task.identity?.id && !familyOf(tasks, task).includes(t)).length : 1} used={lessonIdentities(tasks)} onSave={(v, scope) => void saveIdentity(v, scope)} onClose={() => setIdOpen(false)} />}
     </div></MiniFace.Provider></MiniStyle.Provider>
     </ActivityHalfContext.Provider>
     </TaskInteractionContext.Provider>
