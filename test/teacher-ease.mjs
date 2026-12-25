@@ -1,5 +1,6 @@
 // Things teachers got stuck on when they tried ELT Suite by themselves: three underscores, a pasted line of
 // words, a learner just added, a lesson from the Hub with a date.   node test/teacher-ease.mjs [port]
+import { demoReady } from './demo-ready.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -13,7 +14,7 @@ try {
   for (let i = 0; i < 120; i++) { if (await fetch(B + '/dev.html').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const p = await ctx.newPage(); p.setDefaultTimeout(60000);
-  await p.goto(`${B}/dev.html?seed&as=teacher`); await p.waitForFunction(() => window.__mockDone && localStorage.mockdemo, null, { timeout: 120000 });
+  await demoReady(p, `${B}/dev.html?seed&as=teacher`);
   const { classId, itemId } = await p.evaluate(() => JSON.parse(localStorage.mockdemo));
   p.on('pageerror', (e) => console.log('  page:', String(e).slice(0, 300)));
   const shot = (n) => (SHOTS ? p.screenshot({ path: `${SHOTS}/${n}.png` }) : null);

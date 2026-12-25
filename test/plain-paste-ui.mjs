@@ -2,6 +2,7 @@
 // in brackets we don't know, whole tasks in the task list and in an empty task, copying it back, and Copy for your AI.
 //   node test/plain-paste-ui.mjs              starts its own app, or uses the one at STYLE_BASE
 //   SHOTS=dir node test/plain-paste-ui.mjs    also takes pictures
+import { demoReady } from './demo-ready.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -28,8 +29,7 @@ try {
   page = await context.newPage();
   page.setDefaultTimeout(20_000);
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${base}/dev.html?seed&as=teacher`, { waitUntil: 'commit', timeout: 90_000 });
-  await page.waitForFunction(() => !!window.__mockDone && !!localStorage.getItem('mockdemo'), null, { timeout: 90_000 });
+  await demoReady(page, `${base}/dev.html?seed&as=teacher`);
   const scene = await page.evaluate(async () => {
     const { classId } = JSON.parse(localStorage.mockdemo), itemId = 'plain-paste';
     const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts');
