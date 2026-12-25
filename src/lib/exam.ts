@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, getDoc, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
+import { serverNow } from './serverTime';
 import type { Item } from './classes';
 import type { Task } from './tasks';
 
@@ -54,7 +55,7 @@ export function useRuns(classId: string, scope: string | undefined) {
 }
 
 // Milliseconds left, or null for no time limit.
-export function timeLeft(run: ExamRun | null | undefined, minutes: number | null, now = Date.now()) {
+export function timeLeft(run: ExamRun | null | undefined, minutes: number | null, now = serverNow()) {
   if (!run || !minutes) return null;
   return Math.max(0, run.startMs + minutes * 60000 - now);
 }

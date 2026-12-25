@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { onItsWay } from './onItsWay';
+import { serverNow, useServerOffset } from './serverTime';
 
 // Short announcements from the teacher. `to` is 'all' or a list of learnerIds.
 // sendAt: when learners may see it (a scheduled announcement has a sendAt in the future). One sent now is kept
@@ -16,9 +17,9 @@ const col = (classId: string) => collection(db, 'classes', classId, 'announcemen
 export async function postAnnouncement(classId: string, a: Omit<Announcement, 'id' | 'at' | 'acks' | 'sendAt'> & { sendAt?: number }, late: (e: unknown) => void = () => {}) {
   const clean = JSON.parse(JSON.stringify(a));
   const r = doc(col(classId));
-  await onItsWay(setDoc(r, { ...clean, sendAt: a.sendAt ?? Date.now() - AT_ONCE, acks: {}, at: serverTimestamp() }), late, Infinity);
+  await onItsWay(setDoc(r, { ...clean, sendAt: a.sendAt ?? serverNow() - AT_ONCE, acks: {}, at: serverTimestamp() }), late, Infinity);
   // Sent by email too: the mail job (scripts/mail.mjs) picks it up from the outbox.
-  if (a.email) await onItsWay(addDoc(collection(db, 'outbox'), { kind: 'announce', classId, annId: r.id, sendAt: a.sendAt ?? Date.now(), state: 'waiting', at: Date.now() }), late, Infinity);
+  if (a.email) await onItsWay(addDoc(collection(db, 'outbox'), { kind: 'announce', classId, annId: r.id, sendAt: a.sendAt ?? serverNow(), state: 'waiting', at: serverNow() }), late, Infinity);
   return r;
 }
 export const pinAnnouncement = (classId: string, id: string, pinned: boolean) => updateDoc(doc(col(classId), id), { pinned });
@@ -27,12 +28,12 @@ export const SKEW = 60000; // learners ask for announcements due up to a minute 
 // What learners are listening for was asked up to a minute ago, less SKEW. A message sent now is dated before that, so
 // it reaches everyone who has the page open at once, also where a device's clock is two minutes slow.
 const AT_ONCE = SKEW * 4;
-const whenSent = (a: Omit<Announcement, 'id'>) => { const at = a.at?.toMillis?.() ?? 0; return (a.sendAt ?? 0) >= at ? a.sendAt : Math.min(at, Date.now()); };
+const whenSent = (a: Omit<Announcement, 'id'>) => { const at = a.at?.toMillis?.() ?? 0; return (a.sendAt ?? 0) >= at ? a.sendAt : Math.min(at, serverNow()); };
 export function acknowledge(classId: string, id: string, learnerId: string) {
-  return updateDoc(doc(col(classId), id), { [`acks.${learnerId}`]: Date.now() });
+  return updateDoc(doc(col(classId), id), { [`acks.${learnerId}`]: serverNow() });
 }
 export function remind(classId: string, id: string) {
-  return updateDoc(doc(col(classId), id), { remindAt: Date.now() });
+  return updateDoc(doc(col(classId), id), { remindAt: serverNow() });
 }
 export function retract(classId: string, id: string) {
   return updateDoc(doc(col(classId), id), { to: [], remindAt: deleteField() });
@@ -42,6 +43,7 @@ export function retract(classId: string, id: string) {
 export function useAnnouncements(classId: string, learner = false) {
   const [list, setList] = useState<Announcement[]>([]);
   const [tick, setTick] = useState(0);
+  const offset = useServerOffset(); // a device whose clock is ahead would ask for messages not due yet, and be refused them all
   useEffect(() => {
     if (!learner) return;
     const t = window.setInterval(() => setTick((n) => n + 1), 60000);
@@ -49,9 +51,9 @@ export function useAnnouncements(classId: string, learner = false) {
   }, [learner]);
   useEffect(() => {
     if (!classId) return;
-    const q = learner ? query(col(classId), where('sendAt', '<=', Date.now() - SKEW), orderBy('sendAt', 'desc')) : query(col(classId), orderBy('sendAt', 'desc'));
+    const q = learner ? query(col(classId), where('sendAt', '<=', serverNow() - SKEW), orderBy('sendAt', 'desc')) : query(col(classId), orderBy('sendAt', 'desc'));
     return onSnapshot(q, (s) => setList(s.docs.map((d) => { const a = d.data({ serverTimestamps: 'estimate' }) as Omit<Announcement, 'id'>; return { ...a, id: d.id, sendAt: whenSent(a) }; }).sort((a, b) => b.sendAt - a.sendAt)), () => {});
-  }, [classId, learner, tick]);
+  }, [classId, learner, tick, offset]);
   return list;
 }
 

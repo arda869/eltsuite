@@ -2,6 +2,7 @@ import { useAuth } from './auth';
 import { useEffect, useState } from 'react';
 import { onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database';
 import { auth, rtdb } from './firebase';
+import { watchServerTime } from './serverTime';
 import { isSupportTab } from './proxy';
 
 // Who is around: online, away (the app hidden or untouched for a while), in a class right now,
@@ -79,6 +80,7 @@ export async function clearStatusBeforeSignOut() {
 export function startStatus(uid: string) {
   if (!uid || me === uid) return () => {};
   me = uid;
+  watchServerTime();
   setListeners.forEach((f) => f(mySet()));
   tabState = document.hidden ? 'away' : 'online';
   // The old single line is cleared, so it can't keep someone online for ever.

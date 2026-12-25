@@ -4,6 +4,7 @@ import { addDoc, collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot,
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
+import { serverNow } from './serverTime';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
@@ -123,9 +124,9 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     roles: Object.fromEntries(people.map((p) => [p.key, p.role])),
     classId: learnerClass,
     createdBy: me.key,
-    at: Date.now(),
-    lastAt: Date.now(),
-    seen: { [me.key]: Date.now() },
+    at: serverNow(),
+    lastAt: serverNow(),
+    seen: { [me.key]: serverNow() },
   };
   // A chat with yourself, for notes: one per person, like WhatsApp's "Message yourself".
   if (people.length === 1) {
@@ -165,12 +166,12 @@ export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id
 export const deletesForAll = (c: Chat, me: string) => c.createdBy === me;
 export const deleteChat = (c: Chat, me: string) => (deletesForAll(c, me)
   ? httpsCallable(getFunctions(app, 'us-central1'), 'deleteConversation')({ chatId: c.id })
-  : updateDoc(doc(col, c.id), { [`hidden.${me}`]: Date.now() }));
+  : updateDoc(doc(col, c.id), { [`hidden.${me}`]: serverNow() }));
 export const leaveGroup = (c: Chat, me: string) => updateDoc(doc(col, c.id), { members: arrayRemove(me) });
 export const renameGroup = (c: Chat, title: string) => updateDoc(doc(col, c.id), { title: title.trim() });
 // Opening a chat marks it read; with read receipts on, the others can see that too.
 export const markRead = (c: Chat, me: string, receipts = true) => {
-  const now = Date.now();
+  const now = serverNow();
   const p: Record<string, number> = {};
   if ((c.seen?.[me] ?? 0) < c.lastAt) p[`seen.${me}`] = now;
   if (receipts && (c.read?.[me] ?? 0) < c.lastAt) p[`read.${me}`] = now;
@@ -179,7 +180,7 @@ export const markRead = (c: Chat, me: string, receipts = true) => {
 };
 // The app has the new messages (it is open somewhere): "delivered", as two grey ticks.
 export function markGot(list: Chat[], me: string) {
-  const now = Date.now();
+  const now = serverNow();
   for (const c of list) if (c.last && c.last.by !== me && (c.got?.[me] ?? 0) < c.lastAt) void updateDoc(doc(col, c.id), { [`got.${me}`]: now }).catch(() => {});
 }
 // Where a message of mine has got to with each of the others: sent, delivered, read.
@@ -220,7 +221,7 @@ export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && 
 
 // Without a connection it is kept and sent later (onItsWay). `late` hears of one refused after that.
 export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent) {
-  const at = Date.now();
+  const at = serverNow();
   const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
   // The message and the chat preview must either both save or both fail. A partial
   // send used to leave a message behind while telling the sender to retry it.
@@ -244,7 +245,7 @@ const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
   batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
   await onItsWay(batch.commit(), notSaved);
 };
-export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
+export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: serverNow() })));
 export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
@@ -252,13 +253,13 @@ const undoable = new Map<string, { chat: string; data: Record<string, unknown>; 
 export function deleteWithUndo(c: Chat, m: Msg) {
   const { id: _id, ...rest } = m as Msg & Record<string, unknown>;
   void _id;
-  undoable.set(m.id, { chat: c.id, until: Date.now() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
+  undoable.set(m.id, { chat: c.id, until: serverNow() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
   return deleteMsg(c, m);
 }
 export async function undoDelete(c: Chat, m: Msg) {
   const id = m.id;
   const u = undoable.get(id);
-  if (!u || u.until < Date.now()) return;
+  if (!u || u.until < serverNow()) return;
   await changeMessage(c, m, { ...u.data, deleted: false });
   undoable.delete(id);
 }
@@ -278,7 +279,7 @@ export const chatTitle = (c: Chat, me: string) => (isSelf(c) ? 'Notes to self' :
 export function setTyping(chatId: string, me: string, on: boolean) {
   const r = ref(rtdb, `typing/${chatId}/${me}`);
   if (on) {
-    set(r, Date.now()).catch(() => {});
+    set(r, serverNow()).catch(() => {});
     onDisconnect(r).remove().catch(() => {});
   } else remove(r).catch(() => {});
 }
@@ -290,7 +291,7 @@ export function useTyping(chatId: string, me: string) {
     const t = window.setInterval(() => tick((x) => x + 1), 2000);
     return () => (off(), window.clearInterval(t));
   }, [chatId]);
-  return Object.entries(map).filter(([k, at]) => k !== me && Date.now() - at < 7000).map(([k]) => k);
+  return Object.entries(map).filter(([k, at]) => k !== me && serverNow() - at < 7000).map(([k]) => k);
 }
 
 // Sounds, made in the browser: a soft two-note chime for a new message, a light tap on send.

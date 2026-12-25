@@ -43,6 +43,7 @@ import { isProxyTab } from '../lib/proxy';
 import { collection } from 'firebase/firestore';
 import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
+import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -671,12 +672,15 @@ export function LearnerLesson() {
   // Exams: Start, a timer, no checking, locked after submitting, results when the teacher releases them.
   const scope = examScope(item, task);
   const run = useMyRun(classId, scope?.id, user?.uid);
-  const [now, setNow] = useState(Date.now());
+  // The time is the server's, or a device whose clock is ahead would have less of it.
+  const offset = useServerOffset();
+  const [now, setNow] = useState(serverNow());
   useEffect(() => {
     if (!scope || !run || run.submittedMs) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(serverNow());
+    const t = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(t);
-  }, [scope?.id, run?.startMs, run?.submittedMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope?.id, run?.startMs, run?.submittedMs, offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = timeLeft(run, scope?.minutes ?? null, now);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (scope.released ? 'released' : 'submitted') : 'running';
   // An exam is done without the notebook.
@@ -705,7 +709,7 @@ export function LearnerLesson() {
       const examTasks = scope.kind === 'item' ? tasks : task ? [task] : [];
       for (const examTask of examTasks) saves.draft(examTask.id, { learnerUid: user.uid, learnerId, itemId, taskId: examTask.id });
       const saved = scope.kind === 'item' ? await saves.flushAll() : await saves.flush(current);
-      const over = scope.minutes && run ? Date.now() - run.startMs - scope.minutes * 60000 : -1;
+      const over = scope.minutes && run ? serverNow() - run.startMs - scope.minutes * 60000 : -1;
       const refused = saves.refused();
       // The time is over and the last words can't be saved any more: the exam goes in with what is saved.
       const without = !saved && (refused || over > EXAM_GRACE_MS) && navigator.onLine;
@@ -714,8 +718,9 @@ export function LearnerLesson() {
         if (over >= 0) window.setTimeout(() => setExamTry((n) => n + 1), 3000);
         return;
       }
-      // Refused while this device still shows time: only the server's clock knows whether it is over.
-      if ((await submitExam(classId, scope.id, user.uid, itemId, refused && over < 0)) === null) {
+      // Handed in by itself, or refused while this device still shows time: only the server's clock knows whether it is over.
+      if ((await submitExam(classId, scope.id, user.uid, itemId, auto || (refused && over < 0))) === null) {
+        if (auto && !refused) return void window.setTimeout(() => setExamTry((n) => n + 1), 2000);
         setCheckError('The exam was not handed in because some answers could not be saved. Reconnect and try again.');
         return;
       }
@@ -783,7 +788,7 @@ export function LearnerLesson() {
       </LearnerBar>
 
       <AnnouncementCards classId={classId} learnerId={learnerId} exam={examState === 'running'} />
-      {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
+      {live?.liveQuiz && serverNow() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
       {item && !session && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
         : <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />)}

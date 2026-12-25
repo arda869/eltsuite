@@ -15,6 +15,9 @@ export function load<T>(key: string, empty: T): T {
   const s = stored(key, empty), lost = lostFrom(key, s as Store);
   return lost.length ? made(s as Store, lost) as T : s;
 }
+/** The server's time. A test gives a page a wrong clock of its own (Date) and says here how far off it is, in ms. */
+export const serverSkew = () => { try { return Number(sessionStorage.getItem('mockServerSkew')) || 0; } catch { return 0; } };
+export const serverTime = () => Date.now() + serverSkew();
 export function persist(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
   queueMicrotask(() => listeners.forEach((l) => l()));

@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { acknowledge, chime, useAnnouncements } from '../lib/announce';
 import { setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
+import { serverNow } from '../lib/serverTime';
 import { Icon } from '../editor/Icons';
 
 // Live extras learners and the teacher see during a lesson.
@@ -22,12 +23,12 @@ export const REACTIONS: { key: Reaction; icon: string; label: string }[] = [
 
 // Countdown everyone sees.
 export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']; onStop?: () => void; onAdd?: () => void }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   const rang = useRef(false);
   useEffect(() => {
     if (!timer) return;
     rang.current = false;
-    const t = window.setInterval(() => setNow(Date.now()), 250);
+    const t = window.setInterval(() => setNow(serverNow()), 250);
     return () => window.clearInterval(t);
   }, [timer?.endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!timer) return null;
@@ -187,11 +188,11 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
 }
 
 export function PickedBanner({ picked, me, onClose }: { picked?: LiveState['picked']; me?: string; onClose?: () => void }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   const [hidden, setHidden] = useState<number | null>(null);
   useEffect(() => {
     if (!picked) return;
-    const t = window.setInterval(() => setNow(Date.now()), 500);
+    const t = window.setInterval(() => setNow(serverNow()), 500);
     return () => window.clearInterval(t);
   }, [picked?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!picked || now - picked.at > 8000 || hidden === picked.at) return null;
@@ -227,7 +228,7 @@ export function SpotlightCard({ spotlight, taskId, onClose }: { spotlight?: Live
 // The time for the teacher: on the Tools tab, or on the Class tools button when the pane is put away. It rings
 // at the end, as it does for the class (`quiet` where the large timer on the class's screen rings already).
 export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?: boolean }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   const rang = useRef<number | null>(null);
   const over = !!timer && !timer.up && timer.endsAt <= now;
   useEffect(() => {
@@ -236,7 +237,7 @@ export function TimerLeft({ timer, quiet }: { timer?: LiveState['timer']; quiet?
     if (!quiet && now - timer.endsAt < 5000) chime();
   }, [over, timer?.endsAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 500);
+    const t = window.setInterval(() => setNow(serverNow()), 500);
     return () => window.clearInterval(t);
   }, []);
   if (!timer) return null;
@@ -271,14 +272,14 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (
     <div className="signal-bar" role="group" aria-label="Tell your teacher">
-      {!noHand && <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: Date.now() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>}
+      {!noHand && <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: serverNow() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>}
       <button type="button" className="sig-btn" aria-pressed={!!me?.stuck} data-tip={me?.stuck ? 'Press when you’re OK' : 'Tell your teacher'} onClick={() => send({ stuck: !me?.stuck })}><UiIcon name="stuck" size={20} /><span>I’m stuck</span></button>
       <span className="sig-react" ref={reactRef}>
         <IconBtn icon="react" label="Send a reaction" aria-expanded={open} active={open} onClick={() => setOpen((o) => !o)} />
         {open && (
           <span className="sig-pop">
             {REACTIONS.map((r) => (
-              <button key={r.key} type="button" title={r.label} aria-label={r.label} onClick={() => (send({ reaction: r.key, reactionAt: Date.now() }), setOpen(false))}>
+              <button key={r.key} type="button" title={r.label} aria-label={r.label} onClick={() => (send({ reaction: r.key, reactionAt: serverNow() }), setOpen(false))}>
                 <Icon name={r.icon} size="22" />
               </button>
             ))}
