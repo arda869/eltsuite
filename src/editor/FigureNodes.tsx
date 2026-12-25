@@ -95,7 +95,7 @@ function FigureView({ node, updateAttributes, deleteNode, editor, getPos, select
         <div className="fig-modal-host">
           {kind === 'chart'
             ? <ChartEditor figure={fig as ChartFigure} onSave={save} onClose={close} />
-            : <MapEditor figure={fig as MapFigure} onSave={save} onClose={close} />}
+            : <MapEditor figure={fig as MapFigure} onSave={save} onClose={() => close()} />}
         </div>,
         document.body,
       )}

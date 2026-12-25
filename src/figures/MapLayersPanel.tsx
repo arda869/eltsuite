@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Chevron } from '../components/Chevron';
-import { Glyph } from '../components/CommandIcons';
 import type { MapItem, MapItemKind } from './figures';
 import { arrangeMapItems, type MapArrangement } from './mapLayout';
 import { MapSymbolIcon } from './MapSymbolLibrary';
@@ -36,8 +35,8 @@ const arrangementButtons: { action: MapArrangement; text: string; needs: number 
   { action: 'align-top', text: 'Top', needs: 2 },
   { action: 'align-middle', text: 'Middle', needs: 2 },
   { action: 'align-bottom', text: 'Bottom', needs: 2 },
-  { action: 'space-across', text: 'Space across', needs: 3 },
-  { action: 'space-down', text: 'Space down', needs: 3 },
+  { action: 'space-across', text: 'Across', needs: 3 },
+  { action: 'space-down', text: 'Down', needs: 3 },
 ];
 
 function LayerPicture({ item }: { item: MapItem }) {
@@ -113,35 +112,31 @@ export function MapLayersPanel({ items, selectedIds, onSelectIds, onChangeItems 
     setMessage(`${unlockedCount} layers arranged ${arrangementButtons.find(value => value.action === action)?.text.toLowerCase()}.`);
   };
 
-  return <section className="dz-map-layer-panel" aria-label="On this map">
+  return <section className="dz-map-layer-panel" aria-label="Map layers">
+    <div className="dz-layer-heading"><div><strong>Layers</strong><span>{items.length}</span></div></div>
     {items.length ? <>
-      {unlockedCount > 1 && <div className="dz-layer-arrange">
-        <strong>Line up</strong>
-        <div>{arrangementButtons.filter(({ needs }) => unlockedCount >= needs).map(({ action, text }) => <button type="button" key={action} onClick={() => arrange(action)}>{text}</button>)}</div>
-        <div className="dz-layer-both"><button type="button" onClick={group}>Group</button>{items.some(item => selected.has(item.id) && item.groupId) && <button type="button" onClick={ungroup}>Ungroup</button>}<button type="button" onClick={() => onSelectIds([])}>Select none</button></div>
-      </div>}
-      {unlockedCount > 1 && <h3 className="dz-map-fly-title">On this map</h3>}
       <div className="dz-layer-list" role="group" aria-label="Map object layers">
         {groups.map(group => { const open = !folded.includes(group.id); return <div className="dz-layer-group" role="group" aria-label={group.name} key={group.id}>
-        <button type="button" className="dz-layer-group-head" aria-expanded={open} onClick={() => setFolded(value => open ? [...value, group.id] : value.filter(id => id !== group.id))}><Chevron side open={open} /><span>{group.name}</span></button>
+        <button type="button" className="dz-layer-group-head" aria-expanded={open} onClick={() => setFolded(value => open ? [...value, group.id] : value.filter(id => id !== group.id))}><Chevron side open={open} /><span>{group.name}</span><small>{group.items.length}</small></button>
         {open && group.items.map(item => { const rowIndex = ordered.indexOf(item), place = group.items.indexOf(item); return <div className={`dz-layer-row${selected.has(item.id) ? ' is-selected' : ''}${item.hidden ? ' is-hidden' : ''}`} key={item.id}>
           <label className="dz-layer-check"><input type="checkbox" checked={selected.has(item.id)} disabled={item.locked || item.hidden} onChange={() => selectRow(item.id, rowIndex, true, false)} aria-label={`Select ${labelFor(item)}`} /></label>
           <button type="button" className="dz-layer-main" disabled={item.locked || item.hidden} onClick={event => selectRow(item.id, rowIndex, event.metaKey || event.ctrlKey, event.shiftKey)} aria-pressed={selected.has(item.id)} title={`${labelFor(item)} · ${item.groupId ? 'Grouped · ' : ''}${item.locked ? 'Locked · ' : ''}${kindNames[item.kind]}`}>
             <LayerPicture item={item} /><span className="dz-layer-name">{labelFor(item)}</span>
           </button>
           <div className="dz-layer-actions">
-            <button type="button" className={item.hidden ? 'is-on' : ''} onClick={() => setOne(item.id, { hidden: !item.hidden })} aria-label={`${item.hidden ? 'Show' : 'Hide'} ${labelFor(item)}`} title={item.hidden ? 'Show layer' : 'Hide layer'}><ActionIcon name={item.hidden ? 'show' : 'hide'} /></button>
-            <button type="button" className={item.locked ? 'is-on' : ''} onClick={() => setOne(item.id, { locked: !item.locked })} aria-label={`${item.locked ? 'Unlock' : 'Lock'} ${labelFor(item)}`} title={item.locked ? 'Unlock layer' : 'Lock layer'}><ActionIcon name={item.locked ? 'unlock' : 'lock'} /></button>
+            <button type="button" onClick={() => setOne(item.id, { hidden: !item.hidden })} aria-label={`${item.hidden ? 'Show' : 'Hide'} ${labelFor(item)}`} title={item.hidden ? 'Show layer' : 'Hide layer'}><ActionIcon name={item.hidden ? 'show' : 'hide'} /></button>
+            <button type="button" onClick={() => setOne(item.id, { locked: !item.locked })} aria-label={`${item.locked ? 'Unlock' : 'Lock'} ${labelFor(item)}`} title={item.locked ? 'Unlock layer' : 'Lock layer'}><ActionIcon name={item.locked ? 'unlock' : 'lock'} /></button>
             <button type="button" onClick={() => moveLayer(item.id, 1)} disabled={place === 0} aria-label={`Move ${labelFor(item)} forward`} title="Move forward"><ActionIcon name="up" /></button>
             <button type="button" onClick={() => moveLayer(item.id, -1)} disabled={place === group.items.length - 1} aria-label={`Move ${labelFor(item)} backward`} title="Move backward"><ActionIcon name="down" /></button>
           </div>
         </div>; })}
         </div>; })}
       </div>
-      {selectable.length > 1 && unlockedCount < 2 && <button type="button" className="btn small-btn dz-layer-all" onClick={() => onSelectIds(selectable.map(item => item.id))}>Select everything</button>}
-      {unlockedCount === 1 && items.some(item => selected.has(item.id) && item.groupId) && <button type="button" className="btn small-btn dz-layer-all" onClick={ungroup}>Ungroup</button>}
-    </> : <p className="dz-layer-empty">Nothing yet. What you draw appears here.</p>}
-    <span className="sr-only" role="status">{message}</span>
+      <div className="dz-layer-select-actions"><button type="button" onClick={() => onSelectIds(selectable.map(item => item.id))} disabled={!selectable.length}>Select all</button><button type="button" onClick={() => onSelectIds([])} disabled={!selectedIds.length}>Clear selection</button></div>
+      <div className="dz-layer-group-actions"><button type="button" onClick={group} disabled={unlockedCount < 2}>Group selected</button><button type="button" onClick={ungroup} disabled={!items.some(item => selected.has(item.id) && item.groupId)}>Ungroup</button></div>
+      <div className="dz-layer-arrange"><strong>Line up selected layers</strong><div>{arrangementButtons.map(({ action, text, needs }) => <button type="button" key={action} onClick={() => arrange(action)} disabled={unlockedCount < needs} title={action.startsWith('space-') ? 'Select at least three unlocked layers' : 'Select at least two unlocked layers'}>{text}</button>)}</div><small>Select two layers to align them, or three to space them evenly.</small></div>
+    </> : <p className="dz-layer-empty">Your map objects will appear here as you add them.</p>}
+    <span className="dz-layer-announcement" role="status">{message}</span>
   </section>;
 }
 
@@ -163,5 +158,5 @@ function letterForIndex(index: number): string {
 }
 
 export function MapHistoryToolbar({ canUndo, canRedo, onUndo, onRedo }: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void }) {
-  return <span className="dz-map-history" role="group" aria-label="Undo and redo map changes"><button type="button" className="win-btn" onClick={onUndo} disabled={!canUndo} aria-label="Undo map change" data-tip="Undo"><Glyph icon="undo" /></button><button type="button" className="win-btn" onClick={onRedo} disabled={!canRedo} aria-label="Redo map change" data-tip="Redo"><Glyph icon="redo" /></button></span>;
+  return <div className="dz-map-history" role="group" aria-label="Undo and redo map changes"><button type="button" onClick={onUndo} disabled={!canUndo} aria-label="Undo map change" title="Undo map change">↶ <span>Undo</span></button><button type="button" onClick={onRedo} disabled={!canRedo} aria-label="Redo map change" title="Redo map change">↷ <span>Redo</span></button></div>;
 }
