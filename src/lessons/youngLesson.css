@@ -131,7 +131,7 @@
 [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc .mcq-option .opt-fb { grid-column: 2; width: 100%; }
 [data-lesson-style='young'] .task-body :is(p, li) { font-size: 1em; line-height: calc(1.8 * var(--rd-line, 1) * var(--dn-line, 1)); }
 [data-lesson-style='young'] .task-body :is(.para, p) { margin-block: 0 calc(.75em * var(--dn-space, 1)); }
-[data-lesson-style='young'] .task-body h3 { font: 800 1.05em/1.3 var(--yl-label); margin: 1em 0 .5em; }
+[data-lesson-style='young'] .task-body h3 { font: 800 1.05em/1.3 var(--yl-label); margin: calc(1em * var(--dn-space, 1)) 0 calc(.5em * var(--dn-space, 1)); }
 [data-lesson-style='young'] .task-body img,
 [data-lesson-style='young'] .task-body .task-img { border-radius: 20px; }
 
@@ -272,7 +272,7 @@
   background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(2em - 2px), color-mix(in srgb, var(--accent) 28%, var(--yl-line)) calc(2em - 2px), color-mix(in srgb, var(--accent) 28%, var(--yl-line)) 2em);
   background-position: 0 8px;
 }
-[data-lesson-style='young'] .task-body .word-count { align-self: flex-start; padding: 6px 14px; border-radius: 999px; background: var(--yl-tray); font: 700 15px/1.3 var(--yl-label); color: var(--yl-soft); }
+[data-lesson-style='young'] .task-body .word-count { align-self: flex-start; padding: calc(6px * var(--dn-space, 1)) 14px; border-radius: 999px; background: var(--yl-tray); font: 700 15px/1.3 var(--yl-label); color: var(--yl-soft); }
 [data-lesson-style='young'] .task-body .word-count.off { background: var(--yl-pick); color: var(--yl-strong); }
 
 /* Word banks, word order and pins: tiles you pick up ------------------------------------------- */
@@ -601,7 +601,7 @@
 
 /* Talking: every line in a bubble as long as its words, the speaker's name on its edge. The second
    speaker's bubbles stand a little to the right, so a child can follow who says what. */
-[data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: 14px; }
+[data-lesson-style='young'] .dialogue .dl { position: relative; display: block; width: fit-content; max-width: min(94%, 640px); margin: 0 0 calc(12px * var(--dn-space, 1)); padding-top: calc(4px + 10px * var(--dn-space, 1)); }
 [data-lesson-style='young'] .dialogue.layout-stacked .dl:is([data-who='1'], [data-who='3']) { margin-left: clamp(20px, 9%, 88px); }
 [data-lesson-style='young'] .dialogue.layout-side .dl { width: auto; max-width: none; }
 [data-lesson-style='young'] .dialogue .dl-text, [data-lesson-style='young'] .dialogue .dl .dl-text {
@@ -622,7 +622,7 @@
 /* As wide as the page, unless the teacher chose a width. */
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set, .tbl-sized, .tbl-content) { width: 100% !important; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) { border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 16px; border: var(--yl-b) solid var(--yl-strong); }
-[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) { padding: 12px 16px; border: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); background: var(--yl-surface); font: 600 calc(var(--yl-size) * .95)/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
+[data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) { padding: calc(12px * var(--dn-space, 1)) 16px; border: 0; border-top: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); background: var(--yl-surface); font: 600 calc(var(--yl-size) * .95)/1.4 var(--yl-read); text-transform: none; letter-spacing: 0; color: var(--yl-ink); vertical-align: middle; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) :is(td, th) + :is(td, th) { border-left: 2px solid color-mix(in srgb, var(--accent) 30%, var(--yl-line)); }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) th { font-weight: 800; }
 [data-lesson-style='young'] :is(.task-body, .doc .ProseMirror) table:not(.cal-grid, .tbl-set) tr:first-child > :is(th, td:has(> p > strong:only-child)) { border-top: 0; border-left-color: color-mix(in srgb, var(--yl-on-strong) 40%, var(--yl-strong)); background: var(--yl-strong); color: var(--yl-on-strong); font: 800 calc(var(--yl-size) * .9)/1.4 var(--yl-label); }

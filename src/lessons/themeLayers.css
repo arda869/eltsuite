@@ -451,7 +451,7 @@
 .task-frame[data-lesson-style='exam'] .cue-face .cue-close { font-style: normal; }
 .task-frame[data-lesson-style='exam'] .cue-face .cue-note { border-top-color: var(--x-line); font: italic 400 14px/1.45 var(--exam-face); color: var(--x-muted); }
 /* Charts and maps line up with the text, and there is room for a whole answer under them. */
-.task-frame[data-lesson-style='exam'] .frame-body .task-body .fig-block { max-width: 640px; margin: 16px 0; }
+.task-frame[data-lesson-style='exam'] .frame-body .task-body .fig-block { max-width: 640px; margin: calc(16px * var(--dn-space, 1)) 0; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.fig-block, .fig-preview) .fig-canvas, .task-frame[data-lesson-style='exam'] .frame-body .fig-preview { border: 0; border-radius: 0; }
 /* The foot is the same in every style; the time left is in the class colour. */
 .task-frame[data-lesson-style='exam'] .exam-clock { font: 700 14px var(--exam-face); font-variant-numeric: tabular-nums; color: var(--x-strong); }
@@ -524,7 +524,7 @@
   --ink: var(--own-ink); --muted: var(--own-muted); --paper: var(--own-paper); --card: var(--own-card); --surface: var(--own-surface); --hair: var(--own-hair); --hair-strong: var(--own-hair-strong);
 }
 :where(.task-frame[data-lesson-style]) :where(.one-look) { color: var(--ink); }
-:where(.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam'])) :where(.ca) { font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
+:where(.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam'])) :where(.ca:not(.one-look)) { font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
 .rd-clear .task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); }
 
 /* ------------------------------------------------------------------ EXAM PREP TAKES THE SAME ROOM

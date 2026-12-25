@@ -60,10 +60,10 @@ export function youngSheetCss(origin = '') {
 .section h2 { display: inline-block; padding: 1.2mm 6mm 1.4mm 4mm; border-radius: 0 4mm 4mm 0; background: var(--accent-strong); color: #fff !important; letter-spacing: .04em; }
 .section h2::after { display: none; }
 /* Pictures: a frame round each one, its words and the answer under it. */
-.ppw { gap: 5mm min(6mm, 4%); margin: 1mm 0 2mm; }
+.ppw { gap: calc(5mm * var(--dn-space, 1)) min(6mm, 4%); margin: calc(1mm * var(--dn-space, 1)) 0 calc(2mm * var(--dn-space, 1)); }
 .ppw-p, .ppw-body, .ppw-body > p { min-width: 0; }
 .ppw-p:has(.ws-picture) { padding: 0; border: 0; border-radius: 0; }
-.ppw-body { gap: 1.6mm; }
+.ppw-body { gap: calc(1.6mm * var(--dn-space, 1)); }
 .ppw-body > p:has(> .ws-picture) { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 24mm; padding: 2mm; border: 1.1pt solid var(--accent); border-radius: 4mm; }
 .ppw-body .ws-picture:not([style]).pic-s { width: min(38mm, 100%); }
 .ppw-body .ws-picture { max-width: 100%; margin: 0; }
@@ -71,16 +71,16 @@ export function youngSheetCss(origin = '') {
 .ppw .blank { min-width: min(18mm, 40%); }
 .ppw-badge, .ppw-you { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 /* Short answers go across the page; a long one takes a line of its own. */
-.stack { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin-top: 1mm; margin-bottom: 2.4mm; }
+.stack { display: flex; flex-wrap: wrap; gap: calc(1mm * var(--dn-space, 1)) 6mm; margin-top: calc(1mm * var(--dn-space, 1)); margin-bottom: calc(2.4mm * var(--dn-space, 1)); }
 .stack > span { flex: 0 1 auto; min-width: 29%; }
-.unit .match { grid-template-columns: 1fr 1fr; column-gap: 14mm; row-gap: 2mm; }
+.unit .match { grid-template-columns: 1fr 1fr; column-gap: 14mm; row-gap: calc(2mm * var(--dn-space, 1)); }
 /* Remember and Watch out: white, with the label on the frame's line. */
 .callout:has(> .c-label) { position: relative; margin-top: 4.4mm; padding: 5mm 5mm 3mm; border: 1.2pt solid var(--accent) !important; border-radius: 4mm; background: #fff; }
 .callout > .c-label { position: absolute; top: -3.2mm; left: 4mm; display: inline-flex; align-items: center; gap: 1.6mm; height: 6.2mm; margin: 0; padding: 0 3.4mm; border-radius: 99px; background: var(--accent-strong); color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; box-shadow: 0 0 0 .7mm #fff; }
 .callout.names { border: 1pt solid var(--accent); border-radius: 4mm; background: #fff; }
 /* Tables: the whole width, a solid head row, rows high enough to write in. */
 .unit table:not(.tbl-set) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.2pt solid var(--accent-strong); border-radius: 3mm; overflow: hidden; }
-.unit table:not(.tbl-set) :is(td, th) { padding: 2mm 3mm; border: 0; border-top: .7pt solid var(--tint-line); background: #fff; font: 400 12pt/1.4 var(--serif); }
+.unit table:not(.tbl-set) :is(td, th) { padding: calc(2mm * var(--dn-space, 1)) 3mm; border: 0; border-top: .7pt solid var(--tint-line); background: #fff; font: 400 12pt/1.4 var(--serif); }
 .unit table:not(.tbl-set) :is(td, th) + :is(td, th) { border-left: .7pt solid var(--tint-line); }
 .unit table:not(.tbl-set) th { font-weight: 700; }
 .unit table:not(.tbl-set) tr:first-child > :is(td, th) { border-top: 0; border-bottom: 0; background: var(--accent-strong); color: #fff; font: 800 11pt/1.4 Karla, sans-serif; }
@@ -91,7 +91,7 @@ export function youngSheetCss(origin = '') {
 .ws-side-draw { display: flex; flex-direction: column; } .ws-side-draw .draw-box { flex: 1; height: auto; min-height: 58mm; }
 .ws-side-write > p { line-height: 2; }
 /* Boxes and activities are the same in every lesson style (one-look, src/editor/TextBox.tsx). */
-.unit .tbox.s-speech .bubble { padding: 2mm 4.5mm; border-radius: 4.5mm; border-top-right-radius: 0; font-size: 12pt; }
+.unit .tbox.s-speech .bubble { padding: calc(2mm * var(--dn-space, 1)) calc(4.5mm * var(--dn-side, 1)); border-radius: 4.5mm; border-top-right-radius: 0; font-size: 12pt; }
 .unit .tbox.s-speech.side-right .bubble { border-radius: 4.5mm; border-top-left-radius: 0; }
 .unit :is(.one-look, .pa-piece) { --serif: Fraunces, Georgia, serif; font-family: var(--serif); }
 .unit .pa-piece { font-size: 10.2pt; }

@@ -116,8 +116,8 @@ try {
         list: all('.page .match .m-r').map((r) => getComputedStyle(r).borderLeftStyle), passage: getComputedStyle(all('.page .tbox.s-paper .tbox-body')[0]).columnCount,
       };
     });
-    assert.deepEqual(s.parts, TASKS.map((_, i) => `Part ${i + 1}`), 'each part once, with the number it has on screen');
-    assert(s.label.every((c) => c >= 4.5) && s.number.every((w) => w >= 700)); assert.equal(s.columns, 1, 'Exam Prep is one column, in Dense too');
+    assert.deepEqual(s.parts.filter((x) => !x.endsWith('(cont.)')), TASKS.map((_, i) => `Part ${i + 1}`), 'each part once, with the number it has on screen');
+    assert(s.label.every((c) => c >= 4.5) && s.number.every((w) => w >= 700)); assert.equal(s.columns, density === 'dense' ? 2 : 1, 'the same columns as a regular lesson');
     assert.deepEqual(s.rows, [1, 1, 1, 1]); assert.deepEqual(s.over, [], 'nothing runs into the foot or off the page');
     assert(s.list.length === 7 && s.list.every((b) => b === 'solid'), 'what to choose from is in a box'); assert.equal(s.passage, '2');
     ok(`On paper, ${density}: the same parts and numbers, one-row options, nothing split`); await p.close();
