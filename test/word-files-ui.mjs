@@ -190,8 +190,10 @@ try {
   assert.ok(bothId !== oldId && bothId !== newId);
   // An earlier version of the same document.
   await pick(d, 'File', 'Version history…');
-  await d.getByLabel('Version name').fill('First draft'); await d.getByLabel('Version name').press('Enter');
-  await d.locator('.document-version-list').getByText('First draft').waitFor();
+  await d.getByRole('button', { name: 'Save version' }).click();
+  const naming = d.getByRole('dialog').filter({ hasText: 'What do you want to call' });
+  await naming.getByRole('textbox').fill('First draft'); await naming.getByRole('button', { name: 'Save version' }).click();
+  await d.locator('.dh-pick', { hasText: 'First draft' }).waitFor();
   await d.getByRole('button', { name: 'Close version history' }).click();
   await put('<h1>Market day</h1><p>We went to the sea on Friday.</p>'); await d.waitForTimeout(600);
   await pick(d, 'Tools', 'Compare documents…');

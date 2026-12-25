@@ -201,11 +201,10 @@ function build(table: PMNode, rows: Attrs[], cells: Cell[], attrs: Attrs = table
   return table.type.create(attrs, Fragment.fromArray(list));
 }
 const rowAttrs = (table: PMNode) => Array.from({ length: table.childCount }, (_, i) => table.child(i).attrs as Attrs);
-// In Suggesting mode (src/collab/suggest.ts) a table's shape changes at once: its words are the same words, not new ones.
 const swap = (editor: Editor, pos: number, old: PMNode, next: PMNode, go?: { r: number; c: number }) => {
   const tr = editor.state.tr.replaceWith(pos, pos + old.nodeSize, next);
   if (go) tr.setSelection(TextSelection.near(tr.doc.resolve(posOf({ pos, node: next }, go) + 1)));
-  return send(editor, tr.setMeta('collab-ok', true));
+  return send(editor, tr);
 };
 /** Whether the line before row or column `i` runs clear of merged cells. */
 const clear = (g: { cells: Cell[] }, row: boolean, i: number) => !g.cells.some((x) => (row ? x.r < i && x.r + x.rs > i : x.c < i && x.c + x.cs > i));
@@ -298,7 +297,7 @@ export function splitTable(editor: Editor) {
   const between = editor.schema.nodes.paragraph.create();
   const tr = editor.state.tr.replaceWith(t.pos, t.pos + t.node.nodeSize, [first, between, second]);
   tr.setSelection(TextSelection.near(tr.doc.resolve(t.pos + first.nodeSize + between.nodeSize + 3)));
-  return send(editor, tr.setMeta('collab-ok', true));
+  return send(editor, tr);
 }
 /** The table before or after the block beside it, or null when there is none that way. */
 const beside = (editor: Editor, pos: number, by: -1 | 1) => { const $p = editor.state.doc.resolve(pos), i = $p.index() + by; return i >= 0 && i < $p.parent.childCount ? $p.parent.child(i) : null; };
@@ -309,7 +308,7 @@ export function moveTable(editor: Editor, pos: number, by: -1 | 1) {
   const inside = state.selection.from - pos, to = by < 0 ? pos - other.nodeSize : pos + other.nodeSize;
   const tr = state.tr.delete(pos, pos + table.nodeSize).insert(to, table);
   tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(to + inside, to + table.nodeSize - 1))));
-  return send(editor, tr.setMeta('collab-ok', true));
+  return send(editor, tr);
 }
 export function toggleHeading(editor: Editor) { return editor.chain().focus().toggleHeaderRow().run(); }
 export const headingOn = (node: PMNode) => node.childCount > 0 && node.child(0).childCount > 0 && node.child(0).content.content.every((c) => c.type.name === 'tableHeader');

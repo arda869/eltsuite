@@ -10,8 +10,11 @@ import { WinCloseIcon } from '../components/Window';
 import { MoreButton } from '../components/MoreButton';
 import type { Layout } from './documentLayout';
 import { compareDocs } from './word/compare';
+import { addTab, readTabs, type DocTab } from './tabs';
+import { packVersion, putTabText, readVersion, tabText } from './versions';
+import type * as Y from 'yjs';
 
-type Version = { id: string; name: string; by: string; author: string; at: number; content: string; layout: string };
+type Version = { id: string; name: string; by: string; author: string; at: number; content: string; layout: string; /** The tab it is of. Older versions don’t say. */ tab?: string; tabTitle?: string };
 /** An earlier version standing on the page in place of the document. */
 export type ShownVersion = { id: string; content: JSONContent; layout: Layout };
 // Something we can say to the teacher as it is.
@@ -27,19 +30,22 @@ export const dayName = (at: number, now = Date.now()) => {
   if (back > 1 && back < 7) return d.toLocaleDateString('en-GB', { weekday: 'long' });
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 };
-const parsed = (v: Version): ShownVersion | null => { try { return { id: v.id, content: JSON.parse(v.content) as JSONContent, layout: JSON.parse(v.layout) as Layout }; } catch { return null; } };
+const parsed = (v: Version): ShownVersion | null => { try { return { id: v.id, content: readVersion(v.content), layout: JSON.parse(v.layout) as Layout }; } catch { return null; } };
 
-export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (l: Layout) => void, enabled: boolean, canEdit: boolean, synced: boolean) {
+export function useDocumentHistory(editor: Editor | null, docKey: string, uid: string, author: string, layout: Layout, setLayout: (l: Layout) => void, enabled: boolean, canEdit: boolean, synced: boolean, doc: Y.Doc, tab: string, tabs: DocTab[], openTab: (id: string) => void) {
   const [open, setOpen] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [at, setAt] = useState('');
   const [marked, setMarked] = useState(true);
-  const dirty = useRef(false);
+  const [tooLong, setTooLong] = useState(false);
+  // The tabs written in since a version of them was kept.
+  const dirty = useRef(new Set<string>());
   const list = useRef<HTMLDivElement>(null);
-  const live = useRef({ layout, canEdit, synced });
-  live.current = { layout, canEdit, synced };
+  const live = useRef({ layout, canEdit, synced, editor, tab });
+  live.current = { layout, canEdit, synced, editor, tab };
+  const nameOf = (id?: string) => tabs.find((t) => t.id === id)?.title;
   const close = () => { setOpen(false); setAt(''); };
   useEffect(() => {
     if (!enabled) return;
@@ -48,23 +54,32 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
       setVersions(Object.entries(all).map(([id, v]) => ({ ...v, id })).sort((a, b) => b.at - a.at).slice(0, 50));
     }, () => setError('We couldn’t open the version history just now. Try again.'));
   }, [docKey, enabled]);
-  const save = async (label: string) => {
-    if (!editor || !live.current.canEdit || !live.current.synced) throw new Told('The document is still opening. Wait a moment, then try again.');
-    const content = JSON.stringify(editor.getJSON());
-    if (content.length > 500_000) throw new Told('This document is too long to keep a version of. Download a copy instead.');
-    await set(push(collabRef(docKey, 'versions')), { name: label.slice(0, 100) || AUTO, by: uid, author, at: serverTimestamp(), content, layout: JSON.stringify(live.current.layout) });
-    dirty.current = JSON.stringify(editor.getJSON()) !== content;
+  const textOf = (id: string) => { const l = live.current; return id === l.tab && l.editor && !l.editor.isDestroyed ? l.editor.getJSON() : tabText(doc, id); };
+  const save = async (label: string, id = tab) => {
+    if (!live.current.editor || !live.current.canEdit || !live.current.synced) throw new Told('The document is still opening. Wait a moment, then try again.');
+    const content = JSON.stringify(textOf(id)), kept = packVersion(content);
+    setTooLong(kept === null);
+    if (kept === null) throw new Told('This tab is too long to keep a version of. Download a copy instead, or move part of it to another document.');
+    const title = readTabs(doc).find((t) => t.id === id)?.title ?? '';
+    await set(push(collabRef(docKey, 'versions')), { name: label.slice(0, 100) || AUTO, by: uid, author, at: serverTimestamp(), content: kept, layout: JSON.stringify(live.current.layout), tab: id, tabTitle: title });
+    if (JSON.stringify(textOf(id)) === content) dirty.current.delete(id);
   };
-  useEffect(() => { dirty.current = true; }, [layout]);
+  useEffect(() => { dirty.current.add(live.current.tab); }, [layout]);
   useEffect(() => {
     if (!editor || !enabled) return;
-    const update = () => { dirty.current = true; };
+    const update = () => { dirty.current.add(tab); };
     editor.on('update', update);
+    return () => { editor.off('update', update); };
+  }, [editor, enabled, docKey, tab]);
+  useEffect(() => {
+    if (!enabled) return;
     const timer = window.setInterval(() => {
-      if (dirty.current && live.current.canEdit && live.current.synced) void save(AUTO).catch(() => {});
+      if (!live.current.canEdit || !live.current.synced) return;
+      const now = new Set(readTabs(doc).map((t) => t.id));
+      for (const id of [...dirty.current]) if (now.has(id)) void save(AUTO, id).catch(() => {}); else dirty.current.delete(id);
     }, 5 * 60_000);
-    return () => { editor.off('update', update); window.clearInterval(timer); };
-  }, [editor, enabled, docKey]);
+    return () => window.clearInterval(timer);
+  }, [enabled, docKey, doc]); // eslint-disable-line react-hooks/exhaustive-deps
   // Esc puts the document back on the page, then closes the list.
   useEffect(() => {
     if (!open) return;
@@ -76,10 +91,13 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     setBusy(true); setError('');
     try { await action(); } catch (e) { console.error(e); setError(e instanceof Told ? e.message : 'We couldn’t do that just now. Check your connection and try again. Your document is as it was.'); } finally { setBusy(false); }
   };
-  const put = (content: JSONContent, look: Layout) => {
-    const undo = yUndoPluginKey.getState(editor!.state)?.undoManager;
+  const put = (id: string, content: JSONContent, look: Layout) => {
+    const e = live.current.editor;
+    if (!e) return;
+    if (id !== live.current.tab || e.isDestroyed) { putTabText(doc, id, e.schema, content); setLayout(look); return; }
+    const undo = yUndoPluginKey.getState(e.state)?.undoManager;
     undo?.stopCapturing();
-    editor!.commands.setContent(content);
+    e.commands.setContent(content);
     setLayout(look);
     undo?.stopCapturing();
   };
@@ -87,12 +105,26 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     const old = parsed(v);
     if (!editor || !canEdit || !old) return;
     editor.schema.nodeFromJSON(old.content).check();
-    if (!(await ask(`Restore the version from ${dayName(v.at).replace(/^(To|Ye)/, (x) => x.toLowerCase())} at ${clock(v.at)}? The document changes for everyone it’s shared with. What it says now is kept in this list.`, { ok: 'Restore' }))) return;
-    await save(`Before you restored ${clock(v.at)}`);
-    const now = editor.getJSON(), look = live.current.layout;
-    put(old.content, old.layout);
+    const when = `${dayName(v.at).replace(/^(To|Ye)/, (x) => x.toLowerCase())} at ${clock(v.at)}`;
+    // Its tab has been removed since: the text comes back in a tab of its own, and nothing is replaced.
+    if (v.tab && !readTabs(doc).some((t) => t.id === v.tab)) {
+      const title = v.tabTitle || 'Earlier version';
+      if (!(await ask(`Bring back “${title}” from ${when}? That tab was removed, so its text comes back in a new tab. The rest of the document stays as it is.`, { ok: 'Bring it back' }))) return;
+      const id = addTab(doc, title, tab);
+      putTabText(doc, id, editor.schema, old.content);
+      setAt('');
+      openTab(id);
+      return;
+    }
+    // An older version doesn’t say which tab it is of: it goes where the teacher is, and the question says so.
+    const id = v.tab ?? tab, several = readTabs(doc).length > 1;
+    const what = several ? `The text of the tab “${nameOf(id)}” is replaced, for everyone the document is shared with. Your other tabs keep their text. What this tab says now is kept in this list.${v.tab ? '' : ' This version doesn’t say which tab it came from, so check that the right one is open.'}` : 'The document changes for everyone it’s shared with. What it says now is kept in this list.';
+    if (!(await ask(`Restore the version from ${when}? ${what}`, { ok: 'Restore' }))) return;
+    await save(`Before you restored ${clock(v.at)}`, id);
+    const now = textOf(id), look = live.current.layout;
+    put(id, old.content, old.layout);
     setAt('');
-    showUndo('The earlier version is back.', async () => put(now, look));
+    showUndo('The earlier version is back.', async () => put(id, now, look));
   });
   const name = async (v?: Version) => {
     const label = await askText(v ? 'What do you want to call this version?' : 'What do you want to call the document as it is now?', v ? named(v) : '', { ok: v ? 'Save the name' : 'Save version' });
@@ -100,7 +132,10 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     await run(async () => { if (v) await set(collabRef(docKey, `versions/${v.id}/name`), label.trim().slice(0, 100) || AUTO); else await save(label.trim()); });
   };
   const cur = versions.find((v) => v.id === at) ?? null;
-  const before = cur ? versions[versions.indexOf(cur) + 1] ?? null : null;
+  // The one kept before it, of the same tab.
+  const before = cur ? versions.slice(versions.indexOf(cur) + 1).find((v) => v.tab === cur.tab) ?? null : null;
+  const of = (v: Version) => { const t = v.tab ? nameOf(v.tab) ?? (v.tabTitle ? `${v.tabTitle} (removed)` : '') : ''; return t && (tabs.length > 1 || !nameOf(v.tab)) ? `${t} · ` : ''; };
+  const pick = (v: Version) => { setAt(v.id); if (v.tab && v.tab !== tab && nameOf(v.tab)) openTab(v.tab); };
   // What this version changed, beside the one kept before it.
   const shown = useMemo<(ShownVersion & { changes: number }) | null>(() => {
     const v = cur && parsed(cur), b = before && parsed(before);
@@ -124,9 +159,11 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     close,
     isOpen: open,
     shown: open ? shown : null,
+    /** No version of what is open can be kept: the page says so. */
+    tooLong,
     /** Stands where the toolbar does while an earlier version is on the page. */
     bar: open && cur && shown && <div className="ne-bar cd-bar cd-pagebar single-toolbar dh-bar" role="region" aria-label="The version on the page">
-      <span className="dh-bar-t"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{cur.author}</small></span>
+      <span className="dh-bar-t"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{of(cur)}{cur.author}</small></span>
       {before && <label className="dh-marks"><input type="checkbox" className="switch" checked={marked} onChange={(e) => setMarked(e.target.checked)} />Show what changed{shown.changes ? <em>{shown.changes}</em> : null}</label>}
       <button type="button" className="btn" onClick={() => setAt('')}>Back to now</button>
       {canEdit && <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(cur)}>Restore this version</button>}
@@ -142,8 +179,8 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
         {days.map(([day, label]) => <section key={day} aria-label={label}>
           <h3>{label}</h3>
           {versions.filter((v) => dayOf(v.at) === day).map((v) => <div key={v.id} className={'dh-row' + (at === v.id ? ' on' : '')} data-menu-row>
-            <button type="button" className="dh-pick" aria-pressed={at === v.id} onClick={() => setAt(v.id)}>
-              <b>{named(v) || clock(v.at)}</b><small>{named(v) ? clock(v.at) + ' · ' : ''}{v.author}</small>
+            <button type="button" className="dh-pick" aria-pressed={at === v.id} onClick={() => pick(v)}>
+              <b>{named(v) || clock(v.at)}</b><small>{named(v) ? clock(v.at) + ' · ' : ''}{of(v)}{v.author}</small>
             </button>
             {canEdit && <MoreButton label={`More for ${named(v) || clock(v.at)}`} items={() => [
               { label: named(v) ? 'Change the name…' : 'Name this version…', icon: 'rename', onClick: () => void name(v) },
@@ -152,7 +189,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
           </div>)}
         </section>)}
       </div>
-      <p className="dh-foot">{versions.length ? 'A version is kept every five minutes while you write. The latest 50 stay.' : 'No earlier versions yet. One is kept every five minutes while you write.'}</p>
+<p className="dh-foot">{tooLong ? 'This tab is too long now, so no new versions of it are kept. Download a copy, or move part of it to another document.' : versions.length ? 'A version is kept every five minutes while you write. The latest 50 stay.' : 'No earlier versions yet. One is kept every five minutes while you write.'}</p>
     </section>,
   };
 }

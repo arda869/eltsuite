@@ -4,7 +4,7 @@ import {doc,onSnapshot} from 'firebase/firestore';
 import {useAuth} from '../lib/auth';
 import {db} from '../lib/firebase';
 import {checkWords} from './dictionary';
-import {resolveSpelling,typoCorrection,words,VARIANTS,type Spelling} from './model';
+import {resolveSpelling,typoBefore,words,VARIANTS,type Spelling} from './model';
 import {setSpellingFinder,type SpellingOffer} from './offer';
 import './spelling.css';
 type Field=HTMLInputElement|HTMLTextAreaElement|HTMLElement;
@@ -42,7 +42,7 @@ export function SpellingAssistant(){
   const key=(ev:KeyboardEvent)=>{const el=fieldFrom(ev.target);if(!el||ev.isComposing)return;const config=settings(el);if(!permitted(el))return;
    const previous=last.current;
    if(previous?.el===el&&textOf(el)===previous.after&&(ev.key==='Backspace'||((ev.metaKey||ev.ctrlKey)&&!ev.shiftKey&&ev.key.toLowerCase()==='z'))){ev.preventDefault();last.current=null;replace(el,previous.start,previous.start+previous.replacement.length,previous.original);schedule(el);return;}
-   if(ev.key!==' '||ev.ctrlKey||ev.metaKey||ev.altKey||!config.autocorrect)return;const at=caret(el);if(at===null)return;const before=textOf(el),m=/\b([A-Za-z]+)$/.exec(before.slice(0,at));if(!m)return;const fixed=typoCorrection(m[1]);if(!fixed)return;const start=at-m[1].length;if(leave(el,start))return;ev.preventDefault();if(replace(el,start,at,fixed+' ')){last.current={el,before,after:textOf(el),start,original:m[1],replacement:fixed+' '};setNotice('Corrected '+m[1]+' → '+fixed+'. Backspace to undo.');schedule(el);}
+   if(ev.key!==' '||ev.ctrlKey||ev.metaKey||ev.altKey||!config.autocorrect)return;const at=caret(el);if(at===null)return;const before=textOf(el),typo=typoBefore(before.slice(0,at));if(!typo)return;const {word,fixed}=typo,start=at-word.length;if(leave(el,start))return;ev.preventDefault();if(replace(el,start,at,fixed+' ')){last.current={el,before,after:textOf(el),start,original:word,replacement:fixed+' '};setNotice('Corrected '+word+' → '+fixed+'. Backspace to undo.');schedule(el);}
   };
   document.addEventListener('focusin',focus);document.addEventListener('input',input);document.addEventListener('keydown',key,true);const focused=fieldFrom(document.activeElement);if(focused)schedule(focused);
   return()=>{generation.current++;clearTimeout(timer.current);document.removeEventListener('focusin',focus);document.removeEventListener('input',input);document.removeEventListener('keydown',key,true);};

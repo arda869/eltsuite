@@ -4,6 +4,7 @@ import { headList, listNodes, ListView } from './word/ListView';
 import { goTo, pagesOf, refsNow, useRefs } from './word/refNodes';
 import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { onlySuggests } from './suggest';
 import { ParagraphFlow } from './paragraphFlow';
 
 // What Word has that Collab didn't: superscript and subscript, footnotes, a table of contents,
@@ -33,31 +34,36 @@ function FootnoteView({ node, updateAttributes, editor, deleteNode }: NodeViewPr
   const [open, setOpen] = useState(!node.attrs.text && editor.isEditable), end = node.attrs.kind === 'end', what = end ? 'Endnote' : 'Footnote', small = what.toLowerCase();
   const [text, setText] = useState(String(node.attrs.text ?? ''));
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => setText(String(node.attrs.text ?? '')), [node.attrs.text]);
+  // Words go into the document a moment after they are typed, and at once when the box closes, however it closes.
+  const typed = useRef<string | null>(null), can = editor.isEditable && !onlySuggests(editor);
+  const save = () => { const t = typed.current; typed.current = null; if (t !== null && t !== node.attrs.text) updateAttributes({ text: t }); };
+  const saveNow = useRef(save);
+  saveNow.current = save;
+  useEffect(() => { if (typed.current === null) setText(String(node.attrs.text ?? '')); }, [node.attrs.text]);
+  useEffect(() => { if (typed.current === null) return; const t = window.setTimeout(() => saveNow.current(), 500); return () => window.clearTimeout(t); }, [text]);
   useEffect(() => {
     if (!open) return;
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as globalThis.Node)) setOpen(false); };
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as globalThis.Node)) { saveNow.current(); setOpen(false); } };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
   const area = useRef<HTMLTextAreaElement>(null);
   // The editor takes focus back after inserting; move it into the box once that has happened.
   useEffect(() => { if (!open || !editor.isEditable) return; const t = window.setTimeout(() => area.current?.focus(), 30); return () => window.clearTimeout(t); }, [open, editor]);
-  const save = () => { if (text !== node.attrs.text) updateAttributes({ text }); };
   return (
     <NodeViewWrapper as="span" className="doc-fn-wrap" contentEditable={false} ref={ref}>
       <button type="button" className={'doc-fn' + (end ? ' is-end' : '')} title={node.attrs.text || `Empty ${small}`} aria-label={`${what}: ${node.attrs.text || 'empty'}`} onClick={() => setOpen((v) => !v)} />
       {open && (
         <span className="doc-fn-pop" role="dialog" aria-label={what}>
           <b>{what}</b>
-          <textarea ref={area} readOnly={!editor.isEditable} value={text} rows={3} placeholder={`Write the ${small}…`} aria-label={`${what} text`}
-            onChange={(e) => setText(e.target.value)} onBlur={save}
+          <textarea ref={area} readOnly={!can} value={text} rows={3} placeholder={`Write the ${small}…`} aria-label={`${what} text`}
+            onChange={(e) => { typed.current = e.target.value; setText(e.target.value); }} onBlur={save}
             onKeyDown={(e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); save(); setOpen(false); editor.commands.focus(); } }} />
-          {editor.isEditable && (
+          {can && (
             <span className="doc-fn-row">
               <button type="button" className="btn small-btn" onClick={() => { save(); setOpen(false); editor.commands.focus(); }}>Done</button>
               <button type="button" className="btn small-btn ghost" onClick={() => { deleteNode(); editor.commands.focus(); }}>Remove {small}</button>
-              <button type="button" className="btn small-btn ghost" onClick={() => updateAttributes({ kind: end ? 'foot' : 'end' })}>Make it {end ? 'a footnote' : 'an endnote'}</button>
+              <button type="button" className="btn small-btn ghost" onClick={() => { save(); updateAttributes({ kind: end ? 'foot' : 'end' }); }}>Make it {end ? 'a footnote' : 'an endnote'}</button>
             </span>
           )}
         </span>
@@ -81,7 +87,11 @@ export const Footnote = Node.create({
   renderHTML: ({ HTMLAttributes, node }) => ['sup', mergeAttributes(HTMLAttributes, { 'data-footnote': '', 'data-text': node.attrs.text })],
   renderText: () => '',
   addNodeView: () => ReactNodeViewRenderer(FootnoteView),
-  addKeyboardShortcuts() { return { 'Mod-Alt-f': () => this.editor.commands.insertContent({ type: this.name, attrs: { text: '' } }), 'Mod-Alt-d': () => this.editor.commands.insertContent({ type: this.name, attrs: { text: '', kind: 'end' } }) }; },
+  // After the words that are chosen, never in their place.
+  addKeyboardShortcuts() {
+    const add = (attrs: object) => this.editor.chain().setTextSelection(this.editor.state.selection.to).insertContent({ type: this.name, attrs: { text: '', ...attrs } }).run();
+    return { 'Mod-Alt-f': () => add({}), 'Mod-Alt-d': () => add({ kind: 'end' }) };
+  },
 });
 
 // ---------------------------------------------------------------------------------- table of contents
@@ -125,12 +135,13 @@ export const footnoteNumber = (n: JSONContent) => footnoteNumbers.get(n) ?? 0;
 export type CaseKind = 'sentence' | 'lower' | 'upper' | 'title';
 const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s\-–—“"(])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 // Sentence case: a capital after the start of the selection and after . ! ? (as Word does).
+const small = (t: string) => t.replace(/İ/g, 'i').toLowerCase(); // one letter, not an i with a second dot
 function caseOf(text: string, kind: CaseKind, startsSentence: { v: boolean }) {
-  if (kind === 'lower') return text.toLowerCase();
+  if (kind === 'lower') return small(text);
   if (kind === 'upper') return text.toUpperCase();
   if (kind === 'title') return titleCase(text);
   let out = '';
-  for (const ch of text.toLowerCase()) {
+  for (const ch of small(text)) {
     if (startsSentence.v && /\p{L}/u.test(ch)) { out += ch.toUpperCase(); startsSentence.v = false; } else out += ch;
     if (/[.!?]/.test(ch)) startsSentence.v = true;
   }
@@ -145,7 +156,7 @@ export function changeCase(editor: Editor, kind: CaseKind) {
     if (!n.isText) { if (n.isBlock) starts.v = true; return; }
     const a = Math.max(from, pos), b = Math.min(to, pos + n.nodeSize);
     const slice = n.text!.slice(a - pos, b - pos), next = caseOf(slice, kind, starts);
-    if (next !== slice && next.length === slice.length) edits.push({ from: a, to: b, text: next, marks: n.marks });
+    if (next !== slice) edits.push({ from: a, to: b, text: next, marks: n.marks });
   });
   for (const e of edits.reverse()) tr.replaceWith(e.from, e.to, editor.schema.text(e.text, e.marks));
   if (!edits.length) return false;
