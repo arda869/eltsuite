@@ -64,7 +64,7 @@
 .ai-live .ai-live-old.is-gap, .ai-live .ai-live-fresh.is-gap[data-s] { background: none; }
 .ai-live-fresh.is-block { padding: 4px 8px; margin: 0 -8px 12px; border-radius: 8px; box-shadow: inset 3px 0 0 var(--ai-c); }
 .ai-live-fresh[data-s=now] { animation: ai-live-fresh .7s var(--ai-ease) both .55s; }
-.ai-live-fresh[data-s=past] { background: color-mix(in srgb, var(--ai-c) 11%, transparent); transition: background 1s; }
+.ai-live-fresh[data-s=past] { background: color-mix(in srgb, var(--ai-c) 8%, transparent); transition: background 1s; }
 
 /* The reason, level with its change and tied to it by a thread. */
 .ai-live-thread { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
