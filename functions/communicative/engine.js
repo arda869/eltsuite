@@ -686,6 +686,34 @@ function passWriteForLearner(c, s, out, learnerId) {
   out.stories = held2 ? [{ id: held2.id, starter: last ? "" : held2.starter, lines: last ? [{ by: last.by === learnerId ? learnerId : "", text: last.text }] : [], hidden: Math.max(0, held2.lines.length - 1) + (last && held2.starter ? 1 : 0) }] : [];
 }
 
+// src/communicative/sameCard.ts
+var wordsKey = (v) => v.trim().toLocaleLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ");
+function cardFace(item, side = "a") {
+  if (!item) return "";
+  const words3 = side === "a" ? item.title.trim() || plainText(item.content) : item.match ?? "", picture = side === "a" ? item.picture : item.matchPicture;
+  return wordsKey(words3) || (picture?.src ? `picture:${picture.src}` : `${item.id}:${side}`);
+}
+var facesPair = (items, x, y) => items.some((item) => {
+  const a = cardFace(item, "a"), b = cardFace(item, "b");
+  return a === x && b === y || a === y && b === x;
+});
+var sameOrder = (items, order) => order.length === items.length && order.every((id, n) => cardFace(items.find((item) => item.id === id)) === cardFace(items[n]));
+function calledCards(c, called) {
+  const faces = new Set(c.items.filter((item) => called.includes(item.id)).map((item) => cardFace(item)));
+  return [.../* @__PURE__ */ new Set([...called, ...c.items.filter((item) => faces.has(cardFace(item))).map((item) => item.id)])];
+}
+function tilesJoin(items, left, right) {
+  const n = items.findIndex((item) => item.id === left), next2 = items.find((item) => item.id === right);
+  return n >= 0 && !!next2 && facesPair(items, cardFace(items[(n + 1) % items.length]), cardFace(next2, "b"));
+}
+function openLine(items, line, rest) {
+  if (!line.length || !rest.length || rest.some((id) => tilesJoin(items, line[line.length - 1], id) || tilesJoin(items, id, line[0]))) return [...line];
+  if (!tilesJoin(items, line[line.length - 1], line[0])) return null;
+  const at = line.findIndex((id, n) => rest.some((tile) => tilesJoin(items, id, tile) || tilesJoin(items, tile, line[(n + 1) % line.length])));
+  return at < 0 ? null : [...line.slice(at + 1), ...line.slice(0, at + 1)];
+}
+var cardWonBy = (s, id) => s.taken ? s.taken[id] : s.won[s.deckMap?.[id]?.itemId ?? id.slice(0, -2)];
+
 // src/communicative/tiles.ts
 var tileGrid = (c) => {
   const rows = c.settings.tileRows ?? 3, cols = c.settings.tileCols ?? 3;
@@ -693,7 +721,6 @@ var tileGrid = (c) => {
   return ok(rows) && ok(cols) ? { rows, cols } : { rows: 3, cols: 3 };
 };
 var tilePairsNeeded = (rows, cols) => rows * (cols - 1) + (rows - 1) * cols;
-var norm3 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 function validateTiles(c) {
   const out = [], { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
   if (c.items.length !== need) out.push({ field: "items", message: `A ${rows} \xD7 ${cols} set of tiles needs ${need} pairs. You have ${c.items.length}.` });
@@ -756,10 +783,10 @@ function touchingEdges(rows, cols) {
 }
 function checkTileEdges(c, s) {
   const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
-  const pairs = new Set(c.items.flatMap((item) => [`${norm3(item.title)}\0${norm3(item.match ?? "")}`, `${norm3(item.match ?? "")}\0${norm3(item.title)}`]));
+  const pairs = new Set(c.items.flatMap((item) => [`${wordsKey(item.title)}\0${wordsKey(item.match ?? "")}`, `${wordsKey(item.match ?? "")}\0${wordsKey(item.title)}`]));
   return Object.fromEntries(touchingEdges(rows, cols).map((e) => {
     const a = shownEdges(faces, s, places[e.a])[e.aSide], b = shownEdges(faces, s, places[e.b])[e.bSide];
-    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${norm3(a)}\0${norm3(b)}`)];
+    return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${wordsKey(a)}\0${wordsKey(b)}`)];
   }));
 }
 function moveTile(s, tileId, to) {
@@ -808,7 +835,6 @@ function tilesForLearner(c, s) {
 // src/communicative/snap.ts
 var snapPenalty = (c) => c.settings.snapPenalty === "wait" || c.settings.snapPenalty === "none" ? c.settings.snapPenalty : "card";
 var SNAP_CARDS = { min: 6, max: 80 };
-var norm4 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 var snapGroup = (item) => [item.title, ...item.options ?? []].map((v) => v.trim()).filter(Boolean);
 var snapCardCount = (c) => c.items.reduce((n, item) => n + snapGroup(item).length, 0);
 function validateSnap(c) {
@@ -820,9 +846,9 @@ function validateSnap(c) {
   c.items.forEach((item, n) => {
     if (!item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the first card in group ${n + 1}.` });
     for (const card of snapGroup(item)) {
-      const was = seen.get(norm4(card));
+      const was = seen.get(wordsKey(card));
       if (was !== void 0 && !out.some((o) => o.field === "items.same")) out.push({ field: "items.same", message: `\u201C${card}\u201D is in more than one place. Give every card its own words.` });
-      seen.set(norm4(card), n);
+      seen.set(wordsKey(card), n);
     }
   });
   const p = c.settings.snapPenalty;
@@ -872,8 +898,8 @@ var groupOf = (s, id) => id ? s.snapCards?.[id]?.group : void 0;
 function snapMatches(s) {
   const pile = s.snapPile ?? [];
   if (pile.length < 2) return false;
-  const a = groupOf(s, pile[pile.length - 1].id), b = groupOf(s, pile[pile.length - 2].id);
-  return !!a && a === b;
+  const top = pile[pile.length - 1], under = pile[pile.length - 2], a = groupOf(s, top.id), b = groupOf(s, under.id);
+  return !!a && a === b || !!top.text.trim() && wordsKey(top.text) === wordsKey(under.text);
 }
 function turnSnapCard(s) {
   const deck = s.snapDeck ?? [];
@@ -1111,11 +1137,11 @@ var FISH_SETS = { min: 4, max: 8, cards: 4 };
 var FISH_SEATS = 6;
 var FISH_COMPUTERS = 3;
 var FISH_WAIT = 45e3;
-var norm5 = (v) => (v ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+var norm3 = (v) => (v ?? "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
 function fishSets(items) {
   const sets = /* @__PURE__ */ new Map();
   for (const item of items) {
-    const key = norm5(item.match), set = sets.get(key) ?? { name: (item.match ?? "").trim(), key, cards: [] };
+    const key = norm3(item.match), set = sets.get(key) ?? { name: (item.match ?? "").trim(), key, cards: [] };
     set.cards.push(item);
     sets.set(key, set);
   }
@@ -1139,7 +1165,7 @@ function validateFish(c) {
   }
   const seen = /* @__PURE__ */ new Map();
   for (const i of c.items) {
-    const word = norm5(nounOf(i.title));
+    const word = norm3(nounOf(i.title));
     if (!word) continue;
     if (seen.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
     seen.set(word, i.id);
@@ -1162,7 +1188,7 @@ function fishSeats(c, people) {
   people.forEach((p, n) => teams[Math.floor(n * most / people.length)].push(p));
   return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? `${firstName(team[0].name)} and ${firstName(team[1].name)}` : `Team ${n + 1}`, who: team.map((p) => p.id) }));
 }
-var setKey = (c, id) => norm5(c.items.find((i) => i.id === id)?.match);
+var setKey = (c, id) => norm3(c.items.find((i) => i.id === id)?.match);
 function wholeSet(c, hand) {
   const count = /* @__PURE__ */ new Map();
   for (const id of hand) {
@@ -1215,7 +1241,7 @@ var seatById = (f2, id) => f2?.seats.find((x) => x.id === id);
 var fishMover = (f2) => !f2 || f2.step === "wait" || f2.step === "look" || f2.step === "won" ? void 0 : f2.step === "answer" ? seatById(f2, f2.ask?.to) : f2.seats[f2.turn];
 function fishNeeds(c, hand) {
   const mine = new Set(hand.map((id) => setKey(c, id)));
-  return c.items.filter((i) => mine.has(norm5(i.match)) && !hand.includes(i.id));
+  return c.items.filter((i) => mine.has(norm3(i.match)) && !hand.includes(i.id));
 }
 function follow(s) {
   const who = fishMover(s.fish)?.who[0], at = s.people.findIndex((p) => p.id === who);
@@ -1381,7 +1407,7 @@ function fishItemsForLearner(c, s, learnerId, items) {
   const hand = f2.hands[seatOf(f2, learnerId)?.id ?? ""] ?? [], keys = new Set(hand.map((id) => setKey(c, id)));
   if (f2.set) keys.add(f2.set);
   const spoken = /* @__PURE__ */ new Set([f2.ask?.card, f2.last?.card]);
-  return items.filter((i) => keys.has(norm5(i.match)) || spoken.has(i.id));
+  return items.filter((i) => keys.has(norm3(i.match)) || spoken.has(i.id));
 }
 
 // src/communicative/gridgame/verbs.ts
@@ -1743,6 +1769,10 @@ function randomGroups(people, size, random = Math.random) {
   return groups;
 }
 var groupSizeOf = (kind) => ruleOf(kind).size ?? 2;
+function lateRoom(sizes, size) {
+  const least = sizes.indexOf(Math.min(...sizes));
+  return sizes[least] < size || sizes[least] === size && sizes.every((n) => n <= size) ? least : null;
+}
 var WORKED_OUT = ["mode", "way", "dominoPlay", "teamScoring", "timerFor"];
 function savedSettings(settings, saved) {
   const out = { ...settings };
@@ -2011,8 +2041,7 @@ function dominoTiles(items) {
 }
 function checkDominoes(items, order) {
   if (order.length !== items.length || new Set(order).size !== items.length) return false;
-  const tiles = new Map(dominoTiles(items).map((t) => [t.id, t]));
-  return order.every((id, n) => !!tiles.get(id) && (n === 0 || tiles.get(order[n - 1]).rightPair === tiles.get(id).leftPair));
+  return order.every((id, n) => items.some((i) => i.id === id) && (n === 0 || tilesJoin(items, order[n - 1], id)));
 }
 function oppositePairs(values) {
   const a = [...values].sort((x, y) => x.value - y.value || x.id.localeCompare(y.id)), pairs = [];
@@ -2305,6 +2334,9 @@ function splitKey(content, keepActivities = false) {
     return out;
   };
   return { content: fillBanks(pub), key, activities };
+}
+function normalise(s) {
+  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
 }
 
 // src/communicative/teamGames.ts
@@ -2624,7 +2656,7 @@ var teamOf = (s, personId) => {
 var teamName2 = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
 function auctionOutcome(c, s, lot, selfTeam = "") {
   if (!lot.winner) return "Nobody bought this sentence.";
-  const name = lot.winner === selfTeam ? "Your team" : teamName2(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some((p) => p.teamId) ? "Your team" : "You" : teamName2(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
 }
 var teamsOf = (c, people) => {
@@ -2633,9 +2665,11 @@ var teamsOf = (c, people) => {
 };
 var matchOf = (p, personId) => p?.matches.find((m) => m.people.includes(personId));
 var allHandedIn = (s) => s.people.length > 0 && s.people.every((p) => s.completed?.includes(p.id));
-function matchCorrect(p, people) {
+function matchCorrect(c, p, people) {
   const cards = people.map((id) => p.cards[id]);
-  return cards.every(Boolean) && cards.every((card) => card.item === cards[0].item) && new Set(cards.map((card) => card.side)).size === 2;
+  if (cards.length < 2 || !cards.every(Boolean)) return false;
+  const faces = cards.map((card) => cardFace(c.items.find((i) => i.id === card.item), card.side));
+  return faces.some((face, n) => faces.every((other, k) => k === n || facesPair(c.items, face, other)));
 }
 function dealPartners(c, people, random = Math.random) {
   const order = shuffled(people.map((p) => p.id), random), items = shuffled(c.items.map((i) => i.id), random), cards = {};
@@ -2805,7 +2839,7 @@ function pairTransition(c, state, s, a, actor) {
         if (p.proposals[act.to] !== actor.id || theirs || !odd || mine.people.length >= 3) throw new Error("You already have a partner. Choose Not a match to look again.");
         mine.people.push(act.to);
         delete p.proposals[act.to];
-        mine.correct = matchCorrect(p, mine.people);
+        mine.correct = matchCorrect(c, p, mine.people);
         mine.at = state.seq + 1;
         return true;
       }
@@ -2815,7 +2849,7 @@ function pairTransition(c, state, s, a, actor) {
         delete p.proposals[act.to];
         delete p.proposals[actor.id];
         const people = [act.to, actor.id];
-        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(p, people), at: state.seq + 1 });
+        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(c, p, people), at: state.seq + 1 });
       }
       return true;
     }
@@ -3805,6 +3839,7 @@ function initialActivity(c, people, random = Math.random) {
     claims: {},
     faceUp: [],
     won: {},
+    ...c.kind === "memory" ? { taken: {} } : {},
     deckMap,
     deck: c.kind === "memory" ? shuffled(Object.keys(deckMap), random) : [],
     assignments: {},
@@ -3823,10 +3858,30 @@ function initialActivity(c, people, random = Math.random) {
     ...isGrid(c.kind) ? { grid: newGrid() } : {}
   };
 }
+function joinDominoes(c, s, id, random = Math.random) {
+  if (c.kind !== "dominoes" || !s.hands || !s.line || s.hands[id]) return;
+  if (c.settings.dominoPlay === "solo") {
+    const ids = c.items.map((i) => i.id), first2 = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
+    s.lines = { ...s.lines, [id]: [first2] };
+    s.hands = { ...s.hands, [id]: shuffled(ids.filter((x) => x !== first2), random) };
+    return;
+  }
+  const hands = { ...s.hands, [id]: [] };
+  for (; ; ) {
+    const most = Object.keys(hands).reduce((a, b) => hands[b].length > hands[a].length ? b : a);
+    if (hands[most].length - hands[id].length < 2) break;
+    hands[id] = [...hands[id], hands[most][hands[most].length - 1]];
+    hands[most] = hands[most].slice(0, -1);
+  }
+  s.hands = hands;
+}
 var currentPerson = (s) => s.people[s.turn % Math.max(1, s.people.length)];
 var learnerCallVisibility = (c) => c.settings.learnerCalls ?? (c.settings.showCalls ? "current" : "none");
 var sameIds = (a, b) => a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
-var cardPair = (s, id) => s.deckMap?.[id]?.itemId ?? id.slice(0, -2);
+var deckFace = (c, s, id) => {
+  const at = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: id.endsWith(":b") ? "b" : "a" };
+  return cardFace(c.items.find((i) => i.id === at.itemId), at.side);
+};
 function transition(c, state, a, actor, now, random = Math.random) {
   const member = state.people.some((p) => p.id === actor.id);
   if (!actor.teacher && !member) throw new Error("Join this activity before playing.");
@@ -3983,21 +4038,28 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "claim":
       running();
       if (c.kind !== "bingo" || !s.cards[actor.id]) throw new Error("Choose your Bingo card first.");
-      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], s.called, c.settings.gridSize ?? 4, c.settings.winRule);
+      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], calledCards(c, s.called), c.settings.gridSize ?? 4, c.settings.winRule);
       break;
     case "flip": {
       running();
       ownTurn();
-      if (c.kind !== "memory" || !s.deck.includes(a.cardId) || s.won[cardPair(s, a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
+      if (c.kind !== "memory" || !s.deck.includes(a.cardId) || cardWonBy(s, a.cardId) || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
       if (c.settings.memoryLayout === "two" && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error("Choose a card from the other group.");
       s.faceUp.push(a.cardId);
-      if (s.faceUp.length === 2 && cardPair(s, s.faceUp[0]) === cardPair(s, s.faceUp[1])) {
-        const who = currentPerson(s);
-        s.won[cardPair(s, a.cardId)] = who.id;
+      const [x, y] = s.faceUp.map((id) => deckFace(c, s, id));
+      if (s.faceUp.length === 2 && facesPair(c.items, x, y)) {
+        const who = currentPerson(s), taken = s.taken ?? Object.fromEntries(s.deck.flatMap((id) => {
+          const by = cardWonBy(s, id);
+          return by ? [[id, by]] : [];
+        }));
+        s.taken = { ...taken, [s.faceUp[0]]: who.id, [s.faceUp[1]]: who.id };
+        const pair2 = c.items.find((i) => !s.won[i.id] && facesPair([i], x, y));
+        if (pair2) s.won[pair2.id] = who.id;
         const scoreId = who.teamId ?? who.id;
         s.scores[scoreId] = (s.scores[scoreId] ?? 0) + 1;
         s.faceUp = [];
-        if (Object.keys(s.won).length === c.items.length) s.phase = "ended";
+        const left = s.deck.filter((id) => !s.taken[id]);
+        if (!left.some((id, n) => left.slice(n + 1).some((other) => facesPair(c.items, deckFace(c, s, id), deckFace(c, s, other)) && (c.settings.memoryLayout !== "two" || s.deckMap?.[id]?.side !== s.deckMap?.[other]?.side)))) s.phase = "ended";
       }
       break;
     }
@@ -4017,25 +4079,24 @@ function transition(c, state, a, actor, now, random = Math.random) {
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error("That tile is not in your hand.");
       const line = play2 === "solo" ? s.lines?.[who] ?? [] : s.line;
-      const n = c.items.findIndex((i) => i.id === a.tileId);
-      const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
-      const fits2 = a.end === "end" ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
+      const fits2 = !line.length || (a.end === "end" ? tilesJoin(c.items, line[line.length - 1], a.tileId) : tilesJoin(c.items, a.tileId, line[0]));
       if (!fits2) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
-      const next2 = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line];
+      s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
+      const placed = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line], rest = play2 === "solo" ? s.hands[who] : Object.values(s.hands).flat();
+      const opened = openLine(c.items, placed, rest), next2 = opened ?? placed, over = !rest.length || !opened;
       if (play2 === "solo") s.lines = { ...s.lines, [who]: next2 };
       else s.line = next2;
-      s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
-      if (!s.hands[who].length && !s.finished?.includes(who)) {
+      if ((!s.hands[who].length || play2 === "solo" && over) && !s.finished?.includes(who)) {
         s.finished = [...s.finished ?? [], who];
         s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) };
       }
       if (play2 === "solo") {
-        if (s.people.every((p) => s.finished?.includes(p.id))) {
+        if (s.people.every((p) => !s.hands[p.id] || s.finished?.includes(p.id))) {
           s.checked = true;
           s.correct = true;
           s.phase = "revealed";
         }
-      } else if (s.line.length === c.items.length) {
+      } else if (over) {
         s.checked = true;
         s.correct = true;
         s.phase = "revealed";
@@ -4076,7 +4137,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       }
       if (!["strips", "dominoes"].includes(c.kind)) throw new Error("This activity has no order to check.");
       s.checked = true;
-      s.correct = c.kind === "dominoes" ? checkDominoes(c.items, s.order) : s.order.every((id, n) => id === c.items[n].id);
+      s.correct = c.kind === "dominoes" ? checkDominoes(c.items, s.order) : sameOrder(c.items, s.order);
       break;
     case "answer": {
       running();
@@ -4215,14 +4276,14 @@ function transition(c, state, a, actor, now, random = Math.random) {
         const marks = s.logicMarks?.[actor.id] ?? {};
         (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_2, col) => {
           const cell = `${row}:${col}`;
-          fields[cell] = marks[cell] === (c.settings.logicSolution[row] === col ? "yes" : "x");
+          const yes = c.settings.logicSolution[row] === col;
+          if (yes || marks[cell]) fields[cell] = marks[cell] === "yes" === yes;
         }));
       }
       if (c.kind === "formFill") {
         const own = s.answers[actor.id] ?? {}, filled2 = (item) => item.fieldKind === "tick" ? (own[item.id] ?? "[]") !== "[]" : !!own[item.id]?.trim();
         if (c.items.some((item) => item.required !== false && !filled2(item))) throw new Error("Complete the required fields first.");
         for (const item of c.items) if (item.accepted?.some((v) => v.trim())) {
-          const normalise2 = (v) => v.trim().toLocaleLowerCase().replace(/\s+/g, " ");
           const normalTick = (v) => {
             let selected;
             try {
@@ -4230,13 +4291,13 @@ function transition(c, state, a, actor, now, random = Math.random) {
             } catch {
               selected = v.split(";").map((x) => x.trim());
             }
-            return Array.isArray(selected) ? selected.map((x) => normalise2(String(x))).sort().join("\0") : "";
+            return Array.isArray(selected) ? selected.map((x) => normalise(String(x))).sort().join("\0") : "";
           };
-          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise2(own[item.id] ?? "") === normalise2(value));
+          fields[item.id] = item.accepted.some((value) => item.fieldKind === "tick" ? normalTick(own[item.id] ?? "[]") === normalTick(value) : normalise(own[item.id] ?? "") === normalise(value));
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
@@ -4366,7 +4427,7 @@ function stateForLearner(c, s, learnerId) {
   out.completed = (s.completed ?? []).filter((id) => id === learnerId);
   out.actorRevisions = s.actorRevisions?.[learnerId] !== void 0 ? { [learnerId]: s.actorRevisions[learnerId] } : {};
   if (c.settings.memoryLayout !== "two") delete out.deckSides;
-  out.deckMap = Object.fromEntries(Object.entries(s.deckMap ?? {}).filter(([id, entry]) => s.faceUp.includes(id) || s.won[entry.itemId]));
+  out.deckMap = Object.fromEntries(Object.entries(s.deckMap ?? {}).filter(([id]) => s.faceUp.includes(id) || cardWonBy(s, id)));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};
   out.assignments = s.assignments[learnerId] ? { [learnerId]: s.assignments[learnerId] } : {};
@@ -4424,7 +4485,7 @@ function configForLearner(c, s, learnerId) {
     out.items = out.items.filter((item) => visibleIds.has(item.id)).map((item) => ({ ...item, call: callIds.has(item.id) ? item.call : void 0 }));
   }
   if (c.kind === "memory") {
-    const visible = Object.entries(s.deckMap ?? {}).filter(([id, entry]) => s.faceUp.includes(id) || s.won[entry.itemId]);
+    const visible = Object.entries(s.deckMap ?? {}).filter(([id]) => s.faceUp.includes(id) || cardWonBy(s, id));
     if (s.deckMap) out.items = out.items.filter((item) => visible.some(([, entry]) => entry.itemId === item.id)).map((item) => {
       const a = visible.some(([, entry]) => entry.itemId === item.id && entry.side === "a"), b = visible.some(([, entry]) => entry.itemId === item.id && entry.side === "b");
       return { ...item, ...!a ? { title: "", content: [], picture: void 0 } : {}, ...!b ? { match: "", matchPicture: void 0 } : {} };
@@ -4618,6 +4679,7 @@ export {
   boardSquares,
   boardStyleOf,
   calAttrs,
+  calledCards,
   checkDominoes,
   configForLearner,
   configFromNode,
@@ -4631,8 +4693,10 @@ export {
   initialActivity,
   isBlankMaze,
   isPair,
+  joinDominoes,
   joinFish,
   joinGrid,
+  lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
   lotText,

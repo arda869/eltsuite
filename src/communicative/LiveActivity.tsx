@@ -28,6 +28,9 @@ const progress = (room: Room) => activityProgress(room.config, room.state);
 /** Which room pointing belongs to (src/lib/pointAt.ts). A timer is a tool, the same one with or without a room. */
 const pointRoom = (config: ActivityConfig, id?: string) => (config.kind === 'speaking' ? undefined : id);
 
+/** A learner's own work: each has their own revision of it, so two learners never get in each other's way. */
+const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS];
+
 export function LiveActivity({ node, classId, itemId, taskId, teacher, renderItem }: { node: JSONContent; classId?: string; itemId?: string; taskId?: string; teacher?: boolean; renderItem?: (item: ActivityItem) => ReactNode }) {
   const { user } = useAuth();
   const [meta, setMeta] = useState<{ unassigned?: { id: string; name: string }[] } | null>(null);
@@ -42,6 +45,10 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   // The groups changed after someone had played: the game is kept and the teacher is offered a restart.
   const [regroup, setRegroup] = useState(false);
   const [busy, setBusy] = useState(false);
+  // What was typed or tapped while an earlier answer was saving, and the last save's place in the run: the next
+  // one goes when this screen has caught up with it.
+  const [queue, setQueue] = useState<{ action: ActivityAction; run: string }[]>([]);
+  const saving = useRef(false), saved = useRef({ run: '', seq: 0 });
   const [error, setError] = useState('');
   const [subscriptionTry, setSubscriptionTry] = useState(0);
   const [loaded, setLoaded] = useState(0); // 1 the run, 2 its rooms, 4 the learner's view
@@ -117,20 +124,34 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const room = rooms.find(r => r.id === selected) ?? rooms[0];
   const opening = useOpening(teacher ? ((loaded & 3) === 3 ? !meta || !room : null) : (loaded & 4 ? !view?.state || !view.config : null));
   async function request(data: Record<string, unknown>) {
-    if (busy) return;
-    setBusy(true); setError('');
-    try { await call({ ...base, ...data }); }
+    if (saving.current) return;
+    saving.current = true; setBusy(true); setError('');
+    try { saved.current = { run: runNow, seq: (await call({ ...base, ...data })).data.seq ?? 0 }; }
     catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError((e as Error).message || 'We couldn’t update the activity. Your current progress is still here. Try again.'); }
-    finally { setBusy(false); }
+    finally { saving.current = false; setBusy(false); }
   }
+  const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
+  // One run of one room: a restart starts another, and nothing waiting for the old one goes to it.
+  const runNow = `${runId}:${roomId}:${state?.startedAt}`;
+  const behind = () => saved.current.run === runNow && (state?.seq ?? 0) < saved.current.seq;
+  const mine = (action: ActivityAction) => !teacher && PERSONAL.includes(action.type);
   const send = (action: ActivityAction) => {
-    const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
+    if (mine(action) && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
+    sendNow(action);
+  };
+  const sendNow = (action: ActivityAction) => {
     if (state && roomId) {
-      const personal = !teacher && ['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS].includes(action.type);
+      const personal = mine(action);
       void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }
   };
+  useEffect(() => {
+    if (busy || !queue.length || !state || behind()) return;
+    const [next, ...rest] = queue;
+    setQueue(rest);
+    if (next.run === runNow) sendNow(next.action);
+  }, [busy, queue, state?.seq, runNow]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!classId || !itemId || !taskId) return <div className="ca"><span className="eyebrow">{ACTIVITY_LABELS[config.kind]}</span><p>{config.instruction}</p><p className="hint">Save this activity in a class lesson to play it live. You can try it in its editor.</p></div>;
   if (teacher) {
     const many = rooms.length > 1, solo = room?.config.settings.mode === 'individual';

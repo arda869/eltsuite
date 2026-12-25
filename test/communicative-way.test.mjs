@@ -133,3 +133,11 @@ test('activities made as two halves: the task switcher and the engine name the s
   for (const kind of ['cue', 'board', 'speaking']) assert.equal(m.hasHalves({ type: 'doc', content: [communicativeFixture(kind)] }), false, kind);
   assert.equal(m.hasHalves(null), false);
 });
+
+test('late learners: one pair takes a third, then a new pair opens and fills; a pair never grows past three', () => {
+  const sizes = [2, 2], arrive = () => { const at = m.lateRoom(sizes, 2); if (at === null) sizes.push(1); else sizes[at]++; };
+  const seen = []; for (let n = 0; n < 6; n++) { arrive(); seen.push([...sizes]); }
+  assert.deepEqual(seen, [[3, 2], [3, 2, 1], [3, 2, 2], [3, 2, 2, 1], [3, 2, 2, 2], [3, 2, 2, 2, 1]]);
+  assert.equal(m.lateRoom([1], 2), 0);
+  assert.equal(m.lateRoom([4, 3], 4), 1); assert.equal(m.lateRoom([5, 4], 4), null);
+});

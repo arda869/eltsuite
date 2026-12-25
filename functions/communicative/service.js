@@ -4,13 +4,13 @@ import { runCalendarPair } from './calendarPair.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, joinFish, joinGrid } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 const deny = () => new HttpsError('permission-denied', 'This activity is not available to you.');
 const clone = value => JSON.parse(JSON.stringify(value));
-const personalCommands = new Set(['answer','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', 'passLine','snap','counterVote', 'gridPlace', 'gridDraw', 'gridGuess', ...PAIR_PERSONAL_COMMANDS]);
+const personalCommands = new Set(['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm', 'passLine','snap','counterVote', 'gridPlace', 'gridDraw', 'gridGuess', ...PAIR_PERSONAL_COMMANDS]);
 const changed = () => new HttpsError('aborted', 'The activity changed. Wait for the update, then try again.');
 
 
@@ -159,7 +159,7 @@ async function startRun(db, a, data, now, replace, only) {
 
 // A learner who opens a running activity and has no room yet (they joined the class or the lesson after it
 // started) is put where they belong: their own room, the class's room, or their group's. In pairs made on the
-// spot they join the smallest. With the teacher's own grouping and no group, they wait for the teacher.
+// spot they join a pair as an odd learner does at the start, or open a new one (lateRoom). With the teacher's own grouping and no group, they wait for the teacher.
 async function joinOnOpen(db, a, now) {
   const view = await a.run.collection('views').doc(a.uid).get();
   if (view.exists && view.get('pending') !== true) return;
@@ -203,7 +203,11 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       const open = snapshots.filter(s => s.exists);
       if (mode === 'class') roomId = open[0]?.id;
       else if (team && open.some(s => s.id === team.id)) roomId = team.id;
-      else if (meta.get('autoPairs') === true && open.length) { roomId = [...open].sort((x, y) => (x.get('state.people')?.length ?? 0) - (y.get('state.people')?.length ?? 0))[0].id; joinedPair = roomId; }
+      else if (meta.get('autoPairs') === true && open.length) {
+        const at = lateRoom(open.map(s => s.get('state.people')?.length ?? 0), groupSizeOf(open[0].get('config.kind')));
+        if (at === null) return void openLateRoom(tx, a, { meta, open, roomIds, teams, person, learnerUid }, now);
+        roomId = open[at].id; joinedPair = roomId;
+      }
       else { tx.set(a.run.collection('views').doc(learnerUid), { pending: true, message: 'Your teacher will choose a group for you.' }); return; }
     }
     if (!roomIds.includes(roomId)) throw deny();
@@ -221,6 +225,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       room.state.cards[p.id] = card;
     }
     if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
+    joinDominoes(room.config, room.state, p.id);
     if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
     pairJoin(room.config, room.state, p);
     joinFish(room.config, room.state, now); joinGrid(room.config, room.state, person, now);
@@ -231,12 +236,30 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     if (meta.get('startSeqs')?.[roomId] === room.state.seq - 1) changes[`startSeqs.${roomId}`] = room.state.seq;
     if (joinedPair && teams?.exists) {
       const groups = (teams.get('groups') ?? []).map(g => g.id === joinedPair ? { ...g, members: [...new Set([...(g.members ?? []), person.id])] } : g);
-      tx.set(teams.ref, { groups }, { merge: true });
-      let was = []; try { was = JSON.parse(meta.get('basis') ?? '[]'); } catch { was = []; }
-      changes.basis = basisOf(was[0] ?? room.config.settings.way, { id: teams.id, groups }, was[3]);
+      changes.basis = keepGroups(tx, meta, teams, groups, room.config);
     }
     tx.update(a.run, changes);
   });
+}
+
+// The class's grouping follows the pairs made on the spot, and what the run was made from follows the grouping.
+function keepGroups(tx, meta, teams, groups, config) {
+  tx.set(teams.ref, { groups }, { merge: true });
+  let was = []; try { was = JSON.parse(meta.get('basis') ?? '[]'); } catch { was = []; }
+  return basisOf(was[0] ?? config.settings.way, { id: teams.id, groups }, was[3]);
+}
+
+// A late learner's own new pair (or group), named after the last one. It starts now, as the others did.
+function openLateRoom(tx, a, { meta, open, roomIds, teams, person, learnerUid }, now) {
+  const groups = teams?.exists ? teams.get('groups') ?? [] : [], taken = new Set([...roomIds, ...groups.map(g => g.id)]);
+  let n = roomIds.length + 1; while (taken.has(`pair${n}`)) n++;
+  const id = `pair${n}`, config = open[0].get('config'), name = `${groupSizeOf(config.kind) > 2 ? 'Group' : 'Pair'} ${n}`;
+  const learner = { id: learnerUid, learnerId: person.id, name: String(person.get('displayName') || 'Learner') };
+  const state = transition(config, initialActivity(config, [learner]), { type: 'start' }, { id: a.uid, teacher: true }, now);
+  writeRoom(tx, a.run.collection('rooms').doc(id), a.run, id, { name, config, state }, a.context);
+  const changes = { roomIds: [...roomIds, id], [`startSeqs.${id}`]: state.seq, unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };
+  if (teams?.exists) changes.basis = keepGroups(tx, meta, teams, [...groups, { id, name, members: [person.id] }], config);
+  tx.update(a.run, changes);
 }
 
 export async function runCommunicativeActivity(db, auth, data, now = Date.now()) {

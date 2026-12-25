@@ -1,4 +1,5 @@
-import {splitKey} from '../lib/questions';
+import {normalise, splitKey} from '../lib/questions';
+import { calledCards, cardFace, cardWonBy, facesPair, openLine, sameOrder, tilesJoin } from './sameCard';
 import { pairConfigForLearner, pairStart, pairStateForLearner, pairTransition, type PairAction, type PairState } from './pairActivities';
 import { passWriteForLearner, passStoriesOn, startPassWrite, writeLine, type PassStory } from './passWrite';
 import { checkTiles, dealTiles, moveTile, solveTiles, tilesForLearner, turnTile } from './tiles';
@@ -27,6 +28,7 @@ export type ActivityState = {
   cards: Record<string, string[]>; marked: Record<string, string[]>; called: string[]; currentCall: string | null;
   claims: Record<string, { valid: boolean; lines: number; uncalled: string[] }>;
   deckMap?: Record<string,{itemId:string;side:'a'|'b'}>; faceUp: string[]; won: Record<string, string>; deck: string[];
+  /** Pelmanism: the cards that are out of play, and who has them (cardWonBy). */ taken?: Record<string, string>;
   assignments: Record<string, string[]>; cardIndex: number; round: number;
   answers: Record<string, Record<string, string>>; details: Record<string, Record<string, string>>;
   opinions: Record<string, { value: number; reason: string }>;
@@ -99,7 +101,7 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
     order: ['strips', 'dominoes', 'ranking', 'speaking'].includes(c.kind) ? shuffled(c.items.map(i => i.id), random) : c.items.map(i => i.id),
     agreed: [], submitted: false, checked: false, correct: null,
     cards: c.kind === 'bingo' ? bingoCards(c, people, random) : {}, marked: {}, called: [], currentCall: null, claims: {},
-    faceUp: [], won: {}, deckMap, deck: c.kind === 'memory' ? shuffled(Object.keys(deckMap), random) : [],
+    faceUp: [], won: {}, ...(c.kind === 'memory' ? { taken: {} } : {}), deckMap, deck: c.kind === 'memory' ? shuffled(Object.keys(deckMap), random) : [],
     assignments: {}, cardIndex: 0, round: 0, answers: {}, details: {}, opinions: {}, found: {}, startedAt: null, endsAt: null,
     ...(c.kind === 'tiles' ? dealTiles(c, random) : {}),
     ...(c.kind === 'snap' ? dealSnap(c, random) : {}),
@@ -109,11 +111,29 @@ export function initialActivity(c: ActivityConfig, people: Participant[], random
   };
 }
 
+/** Dominoes from their own tiles: tiles for someone who joins after the deal. In a race, the whole set. Otherwise a fair
+ *  share, from whoever has the most. */
+export function joinDominoes(c: ActivityConfig, s: ActivityState, id: string, random: () => number = Math.random): void {
+  if (c.kind !== 'dominoes' || !s.hands || !s.line || s.hands[id]) return;
+  if (c.settings.dominoPlay === 'solo') {
+    const ids = c.items.map(i => i.id), first = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
+    s.lines = { ...s.lines, [id]: [first] }; s.hands = { ...s.hands, [id]: shuffled(ids.filter(x => x !== first), random) }; return;
+  }
+  const hands: Record<string, string[]> = { ...s.hands, [id]: [] };
+  for (;;) {
+    const most = Object.keys(hands).reduce((a, b) => (hands[b].length > hands[a].length ? b : a));
+    if (hands[most].length - hands[id].length < 2) break;
+    hands[id] = [...hands[id], hands[most][hands[most].length - 1]]; hands[most] = hands[most].slice(0, -1);
+  }
+  s.hands = hands;
+}
+
 export const currentPerson = (s: ActivityState) => s.people[s.turn % Math.max(1, s.people.length)];
 export const learnerCallVisibility = (c: ActivityConfig): 'none' | 'current' | 'list' =>
   c.settings.learnerCalls ?? (c.settings.showCalls ? 'current' : 'none');
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && new Set(a).size === a.length && a.every(id => b.includes(id));
-const cardPair = (s: ActivityState,id: string) => s.deckMap?.[id]?.itemId ?? id.slice(0,-2);
+/** What a Pelmanism card shows. */
+const deckFace = (c: ActivityConfig, s: ActivityState, id: string) => { const at = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: id.endsWith(':b') ? 'b' as const : 'a' as const }; return cardFace(c.items.find(i => i.id === at.itemId), at.side); };
 
 // This transition runs against the canonical state, inside the live service's transaction.
 // A client supplies intent, not replacement scores or another learner's responses.
@@ -232,16 +252,23 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
     case 'claim':
       running();
       if (c.kind !== 'bingo' || !s.cards[actor.id]) throw new Error('Choose your Bingo card first.');
-      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], s.called, c.settings.gridSize ?? 4, c.settings.winRule); break;
+      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], calledCards(c, s.called), c.settings.gridSize ?? 4, c.settings.winRule); break;
     case 'flip': {
       running(); ownTurn();
-      if (c.kind !== 'memory' || !s.deck.includes(a.cardId) || s.won[cardPair(s,a.cardId)] || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error('Choose a face-down card.');
+      if (c.kind !== 'memory' || !s.deck.includes(a.cardId) || cardWonBy(s, a.cardId) || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error('Choose a face-down card.');
       if (c.settings.memoryLayout === 'two' && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error('Choose a card from the other group.');
       s.faceUp.push(a.cardId);
-      if (s.faceUp.length === 2 && cardPair(s,s.faceUp[0]) === cardPair(s,s.faceUp[1])) {
-        const who = currentPerson(s)!; s.won[cardPair(s,a.cardId)] = who.id;
+      const [x, y] = s.faceUp.map(id => deckFace(c, s, id));
+      if (s.faceUp.length === 2 && facesPair(c.items, x, y)) {
+        const who = currentPerson(s)!, taken = s.taken ?? Object.fromEntries(s.deck.flatMap(id => { const by = cardWonBy(s, id); return by ? [[id, by]] : []; }));
+        s.taken = { ...taken, [s.faceUp[0]]: who.id, [s.faceUp[1]]: who.id };
+        // The pair of the teacher's list that these words are.
+        const pair = c.items.find(i => !s.won[i.id] && facesPair([i], x, y)); if (pair) s.won[pair.id] = who.id;
         const scoreId = who.teamId ?? who.id; s.scores[scoreId] = (s.scores[scoreId] ?? 0) + 1;
-        s.faceUp = []; if (Object.keys(s.won).length === c.items.length) s.phase = 'ended';
+        s.faceUp = [];
+        // Over when no two cards left are a pair: with a word on two pairs, a few can be left without one.
+        const left = s.deck.filter(id => !s.taken![id]);
+        if (!left.some((id, n) => left.slice(n + 1).some(other => facesPair(c.items, deckFace(c, s, id), deckFace(c, s, other)) && (c.settings.memoryLayout !== 'two' || s.deckMap?.[id]?.side !== s.deckMap?.[other]?.side)))) s.phase = 'ended';
       }
       break;
     }
@@ -256,16 +283,16 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error('That tile is not in your hand.');
       const line = play === 'solo' ? s.lines?.[who] ?? [] : s.line;
-      const n = c.items.findIndex((i) => i.id === a.tileId);
-      const firstN = c.items.findIndex((i) => i.id === line[0]), lastN = c.items.findIndex((i) => i.id === line[line.length - 1]);
-      const fits = a.end === 'end' ? n === (lastN + 1) % c.items.length : (n + 1) % c.items.length === firstN;
+      // It fits when the halves that touch are a pair, whichever tile with those words it is.
+      const fits = !line.length || (a.end === 'end' ? tilesJoin(c.items, line[line.length - 1], a.tileId) : tilesJoin(c.items, a.tileId, line[0]));
       if (!fits) throw new Error('That tile doesn’t fit there. Try the other end, or another tile.');
-      const next = a.end === 'end' ? [...line, a.tileId] : [a.tileId, ...line];
-      if (play === 'solo') s.lines = { ...s.lines, [who]: next }; else s.line = next;
       s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
-      if (!s.hands[who].length && !s.finished?.includes(who)) { s.finished = [...(s.finished ?? []), who]; s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) }; }
-      if (play === 'solo') { if (s.people.every((p) => s.finished?.includes(p.id))) { s.checked = true; s.correct = true; s.phase = 'revealed'; } }
-      else if (s.line.length === c.items.length) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
+      const placed = a.end === 'end' ? [...line, a.tileId] : [a.tileId, ...line], rest = play === 'solo' ? s.hands[who] : Object.values(s.hands).flat();
+      const opened = openLine(c.items, placed, rest), next = opened ?? placed, over = !rest.length || !opened;
+      if (play === 'solo') s.lines = { ...s.lines, [who]: next }; else s.line = next;
+      if ((!s.hands[who].length || (play === 'solo' && over)) && !s.finished?.includes(who)) { s.finished = [...(s.finished ?? []), who]; s.scores = { ...s.scores, [who]: (s.scores[who] ?? 0) + Math.max(1, s.people.length - (s.finished.length - 1)) }; }
+      if (play === 'solo') { if (s.people.every((p) => !s.hands![p.id] || s.finished?.includes(p.id))) { s.checked = true; s.correct = true; s.phase = 'revealed'; } }
+      else if (over) { s.checked = true; s.correct = true; s.phase = 'revealed'; }
       else if (play !== 'team' && s.people.length) { for (let k = 0; k < s.people.length; k++) { s.turn = (s.turn + 1) % s.people.length; if ((s.hands[currentPerson(s)!.id] ?? []).length) break; } }
       break;
     }
@@ -287,7 +314,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       running();
       if (c.kind === 'tiles') { checkTiles(c, s); break; }
       if (!['strips', 'dominoes'].includes(c.kind)) throw new Error('This activity has no order to check.');
-      s.checked = true; s.correct = c.kind === 'dominoes' ? checkDominoes(c.items, s.order) : s.order.every((id, n) => id === c.items[n].id); break;
+      s.checked = true; s.correct = c.kind === 'dominoes' ? checkDominoes(c.items, s.order) : sameOrder(c.items, s.order); break;
     case 'answer': {
       running();
       const item = c.items.find(i => i.id === a.itemId);
@@ -376,19 +403,21 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (c.kind === 'logicGrid' && !c.settings.logicSolution?.length && (c.settings.logicRows ?? []).some((_, row) => (c.settings.logicColumns ?? []).filter((_, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === 'yes').length !== 1)) throw new Error('Mark one yes in every row before finishing.');
       if (c.kind === 'logicGrid' && c.settings.logicSolution?.length) {
         const marks = s.logicMarks?.[actor.id] ?? {};
-        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_, col) => { const cell = `${row}:${col}`; fields[cell] = marks[cell] === (c.settings.logicSolution![row] === col ? 'yes' : 'x'); }));
+        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_, col) => { const cell = `${row}:${col}`; const yes = c.settings.logicSolution![row] === col;
+          // Crosses are the learner's own notes: one is wrong on a right match, but none has to be there.
+          if (yes || marks[cell]) fields[cell] = (marks[cell] === 'yes') === yes; }));
       }
       if (c.kind === 'formFill') {
         const own = s.answers[actor.id] ?? {}, filled = (item: typeof c.items[number]) => item.fieldKind === 'tick' ? (own[item.id] ?? '[]') !== '[]' : !!own[item.id]?.trim();
         if (c.items.some(item => item.required !== false && !filled(item))) throw new Error('Complete the required fields first.');
         for (const item of c.items) if (item.accepted?.some(v => v.trim())) {
-          const normalise = (v: string) => v.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+          // Compared as a typed gap is: capitals, spaces, the kind of apostrophe and end punctuation don't count.
           const normalTick = (v: string) => { let selected: string[]; try { selected = JSON.parse(v); } catch { selected = v.split(';').map(x => x.trim()); } return Array.isArray(selected) ? selected.map(x => normalise(String(x))).sort().join('\0') : ''; };
           fields[item.id] = item.accepted.some(value => item.fieldKind === 'tick' ? normalTick(own[item.id] ?? '[]') === normalTick(value) : normalise(own[item.id] ?? '') === normalise(value));
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? 'All keyed answers are correct.' : correct === false && c.kind === 'logicGrid' && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? 'Right so far. Mark a yes in every row.' : correct === false ? 'Check the marked answers and try again.' : 'Your response is saved for your teacher.' } };
       if (correct !== false) s.completed = [...new Set([...(s.completed ?? []), actor.id])]; break;
     }
     case 'turnOrder': {
@@ -479,7 +508,7 @@ export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: 
   out.completed = (s.completed ?? []).filter(id => id === learnerId);
   out.actorRevisions = s.actorRevisions?.[learnerId] !== undefined ? {[learnerId]: s.actorRevisions[learnerId]} : {};
   if (c.settings.memoryLayout !== 'two') delete out.deckSides;
-  out.deckMap = Object.fromEntries(Object.entries(s.deckMap??{}).filter(([id,entry])=>s.faceUp.includes(id)||s.won[entry.itemId]));
+  out.deckMap = Object.fromEntries(Object.entries(s.deckMap??{}).filter(([id])=>s.faceUp.includes(id)||cardWonBy(s,id)));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};
   out.assignments = s.assignments[learnerId] ? { [learnerId]: s.assignments[learnerId] } : {};
@@ -527,7 +556,7 @@ export function configForLearner(c: ActivityConfig, s: ActivityState, learnerId:
     out.items = out.items.filter(item => visibleIds.has(item.id)).map(item => ({ ...item, call: callIds.has(item.id) ? item.call : undefined }));
   }
   if (c.kind==='memory') {
-    const visible=Object.entries(s.deckMap??{}).filter(([id,entry])=>s.faceUp.includes(id)||s.won[entry.itemId]);
+    const visible=Object.entries(s.deckMap??{}).filter(([id])=>s.faceUp.includes(id)||cardWonBy(s,id));
     if(s.deckMap)out.items=out.items.filter(item=>visible.some(([,entry])=>entry.itemId===item.id)).map(item=>{
       const a=visible.some(([,entry])=>entry.itemId===item.id&&entry.side==='a'),b=visible.some(([,entry])=>entry.itemId===item.id&&entry.side==='b');
       return {...item,...(!a?{title:'',content:[],picture:undefined}:{}),...(!b?{match:'',matchPicture:undefined}:{})};

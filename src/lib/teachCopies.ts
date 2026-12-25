@@ -1,4 +1,5 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { JSONContent } from '@tiptap/react';
 import { onSnapshot } from 'firebase/firestore';
 import { CLASS_COPY, copiesOf, isLearnerCopy, placesLeft, placesOf, readAnswers, type Copies, type Copy, type CopyPerson, type Places } from './copies';
 import { savePlaces, useBeHere, useCopies, useCopyAnswers, type Me } from './copyStore';
@@ -6,6 +7,7 @@ import { keepShared } from './assessment';
 import { addGroupSet, autoGroups, familyOf, isVariant, type Dist, type GroupSet } from './groups';
 import type { MyRoom } from './groupRooms';
 import { interactionPatch, type Interaction } from './interaction';
+import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
 import { shortName } from './shortNames';
@@ -33,6 +35,7 @@ type Input = {
   /** This screen is the one teaching it: it says which copy each learner is in. */ mine: boolean;
   me: Me | null; onFail: () => void;
 };
+const holdsActivity = (n: JSONContent): boolean => n.type === 'communicativeActivity' || !!n.content?.some(holdsActivity);
 export function useTeachCopies(o: Input) {
   const people = useCopyPeople(o.classId, o.on);
   const main = familyOf(o.tasks, o.task)[0];
@@ -94,7 +97,9 @@ export function useTeachCopies(o: Input) {
   const exam = o.exam || !!o.task?.exam;
   const canType = !!active && !done && !exam && (!own || there);
   const name = learner ? shortName(learner.name, people.map((p) => p.name)) : active?.name ?? '';
-  const says = !active ? '' : active.id === CLASS_COPY ? tr('Everyone shares this copy. Learners see you typing.')
+  // A communicative activity gives each learner a screen of their own: with nothing else to answer, nobody types here together.
+  const onlyActivity = !!o.task?.content && holdsActivity(o.task.content) && !questionIds(o.task.content).length;
+  const says = !active ? '' : active.id === CLASS_COPY ? tr(onlyActivity ? 'The whole class is on this task.' : 'Everyone shares this copy. Learners see you typing.')
     : exam ? `This is a test, so you can look at ${name}’s answers but not type.`
     : done ? `${name} ${own ? 'has' : 'have'} checked this task, so you can look but not type.`
     : own && !there ? `${name} isn’t on this task now. You can look at their answers.`

@@ -14,10 +14,10 @@ export function PassWrite({ c, s, selfId, teacher, canAct, send }: Props) {
   if (teacher) return <TeacherStories c={c} s={s} canAct={canAct} send={send} nameOf={nameOf} />;
   if (!s.passOrder?.includes(selfId)) return <div className="ca-wait"><b>These stories started before you joined</b><span>You’ll read them all at the end.</span></div>;
   if (finished) return <div className="ca-wait"><b>All the stories are finished</b><span>Your teacher will show them to the class.</span></div>;
-  return <LearnerLine key={s.round} story={s.stories?.[0]} round={s.round} total={total} passed={!!s.passed?.includes(selfId)} selfId={selfId} canAct={canAct} send={send} />;
+  return <LearnerLine key={`${s.startedAt}:${s.round}`} typing={s.phase === 'running'} story={s.stories?.[0]} round={s.round} total={total} passed={!!s.passed?.includes(selfId)} selfId={selfId} canAct={canAct} send={send} />;
 }
 
-function LearnerLine({ story, round, total, passed, selfId, canAct, send }: { story?: PassStory; round: number; total: number; passed: boolean; selfId: string; canAct: boolean; send: Props['send'] }) {
+function LearnerLine({ story, round, total, passed, selfId, typing, canAct, send }: { story?: PassStory; round: number; total: number; passed: boolean; selfId: string; typing: boolean; canAct: boolean; send: Props['send'] }) {
   const [draft, setDraft] = useState('');
   const last = story?.lines[0], hidden = story?.hidden ?? 0, mine = last?.by === selfId;
   const shown = last?.text ?? story?.starter ?? '';
@@ -29,7 +29,7 @@ function LearnerLine({ story, round, total, passed, selfId, canAct, send }: { st
     {shown && <blockquote className={`pw-last ${mine ? 'mine' : ''}`}><small>{mine ? 'Your line' : last ? 'The last line' : 'The opening line'}</small>{shown}</blockquote>}
     {passed
       ? <p className="pw-passed" role="status">Wait for the next story. It will appear here when everyone has passed theirs on.</p>
-      : <><label className="pw-write"><span className="sr-only">Your line</span><textarea rows={3} data-rows="3" maxLength={PASS_LINE_LENGTH} placeholder="Write your line…" value={draft} disabled={!canAct} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pass(); } }} /></label>
+      : <><label className="pw-write"><span className="sr-only">Your line</span><textarea rows={3} data-rows="3" maxLength={PASS_LINE_LENGTH} placeholder="Write your line…" value={draft} disabled={!typing} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pass(); } }} /></label>
         <span className="pw-count" aria-live="off">{draft.length} / {PASS_LINE_LENGTH}</span>
         <button type="button" className="btn primary ca-go pw-pass" disabled={!canAct || !draft.trim()} onClick={pass}>Pass it on</button></>}
     <p className="pw-note">Earlier lines stay hidden until the end.</p>
