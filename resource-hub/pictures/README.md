@@ -102,3 +102,4 @@
 - `resource-hub/pictures/uncontrolled-practice-056-has-anyone-here/056-1-asleep-on-the-train.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-056-has-anyone-here/056-2-locked-out.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-056-has-anyone-here/056-3-wrong-person.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-057-a-likely-story/057-the-excuse.png` · 2560 × 1440 px · checked
