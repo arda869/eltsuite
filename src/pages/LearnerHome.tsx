@@ -17,6 +17,7 @@ import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { isUnread, readSeen, useThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
+import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook } from '../lib/notebook';
@@ -31,16 +32,6 @@ import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
-
-function dueText(ms: number) {
-  const d = new Date(ms);
-  const days = Math.round((d.setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
-  const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (days === 0) return `Due today ${time}`;
-  if (days === 1) return `Due tomorrow ${time}`;
-  if (days < 0) return `Was due ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-  return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
-}
 
 function whenText(at: number) {
   const d = new Date(at);
@@ -91,13 +82,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   }, [classId]);
 
   const t = theme(c?.themeColor);
-  const visible = items.filter((i) => !i.hidden && (!i.topicId || topics.some((tp) => tp.id === i.topicId)));
+  const visible = shownItems(items, topics);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
   // learner who answered it on screen before can still open their answers.
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
   const [section, setSection] = useState<Group>('lesson');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
+  const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
   const threads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
@@ -114,7 +106,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // soonest first; done ones stay for a week, and practice and flashcards leave a week after their date.
   const todo = visible
     .filter((i) => i.type === 'homework' || i.type === 'exam' || (isSelfPractice(i.type) && !!i.due && i.due > Date.now() - 7 * 86400000))
-    .map((i) => ({ i, r: itemResult(i, answers) }))
+    .map((i) => ({ i, r: itemResult(i, answers, learnerId) }))
     .filter(({ i, r }) => r.status !== 'marked' && !(r.status === 'submitted' && (!i.due || Date.now() - i.due > 7 * 86400000) && i.type !== 'exam'))
     .sort((a, b) => (a.i.due ?? Infinity) - (b.i.due ?? Infinity));
   const firstName = name.split(' ')[0];
@@ -125,7 +117,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const lastAt = (id: string) => Math.max(0, ...answers.filter((a) => a.itemId === id).map((a) => a.updatedAt?.toMillis?.() ?? 0));
   const past = visible
     .filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
-    .map((i) => ({ i, r: itemResult(i, answers), at: lastAt(i.id) }))
+    .map((i) => ({ i, r: itemResult(i, answers, learnerId), at: lastAt(i.id) }))
     .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
@@ -134,12 +126,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
-  const nextLesson = useMemo(() => {
-    const now = Date.now();
-    return items
-      .filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at > now - 3600000 && (!i.hidden || visible.some((v) => v.id === i.id)))
-      .sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
-  }, [items, visible]);
+  const nextLesson = useMemo(() => nextLessonOf(itemsData ?? [], topicsData ?? [], Date.now()), [itemsData, topicsData]);
   const soon = !!nextLesson && nextLesson.schedule!.at - Date.now() < 15 * 60000;
   // The next class in the timetable, with its video room when it is online.
   const sessions = useClassSessions(classId);
@@ -271,7 +258,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="lh-carry-title">{carryOn.title}</span>
               <span className="hint">
                 {(() => {
-                  const r = itemResult(carryOn, answers);
+                  const r = itemResult(carryOn, answers, learnerId);
                   return r.status === 'submitted' || r.status === 'marked' ? STATUS_LABEL[r.status] : r.tasksTotal > 1 ? `${r.tasksDone} of ${r.tasksTotal} tasks checked` : STATUS_LABEL[r.status];
                 })()}
               </span>
@@ -334,7 +321,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   )}
                   <ul className="items">
                     {list.map((i) => {
-                      const r = itemResult(i, answers);
+                      const r = itemResult(i, answers, learnerId);
                       return (
                         <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
                           <ItemTile item={i} size="sm" label />

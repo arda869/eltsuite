@@ -18,7 +18,7 @@ const require = createRequire(new URL('../functions/package.json', import.meta.u
 const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), { getDatabase } = require('firebase-admin/database');
 initializeApp({ projectId, databaseURL: `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${projectId}` });
 const admin = getFirestore(), realtime = getDatabase();
-const { followLesson, openNotebook, syncNotebookAccess } = await import('../functions/collab/notebook.js');
+const { followLesson, followTopic, openNotebook, syncNotebookAccess } = await import('../functions/collab/notebook.js');
 
 const who = (uid, learner) => { const c = env.authenticatedContext(uid, { email: learner ? `${uid}@learners.lesson-lit.firebaseapp.com` : `${uid}@example.test` }); return { fs: c.firestore(), rt: c.database() }; };
 const teacher = who('teacher'), co = who('co'), viewer = who('viewer'), mia = who('mia', true), leo = who('leo', true), other = who('other', true), stranger = who('stranger');
@@ -188,6 +188,12 @@ try {
   await followLesson(admin, realtime, 'c1', 'i1');
   await assertSucceeds(getDoc(P(mia, 'p1')));
   await assertFails(getDoc(P(mia, 'p3'))); // hidden for itself, so still hidden
+  // Its topic hidden: the same, for every lesson in it.
+  await admin.doc('classes/c1/topics/unit9').set({ name: 'Unit nine', hidden: true, order: 0 }); await admin.doc('classes/c1/items/i1').update({ topicId: 'unit9' });
+  await followTopic(admin, realtime, 'c1', 'unit9');
+  await assertFails(getDoc(P(mia, 'p1'))); await assertFails(get(R(mia, p1)));
+  await admin.doc('classes/c1/topics/unit9').update({ hidden: false }); await followTopic(admin, realtime, 'c1', 'unit9');
+  await assertSucceeds(getDoc(P(mia, 'p1'))); await assertSucceeds(get(R(mia, p1)));
   await admin.doc('classes/c1/items/i1').delete();
   assert.deepEqual(await followLesson(admin, realtime, 'c1', 'i1'), { kept: true });
   await assertSucceeds(get(R(mia, p1)));

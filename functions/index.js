@@ -14,7 +14,7 @@ export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
 export { claimLiveClass, classTeachingAccessChanged } from './learning/class-access.js';
 export { sharedDocumentAccessChanged, inlineDocumentAccessChanged, sharedClassMemberAccessChanged, sharedClassGroupsChanged } from './collab/access.js';
-export { openClassNotebook, notebookLessonChanged } from './collab/notebook.js';
+export { openClassNotebook, notebookLessonChanged, notebookTopicChanged } from './collab/notebook.js';
 export { resolveLearnerSignIn } from './learning/join.js';
 export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from './media/script-access.js';
 export { makeLessonCode, lessonCode, clearLessonCodes } from './media/lesson-code.js';

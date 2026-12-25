@@ -66,3 +66,14 @@ export const notebookLessonChanged = onDocumentWritten({ document: 'classes/{cla
   if (!before || !after || (before.title === after.title && !!before.hidden === !!after.hidden && (before.topicId ?? '') === (after.topicId ?? ''))) return;
   await followLesson(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, event.params.itemId);
 });
+/** A topic hidden from learners, or shown again: so are its lessons, and their sections. */
+export async function followTopic(db, realtime, classId, topicId) {
+  const items = await db.collection(`classes/${classId}/items`).where('topicId', '==', topicId).get();
+  for (const item of items.docs) await followLesson(db, realtime, classId, item.id);
+  return items.size;
+}
+export const notebookTopicChanged = onDocumentWritten({ document: 'classes/{classId}/topics/{topicId}', region: 'us-central1', maxInstances: 10, retry: true }, async event => {
+  const before = event.data?.before.data(), after = event.data?.after.data();
+  if (!before || !after || !!before.hidden === !!after.hidden) return;
+  await followTopic(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, event.params.topicId);
+});

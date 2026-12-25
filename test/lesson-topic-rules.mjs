@@ -1,0 +1,54 @@
+// Run against a disposable Firestore emulator: a lesson is hidden and locked with its topic. Learners can't read its
+// tasks, their content, their answers or what an activity shows, until the topic is shown or the lesson is taught.
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Firestore emulator required');
+const env = await initializeTestEnvironment({ projectId: 'demo-lesson-topic', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+const admin = (fn) => env.withSecurityRulesDisabled((context) => fn(context.firestore()));
+const T = 'classes/c1/items/i1/tasks';
+try {
+  await admin(async (db) => {
+    for (const u of ['owner', 'viewer']) await setDoc(doc(db, 'users', u), { role: 'teacher' });
+    await setDoc(doc(db, 'users/learner'), { role: 'learner', classId: 'c1' }); await setDoc(doc(db, 'accounts/learner'), { suspended: false });
+    await setDoc(doc(db, 'classes/c1'), { teacherId: 'owner', coTeachers: { viewer: { role: 'viewer' } }, coIds: ['viewer'], memberIds: ['learner'], printing: { learners: true, key: true } });
+    await setDoc(doc(db, 'classes/c1/members/learner'), { name: 'Mia', learnerId: 'mia' });
+    await setDoc(doc(db, 'classes/c1/topics/t1'), { name: 'Unit 1', order: 0, hidden: false, locked: false });
+    await setDoc(doc(db, 'classes/c1/items/i1'), { title: 'A lesson', type: 'lesson', hidden: false, locked: false, topicId: 't1' });
+    await setDoc(doc(db, T, 'a'), { title: 'Open', hidden: false, locked: false, content: {} });
+    await setDoc(doc(db, T, 'b'), { title: 'Mia’s', hidden: false, locked: false, restricted: true, allowed: ['mia'], content: null });
+    for (const t of ['a', 'b']) { await setDoc(doc(db, T, t, 'private/key'), { g: {} }); await setDoc(doc(db, T, t, 'private/body'), { content: {} }); await setDoc(doc(db, 'classes/c1/answers', `${t}_learner`), { learnerUid: 'learner', learnerId: 'mia', itemId: 'i1', taskId: t, checked: true }); }
+    await setDoc(doc(db, 'classes/c1/activities/r1'), { itemId: 'i1', taskId: 'b' }); await setDoc(doc(db, 'classes/c1/activities/r1/views/learner'), { hand: [] });
+  });
+  const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore(), mia = as('learner');
+  const reads = [
+    () => getDocs(query(collection(mia, T), where('hidden', '==', false), where('locked', '==', false))), () => getDoc(doc(mia, T, 'a')),
+    () => getDoc(doc(mia, T, 'b/private/body')), () => getDoc(doc(mia, T, 'a/private/key')), () => getDoc(doc(mia, T, 'b/private/key')), () => getDoc(doc(mia, 'classes/c1/activities/r1/views/learner')),
+  ];
+  const all = async (assert) => { for (const read of reads) await assert(read()); };
+  const topic = (d) => admin((db) => updateDoc(doc(db, 'classes/c1/topics/t1'), d)), live = (d) => admin((db) => setDoc(doc(db, 'classes/c1/live/state'), d));
+  await all(assertSucceeds); // as today
+  await assertFails(getDoc(doc(as('stranger'), 'classes/c1/activities/r1/views/stranger')));
+  for (const shut of [{ hidden: true, locked: false }, { hidden: false, locked: true }]) {
+    await live({ teaching: false }); await topic(shut); await all(assertFails);
+    for (const u of ['owner', 'viewer']) await assertSucceeds(getDocs(collection(as(u), T)));
+    await live({ teaching: true, itemId: 'other', updatedAt: new Date() }); await all(assertFails);
+    await live({ teaching: true, itemId: 'i1', updatedAt: new Date() }); await all(assertSucceeds); // taught now
+    await live({ teaching: false, itemId: 'i1', updatedAt: new Date(Date.now() - 60 * 60e3) }); await all(assertSucceeds); // still finishing it
+    await live({ teaching: false, itemId: 'i1', updatedAt: new Date(Date.now() - 24 * 60 * 60e3) }); await all(assertFails);
+  }
+  await topic({ hidden: false, locked: false }); await all(assertSucceeds);
+  // A version's answers, shown by the teacher in a live lesson or printed, before the learner has checked: the longest way through the rules.
+  await admin((db) => updateDoc(doc(db, 'classes/c1/answers/b_learner'), { checked: false }));
+  await live({ teaching: true, itemId: 'i1', updatedAt: new Date(), revealed: { b: 2 } }); await assertSucceeds(getDoc(doc(mia, T, 'b/private/key')));
+  await live({ teaching: true, itemId: 'i1', updatedAt: new Date() }); await assertSucceeds(getDoc(doc(mia, T, 'b/private/key'))); // class prints with answers
+  await topic({ locked: true }); await assertSucceeds(getDoc(doc(mia, T, 'b/private/key'))); await topic({ locked: false });
+  await admin((db) => updateDoc(doc(db, 'classes/c1'), { printing: {} })); await assertFails(getDoc(doc(mia, T, 'b/private/key')));
+  await assertFails(getDoc(doc(as('stranger'), T, 'a/private/key'))); await assertFails(getDoc(doc(as('stranger'), T, 'b/private/body')));
+  await admin((db) => updateDoc(doc(db, 'classes/c1/answers/b_learner'), { checked: true }));
+  // A lesson in no topic, or one whose topic has gone, is as it was.
+  for (const topicId of [null, 'gone']) { await admin((db) => updateDoc(doc(db, 'classes/c1/items/i1'), { topicId })); await all(assertSucceeds); }
+  await admin((db) => setDoc(doc(db, 'classes/c1/items/i1'), { title: 'Old', type: 'lesson', hidden: false })); await all(assertSucceeds);
+  console.log('PASS a hidden or locked topic hides and locks its lessons; taught live, or in no topic, they open.');
+} finally { await env.cleanup(); }

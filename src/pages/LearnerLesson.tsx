@@ -94,6 +94,7 @@ import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
 import { isSelfPractice } from '../lib/itemKind';
+import { shutBy, type Shut } from '../lib/lessonOpen';
 import { usePresenceBeat } from '../lib/presence';
 import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
@@ -127,8 +128,8 @@ export function LearnerLesson() {
   useClassTerms(classId);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
   const [c, setC] = useState<ClassDoc | null>(null);
-  const [item, setItem] = useState<Item | null>(null);
-  const [itemLoadState, setItemLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [savedItem, setItem] = useState<Item | null>(null);
+  const [savedLoadState, setItemLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [rawTasks, setTasks] = useState<Task[]>([]);
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [taskLoadError, setTaskLoadError] = useState(false);
@@ -150,6 +151,19 @@ export function LearnerLesson() {
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
   const [liveKnown, setLiveKnown] = useState(false);
+  // A lesson is hidden or locked with its topic, unless the teacher is teaching it now. One that opened that way
+  // stays open while the learner is on it, to finish and see how it went.
+  const [topic, setTopic] = useState<{ id: string; shut: Shut } | null>(null);
+  const [taught, setTaught] = useState('');
+  useEffect(() => { if (isLive(live) && live?.itemId === itemId) setTaught(itemId); }, [live, itemId]);
+  const underTopic = savedItem?.topicId || '', shut = !underTopic || taught === itemId || (isLive(live) && live?.itemId === itemId) ? '' : topic?.id !== underTopic ? 'loading' : topic.shut;
+  const item = useMemo(() => (!savedItem || shut === 'loading' || shut === 'hidden' ? null : shut === 'locked' ? { ...savedItem, locked: true } : savedItem), [savedItem, shut]);
+  const itemLoadState = savedLoadState !== 'ready' || !shut || shut === 'locked' ? savedLoadState : shut === 'hidden' ? liveKnown ? 'missing' : 'loading' : 'loading';
+  useEffect(() => {
+    if (!classId || !underTopic) return;
+    // The database doesn't let a learner read a hidden topic, and says so instead of giving it.
+    return onSnapshot(doc(db, 'classes', classId, 'topics', underTopic), (s) => setTopic({ id: underTopic, shut: shutBy(s.data() as Topic | undefined) }), () => setTopic({ id: underTopic, shut: 'hidden' }));
+  }, [classId, underTopic]);
   useLiveAudioSetup(classId, isLive(live) && live?.itemId === itemId, false);
   const panels = usePanels('ll.learnerPanels');
   const timer = useRef<number>();
@@ -270,7 +284,7 @@ export function LearnerLesson() {
 
   useEffect(() => {
     if (!classId) return;
-    return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => {});
+    return onSnapshot(liveRef(classId), (s) => { setLiveState(s.exists() ? (s.data() as LiveState) : null); setLiveKnown(true); }, () => setLiveKnown(true));
   }, [classId]);
   usePresenceBeat(classId, user?.uid, { name: profile?.role === 'learner' ? profile.displayName : '', learnerId, itemId, taskId: current, avatar: profile?.avatar, live: isLive(live) && live?.itemId === itemId });
   const myRoom = live?.groupSetId ? roomOf(groupSets.find((g) => g.id === live.groupSetId), learnerId) : undefined;
