@@ -10215,7 +10215,7 @@ const J = {
       fs[root + 'exam-save'] = { kind: 'task', title: 'Final answer', instructions: 'Complete the sentence.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'exam-gap', answers: [] } }, { type: 'text', text: ' home.' }] }] } };
       fs[root + 'exam-save/private/key'] = { 'exam-gap': { kind: 'gap', answers: ['went'] } };
       localStorage.setItem('mockfs', JSON.stringify(fs));
-      sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `classes/${classId}/answers/exam-save_`, count: 2, code: 'unavailable' }]));
+      sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: `classes/${classId}/answers/exam-save_`, count: 9, code: 'unavailable' }]));
     }, s.demo);
     await s.p.goto(BASE + '/learn/' + s.demo.itemId);
     await s.p.getByRole('button', { name: 'Start the exam' }).click();
@@ -10241,6 +10241,83 @@ const J = {
     }, s.demo);
     await s.p.goto(BASE + '/');
     await see(s.p, '.todo-item .rp-status:has-text("Handed in")', 'submitted exam on learner home');
+    return s;
+  },
+  'An exam with a time limit goes by the server’s clock, and a new time limit counts once it is typed': async (b) => {
+    const s = await session(b); const p = s.p, { classId, itemId } = s.demo;
+    const until = async (look, what) => { for (let n = 0; n < 100; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
+    const inStore = (fn, arg) => p.evaluate(`(${fn})(JSON.parse(localStorage.getItem('mockfs')), ${JSON.stringify(arg ?? null)})`);
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), path = `classes/${classId}/items/timed`;
+      fs[path] = { ...fs[`classes/${classId}/items/${itemId}`], type: 'exam', title: 'Older exam', exam: { minutes: 60 }, examReleased: false, hidden: false, locked: false, schedule: null, due: null, taskCount: 1, mode: undefined };
+      fs[path + '/tasks/timed-t'] = { kind: 'task', title: 'Finish', instructions: 'Write one word.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' } }, { type: 'text', text: ' home.' }] }] } };
+      fs[path + '/tasks/timed-t/private/key'] = { g: { kind: 'gap', answers: ['went'] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId });
+    await p.goto(`${BASE}/class/${classId}/lesson/timed`);
+    const box = p.locator('.exam-set input[inputmode="numeric"]');
+    await box.waitFor({ timeout: 30000 });
+    const limit = () => inStore((fs, path) => fs[path].exam.minutes, `classes/${classId}/items/timed`);
+    await box.fill('9'); await p.waitForTimeout(400);
+    if (await limit() !== 60) throw Error('A time limit half typed closes the exam for learners who have written longer.');
+    await box.fill('90'); await box.press('Enter');
+    await until(async () => await limit() === 90, 'the new time limit');
+    await p.goto(`${BASE}/dev.html?as=Mia`);
+    await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await p.goto(`${BASE}/learn/timed`);
+    await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 30000 });
+    // The time shows at once, with no reload.
+    await p.locator('.exam-clock').filter({ hasText: /^1:(30:00|29:\d\d) left/ }).waitFor({ timeout: 15000 });
+    // Now this device's clock is 100 minutes ahead of the server's: 90 minutes have not gone.
+    await p.evaluate((c) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), ahead = 100 * 60000;
+      for (const [k, v] of Object.entries(fs)) if (k.startsWith(`classes/${c}/examRuns/i_timed_`)) v.startMs -= ahead;
+      localStorage.setItem('mockfs', JSON.stringify(fs)); sessionStorage.setItem('mockServerSkew', String(-ahead));
+    }, classId);
+    await p.reload();
+    await p.locator('.exam-clock').filter({ hasText: /^1:(30:00|29:\d\d) left/ }).waitFor({ timeout: 30000 });
+    await p.waitForTimeout(2000);
+    if (await inStore((fs, c) => Object.entries(fs).some(([k, v]) => k.startsWith(`classes/${c}/examRuns/i_timed_`) && v.submittedMs), classId)) throw Error('A device whose clock is fast handed the exam in.');
+    return s;
+  },
+  'Two teachers mark the same work: a comment keeps the other’s mark, and two different marks are asked about': async (b) => {
+    const s = await session(b); const p = s.p, { classId, itemId } = s.demo;
+    const until = async (look, what) => { for (let n = 0; n < 100; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
+    const path = await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), L = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${classId}/learners/`) && v.displayName.startsWith('Mia'));
+      const uid = (L[1].authUid ??= 'mia-marked'), item = `classes/${classId}/items/two`, root = item + '/tasks/two-w', a = `classes/${classId}/answers/two-w_${uid}`;
+      fs[item] = { ...fs[`classes/${classId}/items/${itemId}`], title: 'A letter', hidden: false, locked: false, schedule: null, taskCount: 1 };
+      fs[root] = { kind: 'task', title: 'A letter', instructions: 'Write a letter.', order: 90, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w', points: 10, rubric: 'none', criteria: [], prompt: '' } }] } };
+      fs[a] = { learnerUid: uid, learnerId: L[0].split('/').pop(), itemId: 'two', taskId: 'two-w', responses: { w: 'Dear Anna, thank you for your letter.' }, checked: true, waiting: true, toMark: ['w'], score: 0, total: 0 };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+      return a;
+    }, { classId, itemId });
+    const mark = () => p.evaluate((a) => JSON.parse(localStorage.getItem('mockfs'))[a].marks?.w, path);
+    const other = (m) => p.evaluate(async ([a, m]) => { const { doc, getFirestore, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(getFirestore(), a), { 'marks.w': m }); }, [path, m]);
+    const open = async () => { await p.goto(`${BASE}/class/${classId}?tab=reports`); await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); await p.locator('.rp-marks button', { hasText: 'A letter' }).first().click(); await p.locator('.mark-box').waitFor(); };
+    const box = p.getByLabel(/^Mark, out of/), comment = p.getByLabel('A comment for the learner');
+    await open();
+    await comment.fill('Lovely ending.');
+    await other({ score: 9, max: 10, comment: '' });
+    await until(async () => (await mark())?.score === 9, 'the other teacher’s mark');
+    await p.keyboard.press('Escape');
+    await until(async () => (await mark())?.comment === 'Lovely ending.', 'the comment');
+    if ((await mark()).score !== 9) throw Error('A comment took the other teacher’s mark away.');
+    // Two different marks: nothing is saved over the other until this teacher has chosen.
+    await p.evaluate((a) => { const fs = JSON.parse(localStorage.getItem('mockfs')); delete fs[a].marks; fs[a].waiting = true; localStorage.setItem('mockfs', JSON.stringify(fs)); }, path);
+    await open();
+    await box.fill('5');
+    await other({ score: 8, max: 10, comment: 'Good range.' });
+    await p.keyboard.press('Escape');
+    const asked = p.locator('.ask', { hasText: 'Another teacher marked' });
+    await asked.waitFor({ timeout: 15000 });
+    const text = await asked.innerText();
+    if (!text.includes('Theirs: 8 out of 10, “Good range.”. Yours: 5 out of 10.')) throw Error('Both marks should be shown: ' + text);
+    if ((await mark()).score !== 8) throw Error('The other teacher’s mark went before anyone chose.');
+    await axe(p, 'Two marks to choose from', A11Y_FOUND);
+    await asked.getByRole('button', { name: 'Use mine' }).click();
+    await until(async () => (await mark())?.score === 5, 'the mark chosen');
+    if ((await mark()).comment !== 'Good range.') throw Error('The comment only the other teacher wrote should stay.');
     return s;
   },
   'Learner signs in and opens the lesson': async (b) => {

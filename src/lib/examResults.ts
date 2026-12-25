@@ -37,3 +37,10 @@ export function nextSettling(exam: { scope: string; minutes: number | null; rele
   }
   return next;
 }
+
+/** A time limit as the teacher typed it: nothing is no limit, and undefined is not a time. */
+export function minutesFrom(typed: string): number | null | undefined {
+  if (!typed.trim()) return null;
+  const n = Number(typed.replace(/\D/g, ''));
+  return n ? Math.min(600, n) : undefined;
+}

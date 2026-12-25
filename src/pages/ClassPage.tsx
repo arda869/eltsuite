@@ -5,6 +5,7 @@ import { ask } from '../lib/ask';
 import { useAppOn } from '../lib/admin';
 import { messageClass } from '../lib/messageClass';
 import { Loader } from '../components/Loader';
+import { sendKeptMarks } from '../lib/giveMarks';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
@@ -71,6 +72,8 @@ export function ClassPage() {
   // Search can open a notebook page of the class that is open already.
   const visit = useLocation().key;
   useEffect(() => { if (wanted === 'notebook') setTab('notebook'); }, [visit, wanted]);
+  // Marks given without a connection, in a page closed since, go in now.
+  useEffect(() => { void sendKeptMarks(); }, []);
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));

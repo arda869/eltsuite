@@ -17,7 +17,10 @@ import { TaskRenderer } from './TaskRenderer';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { isMarkedByHand } from '../lib/questions';
 import { tell } from '../lib/ask';
-import { saveMark, setCorrection, type Correction, type Mark } from '../lib/tasks';
+import { giveMark } from '../lib/giveMarks';
+import { marksKept } from '../lib/markKeeping';
+import { auth } from '../lib/firebase';
+import { setCorrection, type Correction, type Mark } from '../lib/tasks';
 import { addAnnotation, removeAnnotation, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
@@ -470,7 +473,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   const writing = questions.filter(isMarkedByHand);
   const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];
   const nodes = nodesById(content), names = questionNames(content);
-  const [draft, setDraft] = useState<Record<string, Mark>>(() => answer?.marks ?? {});
+  // Only what this teacher is changing, or gave without a connection. The rest is what is saved, so a colleague's marks show as they come.
+  const [draft, setDraft] = useState<Record<string, Mark>>(() => Object.fromEntries(marksKept(localStorage, auth.currentUser?.uid ?? '').filter((g) => g.classId === classId && g.taskId === taskId && g.learnerUid === uids[0]).map((g) => [g.qid, g.mark])));
+  const was = useRef<Record<string, Mark | null>>({});
   const allOpen = questions.length > 0 && questions.every(q => ungradedQuestion(q.id, answerKey, nodes));
   const result = answer ? questions.reduce((acc, q) => {
     if (ungradedQuestion(q.id, answerKey, nodes)) return acc;
@@ -480,14 +485,14 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   // Marks still being written are kept when the teacher goes on to the next piece or closes the window.
   const unsaved = useRef(new Set<string>()), saveNow = useRef<(qid: string) => Promise<void>>(async () => {});
   useEffect(() => () => { unsaved.current.forEach((qid) => void saveNow.current(qid).catch((e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); })); }, []);
-  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { unsaved.current.add(qid); setDraft(next); };
+  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { if (!unsaved.current.has(qid)) was.current[qid] = answer?.marks?.[qid] ?? null; unsaved.current.add(qid); setDraft(next); };
   async function save(qid: string) {
     if (!answer) return;
     unsaved.current.delete(qid);
     const node = nodes[qid];
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
     const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
-    await Promise.all(uids.map((uid) => saveMark(classId, taskId, uid, qid, mark)));
+    await giveMark(uids.map((learnerUid) => ({ classId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who })));
   }
   saveNow.current = save;
   return (
@@ -516,7 +521,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
         {writing.length > 0 && answer && (
           <div className="mark-box">
             {writing.map((q) => {
-              const m = draft[q.id] ?? { score: null, comment: '' };
+              const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(answer.responses?.[q.id])), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';

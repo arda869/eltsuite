@@ -353,6 +353,7 @@ try {
     const say = (id, responses) => setDoc(learnerAnswer(id), { ...me, taskId: id, responses, updatedAt: serverTimestamp() }, { merge: true });
     await started(4 * MIN); await say('xa', { a1: 'one' });
     assert.equal((await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit', ifOver: true })).submittedMs, null, 'a device whose clock is fast can’t end the exam early');
+    assert.ok(Math.abs((await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit', ifOver: true })).now - Date.now()) < MIN, 'and it hears the right time');
     await started(5 * MIN + 20_000); await say('xa', { a1: 'one', a2: 'to' });
     await started(6 * MIN + 5_000); await denied('words written long after the end', () => say('xa', { a1: 'one', a2: 'two' }));
     await denied('learner cannot mark their own exam', () => setDoc(doc(learner, 'classes/c1/examMarks/i_timed_learner'), { tasks: {} }));
