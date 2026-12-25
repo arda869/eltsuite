@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
+import { getFirestore, arrayUnion, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
 import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
@@ -10,6 +10,10 @@ import { keepSharedAnswers } from '../functions/learning/shared-copy.js';
 import { resolveLearner } from '../functions/learning/join.js';
 import { createInvitationRequest } from '../functions/accounts/invitations.js';
 import { reserveCallRoom, finishCallRoom } from '../functions/learning/call-rooms.js';
+import { recordingAction } from '../functions/learning/recording-core.js';
+import { deleteLearnerIdentityForClass } from '../functions/learners/delete.js';
+import { deleteConversationFor } from '../functions/messaging/delete.js';
+import { quizService } from '../functions/quiz/service.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -456,6 +460,117 @@ try {
   await denied('nobody can add a Companion entry', () => setDoc(doc(teacher, 'teachingCoach/teacher/reflections/new'), { text: 'new' }));
   await denied('nobody can add an observation', () => setDoc(doc(teacher, 'classroomObservations/new'), { owner: 'teacher', title: 'New' }));
   console.log('Retired Companion data checks passed.');
+  // What a learner writes about themselves carries their own learner id, and what somebody else wrote stays theirs.
+  const inClass = (db, path) => doc(db, 'classes/c1/' + path);
+  await admin.doc('classes/c1').update({ org: 'test-pilots', 'coTeachers.co': { role: 'co' } });
+  await admin.doc('users/co').set({ role: 'teacher', displayName: 'Co' });
+  const co = as('co');
+  await denied('a co-teacher cannot move a class to another organisation', () => updateDoc(doc(co, 'classes/c1'), { org: 'another-org' }));
+  await denied('a class teacher cannot move a class to another organisation', () => updateDoc(doc(teacher, 'classes/c1'), { org: 'another-org' }));
+  await updateDoc(doc(co, 'classes/c1'), { spelling: 'British', updatedAt: serverTimestamp() });
+  const given = { taskId: 't1', blockId: 'b', from: 'one', fromName: 'One', fromUid: 'learner', to: 'two', ratings: { r: 3 } };
+  await setDoc(inClass(learner, 'feedback/t1_b_one'), { ...given, at: serverTimestamp() });
+  await setDoc(inClass(learner, 'feedback/t1_b_one'), { ...given, ratings: { r: 4 }, at: serverTimestamp() });
+  await denied('peer feedback is changed only by who gave it', () => setDoc(inClass(other, 'feedback/t1_b_one'), { ...given, from: 'two', fromUid: 'other', to: 'one' }));
+  await denied('peer feedback carries the giver’s own learner id', () => setDoc(inClass(other, 'feedback/t1_b2_one'), { ...given, blockId: 'b2', fromUid: 'other' }));
+  const mistake = { learnerUid: 'learner', learnerId: 'one', itemId: 'i1', taskId: 't1', qid: 'q', wrongCount: 1 };
+  await setDoc(inClass(learner, 'mistakes/t1_q_learner'), mistake, { merge: true });
+  await setDoc(inClass(learner, 'mistakes/t1_q_learner'), { wrongCount: 2 }, { merge: true });
+  await denied('a mistake is changed only by its learner', () => setDoc(inClass(other, 'mistakes/t1_q_learner'), { ...mistake, learnerUid: 'other', learnerId: 'two' }));
+  await denied('a mistake carries its learner’s own learner id', () => setDoc(inClass(other, 'mistakes/t1_q_other'), { ...mistake, learnerUid: 'other' }));
+  const minutes = { itemId: 'i1', learnerId: 'one', uid: 'learner', name: 'One', day: '2026-12-25', firstAt: 1, lastAt: 2, minutes: increment(0.5) };
+  for (let n = 0; n < 2; n++) await setDoc(inClass(learner, 'attendance/i1_learner'), minutes, { merge: true });
+  await denied('attendance carries the learner’s own learner id', () => setDoc(inClass(learner, 'attendance/i1_learner'), { ...minutes, learnerId: 'two' }, { merge: true }));
+  await denied('new attendance carries the learner’s own learner id', () => setDoc(inClass(learner, 'attendance/i2_learner'), { ...minutes, itemId: 'i2', learnerId: 'two' }));
+  const here = { name: 'One', learnerId: 'one', itemId: 'i1', taskId: 't1', avatar: '', at: serverTimestamp() };
+  await setDoc(inClass(learner, 'presence/learner'), here);
+  await denied('presence carries the learner’s own learner id', () => setDoc(inClass(learner, 'presence/learner'), { ...here, learnerId: 'two' }));
+  await admin.doc('classes/c1/annotations/shared').set({ visibility: 'class', taskId: 't1', replies: [] });
+  const thread = db => inClass(db, 'annotations/shared'), said = (by, more) => ({ by, name: by, text: 'A reply', at: 1, ...more });
+  await updateDoc(thread(learner), { replies: arrayUnion(said('learner')) });
+  await updateDoc(thread(teacher), { replies: arrayUnion(said('teacher', { teacher: true })) });
+  await updateDoc(thread(other), { replies: arrayUnion(said('other')) });
+  assert.equal((await getDoc(thread(learner))).data().replies.length, 3);
+  await denied('a learner cannot take replies out', () => updateDoc(thread(learner), { replies: [] }));
+  await denied('a learner cannot change an earlier reply', () => updateDoc(thread(learner), { replies: [said('learner'), said('teacher', { teacher: true, text: 'Changed' }), said('other'), said('learner', { at: 2 })] }));
+  await denied('a learner’s reply is in their own name', () => updateDoc(thread(learner), { replies: arrayUnion(said('teacher', { at: 3 })) }));
+  await denied('a learner’s reply is not marked as a teacher’s', () => updateDoc(thread(learner), { replies: arrayUnion(said('learner', { at: 3, teacher: true })) }));
+
+  // A message keeps who sent it, and a sound or picture in a chat keeps its own data.
+  const inChat = (db, path) => doc(db, 'chats/group/' + path);
+  await setDoc(inChat(learner, 'msgs/mine'), { by: 'one', name: 'One', role: 'learner', text: 'Hello', at: 5 });
+  await updateDoc(inChat(learner, 'msgs/mine'), { text: 'Hello again', edited: 6 });
+  await updateDoc(inChat(teacher, 'msgs/mine'), { 'reactions.love': arrayUnion('teacher') });
+  for (const patch of [{ by: 'teacher' }, { name: 'Teacher' }, { role: 'teacher' }, { at: 9 }])
+    await denied(`a message keeps its ${Object.keys(patch)[0]}`, () => updateDoc(inChat(learner, 'msgs/mine'), patch));
+  await denied('a learner’s message says it is from a learner', () => setDoc(inChat(learner, 'msgs/other'), { by: 'one', name: 'One', role: 'teacher', text: 'Hello', at: 5 }));
+  const sound = { data: 'data:audio/mpeg;base64,AA', type: 'audio/mpeg', size: 2, createdAt: serverTimestamp() };
+  for (let n = 0; n < 2; n++) await setDoc(inChat(teacher, 'media/sound'), sound);
+  await denied('a sound in a chat cannot be replaced', () => setDoc(inChat(learner, 'media/sound'), { ...sound, data: 'data:audio/mpeg;base64,BB' }));
+  await denied('a sound in a chat cannot be deleted by a member', () => deleteDoc(inChat(learner, 'media/sound')));
+
+  // Profile pictures are looked up one at a time, and each person puts up their own.
+  await setDoc(doc(learner, 'faces/one'), { avatar: 'icon:cat', by: 'learner' });
+  await setDoc(doc(teacher, 'faces/teacher'), { avatar: 'icon:owl', by: 'teacher' });
+  assert.equal((await getDoc(doc(other, 'faces/one'))).data().avatar, 'icon:cat');
+  assert.equal((await getDoc(doc(other, 'photos/teacher'))).exists(), false);
+  await denied('a profile picture is put up by its own person', () => setDoc(doc(learner, 'faces/two'), { avatar: 'icon:cat', by: 'learner' }));
+  for (const all of ['faces', 'photos']) await denied(`${all} cannot be listed`, () => getDocs(collection(learner, all)));
+
+  // A recap's private link opens once the recap is shared.
+  await setDoc(doc(teacher, 'recapShares/link'), { classId: 'c1', open: false, comment: 'Draft' });
+  await denied('a recap that is not shared yet stays closed', () => getDoc(doc(outsider, 'recapShares/link')));
+  await setDoc(doc(teacher, 'recapShares/link'), { classId: 'c1', open: true, comment: 'Ready' });
+  assert.equal((await getDoc(doc(outsider, 'recapShares/link'))).data().comment, 'Ready');
+  assert.equal((await getDoc(doc(outsider, 'recapShares/none'))).exists(), false);
+
+  // A session keeps its owner, and goes only into a class its teacher teaches.
+  await admin.doc('classes/c2').set({ teacherId: 'teacher', name: 'Two', classCode: 'TWO-234', status: 'active' });
+  await setDoc(doc(teacher, 'sessions/s1'), { owner: 'teacher', ownerName: 'Teacher', kind: 'class', title: 'Lesson', classId: 'c1', start: 1, mins: 60, weeks: 1 });
+  await updateDoc(doc(co, 'sessions/s1'), { title: 'Lesson two' });
+  await denied('a co-teacher cannot put a session into a class they do not teach', () => updateDoc(doc(co, 'sessions/s1'), { classId: 'c2' }));
+  await denied('a session keeps its owner', () => updateDoc(doc(co, 'sessions/s1'), { owner: 'co' }));
+  await updateDoc(doc(teacher, 'sessions/s1'), { classId: 'c2' });
+  await updateDoc(doc(teacher, 'sessions/s1'), { classId: null });
+
+  // A lesson in a hidden or locked topic isn't checked or started, unless it is being taught.
+  await admin.doc('classes/c1/items/inTopic').set({ type: 'lesson', hidden: false, locked: false, topicId: 'secret' });
+  const gapTask = { kind: 'task', hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'subTask', attrs: { id: 'p1' }, content: [{ type: 'paragraph', content: [{ type: 'gap', attrs: { id: 'g1' } }] }] }] } };
+  await admin.doc('classes/c1/items/inTopic/tasks/tTopic').set(gapTask);
+  await admin.doc('classes/c1/items/inTopic/tasks/tTopic/private/key').set({ g1: { kind: 'gap', answers: ['x'], caseSensitive: false } });
+  await admin.doc('classes/c1/answers/tTopic_learner').set({ learnerUid: 'learner', learnerId: 'one', itemId: 'inTopic', taskId: 'tTopic', responses: { g1: 'x' }, checked: false });
+  await admin.doc('classes/c1/items/examInTopic').set({ type: 'exam', hidden: false, locked: false, topicId: 'secret', exam: { minutes: 10 } });
+  const inTopic = { classId: 'c1', itemId: 'inTopic', taskId: 'tTopic' }, me = { uid: 'learner' };
+  await admin.doc('classes/c1/live/state').set({ teaching: false });
+  await assert.rejects(() => checkSubTaskForLearner(admin, me, { ...inTopic, partId: 'p1', action: 'check' }), { code: 'permission-denied' });
+  await assert.rejects(() => assessTaskForLearner(admin, me, inTopic), { code: 'permission-denied' });
+  await assert.rejects(() => runExamForLearner(admin, me, { classId: 'c1', scope: 'i_examInTopic', action: 'start' }), { code: 'permission-denied' });
+  await admin.doc('classes/c1/live/state').set({ teaching: true, itemId: 'inTopic', updatedAt: new Date() });
+  await checkSubTaskForLearner(admin, me, { ...inTopic, partId: 'p1', action: 'check' });
+  await assessTaskForLearner(admin, me, inTopic);
+  await admin.doc('classes/c1/live/state').set({ teaching: true, itemId: 'examInTopic', updatedAt: new Date() });
+  await runExamForLearner(admin, me, { classId: 'c1', scope: 'i_examInTopic', action: 'start' });
+  await admin.doc('classes/c1/live/state').set({ teaching: false });
+  await runExamForLearner(admin, me, { classId: 'c1', scope: 'i_examInTopic', action: 'submit' });
+
+  // A paused teacher's account changes nothing through the server either.
+  await admin.doc('accounts/co').set({ suspended: true });
+  await admin.doc('chats/paused').set({ members: ['co'], createdBy: 'co', kind: 'dm' });
+  const paused = { uid: 'co' }, noIdentities = { deleteUser: () => assert.fail('the learner’s account must stay') };
+  for (const [name, action] of Object.entries({
+    'remove a learner': () => deleteLearnerIdentityForClass(admin, noIdentities, paused, { classId: 'c1', learnerId: 'one' }),
+    'delete a chat': () => deleteConversationFor(admin, paused, { chatId: 'paused' }),
+    'start a call': () => reserveCallRoom(admin, 'co', 'instant:co'),
+    'hand in exams': () => settleExam(admin, paused, { classId: 'c1', scope: 'i_examInTopic' }),
+    'teach live': () => syncClassAccess(admin, realtime, 'c1', 'co'),
+    'host a game': () => quizService(admin, null, paused, { action: 'host', source: { kind: 'class', classId: 'c1', itemId: 'i1', taskId: 't1' } }),
+    'record a lesson': () => recordingAction({ db: admin, api: null, uid: 'co', data: { action: 'check', classId: 'c1' } }),
+  })) await assert.rejects(action, { code: 'permission-denied' }, `a paused teacher cannot ${name}`);
+  await admin.doc('accounts/co').set({ suspended: false });
+  assert.deepEqual(await deleteConversationFor(admin, paused, { chatId: 'paused' }), { deleted: true });
+  assert.deepEqual(await recordingAction({ db: admin, api: null, uid: 'co', data: { action: 'check', classId: 'c1' } }), { checked: 0 });
+  await syncClassAccess(admin, realtime, 'c1', 'co');
+  console.log('Own work, own name and paused account checks passed.');
   console.log('Phase 2 Firestore security rules passed.');
 } finally {
   for (const { app, db } of clients) { await terminate(db); await deleteApp(app); }

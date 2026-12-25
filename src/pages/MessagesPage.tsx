@@ -1,3 +1,4 @@
+import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
 import { PeoplePicker, Window, type PersonOption } from '../components/Window';
 import '../components/message-windows.css';
@@ -55,10 +56,7 @@ import type { ClassDoc } from '../lib/classes';
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 const dayOf = (at: number) => {
-  const d = new Date(at);
-  if (d.toDateString() === new Date().toDateString()) return 'Today';
-  if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?';
 
@@ -309,7 +307,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     setErr('');
     setBusy(true);
     try {
-      const { content: body, key } = splitKey(content);
+      const { content: body, key } = splitKey(content, false, editing?.content);
       const m = { text: plainOf(content).trim(), content: body, key, blocks: tasky, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: shareAns } : {}) };
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
       const was = { content, replyTo, editing, before: before.current };
@@ -966,11 +964,7 @@ const ForwardIcon = () => (
   </svg>
 );
 const dayText = (t: number) => {
-  const d = new Date(t);
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) return 'today';
-  if (d.toDateString() === new Date(Date.now() - 864e5).toDateString()) return 'yesterday';
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return nearDay(t).toLowerCase() || new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
 // Waiting for a connection (a clock), sent (one grey tick), delivered (two grey), read (two in colour).

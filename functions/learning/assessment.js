@@ -15,6 +15,17 @@ export const waitingFor = (toMark, marks, corrections) =>
 const validId = value => typeof value === 'string' && value.length > 0 && value.length < 150 && !value.includes('/');
 const denied = () => new HttpsError('permission-denied', 'This assessment is not available to you.');
 
+// A hidden or locked topic hides or locks its lessons too, except the one being taught now or taught in the last
+// three hours (topicLetsIn in firestore.rules keeps the same rule).
+export async function topicLetsIn(root, item, now = Date.now()) {
+  const topicId = item.get('topicId');
+  if (!validId(topicId)) return true;
+  const topic = await root.collection('topics').doc(topicId).get();
+  if (!topic.exists || (!topic.get('hidden') && !topic.get('locked'))) return true;
+  const live = await root.collection('live').doc('state').get();
+  return live.get('itemId') === item.id && (live.get('updatedAt')?.toMillis?.() ?? 0) > now - 3 * 3600_000;
+}
+
 // A task's content, key and class picks: what is needed to score it for anybody.
 export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
@@ -75,6 +86,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   const i = item.data(), t = task.data();
   if (i.hidden || i.locked || t.hidden || t.locked || t.kind === 'section'
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
+  if (!await topicLetsIn(root, item, now)) throw denied();
   const scope = i.type === 'exam' ? `i_${itemId}` : t.exam ? `t_${taskId}` : null;
   let handedIn = null;
   if (scope) {
@@ -149,6 +161,7 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
   const i = item.data(), t = task.data();
   if (i.hidden || i.locked || t.hidden || t.locked || t.kind === 'section' || i.type === 'exam' || t.exam
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
+  if (!await topicLetsIn(root, item, now)) throw denied();
   const at = realtime.ref(`copies/${classId}/${t.family ?? taskId}`);
   const place = (await at.child(`who/${uid}`).get()).val();
   if (typeof place !== 'string' || !place.startsWith('g-')) throw denied();
@@ -284,6 +297,7 @@ export async function settleExam(db, auth, data, now = Date.now()) {
     throw new HttpsError('invalid-argument', 'Choose an exam.');
   const root = db.doc(`classes/${classId}`), cls = await root.get();
   if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw denied();
+  if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw denied();
   const exam = await readExam(root, scope, itemId);
   if (!exam.settings) throw denied();
   const [runs, marked] = await Promise.all(['examRuns', 'examMarks'].map(c => root.collection(c).where('scope', '==', scope).get()));
@@ -328,6 +342,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
   const exam = await readExam(root, scope, data.itemId);
   if (!exam.settings || exam.item.get('hidden') || exam.item.get('locked')
       || (!exam.whole && (exam.task.get('hidden') || exam.task.get('locked')))) throw denied();
+  if (action === 'start' && !await topicLetsIn(root, exam.item, now)) throw denied();
   const runRef = root.collection('examRuns').doc(`${scope}_${uid}`);
   const result = await db.runTransaction(async tx => {
     const existing = await tx.get(runRef);

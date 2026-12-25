@@ -14,7 +14,7 @@ import './deck-class.css';
 // A flashcard item in Classes, one kind of self-practice. The teacher sees each learner's progress, with the set and
 // how it is used in the pane at the right; learners study the cards the ways the teacher chose.
 
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const day = (ms: number) => new Date(ms).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ');
 // Flashcards keep their own colour wherever they are opened.
 const colour = { ['--accent' as string]: FILE_LOOK.flash.colour };
 

@@ -1,3 +1,4 @@
+import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
 
 // What learners may see and open: a lesson is hidden, and locked, with its topic. Every place a learner meets a lesson
@@ -15,10 +16,11 @@ export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
 export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');
 
+// The time is always said: 23:59 for the teacher can be the middle of the next morning for a learner.
 export function dueText(ms: number, now = Date.now()) {
-  const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = dayDiff(now, ms);
   if (days === 0) return `${ms < now ? 'Was due' : 'Due'} today ${time}`;
   if (days === 1) return `Due tomorrow ${time}`;
   if (days < 0) return `Was due ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-  return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+  return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
 }

@@ -25,7 +25,7 @@ assert.ok(malicious.html.includes('&lt;script&gt;'));
 const code = codeInvitation({ ...d, expires: Date.UTC(2026, 10, 1) }, 'ABCD&EF23');
 assert.ok(code.html.includes('?code=ABCD%26EF23'));
 assert.ok(code.html.includes('ABCD&amp;EF23'));
-assert.ok(code.text.includes('1 November 2026'));
+assert.ok(code.text.includes('until 1 November 2026, 08:00 (Hong Kong time).'), 'The last day needs its time and whose clock it is on, or a reader elsewhere has the wrong day.');
 assert.ok(code.subject.endsWith('at Example Academy'));
 assert.ok(codeInvitation({ email: 'test@example.test' }, 'SAMPLE').text.includes('Hello,'));
 assert.ok(!organisationInvitation({ ...d, orgName: 'A\r\nB' }, 'safe', true).subject.includes('\n'));

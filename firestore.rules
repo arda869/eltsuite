@@ -417,6 +417,8 @@ service cloud.firestore {
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
         && request.resource.data.teacherId == resource.data.teacherId
         && request.resource.data.classCode == resource.data.classCode
+        // a class stays in the organisation it was made in
+        && request.resource.data.get('org', null) == resource.data.get('org', null)
         && (
           resource.data.teacherId == request.auth.uid
           // an organisation admin adding or removing learners: only the count changes
@@ -718,16 +720,20 @@ service cloud.firestore {
       match /attendance/{aid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.uid == request.auth.uid);
         allow create: if teachesClass(classId)
-          || (memberOf(classId) && request.resource.data.uid == request.auth.uid && aid == request.resource.data.itemId + '_' + request.auth.uid && !('corrected' in request.resource.data));
+          || (memberOf(classId) && request.resource.data.uid == request.auth.uid && aid == request.resource.data.itemId + '_' + request.auth.uid && !('corrected' in request.resource.data)
+              && request.resource.data.learnerId == myLearnerId());
         allow update: if teachesClass(classId)
           || (memberOf(classId) && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid
+              && request.resource.data.learnerId == myLearnerId()
               && request.resource.data.get('corrected', null) == resource.data.get('corrected', null));
         allow delete: if teachesClass(classId);
       }
       // Mistake bank: each learner's own review deck; the teacher reads all of it
       match /mistakes/{mid} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.learnerUid == request.auth.uid);
-        allow create, update: if memberOf(classId) && request.resource.data.learnerUid == request.auth.uid;
+        allow create, update: if memberOf(classId) && request.resource.data.learnerUid == request.auth.uid
+          && request.resource.data.learnerId == myLearnerId()
+          && (resource == null || resource.data.learnerUid == request.auth.uid);
         allow delete: if teachesClass(classId) || (signedIn() && resource.data.learnerUid == request.auth.uid);
       }
 
@@ -757,7 +763,9 @@ service cloud.firestore {
         allow read: if viewsClass(classId)
           || (memberOf(classId) && (resource.data.fromUid == request.auth.uid
               || resource.data.to == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.learnerId));
-        allow create, update: if memberOf(classId) && request.resource.data.fromUid == request.auth.uid;
+        allow create, update: if memberOf(classId) && request.resource.data.fromUid == request.auth.uid
+          && request.resource.data.from == myLearnerId()
+          && (resource == null || resource.data.fromUid == request.auth.uid);
         allow delete: if teachesClass(classId);
       }
 
@@ -904,10 +912,16 @@ service cloud.firestore {
         allow read: if viewsClass(classId)
           || (memberOf(classId) && (resource.data.visibility == 'class' || resource.data.get('learnerUid', '') == request.auth.uid));
         allow create, delete: if teachesClass(classId);
-        // Learners can only add replies to threads they can see.
+        // Learners can only add replies, their own and one at a time, to threads they can see.
+        function addsOwnReply() {
+          let was = resource.data.get('replies', []);
+          let now = request.resource.data.get('replies', []);
+          return now.size() == was.size() + 1 && (was.size() == 0 || now[0:was.size()] == was)
+            && now[was.size()].by == request.auth.uid && now[was.size()].get('teacher', false) != true;
+        }
         allow update: if teachesClass(classId)
           || (memberOf(classId) && (resource.data.visibility == 'class' || resource.data.get('learnerUid', '') == request.auth.uid)
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies']));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies']) && addsOwnReply());
       }
 
       // Tag notifications
@@ -1006,7 +1020,8 @@ service cloud.firestore {
       match /presence/{uid} {
         // learners see who else is in the class's live lesson
         allow read: if viewsClass(classId) || memberOf(classId);
-        allow write: if isSelf(uid) && memberOf(classId);
+        allow delete: if isSelf(uid) && memberOf(classId);
+        allow create, update: if isSelf(uid) && memberOf(classId) && request.resource.data.learnerId == myLearnerId();
         allow delete: if teachesClass(classId);
       }
 
@@ -1031,9 +1046,10 @@ service cloud.firestore {
       }
     }
 
-    // Recaps shared with a parent through a private link: read one at a time, no sign-in needed
+    // Recaps shared with a parent through a private link: read one at a time, no sign-in needed, once the
+    // teacher has shared the recap.
     match /recapShares/{token} {
-      allow get: if true;
+      allow get: if resource == null || resource.data.get('open', false) == true;
       allow list: if false;
       allow write: if teachesClass(request.resource.data.classId) && (resource == null || resource.data.classId == request.resource.data.classId);
     }
@@ -1167,7 +1183,11 @@ service cloud.firestore {
       allow create: if isTeacher() && request.resource.data.owner == request.auth.uid
         && (request.resource.data.get('classId', null) == null || teachesClass(request.resource.data.classId))
         && request.resource.data.get('gcal', {}).keys().hasOnly([request.auth.uid]);
-      allow update: if active() && gcalOwnOnly() && (resource.data.owner == request.auth.uid
+      // A session keeps its owner, and moves only to a class this teacher teaches.
+      allow update: if active() && gcalOwnOnly() && request.resource.data.owner == resource.data.owner
+        && (request.resource.data.get('classId', null) == resource.data.get('classId', null)
+          || request.resource.data.get('classId', null) == null || teachesClass(request.resource.data.classId))
+        && (resource.data.owner == request.auth.uid
         || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId))
         || (request.auth.uid in resource.data.get('attendees', []) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'gcal']))
         || (isTeacher() && sessionReader(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gcal'])));
@@ -1652,12 +1672,12 @@ service cloud.firestore {
     }
     // Profile pictures everyone signed in can see, by chat id (see lib/faces.ts).
     match /faces/{key} {
-      allow read: if signedIn();
-      allow create: if working() && request.resource.data.by == request.auth.uid && request.resource.data.avatar is string && request.resource.data.avatar.size() < 200;
+      allow get: if signedIn();
+      allow create: if working() && key == chatKey() && request.resource.data.by == request.auth.uid && request.resource.data.avatar is string && request.resource.data.avatar.size() < 200;
       allow update: if working() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid && request.resource.data.avatar.size() < 200;
     }
     match /photos/{uid} {
-      allow read: if signedIn();
+      allow get: if signedIn();
       allow write: if working() && request.auth.uid == uid && request.resource.data.data.size() < 120000;
     }
     // Recording together (see lib/studio.ts): the host and the colleagues they invite.
@@ -1714,10 +1734,13 @@ service cloud.firestore {
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
         allow create: if working() && inChat(chatOf(id)) && request.resource.data.by == chatKey()
+          && (!learnerAccount() || request.resource.data.get('role', 'learner') == 'learner')
           && (!learnerAccount() || msgMode() != 'off')
           && (!learnerAccount() || request.resource.data.get('blocks', 0) == 0
             || classData(myClass()).get('messaging', {}).get('learnerElements', true) == true);
-        allow update: if working() && inChat(chatOf(id)) && (resource.data.by == chatKey() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']));
+        allow update: if working() && inChat(chatOf(id)) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          // the sender changes what it says, never who sent it or when
+          || (resource.data.by == chatKey() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['by', 'name', 'role', 'at'])));
         allow delete: if working() && resource.data.by == chatKey();
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
@@ -1732,7 +1755,10 @@ service cloud.firestore {
       }
       match /media/{mediaId} {
         allow read: if inChat(chatOf(id));
-        allow write: if working() && inChat(chatOf(id));
+        allow create: if working() && inChat(chatOf(id));
+        // Sent twice after a lost connection: the same sound or picture again, never another in its place.
+        allow update: if working() && inChat(chatOf(id))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
       }
     }
 

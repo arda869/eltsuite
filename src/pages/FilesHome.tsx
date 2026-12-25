@@ -1,3 +1,4 @@
+import { dayDiff } from '../lib/days';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NSelect } from '../components/Select';
@@ -117,7 +118,6 @@ export function FilterSheet<K extends string>({ count, order, onOrder, onClose, 
 export const ORDERS = [['new', 'Newest first'], ['name', 'By name'], ['type', 'By kind'], ['size', 'Largest first']] as const;
 
 // ---------------------------------------------------------------- when, in teacher terms
-const DAY = 864e5;
 const startOf = (t: number) => new Date(new Date(t).toDateString()).getTime();
 // Past: Just now, 20 min ago, 3 hours ago, Yesterday, Monday, 12 Dec.
 export function ago(t: number, now = Date.now()) {
@@ -125,15 +125,16 @@ export function ago(t: number, now = Date.now()) {
   if (d < 6e4) return 'Just now';
   if (d < 36e5) return `${Math.round(d / 6e4)} min ago`;
   if (t >= startOf(now)) return `${Math.round(d / 36e5)} ${Math.round(d / 36e5) === 1 ? 'hour' : 'hours'} ago`;
-  if (t >= startOf(now) - DAY) return 'Yesterday';
-  if (t >= startOf(now) - 6 * DAY) return new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
+  if (dayDiff(t, now) === 1) return 'Yesterday';
+  if (dayDiff(t, now) < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
   return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
 // Coming: today, tomorrow, on Thursday, on 12 Dec.
 export function ahead(t: number, now = Date.now()) {
-  if (t < startOf(now) + DAY) return 'today';
-  if (t < startOf(now) + 2 * DAY) return 'tomorrow';
-  if (t < startOf(now) + 7 * DAY) return 'on ' + new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
+  const days = dayDiff(now, t);
+  if (days < 1) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return 'on ' + new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
   return 'on ' + new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 

@@ -39,8 +39,8 @@ export const markerRef = (db, classId) => db.doc(`classes/${classId}/live/record
 export const recordingRef = (db, id) => db.doc(`lessonRecordings/${id}`);
 
 async function classFor(db, uid, classId) {
-  const [user, cls] = await Promise.all([read(db, `users/${uid}`), read(db, `classes/${classId}`)]);
-  if (user?.role !== 'teacher' || !teachesClass(cls, uid)) throw new RecordingError('permission-denied', 'Only the teachers of this class can do this.');
+  const [user, cls, account] = await Promise.all([read(db, `users/${uid}`), read(db, `classes/${classId}`), read(db, `accounts/${uid}`)]);
+  if (user?.role !== 'teacher' || account?.suspended === true || !teachesClass(cls, uid)) throw new RecordingError('permission-denied', 'Only the teachers of this class can do this.');
   return { user, cls };
 }
 

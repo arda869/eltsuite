@@ -28,6 +28,7 @@ export async function reserveCallRoom(db, uid, forWhat) {
   } else throw new HttpsError('permission-denied', 'This call cannot be started from this account.');
 
   const account = (await db.doc(`accounts/${uid}`).get()).data();
+  if (account?.suspended === true) throw new HttpsError('permission-denied', 'This account is suspended.');
   if (typeof account?.org === 'string') {
     const org = (await db.doc(`orgs/${account.org}`).get()).data();
     const cap = org?.limits?.callMinutes;

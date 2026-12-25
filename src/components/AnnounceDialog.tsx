@@ -1,3 +1,4 @@
+import { serverNow } from '../lib/serverTime';
 import { DateTimeField } from './DateTimeField';
 import { useEffect, useState } from 'react';
 import { closeUnlessTyped, tell } from '../lib/ask';
@@ -63,16 +64,16 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
   const okLink = !link.trim() || /^https:\/\//.test(link.trim());
 
   async function send() {
-    if ((!text.trim() && !(byEmail && body && plainOf(body).trim())) || !okLink || (scheduled && laterAt <= Date.now()) || (scheduled && !later)) return;
+    if ((!text.trim() && !(byEmail && body && plainOf(body).trim())) || !okLink || (scheduled && laterAt <= serverNow()) || (scheduled && !later)) return;
     setBusy(true);
     try {
       setErr('');
       const mail = byEmail && body ? { email: { subject: subject.trim() || suggestedEmailSubject(text), content: body, byUid: user?.uid ?? '', byName: user?.displayName || 'Your teacher' } } : {};
-      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > Date.now() ? { sendAt: laterAt } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] }, (e) => {
+      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > serverNow() ? { sendAt: laterAt } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] }, (e) => {
         console.error(e);
         void tell('We couldn’t send your announcement. Check your connection, then write it again.');
       });
-      if (laterAt > Date.now()) showUndo('It goes out ' + toLocal(laterAt) + '.', () => cancelScheduled(classId, sent.id));
+      if (laterAt > serverNow()) showUndo('It goes out ' + toLocal(laterAt) + '.', () => cancelScheduled(classId, sent.id));
       else if (!navigator.onLine) showUndo('You’re offline. It goes out when you’re back online.', () => retract(classId, sent.id));
       else showUndo('Sent to ' + (all ? 'the whole class' : picked.length === 1 ? nameOf(picked[0]) : picked.length + ' learners') + '.', () => retract(classId, sent.id));
       onClose();
@@ -85,8 +86,8 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
   }
 
   const people = all ? roster.length : picked.length, them = all ? 'the whole class' : picked.length === 1 ? nameOf(picked[0]) : `${picked.length} learners`;
-  const ready = (!!text.trim() || !!(byEmail && body && plainOf(body).trim())) && okLink && (all || !!picked.length) && (!scheduled || laterAt > Date.now());
-  const say = scheduled && later && laterAt <= Date.now() ? 'Choose a time that hasn’t passed yet.' : !okLink ? 'The link must start with https://' : '';
+  const ready = (!!text.trim() || !!(byEmail && body && plainOf(body).trim())) && okLink && (all || !!picked.length) && (!scheduled || laterAt > serverNow());
+  const say = scheduled && later && laterAt <= serverNow() ? 'Choose a time that hasn’t passed yet.' : !okLink ? 'The link must start with https://' : '';
   const teacher = user?.displayName || 'Your teacher';
   return (
     <Window steady title="Tell your class" label="Tell your class" size="md" className="ann-dialog"
@@ -95,7 +96,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
       actions={<>
         <button type="button" className="btn" onClick={() => void closeUnlessTyped(!!(text.trim() || link.trim() || (byEmail && (subject.trim() || plainOf(body).trim()))), onClose)}>Cancel</button>
         <button type="button" className="btn primary" disabled={!ready || busy} onClick={() => void send()}>
-          {laterAt > Date.now() ? `Send ${toLocal(laterAt)}` : people ? `Send to ${them}` : 'Send'}
+          {laterAt > serverNow() ? `Send ${toLocal(laterAt)}` : people ? `Send to ${them}` : 'Send'}
         </button>
       </>}>
       <div className="an-card">
@@ -144,12 +145,12 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
       {list.length > 0 && <section className="an-past" aria-label="Announcements so far">
         <h3>So far</h3>
         {list.map((a) => {
-          const targets = a.to === 'all' ? roster.map((r) => r.id) : (a.to as string[]), waits = (a.sendAt ?? 0) > Date.now();
+          const targets = a.to === 'all' ? roster.map((r) => r.id) : (a.to as string[]), waits = (a.sendAt ?? 0) > serverNow();
           const notYet = targets.filter((id) => !(a.acks?.[id] && a.acks[id] >= (a.remindAt ?? 0))), read = targets.length - notYet.length;
           return <div key={a.id} className="an-past-row" data-menu-row>
             <span>
               <b>{a.text}</b>
-              <small>{waits ? <em>Goes out {toLocal(a.sendAt)}</em> : <>{toLocal(a.sendAt ?? a.at?.toMillis?.() ?? Date.now())} · {notYet.length === 0 ? 'Everyone has read it' : `${read} of ${targets.length} have read it`}</>}{a.pinned && ' · at the top of the class page'}</small>
+              <small>{waits ? <em>Goes out {toLocal(a.sendAt)}</em> : <>{toLocal(a.sendAt ?? a.at?.toMillis?.() ?? serverNow())} · {notYet.length === 0 ? 'Everyone has read it' : `${read} of ${targets.length} have read it`}</>}{a.pinned && ' · at the top of the class page'}</small>
             </span>
             {waits ? <button type="button" className="btn" onClick={() => cancelScheduled(classId, a.id)}>Don’t send it</button>
               : <MoreButton label={`More for “${a.text.slice(0, 40)}”`} items={() => [

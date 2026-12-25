@@ -1,4 +1,4 @@
-import { load, mutate, subscribe } from './store';
+import { load, mutate, serverTime, subscribe } from './store';
 
 // In-memory (localStorage) Firestore stand-in for screenshots and multi-tab tests.
 type Data = Record<string, unknown>;
@@ -41,7 +41,7 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function apply(prev: unknown, v: unknown): unknown {
   if (v && typeof v === 'object' && SENT in (v as Data)) {
     const s = v as Data;
-    if (s[SENT] === 'ts') return { __ts: Date.now() };
+    if (s[SENT] === 'ts') return { __ts: serverTime() };
     if (s[SENT] === 'union') return [...(Array.isArray(prev) ? prev : []), ...(s.v as unknown[]).map(freeze).filter((x) => !(Array.isArray(prev) && prev.some((p) => eq(p, x))))];
     if (s[SENT] === 'remove') return (Array.isArray(prev) ? prev : []).filter((p) => !(s.v as unknown[]).some((x) => eq(freeze(x), p)));
     if (s[SENT] === 'inc') return ((prev as number) ?? 0) + (s.n as number);
@@ -158,6 +158,7 @@ async function beforeOperation(op: string, path: string) {
 export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); return snapDoc(r.path, all()[r.path]); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); return runQuery(q); }
 export const getDocFromServer = getDoc;
+export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];

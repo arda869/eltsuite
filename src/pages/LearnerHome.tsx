@@ -1,3 +1,6 @@
+import { dayDiff } from '../lib/days';
+import { serverNow, useServerOffset } from '../lib/serverTime';
+import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
 import { SharedRecordings } from '../components/Recordings';
@@ -35,20 +38,18 @@ import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
 
 function whenText(at: number) {
-  const d = new Date(at);
-  const today = new Date();
-  const tomorrow = new Date(today.getTime() + 86400000);
-  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  const d = new Date(at), days = dayDiff(serverNow(), at);
   const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
-  if (at < Date.now()) return `Started at ${time}`;
-  if (same(d, today)) return `Today at ${time}`;
-  if (same(d, tomorrow)) return `Tomorrow at ${time}`;
+  if (at < serverNow()) return `Started at ${time}`;
+  if (days === 0) return `Today at ${time}`;
+  if (days === 1) return `Tomorrow at ${time}`;
   return `${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} at ${time}`;
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
   const { user, profile } = useAuth();
   useClassTerms(classId);
+  useServerOffset();
   usePresenceBeat(classId, user?.uid, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : '', itemId: '', taskId: '', avatar: profile?.avatar });
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const [topicsData, setTopics] = useState<Topic[] | null>(null);
@@ -198,7 +199,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">{isNow(nextSession, 0) ? 'Class now' : 'Next class'}</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextSession.s.title}</span>
                 <span className="hint">
-                  {sessionWhen(nextSession.start)} · {nextSession.s.online ? (external(nextSession.s) ? `Online, ${videoLabel(nextSession.s.video?.kind)}` : 'Online') : nextSession.s.place || 'In person'}
+                  {sessionWhen(nextSession.start)} · {cityOf(localZone())} · {nextSession.s.online ? (external(nextSession.s) ? `Online, ${videoLabel(nextSession.s.video?.kind)}` : 'Online') : nextSession.s.place || 'In person'}
                 </span>
               </span>
               {joinUrl(nextSession.s) ? (
@@ -224,7 +225,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Next lesson</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson.title}</span>
                 <span className="hint">
-                  {whenText(nextLesson.schedule!.at)} · {Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')}
+                  {whenText(nextLesson.schedule!.at)} · {cityOf(localZone())}
                 </span>
               </span>
               {nextLink && (
@@ -282,7 +283,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                       </Link>
                     )}
                     <span className="todo-meta">
-                      {i.due && <span className={'todo-due' + (i.due < Date.now() && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due)}</span>}
+                      {i.due && <span className={'todo-due' + (i.due < serverNow() && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due, serverNow())}</span>}
                       {i.type === 'exam' && i.exam?.minutes && !i.due ? <span className="hint">{i.exam.minutes} min</span> : null}
                       <span className={'rp-status s-' + r.status}>
                         {i.type === 'exam' && i.examReleased && (r.status === 'submitted' || r.status === 'marked') ? 'Results ready' : STATUS_LABEL[r.status]}
@@ -344,7 +345,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                           <span className="status">
                             {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? STATUS_LABEL[r.status] : ''}
-                            {i.due ? ` · ${dueText(i.due)}` : ''}
+                            {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
                         </li>
                       );

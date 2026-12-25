@@ -109,7 +109,7 @@ jobs:
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Private messages, unsent words and repeating sessions
-        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs
+        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1
         run: node --test test/app-colours.test.mjs
       - name: Searchable PDF text keeps every word findable
@@ -216,7 +216,7 @@ jobs:
       - name: Spelling and scoped teaching controls
         run: node --test test/spelling.test.mjs
       - name: Classes show what needs the teacher (work to mark, corrections)
-        run: node --test test/class-needs.test.mjs && node scripts/sync-learning-core.mjs --check
+        run: node --test test/class-needs.test.mjs test/kept-places.test.mjs && node scripts/sync-learning-core.mjs --check
       - name: Classes list counts and class page rows (Firebase simulated)
         run: node test/classes-needs-ui.mjs
       - name: Learners find their answers when they go back to a lesson (Firebase simulated)

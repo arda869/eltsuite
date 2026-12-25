@@ -1,3 +1,4 @@
+import { localDay, nearDay } from '../../lib/days';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { PageFrame } from '../../components/PageFrame';
@@ -54,7 +55,7 @@ const KIND: Record<LogDoc['kind'], { label: string; icon: string }> = {
 const callOf = (c: Chat) => (c as Chat & { call?: ChatCall }).call ?? null;
 const learnersIn = (l: LogDoc) => Object.values(l.people ?? {}).filter((p) => p.role === 'learner').length;
 const peopleIn = (l: LogDoc) => Object.keys(l.people ?? {}).length;
-const dayLabel = (t: number, now: number) => (dayKey(t) === dayKey(now) ? 'Today' : dayKey(t) === dayKey(now - 864e5) ? 'Yesterday' : new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+const dayLabel = (t: number, now: number) => (nearDay(t, now) || new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
 
 // One line: what the call was, when, how long, who came.
 function lineOf(l: LogDoc, cls: ClassDoc | undefined, now: number) {
@@ -226,7 +227,7 @@ function CallDetail({ id, onName, logs, ctx, now }: { id: string; onName: (name:
               <UiIcon name="video" size={16} /> Call again
             </button>
           )}
-          <button type="button" className="btn primary" onClick={() => downloadCsv(`${l.title || 'Call'} ${new Date(start).toISOString().slice(0, 10)}`, attendanceCsv(l, now))}>
+          <button type="button" className="btn primary" onClick={() => downloadCsv(`${l.title || 'Call'} ${localDay(start)}`, attendanceCsv(l, now))}>
             <UiIcon name="import" size={16} /> Download attendance
           </button>
         </span>
