@@ -114,7 +114,7 @@ p { margin-bottom: 1.1mm; }
 .col .unit .tbox { --dn-space: .5; --dn-side: .7; }
 .col .wordbox { width: fit-content; max-width: 100%; } .col .cal-p td { height: 6.6mm; } .col .ck-p-face { width: 30mm; height: 30mm; } .col .cuew-card { padding-block: 2.4mm; } .col .ws-ref { padding-bottom: .8mm; margin-bottom: 1.4mm; } .col .tl { margin: 1.2mm 0 2.4mm; } .col .fs { row-gap: 1.8mm; }
 .col table.grid:not(.board) td { height: ${own ? 6 : 5.4}mm; }
-.col > .unit:last-child:not(.section) { padding-bottom: 0; }
+.col > .unit:last-child:not(.section, .goes-on) { padding-bottom: 0; }
 ${closer}
 `;
 }
@@ -1487,9 +1487,12 @@ ${templates}
       if (on === wideNow) return;
       var wrap = cols[0].parentElement;
       if (cols.some(function (c) { return c.children.length; })) {
+        // The page goes on under them, so the last task of each column keeps its space.
+        var ends = cols.map(function (c) { return c.lastElementChild; }).filter(Boolean);
+        ends.forEach(function (e) { e.classList.add('goes-on'); });
         var top = cols[0].getBoundingClientRect().top;
         var tall = Math.max.apply(null, cols.map(function (c) { return c.lastElementChild ? c.lastElementChild.getBoundingClientRect().bottom - top : 0; }));
-        if (cols[0].clientHeight - tall < PART) nextPage();
+        if (cols[0].clientHeight - tall < PART) { ends.forEach(function (e) { e.classList.remove('goes-on'); }); nextPage(); }
         else {
           wrap.style.flex = '0 0 auto';
           wrap.style.height = tall + (top - wrap.getBoundingClientRect().top) + 'px';
