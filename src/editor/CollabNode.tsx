@@ -1,5 +1,4 @@
 import { useTaskHasWay } from '../lib/followWay';
-import { NSelect } from '../components/Select';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
@@ -11,13 +10,13 @@ import { newId } from '../lib/tasks';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { useGroupSets } from '../lib/groups';
 import { NoteEditor } from '../components/NoteEditor';
-import { UiIcon } from '../components/UiIcon';
 import type { CollabAttrs } from '../collab/CollabTask';
 import type { CollabMode } from '../collab/suggest';
 import { CollabTask } from '../collab/CollabTask';
 import { useAuth } from '../lib/auth';
 import { deleteWithUndo } from './deleteWithUndo';
-import { registerElement } from './elementKinds';
+import { elementAct, registerElement } from './elementKinds';
+import { PCheck, PField, PFold, PHint, PSelect } from './ElementPanel';
 import { withRest } from './AtRest';
 
 // "Collaborate": a document the class writes together, live. The block holds the settings;
@@ -26,185 +25,87 @@ import { withRest } from './AtRest';
 export type CollabEntry = { id: string; title: string; kind: string; scope: string; at?: unknown };
 export const registryCol = (classId: string) => collection(db, 'classes', classId, 'collabs');
 
-function CollabView({ node, updateAttributes, deleteNode, editor, selected }: NodeViewProps) {
+// The writing itself, live, in the task: opened from the settings (“Open the class document”) until the item is left.
+function CollabView({ node, deleteNode, editor, selected }: NodeViewProps) {
   const { classId, classmates } = useEditorClass();
   const a = node.attrs as CollabAttrs;
-  const sets = useGroupSets(classId);
-  const hasWay = useTaskHasWay();
-  const [open, setOpen] = useState(false);
-  const [choosing, setChoosing] = useState<CollabEntry[] | null>(null);
-  const [tplOpen, setTplOpen] = useState(false);
-  const [fromFiles, setFromFiles] = useState(false);
-  const { user } = useAuth();
-  const slides = a.kind === 'slides';
-  // Every shared document is listed with its class, so it can be found and continued later.
-  const modeKey = (a.modes ?? []).join(',');
-  useEffect(() => {
-    if (!classId || !a.docKey) return;
-    setDoc(doc(registryCol(classId), a.docKey), { title: a.title || 'Shared document', kind: a.kind, scope: a.scope, groupSet: a.groupSet || '', modes: a.modes ?? ['edit'], fileDoc: a.fileDoc || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
-  }, [classId, a.docKey, a.title, a.kind, a.scope, a.groupSet, modeKey, a.fileDoc]);
-  const modes = a.modes ?? [];
-  // Suggesting and commenting go together.
-  const toggleMode = (m: CollabMode) => {
-    const both: CollabMode[] = m === 'suggest' ? ['suggest', 'comment'] : [m];
-    updateAttributes({ modes: modes.includes(m) ? modes.filter((x) => !both.includes(x)) : [...new Set([...modes, ...both])] });
-  };
-  const seg = <K extends string>(list: [K, string][], cur: K, set: (k: K) => void, aria: string) => (
-    <span className="seg small-seg" role="radiogroup" aria-label={aria}>
-      {list.map(([k, l]) => (
-        <button key={k} type="button" role="radio" aria-checked={cur === k} className={cur === k ? 'on' : ''} onClick={() => set(k)}>
-          {l}
-        </button>
-      ))}
-    </span>
-  );
-  if (slides)
+  if (a.kind === 'slides')
     return (
       <NodeViewWrapper className={'block-node co-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>Slides are no longer part of ELT Suite, so learners don’t see this.<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Remove it</button></p>
+        <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0 }}>Slides are no longer part of ELT Suite, so learners don’t see this.<button type="button" className="btn small-btn" onClick={() => deleteWithUndo(deleteNode, editor)}>Delete it</button></p>
       </NodeViewWrapper>
     );
   return (
-    <NodeViewWrapper className={'block-node co-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      <div className="co-settings">
-        <label className="md-set co-title">
-          <span>Name</span>
-          <input value={a.title} onChange={(e) => updateAttributes({ title: e.target.value })} onKeyDown={(e) => e.stopPropagation()} placeholder={slides ? 'For example: Our trip to Japan' : 'For example: Our class story'} />
-        </label>
+    <NodeViewWrapper className={'block-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
+      {classId && <CollabTask a={a} classId={classId} teacher classmates={classmates} />}
+    </NodeViewWrapper>
+  );
+}
+
+function CollabSettings({ attrs, update, pos }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void; pos: number }) {
+  const { classId } = useEditorClass();
+  const a = attrs as unknown as CollabAttrs;
+  const sets = useGroupSets(classId);
+  const hasWay = useTaskHasWay();
+  const [choosing, setChoosing] = useState<CollabEntry[] | null>(null);
+  const [fromFiles, setFromFiles] = useState(false);
+  const { user } = useAuth();
+  // Every shared document is listed with its class, so it can be found and continued later.
+  const modes = a.modes ?? [], modeKey = modes.join(',');
+  useEffect(() => {
+    if (!classId || !a.docKey) return;
+    setDoc(doc(registryCol(classId), a.docKey), { title: a.title || 'Shared document', kind: a.kind, scope: a.scope, groupSet: a.groupSet || '', modes: a.modes ?? ['edit'], fileDoc: a.fileDoc || '', updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classId, a.docKey, a.title, a.kind, a.scope, a.groupSet, modeKey, a.fileDoc]);
+  if (a.kind === 'slides') return null;
+  // Suggesting and commenting go together.
+  const can = (on: boolean, both: CollabMode[]) => update({ modes: on ? [...new Set([...modes, ...both])] : modes.filter((x) => !both.includes(x)) });
+  const whole = a.scope === 'class';
+  const earlier = async () => {
+    const s = await getDocs(registryCol(classId)).catch(() => null);
+    setFromFiles(false);
+    setChoosing((s?.docs ?? []).map((d) => ({ id: d.id, ...(d.data() as Omit<CollabEntry, 'id'>) })).filter((d) => d.id !== a.docKey));
+  };
+  return (
+    <>
+      <section className="el-sec"><div className="el-sec-body">
+        <PField label="Name" value={a.title ?? ''} set={(v) => update({ title: v })} placeholder="Our class story" />
         {/* In a lesson taught live, who writes together is the task's own choice, under Teach live. */}
         {(!hasWay || !!a.fileDoc) && <>
-        <div className="md-set">
-          <span>Who writes together</span>
-          {seg(
-            [
-              ['class', 'The whole class'],
-              ['group', 'Each group'],
-              ['solo', 'Each learner, then their group'],
-            ],
-            a.scope,
-            (k) => updateAttributes({ scope: k }),
-            'Who writes together',
-          )}
-        </div>
-        {a.scope !== 'class' && (
-          <label className="md-set">
-            <span>Groups</span>
-            <NSelect value={a.groupSet} onChange={(e) => updateAttributes({ groupSet: e.target.value })}>
-              <option value="">{sets.length ? 'The first group set' : 'No groups yet'}</option>
-              {sets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </NSelect>
-          </label>
-        )}
+          <PSelect label="Who writes together" value={a.scope} options={[['class', 'The whole class'], ['group', 'Each group'], ['solo', 'Each learner, then their group']]} set={(v) => update({ scope: v })} />
+          {!whole && sets.length > 0 && <PSelect label="Groups" value={a.groupSet ?? ''} options={[['', 'The first group set'], ...sets.map((s) => [s.id, s.name] as const)]} set={(v) => update({ groupSet: v })} />}
         </>}
-        <div className="md-set">
-          <span>Learners can</span>
-          <span className="up-kinds">
-            {(
-              [
-                ['edit', 'Edit'],
-                ['suggest', 'Suggest and comment'],
-              ] as [CollabMode, string][]
-            ).map(([m, l]) => (
-              <button key={m} type="button" className={'ap-chip' + (modes.includes(m) ? ' on' : '')} onClick={() => toggleMode(m)}>
-                {l}
-              </button>
-            ))}
-          </span>
-        </div>
-        <div className="md-set">
-          <span>Shows</span>
-          {seg(
-            [
-              ['inline', 'In the task'],
-              ['expand', 'In the task, can enlarge'],
-              ['full', 'Full screen'],
-            ],
-            a.display,
-            (k) => updateAttributes({ display: k }),
-            'Shows',
-          )}
-        </div>
-        <label className="check-row up-shrink">
-          <input type="checkbox" checked={a.download} onChange={(e) => updateAttributes({ download: e.target.checked })} />
-          {slides ? 'Learners can download it (PowerPoint or PDF)' : 'Learners can download it (Word or PDF)'}
-        </label>
-        {slides && a.scope !== 'solo' && (
-          <label className="check-row up-shrink" data-tip="Learners add their own slides and change only those; they can comment on everyone's">
-            <input type="checkbox" checked={!!a.ownSlides} onChange={(e) => updateAttributes({ ownSlides: e.target.checked })} />
-            Each learner makes their own slides in the shared deck
-          </label>
+        <button type="button" className="btn small-btn el-wide" disabled={!classId} onClick={() => elementAct(pos, 'open')}>{whole ? 'Open the class document' : 'Open the documents'}</button>
+      </div></section>
+      <section className="el-sec" aria-label="Learners can"><h3 className="el-sec-title">Learners can</h3><div className="el-sec-body">
+        <PCheck on={modes.includes('edit')} set={(v) => can(v, ['edit'])}>Write in it</PCheck>
+        <PCheck on={modes.includes('suggest')} set={(v) => can(v, ['suggest', 'comment'])}>Suggest changes and comment</PCheck>
+        <PCheck on={!!a.download} tip="As Word or PDF" set={(v) => update({ download: v })}>Download it</PCheck>
+        <PSelect label="It opens" value={a.display} options={[['inline', 'In the task'], ['expand', 'In the task, and can be made bigger'], ['full', 'Over the whole screen']]} set={(v) => update({ display: v })} />
+      </div></section>
+      <PFold title="Words to start from" now={a.start ? 'Added' : 'An empty page'}>
+        <NoteEditor value={a.start} onChange={(v) => update({ start: v })} placeholder="A heading, questions to answer, a text to improve…" />
+        <PHint>{whole ? 'They are there when the document is first opened.' : a.scope === 'group' ? 'Each group’s document begins with them.' : 'Each learner’s document begins with them.'}</PHint>
+      </PFold>
+      <PFold title="Use another document" now={a.fileDoc ? 'From My Files' : undefined}>
+        <button type="button" className="btn small-btn el-wide" disabled={!classId} onClick={() => (choosing ? setChoosing(null) : void earlier())}>One this class wrote before</button>
+        {choosing && (choosing.length ? <span className="el-letters">{choosing.map((d) => <button key={d.id} type="button" onClick={() => (update({ docKey: d.id, title: a.title || d.title, scope: d.scope || a.scope, textSize: null }), setChoosing(null))}>{d.title}</button>)}</span> : <PHint>This class has no other shared documents yet.</PHint>)}
+        <button type="button" className="btn small-btn el-wide" disabled={!classId} onClick={() => { setChoosing(null); setFromFiles((x) => !x); }}>One from My Files</button>
+        {fromFiles && user && (
+          <FromFiles
+            uid={user.uid}
+            onCancel={() => setFromFiles(false)}
+            onPick={async (d, role) => {
+              update({ docKey: d.docKey, title: d.title, kind: d.kind, scope: 'class', modes: modesFor(role).filter((m) => m !== 'view' || role === 'view'), fileDoc: d.id, textSize: d.textSize ?? null });
+              const cn = await getDoc(doc(db, 'classes', classId)).then((x) => String(x.data()?.name ?? 'A class')).catch(() => 'A class');
+              await noteClass(d, classId, cn, role).catch(() => {});
+              setFromFiles(false);
+            }}
+          />
         )}
-      </div>
-      {slides ? (
-        <div className="co-start">
-          <span className="hint">{a.scope === 'class' ? 'Starting slides: the class deck begins with them.' : a.scope === 'group' ? 'Starting slides: each group’s deck begins with them.' : 'Starting slides: each learner’s deck begins with them.'} Without them, a deck begins with a title slide.</span>
-          <span>
-            <button type="button" className="btn small-btn" onClick={() => setTplOpen((o) => !o)} disabled={!classId}>
-              <UiIcon name="present" size={14} /> {tplOpen ? 'Close the starting slides' : 'Make the starting slides'}
-            </button>
-          </span>
-        </div>
-      ) : (
-        <div className="co-start">
-        <span className="hint">
-          {a.scope === 'class' ? 'Starting text: it goes into the document the first time it’s opened.' : a.scope === 'group' ? 'Starting text: each group’s document begins with it.' : 'Starting text: each learner’s document begins with it.'}
-        </span>
-        <NoteEditor value={a.start} onChange={(v) => updateAttributes({ start: v })} placeholder="Optional: a heading, questions to answer, a text to improve…" />
-      </div>
-      )}
-      <span className="co-acts">
-        <button type="button" className="btn small-btn" onClick={() => setOpen((o) => !o)}>
-          <UiIcon name="task" size={14} /> {open ? (slides ? 'Close the slides' : 'Close the documents') : a.scope === 'class' ? (slides ? 'Open the class slides' : 'Open the class document') : slides ? 'Open the slides' : 'Open the documents'}
-        </button>
-        <button
-          type="button"
-          className="btn small-btn"
-          onClick={async () => {
-            const s = await getDocs(registryCol(classId)).catch(() => null);
-            setChoosing((s?.docs ?? []).map((d) => ({ id: d.id, ...(d.data() as Omit<CollabEntry, 'id'>) })).filter((d) => d.id !== a.docKey));
-          }}
-          disabled={!classId}
-        >
-          Keep working on an earlier document…
-        </button>
-        <button type="button" className="btn small-btn" onClick={() => setFromFiles(true)} disabled={!classId}>
-          From your files…
-        </button>
-        <button type="button" className="btn link" onClick={() => updateAttributes({ docKey: newId(), textSize: NEW_DOC_PT })} data-tip="Start a new, empty document for this task">
-          Start a new document
-        </button>
-      </span>
-      {choosing && (
-        <div className="co-choose">
-          <span className="hint">{choosing.length ? 'This task will open the document you choose, with everything written in it so far.' : 'There are no other shared documents in this class yet.'}</span>
-          {choosing.map((d) => (
-            <button key={d.id} type="button" className="ap-chip" onClick={() => (updateAttributes({ docKey: d.id, title: a.title || d.title, scope: d.scope || a.scope, textSize: null }), setChoosing(null))}>
-              {d.title}
-            </button>
-          ))}
-          <button type="button" className="btn link" onClick={() => setChoosing(null)}>
-            Cancel
-          </button>
-        </div>
-      )}
-      {fromFiles && user && (
-        <FromFiles
-          uid={user.uid}
-          onCancel={() => setFromFiles(false)}
-          onPick={async (d, role) => {
-            updateAttributes({ docKey: d.docKey, title: d.title, kind: d.kind, scope: 'class', modes: modesFor(role).filter((m) => m !== 'view' || role === 'view'), fileDoc: d.id, textSize: d.textSize ?? null });
-            const cn = await getDoc(doc(db, 'classes', classId)).then((x) => String(x.data()?.name ?? 'A class')).catch(() => 'A class');
-            await noteClass(d, classId, cn, role).catch(() => {});
-            setFromFiles(false);
-          }}
-        />
-      )}
-      {open && classId && <CollabTask a={a} classId={classId} teacher classmates={classmates} />}
-    </NodeViewWrapper>
+        <button type="button" className="btn small-btn el-wide" onClick={() => update({ docKey: newId(), textSize: NEW_DOC_PT })}>A new, empty one</button>
+      </PFold>
+    </>
   );
 }
 
@@ -231,7 +132,7 @@ export const CollabBlock = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-collab]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-collab': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(CollabView, 'Shared document', { ownPanel: true, inPlaceAct: 'open', empty: (n) => (n.attrs.kind === 'slides' ? 'Slides are no longer part of ELT Suite, so learners don’t see this. You can delete it.' : '') })),
 });
 
 export const newCollab = () => ({ type: 'collab', attrs: { id: newId(), docKey: newId(), kind: 'doc', title: '', scope: 'group', groupSet: '', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true, start: null, textSize: NEW_DOC_PT } });
@@ -282,4 +183,4 @@ function FromFiles({ uid, onPick, onCancel }: { uid: string; onPick: (d: SharedD
   );
 }
 
-registerElement('collab', { name: (n) => (n.attrs.kind === 'slides' ? 'Shared slides' : 'Shared document') });
+registerElement('collab', { name: (n) => (n.attrs.kind === 'slides' ? 'Shared slides' : 'Shared document'), hasPanel: (n) => n.attrs.kind !== 'slides', Panel: ({ node, update, pos }) => <CollabSettings attrs={node.attrs} update={update} pos={pos} /> });

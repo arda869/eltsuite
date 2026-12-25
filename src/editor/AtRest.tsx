@@ -133,13 +133,26 @@ function useInside(p: NodeViewProps, on: boolean) {
 
 const posOf = (p: NodeViewProps) => { try { const at = p.getPos(); return typeof at === 'number' ? at : -1; } catch { return -1; } };
 
+/** Two clicks on words in a chosen item put the cursor in the box at the right that holds them (else the first box). */
+function writeHere(text: string, tries = 12) {
+  const fields = [...document.querySelectorAll<HTMLElement>('.el-win :is(.el-form, .el-panel) :is(input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true][role=textbox])')].filter((f) => f.offsetParent);
+  const words = (f: HTMLElement) => (f instanceof HTMLInputElement || f instanceof HTMLTextAreaElement ? f.value : f.textContent ?? '').trim();
+  const field = (text && (fields.find((f) => words(f) === text) ?? fields.find((f) => words(f).includes(text)))) || fields[0];
+  if (!field) { if (tries > 0) requestAnimationFrame(() => writeHere(text, tries - 1)); return; }
+  const own = (field as HTMLElement & { editor?: { commands: { focus: (at: 'end') => unknown } } }).editor;
+  if (own) own.commands.focus('end');
+  else field.focus();
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.setSelectionRange(field.value.length, field.value.length);
+  field.scrollIntoView({ block: 'nearest' });
+}
+
 /** A question block that rests as learners see it. `holdsContent`: the block has text of its own
  * (Random pick's cards), which stays in the page, hidden, while it rests. `ownPanel`: its settings panel holds
  * its whole form, so chosen it keeps its look and nothing of it is drawn into the form's place. */
 /** Whether the element's own view was asked to open in the page (withRest's `inPlaceAct`). */
 export const InPlace = createContext(false);
 
-export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, inPlaceAct = '' }: { holdsContent?: boolean; ownPanel?: boolean; inPlaceAct?: string } = {}) {
+export function withRest(View: ComponentType<NodeViewProps>, label: string, { holdsContent = false, ownPanel = false, inPlaceAct = '', empty }: { holdsContent?: boolean; ownPanel?: boolean; inPlaceAct?: string; /** What a new one with nothing in it says, where learners will see it. */ empty?: (node: NodeViewProps['node']) => string } = {}) {
   return function Resting(p: NodeViewProps) {
     // `inPlaceAct`: a choice of the element (elementAct) that opens its own view in the page (Random pick's cards),
     // until the element is left.
@@ -206,7 +219,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
     // Back in its editor: put the cursor (or the focus) where the teacher clicked.
     useEffect(() => {
       const point = at.current;
-      if (keeps) { at.current = null; return; }
+      if (keeps) return;
       if (resting || !point) return;
       at.current = null;
       // A field may be a card-editor field (its own small editor), which can mount a frame or two later.
@@ -256,6 +269,7 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
       if (typeof pos !== 'number' || !p.editor.isEditable) return;
       p.editor.view.dispatch(p.editor.state.tr.setSelection(NodeSelection.create(p.editor.state.doc, pos)));
     };
+    const nothing = lesson && ownPanel ? empty?.(p.node) : '';
     return (
       <NodeViewWrapper className={'ar-rest' + (lesson ? ' ar-lesson' : '')} contentEditable={false} data-drag-handle="">
         <div
@@ -265,9 +279,10 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
           data-tip={p.editor.isEditable ? 'Click to choose it' : undefined}
           onMouseDown={(e) => { if (p.editor.isEditable) { e.preventDefault(); const words = [...e.currentTarget.querySelectorAll('.ar-screen *')].find((n) => { if (n.children.length || !n.textContent?.trim()) return false; const r = n.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
               at.current = { x: e.clientX, y: e.clientY, text: words?.textContent?.trim() ?? '' }; open(); } }}
+          onDoubleClick={() => { if (keeps) writeHere(at.current?.text ?? ''); }}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
         >
-          {lesson && screen ? <div className="ar-screen" aria-hidden="true" {...{ inert: '' }}>{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
+          {nothing ? <p className="ar-empty">{nothing}</p> : lesson && screen ? <div className="ar-screen" aria-hidden="true" {...{ inert: '' }}>{screen(p.node, numberFromDecorations(p.decorations))}</div> : sheet && <Paper sheet={sheet} />}
         </div>
         {holdsContent && <NodeViewContent className="ar-held" hidden />}
         {here && createPortal(<div className="ar-form" role="group" aria-label={label}><View {...p} /></div>, here)}

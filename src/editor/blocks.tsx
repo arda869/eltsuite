@@ -1,6 +1,5 @@
 import { justPasted } from './justPasted';
 import { RowRemove } from './rowKeys';
-import { NSelect } from '../components/Select';
 import { withRest } from './AtRest';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -8,9 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { updateKeep } from './keepSelected';
 import { registerElement, type ElementProps } from './elementKinds';
-import { RichAttrField, RichWordField } from './RichAttrField';
+import { RichWordField } from './RichAttrField';
 import { keepRichWords } from './richWords';
-import { ElementPanel, PHint, PNotes, PRichList } from './ElementPanel';
+import { ElementPanel, PCheck, PFold, PHint, PNotes, PRich, PRichList, PRow, PRows, PSelect, PStep } from './ElementPanel';
 import { CAMBRIDGE, criteriaOf, GENRES, genreLabel, maxOf, type Criterion } from '../lib/rubric';
 
 const LETTERS = 'abcdefghijklmnop';
@@ -304,92 +303,62 @@ export const Order = Node.create({
 
 // Long answer ------------------------------------------------------------------------------
 
-function WritingView(props: NodeViewProps) {
-  const { node, updateAttributes } = props;
+const MARKED = [['none', 'One mark'], ['cambridge', 'Cambridge-style, 4 × 5'], ['custom', 'My own criteria']] as const;
+type WritingForm = { attrs: Record<string, any>; update: (p: Record<string, unknown>) => void }; // eslint-disable-line @typescript-eslint/no-explicit-any
+function WritingSettings({ attrs, update }: WritingForm) {
   const num = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.min(2000, parseInt(v, 10) || 0)));
+  const criteria: Criterion[] = attrs.criteria ?? [];
+  const setCriteria = (next: Criterion[]) => update({ criteria: next, points: maxOf(next) });
+  const all = criteriaOf(attrs);
+  const total = all ? maxOf(all) : Number(attrs.points ?? 5);
   return (
-    <NodeViewWrapper className="block-node q-block" contentEditable={false}>
-      <div className="writing-edit">
-        <label className="inline-field small-field">
-          Minimum words
-          <input aria-label="Fewest words" inputMode="numeric" value={node.attrs.minWords ?? ''} placeholder="80" onChange={(e) => updateAttributes({ minWords: num(e.target.value) })} />
-        </label>
-        <label className="inline-field small-field">
-          Maximum words
-          <input aria-label="Most words" inputMode="numeric" value={node.attrs.maxWords ?? ''} placeholder="No limit" onChange={(e) => updateAttributes({ maxWords: num(e.target.value) })} />
-        </label>
-      </div>
-      <div className="writing-edit">
-        <label className="check-row">
-          <input type="checkbox" checked={!!node.attrs.rich} onChange={() => updateAttributes({ rich: !node.attrs.rich })} />
-          Formatting (bold, italics, lists)
-        </label>
-        <label className="check-row">
-          <input type="checkbox" checked={!!node.attrs.spellcheck} onChange={() => updateAttributes({ spellcheck: !node.attrs.spellcheck })} />
-          Spell check
-        </label>
-        {!criteriaOf(node.attrs) && (
-          <label className="check-row">
-            Marked out of
-            <input inputMode="numeric" style={{ width: 44 }} value={node.attrs.points ?? 5} onChange={(e) => updateAttributes({ points: Math.max(1, Math.min(100, Number(e.target.value.replace(/\D/g, '')) || 1)) })} />
-          </label>
-        )}
-      </div>
-      <div className="writing-edit">
-        <label className="check-row">
-          Type of writing
-          <NSelect value={node.attrs.genre ?? ''} onChange={(e) => updateAttributes({ genre: e.target.value })}>
-            <option value="">Any</option>
-            {GENRES.map((g) => (
-              <option key={g} value={g}>
-                {genreLabel(g)}
-              </option>
-            ))}
-          </NSelect>
-        </label>
-        <label className="check-row">
-          Marking scale
-          <NSelect
-            value={node.attrs.rubric ?? 'none'}
-            onChange={(e) => {
-              const r = e.target.value;
-              const crit = r === 'cambridge' ? CAMBRIDGE : r === 'custom' ? (node.attrs.criteria?.length ? node.attrs.criteria : [{ name: 'Ideas', max: 5 }, { name: 'Language', max: 5 }]) : null;
-              updateAttributes({ rubric: r, ...(r === 'custom' ? { criteria: crit } : {}), ...(crit ? { points: maxOf(crit) } : {}) });
-            }}
-          >
-            <option value="none">One mark</option>
-            <option value="cambridge">Cambridge-style (4 × 0–5)</option>
-            <option value="custom">My own criteria</option>
-          </NSelect>
-        </label>
-      </div>
-      {node.attrs.rubric === 'custom' && (
-        <div className="rubric-edit" data-rows>
-          {(node.attrs.criteria ?? []).map((c: Criterion, i: number) => (
-            <span key={i} className="pq-line" data-row>
-              <input value={c.name} placeholder="Criterion, for example: Task achievement" aria-label={`Criterion ${i + 1}`} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const next = node.attrs.criteria.map((x: Criterion, k: number) => (k === i ? { ...x, name: e.target.value } : x)); updateAttributes({ criteria: next }); }} />
-              <span className="hint">0 to</span>
-              <input inputMode="numeric" aria-label={`Points for criterion ${i + 1}`} style={{ width: 44 }} value={c.max} onChange={(e) => { const next = node.attrs.criteria.map((x: Criterion, k: number) => (k === i ? { ...x, max: Math.max(1, Math.min(20, Number(e.target.value.replace(/\D/g, '')) || 1)) } : x)); updateAttributes({ criteria: next, points: maxOf(next) }); }} />
-              <RowRemove name="criterion" disabled={node.attrs.criteria.length <= 1} onRemove={() => { const next = node.attrs.criteria.filter((_: Criterion, k: number) => k !== i); updateAttributes({ criteria: next, points: maxOf(next) }); }} />
-            </span>
-          ))}
-          <button type="button" className="btn link small" style={{ alignSelf: 'flex-start' }} onClick={() => { const next = [...(node.attrs.criteria ?? []), { name: '', max: 5 }]; updateAttributes({ criteria: next, points: maxOf(next) }); }}>
-            + Criterion
-          </button>
+    <>
+      <section className="el-sec"><div className="el-sec-body">
+        <PSelect label="Kind of text" value={(attrs.genre ?? '') as string} options={[['', 'Any'], ...GENRES.map((g) => [g, genreLabel(g)] as const)]} set={(v) => update({ genre: v })} />
+        <div className="el-field">
+          <span className="el-label">Number of words</span>
+          <span className="el-range"><input inputMode="numeric" aria-label="Fewest words" placeholder="Any" value={attrs.minWords ?? ''} onChange={(e) => update({ minWords: num(e.target.value) })} />to<input inputMode="numeric" aria-label="Most words" placeholder="Any" value={attrs.maxWords ?? ''} onChange={(e) => update({ maxWords: num(e.target.value) })} /></span>
         </div>
-      )}
-      {criteriaOf(node.attrs) && <span className="hint">Marked out of {maxOf(criteriaOf(node.attrs)!)}: {criteriaOf(node.attrs)!.map((c) => c.name).join(', ')}.</span>}
-      <div className="inline-field" style={{ alignItems: 'flex-start' }}>
-        <span aria-hidden="true">Model answer</span>
-        <RichAttrField attrs={node.attrs} field="model" update={updateAttributes} className="el-field-box" label="Model answer" placeholder="Optional. Learners see it after you mark their writing." />
-      </div>
-      <span className="hint">You mark long answers yourself. They don’t count towards the automatic score.</span>
-    </NodeViewWrapper>
+      </div></section>
+      <section className="el-sec" aria-label="Marking"><div className="el-sec-body">
+        <PSelect label="You mark it with" aria="Marking scale" value={(attrs.rubric ?? 'none') as string} options={MARKED} set={(r) => {
+          const crit = r === 'cambridge' ? CAMBRIDGE : r === 'custom' ? (criteria.length ? criteria : [{ name: 'Ideas', max: 5 }, { name: 'Language', max: 5 }]) : null;
+          update({ rubric: r, ...(r === 'custom' ? { criteria: crit } : {}), ...(crit ? { points: maxOf(crit) } : {}) });
+        }} />
+        {attrs.rubric === 'custom' && (
+          <PRows label="Your criteria, and the marks for each" add="Add a criterion" onAdd={() => setCriteria([...criteria, { name: '', max: 5 }])}>
+            {criteria.map((c, i) => (
+              <PRow key={i} name="criterion" fixed={criteria.length <= 1} onRemove={() => setCriteria(criteria.filter((_, k) => k !== i))}>
+                <span className="el-crit">
+                  <span><input aria-label={`Criterion ${i + 1}`} value={c.name} placeholder="Ideas" onChange={(e) => setCriteria(criteria.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /></span>
+                  <span className="is-n"><input aria-label={`Points for criterion ${i + 1}`} inputMode="numeric" value={c.max} onChange={(e) => setCriteria(criteria.map((x, k) => (k === i ? { ...x, max: Math.max(1, Math.min(20, Number(e.target.value.replace(/\D/g, '')) || 1)) } : x)))} /></span>
+                </span>
+              </PRow>
+            ))}
+          </PRows>
+        )}
+        {all ? <PHint>{attrs.rubric === 'custom' ? '' : `${all.map((c) => c.name).filter(Boolean).join(', ')}: `}{total} marks in all.</PHint>
+          : <div className="el-field"><span className="el-label">Marks</span><PStep value={String(total)} less="One mark fewer" more="One mark more" down={total > 1 ? () => update({ points: total - 1 }) : undefined} up={total < 100 ? () => update({ points: total + 1 }) : undefined} /></div>}
+        <PCheck on={!!attrs.example} tip="Learners see the model answer, and it isn’t marked" set={(v) => update({ example: v })}>It’s an example, not to be marked</PCheck>
+        {!!attrs.noCorrectAnswer && <PCheck on set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>}
+      </div></section>
+      <PFold title="Model answer" now={String(attrs.model ?? '').trim() ? 'Added' : 'None'}>
+        <PRich label="Learners see it after you mark their writing" name="model answer" field="model" attrs={attrs} update={update} placeholder="Dear Mrs Hall, …" />
+      </PFold>
+      <PFold title="While they write" now={[attrs.rich && 'formatting', attrs.spellcheck && 'spell check'].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase()) || 'No help'}>
+        <PCheck on={!!attrs.rich} set={(v) => update({ rich: v })}>Bold, italics and lists</PCheck>
+        <PCheck on={!!attrs.spellcheck} set={(v) => update({ spellcheck: v })}>Spell check</PCheck>
+      </PFold>
+    </>
   );
 }
+function WritingView({ node, updateAttributes }: NodeViewProps) {
+  return <NodeViewWrapper className="block-node q-block" contentEditable={false}><div className="el-panel"><WritingSettings attrs={node.attrs} update={updateAttributes} /></div></NodeViewWrapper>;
+}
 
-// Long answers are always marked by you, so they don't offer “No correct answer”.
-registerElement('writing', { name: 'Writing', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer });
+// Long answers are always marked by you, so they don't offer “No correct answer”. The task shows what learners
+// see; how long it is and how it is marked are in its settings.
+registerElement('writing', { name: 'Writing', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer, placesFlags: true, Panel: ({ node, update }) => <WritingSettings attrs={node.attrs} update={update} /> });
 
 export const Writing = Node.create({
   name: 'writing',
@@ -400,7 +369,7 @@ export const Writing = Node.create({
   addAttributes: () => ({ id: { default: null }, minWords: { default: null }, maxWords: { default: null }, model: { default: '' }, rich: { default: false }, spellcheck: { default: false }, points: { default: 5 }, genre: { default: '' }, rubric: { default: 'none' }, criteria: { default: [] }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-writing]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-writing': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(WritingView, 'Writing')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(WritingView, 'Writing', { ownPanel: true })),
 });
 
 // Column break (for two-column layouts) ------------------------------------------------------

@@ -43,6 +43,8 @@ export type ElementKind = {
   /** Its Settings panel puts each choice where it belongs among its sections (with useElementChoice),
    * so the tab draws no row of choices above it. Each choice must be placed: a test checks the small bar's are. */
   placesChoices?: boolean;
+  /** Its Settings panel holds “Example” and “No correct answer” itself (PMarking), so the tab draws no row for them. */
+  placesFlags?: boolean;
   /** Whether this one has anything to set (when only some of its kind do). */
   hasPanel?: (node: PMNode) => boolean;
   /** The bar also shows while the cursor is anywhere inside the element (boxes, tables, lists). */

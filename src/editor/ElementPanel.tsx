@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Chevron } from '../components/Chevron';
+import { NSelect } from '../components/Select';
+import { RowRemove } from './rowKeys';
 import { RichAttrField, RichListField } from './RichAttrField';
 import type { JSONContent } from '@tiptap/react';
 
@@ -72,6 +74,39 @@ export function PCheck({ on, mixed = false, set, children, tip, disabled }: { di
       <input type="checkbox" ref={(el) => { if (el) el.indeterminate = mixed; }} checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
       <span>{children}</span>
     </label>
+  );
+}
+
+/** One of a longer list, under its name. */
+export function PSelect<T extends string | number>({ label, value, options, set, aria }: { label: string; value: T; options: readonly (readonly [T, string])[]; set: (v: T) => void; aria?: string }) {
+  return (
+    <div className="el-field">
+      <span className="el-label" aria-hidden="true">{label}</span>
+      <NSelect aria-label={aria ?? label} value={value} onChange={(e) => { const o = options.find(([v]) => String(v) === e.target.value); if (o) set(o[0]); }}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </NSelect>
+    </div>
+  );
+}
+
+// Every list in the settings looks and works the same: a row for each thing, with its × at the end, then one
+// “+ Add …” row. The keys are rowKeys' own (Tab goes on to a new row, Ctrl+Shift+Backspace removes one).
+export function PRows({ label, add, onAdd, full = false, children }: { label?: string; /** “Add a question”. */ add?: string; onAdd?: () => void; full?: boolean; children: ReactNode }) {
+  return (
+    <div className="el-rows" role="group" aria-label={label} data-rows>
+      {label && <span className="el-label" aria-hidden="true">{label}</span>}
+      {children}
+      {add && onAdd && <button type="button" className="el-add" data-row-add disabled={full} onClick={onAdd}>+ {add}</button>}
+    </div>
+  );
+}
+export function PRow({ n, name, label, onRemove, fixed = false, children }: { /** What its × does, when it is more than taking the row away. */ label?: string; /** Its number or letter. */ n?: ReactNode; /** What one row is, for its ×: “question”. */ name: string; onRemove?: () => void; /** It can't go: too few would be left. */ fixed?: boolean; children: ReactNode }) {
+  return (
+    <div className="el-row1" data-row>
+      {n !== undefined && <span className="el-row-n">{n}</span>}
+      <div className="el-row-in">{children}</div>
+      {onRemove && <RowRemove name={name} label={label} tip={label} disabled={fixed} onRemove={onRemove} />}
+    </div>
   );
 }
 

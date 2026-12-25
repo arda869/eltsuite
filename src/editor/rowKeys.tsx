@@ -113,14 +113,14 @@ export function changeWithUndo(editor: Editor | undefined, message: string, chan
 }
 
 /** The × that takes a row away, in every list of rows. name: “pair”, “option”. */
-export function RowRemove({ name, label, onRemove, onUndo, disabled, className = 'icon-btn', children }: { name: string; label?: string; onRemove: () => void; /** Outside a lesson's editor: how to put it back. */ onUndo?: () => void; disabled?: boolean; className?: string; children?: ReactNode }) {
+export function RowRemove({ name, label, tip, onRemove, onUndo, disabled, className = 'icon-btn', children }: { name: string; label?: string; tip?: string; onRemove: () => void; /** Outside a lesson's editor: how to put it back. */ onUndo?: () => void; disabled?: boolean; className?: string; children?: ReactNode }) {
   return (
     <button type="button" className={className} data-row-remove tabIndex={-1} disabled={disabled} aria-label={label ?? `Remove ${name}`} aria-keyshortcuts="Control+Shift+Backspace Meta+Shift+Backspace"
-      data-tip={`Remove ${name} (${keyLabel(REMOVE_ROW_KEYS)})`}
+      data-tip={tip ?? `Remove ${name} (${keyLabel(REMOVE_ROW_KEYS)})`}
       onClick={(e) => {
         const message = `${name[0].toUpperCase()}${name.slice(1)} removed.`;
         if (onUndo) { onRemove(); showUndo(message, onUndo); }
-        else changeWithUndo(e.currentTarget.closest<WithEditor>('.tiptap.ProseMirror')?.editor, message, onRemove);
+        else changeWithUndo(e.currentTarget.closest<WithEditor>('.tiptap.ProseMirror, .el-win')?.editor, message, onRemove);
       }}>
       {children ?? '×'}
     </button>
