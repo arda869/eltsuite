@@ -43,7 +43,7 @@ const keyOf = (x: D) => x.y * 10000 + x.mo * 100 + x.d;
 const untilKey = (s: string) => Number(s.replace(/-/g, '')) || 0;
 
 // The day of a month for "the nth weekday" (n 1–5) or "the last weekday" (n -1); 0 if none.
-function nthDay(y: number, mo: number, wd: number, n: number) {
+export function nthDay(y: number, mo: number, wd: number, n: number) {
   const dim = daysIn(y, mo);
   if (n < 0) {
     const last = weekday({ y, mo, d: dim });

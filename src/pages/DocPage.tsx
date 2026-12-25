@@ -23,7 +23,7 @@ import type { CiteStyle } from '../lib/cite';
 import { NSelect } from '../components/Select';
 import { doc as fsDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, sendDocInChat, setMemberRole, shareWith, touchDoc, unshare, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
+import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, unshare, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
 import { useMyOrg } from '../lib/admin';
 import { useDirectory } from '../lib/directory';
 import type { Person } from '../lib/chat';
@@ -273,7 +273,7 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
       onSendCopy={live.kind === 'pd' || live.kind === 'file' ? undefined : async (people, note) => {
         if (allowedTeacherIds && people.some((p) => !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.');
         if (!dir) throw new Error('No directory yet');
-        await shareWith(live, people, 'view');
+        await shareToRead(live, people);
         await sendDocInChat(live, dir.me, people, note, true);
       }}
       onRole={(k, r) => void setMemberRole(live, k, r)}

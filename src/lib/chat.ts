@@ -8,6 +8,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupWith, groupWithout, managesGroup } from './groupMembers';
+import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
 // their classes and to colleagues. Chats are one to one or groups. A message is rich: the
@@ -30,7 +31,7 @@ export type Chat = {
   at: number;
   lastAt: number;
   searchRev?: number; // incremented when an older message is edited, deleted or restored
-  last?: { id?: string; text: string; name: string; by: string; mentions?: string[] };
+  last?: LastLine;
   seen?: Record<string, number>; // when each person last opened it (for unread counts; private)
   read?: Record<string, number>; // read receipts: as seen, but only from people who share them
   got?: Record<string, number>; // when each person's app last received its messages (delivered)
@@ -73,7 +74,7 @@ export function useChats(me?: string) {
       { includeMetadataChanges: true },
       (s) => {
         if (s.empty && s.metadata.fromCache) return;
-        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !((c.hidden?.[me] ?? 0) >= c.lastAt)).sort((a, b) => b.lastAt - a.lastAt));
+        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt));
       },
       () => setList([]),
     );
@@ -107,6 +108,8 @@ export function useMessageHistory(chatId?: string) {
   return { msgs: list, hasOlder, loadOlder: () => setPageSize((size) => size + 200) };
 }
 
+// Opening a chat they deleted from their own list: it is back, without what was written before.
+const showAgain = async (c: Chat, me: string) => { if (isHidden(c, me)) await updateDoc(doc(col, c.id), { [`hidden.${me}`]: reopenedAt(c.hidden![me]) }); };
 // One to one chats have a fixed id, so the same two people always meet in the same chat.
 export async function openChat(me: Person, others: Person[], title = ''): Promise<string> {
   const people = [me, ...others.filter((o) => o.key !== me.key)];
@@ -128,6 +131,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const ref = doc(col, id);
     const s = await getDoc(ref).catch(() => null);
     if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' });
+    else await showAgain({ ...(s.data() as Chat), id }, me.key);
     return id;
   }
   if (people.length === 2) {
@@ -135,6 +139,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const ref = doc(col, id);
     const s = await getDoc(ref).catch(() => null);
     if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' });
+    else await showAgain({ ...(s.data() as Chat), id }, me.key);
     return id;
   }
   const r = await addDoc(col, { ...base, kind: 'group', title: title.trim() || people.map((p) => p.name.split(' ')[0]).join(', ') });
@@ -145,6 +150,7 @@ export async function openClassChat(me: Person, c: { id: string; name: string },
   const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
   const there = mine.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).find((x) => x.kind === 'group' && x.classId === c.id && x.title === c.name);
   if (!there) return openChat(me, learners, c.name);
+  await showAgain(there, me.key);
   const joined = learners.filter((l) => !there.members.includes(l.key));
   if (joined.length && managesGroup(there, me.key)) await addToGroup(there, joined);
   return there.id;
@@ -212,25 +218,27 @@ export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && 
 export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at'>) {
   const at = Date.now();
   const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
-  const preview = m.text.trim() || (m.share ? `Shared “${m.share.title}”` : m.blocks ? 'Sent a task element' : 'Sent a picture');
   // The message and the chat preview must either both save or both fail. A partial
   // send used to leave a message behind while telling the sender to retry it.
   const batch = writeBatch(db);
   const message = doc(msgsCol(c.id));
   batch.set(message, clean);
-  batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: preview.slice(0, 140), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
+  batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: previewOf(m), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
   await batch.commit();
 }
 // Keep search invalidation in the same write as the message change. Otherwise a browser can keep
 // showing a deleted message from its local search cache long after the message itself is gone.
-const changeMessage = (c: Chat, id: string, patch: DocumentData) => {
+// The chat's line in the list goes with it (lastAfter), read afresh: someone may have written since.
+const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
+  const now = await getDoc(doc(col, c.id)).then((s) => (s.exists() ? (s.data() as Chat) : c), () => c);
+  const last = lastAfter(now, { ...m, deleted: false, ...patch });
   const batch = writeBatch(db);
-  batch.update(doc(msgsCol(c.id), id), patch);
-  batch.update(doc(col, c.id), { searchRev: increment(1) });
-  return batch.commit();
+  batch.update(doc(msgsCol(c.id), m.id), patch);
+  batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
+  await batch.commit();
 };
-export const editMsg = (c: Chat, id: string, patch: Partial<Msg>) => changeMessage(c, id, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
-export const deleteMsg = (c: Chat, id: string) => changeMessage(c, id, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
+export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: Date.now() })));
+export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
@@ -238,12 +246,13 @@ export function deleteWithUndo(c: Chat, m: Msg) {
   const { id: _id, ...rest } = m as Msg & Record<string, unknown>;
   void _id;
   undoable.set(m.id, { chat: c.id, until: Date.now() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
-  return deleteMsg(c, m.id);
+  return deleteMsg(c, m);
 }
-export async function undoDelete(c: Chat, id: string) {
+export async function undoDelete(c: Chat, m: Msg) {
+  const id = m.id;
   const u = undoable.get(id);
   if (!u || u.until < Date.now()) return;
-  await changeMessage(c, id, { ...u.data, deleted: false });
+  await changeMessage(c, m, { ...u.data, deleted: false });
   undoable.delete(id);
 }
 // Quick reactions, under the names the first ones had (src/emoji/icons.ts). Any other emoji is kept as itself.
@@ -317,7 +326,7 @@ export function setSounds(on: boolean) {
 }
 
 // Each teacher chooses whether unread messages come by email, and after how long.
-export type MsgPrefs = { email: boolean; after: number; receipts?: boolean }; // after: minutes. receipts: off hides when you've read, and when others have
+export type MsgPrefs = { email: boolean; after: number; receipts?: boolean; ready?: boolean }; // ready: read from the account, not still the usual ones. after: minutes. receipts: off hides when you've read, and when others have
 export const AFTER: [number, string][] = [
   [15, '15 minutes'],
   [60, '1 hour'],
@@ -326,17 +335,18 @@ export const AFTER: [number, string][] = [
   [4320, '3 days'],
 ];
 export function useMsgPrefs(uid?: string) {
-  const [p, setP] = useState<MsgPrefs>({ email: false, after: 60, receipts: true });
+  const [p, setP] = useState<MsgPrefs>({ ready: false, email: false, after: 60, receipts: true });
   useEffect(() => {
     if (!uid) return;
     return onSnapshot(doc(db, 'users', uid), (s) => {
       const v = s.data()?.msgPrefs as Partial<MsgPrefs> | undefined;
-      setP({ email: !!v?.email, after: v?.after ?? 60, receipts: v?.receipts !== false });
+      setP({ ready: true, email: !!v?.email, after: v?.after ?? 60, receipts: v?.receipts !== false });
     }, () => {});
   }, [uid]);
   return p;
 }
-export const saveMsgPrefs = (uid: string, p: MsgPrefs) => updateDoc(doc(db, 'users', uid), { msgPrefs: p });
+// Only what was changed: the rest may not have been read yet.
+export const saveMsgPrefs = (uid: string, p: Partial<Omit<MsgPrefs, 'ready'>>) => updateDoc(doc(db, 'users', uid), Object.fromEntries(Object.entries(p).map(([k, v]) => ['msgPrefs.' + k, v])));
 
 // Answers to a message's questions. The sender gets all of them; anyone else gets their own, and
 // everyone's once they have answered, if the sender allowed that.

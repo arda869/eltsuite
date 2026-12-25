@@ -295,14 +295,14 @@ export function SettingsPage() {
           {teacher && user && (
             <>
               <Row title="Read receipts" hint={prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}>
-                <Toggle label="Read receipts" on={prefs.receipts !== false} onChange={(v) => saveMsgPrefs(user.uid, { ...prefs, receipts: v })} />
+                <Toggle label="Read receipts" on={prefs.receipts !== false} onChange={(v) => saveMsgPrefs(user.uid, { receipts: v })} />
               </Row>
               <Row title="Email me about unread messages" hint="A short summary of what’s waiting">
-                <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => saveMsgPrefs(user.uid, { ...prefs, email: v })} />
+                <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => saveMsgPrefs(user.uid, { email: v, after: prefs.after })} />
               </Row>
               {prefs.email && (
                 <Row title="When they stay unread for">
-                  <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => saveMsgPrefs(user.uid, { ...prefs, after: Number(e.target.value) })}>
+                  <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => saveMsgPrefs(user.uid, { after: Number(e.target.value) })}>
                     {AFTER.map(([m, l]) => (
                       <option key={m} value={m}>
                         {l}
@@ -608,10 +608,10 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
         </span>
       </Row>
       {saved && <Row title="Email me about unread messages" hint="One summary for new messages after 15 minutes by default">
-        <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => void saveMsgPrefs(uid, { ...prefs, email: v })} />
+        <Toggle label="Email me about unread messages" on={prefs.email} onChange={(v) => void saveMsgPrefs(uid, { email: v, after: prefs.after })} />
       </Row>}
       {saved && prefs.email && <Row title="When they stay unread for">
-        <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => void saveMsgPrefs(uid, { ...prefs, after: Number(e.target.value) })}>
+        <NSelect aria-label="When unread messages are emailed" className="set-select" value={prefs.after} onChange={(e) => void saveMsgPrefs(uid, { after: Number(e.target.value) })}>
           {AFTER.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
         </NSelect>
       </Row>}

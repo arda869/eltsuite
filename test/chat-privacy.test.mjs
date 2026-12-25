@@ -1,0 +1,69 @@
+// What people in chats can see: one class in a group, and a taken-back message out of the list.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
+import { mixesClasses } from '../src/lib/groupMembers.ts';
+import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt } from '../src/lib/chatLast.ts';
+
+const L = (key, classId) => ({ key, name: key, role: 'learner', classId });
+const T = (key) => ({ key, name: key, role: 'teacher' });
+const where = { a1: 'a', b1: 'b' };
+const classOf = (k) => where[k];
+const group = (members, classId) => ({ members, classId, roles: Object.fromEntries(members.map((k) => [k, k.startsWith('t') ? 'teacher' : 'learner'])) });
+
+test('learners of one class only, in a new group and when people are added', () => {
+  assert.equal(mixesClasses([L('a1', 'a'), L('b1', 'b')]), true);
+  assert.equal(mixesClasses([L('a1', 'a'), L('a2', 'a'), T('t2')]), false);
+  assert.equal(mixesClasses([L('b1', 'b')], group(['t1', 'a1'], 'a'), classOf), true);
+  assert.equal(mixesClasses([L('a2', 'a')], group(['t1', 'a1'], 'a'), classOf), false);
+  // A group that began with teachers has no class of its own: the learners in it say which.
+  assert.equal(mixesClasses([L('a1', 'a')], group(['t1', 't2'], null), classOf), false);
+  assert.equal(mixesClasses([L('b1', 'b')], group(['t1', 't2', 'a1'], null), classOf), true);
+  assert.equal(mixesClasses([T('t3')], group(['t1', 'a1', 'b1'], 'a'), classOf), false, 'a teacher can always be added');
+});
+
+const last = { id: 'm1', text: 'The old words', name: 'Ana', by: 'ana', mentions: ['ben'] };
+test('the list shows what the last message says now', () => {
+  const m = { id: 'm1', by: 'ana', at: 5, text: 'The new words' };
+  assert.equal(lastAfter({ last, lastAt: 5 }, m).text, 'The new words');
+  const gone = lastAfter({ last, lastAt: 5 }, { ...m, text: '', deleted: true });
+  assert.deepEqual([gone.text, gone.deleted, gone.mentions], ['Message deleted', true, []]);
+  const back = lastAfter({ last: gone, lastAt: 5 }, { ...m, text: 'The old words', deleted: false });
+  assert.equal(back.text, 'The old words');
+  assert.equal('deleted' in back, false);
+  assert.equal(lastAfter({ last, lastAt: 5 }, { ...m, id: 'm0' }), null, 'an earlier message leaves the line alone');
+  assert.equal(lastAfter({ last: { ...last, id: undefined }, lastAt: 5 }, m).text, 'The new words', 'older chats have no message id');
+  assert.equal(previewOf({ share: { title: 'Unit 1' } }), 'Shared “Unit 1”');
+});
+
+test('a chat deleted from my list can be opened again, without its old messages', () => {
+  const c = { lastAt: 100, hidden: { ana: 150 } };
+  assert.equal(isHidden(c, 'ana'), true);
+  assert.equal(isHidden(c, 'ben'), false);
+  const again = { ...c, hidden: { ana: reopenedAt(150) } };
+  assert.equal(isHidden(again, 'ana'), false);
+  assert.equal(lastIsHidden(again, 'ana'), true, 'the list does not show the words deleted before');
+  assert.equal(lastIsHidden({ ...again, lastAt: 200 }, 'ana'), false, 'a new message shows');
+  assert.equal(isHidden({ ...again, hidden: { ana: 300 }, lastAt: 200 }, 'ana'), true, 'deleted again');
+});
+
+test('a file sent in a chat never changes what someone could already do with it', async () => {
+  const src = ts.transpileModule(readFileSync(new URL('../src/lib/sharedDocs.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const stored = { owner: 'ana', title: 'Plan', memberIds: ['ben', 'uid-mia', 'eva'], members: { ben: { role: 'edit' }, 'uid-mia': { role: 'comment' }, eva: { role: 'suggest', linkOnly: true } } };
+  let wrote;
+  const gone = Symbol('gone');
+  const fs = { collection: () => ({}), doc: () => ({}), serverTimestamp: () => 0, deleteField: () => gone, getDoc: async () => ({ data: () => stored }), updateDoc: async (_r, p) => { wrote = p; } };
+  const mod = { exports: {} };
+  const need = (n) => (n === 'firebase/firestore' ? fs : n === 'firebase/functions' ? { getFunctions: () => ({}), httpsCallable: () => () => {} } : n === './shareIdentity' ? { permissionUid: async (_db, p) => p.authUid ?? p.key } : {});
+  new Function('exports', 'require', src)(mod.exports, need);
+  // The list on the screen is older: it does not know Ben can edit.
+  await mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [T('ana'), T('ben'), T('cem'), T('eva'), { ...L('mia', 'a'), authUid: 'uid-mia' }]);
+  assert.equal(wrote['members.ben'].role, 'edit');
+  assert.equal(wrote['members.uid-mia'].role, 'comment');
+  assert.equal(wrote['members.eva'].role, 'suggest');
+  assert.equal('linkOnly' in wrote['members.eva'], false, 'sharing with a person outlasts the link');
+  assert.equal(wrote['members.cem'].role, 'view');
+  assert.equal('members.ana' in wrote, false);
+  assert.deepEqual([...wrote.memberIds].sort(), ['ben', 'cem', 'eva', 'uid-mia']);
+});

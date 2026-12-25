@@ -1,10 +1,11 @@
-import { isGuestTab } from './proxy';
+import { isGuestTab, isProxyTab } from './proxy';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
+import { draftsOf } from './drafts';
 import { Wordmark } from '../components/Mark';
 export type { Profile, TextSize, Reading } from './teacherProfile';
 export { inviteFields } from './teacherProfile';
@@ -26,7 +27,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const retryGeneration = useRef(0);
   const signOutNow = async () => {
-    await import('./status').then((status) => status.clearStatusBeforeSignOut()).catch(() => {});
+    const uid = auth.currentUser?.uid;
+    await Promise.all([
+      import('./status').then((status) => status.clearStatusBeforeSignOut()).catch(() => {}),
+      uid && !isProxyTab() ? import('./push').then((push) => push.forgetThisDevice(uid)).catch(() => {}) : null,
+    ]);
     await signOut(auth);
   };
 
@@ -38,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (disposed) return;
         const current = ++generation;
         const active = () => !disposed && retry === retryGeneration.current && current === generation && auth.currentUser?.uid === u?.uid;
+        draftsOf(u?.uid ?? null);
         setUser(u);
         setProfileError('');
         setProfileConnectionError(false);

@@ -17,8 +17,9 @@ import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
-import { managesGroup } from '../lib/groupMembers';
+import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
@@ -94,6 +95,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
   );
 }
 
+const ONE_CLASS = 'Put learners from one class in a group at a time.';
 // New chat: pressing a person opens the chat with them. New group: tick two or more, and name it.
 export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
   const [group, setGroup] = useState(asGroup);
@@ -103,7 +105,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
   const [err, setErr] = useState('');
   const toggle = (p: Person) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]));
   // Learners from one class only in a chat, so their teachers can look after it.
-  const classes = new Set(picked.filter((p) => p.role === 'learner').map((p) => p.classId));
+  const mixed = mixesClasses(picked);
   // Everyone in one class: the chat takes the class's name unless the teacher types another.
   const whole = dir.groups.find((g) => { const ls = g.people.filter((p) => p.role === 'learner'); return ls.length > 1 && ls.every((l) => picked.some((p) => p.key === l.key)); })?.label;
   const usual = whole ?? picked.map((p) => p.name.split(' ')[0]).join(', ');
@@ -131,15 +133,15 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
       note={busy ? <span role="status">Opening the chat…</span> : group ? (picked.length > 1 ? `${picked.length} people and you` : 'Choose at least two people') : undefined}
       actions={group ? <>
         <button type="button" className="btn" onClick={asGroup ? onClose : () => (setGroup(false), setPicked([]))}>{asGroup ? 'Cancel' : 'Back'}</button>
-        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || classes.size > 1} onClick={() => void go(picked)}>Start the group</button>
+        <button type="button" className="btn primary" disabled={picked.length < 2 || busy || mixed} onClick={() => void go(picked)}>Start the group</button>
       </> : undefined}
     >
       {!group && (
         <div className="msg-starts">
-          <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
+          {dir.me.role === 'teacher' && <button type="button" className="msg-self-row" onClick={() => setGroup(true)}>
             <span className="msg-av self"><UiIcon name="groups" size={17} /></span>
             <span className="sh-pt"><b>Make a group</b><span className="hint">A chat for two people or more</span></span>
-          </button>
+          </button>}
           <button type="button" className="msg-self-row" disabled={busy} onClick={() => void go([])}>
             <span className="msg-av self"><UiIcon name="pen" size={15} /></span>
             <span className="sh-pt"><b>Notes to self</b><span className="hint">Links and ideas to keep for later</span></span>
@@ -153,7 +155,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
         </label>
       )}
       <ChatPeople dir={dir} picked={picked} onToggle={group ? toggle : (p) => void go([p])} single={!group} />
-      {classes.size > 1 && <span className="error" role="alert">Put learners from one class in a group at a time.</span>}
+      {mixed && <span className="error" role="alert">{ONE_CLASS}</span>}
       {err && <span className="error" role="alert">{err}</span>}
     </Window>
   );
@@ -185,10 +187,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [shareAns, setShareAns] = useState(true);
   // What was being typed is kept for this chat until it is sent: switching chats, minimising the
   // small window or leaving Messages loses nothing (kept for this browser tab).
-  const draftKey = 'chat-draft:' + c.id;
+  const [draft] = useState(() => chatDraft(c.id));
   const [content, setContent] = useState<JSONContent>(() => {
     try {
-      const d = sessionStorage.getItem(draftKey);
+      const d = draft.read();
       return d ? (JSON.parse(d) as JSONContent) : EMPTY;
     } catch {
       return EMPTY;
@@ -197,14 +199,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const draftT = useRef(0);
   const keepDraft = (v: JSONContent | null) => {
     window.clearTimeout(draftT.current);
-    const write = () => {
-      try {
-        if (!v || isEmptyContent(v)) sessionStorage.removeItem(draftKey);
-        else sessionStorage.setItem(draftKey, JSON.stringify(v));
-      } catch {
-        /* storage full or blocked: the draft just is not kept */
-      }
-    };
+    const write = () => draft.write(!v || isEmptyContent(v) ? null : JSON.stringify(v));
     if (v) draftT.current = window.setTimeout(write, 250);
     else write();
   };
@@ -243,9 +238,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   // don't see when others have (as in WhatsApp). Learners always share them.
   const prefs = useMsgPrefs(teacher ? me.key : undefined);
   const receipts = !teacher || prefs.receipts !== false;
+  // Nobody is told before we know that this teacher has them on, or while the page is out of sight.
+  const tells = !teacher || (!!prefs.ready && receipts);
   useEffect(() => {
-    markRead(c, me.key, receipts);
-  }, [c.lastAt, receipts]); // eslint-disable-line react-hooks/exhaustive-deps
+    const look = () => void (document.visibilityState === 'visible' && markRead(c, me.key, tells));
+    look();
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [c.lastAt, tells]); // eslint-disable-line react-hooks/exhaustive-deps
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
   useLayoutEffect(() => {
@@ -266,7 +266,17 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     loadOlder();
   };
 
-  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setEditing(null), setTyping(c.id, me.key, false));
+  // What was being written before an older message was opened to edit: it comes back afterwards.
+  const before = useRef<JSONContent | null>(null);
+  const putBack = () => {
+    const back = before.current ?? EMPTY;
+    before.current = null;
+    setEditing(null);
+    setContent(back);
+    setEdKey((k) => k + 1);
+    setTyping(c.id, me.key, false);
+  };
+  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setTyping(c.id, me.key, false));
   // Others see that I am typing (sent at most every few seconds).
   const typedAt = useRef(0);
   // One line until the words reach the buttons (or there is a second line); empty, one line again.
@@ -301,12 +311,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       const { content: body, key } = splitKey(content);
       const m = { text: plainOf(content).trim(), content: body, key, blocks: tasky, mentions: [...new Set(mentionsOf(content))], ...(questionIds(content).length ? { shareAnswers: shareAns } : {}) };
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
-      const was = { content, replyTo, editing };
+      const was = { content, replyTo, editing, before: before.current };
       const reply = replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null;
       focusAfterSend.current = keepFocus;
-      reset();
+      if (!editing) nearBottom.current = true; // back down to what was just sent
+      if (editing) putBack();
+      else reset();
       try {
-        if (was.editing) await editMsg(c, was.editing.id, m);
+        if (was.editing) await editMsg(c, was.editing, m);
         else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply });
       } catch (e) {
         console.error(e);
@@ -314,6 +326,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         setEdKey((k) => k + 1);
         setReplyTo(was.replyTo);
         setEditing(was.editing);
+        before.current = was.before;
+        if (!was.editing) keepDraft(was.content);
         setErr('We couldn’t send that just now. Check your connection and try again. Your message is still here.');
       }
     } finally {
@@ -321,6 +335,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     }
   };
   const startEdit = (m: Msg) => {
+    if (!editing) before.current = content;
     setEditing(m);
     setReplyTo(null);
     setContent(m.content ? mergeKey(m.content, m.key ?? {}) : EMPTY);
@@ -407,7 +422,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
                 first={i === 0 || list[i - 1].by !== m.by || m.at - list[i - 1].at > 5 * 60000}
                 last={i === list.length - 1 || list[i + 1].by !== m.by || list[i + 1].at - m.at > 5 * 60000}
                 teacher={teacher}
-                onReply={() => (setReplyTo(m), setEditing(null), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
+                onReply={() => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
                 onForward={() => setForwarding(m)}
                 onInfo={() => setInfo(m)}
                 receipts={receipts}
@@ -455,7 +470,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
               {editing && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
-            <button type="button" className="btn link small" onClick={reset}>
+            <button type="button" className="btn link small" onClick={() => (editing ? putBack() : setReplyTo(null), write())}>
               Cancel
             </button>
           </span>
@@ -464,7 +479,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
         {busy && <span className="hint" role="status">Sending your message…</span>}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
-        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
+        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
         <div className={'chat-box' + (tall || rich ? ' tall' : '')} ref={boxRef}>
           <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')}>
             <TaskEditor handles={false} compact key={edKey} content={content} onChange={onType} label="Message" enterHint={enterSends && !rich ? 'send' : 'enter'} classmates={people} classId={'chat:' + c.id} placeholder={hint} />
@@ -520,10 +535,14 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   }, [ans.mine]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
     const sc = scoreTask(qs, m.key ?? {}, responses);
-    setChecked(m.key ?? {});
     setSaving(true);
     try {
       await saveAnswer(c.id, m.id, { by: me.key, name: me.name, at: Date.now(), responses: responses as Record<string, unknown>, score: sc.score, total: sc.total });
+      setChecked(m.key ?? {}); // the marks show once the sender has the answers, never before
+    } catch (e) {
+      console.error(e);
+      setChecked(null);
+      void tell('We couldn’t send your answers just now. Check your connection and try again. Your answers are still here.');
     } finally {
       setSaving(false);
     }
@@ -577,7 +596,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const gifAlone = m.text === 'GIF' && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share;
   const [facing, setFacing] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
-  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m.id)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
   const words = m.text && !gifAlone && !fileOf(m) && !callOf(m) ? m.text : '';
   const rows: MenuItem[] = [
     ...(!callOf(m) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
@@ -585,7 +604,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
     ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
-    ...(mine ? ['sep', { label: 'Edit', icon: 'edit', onClick: onEdit }, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
+    ...(mine ? ['sep', ...(m.fwd ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   return (
     <div
@@ -759,6 +778,8 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
   const [picked, setPicked] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // The same rule as a new group: learners from one class only, with those already in it.
+  const mixed = mixesClasses(picked, c, (k) => dir.groups.flatMap((g) => g.people).find((p) => p.key === k && p.classId)?.classId);
   const go = async () => {
     setBusy(true);
     setErr('');
@@ -772,10 +793,10 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
     }
   };
   return (
-    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err ? <span className="error" role="alert">{err}</span> : 'They see everything written here so far'}
+    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They see everything written here so far'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn primary" disabled={!picked.length || busy} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
+        <button type="button" className="btn primary" disabled={!picked.length || busy || mixed} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
       </>}>
       <ChatPeople dir={dir} picked={picked} exclude={c.members} onToggle={(p) => setPicked((x) => (x.some((y) => y.key === p.key) ? x.filter((y) => y.key !== p.key) : [...x, p]))} />
     </Window>
@@ -901,19 +922,19 @@ export function MsgSettings({ uid }: { uid: string }) {
                   Read receipts
                   <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}</span>
                 </span>
-                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { ...prefs, receipts: e.target.checked })} />
+                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
               </label>
               <label className="switch-row">
                 <span>
                   Email me about unread messages
                   <span className="hint">A short summary of what’s waiting</span>
                 </span>
-                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { ...prefs, email: e.target.checked })} />
+                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { email: e.target.checked, after: prefs.after })} />
               </label>
               {prefs.email && (
                 <label className="field msg-after">
                   When they stay unread for
-                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { ...prefs, after: Number(e.target.value) })}>
+                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
                     {AFTER.map(([m, l]) => (
                       <option key={m} value={m}>
                         {l}

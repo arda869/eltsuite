@@ -56,6 +56,9 @@ export async function pushState(uid?: string): Promise<PushState> {
   if (Notification.permission === 'denied') return 'denied';
   if (Notification.permission !== 'granted' || read(OFF) === '1') return 'off';
   const token = read(ON);
+  const wants = read(WANT);
+  // The last person here signed out: theirs to have back, and simply off for anyone else.
+  if (!token && wants && wants !== '1' && wants !== uid) return 'off';
   if (!token) return 'repair';
   try {
     const reg = await deadline(navigator.serviceWorker.getRegistration('/'));
@@ -134,7 +137,7 @@ export async function enablePush(uid: string, key: string, role: string, classId
 
 // Recover failed first saves as well as expired tokens, without prompting for permission.
 export async function renewPush(uid: string, key: string, role: string, classId = '') {
-  if ((!read(ON) && read(WANT) !== '1') || read(OFF) === '1' || !('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || (isIos() && !isStandalone())) return;
+  if ((!read(ON) && read(WANT) !== '1' && read(WANT) !== uid) || read(OFF) === '1' || !('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || (isIos() && !isStandalone())) return;
   if (!(await isSupported().catch(() => false))) return;
   await registerOnce(uid, key, role, classId).catch(() => {}); // safe diagnostics were saved above
 }
@@ -147,6 +150,30 @@ export async function disablePush() {
   write(ON, null);
   write(OFF, '1');
   write(WANT, null);
+}
+// Signing out: this device stops getting that person's notifications. It never holds the sign-out up.
+// Without a connection the browser's own subscription still ends, so what is sent to it no longer arrives
+// and the server drops the record. Their choice stays, so notifications are back when they sign in again,
+// for them only.
+export async function forgetThisDevice(uid: string, ms = 2500) {
+  const token = read(ON);
+  if (!token && !registering) return;
+  const off = read(OFF);
+  write(OFF, '1'); // nothing registers again meanwhile
+  const work = (async () => {
+    await registering?.catch(() => {});
+    const now = read(ON) ?? token;
+    write(ON, null);
+    write(WANT, uid);
+    await Promise.allSettled([
+      now ? deleteDoc(doc(db, 'pushTokens', now)) : null,
+      navigator.serviceWorker.getRegistration('/').then((r) => r?.pushManager.getSubscription()).then((s) => s?.unsubscribe()),
+    ]);
+  })().catch(() => {});
+  await Promise.race([work, new Promise((done) => setTimeout(done, ms))]);
+  write(ON, null);
+  write(WANT, uid);
+  write(OFF, off);
 }
 export function startServiceWorker() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

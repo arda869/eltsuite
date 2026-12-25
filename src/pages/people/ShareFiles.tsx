@@ -8,7 +8,7 @@ import { useArchive } from '../../lib/archive';
 import { useAuth } from '../../lib/auth';
 import { sendMsg, type Chat, type Person } from '../../lib/chat';
 import { ago } from '../../lib/activity';
-import { docLink, KIND_LABEL, shareWith, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
+import { docLink, KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
 import { createShare } from '../../lib/sharing';
 import { useLibrary } from '../ArchiveLibrary';
 
@@ -38,7 +38,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
   const first = c.kind === 'dm' ? (c.names[others[0]] ?? 'They').split(' ')[0] : 'Everyone here';
 
   const sendFile = async (d: SharedDoc) => {
-    await shareWith(d, people.filter((p) => p.key !== d.owner), learners && d.kind !== 'doc' ? 'view' : d.members?.[others[0]]?.role ?? 'view');
+    await shareToRead(d, people);
     await sendMsg(c, me, { text: `I shared a file with you: ${d.title}. ${docLink(d.id)}`, content: null, file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName ?? me.name }, blocks: 0 });
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {

@@ -1,8 +1,8 @@
-import { addDoc, collection, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type Unsubscribe } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
 import { noteFeature } from '../discovery/store';
-import { updateItem } from './classes';
+import { firstTime } from './series';
 import { localZone, validZone } from './tz';
 import { eachTime, isSeries, type Repeat } from './repeat';
 
@@ -48,51 +48,96 @@ export { isSeries };
 
 const col = collection(db, 'sessions');
 
-export async function addSession(s: Omit<Session, 'id'>) {
-  const ref = await addDoc(col, JSON.parse(JSON.stringify({ tz: localZone(), ...s, at: Date.now() })));
+const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+type New = Omit<Session, 'id'>;
+type Doc = Record<string, unknown>;
+/** Puts everything a change wrote back as it was: the sessions, and the dates of their lessons. */
+export type Undo = () => Promise<void>;
+
+// A lesson in a session shows the session's first time, on the class page and the learners' home too.
+// Changes keep that date right: the lesson it was moved from loses it, a time taken out is no longer it.
+// A date the teacher set another way is left alone, and so is everything else about the lesson.
+const lessonKey = (s?: Partial<Session> | null) => (s?.classId && s.itemId ? `${s.classId}/${s.itemId}` : '');
+async function lessonDates(was: New[], now: New[], set: boolean) {
+  const out: { ref: DocumentReference; from: unknown; to: unknown }[] = [];
+  for (const key of new Set([...was, ...now].map(lessonKey).filter(Boolean))) {
+    const [classId, itemId] = key.split('/');
+    const ref = doc(db, 'classes', classId, 'items', itemId);
+    const item = (await getDoc(ref).catch(() => null))?.data();
+    if (!item) continue;
+    const from = (item.schedule ?? null) as { at?: number } | null;
+    const before = was.filter((s) => lessonKey(s) === key), after = now.filter((s) => lessonKey(s) === key);
+    const first = (list: New[]) => { const ts = list.map(firstTime).filter((t): t is number => t !== null); return ts.length ? Math.min(...ts) : null; };
+    const at = first(after), had = first(before);
+    const ours = from?.at != null && (from.at === had || before.some((s) => s.start === from.at));
+    if (at === (from?.at ?? null) || !(ours || (set && at !== null && at !== had))) continue;
+    out.push({ ref, from, to: at === null ? null : { ...from, at } });
+  }
+  return out;
+}
+type Step = { id: string; from: Session | null; to: Session | null };
+const fields = (s: Session): Doc => {
+  // gcal is each teacher's own, written only by lib/gcal.ts; live belongs to whoever is in the room.
+  const { id: _i, gcal: _g, ...rest } = s;
+  return clean(rest);
+};
+function put(batch: WriteBatch, { id, from, to }: Step) {
+  const ref = doc(col, id);
+  if (!to) return void (from!.guests?.length ? batch.update(ref, { cancelled: Date.now() }) : batch.delete(ref));
+  if (!from) return void batch.set(ref, fields(to));
+  const a = fields(from), b = fields(to), patch: Doc = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (k !== 'live' && JSON.stringify(a[k]) !== JSON.stringify(b[k])) patch[k] = k in b ? b[k] : deleteField();
+  if (Object.keys(patch).length) batch.update(ref, patch as Partial<Session>);
+}
+// The sessions and their lessons' dates change in one write. A teacher who may change the session but not
+// the lesson still changes the session.
+// set: the teacher gave the session its time, so its lesson takes it whatever date it had.
+async function change(steps: Step[], set = false): Promise<Undo> {
+  const some = (k: 'from' | 'to') => steps.flatMap((s) => (s[k] ? [s[k] as Session] : []));
+  const dates = await lessonDates(some('from'), some('to'), set);
+  const go = async (list: Step[], back: boolean) => {
+    const write = (withLessons: boolean) => {
+      const batch = writeBatch(db);
+      list.forEach((s) => put(batch, s));
+      if (withLessons) dates.forEach((d) => batch.update(d.ref, { schedule: back ? d.from : d.to }));
+      return batch.commit();
+    };
+    await write(dates.length > 0).catch((e) => {
+      if (!dates.length || (e as { code?: string })?.code !== 'permission-denied') throw e;
+      return write(false);
+    });
+  };
+  await go(steps, false);
+  return () => go(steps.map(({ id, from, to }) => ({ id, from: to, to: from })), true);
+}
+
+export async function addSession(s: New) {
+  const ref = doc(col);
+  await change([{ id: ref.id, from: null, to: { tz: localZone(), ...s, at: Date.now(), id: ref.id } }], true);
   noteFeature('timetable', ref.id);
-  // The lesson shows its time on the class page and the learners' home too.
-  if (s.classId && s.itemId) await updateItem(s.classId, s.itemId, { schedule: { at: s.start } }).catch(() => {});
   return ref.id;
 }
-export async function saveSession(s: Session) {
-  // gcal is each teacher's own, written only by lib/gcal.ts.
-  const { id, gcal: _g, ...rest } = s;
-  await updateDoc(doc(col, id), JSON.parse(JSON.stringify(rest)));
-  if (s.classId && s.itemId) await updateItem(s.classId, s.itemId, { schedule: { at: s.start } }).catch(() => {});
+export async function saveSession(s: Session): Promise<Undo> {
+  const now = await getDoc(doc(col, s.id));
+  return change([{ id: s.id, from: now.exists() ? ({ ...(now.data() as New), id: s.id } as Session) : s, to: s }], true);
 }
-// Clear the legacy lesson date too, otherwise the timetable reconstructs a deleted session.
+// The lesson's date goes too, otherwise the timetable reconstructs a deleted session.
 // A moved occurrence does not own the series' original lesson date.
-export async function removeSession(s: Session) {
-  const batch = writeBatch(db);
-  const sessionRef = doc(col, s.id);
-  if (s.guests?.length) batch.update(sessionRef, { cancelled: Date.now() });
-  else batch.delete(sessionRef);
-  if (s.classId && s.itemId) {
-    const itemRef = doc(db, 'classes', s.classId, 'items', s.itemId);
-    const item = await getDoc(itemRef);
-    if (item.data()?.schedule?.at === s.start) batch.update(itemRef, { schedule: null });
-  }
-  await batch.commit();
-}
+export const removeSession = (s: Session): Promise<Undo> => change([{ id: s.id, from: s, to: null }]);
 // A session made before time zones were kept gets its owner's, once.
 export const setSessionZone = (s: Session, tz: string) => updateDoc(doc(col, s.id), { tz });
-// Undo for a session taken out: back, as it was, with the same id.
-export function restoreSession(s: Session) {
-  const { id, gcal: _g, ...rest } = s;
-  return setDoc(doc(col, id), JSON.parse(JSON.stringify({ ...rest, cancelled: null })));
-}
-export const skipWeek = (s: Session, week: number) => updateDoc(doc(col, s.id), { skip: [...new Set([...(s.skip ?? []), week])] });
+const without = (s: Session, week: number): Session => ({ ...s, skip: [...new Set([...(s.skip ?? []), week])] });
+export const skipWeek = (s: Session, week: number): Promise<Undo> => change([{ id: s.id, from: s, to: without(s, week) }]);
 // One occurrence moves atomically with its replacement. If the new event cannot be saved,
 // the old week is still present in the original series.
-export async function replaceOccurrence(series: Session, week: number, replacement: Omit<Session, 'id'>) {
+export async function replaceOccurrence(series: Session, week: number, replacement: New) {
   const ref = doc(col);
-  const batch = writeBatch(db);
-  batch.set(ref, JSON.parse(JSON.stringify({ tz: localZone(), ...replacement, at: Date.now() })));
-  batch.update(doc(col, series.id), { skip: [...new Set([...(series.skip ?? []), week])] });
-  await batch.commit();
+  const undo = await change([
+    { id: ref.id, from: null, to: { tz: localZone(), ...replacement, at: Date.now(), id: ref.id } },
+    { id: series.id, from: series, to: without(series, week) },
+  ]);
   noteFeature('timetable', ref.id);
-  return ref.id;
+  return { id: ref.id, undo };
 }
 export const setSessionLive = (s: Session, live: Session['live']) => updateDoc(doc(col, s.id), { live });
 

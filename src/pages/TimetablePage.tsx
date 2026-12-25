@@ -9,9 +9,10 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, isNow, occurrences, removeSession, replaceOccurrence, restoreSession, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, useTeacherSessions, whenText, zoneOf, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
-import { fromFields, localZone, shiftInZone, wallOf } from '../lib/tz';
-import { isSeries, repeatOf } from '../lib/repeat';
+import { addSession, isNow, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { fromFields, localZone } from '../lib/tz';
+import { isSeries } from '../lib/repeat';
+import { dragSeries } from '../lib/series';
 import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
 import { callStartError, openCall, pointGuestLink, takeRoom } from '../lib/calls';
@@ -111,19 +112,6 @@ function useNarrow() {
   }, []);
   return n;
 }
-// Moving a whole weekly series by some days moves the days it repeats on too.
-function shiftDays(s: Session, a: number, b: number) {
-  const r = repeatOf(s);
-  if (!r) return s.repeat ?? null;
-  if (r.freq !== 'week' || !r.days?.length) return r;
-  const tz = zoneOf(s);
-  const day = (t: number) => {
-    const w = wallOf(t, tz);
-    return Math.floor(Date.UTC(w.y, w.mo - 1, w.d) / 864e5);
-  };
-  const by = (((day(b) - day(a)) % 7) + 7) % 7;
-  return by ? { ...r, days: r.days.map((d) => (d + by) % 7) } : r;
-}
 const copyOf = (s: Session): Omit<Session, 'id'> => {
   const { id: _id, at: _at, gcal: _g, ...rest } = s;
   return { ...rest, live: null, skip: [], repeat: null, weeks: 1 };
@@ -171,6 +159,7 @@ function Week() {
   const [grouping, setGrouping] = useState<{ classId: string; back: { ev: GridEv; at: Anchor } | null } | null>(null);
   const [more, setMore] = useState<{ day: number; list: GridEv[]; at: Anchor } | null>(null);
   const [editing, setEditing] = useState<Partial<Session> | null>(null);
+  const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
   const [help, setHelp] = useState(false);
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -268,7 +257,7 @@ function Week() {
     store.set('hidden', n.join(','));
     return n;
   });
-  const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), undo())) });
+  const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), Promise.resolve(undo()).catch((e) => (console.error(e), tell('We couldn’t put it back just now. Check your connection and try again.'))))) });
   const fresh = (): Partial<Session> => {
     const classId = (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
     return { kind: active.length ? 'class' : 'meeting', start: niceStart(anchor), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
@@ -282,9 +271,17 @@ function Week() {
     });
   };
   const askScope = (verb: string, ev: GridEv) => new Promise<'one' | 'all' | null>((resolve) => setScope({ verb, title: ev.o.s.title || 'Untitled', day: shortDay(ev.o.start), resolve }));
-  const edit = (ev: GridEv) => {
+  // A repeating one asks first, as when it is dragged: this one, or every time?
+  const edit = async (ev: GridEv) => {
     closeAll();
     const s = ev.o.s;
+    if (isSeries(s)) {
+      const which = await askScope('Change', ev);
+      if (!which) return;
+      const { start } = ev.o;
+      setOf({ s, week: ev.o.week, start, which });
+      return setEditing(which === 'one' ? { ...copyOf(s), start } : { ...s, start });
+    }
     setEditing(s.id.startsWith('i:') ? { kind: 'class', classId: s.classId, itemId: s.itemId, title: s.title, start: ev.o.start, mins: 60, weeks: 1, online: s.online } : s);
   };
 
@@ -298,10 +295,11 @@ function Week() {
     const done = moved ? `Moved to ${whenText(start)}` : `Now ${mins} minutes`;
     try {
       if (s.id.startsWith('i:')) {
+        const had = itemOf(s)?.schedule;
         const id = await addSession({ owner: uid, ownerName: me.name, kind: 'class', title: s.title, classId: s.classId, itemId: s.itemId, start, mins, weeks: 1, online: s.online, live: null });
         return say(done, async () => {
           await removeSession({ id, classId: s.classId, itemId: s.itemId, start } as Session);
-          if (s.classId && s.itemId) await updateItem(s.classId, s.itemId, { schedule: { at: s.start } });
+          if (s.classId && s.itemId) await updateItem(s.classId, s.itemId, { schedule: had ?? { at: s.start } });
         });
       }
       let which: 'one' | 'all' = 'all';
@@ -312,12 +310,12 @@ function Week() {
         which = r;
       }
       if (which === 'all') {
-        await saveSession({ ...s, start: shiftInZone(s.start, o.start, start, zoneOf(s)), mins, repeat: shiftDays(s, o.start, start) });
-        say(isSeries(s) ? done + ', every time' : done, () => saveSession(s));
+        const undo = await saveSession({ ...s, mins, ...(moved ? dragSeries(s, o.start, start) : {}) });
+        say(isSeries(s) ? done + ', every time' : done, undo);
       } else {
         const replacement = { ...copyOf(s), start, mins, weeks: 1 };
-        const id = await replaceOccurrence(s, o.week, replacement);
-        say(done + ', this time only', async () => (await removeSession({ ...replacement, id }), await saveSession(s)));
+        const { undo } = await replaceOccurrence(s, o.week, replacement);
+        say(done + ', this time only', undo);
       }
     } catch (e) {
       console.error(e);
@@ -337,12 +335,12 @@ function Week() {
         const r = await askScope('Take out', ev);
         if (!r) return;
         if (r === 'one') {
-          await skipWeek(s, ev.o.week);
-          return say(`Took out ${shortDay(ev.o.start)}`, () => saveSession(s));
+          const undo = await skipWeek(s, ev.o.week);
+          return say(`Took out ${shortDay(ev.o.start)}`, undo);
         }
       }
-      await removeSession(s);
-      say(`Took out “${s.title}”`, () => restoreSession(s).catch(() => tell('We couldn’t put it back.')));
+      const undo = await removeSession(s);
+      say(`Took out “${s.title}”`, undo);
     } catch (e) {
       console.error(e);
       void tell('We couldn’t take it out. Try again.');
@@ -561,13 +559,14 @@ function Week() {
           classes={active}
           items={items}
           me={me}
-          onClose={() => setEditing(null)}
-          onSaved={(t, st, s) => {
+          of={of ?? undefined}
+          onClose={() => (setEditing(null), setOf(null))}
+          onSaved={(t, st, s, undo) => {
             sync.wake();
             if (st < from || st >= to) jump(startOfDay(st));
             setReveal(st);
             if (editing.classId) (setLastClass(editing.classId), store.set('class', editing.classId));
-            if (editing.id) say(`Changed “${t}”`, () => saveSession(editing as Session));
+            if (undo) say(`Changed “${t}”` + (of ? (of.which === 'one' ? ', this time only' : ', every time') : ''), undo);
             else added(t, s);
           }}
         />
