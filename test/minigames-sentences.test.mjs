@@ -230,3 +230,8 @@ test('a long train stays large enough to read, with its newest carriages and roo
     assert.equal(t.size, S.LEAST_TRAIN); assert.ok(track - S.NEXT_CAR * t.size >= 1.7 * 2 * t.size, 'fewer than two carriages show');
   }
 });
+
+test('Echo cave keeps a sentence’s clue, so it can be read when the sentence is asked for', () => {
+  assert.deepEqual(S.playableLines('echo', [{ w: 'I’m in a hurry.', c: ' You have no time. ' }]), [{ w: 'I’m in a hurry.', c: 'You have no time.' }]);
+  assert.deepEqual(S.playableLines('train', [{ w: 'He is late.', c: '' }]), [{ w: 'He is late.', c: '' }]);
+});

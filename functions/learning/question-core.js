@@ -155,7 +155,7 @@ function scoreClock(k, r) {
 
 // src/lib/questions.ts
 var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock", "miniGame"];
-var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show");
+var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show") && !(n.type === "miniGame" && !(n.attrs?.mini?.items ?? []).some((i) => i?.w?.trim()));
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
   if (r && typeof r === "object" && Array.isArray(r.h)) return { h: r.h, b: r.b ?? [] };

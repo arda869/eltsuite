@@ -55,7 +55,7 @@ export function RacePhone({ classId, race, uid, learnerId }: { classId: string; 
   return (
     <section className="race-phone" aria-label="Flashcards race">
       {head}
-      <p className="rp-n">Question {race.i + 1} of {race.qs.length}</p>
+      <p className="race-n">Question {race.i + 1} of {race.qs.length}</p>
       {q.pic && <img className="race-pic" src={q.pic} alt="" />}
       <p className="rp-big">{q.prompt || 'What’s in the picture?'}</p>
       <div className="rp-opts" role="group" aria-label="Choose the answer">

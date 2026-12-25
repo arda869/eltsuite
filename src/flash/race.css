@@ -54,7 +54,7 @@
 .rp-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .rp-team { display: inline-flex; align-items: center; gap: 8px; font: 700 16px var(--sans); }
 .rp-team i { width: 12px; height: 12px; border-radius: 50%; background: var(--team); }
-.rp-n { margin: 0; font: 600 13px var(--sans); color: var(--muted); }
+.race-n { margin: 0; font: 600 13px var(--sans); color: var(--muted); }
 .rp-big { margin: 0; font: 600 24px/1.3 var(--serif); overflow-wrap: anywhere; }
 .race-phone > .hint { margin: 0; }
 .rp-opts { display: flex; flex-direction: column; gap: 8px; }

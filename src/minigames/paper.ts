@@ -43,7 +43,7 @@ function sets(g: MiniGame, before: number): MiniPaper | null {
   if (reasons.length > 1) blocks.push({ kind: 'box', label: '', words: reasons });
   all.forEach((it, i) => {
     const n = before + i + 1, set = shownSet(it, i, seed), odd = set.filter((x) => x.odd);
-    blocks.push({ kind: 'p', runs: [{ num: n }, ...set.flatMap((x): Run[] => [...(x.p ? [{ t: ' ' }, { pic: { src: x.p, size: 's', mm: 20, label: '', alt: x.w } }] : []), { t: `   ${x.w}   ` }])] });
+    blocks.push({ kind: 'p', runs: [{ num: n }, ...set.flatMap((x): Run[] => [...(x.p ? [{ t: ' ' }, { pic: { src: x.p, size: 's', mm: 20, label: '', alt: x.w } }] : []), { t: `\u2003${x.w}\u2003` }])] });
     if (why) blocks.push({ kind: 'lines', n: 0, count: 1 });
     answers.push({ n, text: odd.map((x) => (x.why && why ? `${x.w} (${x.why.replace(/[.\s]+$/, '')})` : x.w)).join(' / ') });
   });

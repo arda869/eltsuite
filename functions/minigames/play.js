@@ -33,7 +33,8 @@ export function forGuest(game, title, look) {
   // The one setting that is words: the sentence a missing thing goes into.
   if (game.game === 'missing' && text(game.settings?.frame, 120)) settings.frame = text(game.settings.frame, 120);
   const dressed = [game.look, look].find(l => l === 'young' || l === 'adult' || l === 'simple');
-  const said = new Set(items.flatMap(i => [i.w, i.c]));
+  // A sentence is heard as it is written first; its other orders stand after a slash (sentences.ts).
+  const said = new Set(items.flatMap(i => [i.w, i.c, i.w.split(/\s+\/\s+/)[0].trim()]));
   const sounds = (Array.isArray(game.sounds) ? game.sounds : []).filter(s => isId(s?.audioId) && said.has(wordKey(s.say))).map(s => ({ say: wordKey(s.say), audioId: s.audioId, by: s.by === 'own' ? 'own' : 'voice' })).slice(0, MOST_ITEMS * 2);
   return { game: text(game.game, 20), title: text(title, 120), items, settings, ...(dressed ? { look: dressed } : {}), ...(sounds.length ? { sounds } : {}) };
 }

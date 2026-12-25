@@ -22,7 +22,7 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   const board = !together?.shared ? together?.boards?.[id] : undefined, place = board?.some((x) => x.me) ? placeOf(board, board.find((x) => x.me)!) : 0;
   return (
     <Suspense fallback={<div className="mini-soon" />}>
-      <Player game={game} look={look} space={space || undefined} still={still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
+      <Player game={game} look={look} space={space || undefined} still={still} learner={!still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
         seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} face={face} clock={together ? serverNow : undefined}
         place={place ? ordinal(place) : ''} aside={board?.length ? <MiniBoard list={board} /> : undefined} />
     </Suspense>

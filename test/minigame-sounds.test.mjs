@@ -273,3 +273,9 @@ test('beside a low screen a long word is made smaller, never broken in two', () 
   for (const [x, y] of [[844, 390], [667, 375], [568, 320]]) { const s = w.shapeOf(x, y, 24, undefined, { word: 12 }); assert.equal(s.how, 'side'); assert.ok(12 * 0.62 * s.text <= s.plate.w - 34 || s.text === 14, `${x}×${y}: ${s.text}px in ${s.plate.w}px`); }
   assert.ok(w.shapeOf(844, 390, 24, undefined, { word: 5 }).text > w.shapeOf(844, 390, 24, undefined, { word: 12 }).text, 'short words stay large');
 });
+
+test('a sentence with other right orders keeps its recording on the share link', async () => {
+  const { forGuest } = await import('../functions/minigames/play.js');
+  const game = { game: 'train', items: [{ w: 'Often he is late. / He is often late.', c: '' }], settings: {}, sounds: [{ say: 'Often he is late.', audioId: 'abc123', by: 'own' }, { say: 'Something else', audioId: 'abc124', by: 'own' }] };
+  assert.deepEqual((forGuest(game, 'Trains').sounds ?? []).map((s) => s.audioId), ['abc123']);
+});
