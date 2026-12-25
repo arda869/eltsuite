@@ -503,7 +503,7 @@ a.btn.primary { color: #ffffff; }
 /* Learner: new question types */
 .letter.square, .radio.square { border-radius: 5px; }
 .opt.on .radio.square { box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 8px var(--ink); }
-.match-q { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); column-gap: 64px; row-gap: calc(4px * var(--dn-space, 1)); margin: calc(8px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); align-items: start; }
+.match-q { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); column-gap: clamp(16px, 10%, 64px); row-gap: calc(4px * var(--dn-space, 1)); margin: calc(8px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); align-items: start; }
 .match-left, .match-right { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .match-left li { display: flex; align-items: baseline; gap: 4px; }
 .match-left > li > .q-num { flex: none; min-width: 1.6em; white-space: nowrap; }
@@ -3850,6 +3850,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .drop-chip.is-example { border-style: solid; color: var(--pen); font-family: var(--hand); }
 .example-block { position: relative; margin: 8px 0 14px; padding: 10px 12px 6px; border-radius: 12px; background: color-mix(in srgb, var(--tint) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .example-block > .ex-tag { position: absolute; top: -8px; left: 12px; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 11px/1.6 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
+.pq-write-in.example-block { padding: 14px 12px 6px; }
 .example-block :is(input, textarea, button):disabled { cursor: default; }
 .done-edit { display: inline-flex; align-items: center; gap: 6px; }
 
