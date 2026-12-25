@@ -2374,6 +2374,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     if (q?.dataset.qid) toggleSingle(q.dataset.qid);
                   }}
                 >
+                  {phone && !viewer && isBlankTask(task) && <p className="empty"><b>Nothing here yet.</b> You write lessons on a computer or a tablet. Open this one there, and your tasks show here.</p>}
                   {NOTEBOOK && !preview && user && inkMode === 'off' && <SelectionNote container={teachBodyRef} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} onAdd={toNotebook} />}
                   {!preview && <AnnotationLayer container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}

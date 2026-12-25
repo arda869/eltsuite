@@ -7140,7 +7140,8 @@ const J = {
     await s.p.goto(`${BASE}/settings`); await see(s.p, '.set-sec', 'the learner’s settings', 30000);
     const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
     if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
-    if (await s.p.locator('.set-sec[data-group="teaching"]').count()) throw Error('A learner’s Settings has the group Teaching');
+    // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
+    if (await s.p.locator('.set-sec[data-group="teaching"]:not([data-title="Spelling"])').count()) throw Error('A learner’s Settings has a setting for teaching');
     // Every kind of activity, each a task of one lesson.
     await s.p.evaluate(async ({ classId, itemId }) => {
       const { ACTIVITY_KINDS } = await import('/src/communicative/model.ts'), { newCommunicativeActivity: newActivity } = await import('/src/communicative/ActivityEditor.tsx');
