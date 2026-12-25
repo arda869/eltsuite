@@ -4713,6 +4713,53 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'A learner on their own: files reach To mark and come back with a mark, a reload stays in the task, and a shared document and a survey work on a phone and in the dark': async (b) => {
+    const s=await session(b), t=s.p;
+    const d=await t.evaluate(async()=>{
+      const d=JSON.parse(localStorage.mockdemo),{addTask}=await import('/src/lib/tasks.ts');
+      const add=(n,title,node)=>addTask(d.classId,d.itemId,900+n,'task',{title,content:{type:'doc',content:[node]}});
+      return {...d,up:await add(1,'Send your poster',{type:'upload',attrs:{id:'u1',kinds:['any'],maxMB:5,maxFiles:2,note:'Send a photo of your poster'}}),
+        co:await add(2,'Our story',{type:'collab',attrs:{id:'c1',docKey:'own-story',title:'Our story',scope:'class'}}),
+        sv:await add(3,'About today',{type:'survey',attrs:{id:'v1',title:'About today',questions:[{id:'a',type:'scale',prompt:'How useful was it?',max:5}]}})};
+    });
+    const q=await t.context().newPage();q.on('pageerror',e=>s.errors.push('Crash: '+e.message));
+    await q.goto(BASE+'/dev.html?as=Mia');await q.waitForFunction(()=>!!window.__mockDone && sessionStorage.getItem('mockuid')!=='teacher1');
+    // A link to a task wins over the task they were in, and a reload stays in it.
+    await q.goto(`${BASE}/learn/${d.itemId}?task=${d.sv}`);await q.locator('.sv-block').waitFor();
+    await q.waitForURL(u=>!u.search.includes('task='));
+    await q.goto(`${BASE}/learn/${d.itemId}?task=${d.up}`);await q.locator('.task-upload').waitFor();
+    await q.waitForURL(u=>!u.search.includes('task='));
+    await q.reload();await see(q,'.task-upload','the task the learner was in, after a reload',30000);
+    // Files handed in are marked from Reports, in the window writing is marked in.
+    await q.locator('.task-upload input[type=file]').first().setInputFiles({name:'poster.txt',mimeType:'text/plain',buffer:Buffer.from('Our poster')});
+    await q.locator('.up-name').getByText('poster.txt').waitFor();
+    await q.getByRole('button',{name:'Hand in',exact:true}).click();
+    await q.locator('.task-upload .up.locked').waitFor();
+    await t.goto(`${BASE}/class/${d.classId}?tab=reports`);
+    await t.getByRole('tab',{name:/To mark/}).click();
+    await t.locator('.rp-marks button').filter({hasText:'poster.txt'}).first().click();
+    const w=t.getByRole('dialog');await w.locator('.mark-block .up-name').getByText('poster.txt').waitFor();
+    if(await w.locator('.up-name').count()!==1)throw Error('The file shows twice in the marking window');
+    await w.getByLabel('Mark, out of 5').fill('4');await w.getByLabel('A comment for the learner').fill('Clear and colourful.');
+    await w.getByRole('button',{name:/^(Done|Next)$/}).click();
+    await see(q,'.task-upload .t-mark','the mark under the learner’s files',30000);
+    if(!/4 \/ 5[\s\S]*Clear and colourful/.test(await q.locator('.t-mark').innerText()))throw Error('The learner doesn’t see the mark and the comment');
+    // On a phone the shared document has the width; in the dark its buttons and the survey can be read.
+    await q.setViewportSize({width:390,height:844});
+    await q.evaluate(()=>localStorage.setItem('ll.theme','dark'));
+    await q.goto(`${BASE}/learn/${d.itemId}?task=${d.co}`);await q.locator('.task-frame .ProseMirror').first().waitFor();
+    const wide=(await q.locator('.task-frame .ProseMirror').first().boundingBox()).width;
+    if(wide<220)throw Error(`On a phone the shared document leaves ${wide}px to write in`);
+    // How light a colour is, from 0 to 255, as it is painted.
+    const light=(sel,prop)=>q.locator(sel).first().evaluate((e,prop)=>{const v=getComputedStyle(e),c=document.createElement('canvas').getContext('2d');if(prop==='backgroundColor'&&v.backgroundImage!=='none')return 255;c.fillStyle=v[prop];c.fillRect(0,0,1,1);const p=c.getImageData(0,0,1,1).data;return (p[0]*3+p[1]*6+p[2])/10;},prop);
+    const bar=[await light('.cd-bar','backgroundColor'),await light('.cd-bar button','color')];
+    if(bar[1]-bar[0]<90)throw Error('In the dark the document’s buttons can’t be seen on their bar: '+bar);
+    await q.goto(`${BASE}/learn/${d.itemId}?task=${d.sv}`);await q.locator('.sv-q').first().waitFor();
+    const sv=[await light('.sv-block','backgroundColor'),await light('.sv-q','color')];
+    if(sv[1]-sv[0]<90)throw Error('In the dark the survey’s questions can’t be read: '+sv);
+    if(s.errors.length)throw Error(s.errors.join('; '));
+    return s;
+  },
   'Gaps sit inside their sentence for learners on a phone and a computer, not as tall text boxes': async (b) => {
     const s=await session(b);
     const demo=await s.p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());

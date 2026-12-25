@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
-import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -30,7 +30,7 @@ const outOf = a => {
   return criteria || Number(a?.points) || 5;
 };
 
-// One learner's score for a task. `exam`: long answers left empty are kept in `blank`, so a
+// One learner's score for a task. `exam`: writing and files left empty are kept in `blank`, so a
 // handed-in exam counts them as nothing out of their marks (itemResult in src/lib/reports.ts).
 export function resultOf({ content, key, sharedPicks }, responses, agreed, exam = false) {
   const scored = { ...responses, ...agreed };
@@ -41,9 +41,9 @@ export function resultOf({ content, key, sharedPicks }, responses, agreed, exam 
   }, { score: 0, total: 0 });
   const blank = {};
   if (exam) {
-    const empty = new Set(questions.filter(q => q.type === 'writing' && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
+    const empty = new Set(questions.filter(q => isMarkedByHand(q) && !key[q.id]?.ungraded && !isAnswered(responses[q.id])).map(q => q.id));
     const visit = node => {
-      if (node?.type === 'writing' && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
+      if (node && isMarkedByHand(node) && empty.has(node.attrs?.id)) blank[node.attrs.id] = outOf(node.attrs);
       node?.content?.forEach(visit);
     };
     visit(content);
