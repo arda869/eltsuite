@@ -18,7 +18,8 @@ try {
   }
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
   const page = await browser.newPage();
-  await page.goto(`${base}/test/lesson-style-check.html`);
+  // The server's first page of all waits while it gets the packages ready.
+  await page.goto(`${base}/test/lesson-style-check.html`, { timeout: 120000 });
   await page.waitForFunction(() => !!window.worksheetPdf && !!window.exportFixture);
   // Pictures trigger a preliminary layout to start loading, then a final layout that replaces
   // every page node. PDF capture must never see the preliminary nodes as printable pages.

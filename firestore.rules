@@ -1479,7 +1479,8 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isOwner() || adminOfOrg(resource.data.org);
       allow create: if (isOwner() || (adminOfOrg(request.resource.data.org) && request.resource.data.get('admin', false) == false)) && request.resource.data.status == 'pending' && request.resource.data.email is string && request.resource.data.by == request.auth.uid;
-      allow update: if isOwner() || adminOfOrg(resource.data.org)
+      // An organisation's admins only send it again: who it is for, where and as what stay as they were made.
+      allow update: if isOwner() || (adminOfOrg(resource.data.org) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mailed']))
         || (signedIn() && resource.data.status == 'pending' && resource.data.email == request.auth.token.get('email', '').lower()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'uid', 'answeredAt'])
             && request.resource.data.status in ['accepted', 'declined'] && request.resource.data.uid == request.auth.uid);
