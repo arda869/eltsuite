@@ -331,6 +331,7 @@ a.btn.primary { color: #ffffff; }
 .task-body h3 { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
 .q-num { font-family: var(--sans); font-weight: 600; color: var(--accent-text); margin-right: 6px; }
 .gap-wrap { white-space: nowrap; }
+.gap-wrap .reveal-ans { white-space: normal; }
 .gap-input { font: inherit; border: 0; border-bottom: 1.5px solid var(--ink); background: transparent; padding: 0 4px; text-align: center; min-width: 6em; border-radius: 0; }
 .gap-input:focus { outline: none; border-bottom: 2px solid var(--accent); background: var(--paper-soft); }
 .gap-input:disabled { color: var(--soft); border-bottom-color: var(--hair-strong); }
@@ -813,7 +814,7 @@ a.btn.primary { color: #ffffff; }
 .flag-btn:not(.flagged):hover .flag-icon { opacity: 0.45; }
 .flag-btn.listed { top: 0; }
 /* Revealed answers */
-.reveal-ans { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: #eef4ef; color: var(--right); font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1.5; vertical-align: 0.1em; }
+.reveal-ans { display: inline-block; max-width: 100%; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: #eef4ef; color: var(--right); font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1.5; vertical-align: 0.1em; }
 .stack .reveal-ans { margin: 4px 0 0; align-self: flex-start; }
 
 /* Live answers panel (teacher, while teaching) */
