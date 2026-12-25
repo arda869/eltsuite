@@ -395,7 +395,7 @@
 .task-frame[data-lesson-style='exam'] .mcq-q legend { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend > .q-num { top: 0; line-height: inherit !important; min-height: 0; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { text-align: left; }
-.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; }
+.task-frame[data-lesson-style='exam'] .match-left > li > .flag-btn { border: 0 !important; white-space: nowrap; }
 .task-frame[data-lesson-style='exam'] .frame-body ol > li::marker { font-family: var(--exam-face); font-size: 1em; font-weight: 700; color: var(--x-strong); }
 /* The same number while the task is being written. */
 .task-frame[data-lesson-style='exam'] .frame-body .doc .ProseMirror :is(.gap-node, .choice-node, .drop-node, p[data-qn-lead])::before { top: 0; margin: 0 .4em 0 .2em; font-family: var(--exam-face); font-size: 1em !important; font-weight: 700; line-height: inherit !important; color: var(--x-strong); }
@@ -435,6 +435,7 @@
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .paper-wrap:first-child .tbox.s-paper, .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) > .react-renderer:first-child .tbox.s-paper { border-top-width: 0 !important; }
 /* A form or a table: an ink box outside, thin grey lines inside. */
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) { border: 1px solid var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) :is(td, th):first-child { padding-left: 12px; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { border-color: var(--x-line) !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) th { background: none !important; border-bottom: 1px solid var(--x-ink) !important; font: 700 16px/1.35 var(--exam-face); letter-spacing: 0; text-transform: none; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set, .lines-none) tr:last-child > td { border-bottom: 0 !important; }
