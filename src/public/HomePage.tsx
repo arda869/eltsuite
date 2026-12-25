@@ -6,7 +6,8 @@ import { DeviceFrame } from './DeviceFrame';
 import { Closing } from './HomeClosing';
 import { HOME_SHOTS as S, type Part, type Picture } from './homeShots';
 import { HubPagePreview, cardMeta } from './HubPagePreview';
-import { Pic } from './Pic';
+import { Pic, PicPanel } from './Pic';
+import { SHOTS } from './shots';
 import { MainButton, PublicLayout } from './PublicSite';
 import './home-page.css';
 import { Faq } from './Faq';
@@ -42,6 +43,15 @@ function Hero() {
   );
 }
 
+// ------------------------------------------------------------------ teaching live
+
+const Live = () => (
+  <section id="live" className="hp-wide hp-section" aria-labelledby="hp-live">
+    <div className="hp-head"><h2 id="hp-live">See every answer as it arrives.</h2><p className="hp-lede">Teach live, and each learner’s ticks and crosses appear beside the task. You know who needs you, and what to go over together.</p></div>
+    <PicPanel {...SHOTS.live} />
+  </section>
+);
+
 // ------------------------------------------------------------------ activities
 
 const Activities = () => (
@@ -52,6 +62,7 @@ const Activities = () => (
       <div className="hp-game" data-tone="rose"><h3>Taboo</h3><p>Describe the word. Don’t say it.</p><Pic of={S.taboo} part={[430, 226, 500, 375]} /></div>
       <div className="hp-game" data-tone="sage"><h3>Dominoes</h3><p>Match the halves to make a line.</p><Pic of={S.dominoes} part={[330, 236, 480, 360]} /></div>
       <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} part={[0, 16, 560, 404]} /></div>
+      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Minigames</h3><p>Balloon pop, Word bridge and more, made from your own words. Share one with a link or a QR code.</p></div><Pic of={SHOTS.balloon.of} part={[0, 0, 1200, 640]} phone={[60, 0, 1080, 900]} /></div>
     </div>
   </section>
 );
@@ -60,9 +71,9 @@ const Activities = () => (
 
 const LANGUAGE: { name: string; line: string; shot: Picture; part: Part }[] = [
   { name: 'Grammar and sounds', line: 'Write in Collab, then label verb forms and word classes. Mark stress, intonation and the schwa, the way you would on the board.', shot: S.language, part: [0, 0, 960, 723] },
-  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [394, 130, 870, 677] },
-  { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [250, 122, 620, 482] },
-  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [250, 122, 640, 498] },
+  { name: 'Timelines for tenses', line: 'Mark events, periods and repeated actions on a line, then write the sentence they show.', shot: S.timeline, part: [250, 122, 860, 420] },
+  { name: 'Gaps, choices and matching', line: 'Put them together in one task. Answers are checked for you, on screen and in the printed key.', shot: S.questions, part: [0, 0, 700, 482] },
+  { name: 'Learner A and Learner B', line: 'Make a version for each partner. Everyone sees only their own page.', shot: S.partners, part: [0, 0, 1000, 720] },
 ];
 function Language() {
   const [on, setOn] = useState(0);
@@ -157,7 +168,7 @@ const Ai = () => (
       </ul>
       <Link className="pub-secondary" to="/ai-and-your-teaching">How AI works here</Link>
     </div>
-    <div className="hp-panel" data-tone="peach"><Pic of={S.ai} part={[190, 207, 1080, 553]} phone={[255, 455, 620, 300]} /></div>
+    <div className="hp-panel" data-tone="peach"><Pic of={S.ai} part={[190, 100, 1080, 660]} phone={[255, 455, 620, 300]} /></div>
   </section>
 );
 
@@ -180,4 +191,4 @@ function Questions() {
   );
 }
 
-export const HomePage = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home hp"><Hero /><Hub /><Activities /><Pages /><Looks /><Language /><Ai /><Questions /><Closing /></main></PublicLayout>;
+export const HomePage = () => <PublicLayout><main id="public-main" className="pub-design pub-design-home hp"><Hero /><Live /><Hub /><Activities /><Pages /><Looks /><Language /><Ai /><Questions /><Closing /></main></PublicLayout>;

@@ -26,18 +26,18 @@ export async function write(live: Live, name: string, value: unknown, signal?: A
 const q = (format: string, prompt: string, answer: string, options: string[] = [], explanation = 'See the text.') => ({ format, acceptedAnswers: [], prompt, options, answer, explanation });
 const base = { stageId: 'tool', format: 'reading', mediaPlan: [], layout: 'single', imageLayout: 'inline', teacherOnlyInput: '', roles: [], minutes: 15 };
 export const firstTask = { ...base, title: 'The night market', stageId: 'tool', instructions: 'Read about Mina’s first evening at the market. Then complete the sentences.',
-  input: '', structures: [], blocks: [{ kind: 'reading', title: 'A stall of her own', items: [], text: 'Last Friday, Mina opened a small food stall at the night market in her town. She arrived at five o’clock and put twelve little lamps around the table. By eight, people were waiting in a long line.\nHer grandmother’s noodles were gone before ten. “I cooked for six hours and sold everything in two,” she said. “Next week I’m going to make twice as many.”' }],
+  input: '', structures: [], blocks: [{ kind: 'reading', title: 'A stall of her own', items: [], text: 'Last Friday, Mina opened a small food stall at the night market in her town. She arrived at five o’clock and put twelve little lamps around the table. By eight, people were waiting in a long queue.\nHer grandmother’s noodles were gone before ten. “I cooked for six hours and sold everything in two,” she said. “Next week I’m going to make twice as many.”' }],
   definitions: [], subTasks: [], questions: [
     q('gap', 'Mina ___ her stall last Friday.', 'opened'),
     q('gap', 'She ___ twelve lamps around the table.', 'put'),
-    q('choice', 'People ___ in a long line by eight o’clock.', 'were waiting', ['were waiting', 'waited', 'had waited']),
+    q('choice', 'People ___ in a long queue by eight o’clock.', 'were waiting', ['were waiting', 'waited', 'had waited']),
     q('gap', 'The noodles were gone ___ ten o’clock.', 'before'),
     q('discussion', 'Would you like to work at a night market?', 'Yes, because…'),
     q('discussion', 'What food from your family would you sell? Tell your partner how to make it.', 'I would sell…'),
   ], visuals: [], versions: [], teacherNotes: 'Ask learners to underline the past forms first. TEACHER ONLY.', support: 'Give the verbs in a box.', challenge: 'Write what Mina did next Friday.', inlineElements: [] };
 export const repairedTask = { ...firstTask, instructions: 'Read about Mina’s first evening at the market. Then complete each sentence with one word or phrase from the text.',
   questions: [firstTask.questions[0], firstTask.questions[1],
-    q('choice', 'By eight, people ___ in a long line.', 'were waiting', ['were waiting', 'are waiting', 'have waited']),
+    q('choice', 'By eight, people ___ in a long queue.', 'were waiting', ['were waiting', 'are waiting', 'have waited']),
     firstTask.questions[3],
     q('discussion', 'Would you like to have a stall at a night market? Why, or why not?', 'Yes, because…'), firstTask.questions[5]] };
 export const taskNotes = ['Question 3 had two right answers.', 'The first speaking question could be answered with just yes or no.', 'The instructions didn’t say where the words come from.'];

@@ -16,7 +16,7 @@ import { LESSON, LOOK, MORE, NOTES, PAIRS } from './home-shots-lesson.js';
 const BASE = process.env.BASE || 'http://127.0.0.1:5197';
 const root = new URL('..', import.meta.url).pathname, out = root + 'public/shots/', review = process.env.OUT || root + 'outputs/home-shots/';
 mkdirSync(out, { recursive: true }); mkdirSync(review, { recursive: true });
-const ALL = ['phone', 'path', 'ladders', 'make', 'tools', 'taboo', 'dominoes', 'cue', 'language', 'media', 'looks', 'ai', 'sheet1', 'sheet2', 'sheet3'];
+const ALL = ['phone', 'path', 'ladders', 'make', 'tools', 'partners', 'taboo', 'dominoes', 'cue', 'language', 'media', 'looks', 'ai', 'sheet1', 'sheet2', 'sheet3'];
 const jobs = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -134,6 +134,9 @@ const firstPage = async (t, name) => {
   await save(await t.locator('.sh-sheet').first().screenshot(), name, 1240);
 };
 
+// The task's own card, from the top, on a learner's page.
+const card = async (page, height = 482) => { const { x, y, width } = await page.locator('.task-frame').first().boundingBox(); return page.screenshot({ clip: { x, y, width, height } }); };
+
 // A board game with counters on it, as Mia sees it. Snakes and ladders also has two more turns on film.
 async function board(n, name) {
   const s = await start({ lesson: LESSON, learners: ['Mia', 'Leo', 'Sara'] });
@@ -151,22 +154,32 @@ const JOBS = {
     await leo.goto(`${BASE}/learn/${s.demo.itemId}?task=${s.ids[0]}`); await inputs.first().waitFor(); await rest(1500);
     await film(leo, 'home-phone', 4.8, async (wait) => {
       await wait(0.4);
-      for (const [n, w] of ['missed', 'have', 'cooked'].entries()) { await inputs.nth(n).focus(); for (const c of w) { await leo.keyboard.type(c); await wait(0.11); } await wait(0.35); }
+      for (const [n, w] of ['missed', 'moved', 'cooked'].entries()) { await inputs.nth(n).focus(); for (const c of w) { await leo.keyboard.type(c); await wait(0.11); } await wait(0.35); }
       await leo.evaluate(() => document.activeElement?.blur());
     }, { width: 780 });
     await snap(leo, 'home-phone', 780);
   },
   path: () => board(1, 'path'),
-  ladders: () => board(2, 'ladders'),
+  ladders: () => board(3, 'ladders'),
   async make() {
     const s = await start({ lesson: LESSON });
-    await s.pick(3); await snap(s.t, 'home-partners');
     await s.pick(0); await paper(s.t); await snap(s.t, 'home-paper-view'); await firstPage(s.t, 'home-page');
   },
   async tools() {
-    const s = await start({ lesson: MORE });
-    await s.pick(3); await snap(s.t, 'home-timeline');
-    await s.pick(4); await snap(s.t, 'home-questions');
+    const s = await start({ lesson: MORE, learners: ['Mia'] }), mia = s.pages.Mia;
+    // Its tip for the teacher is left out: the picture is of the timeline.
+    await s.pick(3); await s.t.getByText('Click a mark to label it').evaluateAll((all) => all.forEach((e) => { e.style.visibility = 'hidden'; })); await snap(s.t, 'home-timeline');
+    await mia.setViewportSize({ width: 700, height: 900 }); await mia.goto(`${BASE}/learn/${s.demo.itemId}?task=${s.ids[4]}`); await mia.locator('.task-frame input.gap-input').first().waitFor(); await rest(1500); await quiet(mia);
+    await save(await card(mia), 'home-questions', 1240);
+  },
+  // Learner A's page and Learner B's, side by side.
+  async partners() {
+    const s = await start({ lesson: LESSON, learners: ['Mia'] }), mia = s.pages.Mia, two = [];
+    await mia.setViewportSize({ width: 660, height: 900 });
+    for (const n of [4, 5]) { await mia.goto(`${BASE}/learn/${s.demo.itemId}?task=${s.ids[n]}`); await mia.locator('.task-frame input.gap-input').first().waitFor(); await rest(1500); await quiet(mia); two.push(await card(mia, 430)); }
+    const p = await s.ctx.newPage(); await p.setViewportSize({ width: 1000, height: 720 });
+    await p.setContent(`<body style="margin:0;background:#f7f7f6">${two.map((b, i) => `<img src="data:image/png;base64,${b.toString('base64')}" style="position:absolute;width:620px;border-radius:14px;box-shadow:0 10px 34px -12px rgba(0,0,0,.35);left:${i ? 356 : 24}px;top:${i ? 266 : 24}px">`).join('')}`); await rest(600);
+    await save(await p.screenshot(), 'home-partners', 2000);
   },
   async taboo() {
     const s = await start({ lesson: MORE, learners: ['Mia', 'Leo', 'Sara'] }), mia = s.pages.Mia; await s.teach();
@@ -176,7 +189,7 @@ const JOBS = {
   async dominoes() {
     const s = await start({ lesson: MORE, learners: ['Mia', 'Leo', 'Sara'] }), mia = s.pages.Mia; await s.teach();
     // Dominoes: two tiles dragged from the tray to the end they match.
-    await s.play(1); await rest(1500); await snap(mia, 'home-dominoes');
+    await s.play(1); await rest(1500);
     await film(mia, 'home-dominoes', 4.8, async (wait) => {
       for (let i = 0; i < 2; i++) {
         await wait(0.3);
@@ -199,6 +212,7 @@ const JOBS = {
         await mia.mouse.up(); await wait(0.9);
       }
     });
+    await snap(mia, 'home-dominoes');
   },
   async cue() {
     const s = await start({ lesson: MORE, learners: ['Mia', 'Leo', 'Sara'] }), mia = s.pages.Mia; await s.teach();
@@ -246,7 +260,7 @@ const JOBS = {
       if (style === 'adult') { await m.goto(BASE + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle'); }
       await m.goto(`${BASE}/learn/${id}?task=${LOOK.id}`); await m.locator('.task-frame .task-title').waitFor(); await quiet(m); await m.evaluate(() => document.fonts.ready); await m.mouse.move(2, 2); await rest(1500);
       const { x, y } = await m.locator('.task-frame').first().boundingBox();
-      await save(await m.screenshot({ clip: { x, y, width: 582, height: 290 } }), 'home-' + name, 1164);
+      await save(await m.screenshot({ clip: { x, y, width: 582, height: 470 } }), 'home-' + name, 1164);
     }
   },
   // Making a task with AI: the stand-in plays a job through the server's own code (test/mock/live.ts).

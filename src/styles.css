@@ -502,6 +502,7 @@ a.btn.primary { color: #ffffff; }
 .match-q { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); column-gap: 64px; row-gap: calc(4px * var(--dn-space, 1)); margin: calc(8px * var(--dn-space, 1)) 0 calc(16px * var(--dn-space, 1)); align-items: start; }
 .match-left, .match-right { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .match-left li { display: flex; align-items: baseline; gap: 4px; }
+.match-left > li > .q-num { min-width: 1.6em; }
 .match-item { display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; padding: calc(4px * var(--dn-space, 1)) 8px; margin-left: -8px; border-radius: 8px; cursor: pointer; line-height: calc(1.5 * var(--dn-line, 1)); }
 .match-item:disabled { cursor: default; }
 .match-item:not(:disabled):hover { background: var(--paper-soft); }
@@ -806,6 +807,7 @@ a.btn.primary { color: #ffffff; }
 .choice-node.d-radio { position: relative; }
 /* Flags (learner) */
 .flag-btn { border: 0; background: transparent; padding: 0 1px; cursor: pointer; font: inherit; display: inline-flex; align-items: flex-start; gap: 1px; }
+.q-num.flag-btn { font-family: var(--sans); font-weight: 600; }
 .flag-btn .flag-icon { display: inline-flex; width: 0; overflow: hidden; color: var(--accent-text); transition: width 0.12s; }
 .flag-btn:hover .flag-icon, .flag-btn.flagged .flag-icon { width: 9px; }
 .flag-btn:not(.flagged):hover .flag-icon { opacity: 0.45; }

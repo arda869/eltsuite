@@ -114,3 +114,4 @@
   .hp-hub ul { grid-template-columns: repeat(3, 76%); overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 24px; gap: 16px; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); }
   .hp-hub li { scroll-snap-align: start; }
 }
+#live .pic-panel { margin-top: 40px; }
