@@ -75,3 +75,16 @@ test('on a phone and in the dark, nothing of an item is lost', async () => {
   assert.match(phone, /\.k-cline \.dg-cells \{ grid-template-columns: minmax\(0, 1fr\)/, 'a cline has one box to a line');
   assert.match(/\.pp-bubble \{[^}]*\}/.exec(panels)[0], /background: var\(--paper\); color: var\(--ink\)/, 'a bubble’s words and paper change together');
 });
+
+test('a diagram too wide for its column goes down it, with every box in it', () => {
+  const cell = (words, attrs = {}) => ({ type: 'diagramCell', attrs, content: [P(words)] }), words = ['sightseeing', 'reservation', 'restaurant', 'timetable', 'aeroplane', 'passport', 'suitcase', 'souvenir', 'museum'];
+  const page = (kind, columns, list) => print(task({ type: 'diagram', attrs: { id: 'd', kind, title: '', labels: ['Hot', 'Cold'] }, content: list }), { columns }).split('<body')[1];
+  const has = (html, name) => { assert.match(html, new RegExp(`<[^>]+class="[^"]*${name}`)); for (const w of words) assert.match(html, new RegExp(w)); };
+  const mind = [cell('Travel'), ...words.map((w) => cell(w))];
+  has(page('mind', 1, mind), 'dgw-mid');
+  has(page('mind', 2, mind), 'dgw-out');
+  has(page('tree', 2, mind), 'dgw-out');
+  const cline = ['freezing', 'lukewarm', 'scorching', 'warm', 'hot'].map((w) => cell(w));
+  assert.match(page('cline', 2, cline), /class="dgw-fall"/);
+  assert.match(page('cline', 1, cline), /class="dgw-cols"/);
+});

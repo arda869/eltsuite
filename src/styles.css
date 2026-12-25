@@ -9292,6 +9292,6 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 /* A table that fills a phone keeps its words whole: narrower cells, columns as wide as their longest word, and only then
    a table that slides sideways. */
 @media (max-width: 640px) {
-  .table-wrap-task > table.tbl-sized { width: auto !important; min-width: 100%; max-width: none; table-layout: auto; }
-  .table-wrap-task > table.tbl-sized :is(td, th) { padding-inline: 7px !important; overflow-wrap: break-word; }
+  .table-wrap-task.table-wrap-task.table-wrap-task > table.tbl-sized { width: auto !important; min-width: 100%; max-width: none; table-layout: auto; }
+  .table-wrap-task.table-wrap-task.table-wrap-task > table.tbl-sized :is(td, th) { padding-inline: 7px !important; overflow-wrap: break-word; }
 }
