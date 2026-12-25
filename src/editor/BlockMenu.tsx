@@ -170,6 +170,8 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
   const dup = () => {
     const copyNode = renewed(node);
     editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, copyNode).scrollIntoView());
+    // Pressed in the settings: back to the task, so Ctrl+Z takes the copy away again.
+    editor.view.focus();
   };
   const up = () => {
     if (node.isInline) return moveInline(-1);
