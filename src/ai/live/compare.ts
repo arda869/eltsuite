@@ -5,7 +5,7 @@ import { numberQuestions } from '../../lib/questionNumbers';
 // out, what came is written beside it. Nothing here makes a difference up: two equal pages have no steps.
 
 export type CompareStep = { key: string; was: string; now: string; questions: number[] };
-export type Compared = { content: JSONContent; steps: CompareStep[]; numberAs: Record<string, { n: number; listed?: boolean; sub?: string }> };
+export type Compared = { content: JSONContent; steps: CompareStep[]; numberAs: Record<string, { n: number; listed?: boolean }> };
 
 const plain = (n: JSONContent): string => n.type === 'text' ? n.text ?? '' : n.type === 'gap' ? ' ___ ' : (n.content ?? []).map(plain).join(n.type === 'paragraph' ? '' : ' ') + (n.attrs?.options ? ' ' + JSON.stringify(n.attrs.options) : '') + (n.attrs?.data ? ' ' + JSON.stringify(n.attrs.data) : '');
 // Two nodes are the same when a learner would see the same: ids are only for us.
@@ -35,7 +35,7 @@ const ITEMS = ['listItem', 'dialogueLine'];
 export function compareContent(from: JSONContent | undefined, to: JSONContent | undefined, played: ReadonlySet<string> = new Set(), active = ''): Compared {
   const steps: CompareStep[] = [], numberAs: Compared['numberAs'] = {};
   const before = numberQuestions(from), after = numberQuestions(to);
-  const number = (q: typeof before, id: string, as: string) => { if (q.numbers[id] !== undefined) numberAs[as] = { n: q.numbers[id], listed: q.listed.has(id), sub: q.subOf[id] }; };
+  const number = (q: typeof before, id: string, as: string) => { if (q.numbers[id] !== undefined) numberAs[as] = { n: q.numbers[id], listed: q.listed.has(id) }; };
   // What went keeps the number it had, under a name of its own, so the rest of the page keeps its numbers.
   const past = (n: JSONContent): JSONContent => {
     const id = n.attrs?.id === undefined ? '' : 'was-' + n.attrs.id;

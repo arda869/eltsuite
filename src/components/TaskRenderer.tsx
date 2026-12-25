@@ -89,7 +89,7 @@ import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { drawnCards, isAnswered, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
-import { NUMBERED_TYPES, numberQuestions, paragraphLead, questionLeads, readOnlyClock } from '../lib/questionNumbers';
+import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 
@@ -135,7 +135,7 @@ type Props = {
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
-  numberAs?: Record<string, { n: number; listed?: boolean; sub?: string }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
+  numberAs?: Record<string, { n: number; listed?: boolean }>; // a question's number in the whole task, when only part of it is drawn (the lesson editor)
   reviewAllParts?: boolean; // author review: inspect every part without changing learner progression
 };
 
@@ -356,9 +356,10 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
   if (numberAs) for (const [qid, at] of Object.entries(numberAs)) {
     numbering.numbers[qid] = at.n;
     if (at.listed) numbering.listed.add(qid); else numbering.listed.delete(qid);
-    if (at.sub) numbering.subOf[qid] = at.sub; else delete numbering.subOf[qid];
   }
-  const { numbers, listed, subOf } = numbering;
+  const { numbers, listed } = numbering;
+  const plainExamples = numberedExamples(content);
+  const said = (id: string) => saidNumber(numbering, id);
   // Questions whose number is drawn at the start of their sentence (see 'paragraph').
   const leadNum = new Set<string>();
   const leads = questionLeads(content);
@@ -389,18 +390,16 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           type="button"
           className={'q-num flag-btn' + (flagged ? ' flagged' : '') + (listed.has(id) ? ' listed' : '')}
           title={flagged ? 'You marked this to look at again. Tap to take the mark away' : 'Mark it to look at again'}
-          aria-label={`Question ${numbers[id]}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
+          aria-label={`Question ${said(id)}: ${flagged ? 'you marked it to look at again. Tap to take the mark away' : 'mark it to look at again'}`}
           aria-pressed={flagged}
           onClick={() => onToggleFlag(id)}
         >
-          {!listed.has(id) && (subOf[id] ?? numbers[id])}
+          {!listed.has(id) && numbers[id]}
           <span className="flag-icon">{FLAG}</span>
         </button>
       );
     return listed.has(id) && offset === 0 ? null : (
-      <sup className={'q-num' + (subOf[id] && offset === 0 ? ' q-sub' : '')} aria-hidden="true">
-        {subOf[id] && offset === 0 ? subOf[id] : numbers[id] + offset}
-      </sup>
+      <sup className="q-num" aria-hidden="true">{numbers[id] + offset}</sup>
     );
   };
 
@@ -438,7 +437,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     if (radio)
       return (
         <span key={key} className="example-q radio" data-bk={key}>
-          <sup className="q-n">0</sup>
+          {!plainExamples.has(node) && <sup className="q-n">0</sup>}
           {options.map((o, i) => (
             <span key={i} className={'ex-opt' + (correct.includes(i) ? ' on' : '')}>
               <span className="ex-dot" aria-hidden="true" />
@@ -450,7 +449,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       );
     return (
       <span key={key} className="example-q" data-bk={key} title="Example">
-        <sup className="q-n">0</sup>
+        {!plainExamples.has(node) && <sup className="q-n">0</sup>}
         <span className="ex-answer">{answer || '…'}</span>
         {a.stem && <span className="wf-stem">{a.stem}</span>}
       </span>
@@ -497,14 +496,14 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       return (
         <span key={key} className="gap-wrap lg-wrap" data-qid={id}>
           {num(id)}
-          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${numbers[id]}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
+          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${said(id)}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
           {revealChip(node)}
         </span>
       );
     return (
       <span key={key} className="gap-wrap" data-qid={id}>
         {num(id)}
-        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${numbers[id]}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
+        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
         {revealChip(node)}
       </span>
@@ -567,7 +566,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         else onChange?.(id, chosen.includes(i) ? '' : i);
       };
       return (
-        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
           {num(id)}
           {shown.map(({ o, i }, k) => {
             const state = optionState(id, i, chosen, correct);
@@ -597,7 +596,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     }
     if (display === 'radio')
       return (
-        <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+        <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
           {!leadNum.has(id) && <span className="stack-num">{num(id)}</span>}
           <span className="stack">
             {choiceOptions(id, options, multi, display, a)}
@@ -606,7 +605,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         </span>
       );
     return (
-      <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${numbers[id]}`}>
+      <span key={key} className={'inline-choice d-' + display} data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
         {num(id)}
         {choiceOptions(id, options, multi, display, a)}
         {revealChip(node)}
@@ -725,7 +724,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
           key={id + pf(id)}
           className={'drop-slot' + (value ? ' filled' : '') + (picked ? ' ready' : '') + pf(id)}
           disabled={disabled}
-          aria-label={value ? `Question ${numbers[id]}: ${value}. Tap to remove` : `Question ${numbers[id]}: empty. Pick a word, then tap here`}
+          aria-label={value ? `Question ${said(id)}: ${value}. Tap to remove` : `Question ${said(id)}: empty. Pick a word, then tap here`}
           onClick={() => {
             if (picked) {
               onChange?.(id, picked);
@@ -873,11 +872,11 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}
             onChange={(v) => onChange?.(id, v)}
             disabled={wLocked}
-            label={`Question ${numbers[id]}`}
+            label={`Question ${said(id)}`}
           />
         ) : (
           <textarea
-            aria-label={`Question ${numbers[id]}`}
+            aria-label={`Question ${said(id)}`}
             value={typeof raw === 'string' ? raw : text}
             disabled={wLocked}
             rows={8}

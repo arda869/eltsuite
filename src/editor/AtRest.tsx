@@ -76,7 +76,7 @@ function screenView() {
   screenCache ??= Promise.all([import('../components/TaskRenderer'), import('../lib/questions'), import('../communicative/LocalActivity')]).then(([{ TaskRenderer }, { splitKey }, { LocalActivityMode }]) => (node: NodeViewProps['node'], at: NumberSpec | null) => {
     const { content, key } = splitKey({ type: 'doc', content: [node.toJSON()] }, true);
     const id = node.attrs?.id as string | undefined;
-    const numberAs = id && at ? { [id]: { n: at.qnN, listed: at.qnListed, sub: at.qnSub || undefined } } : undefined;
+    const numberAs = id && at ? { [id]: { n: at.qnN, listed: at.qnListed } } : undefined;
     return <LocalActivityMode.Provider value={true}><TaskRenderer content={content} responses={{}} revealed={key} disabled teacher reviewAllParts numberAs={numberAs} /></LocalActivityMode.Provider>;
   }).then((v) => (screenReady = v));
   return screenCache;

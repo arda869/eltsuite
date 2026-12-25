@@ -1,26 +1,26 @@
 import type { JSONContent } from '@tiptap/core';
 import { listLabel } from './listLabel';
-import { olStarts } from './olNumbers';
-import { numberQuestions } from './questionNumbers';
+import { numberQuestions, saidNumber } from './questionNumbers';
 import { isAnswered, questionIds, type Responses } from './questions';
 
 // What a question is called beside its task (the answers pane, one learner's answers): the number the
-// task itself shows. A matching set is “2–4”, two gaps in line 3 are “3a” and “3b”, and something with
+// task itself shows. A matching set is “2–4”, two gaps in line 3 are “3a” and “3b” (the line shows only its
+// 3, so in words they are its first and second answer), and something with
 // no number in the task (files to hand in, a game) has its own word, so “Question 3” is one thing only.
 export type QuestionName = { short: string; long: string };
 const WORDS: Record<string, string> = { reflect: 'Reflect', upload: 'Files', tt: 'Table', miniGame: 'Game' };
 
 export function questionNames(content: JSONContent | null | undefined): Record<string, QuestionName> {
-  const doc = content ?? null, qs = questionIds(doc), { numbers, listed, subOf } = numberQuestions(doc), starts = olStarts(doc);
-  // The numbered line each question is in, with its part's letter if the task has parts.
-  const lineOf: Record<string, string> = {}, partOf: Record<string, string> = {};
+  const doc = content ?? null, qs = questionIds(doc), q0 = numberQuestions(doc), { numbers, lines } = q0;
+  // The letter of the part each question is in, if the task has parts.
+  const partOf: Record<string, string> = {};
   let parts = 0;
-  const walk = (n: JSONContent, line: string, part: string) => {
+  const walk = (n: JSONContent, part: string) => {
     if (n.type === 'subTask') part = listLabel(++parts, 'a');
-    if (n.attrs?.id) { lineOf[n.attrs.id] = line; partOf[n.attrs.id] = part; }
-    n.content?.forEach((c, i) => walk(c, n.type === 'orderedList' ? listLabel((starts.get(n) ?? 1) + i, String(n.attrs?.listType ?? '1')) : n.type === 'bulletList' ? '' : line, part));
+    if (n.attrs?.id) partOf[n.attrs.id] = part;
+    n.content?.forEach((c) => walk(c, part));
   };
-  if (doc) walk(doc, '', '');
+  if (doc) walk(doc, '');
   const seen: Record<string, number> = {};
   return Object.fromEntries(qs.map((q) => {
     const n = numbers[q.id];
@@ -29,8 +29,8 @@ export function questionNames(content: JSONContent | null | undefined): Record<s
       const name = same > 1 ? `${word} ${(seen[word] = (seen[word] ?? 0) + 1)}` : word;
       return [q.id, { short: name, long: name }];
     }
-    const line = lineOf[q.id] && (listed.has(q.id) || subOf[q.id]) ? partOf[q.id] + lineOf[q.id] + (subOf[q.id] ?? '') : '';
-    if (line) return [q.id, { short: line, long: `Question ${line}` }];
+    const line = lines[q.id], part = partOf[q.id] ?? '';
+    if (line) return [q.id, { short: part + line.label + (line.of > 1 ? 'abcdefghijklmnopqrstuvwxyz'[line.at % 26] : ''), long: `Question ${part}${line.label ? saidNumber(q0, q.id) : ''}` }];
     const first = n ?? 1, last = first + rowsOfQuestion(doc, q.id) - 1;
     return [q.id, last > first ? { short: `${first}–${last}`, long: `Questions ${first}–${last}` } : { short: String(first), long: `Question ${first}` }];
   }));

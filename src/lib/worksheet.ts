@@ -25,6 +25,7 @@ import { isScored, optionLetter } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers, olStarts } from './olNumbers';
+import { NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
 import type { JSONContent } from '@tiptap/react';
 import { boxPhoto, boxWords, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
 import { resolveTable, type TableLike } from './tableModel';
@@ -65,7 +66,6 @@ export type Run = {
   stack?: string[];
   stackRuns?: (Run[] | null)[]; // the options with their marks, printed in place of the plain ones
   num?: number;
-  ql?: string; // the question's printed label when it isn't its number: a, b for two questions in one numbered line
   ol?: string; // an option letter (A, B, C) in front of an option
   picked?: number[]; // options or stack: the ones a learner chose, ringed on their own copy
   bold?: boolean;
@@ -175,13 +175,22 @@ const text = (n?: JSONContent): string => (n ? (n.text ?? '') + (n.content ?? []
 
 // Gap lengths a teacher can choose for paper (in the units the print uses for a blank).
 const GAP: Record<string, number> = { short: 8, medium: 18, long: 36 };
+/** Every question with an id, so its number can be looked up (older and imported tasks can have some without). */
+function withIds(content: JSONContent): JSONContent {
+  let k = 0;
+  const fix = (n: JSONContent): JSONContent => {
+    const kids = n.content?.map(fix), needs = NUMBERED_TYPES.includes(n.type ?? '') && !n.attrs?.id;
+    return needs || kids?.some((c, i) => c !== n.content![i]) ? { ...n, ...(needs ? { attrs: { ...n.attrs, id: `paper-q${++k}` } } : {}), ...(kids ? { content: kids } : {}) } : n;
+  };
+  return fix(content);
+}
 // Elements that only work on a screen, by name, for the note in the worksheet view.
 /** What a slide draws in its own way, not as paper does (src/slides/live.ts). */
 const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
 const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChart: 'Phonemic chart', phonCard: 'Sound card', lessonLink: 'Link to another task', refList: 'Reference list', stress: 'Word stress', poll: 'Poll' };
 
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {
-  t = { ...t, content: dropSourceNumbers(t.content) };
+  t = { ...t, content: withIds(dropSourceNumbers(t.content)) };
   // A learner printing their own copy with their answers written in (learnerPrint.ts).
   // The answers, put where they go: only for slides, and never for a question without a right answer.
   const keyed = <T extends object>(a: Record<string, any>, extra: T): Partial<T> => (t.keyed && !a.noCorrectAnswer ? extra : {});
@@ -193,8 +202,19 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   let cur: Block[] = blocks;
   // Numbered lists carry on through the task, so no two questions share a number.
   const listStart = olStarts(t.content);
-  const answers: WsTask['answers'] = [];
+  const answers: (WsTask['answers'][number] & { line?: string })[] = [];
+  // Which questions show a number, and which: decided once, for screen and paper (questionNumbers.ts).
+  const numbering = numberQuestions(t.content), plainExamples = numberedExamples(t.content);
   let n = 0;
+  let onPaper = 0; // numbers a printed game took, which the screen doesn't count
+  const numbered = (a: Record<string, any>) => { const own = numbering.lines[a.id] ? numbering.numbers[a.id] : (numbering.numbers[a.id] ?? n - onPaper + 1) + onPaper; n = own; };
+  /** The number before a question; none in a line that has its own, or for the only question of a task. */
+  const numOf = (a: Record<string, any>): Run[] => (numbering.listed.has(a.id) ? [] : [{ num: n }]);
+  // In the answer key, a question in a numbered line is under the line's number, and all of a line's answers are one.
+  const answer = (a: Record<string, any>, text: string) => {
+    const line = numbering.lines[a.id];
+    answers.push({ n, text, ...(line ? { label: [subtaskLabel, line.label].filter(Boolean).join('.'), line: String(line.key) } : numbering.listed.has(a.id) ? { label: '' } : {}) });
+  };
   let marks = 0;
   const cutouts: NonNullable<WsTask['cutouts']> = [];
   // Every word to drag in the task, read first: the word box usually comes before its gaps.
@@ -254,50 +274,51 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         case 'gap':
         case 'choice':
           if (a.example) {
+            const zero: Run[] = plainExamples.has(node) ? [] : [{ num: 0 }];
             // An example: 0, with the answer written in. Not in the key and not marked.
             const opts: string[] = a.options ?? [];
             const correct: number[] = Array.isArray(a.correct) ? a.correct : [a.correct];
             const ans = node.type === 'gap' ? (a.answers ?? [])[0] ?? '' : correct.map((i) => opts[i]).filter(Boolean).join(', ');
-            out.push({ num: 0 }, { t: ans, italic: true, u: true, ex: true });
+            out.push(...zero, { t: ans, italic: true, u: true, ex: true });
             if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
             break;
           }
           if (node.type === 'choice') {
-            n++;
+            numbered(a);
             const opts: string[] = a.options ?? [];
             const correct: number[] = Array.isArray(a.correct) ? a.correct : [a.correct];
             marks++;
-            answers.push({ n, text: correct.map((i) => opts[i]).filter(Boolean).join(', ') });
+            answer(a, correct.map((i) => opts[i]).filter(Boolean).join(', '));
             const printable = opts.map((option, index) => ({ text: option.trim(), index })).filter(option => option.text);
             const picks = own(a.id)?.picks ?? [];
             const picked = printable.map((option, k) => (picks.includes(option.index) ? k : -1)).filter((k) => k >= 0);
             const chosen = { ...(picked.length ? { picked } : {}), ...keyed(a, { right: printable.flatMap((option, k) => (correct.includes(option.index) ? [k] : [])) }) };
-            if (a.display === 'radio') out.push({ num: n }, { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen, ...(t.keyed && a.multi ? { many: true } : {}) });
-            else out.push({ num: n }, { options: printable.map(option => option.text), ...chosen });
+            if (a.display === 'radio') out.push(...numOf(a), { stack: printable.map(option => `${LET[option.index]}  ${option.text}`), ...chosen, ...(t.keyed && a.multi ? { many: true } : {}) });
+            else out.push(...numOf(a), { options: printable.map(option => option.text), ...chosen });
             break;
           }
           {
-          n++;
+          numbered(a);
           marks++;
-          answers.push({ n, text: (a.answers ?? []).join(' / ') });
+          answer(a, (a.answers ?? []).join(' / '));
           const said = own(a.id)?.text;
-          if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
-          else if (a.letters && a.pattern) out.push({ num: n }, { letters: String(a.pattern), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
-          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
+          if (said) out.push(...numOf(a), { t: said, italic: true, u: true, ex: true });
+          else if (a.letters && a.pattern) out.push(...numOf(a), { letters: String(a.pattern), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
+          else out.push(...numOf(a), { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
           if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
           break;
           }
         case 'dropgap': {
           if (a.example) {
-            out.push({ num: 0 }, { t: String(a.answer ?? ''), italic: true, u: true, ex: true });
+            out.push(...(plainExamples.has(node) ? [] : [{ num: 0 }]), { t: String(a.answer ?? ''), italic: true, u: true, ex: true });
             break;
           }
-          n++;
+          numbered(a);
           marks++;
-          answers.push({ n, text: a.answer ?? '' });
+          answer(a, a.answer ?? '');
           const said = own(a.id)?.text;
-          if (said) out.push({ num: n }, { t: said, italic: true, u: true, ex: true });
-          else out.push({ num: n }, { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }), ...(t.keyed ? { drop: true } : {}) });
+          if (said) out.push(...numOf(a), { t: said, italic: true, u: true, ex: true });
+          else out.push(...numOf(a), { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }), ...(t.keyed ? { drop: true } : {}) });
           break;
         }
         case 'inlineMedia':
@@ -450,34 +471,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const start = listStart.get(node) ?? (typeof a.start === 'number' ? a.start : 1);
         node.content?.forEach((li, i) => {
           const label = listLabel(start + i, String(a.listType ?? '1'));
-          const firstBlock = cur.length;
-          const firstAnswer = answers.length;
+          // The line's number is its questions' number, however many there are (questionNumbers.ts).
           li.content?.forEach((child, k) => walk(child, 'number', k ? '' : label + '.'));
-          // One question in the line: the line's number is its number, so it needs no other.
-          // Two or more: they are a, b, c of that line (1a, 1b in the answer key).
-          const got = answers.slice(firstAnswer);
-          if (!got.length) return;
-          const markerOf = (answer: { n: number }) => {
-            for (const block of cur.slice(firstBlock)) {
-              if (block.kind !== 'p' || block.list !== 'number') continue;
-              const at = block.runs.findIndex(run => run.num === answer.n && run.ql === undefined);
-              if (at !== -1) return { block, at };
-            }
-            return null;
-          };
-          const markers = got.map(markerOf);
-          if (markers.some((m) => !m)) return;
-          const base = subtaskLabel ? subtaskLabel + '.' + label : label;
-          if (got.length === 1) {
-            markers[0]!.block.runs.splice(markers[0]!.at, 1);
-            got[0].label = base;
-            return;
-          }
-          got.forEach((answer, k) => {
-            const m = markers[k]!;
-            m.block.runs[m.at] = { ...m.block.runs[m.at], ql: LET[k] };
-            answer.label = base + LET[k];
-          });
         });
         return;
       }
@@ -492,8 +487,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const pairs: { left: string; right: string }[] = open ? (a.left as unknown[]).map((left) => ({ left: String(left ?? ''), right: '' })) : a.pairs ?? [];
         const extras: string[] = a.extras ?? [];
         const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()).sort(abc) : [...pairs.map((p) => p.right), ...extras].sort(abc);
-        const first = n + 1;
-        n += Math.max(1, pairs.length);
+        numbered(a);
+        const first = n;
+        n += Math.max(1, pairs.length) - 1;
         marks += pairs.length;
         answers.push({ n: first, letters: true, ...(pairs.length > 1 ? { label: `${first}–${first + pairs.length - 1}` } : {}), text: open ? '' : pairs.map((p, i) => `${first + i} ${LET[right.indexOf(p.right)]}`).join(', ') });
         const rows = own(a.id)?.rows;
@@ -502,12 +498,12 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'mcq': {
-        n++;
+        numbered(a);
         const options: string[] = Array.isArray(a.options) ? a.options : [];
         const picks = own(a.id)?.picks ?? [];
         const marked = options.map((_, i) => (richWordsOf(a, `options.${i}`) ? runsOf(inlineOf(richWordsOf(a, `options.${i}`))) : null));
-        cur.push({ kind: 'p', runs: [{ num: n }, ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}), ...(options[a.correct] ? keyed(a, { right: [Number(a.correct)] }) : {}) }], list, mark });
-        if (options[a.correct]) answers.push({ n, text: options[a.correct] });
+        cur.push({ kind: 'p', runs: [...numOf(a), ...richOr(a, 'prompt', String(a.prompt || 'Choose an answer.')), { stack: options.map((option, i) => `${UP[i]}  ${option}`), ...(marked.some(Boolean) ? { stackRuns: marked } : {}), ...(picks.length ? { picked: picks } : {}), ...(options[a.correct] ? keyed(a, { right: [Number(a.correct)] }) : {}) }], list, mark });
+        if (options[a.correct]) answer(a, options[a.correct]);
         return;
       }
       case 'tt': {
@@ -594,20 +590,20 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         return;
       }
       case 'order': {
-        n++;
+        numbered(a);
         marks++;
-        answers.push({ n, text: a.sentence ?? '' });
+        answer(a, a.sentence ?? '');
         // Without the key a learner's copy has the words as they were mixed for them.
         const words = a.sentence || !Array.isArray(a.words) ? seeded(String(a.sentence ?? '').split(/\s+/), String(a.sentence ?? '')) : (a.words as unknown[]).map(String);
-        cur.push({ kind: 'p', runs: [{ num: n }, { t: words.join(' / '), italic: true }] });
+        cur.push({ kind: 'p', runs: [...numOf(a), { t: words.join(' / '), italic: true }] });
         const said = own(a.id)?.text;
         cur.push({ kind: 'lines', n, count: 1, ...(said ? { text: said } : {}), ...keyed(a, { ans: String(a.sentence ?? '') }) });
         return;
       }
       case 'writing': {
-        n++;
+        numbered(a);
         marks += Number(a.points) || 5;
-        answers.push({ n, text: a.model ? 'Model: ' + a.model : '(marked by the teacher)' });
+        answer(a, a.model ? 'Model: ' + a.model : '(marked by the teacher)');
         const min = Number(a.minWords) || 0;
         const rawMax = Number(a.maxWords) || 0;
         const max = rawMax >= min ? rawMax : 0;
@@ -633,51 +629,51 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           (d.questions ?? []).filter(Boolean).forEach((q: string) => cur.push({ kind: 'p', runs: listOr(a, 'q', q), list: 'bullet' }));
           return;
         }
-        n++;
+        numbered(a);
         // A learner's copy without the key is already split: print it as they see it.
         const { pub, key } = a.printPub ? { pub: d, key: null } : splitPack(kind, d, 'ws');
-        if (key) answers.push({ n, text: packAnswerText({ kind: 'pack', t: kind, k: key }, pub) });
+        if (key) answer(a, packAnswerText({ kind: 'pack', t: kind, k: key }, pub));
         if (key) marks += Math.max(1, scorePack({ kind: 'pack', t: kind, k: key }, undefined).max);
-        const pre: Run = { num: n };
+        const pre = numOf(a);
         const firstMade = cur.length;
         switch (kind) {
           case 'fix':
-            cur.push({ kind: 'p', runs: [pre, { t: 'Find and correct the mistake: ' }, ...richOr(a, 'sentence', String(d.sentence ?? (Array.isArray(d.toks) ? d.toks.join(' ') : '')))] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Find and correct the mistake: ' }, ...richOr(a, 'sentence', String(d.sentence ?? (Array.isArray(d.toks) ? d.toks.join(' ') : '')))] });
             cur.push({ kind: 'lines', n, count: 1 });
             break;
           case 'categorise':
-            cur.push({ kind: 'p', runs: [pre, { t: 'Put each word in the right column.' }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Put each word in the right column.' }] });
             cur.push(boxOf(pub.items, 'Words', a, 'item'));
             cur.push({ kind: 'table', head: true, rows: [pub.cats, ...Array.from({ length: Math.max(3, Math.ceil(pub.items.length / Math.max(1, pub.cats.length)) + 1) }, () => pub.cats.map(() => ''))], ...((pub.cats as string[]).some((c) => wordRuns(a, 'cat', c)) ? { cells: [(pub.cats as string[]).map((c) => listOr(a, 'cat', c))] } : {}) });
             break;
           case 'transform':
-            cur.push({ kind: 'p', runs: [pre, ...richOr(a, 'first', String(d.first ?? ''))] });
+            cur.push({ kind: 'p', runs: [...pre, ...richOr(a, 'first', String(d.first ?? ''))] });
             cur.push({ kind: 'p', runs: [{ t: String(d.keyWord ?? '').toUpperCase(), bold: true, kw: true }] });
             cur.push({ kind: 'p', runs: [...richOr(a, 'before', String(d.before ?? '')), { t: ' ' }, { blank: 24 }, { t: ' ' }, ...richOr(a, 'after', String(d.after ?? ''))] });
             break;
           case 'highlight': {
             const instr: Run[] = richWordsOf(a, 'instruction') ? richOr(a, 'instruction', '') : [{ t: String(d.instruction ?? ''), bold: true }];
-            if(pub.format==='dialogue'&&Array.isArray(pub.turns)){cur.push({kind:'p',runs:[pre,...instr]});pub.turns.forEach((turn:{speaker:string;start:number;end:number})=>cur.push({kind:'p',runs:[{t:turn.speaker?turn.speaker+': ':'',bold:true},{t:pub.toks.slice(turn.start,turn.end).join(' ').replace(/\s+([.,!?;:])/g,'$1')}]}));}
-            else cur.push({ kind: 'p', runs: [pre, ...instr, { t: ' ' }, { t: pub.toks.join(' ') }] });
+            if(pub.format==='dialogue'&&Array.isArray(pub.turns)){cur.push({kind:'p',runs:[...pre,...instr]});pub.turns.forEach((turn:{speaker:string;start:number;end:number})=>cur.push({kind:'p',runs:[{t:turn.speaker?turn.speaker+': ':'',bold:true},{t:pub.toks.slice(turn.start,turn.end).join(' ').replace(/\s+([.,!?;:])/g,'$1')}]}));}
+            else cur.push({ kind: 'p', runs: [...pre, ...instr, { t: ' ' }, { t: pub.toks.join(' ') }] });
             break;
           }
           case 'sentences':
-            cur.push({ kind: 'p', runs: [pre, { t: 'Put in the right order:', bold: true }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Put in the right order:', bold: true }] });
             pub.items.forEach((s: string, i: number) => cur.push({ kind: 'p', runs: [{ ol: UP[i] }, ...listOr(a, 'item', s)] }));
             cur.push({ kind: 'lines', n, count: 1 });
             break;
           case 'label':
-            cur.push({ kind: 'p', runs: [pre, { t: 'Write the right label next to each number.' }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Write the right label next to each number.' }] });
             if (pub.image) cur.push({ kind: 'p', runs: [{ pic: { src: String(pub.image), size: String(d.imageSize ?? 'full'), label: '', pts: pub.points.map((p: { x: number; y: number }) => ({ x: p.x, y: p.y })) } }] });
             cur.push(boxOf(pub.labels, 'Labels', a, 'label'));
             cur.push({ kind: 'p', runs: pub.points.flatMap((_: unknown, i: number) => [{ t: `${i ? '    ' : ''}${i + 1} ` }, { blank: 12 }]) });
             break;
           case 'odd':
-            cur.push({ kind: 'p', runs: [pre, { t: 'Circle the odd one out.' }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Circle the odd one out.' }] });
             cur.push(boxOf(pub.words, 'Odd one out', a, 'word'));
             break;
           case 'gapped':
-            cur.push({ kind: 'p', runs: [pre, { t: String(pub.text ?? '').replace(/\{\{(\d+)\}\}/g, ' [ $1 ] ') }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: String(pub.text ?? '').replace(/\{\{(\d+)\}\}/g, ' [ $1 ] ') }] });
             pub.options.forEach((o: string, i: number) => cur.push({ kind: 'p', runs: [{ ol: UP[i] }, ...listOr(a, 'sent', o)] }));
             break;
           case 'matching': {
@@ -694,11 +690,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             break;
           }
           case 'dictation':
-            cur.push({ kind: 'p', runs: [pre, { t: `Dictation (${pub.count} words): your teacher reads the sentence.` }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: `Dictation (${pub.count} words): your teacher reads the sentence.` }] });
             cur.push({ kind: 'lines', n, count: 2 });
             break;
           case 'pairs':
-            pub.items.forEach((it: { options: string[] }, i: number) => cur.push({ kind: 'p', runs: [i === 0 ? pre : { t: '' }, { t: `${i + 1}. Circle the word you hear: ` }, { t: it.options.join(' / ') }] }));
+            pub.items.forEach((it: { options: string[] }, i: number) => cur.push({ kind: 'p', runs: [...(i === 0 ? pre : []), { t: `${i + 1}. Circle the word you hear: ` }, { t: it.options.join(' / ') }] }));
             break;
           case 'crossword': {
             const rows: string[][] = Array.from({ length: pub.rows }, () => Array(pub.cols).fill('■'));
@@ -706,7 +702,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
               // A word that crosses the start of another leaves its number there.
               for (let i = 0; i < c.len; i++) { const row = rows[c.dir === 'across' ? c.row : c.row + i], at = c.dir === 'across' ? c.col + i : c.col; if (i === 0) row[at] = String(c.n); else if (row[at] === '■') row[at] = ' '; }
             });
-            cur.push({ kind: 'p', runs: [pre, { t: 'Crossword', bold: true }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Crossword', bold: true }] });
             // No words yet (a new crossword, or one whose answers have not arrived): no grid to draw.
             if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
             (['across', 'down'] as const).forEach((dir) => {
@@ -717,14 +713,14 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           }
           case 'wordsearch': {
             const rows: string[][] = Array.from({ length: pub.size }, (_, r) => (pub.grid as string[]).slice(r * pub.size, (r + 1) * pub.size));
-            cur.push({ kind: 'p', runs: [pre, { t: 'Word search', bold: true }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: 'Word search', bold: true }] });
             if (rows.length) cur.push({ kind: 'table', rows: [rows[0].map(() => ''), ...rows] });
             if ((pub.clues ?? []).length) cur.push({ kind: 'p', runs: [{ t: 'Find: ', bold: true }, { t: pub.clues.map((c: { clue: string; len: number }) => `${c.clue} (${c.len})`).join('  ·  ') }] });
             break;
           }
           case 'snake': {
             // The letters wind across the page; learners circle the words.
-            cur.push({ kind: 'p', runs: [pre, { t: `Find ${pub.count} ${pub.count === 1 ? 'word' : 'words'} in the snake and circle them.` }] });
+            cur.push({ kind: 'p', runs: [...pre, { t: `Find ${pub.count} ${pub.count === 1 ? 'word' : 'words'} in the snake and circle them.` }] });
             cur.push({ kind: 'snake', letters: String(pub.letters ?? '') });
             if (pub.clues?.length) pub.clues.forEach((c: { clue: string; len: number }, i: number) => cur.push({ kind: 'p', runs: [{ t: `${i + 1}  `, bold: true }, { t: `${c.clue} (${c.len})` }] }));
             break;
@@ -812,7 +808,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       {
         const game = minigameOnPaper(a, n);
         cur.push(...game.blocks); answers.push(...game.answers);
-        n += game.count; marks += game.count;
+        n += game.count; onPaper += game.count; marks += game.count;
         return;
       }
       case 'flashDeck': {
@@ -881,13 +877,13 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // A calendar question is numbered like any question; its answers go to the answer key.
         const cal = calAttrs(a);
         if (cal.mode !== 'read') {
-          n++;
+          numbered(a);
           const key = { kind: 'calendar' as const, slots: Object.fromEntries(cal.slots.filter((x: CalSlot) => x.blank && !x.example).map((x: CalSlot) => [x.id, x.answers ?? []])), expect: cal.expect, review: cal.review, ...(isPair(cal) ? { pair: true } : {}) };
           const shared = isPair(cal) ? pairShared(pairFree(cal)) : [];
           const text = isPair(cal) ? (shared.length === 1 ? `Both learners are free: ${pairSlotLabel(cal, shared[0])}` : '') : calendarKeyText(cal, key);
-          if (text) answers.push({ n, text });
+          if (text) answer(a, text);
           marks += scoreCalendar(key, undefined).max;
-          cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, ...keyed(a, { full: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, example: true } : x)) } }), n, ...richOf(a, ['title']) });
+          cur.push({ kind: 'calendar', attrs: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, answers: [] } : x)), expect: [] }, ...keyed(a, { full: { ...a, slots: cal.slots.map((x: CalSlot) => (x.blank && !x.example ? { ...x, example: true } : x)) } }), ...(numbering.listed.has(a.id) ? {} : { n }), ...richOf(a, ['title']) });
         } else cur.push({ kind: 'calendar', attrs: a, ...richOf(a, ['title']) });
         return;
       }
@@ -895,10 +891,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // Set the time is numbered like any question; learners draw the hands and the time goes to the answer key.
         const ck = clockAttrs(a);
         if (ck.mode === 'set') {
-          n++;
+          numbered(a);
           const text = a.noCorrectAnswer ? '' : clockKeyText({ kind: 'clock', answer: ck.answer });
-          if (text) { answers.push({ n, text }); marks += 1; }
-          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, ...(ck.answer ? keyed(a, { full: { ...a, mode: 'show', time: ck.answer } }) : {}), n, ...richOf(a, ['prompt']) });
+          if (text) { answer(a, text); marks += 1; }
+          cur.push({ kind: 'clock', attrs: { ...a, answer: '' }, ...(ck.answer ? keyed(a, { full: { ...a, mode: 'show', time: ck.answer } }) : {}), ...(numbering.listed.has(a.id) ? {} : { n }), ...richOf(a, ['prompt']) });
         } else cur.push({ kind: 'clock', attrs: a, ...richOf(a, ['prompt']) });
         return;
       }
@@ -1007,32 +1003,15 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     node.content?.forEach(inlineRefs);
   };
   inlineRefs(t.content); if (effectiveInstrDoc) inlineRefs(effectiveInstrDoc);
-  // A task with one question needs no number for it (and none in the key). Not when there is an example (0).
-  if (answers.length === 1 && answers[0].label === undefined && n === answers[0].n) {
-    const only = answers[0];
-    const all: Block[] = [];
-    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks), b.kind === 'panels' && b.panels.forEach((p) => gather(p.blocks))));
-    gather(blocks);
-    const example = all.some((b) => b.kind === 'p' && b.runs.some((r) => r.num === 0));
-    const holders = all.filter((b): b is Extract<Block, { kind: 'p' }> => b.kind === 'p' && b.runs.some((r) => r.num === only.n));
-    if (!example && holders.length === 1 && !all.some((b) => b.kind === 'match')) {
-      holders[0].runs = holders[0].runs.filter((r) => r.num !== only.n);
-      only.label = '';
-    }
+  // The answers of one numbered line are one line of the key: “3 has, been”.
+  for (let i = 0; i < answers.length; i++) {
+    const { line } = answers[i];
+    let to = i + 1;
+    while (line && answers[to]?.line === line) to++;
+    const said = answers.splice(i + 1, to - i - 1).reduce((all, a) => [...all, a.text], [answers[i].text]);
+    answers[i].text = said.join(said.some((x) => x.includes(',')) ? '; ' : ', ');
   }
-  // The same for a calendar or a Set the time clock, which carry their own number.
-  if (n === 1 && (answers.length === 0 || (answers.length === 1 && answers[0].n === 1 && answers[0].label === undefined))) {
-    const all: Block[] = [];
-    const gather = (bs: Block[]) => bs.forEach((b) => (all.push(b), (b.kind === 'callout' || b.kind === 'subtask') && gather(b.blocks), b.kind === 'panels' && b.panels.forEach((p) => gather(p.blocks))));
-    gather(blocks);
-    const numbered = all.filter((b): b is Extract<Block, { kind: 'calendar' | 'clock' }> => (b.kind === 'calendar' || b.kind === 'clock') && b.n === 1);
-    const others = all.some((b) => (b.kind === 'p' && b.runs.some((r) => r.num !== undefined)) || b.kind === 'match');
-    if (numbered.length === 1 && !others) {
-      delete numbered[0].n;
-      const own = answers.find((x) => x.n > 0) ?? answers[0];
-      if (own) own.label = '';
-    }
-  }
+  answers.forEach((a) => delete a.line);
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
   // Young learner: the pictures of what to do, from the instruction's verbs (a saved paper instruction if there is one).
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
@@ -1113,7 +1092,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       if (r.options) return [new TextRun({ text: ' ' + r.options.join('  /  ') + ' ', font: SANS, size: S(20) })];
       if (r.stack) return r.stack.map((o) => new TextRun({ text: '      ' + o, break: 1, font: SERIF }));
       if (r.aref) return [new TextRun({ text: refText(r.aref), bold: true, font: SANS, color: (r.aref.colour || '').replace('#', '') || ACC_INK })];
-      if (r.num !== undefined) return [new TextRun({ text: ` ${r.ql ?? r.num} `, bold: true, font: SERIF, color: ACC_INK })];
+      if (r.num !== undefined) return [new TextRun({ text: ` ${r.num} `, bold: true, font: SERIF, color: ACC_INK })];
       if (r.ol) return [new TextRun({ text: `${r.ol}  `, bold: true, font: SANS, color: '8A847D' })];
       const q = /^\s*\((\d+)\)\s*$/.exec(r.t ?? '');
       if (q) return [new TextRun({ text: ` ${q[1]} `, bold: true, font: SANS, size: S(16), color: ACC, superScript: false })];

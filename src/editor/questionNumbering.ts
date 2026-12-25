@@ -2,31 +2,34 @@ import { Extension, type JSONContent } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { numberQuestions, paragraphLead, questionLabel, questionLeads } from '../lib/questionNumbers';
+import { numberedExamples, numberQuestions, paragraphLead, questionLabel, questionLeads } from '../lib/questionNumbers';
 
 // The lesson editor shows each question's number in the whole task, worked out by the same function
 // as the learners' screen (src/lib/questionNumbers.ts), so the editor, the learners' view and paper
-// agree. A question in the text gets `data-qn` and `--qn` (its number, a letter, or '' for none; the CSS
+// agree. A question in the text gets `data-qn` and `--qn` (its number, or '' for none; the CSS
 // draws it), a sentence numbered at its start gets `data-qn-lead`, and a question drawn as learners see it
 // (src/editor/AtRest.tsx) reads its number from the decoration's spec.
 
-export type NumberSpec = { qnN: number; qnListed: boolean; qnSub: string };
+export type NumberSpec = { qnN: number; qnListed: boolean };
 
 function decorate(doc: PMNode): DecorationSet {
   const json = doc.toJSON() as JSONContent;
   const q = numberQuestions(json);
   const leads = questionLeads(json);
+  const plainExamples = numberedExamples(json);
   const decos: Decoration[] = [];
   // The document and its JSON have the same children, one for one.
   const visit = (node: PMNode, j: JSONContent | undefined, pos: number) => {
     if (!j) return;
     const id = node.attrs?.id as string | undefined;
     if (id && q.numbers[id] !== undefined) {
-      const spec: NumberSpec = { qnN: q.numbers[id], qnListed: q.listed.has(id), qnSub: q.subOf[id] ?? '' };
+      const spec: NumberSpec = { qnN: q.numbers[id], qnListed: q.listed.has(id) };
       // The label goes on the node view's outer element; its question reads it as --qn.
       const label = questionLabel(q, id);
       decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-qn': label, style: `--qn: "${label}"` }, spec));
     }
+    // An example in a line with its own number shows no 0.
+    if (plainExamples.has(j)) decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-qn-plain': '' }));
     if (node.type.name === 'paragraph') {
       const { lead } = paragraphLead(j, leads);
       const label = lead ? questionLabel(q, lead) : '';
