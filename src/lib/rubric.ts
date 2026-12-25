@@ -17,3 +17,13 @@ export function criteriaOf(a: { rubric?: string; criteria?: Criterion[] } | unde
   return c.length ? c : null;
 }
 export const maxOf = (c: Criterion[]) => c.reduce((s, x) => s + (x.max || 0), 0);
+
+// A mark as it is typed: “3.5”, or “3,5” as many teachers write it. No more than the marks there are, one
+// decimal place or two. Nothing typed yet, or only a point, is no mark.
+export function markFrom(typed: string, out: number): number | null {
+  const [whole, ...rest] = typed.replace(/,/g, '.').replace(/[^0-9.]/g, '').split('.');
+  if (!whole && !rest.join('')) return null;
+  return Math.min(out, Number(`${whole || 0}.${rest.join('').slice(0, 2) || 0}`));
+}
+/** What the mark box shows: the words being typed while they mean the mark, else the mark. */
+export const markShown = (typed: string, score: number | null, out: number) => (typed && markFrom(typed, out) === score && (score === null || Number(typed.replace(/,/g, '.')) <= out) ? typed : score === null ? '' : String(score));

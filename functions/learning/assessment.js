@@ -4,6 +4,7 @@ import { getDatabase } from 'firebase-admin/database';
 import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
+import { readSharedPicks } from './shared-picks.js';
 
 // True while the teacher has long answers to read or corrections to look at. The Classes
 // list asks for these answers only (src/lib/needs.ts keeps the same rule).
@@ -18,17 +19,7 @@ const denied = () => new HttpsError('permission-denied', 'This assessment is not
 export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
-  const picks = [];
-  const visit = node => {
-    if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) picks.push(String(node.attrs.id));
-    node?.content?.forEach(visit);
-  };
-  visit(content);
-  const sharedPicks = {};
-  await Promise.all(picks.map(async id => {
-    const pick = await root.collection('picks').doc(`${taskRef.id}_${id}`).get();
-    if (pick.exists) sharedPicks[id] = { h: pick.get('h') ?? [], b: pick.get('b') ?? [] };
-  }));
+  const sharedPicks = await readSharedPicks(root, taskRef, t, content);
   return { content, key, sharedPicks };
 }
 

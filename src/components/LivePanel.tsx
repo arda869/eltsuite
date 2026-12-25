@@ -18,7 +18,7 @@ import { saveMark, setCorrection, type Correction, type Mark } from '../lib/task
 import { addAnnotation, removeAnnotation, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
-import { criteriaOf } from '../lib/rubric';
+import { criteriaOf, markFrom, markShown } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
 import './live-panel.css';
@@ -450,6 +450,12 @@ const Cross = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" 
 /** Nothing in the task but writing to do, so its page would only show the writing a second time. */
 const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => n.type === 'writing' || (n.type === 'paragraph' && !n.content?.length));
 
+// The mark keeps the words being typed, so “3.” can become 3.5.
+function MarkInput({ out, score, readOnly, onChange }: { out: number; score: number | null; readOnly: boolean; onChange: (score: number | null) => void }) {
+  const [typed, setTyped] = useState('');
+  return <input inputMode="decimal" aria-label={`Mark, out of ${out}`} value={markShown(typed, score, out)} placeholder="–" readOnly={readOnly} onBlur={() => setTyped('')} onChange={(e) => { const v = e.target.value.replace(/[^0-9.,]/g, ''); setTyped(v); onChange(markFrom(v, out)); }} />;
+}
+
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
 export function AnswerWindow({ classId, taskId, learner, group, answer, content, answerKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const questions = questionIds(content);
@@ -508,7 +514,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer, content,
               const out = criteriaOf(nodes[q.id]?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? ((nodes[q.id]?.attrs?.points as number) || 5);
               return (
                 <div key={q.id} className="mark-block">
-                <div className="mk-paper">
+                <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
                   {open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
                   <div className="mk-foot">
@@ -551,7 +557,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer, content,
                   </div>
                 )}
                   {!open && <span className="mk-label"><b>Mark</b><span className="mark-score">
-                    <input inputMode="numeric" aria-label={`Mark, out of ${out}`} value={m.score ?? ''} placeholder="–" readOnly={!!criteriaOf(nodes[q.id]?.attrs)} onChange={(e) => change((d) => ({ ...d, [q.id]: { ...m, score: e.target.value === '' ? null : Math.min(out, Math.max(0, Number(e.target.value.replace(/[^0-9.]/g, '')))) } }), q.id)} />
+                    <MarkInput out={out} score={m.score} readOnly={!!criteriaOf(nodes[q.id]?.attrs)} onChange={(score) => change((d) => ({ ...d, [q.id]: { ...m, score } }), q.id)} />
                     <span className="hint">out of {out}</span>
                   </span></span>}
                   <label className="mk-label"><b>Comment</b>

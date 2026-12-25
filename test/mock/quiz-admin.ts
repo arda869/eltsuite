@@ -22,6 +22,7 @@ function docRef(path: string): any {
       await fs.setDoc(fs.doc({}, path) as never, v);
     },
     collection: (c: string) => colRef(path + '/' + c),
+    get parent() { return colRef(path.split('/').slice(0, -1).join('/')); },
     listCollections: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((c) => colRef(path + '/' + c)),
   };
 }
