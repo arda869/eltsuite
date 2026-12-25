@@ -8820,7 +8820,10 @@ const J = {
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
     await addWin.getByRole('radio', { name: /Demo/ }).click();
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), addWin.getByRole('button', { name: /^Add to Demo/ }).click()]);
+    await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
+    // The library stays where it was: a notice says where the lesson went and opens it.
+    await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
+    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.getByRole('button', { name: 'Open it', exact: true }).click()]);
     await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
     if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
     if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');
