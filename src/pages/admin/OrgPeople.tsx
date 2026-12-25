@@ -519,7 +519,7 @@ export function OrgInvites({ d, params, go }: { d: OrgData; params: URLSearchPar
           <button type="button" className={byCode ? '' : 'on'} aria-pressed={!byCode} onClick={() => go({ tab: 'invites', replace: true })}>By email</button>
           <button type="button" className={byCode ? 'on' : ''} aria-pressed={byCode} onClick={() => go({ tab: 'invites', way: 'code', replace: true })}>With a code</button>
         </div>
-        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
+        <p>{byCode ? 'Everyone types the same code and joins at once. Good for a staff meeting. Teachers with an account type it in Settings.' : 'Each teacher gets their own link. The email usually goes within five minutes.'}</p>
       </div>
       {byCode ? <InviteCodes org={org} making={makingCode} onMaking={setMakingCode} /> : <>
       <div className="hq-tools">

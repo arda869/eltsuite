@@ -8,10 +8,11 @@ import { Meter, Panel, useNote } from './ui';
 // anyone going past them (see firestore.rules, orgHasRoom and countedIn).
 export function OrgLimitsPanel({ org, owner, note }: { org: Org; owner: boolean; note: (what: string, detail?: string) => void }) {
   const [edit, setEdit] = useState(false);
-  const [draft, setDraft] = useState<Record<LimitKey, string>>(() => Object.fromEntries(LIMITS.map(({ k }) => [k, orgLimit(org, k)?.toString() ?? ''])) as Record<LimitKey, string>);
+  const saved = () => Object.fromEntries(LIMITS.map(({ k }) => [k, orgLimit(org, k)?.toString() ?? ''])) as Record<LimitKey, string>;
+  const [draft, setDraft] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [toast, say] = useNote();
-  const bad = LIMITS.some(({ k }) => draft[k].trim() !== '' && !(Number(draft[k]) >= 0 && Number.isFinite(Number(draft[k]))));
+  const bad = LIMITS.some(({ k }) => draft[k].trim() !== '' && !(Number(draft[k]) >= 0 && Number.isInteger(Number(draft[k]))));
   const save = async () => {
     if (bad || busy) return;
     setBusy(true);
@@ -32,7 +33,7 @@ export function OrgLimitsPanel({ org, owner, note }: { org: Org; owner: boolean;
       title="Limits"
       action={
         owner && !edit ? (
-          <button type="button" className="btn small-btn" onClick={() => setEdit(true)}>
+          <button type="button" className="btn small-btn" onClick={() => { setDraft(saved()); setEdit(true); }}>
             Change limits
           </button>
         ) : !owner ? (
