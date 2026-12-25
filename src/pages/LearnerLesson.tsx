@@ -48,6 +48,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
+import { shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
@@ -418,7 +419,7 @@ export function LearnerLesson() {
         const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
         // The key only when the class allows it. Never for an exam task.
         const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
-        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
+        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper((key ? t.content : shownContent(t.content)) ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(shownContent(t.content), shownAnswers(t.content, mine)) });
       }
       return { title: item?.title ?? 'Lesson', tasks: out };
     },
@@ -639,7 +640,7 @@ export function LearnerLesson() {
   const result = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(responses[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');

@@ -5,6 +5,7 @@ import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSl
 import { hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
+import { keepPlaces, shownByEntry, shownContent, shownEntry, shownKey, type Kept } from './keptPlaces';
 
 export type KeyEntry = (
   | { kind: 'gap'; answers: string[]; cs?: boolean }
@@ -19,7 +20,7 @@ export type KeyEntry = (
   | PackKey
   | CalKey
   | ClockKey
-) & { feedback?: string; hint?: string; ungraded?: boolean; richWords?: Record<string, JSONContent> }; // richWords: the key's fields with their marks (src/editor/richWords.ts)
+) & { feedback?: string; hint?: string; ungraded?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
@@ -80,7 +81,8 @@ export const countWords = (s: string) => splitWords(s).filter((w) => /[\p{L}\p{N
 // A Calendar question set up as Find a time together (weeks set aside with off stay with the teacher).
 const pairOn = (a: Record<string, any>) => a.mode === 'slots' && !!a.pair && typeof a.pair === 'object' && a.pair.off !== true; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-export function splitKey(content: JSONContent, keepActivities = false): { content: JSONContent; key: AnswerKey; activities: Record<string, JSONContent> } {
+/** `before`: the learners' copy saved now, when this is saved over it. Its answers keep meaning what they did (keptPlaces.ts). */
+export function splitKey(content: JSONContent, keepActivities = false, before?: JSONContent | null): { content: JSONContent; key: AnswerKey; activities: Record<string, JSONContent> } {
   const key: AnswerKey = {};
   const activities: Record<string, JSONContent> = {};
   const dropAnswers: string[] = [];
@@ -227,12 +229,24 @@ export function splitKey(content: JSONContent, keepActivities = false): { conten
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
   };
-  return { content: fillBanks(pub), key, activities };
+  return { ...keepPlaces(fillBanks(pub), key, before), activities };
 }
 
 // Merging: public content + key -> editor content ---------------------------------
 
-export function mergeKey(content: JSONContent, key: AnswerKey): JSONContent {
+/** A task as learners see it, with its key, from what is saved and the key saved with it. A question the key holds is
+ *  the learners' copy already: split once more, a matching or a sorting would lose its rows. */
+export function openCopy(saved: JSONContent, savedKey: AnswerKey, keepActivities = false): { content: JSONContent; key: AnswerKey } {
+  const asSaved = new Map<string, JSONContent>();
+  const note = (n: JSONContent) => { if (isQuestion(n) && savedKey[n.attrs!.id]) asSaved.set(n.attrs!.id, n); n.content?.forEach(note); };
+  note(saved);
+  const split = splitKey(saved, keepActivities);
+  const walk = (n: JSONContent): JSONContent => asSaved.get(n.attrs?.id) ?? (n.content ? { ...n, content: n.content.map(walk) } : n);
+  return { content: walk(split.content), key: { ...split.key, ...savedKey } };
+}
+
+export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
+  const content = shownContent(saved, { key: savedKey }), key = shownKey(savedKey);
   const dropped: string[] = [];
   const findDrops = (n: JSONContent) => { const k = n.type === 'dropgap' ? key[n.attrs?.id] : undefined; if (k?.kind === 'drop' && k.answer.trim()) dropped.push(k.answer.trim()); n.content?.forEach(findDrops); };
   findDrops(content);
@@ -305,7 +319,7 @@ export function drawnCards(r: Response): number[] {
 export function questionIds(content: JSONContent | null, responses?: Responses): QRef[] {
   const out: QRef[] = [];
   const walk = (n: JSONContent) => {
-    if (isQuestion(n)) out.push({ id: n.attrs!.id, type: n.type === 'pq' ? 'pq:' + n.attrs!.kind : n.type!, rows: n.type === 'match' ? (n.attrs?.left ?? []).length || 1 : 1 });
+    if (isQuestion(n)) out.push({ id: n.attrs!.id, type: n.type === 'pq' ? 'pq:' + n.attrs!.kind : n.type!, rows: n.type === 'match' ? (n.attrs?.kept?.rows?.at ?? n.attrs?.left ?? []).length || 1 : 1 });
     if (n.type === 'randomPick' && responses) {
       for (const i of drawnCards(responses[n.attrs?.id])) if (n.content?.[i]) walk(n.content[i]);
       return;
@@ -387,6 +401,7 @@ export const matchWant = (entry: { map: number[]; same?: number[] }, r: Response
 
 export function scoreQuestion(entry: KeyEntry | undefined, r: Response): { got: number; max: number } {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
+  if (entry.kept) return scoreQuestion(shownEntry(entry), shownByEntry(entry, r));
   switch (entry.kind) {
     case 'activity':
     case 'brief':

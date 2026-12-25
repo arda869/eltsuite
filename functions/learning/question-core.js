@@ -193,6 +193,142 @@ function scoreClock(k, r) {
   return { got: given && toMinutes(given) === toMinutes(want) ? 1 : 0, max: 1 };
 }
 
+// src/lib/keptPlaces.ts
+var PACK = {
+  categorise: { how: "map", rows: "items", cols: "cats" },
+  label: { how: "map", rows: "points", cols: "labels" },
+  gapped: { how: "map", cols: "options" },
+  matching: { how: "map", rows: "statements", cols: "options" },
+  sentences: { how: "order", rows: "items" },
+  odd: { how: "odd", rows: "words" },
+  pairs: { how: "each", rows: "items" },
+  highlight: { how: "words" },
+  fix: { how: "fix" }
+};
+var howOfNode = (n) => n.type === "choice" || n.type === "mcq" ? "one" : n.type === "match" ? "map" : n.type === "randomPick" ? "cards" : n.type === "reflect" ? "items" : n.type === "pq" ? PACK[String(n.attrs?.kind)]?.how : void 0;
+var howOfEntry = (e) => e.kind === "mcq" || e.kind === "multi" ? "one" : e.kind === "match" ? "map" : e.kind === "pack" ? PACK[String(e.t)]?.how : void 0;
+var inOrder = (p, list) => p ? p.at.map((s) => list[s]) : list;
+var spread = (p, list, empty) => {
+  if (!p) return list;
+  const out = Array.from({ length: p.n }, () => empty);
+  p.at.forEach((s, i) => {
+    out[s] = list[i] ?? empty;
+  });
+  return out;
+};
+var toShown = (p, s) => typeof s !== "number" ? -1 : p ? p.at.indexOf(s) : s;
+var toStored = (p, i) => typeof i !== "number" ? -1 : p ? p.at[i] ?? -1 : i;
+var samePlaces = (p, same, to) => !p ? same : to === "shown" ? p.at.map((s) => p.at.indexOf(same[s])) : spread(p, same.map((g) => p.at[g]), -1).map((g, i) => g < 0 ? i : g);
+var richAt = (rich, list, to) => !rich ? rich : Object.fromEntries(Object.entries(rich).flatMap(([k, v]) => {
+  const m = new RegExp(`^${list}\\.(\\d+)$`).exec(k);
+  if (!m) return [[k, v]];
+  const i = to(Number(m[1]));
+  return i >= 0 ? [[`${list}.${i}`, v]] : [];
+}));
+function keyLists(e, k, to) {
+  const how = howOfEntry(e), out = { ...e };
+  delete out.kept;
+  if (to === "stored") out.kept = k;
+  const col = (i) => i < 0 ? i : to === "shown" ? toShown(k.cols, i) : toStored(k.cols, i), row = (i) => i < 0 ? i : to === "shown" ? toShown(k.rows, i) : toStored(k.rows, i);
+  const rows = (list) => to === "shown" ? inOrder(k.rows, list) : spread(k.rows, list, -1);
+  if (how === "one") {
+    out.correct = Array.isArray(e.correct) ? e.correct.map(col).filter((i) => i >= 0) : col(e.correct);
+    if (e.optFb) out.optFb = to === "shown" ? inOrder(k.cols, e.optFb).map((x) => x ?? "") : spread(k.cols, e.optFb, "");
+    if (e.richWords) out.richWords = richAt(e.richWords, "feedback", (i) => col(i));
+  } else if (e.kind === "match") {
+    out.map = rows((e.map ?? []).map(col));
+    if (e.same) out.same = samePlaces(k.cols, e.same, to);
+  } else if (e.kind === "pack") {
+    const x = { ...e.k };
+    if (how === "map") {
+      x.map = rows((x.map ?? []).map(col));
+      if (x.same) x.same = samePlaces(e.t === "categorise" ? k.rows : k.cols, x.same, to);
+    } else if (how === "order") {
+      x.order = (x.order ?? []).map(row);
+      if (x.same) x.same = samePlaces(k.rows, x.same, to);
+    } else if (how === "odd") x.odd = row(x.odd);
+    else if (how === "each") {
+      const each = (i, v) => v < 0 ? v : to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
+      x.map = to === "shown" ? inOrder(k.rows, x.map ?? []).map((v, i) => each(i, v)) : rows((x.map ?? []).map((v, i) => each(i, v)));
+    }
+    out.k = x;
+  }
+  return out;
+}
+var some = (list) => list.filter((i) => i >= 0);
+function turn(how, k, r, to) {
+  const col = (v) => to === "shown" ? toShown(k.cols, v) : toStored(k.cols, v), row = (v) => to === "shown" ? toShown(k.rows, v) : toStored(k.rows, v);
+  if (r === void 0 || r === null || r === "") return r;
+  switch (how) {
+    case "one": {
+      if (Array.isArray(r)) return some(r.map(col));
+      const i = col(typeof r === "string" && /^\d+$/.test(r) ? Number(r) : r);
+      return i < 0 ? "" : i;
+    }
+    case "map":
+    case "each": {
+      if (!Array.isArray(r)) return r;
+      const pick = how === "map" ? (v) => col(v) : (v, i) => to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
+      return to === "shown" ? inOrder(k.rows, r).map((v, i) => pick(v, i)) : spread(k.rows, r.map((v, i) => pick(v, i)), -1);
+    }
+    case "order": {
+      if (!Array.isArray(r) || !r.length) return r;
+      const list = some(r.map(row));
+      return to === "shown" && k.rows ? [...list, ...k.rows.at.map((_, i) => i).filter((i) => !list.includes(i))] : list;
+    }
+    case "odd":
+      if (typeof r !== "object" || typeof r.pick !== "number") return r;
+      return { ...r, pick: row(r.pick) < 0 ? null : row(r.pick) };
+    case "words":
+      return Array.isArray(r) ? some(r.map(row)) : r;
+    case "fix":
+      return Array.isArray(r?.pick) ? { ...r, pick: some(r.pick.map(row)) } : r;
+    case "cards":
+      if (Array.isArray(r)) return some(r.map(row));
+      return typeof r === "object" ? { ...r, ...Array.isArray(r.h) ? { h: some(r.h.map(row)) } : {}, ...Array.isArray(r.b) ? { b: some(r.b.map(row)) } : {} } : r;
+    default:
+      return r;
+  }
+}
+var itemAnswer = (q, v, to) => {
+  if (!q.kept || v === void 0 || v === null) return v;
+  const move = (x) => to === "shown" ? toShown(q.kept, x) : toStored(q.kept, x);
+  if (Array.isArray(v)) return some(v.map(move));
+  if (typeof v !== "number" || v < 0) return v;
+  const i = move(v);
+  return i < 0 ? null : i;
+};
+var eachNode = (n, see) => {
+  see(n);
+  n.content?.forEach((c) => eachNode(c, see));
+};
+var holdsKept = (n) => !!n.attrs?.kept || n.type === "survey" && !!n.attrs?.questions?.some((q) => q.kept) || n.type === "reflect" && !!n.attrs?.items?.some((q) => q.kept) || !!n.content?.some(holdsKept);
+var shownEntry = (e) => e.kept ? keyLists(e, e.kept, "shown") : e;
+var shownByEntry = (e, r) => e.kept ? turn(howOfEntry(e), e.kept, r, "shown") : r;
+function turner(content) {
+  if (!content || !holdsKept(content)) return null;
+  const by = /* @__PURE__ */ new Map();
+  eachNode(content, (n) => {
+    if (n.attrs?.id && (n.attrs.kept || n.type === "reflect")) by.set(String(n.attrs.id), n);
+  });
+  return (id, r, to) => {
+    const n = by.get(id);
+    if (!n || r === void 0 || r === null) return r;
+    if (n.type !== "reflect") return turn(howOfNode(n), n.attrs.kept, r, to);
+    if (!r.ratings) return r;
+    const items = n.attrs.items ?? [];
+    return { ...r, ratings: Object.fromEntries(Object.entries(r.ratings).map(([k, v]) => {
+      const q = items.find((x) => x.id === k);
+      return [k, q ? itemAnswer(q, v, to) : v];
+    })) };
+  };
+}
+var turnAll = (content, responses, change) => {
+  const t = turner(content);
+  return !t || !responses ? responses : Object.fromEntries(Object.entries(responses).map(([id, r]) => [id, change(t, id, r)]));
+};
+var standing = (content, responses) => turnAll(content, responses, (t, id, r) => t(id, t(id, r, "shown"), "stored"));
+
 // src/lib/questions.ts
 var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock", "miniGame"];
 var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show") && !(n.type === "miniGame" && !(n.attrs?.mini?.items ?? []).some((i) => i?.w?.trim()));
@@ -209,7 +345,7 @@ function drawnCards(r) {
 function questionIds(content, responses) {
   const out = [];
   const walk = (n) => {
-    if (isQuestion(n)) out.push({ id: n.attrs.id, type: n.type === "pq" ? "pq:" + n.attrs.kind : n.type, rows: n.type === "match" ? (n.attrs?.left ?? []).length || 1 : 1 });
+    if (isQuestion(n)) out.push({ id: n.attrs.id, type: n.type === "pq" ? "pq:" + n.attrs.kind : n.type, rows: n.type === "match" ? (n.attrs?.kept?.rows?.at ?? n.attrs?.left ?? []).length || 1 : 1 });
     if (n.type === "randomPick" && responses) {
       for (const i of drawnCards(responses[n.attrs?.id])) if (n.content?.[i]) walk(n.content[i]);
       return;
@@ -254,6 +390,7 @@ var matchWant = (entry, r) => {
 };
 function scoreQuestion(entry, r) {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
+  if (entry.kept) return scoreQuestion(shownEntry(entry), shownByEntry(entry, r));
   switch (entry.kind) {
     case "activity":
     case "brief":
@@ -298,5 +435,6 @@ export {
   isAnswered,
   questionIds,
   scoreQuestion,
+  standing,
   toMarkIds
 };

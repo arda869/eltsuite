@@ -6,7 +6,7 @@ import { getDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import type { ClassDoc } from '../lib/classes';
 import { namesOf, pieceId, pieceName, type Piece } from '../lib/markWork';
-import { loadKey, splitKey, taskRef, type AnswerDoc, type AnswerKey } from '../lib/tasks';
+import { loadKey, openCopy, taskRef, type AnswerDoc, type AnswerKey } from '../lib/tasks';
 import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnswerWindow } from './LivePanel';
@@ -31,8 +31,8 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
       const content = (data?.restricted ? ((await getDoc(bodyRef(c.id, piece.item.id, piece.taskId))).data()?.content as JSONContent | undefined) : undefined) ?? data?.content;
       if (!content) throw new Error('The task has gone');
       // Anything still in the task's own words comes out here too, so the page shows it as learners see it.
-      const split = splitKey(content, true);
-      if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: { ...split.key, ...key } });
+      const split = openCopy(content, key, true);
+      if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key });
     })().catch((e) => { console.error(e); if (on) setError(true); });
     return () => { on = false; };
   }, [c.id, piece?.item.id, piece?.taskId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1513,7 +1513,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const previewKey = useMemo(() => (draft ? splitKey(draft.content, true) : null), [draft, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const previewKey = useMemo(() => (draft ? splitKey(draft.content, true, task?.content) : null), [draft, task?.content, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
   const th = theme(c?.themeColor);
   // The worksheet view's printed pieces, from the saved tasks.
   // The worksheet on the left follows the task being edited as you type (a moment after each change).

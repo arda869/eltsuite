@@ -82,7 +82,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
     if(!task.exists||!original.exists)fail('The original activity is no longer available.');
     const now={title:task.get('title'),instructions:task.get('instructions')??'',instrDoc:task.get('instrDoc')??null,content:task.get('restricted')?body.get('content'):task.get('content'),key:key.data()??{},notes:notes.get('text')??'',activities:activities.get('nodes')??{},restricted:!!task.get('restricted')};
     if(!sameReviewedTask(now,saved.get('appliedEdit')))fail('This activity has changed since the AI edit. Open its saved versions to restore the parts you want.');
-    const before=original.data(),restored=splitKey(mergeKey(before.content,before.key));
+    const before=original.data(),restored=splitKey(mergeKey(before.content,before.key),false,now.content);
     tx.update(ref,{title:before.title,instructions:before.instructions??'',instrDoc:before.instrDoc??null,content:before.restricted?null:restored.content});
     if(before.restricted)tx.set(ref.collection('private').doc('body'),{content:restored.content});
     tx.set(ref.collection('private').doc('key'),restored.key);tx.set(ref.collection('private').doc('activities'),{nodes:restored.activities});
@@ -125,7 +125,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    if(hash(snapshot)!==old.sourceHash)fail('This activity changed. Generate a fresh draft before applying it.');
    if(old.mode==='edit') {
     const from=currentScope[0],ref=item.collection('tasks').doc(from.id),updated=applyTaskTextEdits(from,result.edits);
-    const separated=splitKey(mergeKey(updated.content,updated.key));updated.content=separated.content;updated.key=separated.key;
+    const separated=splitKey(mergeKey(updated.content,updated.key),false,from.restricted?bodySnaps[0].get('content'):taskSnaps[0].get('content'));updated.content=separated.content;updated.key=separated.key;
     // Keep a private recovery copy in the same atomic transaction as the edit.
     tx.set(job.collection('original').doc('task'),{...from,savedAt:Timestamp.now()});
     tx.set(ref.collection('versions').doc('before_'+d.requestId),{title:from.title,instructions:from.instructions,instrDoc:taskSnaps[0].get('instrDoc')??null,content:mergeKey(from.content,from.key),by:uid,at:Timestamp.now()});
@@ -136,7 +136,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
     tx.update(job,{appliedTaskId:from.id,appliedAt:Timestamp.now(),appliedEdit:{title:updated.title,instructions:updated.instructions,instrDoc:updated.instructions===from.instructions?from.instrDoc:null,content:updated.content,key:updated.key,notes:updated.notes,activities:separated.activities,restricted:!!from.restricted}});return;
    }
    if(old.mode==='answers') {
-    for(const t of currentScope){const additions=reviewedAnswers.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...t.key,...Object.fromEntries(additions.map(e=>[e.questionId,e.key]))});}
+    for(const t of currentScope){const additions=reviewedAnswers.filter(e=>e.taskId===t.id);if(additions.length)tx.set(item.collection('tasks').doc(t.id).collection('private').doc('key'),{...t.key,...Object.fromEntries(additions.map(e=>[e.questionId,t.key?.[e.questionId]?.kept?{...e.key,kept:t.key[e.questionId].kept}:e.key]))});}
     tx.update(job,{appliedTaskId:old.sourceIds[0]??'lesson',appliedAt:Timestamp.now()});return;
    }
    const last=await tx.get(item.collection('tasks').orderBy('order','desc').limit(1));

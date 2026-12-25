@@ -3,6 +3,7 @@ import { Window, WinCloseIcon } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
+import { shownAnswers, shownContent, shownKey } from '../lib/keptPlaces';
 import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { clockResponseText } from '../lib/clock';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -134,7 +135,9 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content, answerKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+  // The task as it is shown, and below every answer in the places shown (lib/keptPlaces.ts).
+  const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(savedKey), [savedKey]);
   const placeKey = `${classId}:${taskId}`;
   const [place, setPlaceState] = useState<Place>(() => PLACES.get(placeKey) ?? blankPlace());
   const setPlace = (patch: Partial<Place>) => setPlaceState((current) => { const next = { ...(PLACES.get(placeKey) ?? current), ...patch }; PLACES.set(placeKey, next); return next; });
@@ -202,7 +205,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, exam,
   const ids = new Set(roster.map((l) => l.id));
   const uidOf = Object.fromEntries(allRoster.map((l) => [l.id, l.authUid]));
   // What learners have written so far is in their copy; what is saved with them is a moment behind it.
-  const answers = useMemo(() => {
+  const written = useMemo(() => {
     const own = (allAnswers ?? []).filter((a) => ids.has(a.learnerId));
     if (!copies) return own;
     const mine = roster.filter((l) => !groupOf(l.id)).flatMap((l) => {
@@ -212,6 +215,7 @@ export function LivePanel({ classId, taskId, content, answerKey, presence, exam,
     });
     return [...groupRows.map((g) => ({ learnerUid: '', learnerId: g.id, itemId: '', taskId, responses: readAnswers(copies.data[g.id]?.r?.[taskId]), checked: !!copies.data[g.id]?.done?.[taskId] }) as AnswerDoc), ...mine];
   }, [allAnswers, copies?.data, groupRows, allRoster, taskId, only, room]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answers = useMemo(() => written.map((a) => ({ ...a, responses: shownAnswers(saved, a.responses ?? {}) })), [written, saved]);
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
   const names = useMemo(() => questionNames(content), [content]);
@@ -457,7 +461,9 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
 }
 
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
-export function AnswerWindow({ classId, taskId, learner, group, answer, content, answerKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+  const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(savedKey), [savedKey]);
+  const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
   const questions = questionIds(content);
   const writing = questions.filter((q) => q.type === 'writing');
   const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];

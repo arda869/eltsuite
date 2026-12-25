@@ -34,11 +34,12 @@ const isQuestion = (node: JSONContent) => !!node.attrs?.id && !node.attrs.exampl
 /** How many numbers a question takes: a matching set and minimal pairs have one for each row. */
 export const rowsOf = (node: JSONContent): number => {
   const a = node.attrs ?? {};
-  if (node.type === 'match') return Math.max(1, (a.left ?? a.pairs ?? []).length);
+  // Rows as they are shown: one taken out leaves its place in the saved list (keptPlaces.ts).
+  if (node.type === 'match') return Math.max(1, (a.kept?.rows?.at ?? a.left ?? a.pairs ?? []).length);
   if (node.type !== 'pq') return 1;
   // A pair with no word to hear, or one word only, isn't shown to learners yet.
   if (a.kind === 'pairs') return Math.max(1, ((a.data?.items ?? []) as { say?: string; options?: string[] }[]).filter((it) => it.say?.trim() && (it.options ?? []).filter((o) => o.trim()).length > 1).length);
-  return a.kind === 'matching' ? Math.max(1, (a.data?.statements ?? []).length) : 1;
+  return a.kind === 'matching' ? Math.max(1, (a.kept?.rows?.at ?? a.data?.statements ?? []).length) : 1;
 };
 const rowed = (node: JSONContent) => node.type === 'match' || (node.type === 'pq' && ['matching', 'pairs'].includes(node.attrs?.kind));
 

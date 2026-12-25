@@ -4,7 +4,7 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
+  getDoc, getDocFromCache,
   getDocs,
   orderBy,
   query,
@@ -17,6 +17,7 @@ import type { JSONContent } from '@tiptap/react';
 import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
+import { turner } from './keptPlaces';
 import type { Audience, Dist } from './groups';
 import { noteFeature } from '../discovery/store';
 export * from './questions';
@@ -109,6 +110,19 @@ export async function addTask(classId: string, itemId: string, order: number, ki
   return ref.id;
 }
 
+// The learners' copy as it is saved now, for the places its answers stand in (keptPlaces.ts). The editor is
+// listening to the task, so the browser has it; a question taken out and brought back is remembered here.
+const takenOut = new Map<string, Map<string, JSONContent>>();
+async function learnersCopy(classId: string, itemId: string, taskId: string, restricted?: boolean): Promise<JSONContent> {
+  const ref = restricted ? doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body') : taskRef(classId, itemId, taskId);
+  const content = (await getDocFromCache(ref).then((s) => (s.exists() ? s : getDoc(ref))).catch(() => getDoc(ref))).data()?.content as JSONContent | undefined;
+  const id = cacheId(classId, itemId, taskId), seen = takenOut.get(id) ?? new Map<string, JSONContent>();
+  const note = (n: JSONContent) => { if (n.attrs?.id && turner(n)) seen.set(String(n.attrs.id), n); n.content?.forEach(note); };
+  if (content) note(content);
+  takenOut.set(id, seen);
+  return { type: 'doc', content: [...(content ? [content] : []), ...seen.values()] };
+}
+
 export async function saveTask(classId: string, itemId: string, taskId: string, patch: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; restricted?: boolean }) {
   if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
   const file = !!fileLessonOf(classId);
@@ -118,9 +132,11 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (patch.title !== undefined) data.title = patch.title;
   if (patch.instructions !== undefined) data.instructions = patch.instructions;
   if (patch.instrDoc !== undefined) data.instrDoc = patch.instrDoc;
+  let split: ReturnType<typeof splitKey> | null = null;
   if (patch.content && file) data.content = patch.content;
   else if (patch.content) {
-    const { content, key, activities } = splitKey(patch.content);
+    split = splitKey(patch.content, false, await learnersCopy(classId, itemId, taskId, patch.restricted));
+    const { content, key, activities } = split;
     if (patch.restricted) batch.set(doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body'), { content });
     else data.content = content;
     batch.set(keyRef(classId, itemId, taskId), key);
@@ -128,7 +144,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   }
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
-  if (!file && patch.content) { const { key, activities } = splitKey(patch.content); keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...key }, activities)); }
+  if (split) keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...split.key }, split.activities));
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 

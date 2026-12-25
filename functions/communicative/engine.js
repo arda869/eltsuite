@@ -136,12 +136,12 @@ function mazeProblems(l, o = {}) {
   const word = (i) => curly((o.label ?? ((k) => k))(cells[i] ?? "").trim() || `square ${i + 1}`);
   if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 2 || cols < 2 || rows > 8 || cols > 8 || cells.length !== rows * cols) return [{ check: "route", message: "The maze grid is incomplete. Make the maze again.", squares: [] }];
   const active = cells.map((k, i) => k === null ? -1 : i).filter((i) => i >= 0);
-  const seen = /* @__PURE__ */ new Map();
+  const seen2 = /* @__PURE__ */ new Map();
   for (const i of active) {
     const n = norm((o.label ?? ((k) => k))(cells[i]));
     if (!n) out.push({ check: "words", message: `Square ${i + 1} has no word. Type one in it.`, squares: [i] });
-    else if (seen.has(n)) out.push({ check: "words", message: `${word(i)} is in the maze twice. Use each word once.`, squares: [seen.get(n), i] });
-    else seen.set(n, i);
+    else if (seen2.has(n)) out.push({ check: "words", message: `${word(i)} is in the maze twice. Use each word once.`, squares: [seen2.get(n), i] });
+    else seen2.set(n, i);
   }
   const edges = [], keys = /* @__PURE__ */ new Set();
   for (const key of l.open) {
@@ -803,12 +803,12 @@ function dealTiles(c, random) {
     if (tileMap[id]) throw new Error("Shuffle the tiles again.");
     tileMap[id] = { at, offset: Math.floor(Math.max(0, Math.min(0.999999, random())) * 4) };
   }
-  const ids = Object.keys(tileMap), places = [...ids];
-  for (let i = places.length - 1; i > 0; i--) {
+  const ids = Object.keys(tileMap), places2 = [...ids];
+  for (let i = places2.length - 1; i > 0; i--) {
     const j = Math.floor(Math.max(0, Math.min(0.999999, random())) * (i + 1));
-    [places[i], places[j]] = [places[j], places[i]];
+    [places2[i], places2[j]] = [places2[j], places2[i]];
   }
-  return { tileMap, tilePlaces: places, tileTurns: Object.fromEntries(ids.map((id) => [id, 0])), tileChecks: {} };
+  return { tileMap, tilePlaces: places2, tileTurns: Object.fromEntries(ids.map((id) => [id, 0])), tileChecks: {} };
 }
 function tileFaces(c, s) {
   const fromItems = c.items.filter((item) => item.tileEdges?.length === 4);
@@ -827,17 +827,17 @@ function touchingEdges(rows, cols) {
   return out;
 }
 function checkTileEdges(c, s) {
-  const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places = s.tilePlaces ?? [];
+  const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places2 = s.tilePlaces ?? [];
   const pairs = new Set(c.items.flatMap((item) => [`${wordsKey(item.title)}\0${wordsKey(item.match ?? "")}`, `${wordsKey(item.match ?? "")}\0${wordsKey(item.title)}`]));
   return Object.fromEntries(touchingEdges(rows, cols).map((e) => {
-    const a = shownEdges(faces, s, places[e.a])[e.aSide], b = shownEdges(faces, s, places[e.b])[e.bSide];
+    const a = shownEdges(faces, s, places2[e.a])[e.aSide], b = shownEdges(faces, s, places2[e.b])[e.bSide];
     return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${wordsKey(a)}\0${wordsKey(b)}`)];
   }));
 }
 function moveTile(s, tileId, to) {
-  const places = s.tilePlaces ?? [], from = places.indexOf(String(tileId));
-  if (from < 0 || !Number.isInteger(to) || to < 0 || to >= places.length) throw new Error("Choose a tile and a place on the grid.");
-  const next2 = [...places];
+  const places2 = s.tilePlaces ?? [], from = places2.indexOf(String(tileId));
+  if (from < 0 || !Number.isInteger(to) || to < 0 || to >= places2.length) throw new Error("Choose a tile and a place on the grid.");
+  const next2 = [...places2];
   [next2[from], next2[to]] = [next2[to], next2[from]];
   s.tilePlaces = next2;
   clearCheck(s);
@@ -859,13 +859,13 @@ function checkTiles(c, s) {
   if (s.correct) s.completed = s.people.map((p) => p.id);
 }
 function solveTiles(c, s) {
-  const places = [], turns = {};
+  const places2 = [], turns = {};
   for (const [id, t] of Object.entries(s.tileMap ?? {})) {
-    places[t.at] = id;
+    places2[t.at] = id;
     turns[id] = (4 - t.offset) % 4;
   }
-  if (places.length) {
-    s.tilePlaces = places;
+  if (places2.length) {
+    s.tilePlaces = places2;
     s.tileTurns = turns;
     s.tileChecks = checkTileEdges(c, s);
     s.checked = true;
@@ -883,7 +883,7 @@ var SNAP_CARDS = { min: 6, max: 80 };
 var snapGroup = (item) => [item.title, ...item.options ?? []].map((v) => v.trim()).filter(Boolean);
 var snapCardCount = (c) => c.items.reduce((n, item) => n + snapGroup(item).length, 0);
 function validateSnap(c) {
-  const out = [], seen = /* @__PURE__ */ new Map();
+  const out = [], seen2 = /* @__PURE__ */ new Map();
   if (c.items.length < 2) out.push({ field: "items", message: "Add at least two groups of cards." });
   if (!c.items.some((item) => snapGroup(item).length >= 2)) out.push({ field: "items", message: "Give at least one group two or more matching cards." });
   const count = snapCardCount(c);
@@ -891,9 +891,9 @@ function validateSnap(c) {
   c.items.forEach((item, n) => {
     if (!item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the first card in group ${n + 1}.` });
     for (const card of snapGroup(item)) {
-      const was = seen.get(wordsKey(card));
+      const was = seen2.get(wordsKey(card));
       if (was !== void 0 && !out.some((o) => o.field === "items.same")) out.push({ field: "items.same", message: `\u201C${card}\u201D is in more than one place. Give every card its own words.` });
-      seen.set(wordsKey(card), n);
+      seen2.set(wordsKey(card), n);
     }
   });
   const p = c.settings.snapPenalty;
@@ -922,9 +922,9 @@ function dealSnap(c, random) {
   let last = "";
   while (deck.length < total) {
     const groups = Object.keys(left).filter((g2) => left[g2].length);
-    const same = last && left[last]?.length && r() < 0.36;
+    const same2 = last && left[last]?.length && r() < 0.36;
     const others = groups.filter((g2) => g2 !== last);
-    const pool = same ? [last] : others.length ? others : groups;
+    const pool = same2 ? [last] : others.length ? others : groups;
     const weights = pool.map((g2) => left[g2].length), sum = weights.reduce((a, b) => a + b, 0);
     let pick2 = r() * sum, g = pool[0];
     for (let k = 0; k < pool.length; k++) {
@@ -1059,12 +1059,12 @@ function validateCounters(c) {
   });
   if (c.settings.counterPoints !== void 0 && counterTarget(c) !== c.settings.counterPoints) out.push({ field: "counterPoints", message: "Choose 2 to 50 accepted moves to win." });
   if (counterWin(c) !== "points" && finishSpaces(c).length && c.items.some((i) => i.special === "start")) {
-    const seen = new Set(startSpaces(c)), todo = [...seen];
-    while (todo.length) for (const next2 of linkedTo(c, todo.pop())) if (!seen.has(next2)) {
-      seen.add(next2);
+    const seen2 = new Set(startSpaces(c)), todo = [...seen2];
+    while (todo.length) for (const next2 of linkedTo(c, todo.pop())) if (!seen2.has(next2)) {
+      seen2.add(next2);
       todo.push(next2);
     }
-    if (!finishSpaces(c).some((id) => seen.has(id))) out.push({ field: "counterLines", message: "Join the spaces with lines so a counter can get from Start to Finish." });
+    if (!finishSpaces(c).some((id) => seen2.has(id))) out.push({ field: "counterLines", message: "Join the spaces with lines so a counter can get from Start to Finish." });
   } else if (counterLines(c).length === 0 && c.items.length) out.push({ field: "counterLines", message: "Draw at least one line between two spaces." });
   return out;
 }
@@ -1083,11 +1083,11 @@ function startCounters(c, people) {
   return { counters: counterPlaces(c, { people, counters: {} }), counterMove: null, counterLast: null, counterWinner: null };
 }
 function counterTargets(c, s, counter) {
-  const places = counterPlaces(c, s), at = places[counter], owner = ownerOf(counter);
+  const places2 = counterPlaces(c, s), at = places2[counter], owner = ownerOf(counter);
   if (!at || counterWin(c) === "all" && finishSpaces(c).includes(at)) return [];
   const rule = counterOccupied(c);
   return linkedTo(c, at).filter((to) => {
-    const there = Object.entries(places).filter(([id, where]) => where === to && id !== counter).map(([id]) => id);
+    const there = Object.entries(places2).filter(([id, where]) => where === to && id !== counter).map(([id]) => id);
     if (!there.length || rule === "share") return true;
     if (rule === "block") return false;
     return there.every((id) => ownerOf(id) !== owner);
@@ -1125,20 +1125,20 @@ function settleCounter(c, s, ok) {
     s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: false };
     return;
   }
-  const places = counterPlaces(c, s), bumped = [];
+  const places2 = counterPlaces(c, s), bumped = [];
   if (counterOccupied(c) === "bump") {
-    for (const [id, where] of Object.entries(places)) if (where === move.to && ownerOf(id) !== move.by) {
-      places[id] = startFor(c, s, ownerOf(id));
+    for (const [id, where] of Object.entries(places2)) if (where === move.to && ownerOf(id) !== move.by) {
+      places2[id] = startFor(c, s, ownerOf(id));
       bumped.push(id);
     }
   }
-  places[move.counter] = move.to;
-  s.counters = places;
+  places2[move.counter] = move.to;
+  s.counters = places2;
   const owner = s.people.find((p) => p.id === move.by), scoreId = owner?.teamId ?? move.by;
   s.scores = { ...s.scores, [scoreId]: (s.scores[scoreId] ?? 0) + 1 };
   s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: true, ...bumped.length ? { bumped } : {} };
   const finish = finishSpaces(c), win2 = counterWin(c);
-  const won2 = win2 === "points" ? s.scores[scoreId] >= counterTarget(c) : win2 === "all" ? countersOf(c, move.by).every((id) => finish.includes(places[id])) : finish.includes(move.to);
+  const won2 = win2 === "points" ? s.scores[scoreId] >= counterTarget(c) : win2 === "all" ? countersOf(c, move.by).every((id) => finish.includes(places2[id])) : finish.includes(move.to);
   if (won2) {
     s.counterWinner = move.by;
     s.phase = "ended";
@@ -1208,12 +1208,12 @@ function validateFish(c) {
     const silent = set.cards.find((i) => !filled(i));
     if (silent) bad(silent.id, `Write the word for every card in \u201C${set.name}\u201D. Learners don\u2019t see it, but the game needs it.`, ".title");
   }
-  const seen = /* @__PURE__ */ new Map();
+  const seen2 = /* @__PURE__ */ new Map();
   for (const i of c.items) {
     const word = norm3(nounOf(i.title));
     if (!word) continue;
-    if (seen.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
-    seen.set(word, i.id);
+    if (seen2.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
+    seen2.set(word, i.id);
   }
   return out;
 }
@@ -2098,8 +2098,8 @@ function oppositePairs(values) {
   return pairs;
 }
 function boardLayout(count, style = "snake", wide = false) {
-  const spread = wide && boardStyleOf(style) !== "ladders" && count > 16 ? 1.7 : 1;
-  const cols = boardStyleOf(style) === "ladders" ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread)), rows = Math.ceil(count / cols);
+  const spread2 = wide && boardStyleOf(style) !== "ladders" && count > 16 ? 1.7 : 1;
+  const cols = boardStyleOf(style) === "ladders" ? laddersCols(count) : Math.ceil(Math.sqrt(count * spread2)), rows = Math.ceil(count / cols);
   const cells = [];
   for (let n = 0; n < count; n++) {
     const row = Math.floor(n / cols), col = n % cols;
@@ -2235,6 +2235,281 @@ function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
+// src/lib/keptPlaces.ts
+var PACK = {
+  categorise: { how: "map", rows: "items", cols: "cats" },
+  label: { how: "map", rows: "points", cols: "labels" },
+  gapped: { how: "map", cols: "options" },
+  matching: { how: "map", rows: "statements", cols: "options" },
+  sentences: { how: "order", rows: "items" },
+  odd: { how: "odd", rows: "words" },
+  pairs: { how: "each", rows: "items" },
+  highlight: { how: "words" },
+  fix: { how: "fix" }
+};
+var howOfNode = (n) => n.type === "choice" || n.type === "mcq" ? "one" : n.type === "match" ? "map" : n.type === "randomPick" ? "cards" : n.type === "reflect" ? "items" : n.type === "pq" ? PACK[String(n.attrs?.kind)]?.how : void 0;
+var howOfEntry = (e) => e.kind === "mcq" || e.kind === "multi" ? "one" : e.kind === "match" ? "map" : e.kind === "pack" ? PACK[String(e.t)]?.how : void 0;
+var places = (p, list2) => p?.at ?? list2.map((_, i) => i);
+var inOrder = (p, list2) => p ? p.at.map((s) => list2[s]) : list2;
+var spread = (p, list2, empty) => {
+  if (!p) return list2;
+  const out = Array.from({ length: p.n }, () => empty);
+  p.at.forEach((s, i) => {
+    out[s] = list2[i] ?? empty;
+  });
+  return out;
+};
+var toShown = (p, s) => typeof s !== "number" ? -1 : p ? p.at.indexOf(s) : s;
+var toStored = (p, i) => typeof i !== "number" ? -1 : p ? p.at[i] ?? -1 : i;
+var samePlaces = (p, same2, to) => !p ? same2 : to === "shown" ? p.at.map((s) => p.at.indexOf(same2[s])) : spread(p, same2.map((g) => p.at[g]), -1).map((g, i) => g < 0 ? i : g);
+var mark = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+};
+function common(a, b) {
+  const out = [];
+  let from = 0, endA = a.length, endB = b.length;
+  while (from < endA && from < endB && a[from] === b[from]) out.push([from, from++]);
+  const tail = [];
+  while (endA > from && endB > from && a[endA - 1] === b[endB - 1]) tail.push([--endA, --endB]);
+  const n = endA - from, m = endB - from;
+  if (n && m && n * m <= 4e6) {
+    const best = new Uint32Array((n + 1) * (m + 1)), w = m + 1;
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i * w + j] = a[from + i] === b[from + j] ? best[(i + 1) * w + j + 1] + 1 : Math.max(best[(i + 1) * w + j], best[i * w + j + 1]);
+    for (let i = 0, j = 0; i < n && j < m; ) {
+      if (a[from + i] === b[from + j]) out.push([from + i++, from + j++]);
+      else if (best[(i + 1) * w + j] >= best[i * w + j + 1]) i++;
+      else j++;
+    }
+  }
+  return [...out, ...tail];
+}
+function settle(before, was, now, sort) {
+  const old = places(before, was), words3 = sort === "text" ? was : inOrder(before, was), gone = { ...before?.gone };
+  let n = Math.max(before?.n ?? 0, was.length);
+  const at = now.map(() => -1), from = now.map(() => -1);
+  const free2 = new Set(old.map((_, i) => i));
+  const take = (i, k) => {
+    at[i] = old[k];
+    from[i] = k;
+    free2.delete(k);
+  };
+  if (sort === "text") for (const [k, i] of common(words3, now)) take(i, k);
+  else now.forEach((w, i) => {
+    if (!w.trim()) return;
+    for (const k of free2) if (words3[k] === w) {
+      take(i, k);
+      return;
+    }
+  });
+  if (sort !== "text") now.forEach((w, i) => {
+    if (at[i] >= 0 || !w.trim()) return;
+    const back = Object.keys(gone).find((s) => gone[s] === mark(w));
+    if (back !== void 0) {
+      at[i] = Number(back);
+      delete gone[back];
+    }
+  });
+  if (sort === "mixed") {
+    const left = now.flatMap((_, i) => at[i] < 0 ? [i] : []);
+    if (left.length === 1 && free2.size === 1) take(left[0], [...free2][0]);
+  } else if (free2.size) for (let i = 0; i < now.length; i++) {
+    if (at[i] >= 0) continue;
+    let end = i;
+    while (end + 1 < now.length && at[end + 1] < 0) end++;
+    const a = i ? from[i - 1] : -1, b = end + 1 < now.length ? from[end + 1] : words3.length, size = end - i + 1;
+    const whole = i === 0 && end === now.length - 1;
+    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free2.has(a + 1 + k) && !!now[i + k].trim() && !!words3[a + 1 + k].trim()).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
+    i = end;
+  }
+  now.forEach((_, i) => {
+    if (at[i] < 0) {
+      for (const k of free2) if (!words3[k].trim()) {
+        take(i, k);
+        break;
+      }
+    }
+  });
+  now.forEach((_, i) => {
+    if (at[i] < 0) at[i] = n++;
+  });
+  if (sort !== "text") {
+    for (const k of free2) if (words3[k].trim()) gone[old[k]] = mark(words3[k]);
+  }
+  if (n === at.length && at.every((s, i) => s === i)) return void 0;
+  return { at, n, ...Object.keys(gone).length ? { gone } : {} };
+}
+var UNSEEN = "\u200B";
+var CARD = { type: "pickCard", attrs: { title: "" }, content: [{ type: "paragraph" }] };
+var strings = (x) => Array.isArray(x) ? x.map((v) => String(v ?? "")) : [];
+var cardWords = (n) => {
+  const { attrs, content } = n;
+  return JSON.stringify([attrs?.title ?? "", content ?? []]);
+};
+var aroundGaps = (text, count) => {
+  const out = Array.from({ length: count }, () => ""), parts2 = text.split(/\{\{(\d+)\}\}/);
+  for (let i = 1; i < parts2.length; i += 2) {
+    const g = Number(parts2[i]) - 1;
+    if (g >= 0 && g < count) out[g] = [parts2[i - 1].trimEnd().slice(-24), parts2[i + 1].trimStart().slice(0, 24)].join("_");
+  }
+  return out;
+};
+var gapsAt = (text, to) => text.replace(/\{\{(\d+)\}\}/g, (all, d) => {
+  const g = to(Number(d) - 1);
+  return g >= 0 ? `{{${g + 1}}}` : all;
+});
+var richAt = (rich, list2, to) => !rich ? rich : Object.fromEntries(Object.entries(rich).flatMap(([k, v]) => {
+  const m = new RegExp(`^${list2}\\.(\\d+)$`).exec(k);
+  if (!m) return [[k, v]];
+  const i = to(Number(m[1]));
+  return i >= 0 ? [[`${list2}.${i}`, v]] : [];
+}));
+function partsOf(n) {
+  const a = n.attrs ?? {}, d = a.data ?? {};
+  if (n.type === "match") return { rows: strings(a.left), cols: strings(a.right), sort: { rows: "list", cols: "mixed" } };
+  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c) => cardWords(shownContent(c))), sort: { rows: "list", cols: "list" } };
+  if (n.type !== "pq") return { cols: strings(a.options), sort: { rows: "list", cols: "list" } };
+  switch (a.kind) {
+    case "categorise":
+      return { rows: strings(d.items), cols: strings(d.cats), sort: { rows: "mixed", cols: "list" } };
+    case "label":
+      return { rows: (d.points ?? []).map((p) => `${p?.x},${p?.y}`), cols: strings(d.labels), sort: { rows: "list", cols: "mixed" } };
+    case "gapped":
+      return { rows: aroundGaps(String(d.text ?? ""), Number(d.gaps) || 0), cols: strings(d.options), sort: { rows: "list", cols: "mixed" } };
+    case "matching":
+      return { rows: strings(d.statements), cols: strings(d.options).map((o, i) => String(d.names?.[i] ?? "").trim() || o), sort: { rows: "list", cols: "list" } };
+    case "sentences":
+      return { rows: strings(d.items), sort: { rows: "mixed", cols: "list" } };
+    case "odd":
+      return { rows: strings(d.words), sort: { rows: "mixed", cols: "list" } };
+    case "pairs":
+      return { rows: (d.items ?? []).map((x) => String(x?.say ?? "")), each: (d.items ?? []).map((x) => strings(x?.options)), sort: { rows: "list", cols: "mixed" } };
+    default:
+      return { rows: strings(d.toks), sort: { rows: "text", cols: "list" } };
+  }
+}
+function lists(n, k, to) {
+  const a = { ...n.attrs }, move = (p, list2, empty) => to === "shown" ? inOrder(p, list2 ?? []) : spread(p, list2 ?? [], empty);
+  const index = (p) => (i) => to === "shown" ? toShown(p, i) : toStored(p, i);
+  delete a.kept;
+  if (to === "stored") a.kept = k;
+  if (n.type === "randomPick") return { ...n, attrs: a, content: move(k.rows, n.content, CARD) };
+  if (n.type === "match") return { ...n, attrs: { ...a, left: move(k.rows, a.left, ""), right: move(k.cols, a.right, "") } };
+  if (n.type !== "pq") return { ...n, attrs: { ...a, options: move(k.cols, a.options, ""), ...a.richWords ? { richWords: richAt(a.richWords, "options", index(k.cols)) } : {} } };
+  const d = { ...a.data }, about = PACK[String(a.kind)];
+  if (about?.cols) d[about.cols] = move(k.cols, d[about.cols], "");
+  if (a.kind === "pairs") {
+    if (to === "shown") d.items = inOrder(k.rows, d.items ?? []).map((x, i) => ({ ...x, options: inOrder(k.each?.[i], x?.options ?? []) }));
+    else d.items = spread(k.rows, (d.items ?? []).map((x, i) => ({ ...x, options: spread(k.each?.[i], x.options ?? [], "") })), { say: "", options: [] });
+  } else if (a.kind === "gapped") {
+    d.text = gapsAt(String(d.text ?? ""), index(k.rows));
+    d.gaps = k.rows ? to === "shown" ? k.rows.at.length : k.rows.n : d.gaps;
+  } else if (about?.rows) d[about.rows] = move(k.rows, d[about.rows], a.kind === "label" ? { x: -50, y: -50 } : "");
+  if (a.kind === "matching") {
+    d.names = move(k.cols, d.names, "");
+    if (a.richWords) a.richWords = richAt(a.richWords, "names", index(k.cols));
+  }
+  return { ...n, attrs: { ...a, data: d } };
+}
+function keyLists(e, k, to) {
+  const how = howOfEntry(e), out = { ...e };
+  delete out.kept;
+  if (to === "stored") out.kept = k;
+  const col = (i) => i < 0 ? i : to === "shown" ? toShown(k.cols, i) : toStored(k.cols, i), row = (i) => i < 0 ? i : to === "shown" ? toShown(k.rows, i) : toStored(k.rows, i);
+  const rows = (list2) => to === "shown" ? inOrder(k.rows, list2) : spread(k.rows, list2, -1);
+  if (how === "one") {
+    out.correct = Array.isArray(e.correct) ? e.correct.map(col).filter((i) => i >= 0) : col(e.correct);
+    if (e.optFb) out.optFb = to === "shown" ? inOrder(k.cols, e.optFb).map((x) => x ?? "") : spread(k.cols, e.optFb, "");
+    if (e.richWords) out.richWords = richAt(e.richWords, "feedback", (i) => col(i));
+  } else if (e.kind === "match") {
+    out.map = rows((e.map ?? []).map(col));
+    if (e.same) out.same = samePlaces(k.cols, e.same, to);
+  } else if (e.kind === "pack") {
+    const x = { ...e.k };
+    if (how === "map") {
+      x.map = rows((x.map ?? []).map(col));
+      if (x.same) x.same = samePlaces(e.t === "categorise" ? k.rows : k.cols, x.same, to);
+    } else if (how === "order") {
+      x.order = (x.order ?? []).map(row);
+      if (x.same) x.same = samePlaces(k.rows, x.same, to);
+    } else if (how === "odd") x.odd = row(x.odd);
+    else if (how === "each") {
+      const each = (i, v) => v < 0 ? v : to === "shown" ? toShown(k.each?.[i], v) : toStored(k.each?.[i], v);
+      x.map = to === "shown" ? inOrder(k.rows, x.map ?? []).map((v, i) => each(i, v)) : rows((x.map ?? []).map((v, i) => each(i, v)));
+    }
+    out.k = x;
+  }
+  return out;
+}
+var CHOOSE = ["choice", "checklist", "single", "multi", "rank"];
+var seen = (type, list2) => strings(list2).filter((o) => type === "reflect" ? !!o : !!o.trim());
+function settleItem(type, now, was) {
+  if (!was || !CHOOSE.includes(String(now.type)) || !CHOOSE.includes(String(was.type))) return now;
+  const options = seen(type, now.options), kept = settle(was.kept, seen(type, was.options), options, "list");
+  if (!kept) return now;
+  const points = now.points && (now.options ?? []).flatMap((o, i) => o.trim() ? [now.points[i] ?? null] : []);
+  return { ...now, options: spread(kept, options, UNSEEN), ...points ? { points: spread(kept, points, null) } : {}, kept };
+}
+var shownItem = (q) => {
+  if (!q.kept) return q;
+  const { kept, ...rest } = q;
+  return { ...rest, options: inOrder(kept, q.options ?? []), ...q.points ? { points: inOrder(kept, q.points) } : {} };
+};
+var eachNode = (n, see) => {
+  see(n);
+  n.content?.forEach((c) => eachNode(c, see));
+};
+var same = (a, b) => (a.type === b.type || howOfNode(a) === "one" && howOfNode(b) === "one") && a.attrs?.kind === b.attrs?.kind;
+function keepPlaces(content, key, before) {
+  if (!before) return { content, key };
+  const was = /* @__PURE__ */ new Map();
+  eachNode(before, (n) => {
+    if (n.attrs?.id && (howOfNode(n) || n.type === "survey") && !was.has(String(n.attrs.id))) was.set(String(n.attrs.id), n);
+  });
+  if (!was.size) return { content, key };
+  const nextKey = { ...key };
+  const walk = (n) => {
+    const inside2 = n.content ? { ...n, content: n.content.map(walk) } : n;
+    const id = n.attrs?.id ? String(n.attrs.id) : "", old = id ? was.get(id) : void 0, how = howOfNode(n);
+    if (!old || n.attrs?.example || old.attrs?.example || !same(n, old)) return inside2;
+    if (n.type === "survey" || n.type === "reflect") {
+      const list2 = n.type === "survey" ? "questions" : "items", items = n.attrs[list2] ?? [], olds = old.attrs[list2] ?? [];
+      const next2 = items.map((q) => settleItem(n.type, q, olds.find((x) => x.id === q.id)));
+      return next2.some((q, i) => q !== items[i]) ? { ...inside2, attrs: { ...n.attrs, [list2]: next2 } } : inside2;
+    }
+    if (!how || how !== "cards" && !key[id]) return inside2;
+    const kept0 = old.attrs?.kept, a = partsOf(old), b = partsOf(how === "cards" ? n : inside2), kept = {};
+    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols);
+    if (rows) kept.rows = rows;
+    if (cols) kept.cols = cols;
+    if (b.each) {
+      const place = places(rows, b.rows), wasAt = places(kept0?.rows, a.rows ?? []);
+      const each = b.each.map((list2, i) => {
+        const s = place[i], k = wasAt.indexOf(s);
+        return k < 0 ? null : settle(kept0?.each?.[k], a.each?.[s] ?? [], list2, "mixed") ?? null;
+      });
+      if (each.some(Boolean)) kept.each = each;
+    }
+    if (!kept.rows && !kept.cols && !kept.each) return inside2;
+    if (key[id]) nextKey[id] = keyLists(key[id], kept, "stored");
+    return lists(inside2, kept, "stored");
+  };
+  return { content: walk(content), key: nextKey };
+}
+var holdsKept = (n) => !!n.attrs?.kept || n.type === "survey" && !!n.attrs?.questions?.some((q) => q.kept) || n.type === "reflect" && !!n.attrs?.items?.some((q) => q.kept) || !!n.content?.some(holdsKept);
+function shownContent(content, { key, surveys = true } = {}) {
+  if (!content || !holdsKept(content)) return content;
+  const walk = (n) => {
+    const out = n.content ? { ...n, content: n.content.map(walk) } : n, a = n.attrs;
+    if (n.type === "survey") return surveys && a?.questions ? { ...out, attrs: { ...a, questions: a.questions.map(shownItem) } } : out;
+    if (n.type === "reflect") return a?.items ? { ...out, attrs: { ...a, items: a.items.map(shownItem) } } : out;
+    if (!a?.kept || key && n.type !== "randomPick" && !key[String(a.id)]) return out;
+    return lists(out, a.kept, "shown");
+  };
+  return walk(content);
+}
+
 // src/lib/questions.ts
 function shuffle2(list2, seed) {
   let h = 2166136261;
@@ -2261,7 +2536,7 @@ function mixed(list2, seed) {
 var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
 var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
-function splitKey(content, keepActivities = false) {
+function splitKey(content, keepActivities = false, before) {
   const key = {};
   const activities = {};
   const dropAnswers = [];
@@ -2390,7 +2665,7 @@ function splitKey(content, keepActivities = false) {
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
   };
-  return { content: fillBanks(pub), key, activities };
+  return { ...keepPlaces(fillBanks(pub), key, before), activities };
 }
 var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
@@ -2411,8 +2686,8 @@ function guesserOrder(people) {
     const t = p.teamId ?? p.id;
     teams.set(t, [...teams.get(t) ?? [], p.id]);
   }
-  const lists = [...teams.values()], out = [];
-  for (let n = 0; n < Math.max(0, ...lists.map((l) => l.length)); n++) for (const list2 of lists) if (list2[n]) out.push(list2[n]);
+  const lists2 = [...teams.values()], out = [];
+  for (let n = 0; n < Math.max(0, ...lists2.map((l) => l.length)); n++) for (const list2 of lists2) if (list2[n]) out.push(list2[n]);
   return out;
 }
 function nextGuesser(people, current) {
@@ -2776,7 +3051,7 @@ function pairJoin(c, s, person) {
   }
   gameJoin(c, s, person);
 }
-function settle(c, au) {
+function settle2(c, au) {
   const item = c.items[au.lot];
   if (!item || au.ledger.some((l) => l.n === au.lot)) throw new Error("These bids are already revealed.");
   const positive = au.bids.filter((b) => b.amount > 0), top = Math.max(0, ...positive.map((b) => b.amount));
@@ -2824,7 +3099,7 @@ function pairTransition(c, state, s, a, actor) {
       } else if (act.step === "reveal") {
         if (au.step === "revealed") throw new Error("These bids are already revealed.");
         if (au.step !== "closed") throw new Error("Close bidding before you reveal the bids.");
-        settle(c, au);
+        settle2(c, au);
       } else if (act.step === "next") {
         if (au.step !== "revealed") throw new Error("Reveal the bids first.");
         if (au.lot >= c.items.length - 1) throw new Error("That was the last sentence.");
@@ -3274,11 +3549,11 @@ function hearSquare(heard, g) {
     const exact = said.trim(), loose = (t) => t.replace(fill, " ").replace(/\s+/g, " ").trim(), a = loose(said), here = [];
     for (const id of cells) {
       const [r, c] = id.split(":").map(Number), tops = waysToHear(g.top[c]), sides = waysToHear(g.side[r]);
-      const same = (x, y) => {
+      const same2 = (x, y) => {
         const j = `${x} ${y}`, k = loose(j);
         return exact === j || a === k && !!k || a.replace(/ /g, "") === k.replace(/ /g, "");
       };
-      if (tops.some((t) => sides.some((s) => same(t, s) || same(s, t)))) here.push(id);
+      if (tops.some((t) => sides.some((s) => same2(t, s) || same2(s, t)))) here.push(id);
     }
     if (here.length) found.push(here);
   }
@@ -3669,7 +3944,7 @@ function joinGrid(c, s, person, now, random = Math.random) {
   g.sides = { ...g.sides, [id]: { ...side, who: [...side.who, person.id], name: side.who.length === 1 ? `Team ${id === "a" ? 1 : 2}` : side.name } };
   follow2(s);
 }
-var strings = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && !!x.trim()).slice(0, 8).map((x) => x.slice(0, 240));
+var strings2 = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && !!x.trim()).slice(0, 8).map((x) => x.slice(0, 240));
 function tellPoint(c, g, cell) {
   const first2 = g.tries === 0, from = g.turn, who = speakerOf(g, from), to = speakerOf(g, across(from)), want = nextPoint(g.secret, from);
   const ok = markAt(c, g, cell);
@@ -3726,13 +4001,13 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       }
       if (!secret) throw new Error("Use the controls for this activity.");
       if (g.secret.pictures[side]) throw new Error("Your picture is ready.");
-      const cells = strings2(act.cells), name = String(act.name ?? "").trim().slice(0, 40), bad = badDrawing(c, cells, name);
+      const cells = strings22(act.cells), name = String(act.name ?? "").trim().slice(0, 40), bad = badDrawing(c, cells, name);
       if (bad) throw new Error(bad);
       setPicture(c, g, side, { name, names: [name, name.replace(/^(?:a|an|the|my)\s+/i, "")], cells, more: [] }, now);
       break;
     }
     case "gridSay": {
-      const said = strings(act.said);
+      const said = strings2(act.said);
       if (!said.length) throw new Error("Say it or type it first.");
       if (secret) {
         at("tell");
@@ -3799,7 +4074,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       if (!side) throw new Error("Wait for your turn.");
       if (c.settings.gridWhole && side === g.turn) throw new Error("Tell them your picture first.");
       if (g.secret.waits[side]) throw new Error("Wait for the next point, then guess again.");
-      const said = strings(act.said);
+      const said = strings2(act.said);
       if (!said.length) throw new Error("Say it or type it first.");
       if (!g.secret.marks[across(side)].length) throw new Error("Wait until there is a line to look at.");
       guess(c, g, side, said);
@@ -3844,7 +4119,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
   follow2(s);
   return true;
 }
-var strings2 = (v) => Array.isArray(v) ? v.map(String).slice(0, 60) : [];
+var strings22 = (v) => Array.isArray(v) ? v.map(String).slice(0, 60) : [];
 function gridForLearner(s, out, learnerId) {
   const g = s.grid, o = out.grid;
   if (!g || !o) return;
