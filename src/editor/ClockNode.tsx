@@ -122,7 +122,8 @@ export function ClockQuestion({ attrs, value, onChange, disabled, result, reveal
         <ClockFace time={shown} step={a.step} numbers={a.numbers} label={set ? 'Your clock' : 'Clock'} state={state} onChange={canMove ? (t) => onChange!(formatTime(t)) : undefined} />
         {a.digital && <span className="ck-digital" aria-live="polite">{set && !given && !answer ? '–:––' : formatTime(shown)}</span>}
       </div>
-      {canMove && !given && <p className="ck-how">Move the hands to set the time.</p>}
+      {/* Hands nobody has moved are not an answer yet, so twelve o’clock needs a way to say it. */}
+      {canMove && !given && <p className="ck-how">Move the hands to set the time. <button type="button" className="btn link small" onClick={() => onChange!(formatTime(shown))}>Keep it at {timeWords(shown)}</button></p>}
       {(answer || state === 'wrong' && !hideAnswers) && result && <p className="ck-key">Answer: {clockKeyText(result)}</p>}
       {state === 'right' && <p className="ck-right">That’s right: {timeWords(shown)}.</p>}
     </div>
@@ -196,7 +197,10 @@ registerElement('clock', {
   choices: ({ node, update }) => {
     const a = clockAttrs(node.attrs);
     return [
-      { type: 'seg', label: 'What learners do', value: a.mode, options: [{ value: 'show', label: 'Show a time' }, { value: 'set', label: 'Learners set the time' }], set: (k) => update({ mode: k, ...(k === 'set' && !a.answer ? { answer: a.time !== '12:00' ? a.time : '' } : {}) }) },
+      { type: 'seg', label: 'What learners do', value: a.mode, options: [{ value: 'show', label: 'Show a time' }, { value: 'set', label: 'Learners set the time' }], set: (k) => update(k === 'set'
+        // The time shown becomes the answer, and learners' hands start at twelve, never at the answer.
+        ? { mode: 'set', time: '12:00', ...(a.answer ? {} : { answer: a.time !== '12:00' ? a.time : '' }) }
+        : { mode: 'show', ...(a.answer ? { time: a.answer } : {}) }) },
     ];
   },
 });

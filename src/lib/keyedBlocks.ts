@@ -75,7 +75,7 @@ export function keyPack(kind: PackKind, made: Block[], pub: Data, key: Data): vo
       if (lines) lines.ans = String(key.sentence ?? '');
       return;
     case 'pairs':
-      paras.forEach((p, i) => {
+      paras.slice(1).forEach((p, i) => {
         const item = pub.items?.[i];
         if (item) p.runs = [...p.runs.slice(0, -1), { options: item.options, right: [Number(key.map?.[i])] }];
       });

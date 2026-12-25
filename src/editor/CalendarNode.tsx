@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { newId } from '../lib/tasks';
 import { normalise } from '../lib/questions';
-import { calAttrs, calDays, calResponse, calTimes, newCalendar, pad, SHORT, slotLabel, timeLabel, WEEKDAYS, type CalAttrs, type CalKey, type CalResponse, type CalSlot, type CalView } from '../lib/calendar';
+import { calAttrs, calDays, calResponse, calShown, calTimes, inCell, newCalendar, onCalendar, pad, SHORT, slotLabel, timeLabel, WEEKDAYS, type CalAttrs, type CalKey, type CalResponse, type CalSlot, type CalView } from '../lib/calendar';
 export * from '../lib/calendar';
 import { addPost, boardKey, removePost, usePosts } from '../lib/boards';
 import type { BoardMe } from '../components/Board';
@@ -25,8 +25,9 @@ import { Grid, type CellProps } from './CalendarGrid';
 import { CalendarPair, PairWeeks, type PairContext } from './CalendarPair';
 import { isPair, pairFree, pairIssues, pairLength, pairShared, pairSlotLabel, slotId } from '../lib/calendarPair';
 import { registerElement } from './elementKinds';
+import { Several } from './Several';
 import { withRest } from './AtRest';
-const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => s.day === c.day && (s.time === c.time || (!c.time && !s.time)));
+const slotsAt = <T extends { day: number; time: string }>(slots: T[], c: CellProps): T[] => slots.filter(s => inCell(s, c));
 
 // Learners ----------------------------------------------------------------------------
 
@@ -40,7 +41,7 @@ export function CalendarQuestion(props: QuestionProps) {
   return <CalendarSlots {...props} />;
 }
 function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, me, num }: QuestionProps) {
-  const a = calAttrs(attrs);
+  const a = calShown(calAttrs(attrs));
   const v = calResponse(value);
   const [adding, setAdding] = useState<CellProps | null>(null);
   const [draft, setDraft] = useState('');
@@ -86,25 +87,34 @@ function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, 
       {(a.title || num) && <div className="cal-title">{num}{a.title && <strong><AttrWords attrs={attrs} field="title" text={a.title} /></strong>}</div>}
       {a.mode !== 'read' && <p className="cal-how">{a.mode === 'slots' ? 'Fill in the empty slots.' : shared ? 'Add the events you agree. Your group sees them too.' : 'Click a time to add an event.'}</p>}
       <Grid a={a} renderCell={cell} />
-      {result && !hideAnswers && result.expect.length > 0 && !result.review && <p className="cal-keyline">Agreed: {result.expect.map(ex => ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')).join('; ')}</p>}
+      {result && !hideAnswers && result.expect.length > 0 && !result.review && <p className="cal-keyline">Agreed: {result.expect.filter(ex => !result.off?.includes(ex.id)).map(ex => ex.at.filter(at => onCalendar(a, at, true)).map(at => slotLabel(a, at.day, at.time)).join(' or ')).join('; ')}</p>}
     </div>
   );
 }
 
 // Teachers ----------------------------------------------------------------------------
 
-const list = (s: string) => s.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+const COMMAS = /[,;\n]/;
 
 function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = calAttrs(node.attrs);
   const [sel, setSel] = useState<string | null>(null);
   const [tab, setTab] = useState<'setup' | 'key'>('setup');
+  const [orAt, setOrAt] = useState<string | null>(null); // the agreed time the next + gives another time for
   const slot = a.slots.find(s => s.id === sel);
   const set = (p: Partial<CalAttrs>) => updateAttributes(p);
   const setSlots = (slots: CalSlot[]) => set({ slots });
   const patch = (p: Partial<CalSlot>) => slot && setSlots(a.slots.map(s => (s.id === slot.id ? { ...s, ...p } : s)));
   const stop = (e: React.KeyboardEvent) => e.stopPropagation();
   const addAt = (c: CellProps) => { const s: CalSlot = { id: newId(), day: c.day, time: c.time, text: '', blank: a.mode === 'slots', locked: true }; setSlots([...a.slots, s]); setSel(s.id); };
+  const agree = (c: CellProps) => {
+    const at = { day: c.day, time: c.time }, to = a.expect.find(x => x.id === orAt);
+    setOrAt(null);
+    if (!to) set({ expect: [...a.expect, { id: newId(), at: [at], answers: [] }] });
+    else if (!to.at.some(x => x.day === at.day && x.time === at.time)) set({ expect: a.expect.map(x => (x.id === to.id ? { ...x, at: [...x.at, at] } : x)) });
+  };
+  // Events and blanks a change of hours, days or view has left off the calendar.
+  const hidden = a.slots.filter(s => !onCalendar(a, s));
   const days = useMemo(() => calDays(a), [a.view, a.start, a.days, a.weekday]); // eslint-disable-line react-hooks/exhaustive-deps
   const times = calTimes(a);
   const pair = isPair(a);
@@ -112,12 +122,12 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
     <>
       {slotsAt(a.slots, c).map(s => (
         <button key={s.id} type="button" className={'cal-ev cal-edit-ev' + (s.blank ? ' blank' : '') + (s.example ? ' example' : '') + (sel === s.id ? ' on' : '')} onClick={() => setSel(s.id)}>
-          {s.blank ? (s.example ? s.answers?.[0] || 'Example' : s.answers?.filter(x => x.trim()).join(' / ') || 'Blank') : s.text || 'Event'}
-          {s.blank && <small>{s.example ? 'example' : 'learners'}</small>}
+          {s.blank && a.mode === 'read' ? s.answers?.find(x => x.trim()) || 'Blank' : s.blank ? (s.example ? s.answers?.[0] || 'Example' : s.answers?.filter(x => x.trim()).join(' / ') || 'Blank') : s.text || 'Event'}
+          {s.blank && a.mode !== 'read' && <small>{s.example ? 'example' : 'learners'}</small>}
         </button>
       ))}
       {tab === 'key' && a.mode === 'create' && a.expect.some(ex => ex.at.some(at => at.day === c.day && at.time === c.time)) && <span className="cal-agreed">Agreed</span>}
-      <button type="button" className="cal-add" aria-label={`Add to ${slotLabel(a, c.day, c.time)}`} onClick={() => (tab === 'key' && a.mode === 'create' ? set({ expect: [...a.expect, { id: newId(), at: [{ day: c.day, time: c.time }], answers: [] }] }) : addAt(c))}>+</button>
+      <button type="button" className="cal-add" aria-label={`Add to ${slotLabel(a, c.day, c.time)}`} onClick={() => (tab === 'key' && a.mode === 'create' ? agree(c) : addAt(c))}>+</button>
     </>
   );
   return (
@@ -146,6 +156,10 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
       )}
       {pair ? <PairSetup a={a} onChange={free => set({ pair: { free } })} /> : <>
       <Grid a={a} renderCell={cell} className="cal-editing" />
+      {hidden.length > 0 && tab === 'setup' && <div className="cal-hidden" role="status">
+        <span className="hint">{hidden.length === 1 ? 'This isn’t on the calendar now, so learners don’t see it. Choose it to move or delete it.' : 'These aren’t on the calendar now, so learners don’t see them. Choose one to move or delete it.'}</span>
+        {hidden.map(s => <button key={s.id} type="button" className={'cal-ev cal-edit-ev' + (s.blank ? ' blank' : '') + (sel === s.id ? ' on' : '')} onClick={() => setSel(s.id)}>{(s.blank ? s.answers?.find(x => x.trim()) || 'Blank' : s.text || 'Event')}<small>{slotLabel(a, s.day, s.time)}</small></button>)}
+      </div>}
       {slot && tab === 'setup' ? (
         <div className="cal-slot-edit">
           <strong>{slotLabel(a, slot.day, slot.time)}</strong>
@@ -156,11 +170,11 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
           {!slot.blank
             ? <><input autoFocus value={slot.text} placeholder="What is it? For example: Busy, Dentist, Free" aria-label="Event" onChange={e => patch({ text: e.target.value })} onKeyDown={stop} />{a.mode === 'create' && <label className="check-row"><input type="checkbox" checked={slot.locked !== false} onChange={e => patch({ locked: e.target.checked })} /> Locked</label>}</>
             : <>
-              <input autoFocus value={(slot.answers ?? []).join(', ')} placeholder="Answers that count, separated by commas" aria-label="Answers" onChange={e => patch({ answers: list(e.target.value) })} onKeyDown={stop} />
-              <input value={(slot.options ?? []).join(', ')} placeholder="Choices to pick from (optional), separated by commas" aria-label="Choices" onChange={e => patch({ options: list(e.target.value) })} onKeyDown={stop} />
+              <Several key={'a' + slot.id} autoFocus value={slot.answers ?? []} placeholder="Answers that count, separated by commas" label="Answers" split={COMMAS} set={answers => patch({ answers })} onKeyDown={stop} />
+              <Several key={'o' + slot.id} value={slot.options ?? []} placeholder="Choices to pick from (optional), separated by commas" label="Choices" split={COMMAS} set={options => patch({ options })} onKeyDown={stop} />
               <label className="check-row"><input type="checkbox" checked={!!slot.example} onChange={e => patch({ example: e.target.checked })} /> Show as an example</label>
             </>}
-          <label className="cal-move">Move to<NSelect value={`${slot.day}|${slot.time}`} onChange={e => { const [d, t] = e.target.value.split('|'); patch({ day: Number(d), time: t }); }}>{days.flatMap((d, i) => times.map(t => <option key={`${i}|${t}`} value={`${i}|${t}`}>{[a.view === 'month' ? d.label : d.short, timeLabel(t)].filter(Boolean).join(', ')}</option>))}</NSelect></label>
+          <label className="cal-move">Move to<NSelect value={`${slot.day}|${a.view === 'month' ? '' : slot.time}`} onChange={e => { const [d, t] = e.target.value.split('|'); patch({ day: Number(d), time: t }); }}>{!onCalendar(a, slot) && <option value={`${slot.day}|${slot.time}`} disabled>Choose a time…</option>}{days.flatMap((d, i) => times.map(t => <option key={`${i}|${t}`} value={`${i}|${t}`}>{[a.view === 'month' ? d.label : d.short, timeLabel(t)].filter(Boolean).join(', ')}</option>))}</NSelect></label>
           <button type="button" className="btn link small" onClick={() => (setSlots(a.slots.filter(s => s.id !== slot.id)), setSel(null))}>Delete</button>
         </div>
       ) : tab === 'key' && a.mode === 'create' ? (
@@ -168,11 +182,13 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
           {a.expect.length ? a.expect.map((ex, n) => (
             <div key={ex.id} className="cal-expect">
               <b>{n + 1}</b>
-              <span>{ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}</span>
-              <input value={ex.answers.join(', ')} placeholder="What it says (optional), for example: Rehearsal" aria-label="Accepted event names" onChange={e => set({ expect: a.expect.map(x => x.id === ex.id ? { ...x, answers: list(e.target.value) } : x) })} onKeyDown={stop} />
+              <span>{ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}{!ex.at.some(at => onCalendar(a, at, true)) && <small className="hint"> Not on the calendar now, so it isn’t marked.</small>}</span>
+              <Several value={ex.answers} placeholder="What it says (optional), for example: Rehearsal" label="Accepted event names" split={COMMAS} set={answers => set({ expect: a.expect.map(x => x.id === ex.id ? { ...x, answers } : x) })} onKeyDown={stop} />
+              <button type="button" className="btn link small" aria-pressed={orAt === ex.id} onClick={() => setOrAt(orAt === ex.id ? null : ex.id)}>Or another time</button>
               <button type="button" className="btn link small" onClick={() => set({ expect: a.expect.filter(x => x.id !== ex.id) })}>Delete</button>
             </div>
-          )) : <span className="hint">Click + at each time learners should agree on. Add the same answer at two times to accept either.</span>}
+          )) : null}
+          <span className="hint" role="status">{orAt ? 'Now click + at the other time. Learners can agree on either one.' : 'Click + at each time learners should agree on. To accept one of two times, press “Or another time”, then + at the other one.'}</span>
         </div>
       ) : (
         <span className="hint cal-hint">{a.mode === 'read' ? 'Click + to add an event. Learners see the calendar as it is.' : a.mode === 'slots' ? 'Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.' : 'Click + to add a locked example. Learners add their own events at any time.'}</span>
@@ -219,7 +235,7 @@ function pairPaperHtml(a: CalAttrs, title: string): string {
 
 /** html: fields with their marks, already printed (the title), in place of the plain words. */
 export function calendarPaperHtml(attrs: Record<string, unknown>, n?: number, html: Record<string, string> = {}): string {
-  const a = calAttrs(attrs);
+  const a = calShown(calAttrs(attrs));
   const days = calDays(a), times = calTimes(a);
   const cell = (day: number, time: string) => slotsAt(a.slots, { day, time }).map(s => s.blank && !s.example
     ? `<span class="cal-p-blank">${s.options?.length ? `<small>${esc(s.options.join(' / '))}</small>` : ''}</span>`

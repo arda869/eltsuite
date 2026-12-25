@@ -25,7 +25,9 @@ export type CalAttrs = {
 };
 export type CalEvent = { id: string; day: number; time: string; text: string };
 export type CalResponse = { cal: { s: Record<string, string>; e: CalEvent[]; a?: string } }; // a: the time a pair agreed
-export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean; examples?: Record<string, { text: string; answers: string[] }>; pair?: boolean };
+export type CalKey = { kind: 'calendar'; slots: Record<string, string[]>; expect: CalExpect[]; review: boolean; examples?: Record<string, { text: string; answers: string[] }>; pair?: boolean;
+  off?: string[]; // blanks and agreed times that aren't on the calendar now: kept for the teacher, never marked
+};
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -74,6 +76,20 @@ export function calTimes(a: CalAttrs): string[] {
 export const timeLabel = (t: string) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); const hh = h % 12 || 12; return `${hh}${m ? '.' + pad(m) : ''} ${h < 12 ? 'am' : 'pm'}`; };
 export const slotLabel = (a: CalAttrs, day: number, time: string) => { const d = calDays(a)[day]; return [d?.label ?? `Day ${day + 1}`, timeLabel(time)].filter(Boolean).join(', '); };
 
+/** Whether a time is on the calendar: a change of hours, days or view can leave some off it. A month has no hours, so
+ * its days show everything on them (`exact`: the hour counts too, as when learners must add an event there). */
+export const onCalendar = (a: CalAttrs, at: { day: number; time: string }, exact = false) =>
+  at.day >= 0 && at.day < calDays(a).length && ((a.view === 'month' && !exact) || calTimes(a).includes(at.time));
+/** Whether an event or blank is in a cell of the calendar. */
+export const inCell = (s: { day: number; time: string }, c: { day: number; time: string }) => s.day === c.day && (!c.time || s.time === c.time);
+/** What a calendar to read shows. A blank left from when learners filled it in shows its answer: there is nothing to fill in. */
+export const calShown = (a: CalAttrs): CalAttrs => (a.mode !== 'read' ? a : { ...a, slots: a.slots.map((s) => (s.blank ? { ...s, blank: false, example: false, text: (s.answers ?? []).find((x) => x.trim()) ?? s.text } : s)) });
+/** The answers of a calendar question, for the key on screen and on paper. */
+export function calKeyOf(a: CalAttrs): CalKey {
+  const off = [...a.slots.filter((s) => s.blank && !s.example && !onCalendar(a, s)).map((s) => s.id), ...a.expect.filter((x) => x.at.length && !x.at.some((at) => onCalendar(a, at, true))).map((x) => x.id)];
+  return { kind: 'calendar', slots: Object.fromEntries(a.slots.filter((x) => x.blank && !x.example).map((x) => [x.id, (x.answers ?? []).filter((v) => v.trim())])), expect: a.expect, review: !!a.review, ...(off.length ? { off } : {}) };
+}
+
 export const calResponse = (r: unknown): CalResponse['cal'] => {
   const v = r && typeof r === 'object' && !Array.isArray(r) ? (r as Partial<CalResponse>).cal : undefined;
   return { s: v?.s && typeof v.s === 'object' ? v.s : {}, e: Array.isArray(v?.e) ? v!.e : [], ...(typeof v?.a === 'string' && v.a ? { a: v.a } : {}) };
@@ -88,7 +104,9 @@ export function scoreCalendar(k: CalKey, r: unknown): { got: number; max: number
   // The server checks the agreement itself; the answer only carries what it recorded.
   if (k.pair) return { got: v.a ? 1 : 0, max: 1 };
   let got = 0, max = 0;
+  const off = new Set(k.off ?? []);
   for (const [id, answers] of Object.entries(k.slots)) {
+    if (off.has(id)) continue;
     const valid = answers.filter(x => x.trim());
     if (!valid.length) continue;
     max++;
@@ -96,7 +114,7 @@ export function scoreCalendar(k: CalKey, r: unknown): { got: number; max: number
     if (given && valid.some(x => normalise(x) === given)) got++;
   }
   for (const ex of k.expect) {
-    if (!ex.at.length) continue;
+    if (!ex.at.length || off.has(ex.id)) continue;
     max++;
     const hit = v.e.some(e => ex.at.some(at => at.day === e.day && at.time === e.time) && (!ex.answers.some(x => x.trim()) || ex.answers.some(x => normalise(x) === normalise(e.text))));
     if (hit) got++;
@@ -105,8 +123,9 @@ export function scoreCalendar(k: CalKey, r: unknown): { got: number; max: number
 }
 /** For the answer key and the live panel. */
 export function calendarKeyText(a: CalAttrs, k: CalKey): string {
-  const parts = Object.entries(k.slots).filter(([, v]) => v.some(x => x.trim())).map(([id, v]) => { const s = a.slots.find(x => x.id === id); return `${s ? slotLabel(a, s.day, s.time) : 'Slot'}: ${v.filter(x => x.trim()).join(' / ')}`; });
-  for (const ex of k.expect) parts.push(`${ex.at.map(at => slotLabel(a, at.day, at.time)).join(' or ')}${ex.answers.some(x => x.trim()) ? `: ${ex.answers.filter(x => x.trim()).join(' / ')}` : ''}`);
+  const off = new Set(k.off ?? []);
+  const parts = Object.entries(k.slots).filter(([id, v]) => !off.has(id) && v.some(x => x.trim())).map(([id, v]) => { const s = a.slots.find(x => x.id === id); return `${s ? slotLabel(a, s.day, s.time) : 'Slot'}: ${v.filter(x => x.trim()).join(' / ')}`; });
+  for (const ex of k.expect) if (!off.has(ex.id)) parts.push(`${ex.at.filter(at => onCalendar(a, at, true)).map(at => slotLabel(a, at.day, at.time)).join(' or ')}${ex.answers.some(x => x.trim()) ? `: ${ex.answers.filter(x => x.trim()).join(' / ')}` : ''}`);
   if (k.pair) return '';
   return k.review ? 'Open: review what learners agree.' : parts.join('; ');
 }
