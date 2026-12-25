@@ -6,6 +6,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
+import JSZip from 'jszip';
 
 // Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
 const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
@@ -87,4 +88,28 @@ test('a diagram too wide for its column goes down it, with every box in it', () 
   const cline = ['freezing', 'lukewarm', 'scorching', 'warm', 'hot'].map((w) => cell(w));
   assert.match(page('cline', 2, cline), /class="dgw-fall"/);
   assert.match(page('cline', 1, cline), /class="dgw-cols"/);
+});
+
+test('questions in table cells print whole, with their answers in the key and in Word', async () => {
+  const pq = (kind, data) => ({ type: 'pq', attrs: { id: kind, kind, data } });
+  const t = task(table(
+    [P('She ', G('g', 'went'), ' home.')],
+    [pq('crossword', { words: [{ word: 'cat', clue: 'a small pet' }, { word: 'tea', clue: 'a hot drink' }] })],
+    [{ type: 'clock', attrs: { id: 'ck', mode: 'set', prompt: 'Half past seven', answer: '7:30' } }],
+    [{ type: 'calendar', attrs: { id: 'cal', title: 'My week', mode: 'slots', view: 'week', days: 5, from: 9, to: 12, step: 60, slots: [{ id: 's1', day: 0, time: '09:00', text: 'Swimming' }, { id: 's2', day: 1, time: '10:00', text: '', blank: true, answers: ['dentist'] }] } }],
+  ));
+  const html = print(t), key = html.lastIndexOf('went'), learner = html.slice(html.indexOf('<body'), key);
+  for (const said of ['a small pet', 'a hot drink', 'Half past seven', 'My week', 'Swimming']) assert.match(learner, new RegExp(said));
+  assert.match(learner, /<td[^>]*>(?:(?!<\/td>).)*<table class="[^"]*puzzle/s, 'the crossword has its grid, in the cell');
+  assert.match(learner, /<td[^>]*>(?:(?!<\/td>).)*<svg/s, 'the clock is drawn, in the cell');
+  assert.match(learner, /data-wide="1"/, 'it goes across the page');
+  assert.doesNotMatch(learner, /dentist|7:30/, 'no answer on the learners’ page');
+  const young = print(t, { lessonStyle: 'young' });
+  assert.match(young, /\.unit table:not\(\.tbl-set, \.puzzle, \.cal-p \*\) > \* > tr > :is\(td, th\)/, 'Young learner’s table colours leave a crossword’s squares and a calendar alone');
+  const answers = M.flattenTask(t).answers.map((a) => a.text).join(' ');
+  for (const a of ['went', 'CAT', 'dentist']) assert.match(answers, new RegExp(a, 'i'));
+  assert.match(answers, /7:30|half past seven/i);
+  const zip = await JSZip.loadAsync(await (await M.lessonDocx('Lesson', [{ kind: 'task', task: M.flattenTask(t) }], { header: true, key: true })).arrayBuffer());
+  const word = await zip.file('word/document.xml').async('string');
+  for (const said of ['a small pet', 'Half past seven', 'Swimming']) assert.match(word, new RegExp(said));
 });

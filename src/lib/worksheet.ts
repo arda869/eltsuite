@@ -1345,6 +1345,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         out.push(docxTable({ Table, TableRow, TableCell }, t, {
           accent: '#' + ACC, room: 640, headFill: 'F7EFE9',
           children: (c, ri, i) => {
+            // A question with more to it than lines of words (a crossword, a clock) is drawn in its cell as anywhere else.
+            const own = b.cellBlocks?.[ri]?.[i];
+            if (own && !own.every((x) => x.kind === 'p' || x.kind === 'box')) return [...toParas(own), new Paragraph({ text: '' })];
             const w = cellWords(c, '#' + ACC), lines: Run[][] = [[]];
             for (const r of b.cells?.[ri]?.[i] ?? []) if (r.t === '\n') lines.push([]); else lines[lines.length - 1].push(r.t === undefined ? r : { ...r, ...(c.head || w.bold ? { bold: true } : {}), ...(w.color && !r.color ? { color: '#' + w.color } : {}) });
             return lines.map((l) => new Paragraph({ keepNext: kn, keepLines: true, alignment: w.align, children: runsToDocx(l, c.head ? { font: SANS, size: S(t.set ? 20 : 18) } : {}) }));
