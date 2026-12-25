@@ -54,6 +54,11 @@ try {
   // 1. In a task: the questions are made at once, and one Undo takes them all back.
   await open('Before you read');
   await field.locator('p').first().click(); await page.keyboard.press('End');
+  // The paste comes from the script, not from the keyboard: the editor has to know the caret is at the end first.
+  await field.evaluate((el) => new Promise((done, late) => {
+    const from = Date.now(), look = () => { const { selection } = el.editor.state; return selection.$from.parentOffset === selection.$from.parent.content.size && selection.$from.parentOffset > 0 ? done() : Date.now() - from > 10_000 ? late(new Error('The caret never came to the end of the line')) : setTimeout(look, 30); };
+    look();
+  }));
   await paste(field, ' You can {gap: book / reserve} online.\nThe room is {choose: 14 / 40; correct: 40}.');
   await field.locator('.gap-node').first().waitFor();
   assert.equal((await kinds()).length, 2, 'a gap and a choice');
