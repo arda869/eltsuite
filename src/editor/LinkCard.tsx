@@ -21,7 +21,7 @@ export const safeUrl = (u: string) => (/^https:\/\//i.test(u.trim()) ? u.trim() 
 
 export function LinkCardView({ url, title, note, attrs }: { url: string; title: string; note?: string; attrs?: Record<string, unknown> }) {
   const u = safeUrl(url);
-  if (!u) return <div className="lc lc-empty">Add an https link</div>;
+  if (!u) return null; // no link yet: the editor says so, learners see nothing
   const yt = youtubeId(u);
   if (isAudio(u) && !/soundcloud/.test(u))
     return (

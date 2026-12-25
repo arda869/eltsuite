@@ -22,7 +22,8 @@ const W = 1000;
 const H = 230;
 const Y = 120; // the line
 const COLORS = ['accent', '#2b2a28', '#3d6fb6', '#7a5cb8', '#c7772f'];
-const col = (c?: string) => (!c || c === 'accent' ? 'var(--tl-accent, #d98f63)' : c);
+// Black is the ink of the page, so it can be seen in dark mode; on paper it stays ink (--tl-ink is set on screen only).
+const col = (c?: string) => (!c || c === 'accent' ? 'var(--tl-accent, #d98f63)' : c === '#2b2a28' ? 'var(--tl-ink, #2b2a28)' : c);
 export const KINDS: { k: TlKind; label: string; tip: string }[] = [
   { k: 'event', label: '×  Event', tip: 'A finished action at one time' },
   { k: 'point', label: '●  Point', tip: 'A moment' },
@@ -62,9 +63,11 @@ function wave(x1: number, x2: number, y: number) {
 // The drawing, for the editor, for learners, and for print.
 export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: string | null; onDown?: (e: React.PointerEvent, id: string, part: 'x' | 'x2' | 'now') => void; editing?: boolean }) {
   const items = a.items ?? [];
+  // Words under the line that would run into NOW go a line lower (measured for the largest lettering, Young learner's).
+  const lower = (x: number, text: string, offset: number) => (a.showNow && !offset && Math.abs(x - a.now) < text.length * 6.5 + 34 ? 30 : 0);
   const lbl = (x: number, side: string | undefined, text: string | undefined, c: string, offset = 0) =>
     text ? (
-      <text x={x} y={side === 'below' ? Y + 48 + offset : Y - 38 - offset} textAnchor="middle" className="tl-label" fill={c}>
+      <text x={x} y={side === 'below' ? Y + 48 + offset + lower(x, text, offset) : Y - 38 - offset} textAnchor="middle" className="tl-label" fill={c}>
         {text}
       </text>
     ) : null;
@@ -154,7 +157,7 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
   );
 }
 
-export const timelineSvgString = (a: TlAttrs, accent = '#d98f63') => renderToStaticMarkup(<TimelineSvg a={a} />).replace(/var\(--tl-accent, #d98f63\)/g, accent);
+export const timelineSvgString = (a: TlAttrs, accent = '#d98f63') => renderToStaticMarkup(<TimelineSvg a={a} />).replace(/var\(--tl-accent, #d98f63\)/g, accent).replace(/var\(--tl-ink, (#2b2a28)\)/g, '$1');
 
 export function TimelineFigure({ a }: { a: TlAttrs }) {
   return (

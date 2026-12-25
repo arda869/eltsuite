@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
 import { checkImportElements } from '../functions/ai/import-validation.js';
 
 Error.stackTraceLimit = 0;
-const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/print.ts'; export * from './src/communicative/results.ts'; export { splitKey, mergeKey } from './src/lib/questions.ts'; export { parseSuiteScript } from './src/lib/suiteScript.ts'; export { toSuiteScript } from './test/old-suitescript.ts'; export { freshIds } from './src/lib/clip.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'copy-id-fixture', setup(b) { b.onResolve({ filter: /^\.\/tasks$/ }, a => a.importer.endsWith('/clip.ts') ? { path: 'copy-id', namespace: 'fixture' } : null); b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'let n=0; export const newId=()=>`fresh-${++n}`;', loader: 'js' })); } }] });
-const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, configFromNode, boardStyleOf, boardSpots, ringSector, printActivity, activityResult, splitKey, mergeKey, toSuiteScript, parseSuiteScript, freshIds } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const bundle = await build({ stdin: { contents: "export * from './src/communicative/engine.ts'; export * from './src/communicative/print.ts'; export * from './src/communicative/results.ts'; export { activityAnswerKey } from './src/communicative/answerKey.ts'; export { splitKey, mergeKey } from './src/lib/questions.ts'; export { parseSuiteScript } from './src/lib/suiteScript.ts'; export { toSuiteScript } from './test/old-suitescript.ts'; export { freshIds } from './src/lib/clip.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'copy-id-fixture', setup(b) { b.onResolve({ filter: /^\.\/tasks$/ }, a => a.importer.endsWith('/clip.ts') ? { path: 'copy-id', namespace: 'fixture' } : null); b.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: 'let n=0; export const newId=()=>`fresh-${++n}`;', loader: 'js' })); } }] });
+const { initialActivity, transition, validateActivity, stateForLearner, configForLearner, configFromNode, boardStyleOf, boardSpots, ringSector, printActivity, activityResult, activityAnswerKey, splitKey, mergeKey, toSuiteScript, parseSuiteScript, freshIds } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const people = [{ id: 'a', name: 'Amina', learnerId: 'learner-a' }, { id: 'b', name: 'Ben', learnerId: 'learner-b' }];
 const teacher = { id: 'teacher', teacher: true }, learner = { id: 'a', teacher: false };
 const config = (kind, count, settings = {}) => ({ id: 'test-' + kind, kind, instruction: '', settings: { mode: 'class', ...settings }, items: Array.from({ length: count }, (_, n) => ({ id: 'i' + n, title: 'Item ' + n, match: 'Match ' + n })) });
@@ -150,4 +151,61 @@ test('a board saved with a shape no longer offered opens as the nearest shape, w
   // A new ring takes up to 24 squares; one saved with up to 36 still opens and plays.
   assert.deepEqual(validateActivity(config('board', 36, { boardStyle: 'ring' })).filter(e => e.field === 'items'), []);
   assert.ok(validateActivity(config('board', 37, { boardStyle: 'track' })).some(e => e.field === 'items'));
+});
+
+test('a logic grid is right with every match marked and no crosses; a wrong or missing match is not', () => {
+  const c = config('logicGrid', 2, { logicRows: ['Mia', 'Leo', 'Ana'], logicColumns: ['Cinema', 'Beach', 'Park'], logicSolution: [0, 1, 2] });
+  const yes = (s, row, col) => act(c, act(c, s, { type: 'logicMark', row, col }), { type: 'logicMark', row, col });
+  const check = s => act(c, s, { type: 'checkResponse' }).responseChecks.a;
+  let s = yes(yes(start(c), 0, 0), 1, 1);
+  assert.equal(check(s).correct, false); assert.match(check(s).message, /Right so far/);
+  assert.equal(check(yes(s, 2, 0)).correct, false, 'a match in the wrong square');
+  assert.equal(check(yes(s, 2, 0)).fields['2:0'], false);
+  s = yes(s, 2, 2);
+  assert.equal(check(s).correct, true);
+  assert.equal(check(act(c, s, { type: 'logicMark', row: 0, col: 1 })).correct, true, 'a cross on a wrong square is only a note');
+  assert.equal(check(yes(s, 0, 1)).correct, false, 'an extra match');
+});
+
+test('a form answer is compared as a typed gap is', () => {
+  const c = config('formFill', 1); c.items[0].accepted = ['I’m at Mia’s house.'];
+  const correct = value => act(c, start(c), { type: 'submitForm', values: { i0: value } }).responseChecks.a.correct;
+  for (const value of ['I\'m at Mia\'s house', 'i‘m  at mia‘s house!', 'I’m at Mia’s house.']) assert.equal(correct(value), true, value);
+  assert.equal(correct('I’m at Leo’s house.'), false);
+});
+
+test('the printed answer key has the answers of every activity with a right answer', () => {
+  const key = c => activityAnswerKey(c).map(a => `${a.label}: ${a.text}`);
+  assert.deepEqual(key(config('languageMaze', 6, { mazeCols: 3, mazePath: ['i0', 'i1', 'i2', 'i5'] })), ['The way out: Item 0 → Item 1 → Item 2 → Item 5']);
+  assert.deepEqual(key(config('logicGrid', 1, { logicRows: ['Mia', 'Leo'], logicColumns: ['Cinema', 'Beach'], logicSolution: [1, 0] })), ['Matches: Mia – Beach; Leo – Cinema']);
+  const bids = config('sealedBids', 2); bids.items[0].verdict = 'correct'; Object.assign(bids.items[1], { verdict: 'incorrect', correction: 'She goes.' });
+  assert.deepEqual(key(bids), ['Sentence 1: Correct', 'Sentence 2: Incorrect: She goes.']);
+  assert.deepEqual(key(config('spot', 0, { differences: [{ id: 'd', x: 10, y: 10, radius: 5, label: 'The hat' }, { id: 'e', x: 90, y: 90, radius: 5, label: '' }] })), ['Differences: 1 The hat; 2 bottom right']);
+  assert.deepEqual(key(config('findPartner', 2)), ['Partners: Item 0 – Match 0; Item 1 – Match 1']);
+  const form = config('formFill', 2); form.items[0].accepted = ['Mia', 'Maria']; Object.assign(form.items[1], { fieldKind: 'tick', options: ['Mon', 'Tue'], accepted: ['Mon; Tue'] });
+  assert.deepEqual(key(form), ['Item 0: Mia / Maria', 'Item 1: Mon + Tue']);
+});
+
+test('very long text stays readable: the torn edge keeps its size on a tall card, and long words break', () => {
+  const css = name => readFileSync(new URL('../src/communicative/' + name, import.meta.url), 'utf8');
+  const torn = css('pieces.css').match(/--cp-torn:([^;]*);/)[1];
+  // Every tooth between the corners has a limit in pixels, so it never grows with the card into its words.
+  const points = torn.replace(/^\s*polygon\(|\)\s*$/g, '').split(/,(?![^(]*\))/).map(p => p.trim().replace(/^\S+ /, ''));
+  assert.ok(points.length > 20);
+  for (const y of points) assert.match(y, /^(0|100%|min\([\d.]+%, [\d.]+px\)|calc\(100% - min\([\d.]+%, [\d.]+px\)\))$/);
+  assert.doesNotMatch(css('activities.css'), /\.ca-torn \.ca-strip \{[^}]*polygon/);
+  for (const [file, rule] of [['writing-puzzles.css', '.pw-sheet {'], ['pieces.css', '.ca-cue, .ca-taboo-word {'], ['writing-puzzles.css', '.pw-story {'], ['december-activities.css', '.ca-fsw .ca-fsw-q {']]) {
+    const at = css(file).indexOf(rule); assert.ok(at >= 0, rule);
+    assert.match(css(file).slice(at, css(file).indexOf('}', at)), /overflow-wrap: anywhere/, rule);
+  }
+});
+
+test('pictures and long words keep to their own card: dominoes, Pelmanism, bingo and matching tiles', () => {
+  const css = name => readFileSync(new URL('../src/communicative/' + name, import.meta.url), 'utf8');
+  const rule = (file, selector) => { const at = css(file).indexOf('\n' + selector); assert.ok(at >= 0, selector); return css(file).slice(at, css(file).indexOf('}', at)); };
+  assert.match(rule('pieces.css', '.ca-domino > span:has(> .ca-pic) {'), /flex-direction: column/); // the words keep the width of their half
+  assert.match(rule('pieces.css', '.ca .ca-memory .ca-mcard .face .ca-pic {'), /min-height: 0/); // the picture gives way to the words
+  assert.match(rule('pieces.css', '.ca-bingo .ca-cell {'), /min-width: 0/); // a tall square never runs over the next one
+  assert.match(rule('writing-puzzles.css', '.ft-edge {'), /max-height: \d+px/);
+  assert.match(css('TileBoard.tsx'), /ft-edge[^>]*data-fit-words/);
 });

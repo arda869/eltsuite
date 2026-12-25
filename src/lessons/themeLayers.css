@@ -46,7 +46,7 @@
 /* Lesson boxes and info boxes: symbol in a circle, thicker border */
 /* Diagrams: rounded, coloured cells */
 [data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 18px !important; border-width: 2px !important; }
-[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; }
+[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; color: #262420; }
 /* Puzzles, reflection, survey */
 [data-lesson-style='young'] .pq-cw-grid { --cw-cell: 40px !important; }
 [data-lesson-style='young'] .pq-cw-list li.on { background: var(--yl-sky); border-radius: 8px; }
@@ -117,6 +117,12 @@
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child { color: #fff !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child::after { color: #fff !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.wrong { text-decoration: line-through; }
+/* A right answer the learner didn't choose: outlined, never filled in. */
+.task-frame[data-lesson-style='exam'] .opt.right.missed .letter { border: 1.5px dashed var(--x-ink) !important; background: none !important; color: var(--x-ink) !important; }
+.task-frame[data-lesson-style='exam'] .opt.right.missed .radio { border-style: dashed !important; box-shadow: none !important; }
+.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed { background: none; color: var(--x-ink); outline: 1.5px dashed var(--x-ink); outline-offset: -5px; }
+.task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed > span:last-child { color: var(--x-ink) !important; }
+.task-frame[data-lesson-style='exam'] .slash-opt.right.missed { border-style: dashed !important; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) { gap: 0 !important; margin-left: 10px; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) > .q-num { margin-right: 10px !important; }
 /* Radio rows */

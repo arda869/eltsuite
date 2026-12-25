@@ -4,6 +4,7 @@ import { isGameKind } from './gameModel';
 import { GAME_PERSONAL_COMMANDS, GAME_REVEAL_LABEL, gameConfigForLearner, gameJoin, gameResult, gameShareBlocked, gameStart, gameStateForLearner, gameTransition, type GameAction, type GameState } from './teamGames';
 import type { ActivityActor, ActivityState } from './state';
 
+import { cardFace, facesPair } from './sameCard';
 // The rules of sealed bids, compare two accounts, find your partner and case conference. They run inside
 // the live service's transaction (through transition in state.ts), in previews and in the offline copy.
 // A learner's device only ever gets what stateForLearner and configForLearner keep for that learner.
@@ -46,16 +47,20 @@ export const teamName = (c: ActivityConfig, s: Pick<ActivityState, 'people'>, te
 /** What a settled sentence says, the same for the teacher and the learners. `selfTeam` reads as “Your team”. */
 export function auctionOutcome(c: ActivityConfig, s: Pick<ActivityState, 'people'>, lot: Pick<AuctionLot, 'winner' | 'paid' | 'tie'>, selfTeam = ''): string {
   if (!lot.winner) return 'Nobody bought this sentence.';
-  const name = lot.winner === selfTeam ? 'Your team' : teamName(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some(p => p.teamId) ? 'Your team' : 'You' : teamName(c, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ''}`;
 }
 // Teams keep the order of the class groups; anyone bidding alone follows.
 const teamsOf = (c: ActivityConfig, people: readonly Participant[]) => { const named = Object.keys(c.settings.teamNames ?? {}), all = [...new Set(people.map(p => p.teamId ?? p.id))]; return [...named.filter(t => all.includes(t)), ...all.filter(t => !named.includes(t))]; };
 export const matchOf = (p: Partners | undefined, personId: string) => p?.matches.find(m => m.people.includes(personId));
 export const allHandedIn = (s: Pick<ActivityState, 'people' | 'completed'>) => s.people.length > 0 && s.people.every(p => s.completed?.includes(p.id));
-function matchCorrect(p: Partners, people: string[]) {
+/** Partners by what their cards show: a word on two pairs is right with either. */
+function matchCorrect(c: ActivityConfig, p: Partners, people: string[]) {
   const cards = people.map(id => p.cards[id]);
-  return cards.every(Boolean) && cards.every(card => card.item === cards[0].item) && new Set(cards.map(card => card.side)).size === 2;
+  if (cards.length < 2 || !cards.every(Boolean)) return false;
+  const faces = cards.map(card => cardFace(c.items.find(i => i.id === card.item), card.side));
+  // Two learners, or a group of three where one of them is the partner of both others.
+  return faces.some((face, n) => faces.every((other, k) => k === n || facesPair(c.items, face, other)));
 }
 
 /** Halves of pairs for everyone. With an odd number, one learner holds a second copy of a half, making one group of three. */
@@ -190,7 +195,7 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
       if (mine) {
         // A pair can take in a third learner only when the class has an odd number and that learner asked to join.
         if (p.proposals[act.to] !== actor.id || theirs || !odd || mine.people.length >= 3) throw new Error('You already have a partner. Choose Not a match to look again.');
-        mine.people.push(act.to); delete p.proposals[act.to]; mine.correct = matchCorrect(p, mine.people); mine.at = state.seq + 1;
+        mine.people.push(act.to); delete p.proposals[act.to]; mine.correct = matchCorrect(c, p, mine.people); mine.at = state.seq + 1;
         return true;
       }
       if (theirs && !(odd && theirs.people.length < 3)) throw new Error(`${nameOf(act.to)} already has a partner.`);
@@ -199,7 +204,7 @@ export function pairTransition(c: ActivityConfig, state: ActivityState, s: Activ
       if (!theirs && p.proposals[act.to] === actor.id) {
         delete p.proposals[act.to]; delete p.proposals[actor.id];
         const people = [act.to, actor.id];
-        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(p, people), at: state.seq + 1 });
+        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(c, p, people), at: state.seq + 1 });
       }
       return true;
     }

@@ -53,7 +53,7 @@ export function Tiles({ c, s, teacher, canAct, send }: Props) {
           onClick={() => choose(id, at)} onKeyDown={e => key(e, id, at)}
           onDragStart={e => { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; setDragging(id); }} onDragEnd={() => setDragging('')}
           onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); swap(e.dataTransfer.getData('text/plain'), at); setDragging(''); }}>
-          <span className="ft-face" style={{ transform: `rotate(${spin[id] ?? 0}deg)` }} aria-hidden="true">{face.map((word, side) => <span key={side} className={`ft-edge ft-e${side}`}><span className={`ft-word ${upsideDown(side, s.tileTurns?.[id] ?? 0) ? 'flip' : ''}`}>{word}</span></span>)}</span>
+          <span className="ft-face" style={{ transform: `rotate(${spin[id] ?? 0}deg)` }} aria-hidden="true">{face.map((word, side) => <span key={side} className={`ft-edge ft-e${side}`} data-fit-words=""><span className={`ft-word ${upsideDown(side, s.tileTurns?.[id] ?? 0) ? 'flip' : ''}`}>{word}</span></span>)}</span>
         </button></div>;
       })}</div>)}
       {checked && edges.map(e => { const [kind, at] = [e.key[0], e.key.slice(1).split('-').map(Number)]; const ok = checks[e.key];

@@ -36,6 +36,10 @@ async function journey(place, shots) {
   const after = await box(table());
   for (const k of ['x', 'y', 'width', 'height']) near(before[k], after[k], 0.5, `${place}: a click moves nothing (${k})`);
   await panel.waitFor();
+  // The settings that are seldom made are folded; once open, they stay open.
+  const closed = panel.locator('.el-fold-top[aria-expanded=false]');
+  assert.equal(await closed.count(), 4, 'four folds');
+  while (await closed.count()) await closed.first().click();
   await shot(shots.settings);
   assert.deepEqual(await p.locator('.el-quick button').evaluateAll((l) => l.map((b) => b.textContent.trim()).filter((x) => /^Add/.test(x))), ['Add a row', 'Add a column'], 'two quick buttons by the table');
 

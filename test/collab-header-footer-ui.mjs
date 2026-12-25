@@ -210,6 +210,7 @@ try {
   assert.equal(await sizeOf(panel), optionsBox, 'the same place and size');
   await settings.getByRole('button', { name: 'Add a row', exact: true }).click();
   await until(async () => (await htable.locator('tr').count()) === 3, 'a row is added from the settings');
+  await settings.locator('.el-fold-top', { hasText: 'Size and place' }).click();
   await settings.getByRole('radio', { name: 'Page width', exact: true }).click();
   await settings.getByRole('radio', { name: 'Grey, soft', exact: true }).first().click();
   await settings.locator('.tp-styles button').nth(2).click();

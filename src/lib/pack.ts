@@ -31,36 +31,72 @@ function shuffle<T>(list: T[], seed: string): T[] {
   if (a.length > 1 && a.every((x, i) => x === list[i])) a.push(a.shift()!);
   return a;
 }
-const norm = (s: string) =>
-  String(s ?? '')
+// Punctuation at the end is left out of the comparison, but an answer that is only punctuation is the answer.
+const norm = (s: string) => {
+  const t = String(s ?? '')
     .normalize('NFKC')
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
+    .replace(/[‐-―]/g, '-')
     .toLowerCase()
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.!?,;:]+$/, '')
     .trim();
+  return t.replace(/[.!?,;:]+$/, '').trim() || t;
+};
 const words = (s: string) => String(s ?? '').trim().split(/\s+/).filter(Boolean);
+/** A word without the quotation marks, brackets and stops around it (a word that is only those stays as it is). */
+export const bareWord = (w: string) => w.replace(/^[“"‘'(]+|[.,!?;:…”"’')]+$/g, '') || w;
+const plainWord = (w: string) => norm(bareWord(w));
+/** Where these words stand in the sentence, or -1. When they are there more than once, `near` says which (the first, if not). */
+export function wordsAt(toks: string[], wrong: string[], near?: number): number {
+  const want = wrong.map(plainWord), at = !want.length ? [] : toks.map((_, i) => i).filter((i) => want.every((w, k) => plainWord(toks[i + k] ?? '') === w));
+  return typeof near === 'number' ? at.reduce((best, i) => (best < 0 || Math.abs(i - near) < Math.abs(best - near) ? i : best), -1) : at[0] ?? -1;
+}
 const clean = (l: unknown) => (Array.isArray(l) ? l.map((x) => String(x ?? '').trim()).filter(Boolean) : []);
 
-// Text with {{targets}} into words, marking which words belong to which target.
+// Text with {{targets}} into words, marking which words belong to which target. `tight`: the words with no space
+// before them (“up”, then “,” or the end of a word on its own); `lines`: those that start a new line, once for each break.
 export function tokenise(text: string) {
   const toks: string[] = [];
   const groups: number[][] = [];
+  const tight: number[] = [], lines: number[] = [];
   const re = /\{\{([^}]*)\}\}/g;
   let last = 0;
-  const push = (s: string) => words(s).forEach((w) => toks.push(w));
+  let space = '';
+  const push = (s: string) => {
+    for (const part of s.split(/(\s+)/)) {
+      if (!part) continue;
+      if (!part.trim()) { space += part; continue; }
+      const breaks = space.split('\n').length - 1;
+      if (toks.length && !space) tight.push(toks.length);
+      for (let i = 0; toks.length && i < breaks; i++) lines.push(toks.length);
+      toks.push(part);
+      space = '';
+    }
+  };
   for (const m of text.matchAll(re)) {
     push(text.slice(last, m.index));
-    const g: number[] = [];
-    words(m[1]).forEach((w) => (g.push(toks.length), toks.push(w)));
-    if (g.length) groups.push(g);
+    const from = toks.length;
+    push(m[1]);
+    if (toks.length > from) groups.push(toks.slice(from).map((_, k) => from + k));
     last = m.index! + m[0].length;
   }
   push(text.slice(last));
-  return { toks, groups };
+  return { toks, groups, tight, lines };
 }
+
+/** What stands before a word of a Highlight text: nothing, a space or line breaks. Texts saved before `tight` have
+ * only their words, so a stop or a closing quotation mark on its own goes with the word before it. */
+export function spaceBefore(p: Data, i: number, start = 0): string {
+  const breaks = Array.isArray(p.lines) ? p.lines.filter((x: number) => x === i).length : 0;
+  if (i <= start) return '';
+  if (breaks) return '\n'.repeat(breaks);
+  if (Array.isArray(p.tight)) return p.tight.includes(i) ? '' : ' ';
+  return /^[.,!?;:…)”’\]]+$/.test(String(p.toks?.[i] ?? '')) || /^[“‘(\[]+$/.test(String(p.toks?.[i - 1] ?? '')) ? '' : ' ';
+}
+/** The words of a Highlight text (or of one line of a dialogue) as they are read. */
+export const highlightText = (p: Data, start = 0, end = (p.toks ?? []).length, word: (w: string, i: number) => string = (w) => w): string =>
+  (p.toks ?? []).slice(start, end).map((w: string, k: number) => spaceBefore(p, start + k, start) + word(w, start + k)).join('');
 
 export const PACK_LABELS: Record<PackKind, string> = {
   fix: 'Find and fix the mistake',
@@ -278,15 +314,68 @@ export function highlightGroups(value: unknown): number[][] {
 }
 
 export function highlightScript(text: string) {
-  const toks: string[]=[],groups:number[][]=[],turns:{speaker:string;start:number;end:number}[]=[];
+  const toks: string[]=[],groups:number[][]=[],tight:number[]=[],turns:{speaker:string;start:number;end:number}[]=[];
   for(const line of text.split(/\r?\n/).filter(x=>x.trim())) {
     const match=/^\s*([^:{}\n]{1,60}):\s*(.*)$/.exec(line);
     const part=tokenise(match?match[2]:line),start=toks.length;
-    toks.push(...part.toks);groups.push(...part.groups.map(g=>g.map(i=>i+start)));
+    toks.push(...part.toks);groups.push(...part.groups.map(g=>g.map(i=>i+start)));tight.push(...part.tight.map(i=>i+start));
     turns.push({speaker:match?.[1].trim()||'',start,end:toks.length});
   }
-  return {toks,groups,turns};
+  return {toks,groups,tight,turns};
 }
+
+// Words that appear twice are the same answer wherever they stand: the key keeps the first place of each
+// one's words (`same`), only when there are such words. Keys saved before this have none, and score as they did.
+export const sameWords = (list: string[]): { same?: number[] } => (new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) });
+/** The right choice for each place, given what was chosen: with two options in the same words, either is right. */
+export function packWant(e: PackKey, r: unknown): number[] {
+  const map: number[] = (e.t === 'sentences' ? e.k.order : e.k.map) ?? [], same: number[] | undefined = e.k.same, a = arr(r);
+  if (!same) return map;
+  if (e.t !== 'categorise') return map.map((m, i) => (m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m));
+  // The same word in two columns: one goes in each, whichever copy it is.
+  const want = [...map];
+  for (const g of new Set(same)) {
+    const copies = map.map((_, i) => i).filter((i) => same[i] === g), left = copies.map((i) => map[i]), later: number[] = [];
+    for (const i of copies) { const at = left.indexOf(a[i]); if (at >= 0) want[i] = left.splice(at, 1)[0]; else later.push(i); }
+    for (const i of later) want[i] = left.shift()!;
+  }
+  return want;
+}
+
+// A line marked in a word search is saved from both ends, as "row,col,down,across,length" (the oldest have no
+// length). Here each line is once, by the end nearest the top left.
+export function wordSearchLines(r: unknown): string[] {
+  const out = new Set<string>();
+  for (const x of Array.isArray(r) ? r : []) {
+    const [row, col, dr, dc, len] = String(x).split(',').map(Number);
+    out.add(dr < 0 || (dr === 0 && dc < 0) ? (len ? [row + dr * (len - 1), col + dc * (len - 1), -dr || 0, -dc || 0, len] : [row, col, dr, dc]).join(',') : [row, col, dr, dc, ...(len ? [len] : [])].join(','));
+  }
+  return [...out];
+}
+/** Which lines are right, and which words are still to find. A word counts wherever it can be read (`also`). */
+export function wordSearchFound(placed: Data[], r: unknown): { right: Set<string>; missed: Data[] } {
+  const lines = wordSearchLines(r), right = new Set<string>(), missed: Data[] = [];
+  for (const p of placed) {
+    const len = String(p.word).length, at = [`${p.row},${p.col},${p.dir}`, ...((p.also ?? []) as string[])];
+    const spots = new Set([...wordSearchLines(at.map((x) => `${x},${len}`)), ...at]);
+    const hit = lines.find((l) => spots.has(l) && !right.has(l));
+    if (hit) right.add(hit); else missed.push(p);
+  }
+  return { right, missed };
+}
+/** The other places a word can be read in the finished grid: random letters, or another word, can spell it again. */
+function otherSpots(grid: string[], size: number, p: Placed): string[] {
+  const own = wordSearchLines([`${p.row},${p.col},${p.dir},${p.word.length}`])[0], out = new Set<string>();
+  for (let i = 0; i < grid.length; i++) for (const [dr, dc] of DIRS) {
+    const row = Math.floor(i / size), col = i % size, er = row + dr * (p.word.length - 1), ec = col + dc * (p.word.length - 1);
+    if (er < 0 || er >= size || ec < 0 || ec >= size || [...p.word].some((ch, k) => grid[(row + dr * k) * size + col + dc * k] !== ch)) continue;
+    const line = wordSearchLines([`${row},${col},${dr},${dc},${p.word.length}`])[0];
+    if (line !== own) out.add(line.split(',').slice(0, 4).join(','));
+  }
+  return [...out];
+}
+// The words as the teacher typed them, in their order: the puzzle keeps only capital letters, and moves them.
+const typedWords = (d: Data) => ({ typed: ((d.words ?? []) as Data[]).map((w) => ({ word: String(w?.word ?? ''), clue: String(w?.clue ?? '') })) });
 
 // Editor data -> public data + key.
 export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: Data | null } {
@@ -294,8 +383,7 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
     case 'fix': {
       const toks = words(d.sentence);
       const wrong = words(d.wrong);
-      let at = -1;
-      for (let i = 0; i + wrong.length <= toks.length && wrong.length; i++) if (wrong.every((w, k) => norm(w) === norm(toks[i + k]))) (at = i), (i = toks.length);
+      const at = wordsAt(toks, wrong, d.at); // d.at: which of the same words, when the teacher pressed one
       const range = at < 0 ? [] : wrong.map((_, k) => at + k);
       return { pub: { toks }, key: { range, fixes: clean(d.fixes) } };
     }
@@ -303,22 +391,24 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
       const cats: { name: string; items: string[] }[] = (d.cats ?? []).map((c: Data) => ({ name: String(c.name ?? ''), items: clean(c.items).sort() }));
       const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
       const mixed = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci) } };
+      return { pub: { cats: cats.map((c) => c.name), items: mixed.map((x) => x.w) }, key: { map: mixed.map((x) => x.ci), ...sameWords(mixed.map((x) => x.w)) } };
     }
     case 'transform':
       return { pub: { first: d.first ?? '', keyWord: String(d.keyWord ?? '').toUpperCase(), before: d.before ?? '', after: d.after ?? '', min: d.min ?? null, max: d.max ?? null }, key: { answers: clean(d.answers) } };
     case 'highlight': {
       const script=d.format==='dialogue'||(d.format!=='text'&&String(d.text??'').split(/\r?\n/).filter(line=>/^\s*[^:{}\n]{1,60}:\s*\S/.test(line)).length>=2)?highlightScript(d.text??''):null;
-      const { toks, groups } = script??tokenise(d.text ?? '');
-      return { pub: { instruction: d.instruction ?? '', toks, penalty: !!d.penalty,...(script?{format:'dialogue',turns:script.turns}:{}) }, key: { groups: groups.map(tokens => ({ tokens })), penalty: !!d.penalty } };
+      const read = script??tokenise(d.text ?? ''), { toks, groups, tight } = read, lines = 'lines' in read ? read.lines : [];
+      return { pub: { instruction: d.instruction ?? '', toks, tight, ...(lines.length ? { lines } : {}), penalty: !!d.penalty,...(script?{format:'dialogue',turns:script.turns}:{}) }, key: { groups: groups.map(tokens => ({ tokens })), penalty: !!d.penalty } };
     }
     case 'sentences': {
       const items = clean(d.items);
       const order = shuffle(items.map((_, i) => i), id);
-      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)) } };
+      return { pub: { items: order.map((i) => items[i]) }, key: { order: items.map((_, i) => order.indexOf(i)), ...sameWords(order.map((i) => items[i])) } };
     }
     case 'label': {
       const pts: { x: number; y: number; label: string }[] = (d.points ?? []).filter((p: Data) => String(p.label ?? '').trim());
+      // Points with no label yet are kept for the teacher; learners don't see them.
+      const unnamed = ((d.points ?? []) as Data[]).map((p, at) => ({ at, x: p.x, y: p.y, named: !!String(p.label ?? '').trim() })).filter((p) => !p.named).map(({ at, x, y }) => ({ at, x, y }));
       const labels = shuffle([...pts.map((p) => p.label.trim()), ...clean(d.extras).sort()], id);
       const used = new Set<number>();
       const map = pts.map((p) => {
@@ -326,19 +416,19 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
         used.add(i);
         return i;
       });
-      return { pub: { image: d.image ?? '', ...(d.imageSize ? { imageSize: d.imageSize } : {}), points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map } };
+      return { pub: { image: d.image ?? '', ...(d.imageSize ? { imageSize: d.imageSize } : {}), points: pts.map((p) => ({ x: p.x, y: p.y })), labels }, key: { map, ...sameWords(labels), ...(unnamed.length ? { unnamed } : {}) } };
     }
     case 'odd': {
       const ws: string[] = (d.words ?? []).map((w: string) => String(w ?? "").trim());
       const keep = ws.map((w, i) => ({ w, i })).filter((x) => x.w).sort((a,b) => a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i);
       const mixed = shuffle(keep, id);
-      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd) } };
+      return { pub: { words: mixed.map((x) => x.w), reason: !!d.reason }, key: { odd: mixed.findIndex((x) => x.i === d.odd), ...(keep.length < ws.length ? { typed: ws, at: Number(d.odd ?? -1) } : {}) } };
     }
     case 'gapped': {
       const removed = (d.removed ?? []).map((x: string) => String(x ?? '').trim());
       const extras = clean(d.extras).sort();
       const opts = shuffle([...removed.map((r: string, i: number) => ({ r, i })), ...extras.map((r) => ({ r, i: -1 }))].filter((x) => x.r), id);
-      return { pub: { text: d.text ?? '', options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_: string, i: number) => opts.findIndex((x) => x.i === i)) } };
+      return { pub: { text: d.text ?? '', options: opts.map((x) => x.r), gaps: removed.length }, key: { map: removed.map((_: string, i: number) => opts.findIndex((x) => x.i === i)), ...sameWords(opts.map((x) => x.r)) } };
     }
     case 'matching': {
       const st: { text: string; answer: number }[] = (d.statements ?? []).filter((s: Data) => String(s.text ?? '').trim());
@@ -355,16 +445,16 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
     }
     case 'crossword': {
       const { placed, rows, cols } = layoutCrossword(d.words ?? []);
-      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed } };
+      return { pub: { rows, cols, clues: placed.map((p) => ({ n: p.n, dir: p.dir, row: p.row, col: p.col, len: p.word.length, clue: p.clue })) }, key: { words: placed.map((p) => p.word), layout: placed, ...typedWords(d) } };
     }
     case 'wordsearch': {
       const { grid, size, placed } = layoutWordSearch(d.words ?? [], id);
-      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word })) } };
+      return { pub: { grid, size, clues: placed.map((p) => ({ clue: p.clue, len: p.word.length })) }, key: { placed: placed.map((p) => ({ row: p.row, col: p.col, dir: p.dir, word: p.word, ...((also) => (also.length ? { also } : {}))(otherSpots(grid, size, p)) })), ...typedWords(d) } };
     }
     case 'snake': {
       // Learners see the letters and how many words to find (and any clues), never where they are.
       const { letters, placed } = layoutSnake(d.words ?? [], d.decoys ?? '', id);
-      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? '' } };
+      return { pub: { letters, count: placed.length, clues: placed.some((p) => p.clue.trim()) ? placed.map((p) => ({ clue: p.clue, len: p.word.length })) : [] }, key: { placed: placed.map((p) => ({ start: p.start, word: p.word, clue: p.clue })), decoys: d.decoys ?? '', ...typedWords(d) } };
     }
   }
 }
@@ -373,8 +463,12 @@ export function splitPack(t: PackKind, d: Data, id: string): { pub: Data; key: D
 export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
   if (!k) return p;
   switch (t) {
-    case 'fix':
-      return { sentence: (p.toks ?? []).join(' '), wrong: (k.range ?? []).map((i: number) => p.toks[i]).join(' '), fixes: k.fixes ?? [] };
+    case 'fix': {
+      const wrong: string[] = (k.range ?? []).map((i: number) => p.toks[i]);
+      // Which of the same words it is, only when there is an earlier one.
+      const later = wrong.length > 0 && wordsAt(p.toks ?? [], wrong) !== k.range[0];
+      return { sentence: (p.toks ?? []).join(' '), wrong: wrong.join(' '), ...(later ? { at: k.range[0] } : {}), fixes: k.fixes ?? [] };
+    }
     case 'categorise':
       return { cats: (p.cats ?? []).map((name: string, ci: number) => ({ name, items: (p.items ?? []).filter((_: string, i: number) => k.map[i] === ci) })) };
     case 'transform':
@@ -382,24 +476,25 @@ export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
     case 'highlight': {
       const inG = new Map<number, number>();
       highlightGroups(k.groups).forEach((g: number[], gi: number) => g.forEach((i) => inG.set(i, gi)));
-      const out: string[] = [];
-      (p.toks ?? []).forEach((w: string, i: number) => {
+      const marked = (w: string, i: number) => {
         const g = inG.get(i);
         const startG = g !== undefined && (i === 0 || inG.get(i - 1) !== g);
         const endG = g !== undefined && inG.get(i + 1) !== g;
-        out.push((startG ? '{{' : '') + w + (endG ? '}}' : ''));
-      });
+        return (startG ? '{{' : '') + w + (endG ? '}}' : '');
+      };
       const dialogue=p.format==='dialogue'&&Array.isArray(p.turns);
-      return { instruction: p.instruction, text: dialogue?p.turns.map((t:Data)=>(t.speaker?t.speaker+': ':'')+out.slice(t.start,t.end).join(' ').replace(/\s+([.,!?;:])/g,'$1')).join('\n'):out.join(' '), penalty: p.penalty,...(dialogue?{format:'dialogue'}:{}) };
+      return { instruction: p.instruction, text: dialogue?p.turns.map((t:Data)=>(t.speaker?t.speaker+': ':'')+highlightText(p,t.start,t.end,marked)).join('\n'):highlightText(p,0,undefined,marked), penalty: p.penalty,...(dialogue?{format:'dialogue'}:{}) };
     }
     case 'sentences':
       return { items: (k.order ?? []).map((i: number) => p.items[i]) };
     case 'label': {
       const used = new Set<number>(k.map);
-      return { image: p.image, points: (p.points ?? []).map((pt: Data, i: number) => ({ ...pt, label: p.labels[k.map[i]] ?? '' })), extras: (p.labels ?? []).filter((_: string, i: number) => !used.has(i)) };
+      const points: Data[] = (p.points ?? []).map((pt: Data, i: number) => ({ ...pt, label: p.labels[k.map[i]] ?? '' }));
+      for (const u of (k.unnamed ?? []) as Data[]) points.splice(u.at, 0, { x: u.x, y: u.y, label: '' });
+      return { image: p.image, ...(p.imageSize ? { imageSize: p.imageSize } : {}), points, extras: (p.labels ?? []).filter((_: string, i: number) => !used.has(i)) };
     }
     case 'odd':
-      return { words: p.words, odd: k.odd, reason: p.reason };
+      return Array.isArray(k.typed) ? { words: k.typed, odd: k.at ?? -1, reason: p.reason } : { words: p.words, odd: k.odd, reason: p.reason };
     case 'gapped': {
       const used = new Set<number>(k.map);
       return { text: p.text, removed: (k.map ?? []).map((i: number) => p.options[i] ?? ''), extras: (p.options ?? []).filter((_: string, i: number) => !used.has(i)) };
@@ -413,10 +508,13 @@ export function mergePack(t: PackKind, p: Data, k: Data | undefined): Data {
     case 'pairs':
       return { items: (p.items ?? []).map((it: Data) => ({ say: it.say, options: it.options })), accent: p.accent ?? 'RP' };
     case 'crossword':
+      if (Array.isArray(k.typed)) return { words: k.typed, from: '' };
       return { words: (p.clues ?? []).map((c: Data, i: number) => ({ word: k.words?.[i] ?? '', clue: c.clue })), from: '' };
     case 'wordsearch':
+      if (Array.isArray(k.typed)) return { words: k.typed, from: '' };
       return { words: (k.placed ?? []).map((pl: Data, i: number) => ({ word: pl.word, clue: p.clues?.[i]?.clue ?? '' })), from: '' };
     case 'snake':
+      if (Array.isArray(k.typed)) return { words: k.typed, decoys: k.decoys ?? '', from: '' };
       return { words: (k.placed ?? []).map((pl: Data) => ({ word: String(pl.word ?? '').toLowerCase(), clue: pl.clue ?? '' })), decoys: k.decoys ?? '', from: '' };
   }
 }
@@ -437,7 +535,7 @@ export function scorePack(e: PackKey, r: any): { got: number; max: number } {
     case 'gapped':
     case 'matching': {
       const a = arr(r);
-      return { got: k.map.filter((m: number, i: number) => a[i] === m && m >= 0).length, max: k.map.filter((m: number) => m >= 0).length };
+      return { got: packWant(e, r).filter((m, i) => a[i] === m && m >= 0).length, max: k.map.filter((m: number) => m >= 0).length };
     }
     case 'transform': {
       if (!(k.answers ?? []).some((answer: string) => answer.trim())) return { got: 0, max: 0 };
@@ -455,9 +553,10 @@ export function scorePack(e: PackKey, r: any): { got: number; max: number } {
     case 'sentences': {
       // Until the learner moves something, the order shown counts as their answer.
       const a = Array.isArray(r) && r.length ? arr(r) : (k.order ?? []).map((_: number, i: number) => i);
-      return { got: (k.order ?? []).filter((o: number, i: number) => a[i] === o).length, max: (k.order ?? []).length };
+      return { got: packWant(e, a).filter((o, i) => a[i] === o).length, max: (k.order ?? []).length };
     }
     case 'odd':
+      if (!(k.odd >= 0)) return { got: 0, max: 0 }; // no odd one out chosen: nothing to mark
       return { got: r && typeof r === 'object' && r.pick === k.odd ? 1 : 0, max: 1 };
     case 'speaking':
       return { got: 0, max: 0 };
@@ -487,11 +586,8 @@ export function scorePack(e: PackKey, r: any): { got: number; max: number } {
       return { got, max: lay.length || (k.words ?? []).length };
     }
     case 'wordsearch': {
-      // r: list of found words as "row,col,dir"
-      // r: marked lines as "row,col,dr,dc,len" (both directions are stored)
-      const found = new Set<string>(Array.isArray(r) ? r.map((x) => String(x).split(',').slice(0, 4).join(',')) : []);
       const pl: Data[] = k.placed ?? [];
-      return { got: pl.filter((p) => found.has(`${p.row},${p.col},${p.dir}`)).length, max: pl.length };
+      return { got: wordSearchFound(pl, r).right.size, max: pl.length };
     }
     case 'snake': {
       // r: rings as "start,length"; a ring scores when it is exactly round one of the words.
@@ -533,13 +629,34 @@ export function packLabel(t: PackKind, p: Data, r: any): string {
     case 'crossword':
       return `${Object.values(r ?? {}).filter((v) => String(v ?? '').trim()).length} letters`;
     case 'wordsearch':
-      return `${Math.floor((r as string[]).length / 2)} marked`;
+      return `${wordSearchLines(r).length} marked`;
     case 'snake':
       return (r as string[]).map((x) => { const [a, n] = String(x).split(',').map(Number); return String(p.letters ?? '').slice(a, a + n); }).join(', ');
     default: {
       const a = arr(r);
       return `${a.filter((x) => x !== -1 && x !== null).length} placed`;
     }
+  }
+}
+
+/** What a learner chose, in words, for their own list of mistakes: never the places the words stand at. */
+export function packChosen(t: PackKind, p: Data, r: any): string {
+  if (!packAnswered(t, r)) return '';
+  switch (t) {
+    case 'highlight':
+      return [...arr(r)].sort((a, b) => a - b).map((i) => p.toks?.[i] ?? '').filter(Boolean).join(', ');
+    case 'sentences':
+      return arr(r).map((i) => String(p.items?.[i] ?? '')).join(' → ');
+    case 'categorise':
+      return packAnswerText({ kind: 'pack', t, k: { map: arr(r) } }, p);
+    case 'label':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${p.labels?.[m] ?? ''}` : '')).filter(Boolean).join(' · ');
+    case 'gapped':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${L[m] ?? '?'}` : '')).filter(Boolean).join(' · ');
+    case 'matching':
+      return arr(r).map((m, i) => (m >= 0 ? `${i + 1} ${p.options?.[m] ?? '?'}` : '')).filter(Boolean).join(' · ');
+    default:
+      return packLabel(t, p, r);
   }
 }
 
@@ -575,6 +692,12 @@ export function answerFromKey(e: PackKey): unknown {
   }
 }
 
+/** How many words an answer to a Key word transformation has, as learners read it. */
+export function packWordRange(d: Data): string {
+  const words = d.min && d.max ? (d.min === d.max ? `${d.max} ${d.max === 1 ? 'word' : 'words'}` : `${d.min}–${d.max} words`) : d.max ? `up to ${d.max} ${d.max === 1 ? 'word' : 'words'}` : d.min ? `at least ${d.min} ${d.min === 1 ? 'word' : 'words'}` : '';
+  return words && (d.keyWord ? `${words}, using the word in capitals` : words);
+}
+
 const L = 'ABCDEFGHIJKLMNOP';
 // The answer in words, for the "answer" chip learners see when the teacher reveals it.
 export function packAnswerText(e: PackKey, p: Data): string {
@@ -585,9 +708,9 @@ export function packAnswerText(e: PackKey, p: Data): string {
     case 'transform':
       return (k.answers ?? []).join(' / ');
     case 'highlight':
-      return highlightGroups(k.groups).map((g: number[]) => g.map((i) => p.toks?.[i]).join(' ')).join(', ');
+      return highlightGroups(k.groups).map((g: number[]) => highlightText(p, g[0], g[g.length - 1] + 1)).join(', ');
     case 'sentences':
-      return (k.order ?? []).map((i: number) => String(p.items?.[i] ?? '').slice(0, 40)).join(' → ');
+      return (k.order ?? []).map((i: number) => String(p.items?.[i] ?? '')).join(' → ');
     case 'odd':
       return p.words?.[k.odd] ?? '';
     case 'categorise':

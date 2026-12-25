@@ -13,7 +13,7 @@
   --cp-lift-low: 0 1px 2px rgba(0, 0, 0, .05), 0 6px 14px -8px rgba(0, 0, 0, .22);
   --cp-circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M55 8C79 9 94 27 92 51 90 76 70 93 46 92 21 91 6 71 8 47 10 24 30 9 58 11 67 12 75 16 82 23' fill='none' stroke='%232348b4' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round' opacity='.9'/%3E%3C/svg%3E");
   --cp-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 13.5c2.2 1.4 3.6 3 4.6 5 2.6-6 6.4-10.6 11.4-14' fill='none' stroke='%232348b4' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --cp-torn: polygon(0 6%, 4% 0, 9% 5%, 15% 1%, 22% 6%, 29% 0, 36% 4%, 43% 1%, 51% 6%, 58% 2%, 65% 5%, 72% 0, 80% 5%, 87% 1%, 94% 6%, 100% 2%, 100% 95%, 95% 100%, 89% 95%, 82% 99%, 75% 94%, 68% 100%, 61% 96%, 54% 99%, 46% 94%, 39% 100%, 31% 95%, 24% 99%, 17% 94%, 10% 100%, 4% 95%, 0 99%);
+  --cp-torn: polygon(0 min(6%, 4.2px), 4% 0, 9% min(5%, 3.5px), 15% min(1%, 0.7px), 22% min(6%, 4.2px), 29% 0, 36% min(4%, 2.8px), 43% min(1%, 0.7px), 51% min(6%, 4.2px), 58% min(2%, 1.4px), 65% min(5%, 3.5px), 72% 0, 80% min(5%, 3.5px), 87% min(1%, 0.7px), 94% min(6%, 4.2px), 100% min(2%, 1.4px), 100% calc(100% - min(5%, 3.5px)), 95% 100%, 89% calc(100% - min(5%, 3.5px)), 82% calc(100% - min(1%, 0.7px)), 75% calc(100% - min(6%, 4.2px)), 68% 100%, 61% calc(100% - min(4%, 2.8px)), 54% calc(100% - min(1%, 0.7px)), 46% calc(100% - min(6%, 4.2px)), 39% 100%, 31% calc(100% - min(5%, 3.5px)), 24% calc(100% - min(1%, 0.7px)), 17% calc(100% - min(6%, 4.2px)), 10% 100%, 4% calc(100% - min(5%, 3.5px)), 0 calc(100% - min(1%, 0.7px)));
 }
 @keyframes cp-pop { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes cp-wiggle { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
@@ -37,7 +37,7 @@
   font: 800 clamp(14px, 3vw, 19px)/1 var(--sans); color: #fff; background: var(--accent);
 }
 .ca-bingo .ca-cell {
-  position: relative; aspect-ratio: 1; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none;
+  position: relative; aspect-ratio: 1; width: 100%; min-width: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none;
   border-right: 1px solid var(--hair-strong); border-bottom: 1px solid var(--hair-strong);
   font: 400 clamp(12px, 2.3vw, 17px)/1.15 var(--serif); color: var(--ink); padding: 6px; cursor: pointer;
 }
@@ -76,6 +76,9 @@
 }
 .ca-domino > span { font: 400 15px/1.25 var(--serif); color: var(--ink); padding: 10px 16px; }
 .ca-domino > span + span:not(.ca-move-tools) { border-left: 0; font: 400 15px/1.25 var(--serif); }
+/* A picture stands above its words, so the words keep the whole width of their half. */
+.ca-domino > span:has(> .ca-pic) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
+.ca .ca-domino .ca-pic { width: auto; max-width: 100%; height: 64px; }
 .ca-domino::before { content: ''; position: absolute; left: 50%; top: 12px; bottom: 12px; width: 1.5px; margin-left: -.75px; background: var(--hair-strong); }
 .ca-domino::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--paper); }
 .ca-domino .n { position: absolute; left: -8px; top: -8px; z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font: 700 11px var(--sans); box-shadow: var(--cp-lift-low); }
@@ -88,6 +91,10 @@
 .ca-memory { gap: 12px; }
 .ca-memory .ca-mcard:not(:disabled):hover { animation: cp-wiggle .5s ease; }
 .ca-memory .ca-mcard .face { background: var(--paper); box-shadow: var(--ca-lift); border-radius: 14px; place-items: center; align-content: center; gap: 4px; padding: 10px; height: 100%; text-align: center; font: 400 clamp(14px, 1.6vw, 19px)/1.25 var(--serif); color: var(--ink); backface-visibility: visible; overflow: hidden; }
+/* A picture gives way to the words under it, whole and never cropped by the card. */
+.ca-memory .ca-mcard .face { overflow: hidden; }
+.ca-memory .ca-mcard .face:has(.ca-pic) { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ca .ca-memory .ca-mcard .face .ca-pic { flex: 0 1 auto; width: auto; max-width: 100%; min-height: 0; }
 .ca-memory .ca-mcard .face::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .ca-memory .ca-mcard.won .face { box-shadow: inset 0 0 0 2px var(--right), var(--ca-lift); background: color-mix(in srgb, var(--right) 6%, var(--paper)); }
 .ca-memory .ca-mcard.won .face::before { background: var(--right); }
@@ -101,6 +108,8 @@
 .ca-cue { position: relative; }
 .ca-cue::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
 .ca-cue-title { font: 500 21px/1.25 var(--serif); }
+/* A very long word breaks, so a card never runs off a phone. */
+.ca-cue, .ca-taboo-word { min-width: 0; overflow-wrap: anywhere; }
 .ca-cues > * { animation: cp-pop .45s var(--ca-ease) both; }
 .ca-cues > *:nth-child(2) { animation-delay: .06s; } .ca-cues > *:nth-child(3) { animation-delay: .12s; }
 

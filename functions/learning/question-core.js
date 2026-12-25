@@ -1,6 +1,9 @@
 // Generated from the learner renderer scoring implementation. Run node scripts/sync-learning-core.mjs.
 // src/lib/pack.ts
-var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var norm = (s) => {
+  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  return t.replace(/[.!?,;:]+$/, "").trim() || t;
+};
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
 function diffWords(expected, typed) {
   const e = words(expected).map(norm);
@@ -21,6 +24,41 @@ function diffWords(expected, typed) {
 function highlightGroups(value) {
   return Array.isArray(value) ? value.map((g) => Array.isArray(g) ? g : Array.isArray(g?.tokens) ? g.tokens : []).filter((g) => g.length) : [];
 }
+function packWant(e, r) {
+  const map = (e.t === "sentences" ? e.k.order : e.k.map) ?? [], same = e.k.same, a = arr(r);
+  if (!same) return map;
+  if (e.t !== "categorise") return map.map((m, i) => m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m);
+  const want = [...map];
+  for (const g of new Set(same)) {
+    const copies = map.map((_, i) => i).filter((i) => same[i] === g), left = copies.map((i) => map[i]), later = [];
+    for (const i of copies) {
+      const at = left.indexOf(a[i]);
+      if (at >= 0) want[i] = left.splice(at, 1)[0];
+      else later.push(i);
+    }
+    for (const i of later) want[i] = left.shift();
+  }
+  return want;
+}
+function wordSearchLines(r) {
+  const out = /* @__PURE__ */ new Set();
+  for (const x of Array.isArray(r) ? r : []) {
+    const [row, col, dr, dc, len] = String(x).split(",").map(Number);
+    out.add(dr < 0 || dr === 0 && dc < 0 ? (len ? [row + dr * (len - 1), col + dc * (len - 1), -dr || 0, -dc || 0, len] : [row, col, dr, dc]).join(",") : [row, col, dr, dc, ...len ? [len] : []].join(","));
+  }
+  return [...out];
+}
+function wordSearchFound(placed, r) {
+  const lines = wordSearchLines(r), right = /* @__PURE__ */ new Set(), missed = [];
+  for (const p of placed) {
+    const len = String(p.word).length, at = [`${p.row},${p.col},${p.dir}`, ...p.also ?? []];
+    const spots = /* @__PURE__ */ new Set([...wordSearchLines(at.map((x) => `${x},${len}`)), ...at]);
+    const hit = lines.find((l) => spots.has(l) && !right.has(l));
+    if (hit) right.add(hit);
+    else missed.push(p);
+  }
+  return { right, missed };
+}
 var arr = (r) => Array.isArray(r) ? r : [];
 function scorePack(e, r) {
   const k = e.k;
@@ -36,7 +74,7 @@ function scorePack(e, r) {
     case "gapped":
     case "matching": {
       const a = arr(r);
-      return { got: k.map.filter((m, i) => a[i] === m && m >= 0).length, max: k.map.filter((m) => m >= 0).length };
+      return { got: packWant(e, r).filter((m, i) => a[i] === m && m >= 0).length, max: k.map.filter((m) => m >= 0).length };
     }
     case "transform": {
       if (!(k.answers ?? []).some((answer) => answer.trim())) return { got: 0, max: 0 };
@@ -53,9 +91,10 @@ function scorePack(e, r) {
     }
     case "sentences": {
       const a = Array.isArray(r) && r.length ? arr(r) : (k.order ?? []).map((_, i) => i);
-      return { got: (k.order ?? []).filter((o, i) => a[i] === o).length, max: (k.order ?? []).length };
+      return { got: packWant(e, a).filter((o, i) => a[i] === o).length, max: (k.order ?? []).length };
     }
     case "odd":
+      if (!(k.odd >= 0)) return { got: 0, max: 0 };
       return { got: r && typeof r === "object" && r.pick === k.odd ? 1 : 0, max: 1 };
     case "speaking":
       return { got: 0, max: 0 };
@@ -84,9 +123,8 @@ function scorePack(e, r) {
       return { got, max: lay.length || (k.words ?? []).length };
     }
     case "wordsearch": {
-      const found = new Set(Array.isArray(r) ? r.map((x) => String(x).split(",").slice(0, 4).join(",")) : []);
       const pl = k.placed ?? [];
-      return { got: pl.filter((p) => found.has(`${p.row},${p.col},${p.dir}`)).length, max: pl.length };
+      return { got: wordSearchFound(pl, r).right.size, max: pl.length };
     }
     case "snake": {
       const rings = new Set(Array.isArray(r) ? r.map(String) : []);
@@ -110,7 +148,9 @@ function scoreCalendar(k, r) {
   const v = calResponse(r);
   if (k.pair) return { got: v.a ? 1 : 0, max: 1 };
   let got = 0, max = 0;
+  const off = new Set(k.off ?? []);
   for (const [id, answers] of Object.entries(k.slots)) {
+    if (off.has(id)) continue;
     const valid = answers.filter((x) => x.trim());
     if (!valid.length) continue;
     max++;
@@ -118,7 +158,7 @@ function scoreCalendar(k, r) {
     if (given && valid.some((x) => normalise(x) === given)) got++;
   }
   for (const ex of k.expect) {
-    if (!ex.at.length) continue;
+    if (!ex.at.length || off.has(ex.id)) continue;
     max++;
     const hit = v.e.some((e) => ex.at.some((at) => at.day === e.day && at.time === e.time) && (!ex.answers.some((x) => x.trim()) || ex.answers.some((x) => normalise(x) === normalise(e.text))));
     if (hit) got++;
@@ -179,11 +219,12 @@ function questionIds(content, responses) {
   if (content) walk(content);
   return out;
 }
+var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
-  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
 }
 function normaliseKeepCase(s) {
-  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim());
 }
 function textOf(r) {
   if (r && typeof r === "object" && !Array.isArray(r) && "fields" in r) return Object.values(r.fields ?? {}).filter((x) => typeof x === "string" && x.trim()).join(" \xB7 ");
@@ -205,7 +246,12 @@ var reflectAnswered = (r) => {
   const v = r;
   return !!v.ratings && Object.values(v.ratings).some((x) => typeof x === "number" ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === "string" && !!x.trim());
 };
-var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
+var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var matchWant = (entry, r) => {
+  const { map, same } = entry, a = Array.isArray(r) ? r : [];
+  return same ? map.map((m, i) => m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m) : map;
+};
 function scoreQuestion(entry, r) {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {
@@ -227,7 +273,7 @@ function scoreQuestion(entry, r) {
     }
     case "match": {
       const arr2 = Array.isArray(r) ? r : [];
-      return { got: entry.map.filter((m, i) => m >= 0 && arr2[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
+      return { got: matchWant(entry, r).filter((m, i) => m >= 0 && arr2[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
     }
     case "drop":
       if (!entry.answer.trim()) return { got: 0, max: 0 };

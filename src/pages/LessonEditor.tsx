@@ -1024,7 +1024,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     else
       await setLive(classId, {
         sync: false,
-        groupsOn: null, compare: null, show: null, mics: null, notebook: null,
+        groupsOn: null, compare: null, show: null, mics: null, notebook: null, taskTimer: null,
         teaching: true,
         itemId,
         taskId: selected,

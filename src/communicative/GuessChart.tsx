@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { NSelect } from '../components/Select';
 import type { ActivityConfig } from './model';
 import { PAPER_SHAPES, thingToWrite } from './paperShapes';
+import { rightGuesses } from './sameCard';
 import type { ActivityAction, ActivityState } from './state';
 import './guess-chart.css';
 
@@ -38,8 +39,12 @@ export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, on
   const partner = s.assignments[me]?.[0] ?? '';
   const partnerOrder = s.cards[partner] ?? [];
   const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === me)?.[0] ?? '';
+  // What is typed here stays as it is while it saves; a restart starts with empty paper.
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const sent = useRef<Record<string, string>>({});
+  useEffect(() => { sent.current = {}; setDraft({}); }, [s.startedAt, me]);
   const writing = s.round === 0;
+  const right = rightGuesses(s.answers[partner], s.details[me]), theirs = rightGuesses(s.answers[me], s.details[guesser]);
   const prompts = [...c.items].sort((a, b) => a.title.localeCompare(b.title));
 
   if (s.phase === 'ready') return <p className="hint">The charts appear when your teacher starts the activity.</p>;
@@ -53,26 +58,26 @@ export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, on
         <div className="gc-head"><b>{teacher ? `${nameOf(me)}’s chart` : 'Write your answers'}</b><span className="hint">A word or a few words on each piece of paper. Keep your chart to yourself for now.</span></div>
         <div className={'gc-layout' + ((writing ? myOrder : partnerOrder).length > 9 ? ' many' : '')}>
           <ol className={'gc-steps' + (myOrder.length > 8 ? ' many' : '')} aria-label="What to write">{myOrder.map((id, n) => <li key={id}><b>{n + 1}</b><span>{thingToWrite(title(id))}</span></li>)}</ol>
-          <Chart order={myOrder}>{(id, n) => <Thing n={n}>{teacher ? <span>{s.answers[me]?.[id] || '…'}</span> : <textarea aria-label={`Answer ${n + 1}`} maxLength={80} rows={2} disabled={!canAct} value={draft[id] ?? s.answers[me]?.[id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))} onBlur={(e) => { if ((s.answers[me]?.[id] ?? '') !== e.target.value) send({ type: 'answer', itemId: id, value: e.target.value }); }} />}</Thing>}</Chart>
+          <Chart order={myOrder}>{(id, n) => <Thing n={n}>{teacher ? <span>{s.answers[me]?.[id] || '…'}</span> : <textarea aria-label={`Answer ${n + 1}`} maxLength={80} rows={2} disabled={!canAct} value={draft[id] ?? s.answers[me]?.[id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))} onBlur={(e) => { if ((sent.current[id] ?? s.answers[me]?.[id] ?? '') !== e.target.value) { sent.current[id] = e.target.value; send({ type: 'answer', itemId: id, value: e.target.value }); } }} />}</Thing>}</Chart>
         </div>
       </> : <>
         <div className="gc-head"><b>{teacher ? `${nameOf(me)} is guessing ${nameOf(partner)}’s chart` : `${nameOf(partner)}’s chart`}</b><span className="hint">What is each answer about? Choose, then ask your partner about it.</span></div>
         <div className={'gc-layout' + ((writing ? myOrder : partnerOrder).length > 9 ? ' many' : '')}>
           <ol className="gc-guesses">{partnerOrder.map((id, n) => {
             const guess = s.details[me]?.[id] ?? '';
-            return <li key={id} className={guess ? (guess === id ? 'is-right' : 'is-wrong') : ''}>
+            return <li key={id} className={guess ? (right.has(id) ? 'is-right' : 'is-wrong') : ''}>
               <b className="gc-chip">{n + 1}</b>
-              <span className="gc-said">{s.answers[partner]?.[id] || '—'}{guess && <em className="gc-verdict">{guess === id ? '✓ Right' : '✗ Try again'}</em>}</span>
+              <span className="gc-said">{s.answers[partner]?.[id] || '—'}{guess && <em className="gc-verdict">{right.has(id) ? '✓ Right' : '✗ Try again'}</em>}</span>
               <NSelect aria-label={`What is answer ${n + 1} about?`} value={guess} disabled={!canAct || teacher} onChange={(e) => send({ type: 'guess', itemId: id, value: e.target.value })}><option value="">It’s…</option>{prompts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</NSelect>
             </li>;
           })}</ol>
           <Chart order={partnerOrder}>{(id, n) => {
             const guess = s.details[me]?.[id] ?? '';
-            return <Thing n={n} state={guess ? (guess === id ? 'right' : 'wrong') : ''}><span className="gc-answer">{s.answers[partner]?.[id] || '—'}</span></Thing>;
+            return <Thing n={n} state={guess ? (right.has(id) ? 'right' : 'wrong') : ''}><span className="gc-answer">{s.answers[partner]?.[id] || '—'}</span></Thing>;
           }}</Chart>
         </div>
-        <p className="gc-score" role="status">{(() => { const right = partnerOrder.filter((id) => s.details[me]?.[id] === id).length, tried = partnerOrder.filter((id) => s.details[me]?.[id]).length; return tried ? `${right} of ${partnerOrder.length} right so far.` : 'Make your first guess.'; })()}</p>
-        {guesser && <details className="gc-mine"><summary>{nameOf(guesser)}’s guesses about your chart</summary><ul>{myOrder.map((id, n) => { const g = s.details[guesser]?.[id]; return <li key={id}><b>{n + 1}</b> {s.answers[me]?.[id] || '—'} · {g ? (g === id ? <span className="ok">right: {title(id)}</span> : <span className="no">not {title(g)}</span>) : <span className="hint">no guess yet</span>}</li>; })}</ul></details>}
+        <p className="gc-score" role="status">{(() => { const sure = partnerOrder.filter((id) => right.has(id)).length, tried = partnerOrder.filter((id) => s.details[me]?.[id]).length; return tried ? `${sure} of ${partnerOrder.length} right so far.` : 'Make your first guess.'; })()}</p>
+        {guesser && <details className="gc-mine"><summary>{nameOf(guesser)}’s guesses about your chart</summary><ul>{myOrder.map((id, n) => { const g = s.details[guesser]?.[id]; return <li key={id}><b>{n + 1}</b> {s.answers[me]?.[id] || '—'} · {g ? (theirs.has(id) ? <span className="ok">right: {title(id)}</span> : <span className="no">not {title(g)}</span>) : <span className="hint">no guess yet</span>}</li>; })}</ul></details>}
       </>}
     </div>
   );

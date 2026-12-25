@@ -61,10 +61,10 @@ export function examSheetCss(origin = '', cols = 1) {
 .kw { border-color: #111; border-radius: 0; }
 /* A form or a table: an ink box outside, thin grey lines inside. */
 .unit table.grid:not(.tbl-set, .lines-none) { border: ${line}; }
-.unit table.grid:not(.tbl-set) :is(td, th) { padding-inline: 2.4mm; vertical-align: middle; }
-.unit table.grid:not(.tbl-set) th { font-size: 1em; letter-spacing: 0; text-transform: none; color: var(--ink); border-bottom: ${line}; }
-.unit table.grid:not(.tbl-set) td { border-bottom-color: #a9a49d; }
-.unit table.grid:not(.tbl-set, .lines-none) tr:last-child > td { border-bottom: 0; }
+.unit table.grid:not(.tbl-set) > * > tr > :is(td, th) { padding-inline: 2.4mm; vertical-align: middle; }
+.unit table.grid:not(.tbl-set) > * > tr > th { font-size: 1em; letter-spacing: 0; text-transform: none; color: var(--ink); border-bottom: ${line}; }
+.unit table.grid:not(.tbl-set) > * > tr > td { border-bottom-color: #a9a49d; }
+.unit table.grid:not(.tbl-set, .lines-none) > * > tr:last-child > td { border-bottom: 0; }
 .cuew-card { padding: 5mm 6mm; border: ${line}; border-radius: 0; }
 .cuew:not(.two) .cuew-card { max-width: 128mm; }
 .cuew-top { border-bottom-color: #a9a49d; }

@@ -12,6 +12,8 @@ export type Layout = { parent: (number | null)[]; depth: number[]; deep: boolean
 export const BRANCHING = new Set(['mind', 'tree']);
 // Room for a real map: the + on every box adds up to this many.
 export const DEEP_MAX = 40;
+// Round the middle of a mind map there is a place for eight branches; with more they stand in two lists.
+export const ROUND_MAX = 8;
 
 export function parentsOf(cells: DCell[]): (number | null)[] {
   const at = new Map<string, number>();
@@ -41,7 +43,7 @@ export function layoutOf(kind: string, cells: DCell[]): Layout {
   const depth = cells.map(() => 0);
   const walkDepth = (i: number, d: number) => { depth[i] = d; kids[i].forEach((k) => walkDepth(k, d + 1)); };
   if (cells.length) walkDepth(0, 0);
-  const deep = BRANCHING.has(kind) && depth.some((d) => d >= 2);
+  const deep = BRANCHING.has(kind) && (depth.some((d) => d >= 2) || (kind === 'mind' && cells.length - 1 > ROUND_MAX));
   const places: Place[] = cells.map(() => ({ row: 1, col: 1, rowSpan: 1, colSpan: 1, side: 0 }));
   const leaves = (i: number): number => (kids[i].length ? kids[i].reduce((s, k) => s + leaves(k), 0) : 1);
   if (!deep) return { parent, depth, deep, places, rows: 1, cols: 1 };

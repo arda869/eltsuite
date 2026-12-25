@@ -151,7 +151,8 @@ export function ActivitySide({ players, card, action, label = 'Your game', turn,
 /**
  * The room an activity has: the height from its top to the foot of the frame it sits in, less what
  * comes after it. Set as --ca-fit on the element, so every kind lays itself out to fit without
- * scrolling. On a phone, and where nothing bounds the height, it is left alone and the page scrolls.
+ * scrolling. On a phone, where nothing bounds the height, and beside another activity, it is left alone and
+ * the page scrolls.
  */
 export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
   useEffect(() => {
@@ -168,7 +169,9 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
     let last = -1, raf = 0;
     const measure = () => {
       raf = 0;
-      if (!frame || !frame.contains(el) || view.innerWidth < 760) { if (last !== 0) { last = 0; el.style.removeProperty('--ca-fit'); el.removeAttribute('data-fit'); } return; }
+      // Two activities in one task: neither has the room to itself, so both keep their own height and the task scrolls.
+      const shared = !!frame && [...frame.querySelectorAll<HTMLElement>('.ca')].some((x) => x !== el && !el.contains(x) && !x.contains(el) && x.offsetParent);
+      if (!frame || shared || !frame.contains(el) || view.innerWidth < 760) { if (last !== 0) { last = 0; el.style.removeProperty('--ca-fit'); el.removeAttribute('data-fit'); } return; }
       // What follows the activity inside the frame: later blocks, and the padding of everything around it.
       let after = 0;
       for (let node: HTMLElement = el; node !== frame; node = node.parentElement!) {

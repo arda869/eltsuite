@@ -9926,6 +9926,19 @@ const J = {
     }
     await see(s.p, 'text=Present perfect', 'the lesson on the learner home page');
     await axe(s.p, 'Learner home', A11Y_FOUND);
+    // Saved mistakes can be practised from here, also with no word in any notebook.
+    await s.p.evaluate(({ classId }) => {
+      const fs = JSON.parse(localStorage.mockfs), uid = sessionStorage.getItem('mockuid'), C = `classes/${classId}/`;
+      for (const k of Object.keys(fs)) if (k.startsWith(C + 'notebook/') || k.startsWith(C + 'myNotes/')) delete fs[k];
+      fs[C + 'mistakes/one'] = { learnerUid: uid, itemId: 'i', taskId: 't', qid: 'q', type: 'gap', prompt: 'She ____ home.', answer: 'went', wrong: 'goed', wrongCount: 1, rightDays: [], nextAt: Date.now() - 1000, done: false };
+      localStorage.mockfs = JSON.stringify(fs);
+    }, s.demo);
+    await s.p.goto(BASE + '/');
+    const mistakes = s.p.getByRole('button', { name: 'Practise mistakes', exact: true });
+    await mistakes.waitFor({ timeout: 15000 });
+    await s.p.keyboard.press('Escape');
+    await mistakes.click();
+    await see(s.p, '.rv-prompt:has-text("She ____ home.")', 'the learner’s mistake to practise');
     return s;
   },
   'An unavailable learner lesson link ends loading and offers recovery': async (b) => {

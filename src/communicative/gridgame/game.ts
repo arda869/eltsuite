@@ -107,7 +107,7 @@ export function saidBy(g: GridState | undefined, person: string) {
   const all = (g?.log ?? []).filter((x) => x.who === person), by = new Map<string, GridSaid[]>();
   for (const x of all) by.set(x.cell, [...(by.get(x.cell) ?? []), x]);
   const cells = [...by.entries()];
-  return { said: cells.length, right: cells.filter(([, x]) => x.some((y) => y.ok)).length, first: all.filter((x) => x.ok && x.first).length, hits: all.filter((x) => x.hit).length, again: cells.filter(([, x]) => x.some((y) => !y.ok)).map(([cell, x]) => ({ cell, said: x.filter((y) => !y.ok && y.said).map((y) => y.said!) })) };
+  return { said: cells.length, right: cells.filter(([, x]) => x.some((y) => y.ok)).length, first: cells.filter(([, x]) => x.some((y) => y.ok && y.first)).length, hits: all.filter((x) => x.hit).length, again: cells.filter(([, x]) => x.some((y) => !y.ok)).map(([cell, x]) => ({ cell, said: x.filter((y) => !y.ok && y.said).map((y) => y.said!) })) };
 }
 /** Every sentence the computer may say in this game, so that they can be recorded once. */
 export const allSentences = (w: GridWords) => w.side.flatMap((_, r) => w.top.flatMap((_, c) => (w.not.includes(cellId(r, c)) ? [] : [sentenceAt(w, r, c)]))).filter(Boolean);

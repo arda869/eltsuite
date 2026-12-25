@@ -1,0 +1,115 @@
+// Items on paper and on a small or dark screen: lists in table cells, pictures side by side, the teacher's next
+// column, big mind maps, and Ctrl+Z after a button. Run: node --test test/items-on-paper.test.mjs
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
+import JSZip from 'jszip';
+
+// Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
+const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
+
+const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [exact], logLevel: 'error' });
+const target = new URL('./.items-on-paper.mjs', import.meta.url);
+await writeFile(target, built.outputFiles[0].text);
+const M = await import(target.href).finally(() => unlink(target));
+
+const T = (text) => ({ type: 'text', text }), P = (...c) => ({ type: 'paragraph', content: c.map((x) => (typeof x === 'string' ? T(x) : x)) });
+const G = (id, answer) => ({ type: 'gap', attrs: { id, answers: [answer] } }), li = (...c) => ({ type: 'listItem', content: [P(...c)] });
+const task = (...content) => ({ id: 't', title: '', instructions: 'Try this.', content: { type: 'doc', content } });
+const table = (...cells) => ({ type: 'table', attrs: {}, content: [{ type: 'tableRow', content: cells.map((content) => ({ type: 'tableCell', content })) }] });
+const print = (t, o = {}) => M.worksheetHtml('Lesson', [{ kind: 'task', task: M.flattenTask(t, o.lessonStyle) }], { header: true, key: true, ...o });
+
+test('a list in a table cell keeps a line, and its bullet or number, for each of its items', () => {
+  const t = task(table([{ type: 'bulletList', content: [li('apples'), li('pears')] }], [{ type: 'orderedList', attrs: { start: 3 }, content: [li('one ', G('q1', 'first')), li('two')] }], [P('plain'), P('lines')]));
+  const flat = M.flattenTask(t), html = M.inlineWorksheetHtml(flat, {}), one = flat.blocks[0];
+  assert.match(html, /<p class="li bullet"[^>]*>.*?apples.*?<\/p><p class="li bullet"[^>]*>.*?pears/s);
+  assert.match(html, /3\.<\/span><span>.*?one.*?4\.<\/span><span>.*?two/s);
+  assert.deepEqual(one.rows[0], ['• apples\n• pears', '3. one \n4. two', 'plainlines']);
+  assert.equal(one.cellBlocks[0][2], null, 'lines of text print as before');
+  assert.deepEqual(flat.answers.map((a) => a.text), ['first']);
+  assert.equal(flat.marks, 1, 'a question in the list counts once');
+});
+
+test('pictures side by side keep the widths they were given', () => {
+  const pic = (attrs) => ({ type: 'picture', attrs: { src: 'data:image/png;base64,AA', alt: '', size: 'm', ...attrs } });
+  const html = M.inlineWorksheetHtml(M.flattenTask(task(P(pic({ print: { mm: 90, hmm: 20 } }), pic()), P(pic({ w: 200 }), pic({ w: 200 })), P(pic(), ' and ', pic()))), {});
+  assert.deepEqual([...html.matchAll(/class="pics" style="grid-template-columns:([^"]+)"/g)].map((m) => m[1]), ['minmax(0,90mm) minmax(0,46mm)', 'minmax(0,30.7mm) minmax(0,30.7mm)']);
+});
+
+test('Next column puts the two parts side by side on paper, as on screen', () => {
+  const t = task(P('Read this.'), { type: 'columnBreak' }, P('Now ', G('q1', 'write'), '.'));
+  const two = /<div class="ws-two"><div><p[^>]*>Read this\.<\/p><\/div><div><p/;
+  assert.match(print(t), two);
+  assert.match(print(t), /<div class="unit task" data-wide="1"/, 'it goes across the page');
+  assert.match(print(t, { density: 'dense' }), two);
+  assert.match(print({ ...t, layout: 'two-wide' }), /class="ws-two wide"/);
+  // Under one another where they are on screen, and when there is nothing for one side or a page break in the task.
+  assert.doesNotMatch(print(t, { lessonStyle: 'young' }), /<div class="ws-two/);
+  assert.doesNotMatch(print(task({ type: 'columnBreak' }, P('Only this.'))), /<div class="ws-two/);
+  assert.doesNotMatch(print(task(P('a'), { type: 'docPageBreak' }, P('b'), { type: 'columnBreak' }, P('c'))), /<div class="ws-two/);
+  assert.deepEqual(M.flattenTask(t).answers.map((a) => a.text), ['write']);
+});
+
+test('the words of a pyramid keep inside each band’s narrowest line on paper', () => {
+  const cell = { type: 'diagramCell', attrs: {}, content: [P('A long line of words')] };
+  const html = M.inlineWorksheetHtml(M.flattenTask(task({ type: 'diagram', attrs: { id: 'd', kind: 'pyramid', title: '', labels: [] }, content: [cell, cell, cell] })), {});
+  const bands = [...html.matchAll(/style="width:([\d.]+)%;padding-inline:calc\(([\d.]+)% \+ 1mm\);clip-path:polygon\(([\d.]+)% 0/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(bands.length, 3);
+  for (const [w, pad, cut] of bands) assert.ok(Math.abs(pad - (cut * w) / 100) < 0.2, `${pad}% each side for a cut of ${cut}% of ${w}%`);
+});
+
+test('Ctrl+Z after a button undoes in the task; a text field undoes its own typing', () => {
+  const at = (tagName, type, inText = false) => ({ tagName, type, closest: () => (inText ? {} : null) });
+  for (const x of [null, at('BODY'), at('BUTTON', 'button'), at('INPUT', 'checkbox'), at('INPUT', 'range'), at('SELECT')]) assert.equal(M.undoesItself(x), false, x?.tagName);
+  for (const x of [at('INPUT', 'text'), at('INPUT', 'number'), at('INPUT', undefined), at('TEXTAREA'), at('SPAN', undefined, true)]) assert.equal(M.undoesItself(x), true, x.tagName);
+  const key = (k, o = {}) => M.undoKeyOf({ key: k, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, ...o });
+  assert.deepEqual([key('z'), key('Z', { shiftKey: true }), key('y'), key('z', { ctrlKey: false }), key('z', { altKey: true }), key('a')], ['undo', 'redo', 'redo', null, null, null]);
+});
+
+test('on a phone and in the dark, nothing of an item is lost', async () => {
+  const css = await readFile('src/styles.css', 'utf8'), panels = await readFile('src/editor/picture-panels.css', 'utf8');
+  const phone = [...css.matchAll(/@media \(max-width: 640px\) \{\n([\s\S]*?)\n\}/g)].map((m) => m[1]).find((x) => x.includes('.dg-axis'));
+  assert.doesNotMatch(phone, /\.dg-axis[^{]*\{[^}]*display: none/, 'Four squares keeps all four names');
+  assert.match(phone, /\.k-cline \.dg-cells \{ grid-template-columns: minmax\(0, 1fr\)/, 'a cline has one box to a line');
+  assert.match(/\.pp-bubble \{[^}]*\}/.exec(panels)[0], /background: var\(--paper\); color: var\(--ink\)/, 'a bubble’s words and paper change together');
+});
+
+test('a diagram too wide for its column goes down it, with every box in it', () => {
+  const cell = (words, attrs = {}) => ({ type: 'diagramCell', attrs, content: [P(words)] }), words = ['sightseeing', 'reservation', 'restaurant', 'timetable', 'aeroplane', 'passport', 'suitcase', 'souvenir', 'museum'];
+  const page = (kind, columns, list) => print(task({ type: 'diagram', attrs: { id: 'd', kind, title: '', labels: ['Hot', 'Cold'] }, content: list }), { columns }).split('<body')[1];
+  const has = (html, name) => { assert.match(html, new RegExp(`<[^>]+class="[^"]*${name}`)); for (const w of words) assert.match(html, new RegExp(w)); };
+  const mind = [cell('Travel'), ...words.map((w) => cell(w))];
+  has(page('mind', 1, mind), 'dgw-mid');
+  has(page('mind', 2, mind), 'dgw-out');
+  has(page('tree', 2, mind), 'dgw-out');
+  const cline = ['freezing', 'lukewarm', 'scorching', 'warm', 'hot'].map((w) => cell(w));
+  assert.match(page('cline', 2, cline), /class="dgw-fall"/);
+  assert.match(page('cline', 1, cline), /class="dgw-cols"/);
+});
+
+test('questions in table cells print whole, with their answers in the key and in Word', async () => {
+  const pq = (kind, data) => ({ type: 'pq', attrs: { id: kind, kind, data } });
+  const t = task(table(
+    [P('She ', G('g', 'went'), ' home.')],
+    [pq('crossword', { words: [{ word: 'cat', clue: 'a small pet' }, { word: 'tea', clue: 'a hot drink' }] })],
+    [{ type: 'clock', attrs: { id: 'ck', mode: 'set', prompt: 'Half past seven', answer: '7:30' } }],
+    [{ type: 'calendar', attrs: { id: 'cal', title: 'My week', mode: 'slots', view: 'week', days: 5, from: 9, to: 12, step: 60, slots: [{ id: 's1', day: 0, time: '09:00', text: 'Swimming' }, { id: 's2', day: 1, time: '10:00', text: '', blank: true, answers: ['dentist'] }] } }],
+  ));
+  const html = print(t), key = html.lastIndexOf('went'), learner = html.slice(html.indexOf('<body'), key);
+  for (const said of ['a small pet', 'a hot drink', 'Half past seven', 'My week', 'Swimming']) assert.match(learner, new RegExp(said));
+  assert.match(learner, /<td[^>]*>(?:(?!<\/td>).)*<table class="[^"]*puzzle/s, 'the crossword has its grid, in the cell');
+  assert.match(learner, /<td[^>]*>(?:(?!<\/td>).)*<svg/s, 'the clock is drawn, in the cell');
+  assert.match(learner, /data-wide="1"/, 'it goes across the page');
+  assert.doesNotMatch(learner, /dentist|7:30/, 'no answer on the learners’ page');
+  const young = print(t, { lessonStyle: 'young' });
+  assert.match(young, /\.unit table:not\(\.tbl-set, \.puzzle, \.cal-p \*\) > \* > tr > :is\(td, th\)/, 'Young learner’s table colours leave a crossword’s squares and a calendar alone');
+  const answers = M.flattenTask(t).answers.map((a) => a.text).join(' ');
+  for (const a of ['went', 'CAT', 'dentist']) assert.match(answers, new RegExp(a, 'i'));
+  assert.match(answers, /7:30|half past seven/i);
+  const zip = await JSZip.loadAsync(await (await M.lessonDocx('Lesson', [{ kind: 'task', task: M.flattenTask(t) }], { header: true, key: true })).arrayBuffer());
+  const word = await zip.file('word/document.xml').async('string');
+  for (const said of ['a small pet', 'Half past seven', 'Swimming']) assert.match(word, new RegExp(said));
+});

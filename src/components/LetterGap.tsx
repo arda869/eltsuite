@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { isLetter } from '../lib/letterPattern';
 
 // Letter gaps: one short line for each letter of the answer, for a word or a whole sentence.
 // The pattern marks each hidden letter with "_"; spaces, punctuation and any given first letters show.
@@ -53,6 +54,7 @@ export function LetterGap({ pattern, value, onChange, disabled, label, className
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => {
                   const ch = Array.from(e.target.value).pop() ?? '';
+                  if (ch && !isLetter(ch)) return;
                   const next = [...typed];
                   next[i] = ch || ' ';
                   emit(next);

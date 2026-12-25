@@ -176,6 +176,19 @@ try {
   await a.getByText('Everyone agrees.', { exact: true }).waitFor();
   await t.getByText('She has café experience', { exact: false }).first().waitFor();
   pass('4.11 each learner sees the evidence and only their own role; the decision, reasons and who agreed are saved');
+  // Leo is writing when Mia saves a new decision: his words stay, beside hers, and he can still save them.
+  await b.getByRole('button', { name: 'Change the decision', exact: true }).click();
+  await b.getByLabel('Our reasons').fill('Tom can cook.');
+  await a.getByRole('button', { name: 'Change the decision', exact: true }).click();
+  await a.getByLabel('Our reasons').fill('She has run a café before.');
+  await a.getByRole('button', { name: 'Save our decision', exact: true }).click(); await stable(a);
+  await b.getByText('What you wrote is still here', { exact: false }).waitFor();
+  assert.equal(await b.getByLabel('Our reasons').inputValue(), 'Tom can cook.');
+  await b.getByText('She has run a café before.', { exact: true }).waitFor(); await fitsPhone(b);
+  await b.getByRole('button', { name: 'Save our decision', exact: true }).click(); await stable(b);
+  await a.getByText('Tom can cook.', { exact: true }).waitFor();
+  assert.equal(await b.getByText('What you wrote is still here', { exact: false }).count(), 0);
+  pass('4.11 what a learner is typing stays when somebody else in the group saves the decision');
   for (const p of [a, b]) await fitsPhone(p);
   await shot(t, '4.11-case-conference-teacher');
 
@@ -227,12 +240,22 @@ try {
   await dialog.getByRole('option', { name: ADD_NAME['Find your partner'], exact: true }).click();
   const node = t.locator('.ca-editor-node').last(); await node.waitFor();
   if (await node.locator('.ca-rest').isVisible()) await node.locator('.ca-rest').dispatchEvent('mousedown');
-  const note = node.getByRole('note').filter({ hasText: 'This may not work well online.' });
+  // An activity's settings, and this note with them, are in the pane at the right.
+  const note = t.getByRole('note').filter({ hasText: 'This may not work well online.' });
   await note.waitFor();
   await note.scrollIntoViewIfNeeded();
   await shot(t, '4.10-find-partner-online-warning');
   pass('the Add gallery offers all four, and Find your partner warns in an online lesson');
-  console.log(`${checks} of 7 pair and group activity checks passed.`);
+  // Two activities in one task: neither has the room to itself, so nothing is squeezed and the task scrolls.
+  const two = await t.evaluate(async d => { const { addTask } = await import('/src/lib/tasks.ts'), { pairFixture } = await import('/test/communicative-pair-fixtures.ts');
+    const node = kind => { const f = pairFixture(kind); return { ...f, attrs: { ...f.attrs, id: 'two-' + kind } }; };
+    return addTask(d.classId, d.itemId, 99, 'Two activities', { title: 'Two activities', content: { type: 'doc', content: [node('compareAccounts'), node('caseConference')] } }); }, d);
+  await t.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?as=teacher&task=${two}`);
+  await t.waitForFunction(() => document.querySelectorAll('.task-frame .ca').length === 2 || document.querySelectorAll('.frame-body .ca').length === 2);
+  await t.waitForTimeout(1500);
+  assert.equal(await t.locator('.ca[data-fit]').count(), 0, 'two activities in one task keep their own height');
+  pass('two activities in one task keep their own height');
+  console.log(`${checks} pair and group activity checks passed.`);
 } catch (e) {
   await t.screenshot({ path: `${SHOTS}/failure-pairs-${current}-teacher.png` }).catch(() => {});
   await a.screenshot({ path: `${SHOTS}/failure-pairs-${current}-learner.png` }).catch(() => {});

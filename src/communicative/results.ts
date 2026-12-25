@@ -1,6 +1,7 @@
 import { hasActivityKey, plainText, type ActivityConfig } from './model';
 import type { ActivityState } from './state';
 import { pairResult } from './pairActivities';
+import { calledCards, rightGuesses } from './sameCard';
 import { linesBy, passLines } from './passWrite';
 import { fishSets, seatOf } from './goFish';
 import { sameWords, saidBy } from './gridgame/game';
@@ -18,12 +19,14 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
     case 'board':
       total = Math.max(1, c.items.length - 1); done = s.positions[person] ?? 0; finished = done === total;
       details.push({ label: 'Position', value: `Square ${done + 1}: ${title(c.items[done]?.id)}` }); break;
-    case 'bingo':
+    case 'bingo': {
       total = (s.cards[person] ?? []).filter(id => id !== '__free__').length || (c.settings.gridSize ?? 4) ** 2; done = s.marked[person]?.length ?? 0;
       finished = !!s.claims[person]?.valid; correct = s.claims[person] ? s.claims[person].valid : null;
-      (s.marked[person] ?? []).forEach(id => details.push({ label: title(id), value: s.called.includes(id) ? 'Marked and called' : 'Marked, not called', correct: s.called.includes(id) })); break;
+      const called = calledCards(c, s.called);
+      (s.marked[person] ?? []).forEach(id => details.push({ label: title(id), value: called.includes(id) ? 'Marked and called' : 'Marked, not called', correct: called.includes(id) })); break;
+    }
     case 'memory':
-      done = Object.values(s.won).filter(id => id === person).length; finished = Object.keys(s.won).length === c.items.length;
+      done = s.taken ? Object.values(s.taken).filter(id => id === person).length / 2 : Object.values(s.won).filter(id => id === person).length; finished = Object.keys(s.won).length === c.items.length || s.phase === 'ended';
       Object.entries(s.won).filter(([, id]) => id === person).forEach(([id]) => details.push({ label: title(id), value: c.items.find(i => i.id === id)?.match || 'Matching picture', correct: true })); break;
     case 'strips': case 'ranking':
       total = 1; done = c.kind === 'ranking' ? Number(s.agreed.includes(person)) : Number(s.checked); finished = c.kind === 'ranking' ? s.agreed.includes(person) : s.correct === true;
@@ -51,14 +54,17 @@ export function activityResult(c: ActivityConfig, s: ActivityState, person: stri
     case 'spot':
       total = c.settings.differences?.length || 1; done = s.found[person]?.length ?? 0; finished = done === total;
       Object.entries(s.foundPoints?.[person] ?? {}).forEach(([id, point], n) => details.push({ label: `Mark ${n + 1}`, value: `${Math.round(point.x)}% across, ${Math.round(point.y)}% down`, correct: !!s.found[person]?.includes(id) })); break;
-    case 'guessChart':
+    case 'guessChart': {
+      const right = rightGuesses(s.answers[s.assignments[person]?.[0]], s.details[person]);
       total = c.items.length * 2; done = Object.values(answers).filter(Boolean).length + Object.values(s.details[person] ?? {}).filter(Boolean).length; finished = done === total;
-      for (const item of c.items) { if (answers[item.id]) details.push({ label: title(item.id), value: answers[item.id] }); const guess = s.details[person]?.[item.id]; if (guess) details.push({ label: `Guess: ${title(item.id)}`, value: title(guess), correct: guess === item.id }); } break;
+      for (const item of c.items) { if (answers[item.id]) details.push({ label: title(item.id), value: answers[item.id] }); const guess = s.details[person]?.[item.id]; if (guess) details.push({ label: `Guess: ${title(item.id)}`, value: title(guess), correct: right.has(item.id) }); } break;
+    }
     case 'languageMaze':
       total = c.settings.mazePath?.length || c.items.length; done = s.paths?.[person]?.length ?? 0;
       (s.paths?.[person] ?? []).forEach((id, n) => details.push({ label: `Step ${n + 1}`, value: title(id), correct: true })); break;
     case 'logicGrid':
-      total = (c.settings.logicRows?.length ?? 0) * (c.settings.logicColumns?.length ?? 0) || 1; done = Object.keys(s.logicMarks?.[person] ?? {}).length;
+      // One match in each row is the work; crosses are the learner's own notes.
+      total = c.settings.logicRows?.length || 1; done = Object.values(s.logicMarks?.[person] ?? {}).filter(mark => mark === 'yes').length;
       Object.entries(s.logicMarks?.[person] ?? {}).forEach(([id, mark]) => { const [r, k] = id.split(':').map(Number); details.push({ label: `${c.settings.logicRows?.[r]} · ${c.settings.logicColumns?.[k]}`, value: mark === 'yes' ? 'Yes' : 'No', ...(check?.fields[id] !== undefined ? { correct: check.fields[id] } : {}) }); }); break;
     case 'taboo':
       total = c.items.length; done = s.cardIndex; finished = s.phase === 'ended'; details.push({ label: 'Score', value: String(s.scores[s.people.find(p => p.id === person)?.teamId ?? person] ?? 0) }); break;

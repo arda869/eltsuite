@@ -330,7 +330,7 @@
 [data-lesson-style='young'] .task-body .bank-word.placed { opacity: 1; transform: none; border-color: var(--accent); background: var(--yl-pick); color: var(--yl-ink); box-shadow: 0 3px 0 var(--yl-pick-key); animation: yl-land .34s var(--yl-ease); }
 
 /* Matching: two columns of cards; each pair you make gets its own colour. ----------------------- */
-[data-lesson-style='young'] .task-body .match-q { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(18px, 6vw, 72px); row-gap: calc(14px * var(--dn-space, 1)); max-width: 820px; margin: calc(6px * var(--dn-space, 1)) 0 calc(26px * var(--dn-space, 1)); }
+[data-lesson-style='young'] .task-body .match-q { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(10px, 8%, 72px); row-gap: calc(14px * var(--dn-space, 1)); max-width: 820px; margin: calc(6px * var(--dn-space, 1)) 0 calc(26px * var(--dn-space, 1)); }
 [data-lesson-style='young'] .task-body :is(.match-left, .match-right) { gap: calc(12px * var(--dn-space, 1)) 12px; }
 [data-lesson-style='young'] .task-body .match-left li { align-items: center; gap: 6px; }
 [data-lesson-style='young'] .task-body .match-right li { display: flex; }
@@ -589,7 +589,7 @@
 [data-lesson-style='young'] .pp-panel:has(.pic) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 [data-lesson-style='young'] .pp-body .para, [data-lesson-style='young'] .pp-body p { margin: 0; }
 [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child), [data-lesson-style='young'] .pp-body p:has(> :is(.react-renderer, .node-picture) .pic) {
-  display: grid; place-items: center; min-height: 168px; padding: 8px; border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-surface);
+  display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 168px; padding: 8px; border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-surface);
 }
 [data-lesson-style='young'] .pp-body p .pic-rendered:only-child .pic.pic-s { width: min(220px, 100%); }
 [data-lesson-style='young'] .pp-panel .para:not(:has(.pic)) { padding-inline: 4px; }

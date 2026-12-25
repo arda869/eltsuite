@@ -38,7 +38,7 @@ function DropGapView(p: NodeViewProps) {
   }, [editing, fresh]);
   const commit = (v: string) => v.trim() !== (node.attrs.answer ?? '') && updateKeep(p, { answer: v.trim() });
   return (
-    <NodeViewWrapper as="span" className={'gap-node drop-node' + (selected ? ' is-selected' : '')}>
+    <NodeViewWrapper as="span" className={'gap-node drop-node' + (selected ? ' is-selected' : '') + (node.attrs.example ? ' is-example' : '')}>
       {editing ? (
         // With its word already there it keeps its size and place while the word is typed (as a gap does).
         <span className={'drop-chip is-editing' + (!fresh && node.attrs.answer ? ' keeps-size' : '') + (node.attrs.example ? ' is-example' : '')} contentEditable={false}>

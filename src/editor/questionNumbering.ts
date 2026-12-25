@@ -30,6 +30,11 @@ function decorate(doc: PMNode): DecorationSet {
     }
     // An example in a line with its own number shows no 0.
     if (plainExamples.has(j)) decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-qn-plain': '' }));
+    // A numbered list goes on from the questions and lists before it, as learners see it.
+    if (node.type.name === 'orderedList' && (node.attrs.start ?? 1) === 1) {
+      const start = q.starts.get(j) ?? 1;
+      if (start !== 1) decos.push(Decoration.node(pos, pos + node.nodeSize, { start: String(start) }));
+    }
     if (node.type.name === 'paragraph') {
       const { lead } = paragraphLead(j, leads);
       const label = lead ? questionLabel(q, lead) : '';
