@@ -5,10 +5,12 @@ import { Glyph } from '../components/CommandIcons';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
 import { useRowField } from './toolRow';
+import { undoesItself, undoKeyOf } from './undoKey';
 
 // Undo and Redo, first in the lesson's row of tools. They act on the text the row is acting on: an
 // element's own text or the instruction while it has the cursor, else the task. When a whole
-// task was deleted or moved after the last change to the text, Undo (and Ctrl+Z) takes that back first.
+// task was deleted or moved after the last change to the text, Undo (and Ctrl+Z) takes that back first. The keys
+// work after a button on an item or in the settings too, where the text has lost the cursor.
 export function RowUndo({ editor: task, task: whole }: { editor: Editor | null; task?: { label: string; at: number; back: () => Promise<void> } | null }) {
   const field = useRowField();
   const ed = field?.editor ?? (task && !task.isDestroyed ? task : null);
@@ -34,6 +36,21 @@ export function RowUndo({ editor: task, task: whole }: { editor: Editor | null; 
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [back]);
+  const keys = useRef({ can, ed, task });
+  keys.current = { can, ed, task };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const what = undoKeyOf(e), at = e.target as HTMLElement | null, { task } = keys.current;
+      if (!what || e.defaultPrevented || undoesItself(at) || at?.closest?.('[role="dialog"]') || document.querySelector('[aria-modal="true"], .undo-toast-btn[aria-keyshortcuts]')) return;
+      const ed = keys.current.can(what) ? keys.current.ed : task && !task.isDestroyed && task.isEditable && task.can()[what]() ? task : null;
+      if (!ed) return;
+      e.preventDefault();
+      // The button keeps its place, so the keys can be pressed again.
+      ed.commands[what]();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   return <span className="row-undo" role="group" aria-label="Undo and redo">
     <ToolButton label={back ? back.label : 'Undo'} tip={back ? back.label : commandTip('undo')} disabled={!back && !can('undo')} onClick={() => (back ? void back.back() : run('undo'))}><Glyph icon="undo" /></ToolButton>
     <ToolButton label="Redo" tip={commandTip('redo')} disabled={!can('redo')} onClick={() => run('redo')}><Glyph icon="redo" /></ToolButton>
