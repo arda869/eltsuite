@@ -71,7 +71,7 @@ jobs:
       - name: Lesson AI checks
         run: node --test test/ai/*.test.mjs test/survey-integrity.mjs
       - name: Copies, sharing, menus, sounds and PDFs keep working
-        run: node --test test/chat-privacy.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/days.test.mjs test/drafts.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs
+        run: node --test test/chat-privacy.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/days.test.mjs test/drafts.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs
       - name: Recording and speaking checks
         run: node --test test/speech/*.test.mjs
       - name: Push registration and delivery regression checks
