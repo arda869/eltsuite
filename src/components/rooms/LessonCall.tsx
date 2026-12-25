@@ -14,7 +14,7 @@ import { familyOf, type GroupSet } from '../../lib/groups';
 import { changeGroups, endGroups, groupsNow, LIVE_SET, startGroups, tellGroup, useReady, useRooms } from '../../lib/groupRooms';
 import { setLive, type LiveState } from '../../lib/live';
 import { isOnline, type Presence } from '../../lib/presence';
-import { cachedKey, loadKey, splitKey, type AnswerDoc } from '../../lib/tasks';
+import { cachedKey, loadKey, openCopy, type AnswerDoc } from '../../lib/tasks';
 import type { AnswerKey } from '../../lib/questions';
 import type { Task } from '../../lib/tasks';
 import { arrivals, checkPlan, clockText, DEFAULT_MINUTES, firstName, groupOf, groupState, leftAlone, letterOf, minutesText, mixPlan, moveTo, nameList, needsTeacher, neededSheet, numberOf, planFrom, setSheet, startable, unplaced, type Check, type People, type Plan, type PlanGroup, type Work } from '../../lib/roomPlan';
@@ -144,16 +144,12 @@ export function LessonCall(p: Props) {
     for (const id of ids.split('|').filter(Boolean)) void loadKey(c.id, itemId, id).then((k) => on && setKeys((x) => ({ ...x, [id]: k })), () => {});
     return () => void (on = false);
   }, [c.id, itemId, ids]);
-  const parts = useMemo(() => family.map((t) => {
-    if (!t.content) return null;
-    const x = splitKey(t.content);
-    return { content: x.content, key: { ...x.key, ...(keys[t.id] ?? cachedKey(c.id, itemId, t.id) ?? {}) } };
-  }), [family, keys, c.id, itemId]);
+  const parts = useMemo(() => family.map((t) => (t.content ? openCopy(t.content, keys[t.id] ?? cachedKey(c.id, itemId, t.id) ?? {}) : null)), [family, keys, c.id, itemId]);
   const docOf = (id: string, sheet: number | null) => docs.find((d) => d.learnerId === id && d.taskId === family[sheet ?? 0]?.id);
   const work = (id: string, sheet: number | null): Work => {
     const i = sheet ?? 0;
     const d = docOf(id, sheet);
-    return workOf(family[i]?.content, parts[i]?.key, d?.responses, d?.updatedAt?.toMillis?.());
+    return workOf(parts[i]?.content, parts[i]?.key, d?.responses, d?.updatedAt?.toMillis?.());
   };
 
   // ---- the plan, the teacher's own until they start
@@ -302,7 +298,7 @@ export function LessonCall(p: Props) {
   const shownGroups = running ? groups : lastGroups(sets, family[0]?.dist?.sheets, family, itemId);
   const answerOf = (g: PlanGroup) => {
     const best = [...g.seats].sort((a, b) => work(b.id, b.sheet).answered - work(a.id, a.sheet).answered)[0];
-    return best ? answerText(family[best.sheet ?? 0]?.content, docOf(best.id, best.sheet)?.responses) : '';
+    return best ? answerText(parts[best.sheet ?? 0]?.content, docOf(best.id, best.sheet)?.responses) : '';
   };
   const compare = live?.compare && family.some((t) => t.id === live.compare?.taskId) ? live.compare : null;
   const showTwo = () =>
@@ -571,7 +567,7 @@ export function LessonCall(p: Props) {
             })}
           </span>
           <span className="rm-ans">
-            <AnswerLine content={family[x.best?.sheet ?? 0]?.content} responses={x.best ? docOf(x.best.id, x.best.sheet)?.responses : undefined} />
+            <AnswerLine content={parts[x.best?.sheet ?? 0]?.content} responses={x.best ? docOf(x.best.id, x.best.sheet)?.responses : undefined} />
             {x.typing ? <span className="rm-soft">{name(x.typing.id)} is typing…</span> : x.right === true ? <span className="rm-good"><Ic n="check" s={15} />Matches the answer key</span> : x.right === false ? <span className="rm-bad"><Ic n="warn" s={15} />Doesn’t match the answer key</span> : !x.any ? <span className="rm-soft">Nothing yet</span> : null}
           </span>
           <span className="rm-end">
@@ -627,7 +623,7 @@ export function LessonCall(p: Props) {
     <div className="rm-foot"><Btn primary size="big" icon="back" disabled={!!busy} onClick={() => void bringBack()}>{busy || 'Bring everyone back'}</Btn></div>
   );
 
-  const right = visited ? rightText(family[0]?.content, parts[0]?.key) : '';
+  const right = visited ? rightText(parts[0]?.content, parts[0]?.key) : '';
   const listen = visited && (
     <div className="rm-stage rm-listen">
       <div className="rm-note green row" role="status">
