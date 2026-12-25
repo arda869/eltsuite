@@ -1,0 +1,20 @@
+# Search engines may read the public pages. Links people share, and joining pages, are left out.
+User-agent: *
+Disallow: /s/
+Disallow: /r/
+Disallow: /p/
+Disallow: /g/
+Disallow: /play/
+Disallow: /invite/
+Disallow: /colleague/
+Disallow: /call/
+Disallow: /auth/
+Disallow: /join
+Disallow: /lesson-join
+Disallow: /game
+Disallow: /quiz
+Disallow: /admin
+Disallow: /org-admin
+Disallow: /dev.html
+
+Sitemap: https://eltsuite.com/sitemap.xml

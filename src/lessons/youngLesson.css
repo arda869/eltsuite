@@ -605,7 +605,7 @@
 [data-lesson-style='young'] .dialogue.layout-stacked .dl:is([data-who='1'], [data-who='3']) { margin-left: clamp(20px, 9%, 88px); }
 [data-lesson-style='young'] .dialogue.layout-side .dl { width: auto; max-width: none; }
 [data-lesson-style='young'] .dialogue .dl-text, [data-lesson-style='young'] .dialogue .dl .dl-text {
-  min-height: 0; min-width: 136px; padding: 16px 24px 12px !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 20px 20px 20px 4px !important;
+  min-height: 0; min-width: 136px; padding: calc(4px + 12px * var(--dn-space, 1)) 24px calc(12px * var(--dn-space, 1)) !important; border: var(--yl-b) solid var(--accent) !important; border-radius: 20px 20px 20px 4px !important;
   background: var(--yl-surface) !important; box-shadow: none; line-height: 1.45; font-weight: 600;
 }
 [data-lesson-style='young'] .dialogue .dl:is([data-who='1'], [data-who='3']) .dl-text { border-color: var(--yl-ink) !important; border-radius: 20px 20px 4px 20px !important; }

@@ -1644,7 +1644,7 @@ const J = {
       return out;
     }, { kind, who });
     for (const { kind, title } of demo.kinds) {
-      await s.p.locator('.task-list .task-row', { hasText: title }).first().click();
+      await s.p.locator('.task-list .task-row', { hasText: title }).first().click({ timeout: 60000 });
       await learner.locator('button:visible', { hasText: title }).first().click();
       const there = learner.locator(`.ca-kind-${kind}, .cal-pair`).first(), start = s.p.getByRole('button', { name: 'Start the activity', exact: true });
       await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {});

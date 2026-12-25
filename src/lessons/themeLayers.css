@@ -556,5 +556,5 @@
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt { margin: 0 !important; padding: 0 3px !important; border: 1px solid transparent !important; font: 700 16px/1.35 var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt .letter { display: none !important; }
 .task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt { margin-left: 15px !important; }
-.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt::before { content: '/'; position: absolute; left: -11px; }
+.task-frame[data-lesson-style='exam'] .task-body .inline-choice:not(.d-radio) .opt + .opt::before { content: '/'; content: '/' / ''; position: absolute; left: -11px; }
 .task-frame[data-lesson-style='exam'] .task-body :is(.slash-opt.on, .inline-choice:not(.d-radio) .opt.on) { border-color: var(--x-strong) !important; background: var(--x-wash) !important; box-shadow: none; }
