@@ -153,7 +153,8 @@ import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../compo
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { leaveUndo, showUndo } from '../components/UndoToast';
-import { PaperBar, type Zoom } from '../lessons/SheetView';
+import type { Zoom } from '../lessons/SheetView';
+import { PaperSettings } from '../components/PaperSettings';
 import { PaperPane } from '../lessons/PaperPane';
 import { LessonPlanView } from '../lessonPlan/LessonPlan';
 import { LessonPlanDialog } from '../lessonPlan/LessonPlanDialog';
@@ -1911,8 +1912,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const changeMyType = (to: LessonMode) => { if (lessonMode) void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then((done) => { if (done && mode === 'edit') setSheet(plansOnPaper(to)); }).catch(typeFailed); };
   const nbShown = nb.open && canNotebook;
   const settingsHere = !!task && !!draft && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  // A task with nothing to set keeps its pane, which says so; the Paper view and a heading have none.
-  const settingsEmpty = settingsHere && (planShown || (nbShown ? c?.status !== 'active' : !pane.any && (paperView || task?.kind === 'section')));
+  // Every task has a pane, with how it prints in both views; a heading has none.
+  const settingsEmpty = settingsHere && (planShown || (nbShown ? c?.status !== 'active' : !pane.any && !pane.paper && task?.kind === 'section'));
   const settingsOpen = settingsHere && !settingsEmpty;
   // The accessibility check stands in the pane until it is closed, as in Collab; with no pane it is a window.
   const a11yInPane = settingsOpen && panels.right && !panels.compact;
@@ -2255,6 +2256,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
+                paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print }).catch(() => void tell('We couldn’t save that just now. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
               />}
             </SettingsPane>
           )}</>}>
@@ -2444,19 +2446,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   />
                 <LessonPaperDivider split={paperSplit} />
                 <section className="sh-right" aria-label="Edit the task">
-                  {task.kind !== 'section' && (
-                    <PaperBar
-                      key={task.id}
-                      content={draft.content}
-                      onPlace={(place) => setPaperPlace(task.id, place)}
-                      look={task.print ?? {}}
-                      onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print })}
-                      gaps={JSON.stringify(draft.content).includes('"type":"gap"') || JSON.stringify(draft.content).includes('"type":"dropgap"')}
-                      writing={JSON.stringify(draft.content).includes('"type":"writing"')}
-                      online={sheetData.byId[task.id]?.online ?? []}
-                      young={lessonStyleOf(c) === 'young'}
-                    />
-                  )}
                   {editFrame}
                 </section>
               </div>

@@ -23,7 +23,14 @@
 .tp-switch input.switch { align-self: center; }
 
 /* The list: one for each picker, opening over what is under it, with the suite's soft pop. */
-.tp-menu { position: absolute; left: 0; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px var(--shadow), 0 2px 8px var(--shadow); transform-origin: top left; }
+.tp-menu { scroll-margin-bottom: 16px; position: absolute; left: 0; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px var(--shadow), 0 2px 8px var(--shadow); transform-origin: top left; }
+/* Room under it when it is the last thing in the pane; a long one scrolls. */
+.tp-menu:not(.is-long)::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 16px; }
+/* The Young learner drawings bring their own colours, and nothing else of that style. */
+.tp-tile .tp-art { display: grid; background: none; }
+.tp-tile .tp-art svg { width: 24px; height: 24px; }
+.tp-menu.is-long { max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
+.tp-menu.is-long .tp-opt { flex: none; align-items: center; }
 .tp-opt { display: flex; align-items: flex-start; gap: 12px; padding: 8px; border-radius: 8px; cursor: pointer; outline: none; }
 /* The suite's one menu highlight, on the chosen one too. */
 .tp-opt.is-on, .tp-opt:is(:hover, :focus-visible):not(.is-off) { background: var(--menu-hover); }
