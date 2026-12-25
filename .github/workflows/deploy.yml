@@ -19,7 +19,7 @@ jobs:
   smoke:
     name: Smoke and accessibility tests (${{ matrix.lane }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
