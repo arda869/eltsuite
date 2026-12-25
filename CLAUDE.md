@@ -338,6 +338,11 @@ Saving in the Recording editor also keeps each raw sound the clips use (its own 
 and the project (`project` on the media manifest), via `src/media/trackStore.ts`. Opening it again
 rebuilds every track, lined up past the MP3 lead-in. Older recordings open as one mixed track.
 
+Saving over a sound puts all the new pieces beside the old ones, then each place changes over in one write, so
+learners never hear a mix. `first` on the media record is the number its pieces start at: read them with
+`pieceIds` (`src/lib/archive.ts`), never by counting from 0. A voice recorded together or over a video stays in the
+browser until it has arrived (`src/media/keptTakes.tsx`).
+
 ## Media Editor, video mode
 
 Recordings and videos share one bar, transport and timeline (`src/media/EditorBar.tsx`, `Timeline.tsx`): change them
