@@ -32,3 +32,7 @@
 - `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-2-karaoke.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-3-picnic.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-013-a-night-out-with-the-class/013-4-board-games.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-1-pharmacy.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-2-market.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-3-gym.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-4-bus-stop.png` · 2048 × 2048 px · checked
