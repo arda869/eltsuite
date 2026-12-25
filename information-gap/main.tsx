@@ -93,7 +93,7 @@ function Account({ user }: { user: User | null }) {
       </div>
       {error && <span className="ig-error" role="alert">{error}</span>}
       {notice && <span className="ig-notice" role="status">{notice}</span>}
-      <button type="submit" className="ig-btn ig-primary" disabled={busy}>{busy ? 'One moment…' : joining ? 'Make my account' : 'Sign in'}</button>
+      <button type="submit" className="ig-btn ig-primary" disabled={busy}>{busy ? 'One moment…' : joining ? 'Create my account' : 'Sign in'}</button>
       <div className="ig-switch"><span>{joining ? 'Already have an account?' : 'New to The Information Gap?'}</span><button type="button" className="ig-btn ig-invite" onClick={() => { setMode(joining ? 'signin' : 'join'); setError(''); setNotice(''); }}>{joining ? 'Sign in instead' : 'Join free'}</button></div>
       <span className="ig-hint ig-legal"><a href="/privacy">Privacy</a> · <a href="/guidelines">Community guidelines</a></span>
     </form>
