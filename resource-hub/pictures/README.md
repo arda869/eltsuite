@@ -64,3 +64,6 @@
 - `resource-hub/pictures/uncontrolled-practice-030-the-festival-crew/030-setting-up.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-031-worth-the-wait/031-the-queue.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-032-new-in-town/032-excuse-me.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-1-makes-you-laugh.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-2-stays-calm.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-3-remembers-birthday.png` · 2048 × 2048 px · checked
