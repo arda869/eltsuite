@@ -93,7 +93,8 @@ export function BoxFrame({ attrs, children: kids, editable, onMeta, counts, phot
       <span className={className}>{attrs[key]}</span>
     ) : null;
 
-  const cls = `tbox s-${attrs.style} t-${attrs.tone ?? 'grey'} side-${attrs.side ?? 'left'}` + (attrs.numbering && attrs.numbering !== 'none' ? ' num-' + attrs.numbering : '') + (attrs.width === 'fit' ? ' w-fit' : '');
+  const cls = `tbox s-${attrs.style} t-${attrs.tone ?? 'grey'} side-${attrs.side ?? 'left'}` + (attrs.numbering && attrs.numbering !== 'none' ? ' num-' + attrs.numbering : '') + (attrs.width === 'fit' ? ' w-fit' : '')
+    + (['info', 'box', 'sticky', 'speech'].includes(attrs.style) ? ' one-look' : ''); // these look the same in every lesson style (postcss.config.mjs)
   if (attrs.numbering === 'lines' && !editable) children = <LineNumbered>{children}</LineNumbered>;
   switch (attrs.style) {
     case 'info':

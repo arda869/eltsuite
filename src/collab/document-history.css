@@ -25,5 +25,4 @@
 .cd-view del[data-was] { background: #fbe0dc; color: #8a2a1c; text-decoration-color: #c4513d; }
 :root[data-theme='dark'] .cd-view ins[data-was] { background: #1f4a2e; color: #d5f3dc; }
 :root[data-theme='dark'] .cd-view del[data-was] { background: #5a2820; color: #ffdcd5; }
-@media (max-width: 640px) { .ne-bar.cd-pagebar.dh-bar.dh-bar { display: flex; align-items: center; gap: 12px; padding-left: 20px; padding-right: 8px; background: var(--row-on); color: var(--ink); font: 14px/1.35 var(--sans); }
-.dh-bar .btn { flex: none; height: 36px; min-height: 36px; }
+@media (max-width: 640px) { .ne-bar.cd-pagebar.dh-bar.dh-bar { gap: 8px; padding-left: 12px; } .dh-bar-t small { display: none; } }

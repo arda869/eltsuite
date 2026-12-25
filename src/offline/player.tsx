@@ -34,7 +34,7 @@ import { IconBtn } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { InstrView } from '../editor/InstrView';
 import { ExamPartLine } from '../lessons/examStyle';
-import { YoungBanner, YoungInstr } from '../lessons/young';
+import { YoungInstr } from '../lessons/young';
 import { wearAppColour } from '../lib/appTint';
 import { anchorOf, refTargets, versionLetter } from '../lib/identity';
 import { hasHalves } from '../lib/interaction';
@@ -234,7 +234,6 @@ function Player({ data }: { data: OfflinePackage }) {
                 <div className="frame-head">
                   {first?.identity && <div className="aid-row"><IdentityMark identity={first.identity} /></div>}
                   {family.length > 1 && <span className="ver-badge">{label(task)}</span>}
-                  {young && number === 1 && <YoungBanner kicker={kicker} title={data.title} art={<span className="cover" aria-hidden="true" dangerouslySetInnerHTML={{ __html: data.cover }} />} />}
                   {exam && <ExamPartLine n={number} count={questionCount(content)} />}
                   <h1 className="task-title">{young && <span className="yl-activity-number" aria-hidden="true">{number}</span>}{task.title}</h1>
                   {young && (task.instrDoc || task.instructions) ? <YoungInstr content={content} icon={task.ylIcon} instructions={task.instructions}>{instruction}</YoungInstr> : instruction}

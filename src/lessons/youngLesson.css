@@ -15,10 +15,6 @@
   font-family: 'Atkinson Hyperlegible', Verdana, sans-serif;
   line-height: calc(1.7 * var(--dn-line, 1));
 }
-[data-lesson-style='young'] .frame-head { border-bottom: 2px solid var(--yl-edge); }
-[data-lesson-style='young'] .task-title { font-family: Karla, sans-serif; font-weight: 800; }
-[data-lesson-style='young'] .yl-activity-number { color: var(--accent-text); margin-right: .6em; font-size: 1.2em; }
-[data-lesson-style='young'] .task-instr { font-family: Karla, sans-serif; font-weight: 700; line-height: calc(1.5 * var(--dn-line, 1)); }
 [data-lesson-style='young'] :is(.task-body, .ProseMirror) > :is(.para, p) { margin-block: calc(.7em * var(--dn-space, 1)); }
 [data-lesson-style='young'] .subtask { border-color: var(--yl-edge); }
 [data-lesson-style='young'] .tbox:is(.s-info, .s-box, .s-email, .s-browser) { border-color: var(--yl-edge); background: var(--yl-panel); }
@@ -107,18 +103,6 @@
 }
 
 /* The head: number, title, then the instruction next to a picture of what to do. */
-[data-lesson-style='young'] .frame-head { border-bottom: 0; padding: calc(20px * var(--dn-space, 1)) clamp(18px, 3vw, 32px) calc(14px * var(--dn-space, 1)); gap: calc(12px * var(--dn-space, 1)) 12px; }
-[data-lesson-style='young'] h1.task-title { display: flex; align-items: center; gap: calc(14px * var(--dn-space, 1)) 14px; margin: 0; font: 800 clamp(24px, 2.4vw, 32px)/1.2 var(--yl-label); letter-spacing: -.01em; }
-[data-lesson-style='young'] .yl-activity-number {
-  flex: none; display: inline-grid; place-items: center; width: 1.55em; height: 1.55em; margin: 0; border-radius: 50%;
-  background: var(--yl-strong); color: var(--yl-on-strong); font-size: .8em; font-weight: 800; vertical-align: 0;
-  box-shadow: 0 3px 0 color-mix(in srgb, var(--yl-strong) 70%, #000);
-}
-[data-lesson-style='young'] .task-instr { margin: 0; font: 700 var(--yl-size)/1.45 var(--yl-label); color: var(--yl-ink); }
-[data-lesson-style='young'] .task-instr.rich .task-body { font: inherit; color: inherit; padding: 0; background: none; box-shadow: none; }
-[data-lesson-style='young'] .task-instr.rich :is(p, .para) { margin: 0; font: inherit; line-height: inherit; }
-[data-lesson-style='young'] .yl-instr { display: flex; align-items: center; gap: 14px; }
-[data-lesson-style='young'] .yl-instr-text { flex: 1; min-width: 0; }
 [data-lesson-style='young'] .yl-cue {
   --c: var(--yl-sky);
   flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; color: var(--yl-ink);
@@ -139,9 +123,6 @@
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 /* Teachers write on the same stage their learners will see. Editing controls remain outside it. */
-[data-lesson-style='young'] .frame-head input.task-title {
-  font: 800 clamp(24px, 2.4vw, 32px)/1.2 var(--yl-label); color: var(--yl-ink);
-}
 [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc {
   box-sizing: border-box; min-width: 0; padding: clamp(18px, 3vw, 34px);
   border-radius: 26px; background: var(--yl-stage);
@@ -483,8 +464,6 @@
 [data-lesson-style='young'] .yl-burst i:nth-child(3n) { background: var(--yl-leaf); border-radius: 50%; width: 8px; height: 8px; }
 
 /* Teachers: the task icon, changed or turned off from a small picker beside the instruction. */
-[data-lesson-style='young'] .yl-instr-edit { display: flex; align-items: flex-start; gap: 12px; }
-[data-lesson-style='young'] .yl-instr-edit > :last-child { flex: 1; min-width: 0; }
 .yl-pick { position: relative; flex: none; }
 [data-lesson-style='young'] .yl-pick-btn { position: relative; cursor: pointer; border: 0; padding: 0; transition: transform .15s var(--yl-ease); }
 [data-lesson-style='young'] .yl-pick-btn:hover { transform: scale(1.06) rotate(-3deg); }
@@ -574,7 +553,6 @@
 /* Smaller screens: a little smaller, never cramped. Phones keep two matching columns. */
 @media (max-width: 700px) {
   [data-lesson-style='young'] { --yl-size: 18px; --yl-r: 16px; }
-  [data-lesson-style='young'] .frame-head { padding: calc(14px * var(--dn-space, 1)) 16px calc(10px * var(--dn-space, 1)); }
   [data-lesson-style='young'] .yl-cue { width: 46px; height: 46px; border-radius: 14px; }
   [data-lesson-style='young'] .yl-cue svg { width: 32px; height: 32px; }
   [data-lesson-style='young'] .frame-body .task-body:not(.task-body .task-body) { padding: calc(16px * var(--dn-space, 1)) 14px; border-radius: 20px; }
@@ -616,51 +594,16 @@
 }
 
 /* The opening strip. */
-[data-lesson-style='young'] .frame-head { --yl-hx: clamp(18px, 3vw, 32px); padding: calc(24px * var(--dn-space, 1)) var(--yl-hx) calc(8px * var(--dn-space, 1)); }
-[data-lesson-style='young'] .yl-banner {
-  position: relative; isolation: isolate; display: flex; align-items: center; min-height: 104px; overflow: hidden;
-  order: -2; /* at the very top of the card, over the teacher's tools */
-  margin: calc(-24px * var(--dn-space, 1)) calc(-1 * var(--yl-hx)) calc(16px * var(--dn-space, 1)); padding: 16px 0; background: var(--yl-pick);
-}
 /* The cover stands on the right and fades into the class colour, as in the band of a printed worksheet. */
-[data-lesson-style='young'] .yl-banner .cover {
-  position: absolute; inset: 0 0 0 auto; z-index: -1; display: block; width: min(56%, 460px); height: 100%; border-radius: 0; background-size: cover; background-position: center;
-}
 /* The fade lies over the picture and eases in and out: a mask leaves faint stripes in pale colours. */
-[data-lesson-style='young'] .yl-banner::after {
-  --f: var(--yl-pick); content: ''; position: absolute; inset: 0 0 0 auto; z-index: -1; width: calc(min(56%, 460px) + 1px); pointer-events: none;
-  background: linear-gradient(90deg, var(--f) 1px, color-mix(in srgb, var(--f) 96%, transparent) 8%, color-mix(in srgb, var(--f) 84%, transparent) 17%, color-mix(in srgb, var(--f) 50%, transparent) 32%, color-mix(in srgb, var(--f) 16%, transparent) 47%, color-mix(in srgb, var(--f) 4%, transparent) 56%, color-mix(in srgb, var(--f) 0%, transparent) 64%);
-}
-[data-lesson-style='young'] .yl-banner-plate {
-  display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: min(80%, 720px); padding: 12px 40px 12px var(--yl-hx);
-  border-radius: 0 40px 40px 0; background: var(--yl-strong); color: var(--yl-on-strong); box-shadow: 0 0 0 4px var(--yl-surface);
-}
-[data-lesson-style='young'] .yl-banner-k { font: 700 14px/1.2 var(--yl-label); }
-[data-lesson-style='young'] .yl-banner-t { font: 800 clamp(24px, 2.8vw, 34px)/1.12 var(--yl-label); letter-spacing: -.01em; overflow-wrap: anywhere; }
-.sh-edit [data-lesson-style='young'] .yl-banner, [data-lesson-style='young'] .sh-edit .yl-banner { display: none; }
 
 /* The start of a task: the number, the title, then the picture and the words under the title. */
-[data-lesson-style='young'] h1.task-title { gap: var(--yl-gap); }
-[data-lesson-style='young'] .task-title-row { gap: var(--yl-gap); }
-[data-lesson-style='young'] .yl-activity-number, [data-lesson-style='young'] .task-title-row > .yl-activity-number {
-  align-self: center; width: var(--yl-disc); height: var(--yl-disc); font: 800 24px/1 var(--yl-label); box-shadow: none;
-}
-[data-lesson-style='young'] .yl-instr-edit > :last-child { padding-block: 0; }
-[data-lesson-style='young'] .yl-instr-edit .instr-editor > p:first-child { margin-top: 0; }
-[data-lesson-style='young'] .yl-instr-edit .yl-pick { display: flex; }
-[data-lesson-style='young'] :is(.yl-instr, .yl-instr-edit) { align-items: center; gap: 12px; margin-left: calc(var(--yl-disc) + var(--yl-gap)); }
-[data-lesson-style='young'] .yl-cues { flex: none; display: inline-flex; gap: 4px; }
-[data-lesson-style='young'] .frame-head .yl-cue { width: 36px; height: 36px; border-radius: 10px; background: none; box-shadow: none; }
-[data-lesson-style='young'] .frame-head .yl-cue svg { width: 36px; height: 36px; }
-[data-lesson-style='young'] .frame-head .yl-pick-btn:hover { transform: none; background: var(--yl-pick); }
-[data-lesson-style='young'] .frame-head .yl-pick-btn.none { width: 40px; height: 40px; border-radius: 10px; }
 [data-lesson-style='young'] .yl-pick-btn.yl-cue:has(svg + svg) { width: auto; display: inline-flex; gap: 4px; }
 /* A test: the score box on the right of the instruction. */
 
 /* The task itself: straight on the white page, all of its width. */
 [data-lesson-style='young'] .frame-body .task-body:not(.task-body .task-body),
 [data-lesson-style='young'] .frame-body .task-editor:not(.task-editor .task-editor) .doc { padding: 0; border-radius: 0; background: none; box-shadow: none; }
-[data-lesson-style='young'] .frame-body { padding-inline: clamp(18px, 3vw, 32px); }
 
 /* Pictures: a frame round each picture, its words and the answer under it. */
 [data-lesson-style='young'] .pp { gap: calc(24px * var(--dn-space, 1)) 24px; margin: calc(8px * var(--dn-space, 1)) 0 calc(24px * var(--dn-space, 1)); }
@@ -680,7 +623,7 @@
 
 /* Short answers go across the page, not down its left side. */
 [data-lesson-style='young'] .task-body .stacked-choice:not(:has(> .stack-num)) { grid-template-columns: minmax(0, 1fr); }
-[data-lesson-style='young'] .task-body .stacked-choice .stack { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+[data-lesson-style='young'] .task-body .stacked-choice .stack:not(:has(> .opt:nth-child(4):last-child)) { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
 [data-lesson-style='young'] .task-body .match-q { max-width: none; }
 
 /* The word box: one strip across the page. The word the example used is crossed out. */
@@ -751,16 +694,9 @@
 /* Phones: the same page, smaller. A phone on its side keeps the opening strip to one line. */
 @media (max-width: 700px) {
   [data-lesson-style='young'] { --yl-disc: 36px; --yl-gap: 12px; }
-  [data-lesson-style='young'] .frame-head { --yl-hx: 16px; }
-  [data-lesson-style='young'] .frame-body { padding-inline: 16px; padding-top: 8px; }
   /* Room for the whole count: the steps need a wider screen. */
   [data-lesson-style='young'] .foot-status .yl-progress { display: none; }
   [data-lesson-style='young'] .slash-sep { display: none; }
-  [data-lesson-style='young'] h1.task-title { font-size: 22px; }
-  [data-lesson-style='young'] .yl-activity-number, [data-lesson-style='young'] .task-title-row > .yl-activity-number { font-size: 20px; }
-  [data-lesson-style='young'] :is(.yl-instr, .yl-instr-edit) { margin-left: 0; }
-  [data-lesson-style='young'] .yl-banner { min-height: 84px; }
-  [data-lesson-style='young'] .yl-banner-plate { max-width: 88%; padding-block: 8px; padding-right: 28px; }
   [data-lesson-style='young'] .pp { gap: 16px 12px; }
   [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child) { min-height: 116px; }
   [data-lesson-style='young'] .task-body .word-bank .bank-hint { flex-basis: 100%; margin: 0; }
@@ -771,15 +707,4 @@
 @media (max-height: 480px) and (orientation: landscape) {
   /* The title and what to do share one line, so the task itself is in sight. */
   [data-lesson-style='young'] { --yl-disc: 32px; --yl-gap: 12px; }
-  [data-lesson-style='young'] .frame-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding-top: 8px; padding-bottom: 4px; }
-  [data-lesson-style='young'] h1.task-title { font-size: 20px; }
-  [data-lesson-style='young'] .yl-activity-number { font-size: 18px; }
-  [data-lesson-style='young'] .yl-instr { margin-left: 0; }
-  [data-lesson-style='young'] .task-instr { font-size: 17px; }
-  [data-lesson-style='young'] .frame-head .yl-cue, [data-lesson-style='young'] .frame-head .yl-cue svg { width: 28px; height: 28px; }
-  [data-lesson-style='young'] .frame-body { padding-top: 8px; }
-  [data-lesson-style='young'] .yl-banner { flex: 1 0 calc(100% + 2 * var(--yl-hx)); min-height: 0; margin-top: -8px; margin-bottom: 4px; padding: 4px 0; }
-  [data-lesson-style='young'] .yl-banner-plate { flex-direction: row; align-items: baseline; gap: 12px; padding-block: 4px; }
-  [data-lesson-style='young'] .yl-banner-k { order: 2; }
-  [data-lesson-style='young'] .yl-banner-t { font-size: 18px; }
 }

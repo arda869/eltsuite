@@ -28,28 +28,9 @@
   --sans: var(--exam-face);
   font-family: var(--exam-face) !important;
 }
-.task-frame[data-lesson-style='exam'] .frame-head {
-  gap: calc(9px * var(--dn-space, 1)) 9px;
-  padding: calc(22px * var(--dn-space, 1)) 28px calc(18px * var(--dn-space, 1));
-  background: #fff;
-  border-bottom: 2px solid var(--exam-blue);
-}
-.task-frame[data-lesson-style='exam'] .yl-activity-number { display: none; }
-.task-frame[data-lesson-style='exam'] .task-title,
-.task-frame[data-lesson-style='exam'] .frame-head input.task-title {
-  color: var(--exam-blue);
-  font: 800 clamp(22px, 2vw, 28px)/1.22 var(--exam-face);
-  letter-spacing: .025em;
-}
-.task-frame[data-lesson-style='exam'] .task-instr,
-.task-frame[data-lesson-style='exam'] .task-instr.rich .task-body {
-  color: var(--exam-ink);
-  font: 500 16px/calc(1.52 * var(--dn-line, 1)) var(--exam-face);
-}
 .task-frame[data-lesson-style='exam'] .frame-body {
   background: #fff;
   color: var(--exam-ink);
-  padding: calc(22px * var(--dn-space, 1)) 28px calc(28px * var(--dn-space, 1));
 }
 .task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc) {
   --serif: var(--exam-face);
@@ -131,8 +112,5 @@
   }
 }
 @media (max-width: 640px) {
-  .task-frame[data-lesson-style='exam'] .frame-head { padding: calc(16px * var(--dn-space, 1)) 16px calc(14px * var(--dn-space, 1)); }
-  .task-frame[data-lesson-style='exam'] .frame-body { padding: calc(16px * var(--dn-space, 1)) 16px; }
-  .task-frame[data-lesson-style='exam'] .task-instr { font-size: 14px; }
   .task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror, .frame-body .task-editor .doc) { font-size: 15px; }
 }

@@ -71,11 +71,6 @@
   --hair: #bdbdbd; --hair-strong: #111;
   border-color: var(--own-hair); /* the card itself is the same in every style */
 }
-.task-frame[data-lesson-style='exam'] .frame-head { border-bottom: 0; padding: calc(22px * var(--dn-space, 1)) 32px calc(6px * var(--dn-space, 1)); gap: calc(8px * var(--dn-space, 1)) 8px; }
-.task-frame[data-lesson-style='exam'] .task-instr { font: italic 400 15.5px/calc(1.5 * var(--dn-line, 1)) var(--exam-face); color: var(--x-ink); margin-top: calc(6px * var(--dn-space, 1)); }
-.task-frame[data-lesson-style='exam'] .task-instr :is(b, strong) { font-style: normal; }
-.task-frame[data-lesson-style='exam'] .task-title { color: var(--x-ink); font: 700 18px/1.25 var(--exam-face); letter-spacing: .1em; text-transform: uppercase; padding-bottom: calc(8px * var(--dn-space, 1)); border-bottom: 2px solid var(--x-accent); }
-.task-frame[data-lesson-style='exam'] .frame-body { padding: calc(14px * var(--dn-space, 1)) 32px calc(26px * var(--dn-space, 1)); }
 .task-frame[data-lesson-style='exam'] :is(.task-body, .frame-body .ProseMirror) { font-size: 16px; line-height: calc(2 * var(--dn-line, 1)); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .task-body p { margin: 0 0 .5em; }
 
@@ -220,7 +215,7 @@
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 0 !important; border-color: var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--x-soft) !important; }
 .task-frame[data-lesson-style='exam'] .dg-title { font: 700 15px var(--exam-face); color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] :is(h1, h2, h3) { text-align: center; }
+.task-frame[data-lesson-style='exam'] :is(h1:not(.task-title), h2, h3) { text-align: center; }
 .task-frame[data-lesson-style='exam'] blockquote { border-left: 0; font-style: italic; }
 .task-frame[data-lesson-style='exam'] .pic-frame { border-radius: 0 !important; filter: grayscale(1); }
 .task-frame[data-lesson-style='exam'] .pq-cw-cell { border-radius: 0; border-color: var(--x-ink); }
@@ -243,8 +238,6 @@
 .task-frame[data-lesson-style='exam'] :is(button, input, textarea, [tabindex]):focus-visible { outline: 3px solid var(--x-accent) !important; outline-offset: 2px; }
 /* Phones: one column, bigger gaps between rows */
 @media (max-width: 640px) {
-  .task-frame[data-lesson-style='exam'] .frame-head { padding: calc(16px * var(--dn-space, 1)) 16px calc(4px * var(--dn-space, 1)); }
-  .task-frame[data-lesson-style='exam'] .frame-body { padding: calc(12px * var(--dn-space, 1)) 16px calc(20px * var(--dn-space, 1)); }
   .task-frame[data-lesson-style='exam'] .para:has(.wf-stem) p { flex-wrap: wrap; }
   .task-frame[data-lesson-style='exam'] .pq-mm-row { grid-template-columns: 1fr; }
 }
@@ -407,14 +400,7 @@
    The class colour is on labels, numbers, box titles, the timer and the chosen answer. Text and lines
    are ink. --x-on is what is written on the class colour. */
 .task-frame[data-lesson-style='exam'] { --x-strong: var(--accent-strong, var(--accent-text)); --x-on: #fff; --x-line: #a9a49d; --x-w: 780px; }
-.task-frame[data-lesson-style='exam'] .frame-head { position: relative; padding-bottom: calc(14px * var(--dn-space, 1)); border-bottom: 1px solid var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .x-part { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: calc(6px * var(--dn-space, 1)); padding-right: var(--tools, 0px); font: 700 15px/1.3 var(--exam-face); color: var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .x-part-n { padding: 5px 12px 4px; background: var(--x-strong); color: var(--x-on); font-size: 14px; line-height: 19px; text-transform: uppercase; letter-spacing: .1em; }
-.task-frame[data-lesson-style='exam'] .x-part-qs { font-style: normal; font-weight: 700; }
-.task-frame[data-lesson-style='exam'] .task-title, .task-frame[data-lesson-style='exam'] .frame-head input.task-title { text-align: left; font: 700 20px/1.3 var(--exam-face) !important; letter-spacing: 0; text-transform: none; padding-bottom: 0; border-bottom: 0; color: var(--x-ink); }
 /* The instruction is in italics however it was written; what is in bold stands upright. */
-.task-frame[data-lesson-style='exam'] .frame-head .task-instr, .task-frame[data-lesson-style='exam'] .frame-head .task-instr.rich .task-body, .task-frame[data-lesson-style='exam'] .frame-head .task-instr .ProseMirror { max-width: 860px; font-style: italic; font-weight: 400; font-size: 16px; }
-.task-frame[data-lesson-style='exam'] .frame-head .task-instr :is(b, strong) { font-style: normal; font-weight: 700; }
 /* One readable width for reading and answering. Boards, pictures and activities keep theirs. */
 .task-frame[data-lesson-style='exam'] .frame-body .task-body :is(.para, .mcq-q, .writing-q, .tbox, .pq-mm-q, .match-q, blockquote, ul, ol) { max-width: var(--x-w); }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-body, .ProseMirror) :is(h1, h2, h3, h4) { margin: calc(24px * var(--dn-space, 1)) 0 calc(8px * var(--dn-space, 1)); text-align: left; font: 700 17px/1.35 var(--exam-face); color: var(--x-ink); }
@@ -514,18 +500,55 @@
 }
 @media (max-width: 640px) {
   .task-frame[data-lesson-style='exam'] .exam-clock { font-size: 12px; }
-  .task-frame[data-lesson-style='exam'] .task-title, .task-frame[data-lesson-style='exam'] .frame-head input.task-title { font-size: 18px !important; }
   .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { display: flex; flex-flow: row wrap; }
   .task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) > .opt { padding-right: 10px; }
   .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { padding: calc(8px * var(--dn-space, 1)) 10px !important; }
   .task-frame[data-lesson-style='exam'] .mcq-q .opts { margin-left: 12px; padding-left: 0; }
 }
-/* A phone on its side: the part and the title share one line, so the questions have the room. */
-@media (max-height: 480px) and (orientation: landscape) {
-  .task-frame[data-lesson-style='exam'] .frame-inner > .frame-head { flex-flow: row wrap; align-items: center; gap: 2px 12px; padding: 8px 16px; }
-  .task-frame[data-lesson-style='exam'] .frame-head .x-part { margin: 0; padding: 0; }
-  .task-frame[data-lesson-style='exam'] .frame-head .task-title { width: auto; margin: 0; font-size: 16px !important; }
-  .task-frame[data-lesson-style='exam'] .frame-head .task-instr { flex: 1 0 100%; margin: 0; font-size: 14px; line-height: 1.4; }
-  .task-frame[data-lesson-style='exam'] .frame-head .task-instr.rich .task-body { font-size: 14px; line-height: 1.4; }
-  .task-frame[data-lesson-style='exam'] .frame-body { padding: 12px 16px 16px; }
+
+/* ================================================================== THE SAME IN EVERY STYLE
+   A task starts the same way in a regular, a Young learner and an Exam Prep lesson: its title, its instruction,
+   a line, then the task. Sizes and spacing are the regular ones (.frame-head, .task-title and .task-instr in
+   styles.css): a style only brings its letters and its own small marks, on the same two lines. */
+/* Young learner: the number before the title, the small pictures before the instruction. */
+[data-lesson-style='young'] .task-title { font-family: var(--yl-label); font-weight: 800; }
+[data-lesson-style='young'] h1.task-title { display: flex; align-items: center; gap: 8px; }
+[data-lesson-style='young'] .yl-activity-number {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -1px 0; border-radius: 50%;
+  background: var(--yl-strong); color: var(--yl-on-strong); font: 800 14px/1 var(--yl-label);
 }
+[data-lesson-style='young'] .task-instr { font-family: var(--yl-label); font-weight: 700; }
+[data-lesson-style='young'] :is(.yl-instr, .yl-instr-edit) { display: flex; align-items: center; gap: 8px; }
+[data-lesson-style='young'] :is(.yl-instr-text, .yl-instr-edit > :last-child) { flex: 1; min-width: 0; }
+[data-lesson-style='young'] .yl-cues { flex: none; display: inline-flex; gap: 4px; }
+[data-lesson-style='young'] .frame-head :is(.yl-cue, .yl-cue svg) { width: 24px; height: 24px; }
+[data-lesson-style='young'] .frame-head .yl-cue { border-radius: 8px; background: none; box-shadow: none; }
+[data-lesson-style='young'] .frame-head .yl-pick { display: flex; }
+[data-lesson-style='young'] .frame-head .yl-pick-btn { min-width: 0; min-height: 0; margin: -3px 0; padding: 3px; width: 30px; height: 30px; }
+[data-lesson-style='young'] .frame-head .yl-pick-btn:has(svg + svg) { width: auto; display: inline-flex; gap: 4px; }
+[data-lesson-style='young'] .frame-head .yl-pick-btn:hover { transform: none; background: var(--yl-pick); }
+/* Exam Prep: “Part 2” before the title, “Questions 1–5” before the instruction, the instruction in italics
+   with what is in bold upright, and the line in ink. */
+.task-frame[data-lesson-style='exam'] .frame-head { flex-flow: row wrap; align-items: center; gap: 0 10px; background: #fff; border-bottom-color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-head > * { order: 3; flex: 1 0 100%; min-width: 0; margin-top: calc(4px * var(--dn-space, 1)); }
+.task-frame[data-lesson-style='exam'] .frame-head > :is(.aid-row, .ver-badge, .task-tools, .done-edit, .lib-save) { order: 0; margin: 0 0 calc(4px * var(--dn-space, 1)); }
+.task-frame[data-lesson-style='exam'] .frame-head > .ver-badge { flex: none; margin-right: 100%; }
+.task-frame[data-lesson-style='exam'] .frame-head:has(> .x-part)::after { content: ''; order: 1; flex: 0 0 100%; height: calc(4px * var(--dn-space, 1)); }
+.task-frame[data-lesson-style='exam'] .x-part { display: contents; }
+.task-frame[data-lesson-style='exam'] :is(.x-part-n, .x-part-qs) { flex: none; font-family: var(--exam-face); font-weight: 700; }
+.task-frame[data-lesson-style='exam'] .x-part-n { order: 1; margin: -1px 0; padding: 2px 10px; background: var(--x-strong); color: var(--x-on); font-size: 13px; line-height: 20px; text-transform: uppercase; letter-spacing: .08em; }
+.task-frame[data-lesson-style='exam'] .x-part-qs { order: 2; font-size: 15px; font-style: normal; color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .x-part ~ :is(h1.task-title, .task-title-row) { order: 1; flex: 1 1 0; min-width: 50%; margin-top: 0; }
+.task-frame[data-lesson-style='exam'] .x-part ~ :is(h1.task-title, .task-title-row) + * { order: 2; flex: 1 1 0; min-width: 50%; margin-top: 0; }
+.task-frame[data-lesson-style='exam'] .task-title { font-weight: 700; color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-head :is(.task-instr, .task-instr .task-body, .task-instr .ProseMirror) { font-style: italic; font-weight: 400; color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .frame-head .task-instr :is(b, strong) { font-style: normal; font-weight: 700; }
+
+/* Communicative activities and boxes look the same in every style. postcss.config.mjs keeps every rule of a
+   style off them; here they get back the letters and colours the task card took. */
+:root { --own-serif: var(--serif); --own-sans: var(--sans); --own-card: var(--card); --own-ipa: var(--ipa-font); }
+.task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) {
+  --serif: var(--own-serif); --sans: var(--own-sans); --ipa-font: var(--own-ipa);
+  --ink: var(--own-ink); --muted: var(--own-muted); --paper: var(--own-paper); --card: var(--own-card); --surface: var(--own-surface); --hair: var(--own-hair); --hair-strong: var(--own-hair-strong);
+}
+.rd-clear .task-frame:is([data-lesson-style='young'], [data-lesson-style='exam']) :is(.ca, .one-look) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); }

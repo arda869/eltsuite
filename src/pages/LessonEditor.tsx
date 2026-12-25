@@ -19,7 +19,7 @@ import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
 import '../lessons/density.css';
-import { YoungBanner, YoungIconPicker, YoungInstr } from '../lessons/young';
+import { YoungIconPicker, YoungInstr } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
@@ -106,7 +106,6 @@ import { roleIn } from '../lib/coteach';
 import { WorksheetDialog } from '../components/WorksheetDialog';
 import { RecapDialog } from '../components/Recap';
 import { Chevron } from '../components/Chevron';
-import { CoverArt } from '../components/Covers';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { NotesEditor, NotesView } from '../editor/NotesEditor';
 import { EndLesson, LiveChip } from '../components/LiveBar';
@@ -1616,7 +1615,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     </button>
                   )}
                   {fam.length > 1 && vBadge(task)}
-                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={media} />} />}
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   {/* The title's box is as wide as its words: a click in the empty part of its line puts the cursor in it too. */}
                   <div className="task-title-row" onMouseDown={e => { if (e.button || e.target !== e.currentTarget) return; e.preventDefault(); const input = e.currentTarget.querySelector<HTMLInputElement>('.task-title'); input?.focus(); input?.setSelectionRange(input.value.length, input.value.length); }}>
@@ -2359,7 +2357,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                   {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
                   {fam.length > 1 && vBadge(task)}
-                  {lessonStyleOf(c) === 'young' && taskNo === 1 && item?.title && <YoungBanner kicker={[c?.name, c?.level].filter(Boolean).join(' · ')} title={item.title} art={<CoverArt cover={c?.cover} classId={media} />} />}
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
                   <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}</h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (

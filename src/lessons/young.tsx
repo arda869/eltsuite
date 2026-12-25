@@ -261,20 +261,6 @@ export function YoungInstr({ content, icon, instructions, children }: { content:
   );
 }
 
-// How a lesson opens, over its first task: a strip across the page with the class cover (art), and the
-// title on a plate that comes in from the edge. The worksheet's header band does the same on paper.
-export function YoungBanner({ kicker, title, art }: { kicker?: string; title: string; art?: React.ReactNode }) {
-  return (
-    <div className="yl-banner">
-      {art}
-      <span className="yl-banner-plate">
-        {kicker && <span className="yl-banner-k">{kicker}</span>}
-        <span className="yl-banner-t">{title}</span>
-      </span>
-    </div>
-  );
-}
-
 // Answered so far: one step for each question, or a bar when there are many.
 export function YoungProgress({ done, total }: { done: number; total: number }) {
   if (total <= 0) return null;
