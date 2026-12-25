@@ -39,7 +39,32 @@ export function freshIds(n: JSONContent): JSONContent {
       ...(attrs.settings.maze && Array.isArray(attrs.settings.maze.cells) ? { maze: { ...attrs.settings.maze, cells: attrs.settings.maze.cells.map((id: string | null) => id === null ? null : remap(id)) } } : {}),
     };
   }
+  // The boxes of a mind map or tree say which box they hang from.
+  if (n.type === 'diagram' && content) {
+    const ids = new Map(n.content!.map((cell, i) => [cell.attrs?.id, content[i].attrs?.id]));
+    for (const cell of content) if (cell.attrs?.parent) cell.attrs = { ...cell.attrs, parent: ids.get(cell.attrs.parent) ?? cell.attrs.parent };
+  }
   return { ...n, ...(attrs ? { attrs } : {}), ...(content ? { content } : {}) };
+}
+// Answers are kept with their task, except for these: a survey's answers, progress on flashcards and AI
+// conversations are kept in the class by the element's own id. In a copied task or lesson they need new ids,
+// or the copy would show, and change, what learners did in the first one.
+const KEPT_IN_CLASS = new Set(['survey', 'flashDeck', 'speakingPractice']);
+/** The parts of a copied task (its content, key, activities), the same new ids in each of them. */
+export function ownClassIds<T>(parts: T): T {
+  const ids = new Map<string, string>();
+  const find = (v: unknown): void => {
+    if (Array.isArray(v)) return v.forEach(find);
+    if (!v || typeof v !== 'object') return;
+    const n = v as JSONContent, id = n.attrs?.id;
+    if (n.type && KEPT_IN_CLASS.has(n.type) && typeof id === 'string' && id) ids.set(id, ids.get(id) ?? newId());
+    Object.values(v).forEach(find);
+  };
+  find(parts);
+  const put = (v: unknown): unknown => typeof v === 'string' ? ids.get(v) ?? v
+    : Array.isArray(v) ? v.map(put)
+    : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [ids.get(k) ?? k, put(x)])) : v;
+  return ids.size ? put(parts) as T : parts;
 }
 // Copy outside an editor (a message): on the copy event, or from a button.
 export function setClip(e: ClipboardEvent | React.ClipboardEvent, clip: Clip, text: string) {

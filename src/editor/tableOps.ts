@@ -4,6 +4,7 @@ import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/st
 import { addColumn, addRow, CellSelection, isInTable, selectedRect, TableMap } from '@tiptap/pm/tables';
 import { columnWidths, lineText, resolveTable, SIDES, tableGrid, type Fit, type GridCell, type Line } from '../lib/tableModel';
 import { zoomOf } from '../lib/zoom';
+import { renewed } from './clipboard';
 
 // Everything that can be done to a table, once for lessons and Collab documents. The settings tab
 // (TablePanel.tsx), the Table menu, the right-click menu and the handles on the page all call these.
@@ -232,7 +233,7 @@ export function duplicateLine(editor: Editor, pos: number, kind: 'row' | 'column
   const table = editor.state.doc.nodeAt(pos);
   if (!table) return false;
   const g = grid(table), row = kind === 'row', [a, b] = movedWith(table, kind, i), n = b - a;
-  const cells = g.cells.flatMap((x) => { const at = row ? x.r : x.c; return at >= b ? [row ? { ...x, r: x.r + n } : { ...x, c: x.c + n }] : at >= a ? [x, row ? { ...x, r: x.r + n } : { ...x, c: x.c + n }] : [x]; });
+  const cells = g.cells.flatMap((x) => { const at = row ? x.r : x.c; return at >= b ? [row ? { ...x, r: x.r + n } : { ...x, c: x.c + n }] : at >= a ? [x, { ...x, cell: renewed(x.cell), ...(row ? { r: x.r + n } : { c: x.c + n }) }] : [x]; });
   const rows = rowAttrs(table);
   if (row) rows.splice(b, 0, ...rows.slice(a, b));
   return swap(editor, pos, table, build(table, rows, cells), row ? { r: b, c: 0 } : { r: 0, c: b });
