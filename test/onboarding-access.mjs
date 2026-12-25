@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const deps = process.env.ONBOARDING_TEST_DEPS ? createRequire(process.env.ONBOARDING_TEST_DEPS + '/package.json') : require;
 const { build } = deps('esbuild');
 const { initializeTestEnvironment, assertFails } = deps('@firebase/rules-unit-testing');
-const { doc, getDoc, serverTimestamp, setDoc, updateDoc } = deps('firebase/firestore');
+const { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } = deps('firebase/firestore');
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('Disposable Firestore emulator required.');
 const env = await initializeTestEnvironment({ projectId: process.env.ONBOARDING_TEST_PROJECT || 'demo-ai-access', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const output = 'test/.onboarding-built.mjs';
@@ -64,6 +64,12 @@ try {
   assert.equal((await getDoc(doc(joining.db, 'accounts', 'fresh-teacher'))).data().org, 'school');
   assert.equal((await getDoc(doc(joining.db, 'orgs', 'school'))).data().teachers['fresh-teacher'].email, 'fresh@example.com');
   assert.equal((await getDoc(doc(joining.db, 'inviteCodes', 'MANY-AB23'))).data().uses, 1);
+  // An organisation's admins send an invitation again; who it is for, where and as what stay as they were.
+  await admin(db => setDoc(doc(db, 'orgInvites', 'again'), { org: 'school', email: 'later@example.com', status: 'pending', mailed: 1 }));
+  const orgAdmin = env.authenticatedContext('org-admin', { email: 'admin@example.com', email_verified: true }).firestore();
+  await updateDoc(doc(orgAdmin, 'orgInvites', 'again'), { mailed: deleteField() });
+  for (const change of [{ admin: true }, { org: 'another' }, { email: 'other@example.com' }, { status: 'accepted' }, { mailed: 1, admin: true }])
+    await assertFails(updateDoc(doc(orgAdmin, 'orgInvites', 'again'), change));
   const denied = await as('uninvited', 'unknown@example.com');
   await assert.rejects(denied.api.ensureProfile(denied.user), e => e instanceof denied.api.NotInvited);
   assert.equal((await getDoc(doc(denied.db, 'users', denied.user.uid))).exists(), false);
