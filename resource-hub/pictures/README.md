@@ -67,3 +67,4 @@
 - `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-1-makes-you-laugh.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-2-stays-calm.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-033-the-colleague-everyone-wants/033-3-remembers-birthday.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-034-small-answers-big-stories/034-the-story-behind.png` · 2400 × 1600 px · checked
