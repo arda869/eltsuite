@@ -3,6 +3,7 @@ export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { deleteClass } from './learners/class.js';
+export { lessonDeleted } from './learning/lesson-deleted.js';
 export { classroomGameDraft } from './games/index.js';
 export { communicativeActivity } from './communicative/index.js';
 export { quizShow } from './quiz/index.js';

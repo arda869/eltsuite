@@ -4,7 +4,7 @@ import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
-import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -86,8 +86,10 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     const pieces = answersIn(item, learner);
     return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
-  const attendanceOf = (uid: string) => attendance.filter((a) => a.uid === uid);
+  const inClass = (uid: string) => timeInClass(attendance, uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
+  // Lessons taught and deleted since: their minutes still count, together in a column of their own.
+  const liveIds = liveItems.map((i) => i.id), goneLive = new Set(attendance.filter((a) => !liveIds.includes(a.itemId)).map((a) => a.itemId)).size;
 
   const classAvg = () => {
     const v = roster.map((l) => avg(l.authUid)).filter((x): x is number => x !== null);
@@ -104,23 +106,23 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     columns: [tr('Learner'), 'Average', ...list.map((i) => `${i.title} (${typeName(i)})`), 'Live lessons', 'Minutes'],
     rows: roster.map((l) => {
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid), l.id));
-      const att = attendanceOf(l.authUid);
+      const att = inClass(l.authUid);
       const a = avg(l.authUid);
-      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%${r.late ? ' late' : ''}`)), att.length, Math.round(att.reduce((s2, x) => s2 + minutesOf(x), 0))];
+      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
     }),
     note: 'Scores are percentages, so versions and tasks of different lengths compare.',
   });
   const learnerReport = (uid: string): Report => {
     const l = roster.find((x) => x.authUid === uid);
     const a = avg(uid);
-    const att = attendanceOf(uid);
+    const att = inClass(uid);
     return {
       title: l?.displayName ?? tr('Learner'),
       context: `${c.name} · ${tr('learner')} report`,
       summary: [
         ['average', a === null ? '–' : `${a}%`],
-        ['live lessons', String(att.length)],
-        ['minutes live', String(Math.round(att.reduce((s2, x) => s2 + minutesOf(x), 0)))],
+        ['live lessons', String(att.lessons)],
+        ['minutes live', String(att.minutes)],
         ['mistakes to practise again', String(mistakes.filter((m) => m.learnerUid === uid && !m.done).length)],
       ],
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
@@ -150,13 +152,13 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     title: 'Attendance',
     context: c.name,
     summary: [
-      ['live lessons', String(liveItems.length)],
+      ['live lessons', String(liveItems.length + goneLive)],
       [tr('learners'), String(roster.length)],
     ],
-    columns: [tr('Learner'), ...liveItems.map((i) => i.title), 'Total minutes'],
+    columns: [tr('Learner'), ...liveItems.map((i) => i.title), ...(goneLive ? ['Deleted lessons'] : []), 'Total minutes'],
     rows: roster.map((l) => {
-      const mins = liveItems.map((i) => Math.round(minutesOf(attendanceOf(l.authUid).find((a) => a.itemId === i.id) ?? ({ minutes: 0 } as never))));
-      return [l.displayName, ...mins, mins.reduce((x, y) => x + y, 0)];
+      const mine = inClass(l.authUid), mins = liveItems.map((i) => { const a = mine.in(i.id); return a ? Math.round(minutesOf(a)) : 0; });
+      return [l.displayName, ...mins, ...(goneLive ? [mine.outside(liveIds)] : []), mine.minutes];
     }),
     note: tr('Minutes each learner was in the lesson while it was live.'),
   });
@@ -310,7 +312,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                   average
                 </span>
                 <span>
-                  <strong>{attendanceOf(learnerId).length}</strong> live lessons · <strong>{Math.round(attendanceOf(learnerId).reduce((s, a) => s + minutesOf(a), 0))}</strong> min
+                  <strong>{inClass(learnerId).lessons}</strong> live lessons · <strong>{inClass(learnerId).minutes}</strong> min
                 </span>
                 <span>
                   <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> mistakes to practise again
@@ -408,7 +410,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
 
       {view === 'attendance' && (
         <>
-          {liveItems.length === 0 ? (
+          {!liveItems.length && !goneLive ? (
             <p className="cw-topic rp-empty">No attendance yet. It is kept for you while you teach live.</p>
           ) : (
             <div className="rp-scroll">
@@ -419,6 +421,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                     {liveItems.map((i) => (
                       <th key={i.id} title={i.title}><button type="button" className="rp-th" onClick={() => openItem(i.id)}><span className="rp-th-name">{i.title}</span></button></th>
                     ))}
+                    {goneLive > 0 && <th title={`Minutes in ${goneLive === 1 ? 'a lesson' : `${goneLive} lessons`} deleted since`}>Deleted lessons</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -426,13 +429,14 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                     <tr key={l.id}>
                       <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button></td>
                       {liveItems.map((i) => {
-                        const a = attendanceOf(l.authUid).find((x) => x.itemId === i.id);
+                        const a = inClass(l.authUid).in(i.id);
                         return (
                           <td key={i.id}>
-                            <AttendanceCell classId={c.id} a={a} itemId={i.id} learner={l} length={Math.round(Math.max(0, ...attendance.filter((x) => x.itemId === i.id).map(minutesOf))) || 60} />
+                            {!canMark ? (a ? `${Math.round(minutesOf(a))} min` : '–') : <AttendanceCell classId={c.id} a={a} itemId={i.id} learner={l} length={Math.round(Math.max(0, ...attendance.filter((x) => x.itemId === i.id).map(minutesOf))) || 60} />}
                           </td>
                         );
                       })}
+                      {goneLive > 0 && <td>{inClass(l.authUid).outside(liveIds) || '–'}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -440,7 +444,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
             </div>
           )}
           <span className="rp-foot">
-            <span className="hint">{tr('Minutes a learner was in the lesson while it was live. Click a number or a dash to change it.')}</span>
+            <span className="hint">{tr(`Minutes a learner was in the lesson while it was live.${canMark ? ' Click a number or a dash to change it.' : ''}`)}</span>
           </span>
         </>
       )}
@@ -449,7 +453,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
         <>
           <MistakeAreas learners={roster} items={items} mistakes={mistakes} onLearner={openLearner} onItem={openItem} />
           <span className="rp-foot">
-            <span className="hint">{tr('Wrong answers in self-practice that each learner hasn’t put right yet.')}</span>
+            <span className="hint">{tr('Wrong answers in self-practice that each learner still has to practise. One goes when they get it right on two days in Practise mistakes.')}</span>
           </span>
         </>
       )}

@@ -14,7 +14,7 @@ import { tasksCol, type Task } from '../lib/tasks';
 import { useNotebook } from '../lib/notebook';
 import { useLessonResponses } from '../lib/survey';
 import { useAttendance, useClassAnswers, useKeptShared } from '../lib/reports';
-import { buildRecaps, parentLink, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
+import { buildRecaps, parentLink, parentLinkSays, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
 
 const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -128,7 +128,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     setLink(url);
     try {
       await copyText(url);
-      setMsg('Link copied. Anyone who has it can read this recap.');
+      setMsg(`Link copied. ${parentLinkSays(saved(cur)?.status === 'shared', cur.name.split(' ')[0])}`);
     } catch {
       setMsg('Copy the link under the recap.');
     }
@@ -153,7 +153,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
               {saved(r)?.status === 'shared' && <i title="Shared"><UiIcon name="check" size={16} /><span className="sr-only">Shared</span></i>}
             </button>)}
           </div>
-          {!noted && <p>We don’t know who was in class, because nobody opened the lesson on a device.</p>}
+          {!noted && <p>We don’t know who was in class, because this lesson wasn’t taught live.</p>}
         </nav>
         <section className="rc-page" aria-label={`The recap for ${first}`}>
           {cur && <>
@@ -165,7 +165,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
               ]} />
             </div>
             <div className="rc-sheet"><RecapView r={{ ...cur, comment }} comment={<textarea value={comment} aria-label={`Your comment for ${first}`} placeholder={`Write a few words for ${first}. What went well? What’s next?`} onChange={(e) => setComment(e.target.value)} onBlur={() => void keepComment()} />} /></div>
-            {link && <label className="field rc-link"><span>Link for a parent. Anyone who has it can read this recap.</span><input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" /></label>}
+            {link && <label className="field rc-link"><span>Link for a parent. {parentLinkSays(sent, first)}</span><input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Parent link" /></label>}
           </>}
         </section>
       </>}

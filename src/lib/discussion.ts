@@ -36,14 +36,15 @@ export const REACTIONS = ['👍', '❤️', '😂', '💡', '👏'];
 const threads = (classId: string) => collection(db, 'classes', classId, 'threads');
 const posts = (classId: string, tid: string) => collection(db, 'classes', classId, 'threads', tid, 'posts');
 
-export type Me = { uid: string; name: string; learnerId?: string; teacher: boolean };
+/** `look`: a colleague who can only look at the class: they read everything the teacher does and change nothing. */
+export type Me = { uid: string; name: string; learnerId?: string; teacher: boolean; look?: boolean };
 /** Who wrote it, as `me` may see them: a classmate has the name the class shows other learners (Class settings). */
 export const nameToShow = (x: { teacher?: boolean; byName: string; learnerId?: string }, me: Me, c?: ClassDoc | null) => (me.teacher || x.teacher ? x.byName : shownName(x.byName, x.learnerId ?? '', c));
 export const writer = (x: { teacher?: boolean; by: string; byName: string; learnerId?: string }, me: Me, c?: ClassDoc | null) => (x.by === me.uid ? 'You' : x.teacher && !me.teacher ? 'Your teacher' : nameToShow(x, me, c));
 /** My name in a notice about what I wrote: a classmate gets the name other learners see, a teacher the full one. */
 export const nameInNotice = (me: Me, to: string, c?: ClassDoc | null) => (me.teacher || to === 'teacher' ? me.name : shownName(me.name, me.learnerId ?? '', c));
-export const canPost = (c: ClassDoc | null | undefined, me: Me) => me.teacher || !discussionSettings(c).muted.includes(me.learnerId ?? '');
-export const canStart = (c: ClassDoc | null | undefined, me: Me) => me.teacher || (discussionSettings(c).learnersStart && canPost(c, me));
+export const canPost = (c: ClassDoc | null | undefined, me: Me) => !me.look && (me.teacher || !discussionSettings(c).muted.includes(me.learnerId ?? ''));
+export const canStart = (c: ClassDoc | null | undefined, me: Me) => (me.teacher && !me.look) || (discussionSettings(c).learnersStart && canPost(c, me));
 
 // @Name mentions: names from the roster (first name or full name), plus "teacher".
 export function findMentions(text: string, people: { uid: string; name: string }[]): string[] {

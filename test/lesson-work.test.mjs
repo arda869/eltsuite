@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, lessonWork, sameWork } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, parentLinkSays, lessonWork, sameWork } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -41,4 +41,12 @@ test('a lesson that doesn’t say, or a copy that says it of the first one, is c
 test('it is not worked out before the content has come, and is saved only when it changed', () => {
   assert.equal(lessonWork('i', 1, [{ id: 'a', restricted: true, allowed: ['M'], content: null }]), null);
   const w = lesson({ id: 'a', content: gap('g') }).work; assert.ok(sameWork(w, { units: [{ t: ['a'] }], n: 1, of: 'i' })); assert.ok(!sameWork(w, undefined));
+});
+test('a learner’s time in class is the same in every report, with a lesson deleted since', () => {
+  const a = (itemId, minutes, o = {}) => ({ id: itemId, itemId, uid: 'mia', learnerId: 'M', minutes, ...o }), t = timeInClass([a('i', 30.4), a('gone', 42.6), a('j', 3, { corrected: 5 }), { ...a('i', 9), uid: 'leo' }], 'mia');
+  assert.deepEqual([t.lessons, t.minutes, t.outside(['i', 'j'])], [3, 78, 43]);
+  assert.equal(30 + 5 + t.outside(['i', 'j']), t.minutes, 'the columns add up to the total');
+});
+test('a parent’s link says when it opens', () => {
+  assert.match(parentLinkSays(false, 'Ana'), /once you share this recap with Ana/); assert.match(parentLinkSays(true, 'Ana'), /Anyone who has it can read/);
 });

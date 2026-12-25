@@ -105,6 +105,12 @@ export function itemProgress(item: Item, byLearner: Map<string, AnswerDoc[]>, le
 }
 
 export const minutesOf = (a: Attendance) => (a.corrected ?? a.minutes) || 0;
+/** One learner's live lessons and minutes, the same in every report: whole minutes, lesson by lesson. A lesson deleted
+ *  since still counts, as the learner was there. */
+export function timeInClass(attendance: Attendance[], uid: string) {
+  const list = attendance.filter((a) => a.uid === uid), sum = (l: Attendance[]) => l.reduce((s, a) => s + Math.round(minutesOf(a)), 0);
+  return { list, lessons: list.length, minutes: sum(list), in: (itemId: string) => list.find((a) => a.itemId === itemId), outside: (ids: string[]) => sum(list.filter((a) => !ids.includes(a.itemId))) };
+}
 
 const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 export function csv(rows: (string | number)[][]) {

@@ -23,6 +23,7 @@ import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
 import { openMenuAt, type MenuItem } from './ContextMenu';
+import { canEdit } from '../lib/coteach';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
@@ -37,7 +38,7 @@ export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
-type RowData = { onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
+type RowData = { edits: boolean; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
@@ -83,7 +84,13 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards goes too.' : 'Its tasks and your learners’ answers to it go too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
     .then((ok) => { if (ok) void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
-  const menu = (b: HTMLElement): MenuItem[] => [
+  // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
+  const lookMenu = (): MenuItem[] => [
+    ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
+    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
+  ];
+  const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
     { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
     { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => save({ hidden: !item.hidden }, 'change it') },
     { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => save({ locked: !item.locked }, 'change it') },
@@ -115,7 +122,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : need.mark || need.corrections ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
+    : data.edits && (need.mark || need.corrections) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{need.mark ? `${need.mark} to mark` : countOf(need.corrections, 'correction')}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
@@ -158,7 +165,7 @@ function useFolds(classId: string) {
   return { isFolded: (id: string, taught: boolean) => folds.folded.has(id) || (taught && !folds.opened.has(id)), set };
 }
 
-function TopicHead({ c, t, list, folded, onFold, menu, taught }: { c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
+function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu?: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(t.name);
   const done = useRef(false);
@@ -182,7 +189,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: { c: ClassDoc; 
           <span className="cw-date">{folded ? (taught ? `${countOf(taught, 'lesson')}, all taught` : list.length ? countOf(list.length, 'item') : 'Empty') : ''}</span>
         </button>
       )}
-      <MoreButton label={`More for the topic ${t.name}`} items={(b) => menu(b, start)} />
+      {menu && <MoreButton label={`More for the topic ${t.name}`} items={(b) => menu(b, start)} />}
     </div>
   );
 }
@@ -203,7 +210,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
   const presence = usePresence(c.id);
-  const teaches = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
+  const teaches = canEdit(c, user?.uid);
   useWaitingInStep(c.id, answers, items, teaches);
   useExamsSettled(c.id, examsOf(items), teaches);
   const work = useMemo(() => {
@@ -218,7 +225,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // Work to mark opens in a window of its own, for the teachers who can mark in this class.
   const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
-  const data = useMemo<RowData>(() => ({ ...work, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
@@ -251,22 +258,23 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const nothing = !items.length && !topics.length;
   return (
     <div className="lessons">
-      {(nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
-      <NextLesson c={c} items={items} />
-      <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces[0]) : null} />
+      {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. When the teacher adds them, they appear here.</p>}
+      {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
+      <NextLesson c={c} items={items} edits={teaches} />
+      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces[0]) : null} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
         <>
           <div className="cw-head">
             <h2>Lessons</h2>
-            <AddButton onOpen={add} />
+            {teaches && <AddButton onOpen={add} />}
           </div>
           {sortedTopics.map((t) => {
             const list = byTopic(t.id), shut = folded(t);
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
-                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => folds.set(t.id, !shut)} menu={topicMenu(t, list)} />
-                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet. Choose + Add and it goes here.</p>)}
+                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => folds.set(t.id, !shut)} menu={teaches ? topicMenu(t, list) : undefined} />
+                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">{teaches ? 'Nothing in this topic yet. Choose + Add and it goes here.' : 'Nothing in this topic yet.'}</p>)}
               </section>
             );
           })}
@@ -311,7 +319,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 
 // The next lesson by date: what it is and the way straight into it. While a lesson is being taught, the way
 // back to that one.
-function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
+function NextLesson({ c, items, edits }: { c: ClassDoc; items: Item[]; edits: boolean }) {
   const [printing, setPrinting] = useState(false);
   const [live, setLive] = useState<LiveState | null>(null);
   useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
@@ -322,7 +330,7 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
         <p className="cw-next-when"><span className="live-dot" aria-hidden="true" /> Teaching now</p>
         <h2>{now.title}</h2>
         <p className="cw-next-what"><ItemTile item={now} size="sm" />{kindLabel(now)}</p>
-        <div className="cw-next-acts"><Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}?teach=1`}>Back to the lesson</Link></div>
+        <div className="cw-next-acts"><Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link></div>
       </div>
     </section>
   );
@@ -338,8 +346,8 @@ function NextLesson({ c, items }: { c: ClassDoc; items: Item[] }) {
         <h2>{next.title}</h2>
         <p className="cw-next-what"><ItemTile item={next} size="sm" />{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{next.hidden ? ' · hidden from learners' : ''}</p>
         <div className="cw-next-acts">
-          {canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
-          <Link className="btn" to={to}>Open the lesson</Link>
+          {!edits ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
+          <Link className={'btn' + (edits ? '' : ' primary')} to={to}>Open the lesson</Link>
           {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
         </div>
       </div>

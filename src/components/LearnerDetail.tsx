@@ -2,9 +2,11 @@ import { tell } from '../lib/ask';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ClassDoc, Item } from '../lib/classes';
+import { useAuth } from '../lib/auth';
+import { canEdit } from '../lib/coteach';
 import type { Learner } from '../lib/learners';
 import { isOnline, usePresence } from '../lib/presence';
-import { itemResult, minutesOf, STATUS_LABEL, useAttendance, useMyAnswers } from '../lib/reports';
+import { isIn, itemResult, timeInClass, STATUS_LABEL, useAttendance, useMyAnswers } from '../lib/reports';
 import { useMistakes } from '../lib/mistakes';
 import { useLearnerAvatars } from '../lib/avatars';
 import { ago, useLearnerTimeline, type Activity } from '../lib/activity';
@@ -42,6 +44,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
 
 export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPortfolio, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
+  const { user } = useAuth();
   const presence = usePresence(c.id).find((p) => p.id === uid);
   const online = presence ? isOnline(presence) : false;
   const answers = useMyAnswers(c.id, uid, true);
@@ -58,8 +61,8 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
   const scored = results.filter((x) => x.r.pct !== null);
   const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
-  const assigned = results.filter((x) => x.i.type !== 'lesson').length;
-  const minutes = Math.round(attendance.reduce((s, a) => s + minutesOf(a), 0));
+  const practice = results.filter((x) => x.i.type !== 'lesson'), assigned = practice.length, practised = practice.filter((x) => isIn(x.r.status)).length;
+  const { minutes } = timeInClass(attendance, uid);
   const posts = (timeline ?? []).filter((a) => a.kind === 'post' || a.kind === 'reply').length;
   const lastAt = Math.max(presence?.at?.toMillis?.() ?? 0, timeline?.[0]?.at ?? 0);
   const nowItem = items.find((i) => i.id === presence?.itemId);
@@ -122,9 +125,9 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span className="ld-acts">
           <ReportDownload make={report} disabled={!timeline} label="Report" />
-          <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
+          {canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
             As {first}
-          </button>
+          </button>}
         </span>
       </header>
 
@@ -142,7 +145,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span>
           <b>
-            {handedIn}
+            {practised}
             {assigned ? <small> of {assigned}</small> : null}
           </b>
           <span>self-practice done</span>

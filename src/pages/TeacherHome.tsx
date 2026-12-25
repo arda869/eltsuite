@@ -14,7 +14,7 @@ import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
 import { createDemoClass } from '../lib/demo';
 import { CoverArt } from '../components/Covers';
 import { Loader } from '../components/Loader';
-import { acceptInvite, declineInvite, emailKey, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
+import { acceptInvite, canEdit, declineInvite, emailKey, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Window } from '../components/Window';
@@ -264,12 +264,12 @@ export function TeacherHome() {
                   <h2>{featured.item.title}</h2>
                   <p className="ch-what">{featured.c.name}{featured.item.taskCount ? ` · ${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}` : ''}{featured.item.hidden ? ' · hidden from learners' : ''}</p>
                   <div className="ch-next-acts">
-                    {(featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
+                    {canEdit(featured.c, user?.uid) && (featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
                       <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
                         {featured.isLive ? 'Back to the lesson' : 'Teach live'}
                       </Link>
                     )}
-                    {!featured.isLive && <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
+                    {(!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
                     {featured.c.meeting?.url && <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">Open the call</a>}
                   </div>
                 </div>
@@ -314,8 +314,9 @@ export function TeacherHome() {
                 const lessons = list?.filter((i) => i.type === 'lesson').length;
                 const teaching = isLive(live[c.id]);
                 const next = nextLesson(list);
-                const needs = attention.filter((a) => a.classId === c.id);
-                const waits = needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
+                const edits = canEdit(c, user?.uid);
+                const needs = edits ? attention.filter((a) => a.classId === c.id) : [];
+                const waits = !edits ? [] : needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
                 const shared = c.teacherId !== user?.uid;
                 return (
                   <article key={c.id} className="ch-card" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
@@ -355,7 +356,7 @@ export function TeacherHome() {
             {archived.map((c) => (
               <li key={c.id}>
                 <span><b><Link to={`/class/${c.id}`}>{c.name}</Link></b><span className="hint">{[c.level, `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`].filter(Boolean).join(' · ')}</span></span>
-                <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} onClick={() => updateClass(c, { status: 'active' })}>Restore</button>
+                {canEdit(c, user?.uid) && <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} onClick={() => updateClass(c, { status: 'active' })}>Restore</button>}
               </li>
             ))}
           </ul>
