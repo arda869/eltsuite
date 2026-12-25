@@ -1,7 +1,8 @@
 import { RowRemove } from './rowKeys';
-import { mergeAttributes, Node } from '@tiptap/core';
+import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { withoutSpeaker } from './dialogueSpeakers';
 import type { CSSProperties } from 'react';
 import { registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PSeg } from './ElementPanel';
@@ -117,6 +118,19 @@ export const newDialogue = () => ({
   content: [{ type: 'dialogueLine', attrs: { who: 0 } }],
 });
 
+/** Take a speaker away, and say who says each line now, as one change (one Undo). */
+function removeSpeaker(editor: Editor, pos: number, gone: number) {
+  const { doc, selection, tr } = editor.state, node = doc.nodeAt(pos);
+  if (node?.type.name !== 'dialogue') return;
+  const lines: { at: number; who: number }[] = [];
+  node.forEach((n, off) => lines.push({ at: pos + 1 + off, who: Number(n.attrs.who) || 0 }));
+  const next = withoutSpeaker(node.attrs.speakers as string[], lines.map((l) => l.who), gone);
+  tr.setNodeMarkup(pos, undefined, { ...node.attrs, speakers: next.speakers });
+  lines.forEach((l, i) => { if (l.who !== next.who[i]) tr.setNodeMarkup(l.at, undefined, { ...doc.nodeAt(l.at)!.attrs, who: next.who[i] }); });
+  if (selection instanceof NodeSelection && selection.from === pos) tr.setSelection(NodeSelection.create(tr.doc, pos));
+  editor.view.dispatch(tr);
+}
+
 // The dialogue's settings: who says the line the cursor is in, then the speakers' names.
 function DialoguePanel({ node, pos, editor, update }: ElementProps) {
   const speakers: string[] = Array.isArray(node.attrs.speakers) && node.attrs.speakers.length ? node.attrs.speakers : ['A', 'B'];
@@ -137,7 +151,7 @@ function DialoguePanel({ node, pos, editor, update }: ElementProps) {
             {speakers.map((s, i) => (
               <span key={i} className="el-row dlg-speaker" data-row>
                 <input className="el-input" value={s} aria-label={`Speaker ${i + 1}`} placeholder={String.fromCharCode(65 + i)} onChange={(e) => update({ speakers: speakers.map((x, k) => (k === i ? e.target.value : x)) })} onKeyDown={(e) => e.stopPropagation()} />
-                {speakers.length > 2 && <RowRemove name="speaker" label="Remove this speaker" className="ne-btn" onRemove={() => update({ speakers: speakers.filter((_, k) => k !== i) })} />}
+                {speakers.length > 2 && <RowRemove name="speaker" label="Remove this speaker" className="ne-btn" onRemove={() => removeSpeaker(editor, pos, i)} />}
               </span>
             ))}
           </div>
