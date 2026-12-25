@@ -5,8 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadPlain } from './plain-load.mjs';
+import { LOOKS } from './reading-looks-fixture.mjs';
 
-const P = await loadPlain("export { ADD_CARDS } from './src/editor/addCatalogue.ts';");
+const P = await loadPlain("export { ADD_CARDS } from './src/editor/addCatalogue.ts'; export { boxInStyle } from './src/editor/readingLooks.ts';");
 const adds = JSON.parse(readFileSync(new URL('./fixtures/add-contents.json', import.meta.url), 'utf8'));
 const read = (text, content = []) => P.readBlocks(text, { kept: (code) => P.findKept(content, code) });
 const nodes = (list, type) => list.flatMap((n) => [...(n.type === type ? [n] : []), ...nodes(n.content ?? [], type)]);
@@ -24,6 +25,12 @@ test('everything a teacher can add by hand has a form that reads back the same',
     assert.ok(P.sameContent(content, back.content), `${label} (${key}) changed\n${text}`);
     assert.equal(P.writeBlocks(back.content), text, `${label} (${key}) is written the same way twice`);
   }
+});
+
+test('a box whose look was changed is written with nothing but its words', () => {
+  const text = P.writeBlocks([P.boxInStyle(LOOKS.cutting, 'box')]);
+  assert.ok(!/kept:/.test(text), text);
+  assert.deepEqual(P.readBlocks(text).notes, []);
 });
 
 test('every entry in the Add catalogue is in the list above', () => {
