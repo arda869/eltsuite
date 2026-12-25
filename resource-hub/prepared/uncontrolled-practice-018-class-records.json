@@ -297,9 +297,9 @@
                 {
                   "type": "pickCard",
                   "attrs": {
-                    "title": "bought the most interesting thing this month.",
-                    "question": "What did you buy this month?",
-                    "followUp": "Where did you buy it?",
+                    "title": "has the strangest thing in their bag today.",
+                    "question": "What’s the strangest thing in your bag today?",
+                    "followUp": "Why do you have it?",
                     "activityItemId": "u18act2c8"
                   },
                   "content": [
@@ -308,7 +308,7 @@
                       "content": [
                         {
                           "type": "text",
-                          "text": "bought the most interesting thing this month."
+                          "text": "has the strangest thing in their bag today."
                         }
                       ]
                     }
@@ -382,6 +382,24 @@
                 {
                   "type": "text",
                   "text": "Learners ask everyone in their group the same questions to find the group’s record holders. Then groups compare to find the class records."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the record holders in the group, then in the class."
                 }
               ]
             },

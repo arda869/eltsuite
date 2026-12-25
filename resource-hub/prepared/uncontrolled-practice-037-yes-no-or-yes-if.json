@@ -446,6 +446,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To reach a group decision on six requests, with a reason or a condition for each."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

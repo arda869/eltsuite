@@ -729,6 +729,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To share the facts about four bikes and choose the best one for a friend."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

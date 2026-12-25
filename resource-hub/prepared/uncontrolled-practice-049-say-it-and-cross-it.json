@@ -709,6 +709,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To keep a real discussion going, using a chosen set of phrases naturally."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

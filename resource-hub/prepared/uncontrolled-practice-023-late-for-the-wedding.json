@@ -477,6 +477,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To put six pictures in order without seeing a partner’s three, and tell the story."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

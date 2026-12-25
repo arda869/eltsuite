@@ -439,6 +439,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree what matters most in a colleague."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

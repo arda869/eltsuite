@@ -771,6 +771,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To buy two things from a partner at a price you both accept."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

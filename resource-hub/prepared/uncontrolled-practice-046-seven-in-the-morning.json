@@ -362,6 +362,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree one theory that explains every clue in a picture."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

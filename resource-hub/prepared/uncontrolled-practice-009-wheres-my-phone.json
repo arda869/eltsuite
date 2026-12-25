@@ -390,6 +390,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the five things that are in a different place in a partner’s picture."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

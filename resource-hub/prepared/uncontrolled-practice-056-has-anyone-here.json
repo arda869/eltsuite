@@ -1,0 +1,813 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Has anyone here…?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Has anyone here…?",
+        "instructions": "Some of these things have happened to people in your class. Who? And what’s the story?",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Walk around. Ask a different person each question."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The answer is “Yes, I have”? Write the name and ask for the story."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "In groups, tell the best story you heard. Choose one to tell the class."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 3,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u56pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a man asleep on a train at the end of the line",
+                                  "scene": "A man in a coat sleeps deeply in a train seat with his head against the window and his mouth open. Through the window, an empty platform at night with one lamp. The carriage is empty. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u56pic2",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a woman locked out in her pyjamas",
+                                  "scene": "A woman in pyjamas and slippers stands outside a closed front door holding a rubbish bag, looking at the door. Through the window next to the door, a bunch of keys lies on a table inside. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u56pic3",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "1:1",
+                                  "use": "print",
+                                  "alt": "a man who has sent a message to the wrong person",
+                                  "scene": "A young man holds his phone at arm’s length and stares at it in horror, with his other hand on his head. One subject only, centred on a plain white background, drawn with a clear outline so it is easy to recognise when printed 38 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 38,
+                                    "heightMm": 38,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u56act4",
+                "kind": "findSomeone",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": true
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has fallen asleep on a bus or train.",
+                    "question": "Have you ever fallen asleep on a bus or train?",
+                    "followUp": "Where did you wake up?",
+                    "activityItemId": "u56act4c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has fallen asleep on a bus or train."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has sent a message to the wrong person.",
+                    "question": "Have you ever sent a message to the wrong person?",
+                    "followUp": "What did it say?",
+                    "activityItemId": "u56act4c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has sent a message to the wrong person."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has locked themselves out of their home.",
+                    "question": "Have you ever locked yourself out?",
+                    "followUp": "How did you get in?",
+                    "activityItemId": "u56act4c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has locked themselves out of their home."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has forgotten someone’s name a second after hearing it.",
+                    "question": "Have you ever forgotten a name a second after hearing it?",
+                    "followUp": "What did you do?",
+                    "activityItemId": "u56act4c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has forgotten someone’s name a second after hearing it."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has eaten something very strange.",
+                    "question": "Have you ever eaten something very strange?",
+                    "followUp": "What was it like?",
+                    "activityItemId": "u56act4c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has eaten something very strange."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has met a famous person.",
+                    "question": "Have you ever met a famous person?",
+                    "followUp": "What did you say?",
+                    "activityItemId": "u56act4c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has met a famous person."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has cried at a film for children.",
+                    "question": "Have you ever cried at a film for children?",
+                    "followUp": "Which film was it?",
+                    "activityItemId": "u56act4c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has cried at a film for children."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "has won a prize.",
+                    "question": "Have you ever won a prize?",
+                    "followUp": "What did you win?",
+                    "activityItemId": "u56act4c8"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "has won a prize."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Have you ever locked yourself out? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Yes, I have. Twice. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Really? When was that?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "No, never. · You won’t believe this, but…"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners find people who have done eight things and ask for the story. Then groups choose the best story they heard."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out who has done what, get the story behind it and choose the best one to tell the class."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Present perfect with "
+                },
+                {
+                  "type": "text",
+                  "text": "ever",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "; past simple for the details"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Have you ever fallen asleep on a bus? Yes, I have.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "When was that? Where did you wake up?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Use the pictures. Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "What has happened to him?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Then ask one learner "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Have you ever locked yourself out?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and follow with "
+                        },
+                        {
+                          "type": "text",
+                          "text": "When was that? What did you do?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write the two questions on the board in two colours: present perfect for the first question, past simple for the story. Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. Elicit the past participles learners need: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "fallen, sent, forgotten, eaten, met, cried, won",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Explain. Learners ask a different person each question. When someone says "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Yes, I have",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", they write the name and ask for the story."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner, using a line that is not on the sheet, for example "
+                        },
+                        {
+                          "type": "text",
+                          "text": "has missed a plane",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners stand up and ask. Set a time limit of twelve minutes. Monitor and help. Check that the follow-up questions are in the past simple."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of four. They tell each other the best story they heard and choose one for the class."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. One learner from each group tells its story, with the person’s permission. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners write two more lines beginning "
+                },
+                {
+                  "type": "text",
+                  "text": "Find someone who has…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " and ask three people."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "056",
+    "title": "Has anyone here…?",
+    "summary": "Learners find classmates who have done eight embarrassing or surprising things and get the story behind each one.",
+    "focus": "Present perfect with ever and past simple: Have you ever…? When was that?",
+    "level": "A2/B1",
+    "minutes": 25,
+    "interaction": "Mingle, Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "Who has fallen asleep on a train, sent a message to the wrong person or cried at a film for children? Learners ask around the class, follow up in the past simple and choose the best story.",
+    "leadIn": "Tell the class about a time you sent a message to the wrong person, or locked yourself out."
+  }
+}

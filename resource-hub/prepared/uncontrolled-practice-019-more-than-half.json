@@ -512,7 +512,7 @@
                           "content": [
                             {
                               "type": "text",
-                              "text": "…watched a film this week."
+                              "text": "…talked to an animal this week."
                             }
                           ]
                         }
@@ -631,7 +631,7 @@
                     },
                     {
                       "type": "text",
-                      "text": " Did you watch a film this week? "
+                      "text": " Did you talk to an animal this week? "
                     },
                     {
                       "type": "text",
@@ -644,7 +644,7 @@
                     },
                     {
                       "type": "text",
-                      "text": " No, I didn’t."
+                      "text": " Yes, I did. My cat. She didn’t answer."
                     }
                   ]
                 }
@@ -661,6 +661,24 @@
                 {
                   "type": "text",
                   "text": "Learners guess what more than half of the class did, then ask around to check their guesses."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To check a set of guesses about the class by asking everyone."
                 }
               ]
             },

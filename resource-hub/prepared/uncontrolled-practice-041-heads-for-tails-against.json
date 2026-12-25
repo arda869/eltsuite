@@ -648,6 +648,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To argue a side you didn’t choose well enough to satisfy the group."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

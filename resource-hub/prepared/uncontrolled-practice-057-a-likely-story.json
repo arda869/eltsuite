@@ -1,0 +1,971 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "A likely story",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "A likely story",
+        "instructions": "You did something wrong. Can you explain? Play in groups.",
+        "print": {
+          "place": "lesson"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          408
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Throw the dice and move. Read the square and give your excuse: “I was …ing when…”"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The group can ask one question. Then they say “We believe you” or “Nice try”."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  “Nice try”? Go back one square."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          272
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "mediaBrief",
+                              "attrs": {
+                                "id": "u57pic1",
+                                "brief": {
+                                  "kind": "image",
+                                  "style": "Suite Ink",
+                                  "size": "16:9",
+                                  "use": "print",
+                                  "alt": "A late employee explains with big gestures to a boss who doesn’t believe him.",
+                                  "scene": "An office doorway. The man has just arrived, out of breath, and explains with both arms spread wide as if showing the size of something huge. The manager stands with arms folded and one eyebrow raised, looking at a wall clock. Simple background, few details, easy to read when printed 61 mm wide.",
+                                  "absent": "No text, letters or numbers in the picture. No logos.",
+                                  "variant": "",
+                                  "same": "",
+                                  "only": "",
+                                  "placement": {
+                                    "widthMm": 61,
+                                    "heightMm": 34.3,
+                                    "fit": "contain",
+                                    "lockAspect": true,
+                                    "clearanceMm": 2
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "communicativeActivity",
+              "attrs": {
+                "id": "u57act2",
+                "kind": "board",
+                "instruction": "",
+                "settings": {
+                  "mode": "class",
+                  "gridSize": 4,
+                  "boardStyle": "snake",
+                  "seconds": 60,
+                  "scoring": true,
+                  "showNames": true,
+                  "showCalls": false,
+                  "nameOnce": false,
+                  "layout": "list",
+                  "noCorrectAnswer": false,
+                  "mover": "die"
+                }
+              },
+              "content": [
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Start",
+                    "special": "start",
+                    "activityItemId": "u57act2c1"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph"
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You were an hour late for work.",
+                    "activityItemId": "u57act2c2"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You were an hour late for work."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You forgot your best friend’s birthday.",
+                    "activityItemId": "u57act2c3"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You forgot your best friend’s birthday."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You ate your flatmate’s cake.",
+                    "activityItemId": "u57act2c4"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You ate your flatmate’s cake."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You didn’t answer your mother’s five calls.",
+                    "activityItemId": "u57act2c5"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You didn’t answer your mother’s five calls."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You’re wearing two different shoes.",
+                    "activityItemId": "u57act2c6"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You’re wearing two different shoes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Throw again",
+                    "special": "again",
+                    "activityItemId": "u57act2c7"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Throw again"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You fell asleep in a meeting.",
+                    "activityItemId": "u57act2c8"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You fell asleep in a meeting."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You went to a wedding in jeans.",
+                    "activityItemId": "u57act2c9"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You went to a wedding in jeans."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You lost your friend’s car keys.",
+                    "activityItemId": "u57act2c10"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You lost your friend’s car keys."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You didn’t pay for your coffee.",
+                    "activityItemId": "u57act2c11"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You didn’t pay for your coffee."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You broke your neighbour’s window.",
+                    "activityItemId": "u57act2c12"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You broke your neighbour’s window."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You missed the last bus home.",
+                    "activityItemId": "u57act2c13"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You missed the last bus home."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Go back two",
+                    "special": "back",
+                    "move": 2,
+                    "activityItemId": "u57act2c14"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Go back two"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You didn’t do your homework.",
+                    "activityItemId": "u57act2c15"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You didn’t do your homework."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You sent your boss a message with twelve hearts.",
+                    "activityItemId": "u57act2c16"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You sent your boss a message with twelve hearts."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You were singing loudly on the bus.",
+                    "activityItemId": "u57act2c17"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You were singing loudly on the bus."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "There’s chocolate on your white shirt.",
+                    "activityItemId": "u57act2c18"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "There’s chocolate on your white shirt."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You left your shopping on the train.",
+                    "activityItemId": "u57act2c19"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You left your shopping on the train."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Miss a turn",
+                    "special": "miss",
+                    "activityItemId": "u57act2c20"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Miss a turn"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You called your teacher “Mum”.",
+                    "activityItemId": "u57act2c21"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You called your teacher “Mum”."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You came home at four in the morning.",
+                    "activityItemId": "u57act2c22"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You came home at four in the morning."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You’re in the wrong classroom.",
+                    "activityItemId": "u57act2c23"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You’re in the wrong classroom."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "You forgot your own phone number.",
+                    "activityItemId": "u57act2c24"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "You forgot your own phone number."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "pickCard",
+                  "attrs": {
+                    "title": "Finish",
+                    "special": "finish",
+                    "activityItemId": "u57act2c25"
+                  },
+                  "content": [
+                    {
+                      "type": "paragraph"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I’m so sorry. I was …ing when… · While I was …ing, …"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "We believe you. · Nice try. · And what were you doing in the park?"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners play a board game. Each square is something they did wrong, and they have to give an excuse the group believes."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To explain what happened so well that the group accepts the excuse."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each group of three or four. Each group needs a dice and a counter for each player."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Past continuous and past simple"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I was walking to class when a dog took my bag.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "While I was waiting for the bus, I fell asleep.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Arrive at the board looking sorry. Say "
+                        },
+                        {
+                          "type": "text",
+                          "text": "I’m sorry I was late. I was cycling to school when a duck walked in front of me.",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Do you believe me?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write the sentence on the board. Show the long action and the short one on a time line. Model and drill. Add "
+                        },
+                        {
+                          "type": "text",
+                          "text": "While I was …ing, …",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of three or four and give out the worksheets, dice and counters."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Go through the steps. Demonstrate one turn with a group, using "
+                        },
+                        {
+                          "type": "text",
+                          "text": "You didn’t bring your book",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", which is not on the board."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell learners an excuse needs both parts: what they were doing, and what happened. The group can ask one question before it decides."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners play. Set a time limit of fifteen minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Note good excuses as well as problems with the two tenses."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Stop the game. Each group chooses its best excuse and its worst."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Groups tell the class their best excuse, and the class votes. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell their partner a real excuse they once gave. Did it work?"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "057",
+    "title": "A likely story",
+    "summary": "Learners land on things they did wrong and give an excuse the rest of the group has to believe.",
+    "focus": "Past continuous and past simple: I was …ing when…",
+    "level": "A2/B1",
+    "minutes": 25,
+    "interaction": "Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "You ate your flatmate’s cake. You called your teacher “Mum”. On each square, the player explains what they were doing when it happened, and the group decides whether to believe it.",
+    "leadIn": "Ask learners for the best excuse they know for being late."
+  }
+}

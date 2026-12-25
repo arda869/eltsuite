@@ -828,6 +828,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the one person who was in the same place at the same time."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

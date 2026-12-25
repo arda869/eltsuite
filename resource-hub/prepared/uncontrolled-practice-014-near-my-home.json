@@ -851,6 +851,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To compare two neighbourhoods and decide which is better for a visitor with no car."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

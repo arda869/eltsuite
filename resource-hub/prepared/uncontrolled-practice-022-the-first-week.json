@@ -548,6 +548,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree what a newcomer needs first, and give three useful tips."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -901,7 +919,7 @@
     "title": "The first week",
     "summary": "Learners put in order the eight things a friend needs when moving to a new country.",
     "focus": "Need to, have to and more important than",
-    "level": "A2",
+    "level": "A2/B1",
     "minutes": 25,
     "interaction": "Pairs, Small groups",
     "prep": "Print",

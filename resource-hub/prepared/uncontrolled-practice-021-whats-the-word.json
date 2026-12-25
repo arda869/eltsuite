@@ -1010,6 +1010,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get the group to say a word without saying it yourself."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -1335,7 +1353,7 @@
     "title": "What’s the word?",
     "summary": "Learners describe the words on their bingo cards without saying them, and cross off the words they hear.",
     "focus": "Describing: It’s a thing for…, a place where…, a person who…",
-    "level": "A2",
+    "level": "A2/B1",
     "minutes": 20,
     "interaction": "Small groups",
     "prep": "Print and cut",

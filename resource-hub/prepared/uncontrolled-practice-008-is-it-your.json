@@ -392,6 +392,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To work out what each of a partner’s answers means."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

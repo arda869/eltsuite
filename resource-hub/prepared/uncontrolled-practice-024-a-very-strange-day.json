@@ -360,6 +360,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To build a story together that nobody can see until the end, and choose the strangest."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

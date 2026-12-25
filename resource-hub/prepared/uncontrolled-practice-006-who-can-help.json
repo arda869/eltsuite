@@ -557,6 +557,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the people who can help, and choose a team for a class party."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

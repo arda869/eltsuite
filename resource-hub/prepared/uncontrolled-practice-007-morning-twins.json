@@ -380,6 +380,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the classmate whose mornings are most like your own."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

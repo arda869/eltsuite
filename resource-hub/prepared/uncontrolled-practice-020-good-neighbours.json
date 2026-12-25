@@ -381,6 +381,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To solve four problems between neighbours in a way both people accept."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -1080,7 +1098,7 @@
     "title": "Good neighbours",
     "summary": "Learners are neighbours who talk through four small problems and agree what to do about each one.",
     "focus": "Requests and reasons: Could you…? I’m sorry, I can’t. I have to…",
-    "level": "A2",
+    "level": "A2/B1",
     "minutes": 30,
     "interaction": "Pairs",
     "prep": "Print and cut",

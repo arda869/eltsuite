@@ -426,7 +426,7 @@
                 {
                   "type": "pickCard",
                   "attrs": {
-                    "title": "next month",
+                    "title": "something you’re going to eat that isn’t good for you",
                     "activityItemId": "u17act2c16"
                   },
                   "content": [
@@ -435,7 +435,7 @@
                       "content": [
                         {
                           "type": "text",
-                          "text": "next month"
+                          "text": "something you’re going to eat that isn’t good for you"
                         }
                       ]
                     }
@@ -667,6 +667,24 @@
                 {
                   "type": "text",
                   "text": "Learners play a board game about their real plans. At the end they see how many plans they remember."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out the other players’ real plans, and remember them."
                 }
               ]
             },

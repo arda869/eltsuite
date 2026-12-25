@@ -355,6 +355,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the most patient person in the group and agree a fair time to wait for a friend."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -659,7 +677,7 @@
     "title": "Worth the wait?",
     "summary": "Learners find out how long each person in the group would wait in five situations and who is the most patient.",
     "focus": "Would for imagined situations: How long would you wait? I’d…, I wouldn’t…",
-    "level": "B1",
+    "level": "A2/B1",
     "minutes": 25,
     "interaction": "Small groups",
     "prep": "Print",

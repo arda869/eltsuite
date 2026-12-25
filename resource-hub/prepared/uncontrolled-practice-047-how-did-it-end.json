@@ -604,6 +604,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To tell a true story so well that the listeners want to predict the ending."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

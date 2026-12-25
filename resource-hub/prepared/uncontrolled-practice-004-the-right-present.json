@@ -736,6 +736,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out what two people like and choose a present that suits each of them."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

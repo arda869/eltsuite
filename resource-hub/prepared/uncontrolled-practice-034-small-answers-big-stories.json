@@ -348,6 +348,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To work out what a partner’s short answers mean and get the story behind each."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -756,7 +774,7 @@
     "title": "Small answers, big stories",
     "summary": "Learners write short answers about their hopes and plans, and their partner guesses what each one means.",
     "focus": "Hopes and plans: would like to, hope to, be planning to, look forward to + -ing",
-    "level": "B1",
+    "level": "A2/B1",
     "minutes": 25,
     "interaction": "Pairs",
     "prep": "Print",

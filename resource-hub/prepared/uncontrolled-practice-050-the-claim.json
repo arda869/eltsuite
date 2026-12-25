@@ -490,6 +490,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get the full facts of a claim and decide, by the rules, what to pay."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

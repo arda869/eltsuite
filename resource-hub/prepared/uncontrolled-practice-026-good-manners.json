@@ -437,6 +437,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To compare views on manners and write two rules both partners accept."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -767,7 +785,7 @@
     "title": "Good manners?",
     "summary": "Learners say how far they agree with seven sentences about manners and rewrite two so they both agree.",
     "focus": "Should and shouldn’t for what is polite",
-    "level": "A2",
+    "level": "A2/B1",
     "minutes": 25,
     "interaction": "Individual, Pairs",
     "prep": "Print",

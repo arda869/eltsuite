@@ -675,6 +675,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out what the players have in common."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

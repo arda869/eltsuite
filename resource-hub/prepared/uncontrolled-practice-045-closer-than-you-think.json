@@ -359,6 +359,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find out how well you can predict a partner’s opinions, then try to change one."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

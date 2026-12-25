@@ -499,6 +499,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To compare two accounts of the same day, decide who to believe and agree a fair result."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

@@ -402,6 +402,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To find the classmate who shares most of your wishes and regrets."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

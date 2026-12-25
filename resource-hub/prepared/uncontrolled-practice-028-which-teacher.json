@@ -769,6 +769,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To share the facts about four music teachers and choose the right one for each partner."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
@@ -1882,7 +1900,7 @@
     "title": "Which teacher?",
     "summary": "Learners share details of four guitar teachers and choose the best one for themselves and for their partner.",
     "focus": "Present perfect with for and since: How long has she taught…?",
-    "level": "B1",
+    "level": "A2/B1",
     "minutes": 25,
     "interaction": "Pairs",
     "prep": "Print and cut",

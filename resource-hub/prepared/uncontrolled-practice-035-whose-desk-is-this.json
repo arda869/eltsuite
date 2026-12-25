@@ -413,6 +413,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To work out from four desks who uses each one."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

@@ -457,6 +457,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get real, useful local tips from a partner."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

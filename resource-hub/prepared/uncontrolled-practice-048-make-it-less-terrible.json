@@ -357,6 +357,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To turn a terrible product into one another pair would buy."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

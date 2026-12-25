@@ -470,6 +470,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get the facts needed to look after a partner’s pet, and decide if you can."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

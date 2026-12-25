@@ -515,6 +515,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree one story that explains six things found in a car."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

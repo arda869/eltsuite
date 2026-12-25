@@ -443,6 +443,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To put six clues together and find out who lives where and what they do."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

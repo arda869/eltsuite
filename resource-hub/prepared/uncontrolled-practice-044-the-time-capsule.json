@@ -589,6 +589,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree five things that tell people in the future the most about life today."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3

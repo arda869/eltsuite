@@ -434,6 +434,24 @@
               ]
             },
             {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To agree how to share £600 so that all three people sign."
+                }
+              ]
+            },
+            {
               "type": "heading",
               "attrs": {
                 "level": 3
