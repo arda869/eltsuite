@@ -63,3 +63,4 @@
 - `resource-hub/pictures/uncontrolled-practice-029-as-soon-as-i-can/029-if-it-rains.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-030-the-festival-crew/030-setting-up.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-031-worth-the-wait/031-the-queue.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-032-new-in-town/032-excuse-me.png` · 2400 × 1600 px · checked
