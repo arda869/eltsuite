@@ -93,7 +93,7 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
     for (const c of ADD_CARDS) {
       if (hide.includes(c.group)) continue;
       const r = score(ws, cardFields.get(c.id)!, phrase);
-      const ranks = new Map([...realKinds(c), ...startKinds(c)].map((k) => [k, nameRank(typed, k.name, addName(k.key))]));
+      const ranks = new Map([...realKinds(c), ...startKinds(c)].map((k) => [k, (k.words ?? []).some((w) => plain(w) === typed) ? 2 : nameRank(typed, k.name, addName(k.key))]));
       const cardRank = nameRank(typed, c.name);
       if (r.s < 0 && !cardRank && ![...ranks.values()].some(Boolean)) continue;
       const live = liveKinds(c, has);
