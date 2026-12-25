@@ -153,4 +153,42 @@ export const lessonLiveJourneys = ({ session, axe, BASE, out }) => ({
     await axe(p, 'Dense on a phone', out);
     return s;
   },
+  'Teaching a lesson again starts afresh, a late learner’s link follows the class, shown answers fit a phone, and Tell your class has its look': async (b) => {
+    const s = await session(b), { p } = s, C = s.demo.classId, at = `${BASE}/class/${C}/lesson/${s.demo.itemId}`;
+    const ids = await p.evaluate(async (d) => {
+      const { addTask } = await import('/src/lib/tasks.ts');
+      const gap = (id, ...answers) => ({ type: 'gap', attrs: { id, answers } }), t = (text) => ({ type: 'text', text });
+      const add = (n, title, content) => addTask(d.classId, d.itemId, 300 + n, title, { title, instructions: '', content: { type: 'doc', content } });
+      return [await add(0, 'Again gaps', [{ type: 'paragraph', content: [t('I '), gap('ag1', 'have never eaten', '’ve never eaten'), t(' snails.')] }]), await add(1, 'Again talk', [{ type: 'paragraph', content: [t('Talk.')] }])];
+    }, s.demo);
+    const state = () => p.evaluate((C) => JSON.parse(localStorage.mockfs)[`classes/${C}/live/state`], C);
+    await p.goto(`${at}?task=${ids[0]}`); await p.getByRole('button', { name: 'Teach live', exact: true }).first().click(); await p.locator('.live-panel').waitFor();
+    await p.getByRole('button', { name: /^Show the answers/ }).click();
+    await p.evaluate(async (C) => (await import('/src/lib/live.ts')).setLive(C, { timer: { endsAt: 0, total: 0, up: true, startedAt: Date.now() }, poll: { id: 'pold', q: { id: 'q', type: 'thumbs', prompt: 'Old poll?' }, anonymous: true, open: true, at: Date.now() } }), C);
+
+    const m = await p.context().newPage(); await m.setViewportSize({ width: 390, height: 797 });
+    await m.goto(`${BASE}/dev.html?as=Mia`); await m.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
+    await m.goto(`${BASE}/learn/${s.demo.itemId}?task=${ids[0]}`); const chip = m.locator('.reveal-ans'); await chip.waitFor();
+    await m.locator('.gap-input').fill('HAVE NEVER EATEN');
+    const past = await chip.evaluate((e) => e.getBoundingClientRect().right - e.closest('.task-body').getBoundingClientRect().right);
+    need(past <= 0, `A shown answer is ${Math.round(past)}px past the edge on a phone`);
+    await m.getByText('Old poll?').waitFor();
+
+    // The end, and the same lesson once more.
+    const end = async () => { await p.getByRole('button', { name: 'End the lesson', exact: true }).first().click(); const d = p.getByRole('alertdialog').or(p.getByRole('dialog')); await d.first().waitFor({ timeout: 4000 }).then(() => d.last().getByRole('button', { name: 'End the lesson' }).click(), () => {}); await p.locator('.live-panel').waitFor({ state: 'detached' }); };
+    await end(); await p.getByRole('button', { name: 'Teach live', exact: true }).first().click(); await p.locator('.live-panel').waitFor(); await m.getByText(/^Live/).first().waitFor();
+    const now = await state(); need(now.teaching && !now.revealed && !now.poll && !now.timer, 'The last lesson’s answers, poll or clock came back: ' + JSON.stringify(now));
+    need(!(await chip.count()) && !(await m.getByText('Old poll?').count()), 'A learner still sees the last lesson’s answers or poll');
+
+    // The class follows the teacher: a link to another task opens at the teacher's.
+    await p.locator('.task-list').getByText('Again talk').first().click(); await p.getByRole('button', { name: 'Follow me' }).click();
+    await m.locator('.task-title').filter({ hasText: 'Again talk' }).waitFor();
+    await m.goto(`${BASE}/learn/${s.demo.itemId}?task=${ids[0]}`); await m.getByText('Your screen moves with the class.').waitFor(); await m.waitForTimeout(800);
+    need(/Again talk/.test(await m.locator('.task-title').first().innerText()), 'A learner who came by a link is not where the class is');
+
+    await p.locator('.live-panel').getByRole('tab', { name: 'Tools', exact: true }).click(); await p.getByRole('button', { name: 'Tell your class', exact: true }).click();
+    const more = p.locator('.nc-more'); await more.waitFor(); need(await more.evaluate((e) => getComputedStyle(e).borderTopWidth) === '0px', 'More choices has no style here');
+    await p.getByRole('button', { name: 'Cancel', exact: true }).last().click(); await m.close();
+    return s;
+  },
 });

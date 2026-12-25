@@ -46,7 +46,7 @@
 /* Lesson boxes and info boxes: symbol in a circle, thicker border */
 /* Diagrams: rounded, coloured cells */
 [data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 18px !important; border-width: 2px !important; }
-[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; }
+[data-lesson-style='young'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--yl-sun) !important; color: #262420; }
 /* Puzzles, reflection, survey */
 [data-lesson-style='young'] .pq-cw-grid { --cw-cell: 40px !important; }
 [data-lesson-style='young'] .pq-cw-list li.on { background: var(--yl-sky); border-radius: 8px; }
@@ -204,7 +204,7 @@
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) :is(td, th) { border-color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .frame-body :is(.task-table, .ProseMirror table):not(.tbl-set) th { background: var(--x-soft) !important; color: var(--x-ink); font: 700 14px var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .subtask .st-band { background: #fff; border-bottom: 1px solid var(--x-ink); }
-.task-frame[data-lesson-style='exam'] .subtask .st-l { color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .subtask .st-l { background: none; color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .reveal-btn { border: 1px solid var(--x-ink); border-radius: 0; font: 700 14px var(--exam-face); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell { border-radius: 0 !important; border-color: var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .dg:is(.k-mind, .k-flow, .k-tree, .k-cycle, .k-compare) .dg-cell.main { background: var(--x-soft) !important; }

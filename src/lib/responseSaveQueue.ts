@@ -10,6 +10,8 @@ type Entry = {
   state: ResponseSaveState;
   timer?: number;
   running?: Promise<boolean>;
+  /** The last save was turned down, not held up: an exam's time is over, for one. */
+  refused?: boolean;
 };
 
 /** One serial save lane per activity. A later activity cannot cancel or overtake this one. */
@@ -79,11 +81,13 @@ export class ResponseSaveQueue {
         try {
           await this.save(entry.base, responses);
           entry.savedRevision = revision;
+          entry.refused = false;
           if (revision === entry.revision) {
             try { this.storage.removeItem(this.key(taskId)); } catch { /* No local fallback available. */ }
             this.notify(entry, 'saved');
           }
-        } catch {
+        } catch (error) {
+          entry.refused = (error as { code?: string } | null)?.code === 'permission-denied';
           this.notify(entry, navigator.onLine ? 'error' : 'waiting');
           return false;
         }
@@ -95,6 +99,20 @@ export class ResponseSaveQueue {
   async flushAll(): Promise<boolean> {
     const results = await Promise.all([...this.entries.keys()].map(id => this.flush(id)));
     return results.every(Boolean);
+  }
+  /** Whether a save was turned down, so that trying again can't help. */
+  refused(): boolean { return [...this.entries.values()].some(e => !!e.refused && e.revision > e.savedRevision); }
+  /** Lets go of everything that isn't saved: the exam is handed in without it. */
+  letGo() {
+    for (const [id, entry] of this.entries) {
+      window.clearTimeout(entry.timer);
+      if (entry.revision <= entry.savedRevision) continue;
+      entry.savedRevision = entry.revision;
+      entry.refused = false;
+      entry.state = 'saved';
+      try { this.storage.removeItem(this.key(id)); } catch { /* Nothing kept on this device. */ }
+    }
+    if (!this.disposed) this.changed();
   }
   retry(taskId: string) { return this.flush(taskId); }
   reconnect() { for (const [id, entry] of this.entries) if (entry.revision > entry.savedRevision && !entry.running) void this.flush(id); }

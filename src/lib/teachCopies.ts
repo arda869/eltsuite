@@ -1,14 +1,16 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { onSnapshot } from 'firebase/firestore';
-import { CLASS_COPY, copiesOf, isLearnerCopy, placesOf, readAnswers, type Copies, type Copy, type CopyPerson } from './copies';
+import { CLASS_COPY, copiesOf, isLearnerCopy, placesLeft, placesOf, readAnswers, type Copies, type Copy, type CopyPerson, type Places } from './copies';
 import { savePlaces, useBeHere, useCopies, useCopyAnswers, type Me } from './copyStore';
+import { keepShared } from './assessment';
 import { addGroupSet, autoGroups, familyOf, isVariant, type Dist, type GroupSet } from './groups';
 import type { MyRoom } from './groupRooms';
 import { interactionPatch, type Interaction } from './interaction';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
+import { shortName } from './shortNames';
 import { tr } from './terms';
 
 // The teacher's side of the copies: every copy of the task being taught, the one the teacher is in, and
@@ -27,7 +29,7 @@ export function useCopyPeople(classId: string, on: boolean): CopyPerson[] {
 }
 
 type Input = {
-  classId: string; tasks: Task[]; task: Task | undefined; sets: GroupSet[]; liveSet?: string | null; rooms: Record<string, MyRoom>;
+  classId: string; itemId: string; tasks: Task[]; task: Task | undefined; sets: GroupSet[]; liveSet?: string | null; rooms: Record<string, MyRoom>;
   /** The whole lesson is an exam. */ exam: boolean;
   /** This lesson is being taught now. */ on: boolean;
   /** This screen is the one teaching it: it says which copy each learner is in. */ mine: boolean;
@@ -49,11 +51,23 @@ export function useTeachCopies(o: Input) {
   // Which shared copy each learner is in, for every task: written when it changes.
   const places = useMemo(() => (o.on && o.mine && people.length
     ? JSON.stringify(Object.fromEntries(o.tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t) => [t.id, placesOf(copiesFor(t))]))) : ''), [o.on, o.mine, o.tasks, people.length, copiesFor]);
+  const given = useRef<{ of: string; places: Places } | null>(null), wanted = useRef(''), turn = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
-    if (!places) return;
-    const t = window.setTimeout(() => void savePlaces(o.classId, JSON.parse(places)).catch(() => {}), 200);
+    wanted.current = places;
+    if (!places) { given.current = null; return; }
+    const { classId, itemId } = o;
+    const t = window.setTimeout(() => {
+      turn.current = turn.current.then(async () => {
+        if (wanted.current !== places) return;
+        const next = JSON.parse(places) as Places, left = placesLeft(given.current?.of === `${classId}/${itemId}` ? given.current.places : null, next), tasks = Object.keys(left);
+        // What they wrote together is each one's own before their screens change. A slow connection doesn't hold the lesson up.
+        if (tasks.length) await Promise.race([keepShared(classId, itemId, tasks).catch(() => {}), new Promise((r) => window.setTimeout(r, 5000))]);
+        await savePlaces(classId, next, left);
+        given.current = { of: `${classId}/${itemId}`, places: next };
+      }).catch(() => {});
+    }, 200);
     return () => window.clearTimeout(t);
-  }, [places, o.classId]);
+  }, [places, o.classId, o.itemId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data, pointers: pointersOf } = useCopies(o.classId, main?.id ?? '', o.on && !!copies);
   const [visit, setVisit] = useState<{ task: string; copy: string } | null>(null);
@@ -82,7 +96,7 @@ export function useTeachCopies(o: Input) {
   const done = own ? !!kept?.checked : !!copy?.done?.[version];
   const exam = o.exam || !!o.task?.exam;
   const canType = !!active && !done && !exam && (!own || there);
-  const name = learner ? learner.name.split(' ')[0] : active?.name ?? '';
+  const name = learner ? shortName(learner.name, people.map((p) => p.name)) : active?.name ?? '';
   // A communicative activity gives each learner a screen of their own: with nothing else to answer, nobody types here together.
   const onlyActivity = !!o.task?.content && holdsActivity(o.task.content) && !questionIds(o.task.content).length;
   const says = !active ? '' : active.id === CLASS_COPY ? tr(onlyActivity ? 'The whole class is on this task.' : 'Everyone shares this copy. Learners see you typing.')

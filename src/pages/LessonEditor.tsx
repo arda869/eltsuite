@@ -204,6 +204,7 @@ import type { Topic } from '../lib/classes';
 import { examScope, useRuns } from '../lib/exam';
 import { type InkMode } from '../components/PresentInk';
 import { openShortcuts } from '../components/Shortcuts';
+import { shortName } from '../lib/shortNames';
 
 const svg = (d: React.ReactNode) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -378,7 +379,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const choices = useClassLevels(cls, famMain?.dist?.mode === 'choose' && fam.length > 1 ? famMain.id : undefined);
   const vLabel = (t?: Task) => (!t ? '' : t.variant && /^[A-Z]$/.test(t.variant) ? `Version ${t.variant}` : t.variant ?? 'Version A');
   const gridOnly: string[] | null = !task || task.kind === 'section' ? null : fam.length > 1 && famMain?.dist?.mode === 'choose' ? Object.entries(choices).filter(([, tid]) => tid === task.id).map(([lid]) => lid) : task.allowed ?? null;
-  const examRuns = useRuns(cls, examScope(item, task)?.id);
+  const examHere = examScope(item, task);
+  const examRuns = useRuns(cls, examHere?.id);
+  const examNow = useMemo(() => (examHere ? { released: examHere.released, handedIn: examRuns.filter((r) => r.submittedMs).map((r) => r.learnerId) } : undefined), [examHere?.id, examHere?.released, examRuns]); // eslint-disable-line react-hooks/exhaustive-deps
   // References inside tasks: the lesson's activities by their anchors, and this activity's versions.
   const refList = useMemo(() => refTargets(tasks), [tasks]);
   // Learner A, B, C… can be referred to anywhere in the lesson once any task has those versions.
@@ -591,7 +594,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const winner = pool[Math.floor(Math.random() * pool.length)];
     let n = 0;
     const spin = window.setInterval(() => {
-      setPicking(pool[n++ % pool.length].name.split(' ')[0]);
+      setPicking(shortName(pool[n++ % pool.length].name, pool.map((p) => p.name)));
       if (n > 14) {
         window.clearInterval(spin);
         setPicking('');
@@ -768,9 +771,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const groupRooms = useRooms(isFile ? '' : classId, teachingHere && !!live?.groupsOn);
   // Everyone's copy of the task being taught, and the one the teacher is in (lib/teachCopies.ts).
   const copyMe = useMemo(() => (user ? { uid: user.uid, n: live?.teacherName ?? profile?.displayName ?? 'Teacher', a: profile?.avatar ?? null, teacher: true } : null), [user?.uid, live?.teacherName, profile?.displayName, profile?.avatar]); // eslint-disable-line react-hooks/exhaustive-deps
-  const copies = useTeachCopies({ classId, tasks, task, sets: groupSets, liveSet: live?.groupSetId, rooms: groupRooms, exam: item?.type === 'exam', on: teachingHere && !isFile, mine: mineLive, me: copyMe, onFail: () => void tell('We couldn’t save that just now. Check your connection and try again.') });
+  const copies = useTeachCopies({ classId, itemId, tasks, task, sets: groupSets, liveSet: live?.groupSetId, rooms: groupRooms, exam: item?.type === 'exam', on: teachingHere && !isFile, mine: mineLive, me: copyMe, onFail: () => void tell('We couldn’t save that just now. Check your connection and try again.') });
   const way = copies.copies?.way;
-  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: p.n.split(' ')[0], ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []);
+  const playing = JSON.stringify(copies.active ? Object.entries(copies.here).map(([id, p]) => ({ id, name: shortName(p.n, Object.values(copies.here).map((x) => x.n)), ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []);
   const miniTogether = useMemo<MiniTogetherNow | null>(() => (copies.active && user ? { me: user.uid, people: JSON.parse(playing), shared: !copies.own } : null), [!!copies.active, user, playing, copies.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useMiniBoards({ classId, content: draft?.content, version: task?.id ?? '', copies, on: teachingHere && !isFile && mineLive });
   const avatarOf = (learnerId: string) => classAvatars.byLearner[learnerId];
@@ -1838,6 +1841,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               asks={task.instructions}
               answerKey={previewKey.key}
               presence={inLesson}
+              exam={examNow}
               seeLearners={seeLearners}
               revealedIds={singles}
               onRevealQuestion={toggleSingle}
@@ -1863,7 +1867,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     {asking.map((p) => (
                       <span key={p.id} className={'person' + (p.itemId === itemId ? '' : ' elsewhere') + (signals[p.id]?.hand ? ' hand' : '') + (signals[p.id]?.stuck ? ' stuck' : '')} data-tip={p.itemId === itemId ? (!seeLearners ? `${p.name} · in this lesson` : `${p.name} · ${tasks.find((t) => t.id === p.taskId)?.title ?? 'in this lesson'}`) + (signals[p.id]?.hand ? ' · hand up' : '') + (signals[p.id]?.stuck ? ' · stuck' : '') : `${p.name} · online, not in this lesson`}>
                         <Avatar k={p.avatar} name={p.name} size={24} className="avatar-24" />
-                        <span className="pname">{p.name.split(' ')[0]}
+                        <span className="pname">{shortName(p.name, online.map((x) => x.name))}
                           {signals[p.id]?.hand && <span className="psig"><Icon name="wave" size="14" />Hand up</span>}
                           {signals[p.id]?.stuck && <span className="psig"><UiIcon name="stuck" size={14} />Stuck</span>}
                         </span>
@@ -2237,7 +2241,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               {teachScreen && way && way !== 'class' && copies.main && t.id === familyOf(tasks, copies.main).at(-1)?.id && <>{copies.copies!.list.length > FEW_COPIES && <CopiesFold n={copies.copies!.list.length} open={copiesOpen} onOpen={() => setCopiesOpen((v) => !v)} />}
               {copies.copies!.list.filter((x) => copiesOpen || copies.copies!.list.length <= FEW_COPIES || copies.visited?.id === x.id).map((x) => {
                 const there = copies.data[x.id]?.p ?? {}, main = copies.main!.id;
-                return <CopyRow key={x.id} name={isLearnerCopy(x.id) ? x.name.split(' ')[0] : x.name} on={copies.visited?.id === x.id && !nb.open}
+                return <CopyRow key={x.id} name={isLearnerCopy(x.id) ? shortName(x.name, copies.copies!.list.map((y) => y.name)) : x.name} on={copies.visited?.id === x.id && !nb.open}
                   letters={fam.length > 1 ? x.versions.map((v) => versionLetter(tasks.find((y) => y.id === v)?.variant) || (v === main ? 'A' : '')).join(' ') : ''}
                   faces={[...x.people.map((p) => ({ id: p.id, name: p.name, avatar: avatarOf(p.id), away: !there[p.uid] })), ...facesIn(Object.fromEntries(Object.entries(there).filter(([, p]) => p.teacher)), user?.uid, {})]}
                   onOpen={() => void openCopy(x.id)} />;

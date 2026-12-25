@@ -79,12 +79,13 @@ export function youngSheetCss(origin = '') {
 .callout > .c-label { position: absolute; top: -3.2mm; left: 4mm; display: inline-flex; align-items: center; gap: 1.6mm; height: 6.2mm; margin: 0; padding: 0 3.4mm; border-radius: 99px; background: var(--accent-strong); color: #fff !important; font: 800 10pt/1 Karla, sans-serif; text-transform: none; letter-spacing: 0; box-shadow: 0 0 0 .7mm #fff; }
 .callout.names { border: 1pt solid var(--accent); border-radius: 4mm; background: #fff; }
 /* Tables: the whole width, a solid head row, rows high enough to write in. */
-.unit table:not(.tbl-set) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.2pt solid var(--accent-strong); border-radius: 3mm; overflow: hidden; }
-.unit table:not(.tbl-set) :is(td, th) { padding: calc(2mm * var(--dn-space, 1)) calc(3mm * var(--dn-side, 1)); border: 0; border-top: .7pt solid var(--tint-line); background: #fff; font: 400 12pt/1.4 var(--serif); }
-.unit table:not(.tbl-set) :is(td, th) + :is(td, th) { border-left: .7pt solid var(--tint-line); }
-.unit table:not(.tbl-set) th { font-weight: 700; }
-.unit table:not(.tbl-set) tr:first-child > :is(td, th) { border-top: 0; border-bottom: 0; background: var(--accent-strong); color: #fff; font: 800 11pt/1.4 Karla, sans-serif; }
-.col .unit table:not(.tbl-set) tr:first-child > :is(td, th) { font-size: 9.5pt; letter-spacing: 0; }
+/* A crossword’s grid and a calendar keep their own lines. A first row with a drawing or a grid in it isn’t a heading. */
+.unit table:not(.tbl-set, .puzzle, .cal-p *) { width: 100%; border-collapse: separate; border-spacing: 0; border: 1.2pt solid var(--accent-strong); border-radius: 3mm; overflow: hidden; }
+.unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr > :is(td, th) { padding: calc(2mm * var(--dn-space, 1)) calc(3mm * var(--dn-side, 1)); border: 0; border-top: .7pt solid var(--tint-line); background: #fff; font: 400 12pt/1.4 var(--serif); }
+.unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr > :is(td, th) + :is(td, th) { border-left: .7pt solid var(--tint-line); }
+.unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr > th { font-weight: 700; }
+.unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr:first-child:not(:has(table, svg)) > :is(td, th) { border-top: 0; border-bottom: 0; background: var(--accent-strong); color: #fff; font: 800 11pt/1.4 Karla, sans-serif; }
+.col .unit table:not(.tbl-set, .puzzle, .cal-p *) > * > tr:first-child:not(:has(table, svg)) > :is(td, th) { font-size: 9.5pt; letter-spacing: 0; }
 /* A place to draw, with the writing beside it. */
 .draw-box { height: 58mm; border: 1.2pt solid var(--accent); border-radius: 4mm; }
 .q-gap { white-space: nowrap; }

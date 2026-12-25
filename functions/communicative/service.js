@@ -4,7 +4,7 @@ import { runCalendarPair } from './calendarPair.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
@@ -225,6 +225,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       room.state.cards[p.id] = card;
     }
     if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
+    joinDominoes(room.config, room.state, p.id);
     if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
     pairJoin(room.config, room.state, p);
     joinFish(room.config, room.state, now); joinGrid(room.config, room.state, person, now);

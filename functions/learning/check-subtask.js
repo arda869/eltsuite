@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { waitingFor } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
+import { readSharedPicks } from './shared-picks.js';
 
 const subTasksOf = (content) => {
   const found = [];
@@ -37,17 +38,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
     ? (await taskRef.collection('private').doc('body').get()).get('content')
     : t.content;
   const parts = subTasksOf(content).map((node, index) => ({ id: String(node.attrs?.id || `st${index}`), node }));
-  const sharedPicks = [];
-  const findSharedPicks = (node) => {
-    if (node?.type === 'randomPick' && node.attrs?.play === 'class' && node.attrs?.id) sharedPicks.push(String(node.attrs.id));
-    node?.content?.forEach(findSharedPicks);
-  };
-  findSharedPicks(content);
-  const pickResponses = {};
-  await Promise.all(sharedPicks.map(async (id) => {
-    const pick = await root.collection('picks').doc(`${taskId}_${id}`).get();
-    if (pick.exists) pickResponses[id] = { h: pick.get('h') ?? [], b: pick.get('b') ?? [] };
-  }));
+  const pickResponses = await readSharedPicks(root, taskRef, t, content);
   const keySnap = await taskRef.collection('private').doc('key').get();
   const fullKey = keySnap.data() ?? {};
   const agreed = await agreedPairResponses(root, taskId, uid, fullKey);

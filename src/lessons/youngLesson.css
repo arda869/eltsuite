@@ -589,7 +589,7 @@
 [data-lesson-style='young'] .pp-panel:has(.pic) { padding: 0; border-radius: 0; background: none; box-shadow: none; }
 [data-lesson-style='young'] .pp-body .para, [data-lesson-style='young'] .pp-body p { margin: 0; }
 [data-lesson-style='young'] .pp-body p:has(> .pic-rendered:only-child), [data-lesson-style='young'] .pp-body p:has(> :is(.react-renderer, .node-picture) .pic) {
-  display: grid; place-items: center; min-height: 168px; padding: 8px; border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-surface);
+  display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-height: 168px; padding: 8px; border: var(--yl-b) solid var(--yl-frame); border-radius: 20px; background: var(--yl-surface);
 }
 [data-lesson-style='young'] .pp-body p .pic-rendered:only-child .pic.pic-s { width: min(220px, 100%); }
 [data-lesson-style='young'] .pp-panel .para:not(:has(.pic)) { padding-inline: 4px; }
@@ -643,7 +643,7 @@
 .task-frame[data-lesson-style='young'] .frame-body .task-body .example-q .ex-answer { padding: 0 12px; border-radius: 0; background: none; border-bottom: 2px solid var(--yl-ink); font: 400 1.15em/1.2 'Kalam', cursive !important; color: var(--yl-strong) !important; }
 [data-lesson-style='young'] .task-body .example-q .ex-opt.on { color: var(--yl-strong); }
 [data-lesson-style='young'] .task-body .slash-opt.on { border: 2.5px solid var(--accent) !important; border-radius: 50% / 60% !important; }
-[data-lesson-style='young'] .subtask .st-l { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); color: var(--yl-strong); font: 800 14px var(--yl-label); }
+[data-lesson-style='young'] .subtask .st-l { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--accent); background: none; color: var(--yl-strong); font: 800 14px var(--yl-label); }
 [data-lesson-style='young'] .cuew-card, [data-lesson-style='young'] .cue-card { border: 2px solid var(--accent) !important; border-radius: 16px !important; }
 /* Two columns: one under the other, so no column stands half empty. */
 [data-lesson-style='young'] .task-columns { flex-direction: column; gap: 24px; align-items: stretch; }

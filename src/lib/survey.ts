@@ -16,7 +16,7 @@ export type SurveyType = 'scale' | 'emoji' | 'thumbs' | 'single' | 'multi' | 'ra
 /** points: scored questionnaires only, one number for each choice, in the order of the teacher's list. */
 export type SurveyQ = { id: string; type: SurveyType; prompt: string; options?: string[]; max?: number; low?: string; high?: string; points?: number[] };
 export type SurveyAnswer = number | number[] | string | null;
-export type SurveyResponse = { id: string; surveyId: string; itemId?: string; taskId?: string; answers: Record<string, SurveyAnswer>; name?: string; learnerId?: string; uid?: string };
+export type SurveyResponse = { id: string; surveyId: string; itemId?: string; taskId?: string; answers: Record<string, SurveyAnswer>; name?: string; learnerId?: string; uid?: string; /** The task it is in has questions too. */ more?: boolean; at?: unknown };
 
 export const TYPE_LABELS: Record<SurveyType, string> = {
   scale: 'Rating scale',
@@ -97,7 +97,7 @@ const doneRef = (classId: string, surveyId: string, uid: string) => doc(db, 'cla
 // score: a scored questionnaire's total. For an anonymous answer it is kept on the learner's own receipt
 // (surveyDone), which only that learner can read, so they can see their profile again later. The teacher
 // never gets a learner's score from an anonymous questionnaire, only the answers without names.
-export async function submitSurvey(classId: string, s: { surveyId: string; itemId?: string; taskId?: string; anonymous: boolean; uid: string; learnerId: string; name: string; answers: Record<string, SurveyAnswer>; score?: number }) {
+export async function submitSurvey(classId: string, s: { surveyId: string; itemId?: string; taskId?: string; anonymous: boolean; uid: string; learnerId: string; name: string; answers: Record<string, SurveyAnswer>; score?: number; more?: boolean }) {
   const base = { surveyId: s.surveyId, itemId: s.itemId ?? '', taskId: s.taskId ?? '', answers: s.answers };
   if (s.anonymous) {
     await httpsCallable(getFunctions(app, 'us-central1'), 'submitAnonymousSurvey')({ classId, ...base });
@@ -105,7 +105,7 @@ export async function submitSurvey(classId: string, s: { surveyId: string; itemI
     if (typeof s.score === 'number' && Number.isFinite(s.score)) await setDoc(doneRef(classId, s.surveyId, s.uid), { surveyId: s.surveyId, uid: s.uid, score: s.score }, { merge: true }).catch(() => {});
     return;
   }
-  else await setDoc(doc(respCol(classId), `${s.surveyId}_${s.uid}`), { ...base, uid: s.uid, learnerId: s.learnerId, name: s.name, at: serverTimestamp() });
+  else await setDoc(doc(respCol(classId), `${s.surveyId}_${s.uid}`), { ...base, uid: s.uid, learnerId: s.learnerId, name: s.name, more: !!s.more, at: serverTimestamp() });
   await setDoc(doneRef(classId, s.surveyId, s.uid), { surveyId: s.surveyId, uid: s.uid, learnerId: s.learnerId });
 }
 
@@ -131,6 +131,27 @@ export function useResponses(classId: string, surveyId?: string) {
     if (!classId || !surveyId) return;
     return onSnapshot(query(respCol(classId), where('surveyId', '==', surveyId)), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SurveyResponse, 'id'>) }))), () => {});
   }, [classId, surveyId]);
+  return list;
+}
+
+/** Everyone's answers with names to the surveys of a class, or one learner's own: they count as work done (surveyWork.ts). */
+export function useSurveyWork(classId: string, on: boolean, uid?: string) {
+  const [list, setList] = useState<SurveyResponse[]>([]);
+  useEffect(() => {
+    setList([]);
+    if (!classId || !on) return;
+    return onSnapshot(uid ? query(respCol(classId), where('uid', '==', uid)) : respCol(classId), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SurveyResponse, 'id'>) }))), () => {});
+  }, [classId, on, uid]);
+  return list;
+}
+
+/** Teacher: every answer to the surveys in one lesson, live. */
+export function useLessonResponses(classId: string, itemId: string) {
+  const [list, setList] = useState<SurveyResponse[]>([]);
+  useEffect(() => {
+    setList([]);
+    return onSnapshot(query(respCol(classId), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SurveyResponse, 'id'>) }))), () => {});
+  }, [classId, itemId]);
   return list;
 }
 

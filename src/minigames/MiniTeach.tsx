@@ -8,6 +8,7 @@ import { kindOf } from './kinds';
 import { miniName, type MiniGame } from './model';
 import { hasPlayed, playFrom, scoreOf } from './rules';
 import type { MiniPlace } from './together';
+import { shortName } from '../lib/shortNames';
 
 // The minigames of a task while it is taught live: their settings in the pane beside the lesson, and the class
 // leaderboard, which this screen works out and gives to each learner in their own copy.
@@ -50,7 +51,7 @@ export function useMiniBoards({ classId, content, version, copies, on }: { class
     const there = copies.copies!.list.filter((c) => isLearnerCopy(c.id) && (copies.data[c.id]?.p || copies.data[c.id]?.r));
     const lines = Object.fromEntries(has.filter((h) => h.board).map(({ id }) => [id, there.flatMap((c) => {
       const r = readAnswers(copies.data[c.id]?.r?.[version])[id], play = playFrom(r);
-      return play && hasPlayed(r) ? [{ copy: c.id, n: c.name.split(' ')[0], s: scoreOf(play) }] : [];
+      return play && hasPlayed(r) ? [{ copy: c.id, n: shortName(c.name, copies.copies!.list.map((x) => x.name)), s: scoreOf(play) }] : [];
     }).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n))]));
     return JSON.stringify(Object.fromEntries(there.map((c) => [c.id, Object.keys(lines).length ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, l.map(({ copy, ...x }): MiniPlace => (copy === c.id ? { ...x, me: 1 } : x))])) : null])));
   }, [on, own, has, copies.copies, copies.data, version]);

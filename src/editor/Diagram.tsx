@@ -187,6 +187,15 @@ function Lines({ kind, id, stage, n, lay }: { kind: DgKind; id: string; stage: R
         );
       } else if (kind === 'cline' && rs.length > 1) {
         const ends = Array.from(st.querySelectorAll(':scope > .dg-end')) as HTMLElement[];
+        if (rs[1].y >= rs[0].y + rs[0].h) {
+          // On a phone the line runs down the page, with a mark at each box.
+          const x = 12, end = (e: HTMLElement | undefined, y: number) => (e?.textContent?.trim() || e?.querySelector('input, .dg-end-in') ? y : null);
+          const y1 = end(ends[0], ends[0]?.offsetTop + ends[0]?.offsetHeight + 8) ?? 6, y2 = end(ends[1], ends[1]?.offsetTop - 8) ?? H - 6;
+          out.push(<path key="l" d={`M${x} ${y1} V${y2}`} {...line} markerStart={`url(#dg-s-${id})`} markerEnd={`url(#dg-a-${id})`} />);
+          rs.forEach((r, i) => { const y = r.y + r.h / 2; out.push(<path key={'t' + i} d={`M${x - 7} ${y} H${r.x - 6}`} {...line} />); });
+          setShape({ w: W, h: H, d: out });
+          return;
+        }
         const y = 16;
         const x1 = ends[0] ? ends[0].offsetLeft + ends[0].offsetWidth + 10 : 8;
         const x2 = ends[1] ? ends[1].offsetLeft - 10 : W - 8;
@@ -250,7 +259,7 @@ export function DiagramFrame({ a, n, children, endLabel, head, cells }: { a: DgA
   const own = a as unknown as Record<string, unknown>;
   const lab = (i: number) => endLabel?.(i) ?? (a.labels?.[i] ? <span><AttrWords attrs={own} field={`labels.${i}`} text={a.labels[i]} /></span> : null);
   return (
-    <figure className={'dg k-' + kind + (deep ? ' is-deep' : '')} data-n={n} style={{ ['--dg-n' as string]: Math.max(1, n - (kind === 'tree' ? 1 : 0)), ...(deep && lay ? { ['--dg-cols' as string]: lay.cols, ['--dg-rows' as string]: lay.rows } : {}) }}>
+    <figure className={'dg k-' + kind + (deep ? ' is-deep' : '') + (n <= spec.min ? ' is-least' : '') + (n >= DEEP_MAX ? ' is-full' : '')} data-n={n} style={{ ['--dg-n' as string]: Math.max(1, n - (kind === 'tree' ? 1 : 0)), ...(deep && lay ? { ['--dg-cols' as string]: lay.cols, ['--dg-rows' as string]: lay.rows } : {}) }}>
       {head}
       {a.title && !head && <figcaption className="dg-title"><AttrWords attrs={own} field="title" text={a.title} /></figcaption>}
       <div className={'dg-stage' + (kind === 'quad' ? ' has-axes' : '')} ref={stage}>
@@ -428,12 +437,13 @@ function CellView({ node, updateAttributes, editor, getPos, deleteNode }: NodeVi
         </div>
       )}
       <NodeViewContent className="dg-cell-body" />
-      {editable && spec.add && n > spec.min && !(i === 0 && branching) && (
+      {/* Whether the diagram can lose or gain a box changes with the others: the diagram's own class hides these (.is-least, .is-full). */}
+      {editable && spec.add && !(i === 0 && branching) && (
         <button type="button" className="dg-cell-x" contentEditable={false} onClick={() => (branching && dgPos != null ? removeBox(editor, dgPos, i) : deleteNode())} aria-label="Remove this box" data-tip="Remove this box">
           ×
         </button>
       )}
-      {editable && branching && n < DEEP_MAX && dgPos != null && (
+      {editable && branching && dgPos != null && (
         <button type="button" className="dg-cell-add" contentEditable={false} onMouseDown={(e) => e.preventDefault()} onClick={() => addBranch(editor, dgPos, i)} aria-label="Add a branch to this box" data-tip="Add a branch (Tab)">
           +
         </button>

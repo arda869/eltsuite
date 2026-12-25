@@ -22,7 +22,7 @@ import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacem
 import { calAttrs, calDays, calendarKeyText, calKeyOf, calShown, onCalendar, scoreCalendar, type CalSlot } from './calendar';
 import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
 import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
-import { isScored, optionLetter } from './surveyScore';
+import { FACES, isScored, optionLetter, THUMBS } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { dropSourceNumbers } from './olNumbers';
@@ -35,7 +35,7 @@ import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, Width
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
 import { highlightText, packAnswerText, packWordRange, scorePack, splitPack, type PackKind } from './pack';
-import { matchOptions, mixed, splitWords } from './questions';
+import { matchOptions, mixed, questionIds, splitWords } from './questions';
 import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
@@ -107,9 +107,11 @@ export type Block = { from?: JSONContent } & (
   | { kind: 'box'; words: string[]; label: string; rich?: (Run[] | null)[]; used?: string[]; /** Keyed: the word that is the answer. */ right?: number } // rich: each word with its marks, printed in place of the plain one; used: words an example has used, crossed out
   | { kind: 'match'; left: string[]; right: string[]; n: number; mine?: string[]; /** Keyed: the letter for each row. */ key?: string[]; leftRuns?: (Run[] | null)[]; rightRuns?: (Run[] | null)[] }
   | { kind: 'lines'; n: number; count: number; prompt?: string; text?: string; /** Keyed: the answer, or a model answer. */ ans?: string } // text: a learner's own answer, written on the lines
-  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; table?: TableLike; /** A board to play on, this many squares across: square cells with lines all round. */ board?: number; /** Keyed: what goes in each empty cell, or the letters found. */ fill?: string[][] }
+  | { kind: 'table'; rows: string[][]; head?: boolean; structure?: { header: boolean; colspan: number; rowspan: number }[][]; cells?: Run[][][]; /** A cell with a list or a question in it: its parts, printed in place of its runs. */ cellBlocks?: (Block[] | null)[][]; table?: TableLike; /** A board to play on, this many squares across: square cells with lines all round. */ board?: number; /** Keyed: what goes in each empty cell, or the letters found. */ fill?: string[][] }
   | { kind: 'note'; text: string }
   | { kind: 'pagebreak' }
+  /** The teacher's next column: what is before it and what comes after stand side by side, as on screen. */
+  | { kind: 'nextcolumn'; wide?: boolean }
   | { kind: 'callout'; label: string; tone: string; symbol: string; style: string; blocks: Block[]; box?: Record<string, unknown>; labelRuns?: Run[]; /** Keyed: closed until a learner opens it. */ closed?: boolean; /** One piece of a reading look: a person, a question, an ad. */ part?: BoxPiece }
   | { kind: 'glossary'; items: { word: string; d: DefData }[] }
   | { kind: 'dict'; word: string; d: DefData }
@@ -365,6 +367,26 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     const rich = words.map((w) => wordRuns(attrs, list, w));
     return { kind: 'box', words, label, ...(rich.some(Boolean) ? { rich } : {}) };
   };
+  // What is in a cell of a table. Lines of text are runs. A list or a question keeps its parts, each on a line of its
+  // own, with its bullet or number.
+  const cellParts = (content: JSONContent[]): { runs: Run[]; blocks: Block[] | null } => {
+    const lines = (all: Run[][]) => all.flatMap((r, k) => [...(k ? [{ t: '\n' }] : []), ...r]);
+    if (content.every((c) => c.type === 'paragraph' || c.type === 'heading')) return { runs: lines(content.map((c) => runsOf(c.content))), blocks: null };
+    const outer = cur, own: Block[] = [];
+    cur = own;
+    content.forEach((c) => walk(c));
+    cur = outer;
+    let nth = 0;
+    const said = (b: Block): Run[][] => {
+      if (b.kind === 'live' || b.kind === 'callout' || b.kind === 'subtask') return b.blocks.flatMap(said);
+      if (b.kind === 'box') return [[{ t: b.words.join('   ') }]];
+      if (b.kind !== 'p') return [];
+      nth = b.list === 'number' ? nth + 1 : 0;
+      const mark = b.list === 'bullet' && b.mark === undefined ? '•' : b.list === 'number' ? b.mark ?? `${nth}.` : '';
+      return [[...(mark ? [{ t: mark + ' ' }] : []), ...b.runs]];
+    };
+    return { runs: lines(own.flatMap(said)), blocks: own };
+  };
   // The pieces of a reading look, without the ones still empty, each with the lines it holds.
   const pieces = (box: JSONContent, put: (n: JSONContent) => void, out: Block[]) => {
     const style = String(box.attrs?.style), m = moreOf(box.attrs);
@@ -463,10 +485,15 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         });
         return;
       }
-      case 'table':
-        // Plain text for Word and puzzles; the formatting (bold, colours…) for the print.
-        cur.push({ kind: 'table', table: node as TableLike, structure: (node.content ?? []).map(row => (row.content ?? []).map(cell => ({header: cell.type === 'tableHeader', colspan: Math.max(1, Number(cell.attrs?.colspan) || 1), rowspan: Math.max(1, Number(cell.attrs?.rowspan) || 1)}))), rows: (node.content ?? []).map((r) => (r.content ?? []).map((c) => text(c).trim())), cells: (node.content ?? []).map((r) => (r.content ?? []).map((c) => (c.content ?? []).flatMap((pp, k) => [...(k ? [{ t: '\n' }] : []), ...runsOf(pp.content)]))) });
+      case 'table': {
+        // Plain text for puzzles; the formatting (bold, colours…) for the print and Word.
+        const parts = (node.content ?? []).map((r) => (r.content ?? []).map((c) => cellParts(c.content ?? [])));
+        const structure = (node.content ?? []).map((row) => (row.content ?? []).map((cell) => ({ header: cell.type === 'tableHeader', colspan: Math.max(1, Number(cell.attrs?.colspan) || 1), rowspan: Math.max(1, Number(cell.attrs?.rowspan) || 1) })));
+        const rows = (node.content ?? []).map((r, ri) => (r.content ?? []).map((c, ci) => (parts[ri][ci].blocks ? parts[ri][ci].runs.map((x) => x.t ?? '').join('') : text(c)).trim()));
+        const cellBlocks = parts.some((r) => r.some((p) => p.blocks)) ? { cellBlocks: parts.map((r) => r.map((p) => p.blocks)) } : {};
+        cur.push({ kind: 'table', table: node as TableLike, structure, rows, cells: parts.map((r) => r.map((p) => p.runs)), ...cellBlocks });
         return;
+      }
       case 'match': {
         // Each row is a question, numbered on from the questions before it, as on screen.
         // A learner's copy without the key has the two sides as they saw them, and no pairs.
@@ -745,9 +772,14 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // A reveal box is closed until a learner opens it, so what it hides goes with the answers, not on the
         // learners' page, unless the teacher chose the page (On paper, in its settings). Collab prints it open.
         const closed = node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page';
+        // A question in it is still one of the task's questions: it prints where it stands, with its number, and only its
+        // answer is in the key. The rest of the box (the hint, the ending) stays closed.
+        const asks = (x: JSONContent) => questionIds(x).length > 0, asked = closed && asks(node);
         if (closed && !t.keyed) {
           const words = (x: JSONContent): string => x.text ?? (x.content ?? []).map(words).filter(Boolean).join(['doc', 'reveal', 'revealBox', 'bulletList', 'orderedList', 'listItem', 'table', 'tableRow'].includes(x.type ?? '') ? ' ' : '');
-          const text = words(node).replace(/\s+/g, ' ').trim();
+          const hidden = asked ? { ...node, content: (node.content ?? []).filter((c) => !asks(c)) } : node;
+          if (asked) node.content?.forEach((c) => { if (asks(c)) walk(c); });
+          const text = words(hidden).replace(/\s+/g, ' ').trim();
           if (text) answers.push({ n: 0, label: String(a.label ?? a.title ?? '').trim() || 'Answer', text });
           return;
         }
@@ -758,12 +790,14 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         else node.content?.forEach((c) => walk(c));
         cur = prev;
         // What is closed has no numbers on paper, so it takes none here.
-        if (closed) { [n, marks] = before; answers.splice(before[2]); }
+        if (closed && !asked) { [n, marks] = before; answers.splice(before[2]); }
         // A headline or a photo alone is still something to print in a reading look.
         if (inner.length || (node.type === 'textBox' && isReading(a.style) && (String(a.label ?? '').trim() || a.src))) cur.push({ kind: 'callout', label: String(a.label ?? (node.type !== 'textBox' ? a.title ?? '' : '')), tone: String(a.tone ?? 'grey'), symbol: String(a.symbol ?? ''), style: String(a.style ?? 'box'), blocks: inner, ...(node.type === 'textBox' ? { box: a } : {}), ...(node.type === 'reveal' && richWordsOf(a, 'label') ? { labelRuns: richOr(a, 'label', '') } : {}), ...(closed ? { closed } : {}) });
         return;
       }
       case 'communicativeActivity': {
+        // Its cards are the teacher's, and haven't been read yet (splitKey): nothing to print until they are here.
+        if (node.attrs?.sealed) return;
         const config = configFromNode(node); activities.push(config);
         // Hangman words, both crossword halves, a maze's way out, right matches and corrections go to the answer key, for the teacher only.
         for (const entry of [...gameAnswerKey(config), ...activityAnswerKey(config)]) answers.push({ n: 0, ...entry });
@@ -844,7 +878,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           return;
         }
         const MAP: Record<string, FormItem['type']> = { scale: 'scale', emoji: 'faces', thumbs: 'thumbs', single: 'choice', multi: 'checklist', rank: 'rank', text: 'text' };
-        const items = ((a.questions ?? a.items ?? []) as { type: string; prompt: string; options?: string[]; max?: number; low?: string; high?: string }[]).map((q) => ({ type: MAP[q.type] ?? 'text', prompt: String(q.prompt ?? ''), options: q.options, points: q.max, low: q.low, high: q.high }));
+        const items = ((a.questions ?? a.items ?? []) as { type: string; prompt: string; options?: string[]; max?: number; low?: string; high?: string }[]).map((q) => ({ type: MAP[q.type] ?? 'text', prompt: String(q.prompt ?? ''), options: q.options, points: q.type === 'emoji' ? FACES.length : q.max, low: q.low, high: q.high }));
         if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), items });
         return;
       }
@@ -967,6 +1001,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         if (a.src) cur.push({ kind: 'p', runs: [{ pic: { src: String(a.src), size: 'l', label: '', alt: String(a.alt ?? '') } }] });
         return;
       case 'columnBreak':
+        // Only the first one, between two parts of the task, makes columns: as on screen (TaskRenderer).
+        if (cur === blocks && node === (t.content.content ?? []).find((c) => c.type === 'columnBreak')) cur.push({ kind: 'nextcolumn', ...(t.layout === 'two-wide' ? { wide: true } : {}) });
         return;
       case 'gameBlock':
         // The Game element is retired: its questions print as ordinary questions.
@@ -1171,6 +1207,12 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   const said = new Set<Block>(); // recordings and videos already named beside their task's instruction
   const toParas = (list: Block[], kn = false): (Paragraph | Table)[] => {
     const out: (Paragraph | Table)[] = [];
+    // Two columns, as on screen, where the page is one column wide.
+    const at = opts.columns === 1 && opts.lessonStyle !== 'young' ? list.findIndex((b) => b.kind === 'nextcolumn') : -1, col = list[at];
+    if (col?.kind === 'nextcolumn' && at > 0 && at < list.length - 1 && !list.some((b) => b.kind === 'pagebreak')) {
+      const wide = col.wide ? 60 : 50, side = (part: Block[], size: number) => new TableCell({ borders: noBorders, width: { size, type: WidthType.PERCENTAGE }, margins: { right: 160 }, children: [...toParas(part), new Paragraph({ text: '' })] });
+      return [new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: { ...noBorders, insideHorizontal: noBorders.top, insideVertical: noBorders.top }, rows: [new TableRow({ children: [side(list.slice(0, at), wide), side(list.slice(at + 1), 100 - wide)] })] })];
+    }
     for (const b of list) {
       if (b.kind === 'p') out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [...(b.list === 'number' && b.mark ? [new TextRun({ text: b.mark + '\t', bold: true, font: SANS, color: ACC_INK })] : []), ...runsToDocx(b.runs)], ...listParas(b), heading: b.heading ? HeadingLevel.HEADING_3 : undefined, ...(b.align ? { alignment: b.align === 'center' ? AlignmentType.CENTER : AlignmentType.RIGHT } : {}), spacing: b.runs.some((r) => r.pic) ? { after: 100 } : { after: 100, line: 320 } }));
       else if (b.kind === 'form') {
@@ -1181,8 +1223,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
           const line = (text: string) => out.push(new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text, font: 'Segoe UI Symbol', size: S(22) })] }));
           const ends = (mid: string) => line(`${it.low ? it.low + '   ' : ''}${mid}${it.high ? '   ' + it.high : ''}`);
           if (it.type === 'stars') ends('☆  '.repeat(Math.max(3, Math.min(10, it.points ?? 5))).trim());
-          else if (it.type === 'faces') line('☹      😐      ☺');
-          else if (it.type === 'thumbs') line('👍      👎');
+          else if (it.type === 'faces') line(it.points === 5 ? '😞      🙁      😐      🙂      😀' : '🙁      😐      🙂      😀');
+          else if (it.type === 'thumbs') line(`👎      ${THUMBS[1]}      👍`);
           else if (it.type === 'scale') ends(Array.from({ length: Math.max(2, Math.min(10, it.points ?? 5)) }, (_, k) => `${k + 1} ☐`).join('   '));
           else if (it.type === 'choice' || it.type === 'checklist' || it.type === 'rank') (it.options ?? []).filter(Boolean).forEach((o, k) => line(`${it.type === 'choice' ? '○' : it.type === 'checklist' ? '☐' : '____'}  ${it.letters ? optionLetter(k) + '  ' : ''}${o}`));
           else out.push(new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }), new Paragraph({ keepNext: kn, keepLines: true, indent: { left: 360 }, children: [new TextRun({ text: '\u00A0'.repeat(80), underline: {} })] }));
@@ -1298,6 +1340,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         out.push(docxTable({ Table, TableRow, TableCell }, t, {
           accent: '#' + ACC, room: 640, headFill: 'F7EFE9',
           children: (c, ri, i) => {
+            // A question with more to it than lines of words (a crossword, a clock) is drawn in its cell as anywhere else.
+            const own = b.cellBlocks?.[ri]?.[i];
+            if (own && !own.every((x) => x.kind === 'p' || x.kind === 'box')) return [...toParas(own), new Paragraph({ text: '' })];
             const w = cellWords(c, '#' + ACC), lines: Run[][] = [[]];
             for (const r of b.cells?.[ri]?.[i] ?? []) if (r.t === '\n') lines.push([]); else lines[lines.length - 1].push(r.t === undefined ? r : { ...r, ...(c.head || w.bold ? { bold: true } : {}), ...(w.color && !r.color ? { color: '#' + w.color } : {}) });
             return lines.map((l) => new Paragraph({ keepNext: kn, keepLines: true, alignment: w.align, children: runsToDocx(l, c.head ? { font: SANS, size: S(t.set ? 20 : 18) } : {}) }));
@@ -1534,7 +1579,7 @@ export function collectPictures(items: WsItem[]): { key: string; src: string; cr
       if (b.kind === 'dict' && b.d.image) out.set(b.d.image,{key:b.d.image,src:b.d.image});
       if (b.kind === 'glossary') b.items.forEach(({d})=>{if(d.image)out.set(d.image,{key:d.image,src:d.image});});
       if (b.kind === 'p') pictures(b.runs);
-      if (b.kind === 'table') b.cells?.forEach(row => row.forEach(pictures));
+      if (b.kind === 'table') { b.cells?.forEach(row => row.forEach(pictures)); b.cellBlocks?.forEach((row) => row.forEach((c) => c && blocks(c))); }
       if (b.kind === 'diagram') b.cells.forEach(cell => blocks(cell.blocks));
       if (b.kind === 'callout') { const photo = String(b.box?.src || b.part?.src || ''); if (photo) out.set(photo, { key: photo, src: photo }); }
       if (b.kind === 'callout' || b.kind === 'subtask') blocks(b.blocks);

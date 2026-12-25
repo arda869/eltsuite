@@ -67,3 +67,14 @@ test('a new box goes after the end of its branch', () => {
   assert.equal(endOfBranch(list, 1), 2);
   assert.equal(endOfBranch(list, 3), 3);
 });
+
+test('every branch of a big mind map has a place of its own', () => {
+  const flat = (n) => layoutOf('mind', cells([['m', null], ...Array.from({ length: n }, (_, i) => ['b' + i, null])]));
+  assert.equal(flat(8).deep, false, 'eight still stand round the middle');
+  for (const n of [9, 12, 39]) {
+    const lay = flat(n);
+    assert.equal(lay.deep, true);
+    assert.equal(new Set(lay.places.map((p) => `${p.row},${p.col}`)).size, n + 1, `${n} branches, ${n + 1} places`);
+    assert.equal(lay.cols, 3);
+  }
+});

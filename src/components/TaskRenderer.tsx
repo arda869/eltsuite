@@ -43,7 +43,7 @@ import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/sha
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
-import { criteriaOf, genreLabel } from '../lib/rubric';
+import { criteriaOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { answerFromKey } from '../lib/pack';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -86,7 +86,7 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
-import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
+import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
@@ -130,7 +130,7 @@ type Props = {
   itemId?: string; // saved lesson, used to enforce a recording's script setting
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
-  teacherMarks?: Record<string, { score: number | null; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
+  teacherMarks?: Record<string, { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
@@ -472,6 +472,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const t = revealOf(node);
     return t ? <span className="reveal-ans">{t}</span> : null;
   };
+  // Beside a gap, which never breaks: the shown answer may go to the next line, so a phone shows all of it.
+  const lineChip = (node: JSONContent) => { const chip = revealChip(node); return chip && <><wbr />{chip}</>; };
 
   const resultText = (key: string, id: string, shown: string, right: boolean | null, fix?: string) => (
     <span key={key} className="gap-result" data-qid={id}>
@@ -498,7 +500,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         <span key={key} className="gap-wrap lg-wrap" data-qid={id}>
           {num(id)}
           <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${said(id)}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
-          {revealChip(node)}
+          {lineChip(node)}
         </span>
       );
     return (
@@ -506,7 +508,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         {num(id)}
         <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
-        {revealChip(node)}
+        {lineChip(node)}
       </span>
     );
   };
@@ -745,7 +747,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
         >
           {value || ' '}
         </button>
-        {revealChip(node)}
+        {lineChip(node)}
       </span>
     );
   };
@@ -844,7 +846,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
     const raw = responses[id];
     const rich = !!node.attrs?.rich;
     const text = textOf(raw);
-    const count = splitWords(text).length;
+    const count = countWords(text);
     const min = node.attrs?.minWords as number | null;
     const max = node.attrs?.maxWords as number | null;
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
@@ -906,7 +908,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
               <span className="eyebrow">Your teacher</span>
               {!ungraded.has(id) && teacherMarks[id].score !== null && (
                 <span className="t-mark-score">
-                  {teacherMarks[id].score} / {node.attrs?.points ?? 5}
+                  {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
                 </span>
               )}
             </span>
@@ -1354,6 +1356,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
             me={boardMe && !boardMe.teacher ? { uid: boardMe.uid, learnerId: boardMe.selfId ?? '', name: boardMe.name } : undefined}
             itemId={boardMe?.itemId}
             taskId={boardMe?.taskId}
+            more={questionIds(content).length > 0}
           />
         );
       case 'bankLink':
@@ -1480,7 +1483,8 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       case 'phonCard':
         return <PhonView key={key} type={node.type} a={(node.attrs ?? {}) as Record<string, unknown>} />;
       case 'docPageBreak':
-        return <div key={key} className="doc-page-break" role="separator" aria-label="Page break"><span>Page break</span></div>;
+        // In a lesson it is for paper only; a document shows where its pages end.
+        return docLook && <div key={key} className="doc-page-break" role="separator" aria-label="Page break"><span>Page break</span></div>;
       case 'docSection':
         return <section key={key} className="doc-section" data-doc-section="" data-columns={Number(node.attrs?.columns) || 1} data-new-page={node.attrs?.newPage ? '' : undefined} data-header-id={node.attrs?.headerId ?? undefined} data-footer-id={node.attrs?.footerId ?? undefined} style={{ columnCount: Math.max(1, Math.min(3, Number(node.attrs?.columns) || 1)), columnGap: 24, columnSpan: 'all' }}>{kids()}</section>;
       case 'subst':

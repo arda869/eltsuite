@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
+import { keepShared } from './assessment';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
+import { useWithExamMarks } from './examMarks';
+import { useSurveyWork } from './survey';
+import { withSurveyWork } from './surveyWork';
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -14,12 +18,14 @@ export function useClassAnswers(classId: string, on = true) {
     if (!classId || !on) return;
     return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => d.data() as AnswerDoc)), () => {});
   }, [classId, on]);
-  return list;
+  const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
+  return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
 }
-export function useMyAnswers(classId: string, uid?: string) {
-  return useMyAnswersState(classId, uid).list;
+/** `teacher`: with the scores of exams whose results aren't released, which a learner can't read. */
+export function useMyAnswers(classId: string, uid?: string, teacher = false) {
+  return useMyAnswersState(classId, uid, teacher).list;
 }
-export function useMyAnswersState(classId: string, uid?: string) {
+export function useMyAnswersState(classId: string, uid?: string, teacher = false) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
@@ -36,7 +42,8 @@ export function useMyAnswersState(classId: string, uid?: string) {
       setLoaded(true);
     });
   }, [classId, uid]);
-  return { list, loaded, error };
+  const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
+  return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }
 export function useAttendance(classId: string, on = true) {
   const [list, setList] = useState<Attendance[]>([]);
@@ -45,6 +52,11 @@ export function useAttendance(classId: string, on = true) {
     return onSnapshot(collection(db, 'classes', classId, 'attendance'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Attendance, 'id'>) }))), () => {});
   }, [classId, on]);
   return list;
+}
+/** What learners wrote together in this lesson becomes each one's own, if the end of the lesson didn't do it. Without a
+ *  lesson: every lesson that ended before that was done at the end. Once for each opening. */
+export function useKeptShared(classId: string, on: boolean, itemId?: string) {
+  useEffect(() => { if (on && classId) void keepShared(classId, itemId).catch(() => {}); }, [on, classId, itemId]);
 }
 export const correctAttendance = (classId: string, a: Attendance, minutes: number | null, note = '') => setDoc(doc(db, 'classes', classId, 'attendance', a.id), { corrected: minutes, note }, { merge: true });
 export const addAttendance = (classId: string, itemId: string, learner: { id: string; uid: string; name: string }, minutes: number) =>
@@ -65,13 +77,16 @@ export function itemResult(item: Item, answers: AnswerDoc[]): ItemResult {
   const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
   const score = checked.reduce((s, a) => s + (a.score ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score ?? 0), 0), 0);
   const total = checked.reduce((s, a) => s + (a.total ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score === null ? 0 : x.max ?? Math.max(5, x.score ?? 0)), 0), 0);
+  // A long answer left empty in a handed-in exam counts as nothing out of its marks, unless the teacher marked it.
+  const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
   const tasksTotal = item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
-  const started = mine.some((a) => a.checked || Object.keys(a.responses ?? {}).length > 0);
+  const started = mine.some((a) => a.checked || a.survey || Object.keys(a.responses ?? {}).length > 0);
   const allIn = checked.length > 0 && checked.length >= tasksTotal;
   const marked = allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
   const status: Status = examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
-  const pct = total > 0 ? Math.round((score / total) * 100) : null;
-  return { status, score, total, pct, late: mine.some((a) => a.late), tasksDone: checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  const outOf = total + blank;
+  const pct = outOf > 0 ? Math.round((score / outOf) * 100) : null;
+  return { status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 // How far the class has got with one item: learners who have handed it in (or finished it)

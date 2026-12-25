@@ -1,0 +1,50 @@
+// Teaching a lesson again starts afresh, and the recap afterwards says what each learner did.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { build } from 'esbuild';
+
+const saved = (globalThis.__savedLive = []);
+const NAMES = ['app', 'getFunctions', 'httpsCallable', 'collection', 'doc', 'getDoc', 'getDocs', 'noteFeature', 'onSnapshot', 'query', 'serverTimestamp', 'updateDoc', 'useEffect', 'useState', 'where', 'writeBatch', 'addDoc', 'deleteDoc', 'orderBy', 'limit', 'runTransaction', 'useMemo', 'useRef', 'useCallback', 'createContext', 'useContext', 'increment', 'arrayUnion', 'arrayRemove', 'documentId'];
+const stand = { name: 'stand-ins', setup(b) {
+  b.onResolve({ filter: /^firebase\/|\/firebase$|\/discovery\/store$|\/site$|^react$/ }, () => ({ path: 'stand', namespace: 'stand' }));
+  b.onLoad({ filter: /.*/, namespace: 'stand' }, () => ({ loader: 'js', contents: `
+    export const deleteField = () => 'gone', setDoc = async (_r, d, o) => { globalThis.__savedLive.push([d, o]); };
+    const no = () => ({}); export const db = {}, learnOrigin = '';
+    export { ${NAMES.map((n) => 'no as ' + n).join(', ')} };` }));
+} };
+const load = async (file) => {
+  const out = await build({ entryPoints: [file], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error', plugins: [stand], outdir: 'unused', loader: { '.css': 'empty', '.webp': 'empty', '.svg': 'empty' }, define: { 'import.meta.env': '{}' } });
+  return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+};
+const { setLive } = await load('src/lib/live.ts');
+const { buildRecaps } = await load('src/lib/recap.ts');
+
+test('starting to teach clears the answers shown, the poll, the clock and where rooms were last time', async () => {
+  saved.length = 0;
+  await setLive('c', { teaching: true, itemId: 'i', taskId: 't', sync: false });
+  const [d, how] = saved[0];
+  for (const k of ['revealed', 'revealedQs', 'timer', 'picked', 'spotlight', 'poll', 'syncRoom', 'roomTask']) assert.equal(d[k], 'gone', k);
+  assert.equal(d.teaching, true); assert.equal(d.taskId, 't'); assert.equal(how.merge, true);
+});
+
+test('anything else said during a lesson leaves them alone', async () => {
+  saved.length = 0;
+  await setLive('c', { taskId: 't2' });
+  await setLive('c', { teaching: false, sync: false });
+  for (const [d] of saved) for (const k of ['revealed', 'timer', 'poll']) assert.ok(!(k in d), k);
+});
+
+const task = (id, ...content) => ({ id, title: id, order: 0, content: { type: 'doc', content } });
+const survey = (id, anonymous) => ({ type: 'survey', attrs: { id, anonymous, questions: [] } });
+const recaps = (tasks, more = {}) => buildRecaps({ classId: 'c', className: 'C', item: { id: 'i', title: 'L', type: 'lesson' }, tasks, roster: [{ id: 'mia', uid: 'u1', name: 'Mia' }, { id: 'leo', uid: 'u2', name: 'Leo' }], answers: [], entries: [], attendance: [], items: [], teacherName: 'Arda', ...more }, {}).map((r) => r.tasks[0]);
+
+test('a survey with names is done for a learner who answered it, and not for one who didn’t', () => {
+  const [mia, leo] = recaps([task('warm', survey('s1', false))], { surveys: [{ id: 's1_u1', surveyId: 's1', uid: 'u1', answers: {} }] });
+  assert.equal(mia.done, true); assert.ok(!mia.talk);
+  assert.equal(leo.done, false); assert.ok(!leo.talk);
+});
+
+test('a survey that hides names, and a task with nothing to answer, stay “in class”', () => {
+  for (const t of [task('warm', survey('s1', true)), task('talk', { type: 'paragraph' })])
+    for (const x of recaps([t], { surveys: [{ id: 'r', surveyId: 's1', answers: {} }] })) { assert.equal(x.done, false); assert.equal(x.talk, true); }
+});

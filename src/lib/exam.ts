@@ -21,10 +21,15 @@ export function examScope(item: Item | null | undefined, task: Task | undefined)
 }
 
 const runRef = (classId: string, scope: string, uid: string) => doc(db, 'classes', classId, 'examRuns', `${scope}_${uid}`);
-const manage = (classId: string, scope: string, itemId: string, action: 'start' | 'submit') =>
-  httpsCallable<{ classId: string; scope: string; itemId: string; action: 'start' | 'submit' }, ExamRun>(getFunctions(app, 'us-central1'), 'manageExam')({ classId, scope, itemId, action });
+const manage = (classId: string, scope: string, itemId: string, action: 'start' | 'submit' | 'settle', extra: { ifOver?: boolean; again?: boolean } = {}) =>
+  httpsCallable<Record<string, unknown>, ExamRun>(getFunctions(app, 'us-central1'), 'manageExam')({ classId, scope, itemId, action, ...extra });
+/** How long after the end the rules still take words written before it (EXAM_GRACE_MS in functions/learning/assessment.js). */
+export const EXAM_GRACE_MS = 60_000;
 export const startExam = (classId: string, scope: string, _uid: string, _learnerId: string, _name: string, itemId = '') => manage(classId, scope, itemId, 'start');
-export const submitExam = (classId: string, scope: string, _uid: string, itemId = '') => manage(classId, scope, itemId, 'submit');
+/** `ifOver`: only when the time is over by the server's clock. Without a time it isn't handed in. */
+export const submitExam = (classId: string, scope: string, _uid: string, itemId = '', ifOver = false) => manage(classId, scope, itemId, 'submit', ifOver ? { ifOver } : {}).then((r) => r.data.submittedMs ?? null);
+/** For the class's teachers: hands in exams whose time is over and marks what was handed in. */
+export const settleExam = (classId: string, scope: string, itemId: string, again = false) => manage(classId, scope, itemId, 'settle', { again });
 export const resetExam = (classId: string, scope: string, uid: string) => deleteDoc(runRef(classId, scope, uid));
 
 export const loadMyRun = async (classId: string, scope: string, uid: string) => (await getDoc(runRef(classId, scope, uid))).data() as ExamRun | undefined;

@@ -548,7 +548,10 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(runId)).data.get('submittedMs', null) == null
               && ((itemExam ? item.get('exam', {}).get('minutes', null) : task.get('exam', {}).get('minutes', null)) == null
                 || request.time.toMillis() <= get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(runId)).data.startMs
-                  + (itemExam ? item.get('exam', {}).get('minutes', 0) : task.get('exam', {}).get('minutes', 0)) * 60000));
+                  + (itemExam ? item.get('exam', {}).get('minutes', 0) : task.get('exam', {}).get('minutes', 0)) * 60000
+                  // Words written before the time ended may still be on their way: EXAM_GRACE_MS in
+                  // functions/learning/assessment.js.
+                  + 60000));
         }
         allow read: if viewsClass(classId)
           || (memberOf(classId) && (resource == null || resource.data.get('learnerUid', '') == request.auth.uid));
@@ -694,6 +697,10 @@ service cloud.firestore {
         allow create, update: if false;
         allow delete: if teachesClass(classId);
       }
+
+      // An exam's scores, marked by the server when it is handed in. Only the teachers see them until the
+      // results are released; then they are on the learner's own answers.
+      match /examMarks/{rid} { allow read: if viewsClass(classId); allow write: if false; }
 
       // The level a learner chose for a task with level versions
       match /levelChoices/{cid} {

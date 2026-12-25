@@ -12,7 +12,8 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item } from '../lib/classes';
 import { tasksCol, type Task } from '../lib/tasks';
 import { useNotebook } from '../lib/notebook';
-import { useAttendance, useClassAnswers } from '../lib/reports';
+import { useLessonResponses } from '../lib/survey';
+import { useAttendance, useClassAnswers, useKeptShared } from '../lib/reports';
 import { buildRecaps, parentLink, revokeParentLink, rosterWithUids, saveComment, saveRecaps, shareRecap, useRecaps, type Recap } from '../lib/recap';
 
 const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -73,8 +74,10 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   const me = useMemo(() => (user ? { uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true } : null), [user]);
   const existing = useRecaps(c.id, item.id);
   const answers = useClassAnswers(c.id);
+  useKeptShared(c.id, true, item.id);
   const attendance = useAttendance(c.id);
   const entries = useNotebook(c.id, me);
+  const surveys = useLessonResponses(c.id, item.id);
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [roster, setRoster] = useState<{ id: string; name: string; uid: string }[] | null>(null);
   const [sel, setSel] = useState('');
@@ -87,8 +90,8 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     rosterWithUids(c.id).then(setRoster);
   }, [c.id, item.id]);
   const drafts = useMemo(
-    () => (tasks && roster && me ? buildRecaps({ classId: c.id, className: c.name, item, tasks, roster, answers, entries, attendance, items, teacherName: me.name }, existing) : null),
-    [tasks, roster, me, c.id, c.name, item, answers, entries, attendance, items, existing],
+    () => (tasks && roster && me ? buildRecaps({ classId: c.id, className: c.name, item, tasks, roster, answers, entries, attendance, items, teacherName: me.name, surveys }, existing) : null),
+    [tasks, roster, me, c.id, c.name, item, answers, entries, attendance, items, surveys, existing],
   );
   const list = drafts ?? [];
   const cur = list.find((r) => r.id === sel) ?? list[0];
