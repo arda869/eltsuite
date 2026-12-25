@@ -24,8 +24,8 @@ const { outputFiles } = await build({
   stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['react'],
   plugins: [{ name: 'fakes', setup(b) {
-    b.onResolve({ filter: /^firebase\/firestore$|\/firebase$|discovery\/store$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
-    b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: a.path === 'firebase/firestore' ? fake : a.path.endsWith('store') ? 'export const noteFeature = () => {};' : 'export const db = {};' }));
+    b.onResolve({ filter: /^firebase\/firestore$|\/firebase$|discovery\/store$|\/proxy$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: a.path === 'firebase/firestore' ? fake : a.path.endsWith('store') ? 'export const noteFeature = () => {};' : a.path.endsWith('proxy') ? 'export const isSupportTab = () => false;' : 'export const db = {};' }));
   } }],
 });
 // Beside the project, so React is found.
