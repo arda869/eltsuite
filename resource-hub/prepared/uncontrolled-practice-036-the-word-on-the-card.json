@@ -1,0 +1,672 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "The word on the card",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "The word on the card",
+        "instructions": "Can you explain a word without saying it? Play in a group of three or four.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          435
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Take a card. Describe the word at the top. Don’t say it, and don’t say the three words under it."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  The person on your right checks. The first person to guess keeps the card."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  You have one minute for each card."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          245
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u36pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A man explains a word with his hands. Two people guess.",
+                                "placement": {
+                                  "widthMm": 54,
+                                  "heightMm": 36,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 352
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "cueCards",
+              "attrs": {
+                "id": "u36cue2",
+                "layout": "cards",
+                "print": "inline",
+                "cards": [
+                  {
+                    "id": "u36k3",
+                    "kicker": "",
+                    "title": "a queue",
+                    "text": "",
+                    "points": [
+                      "wait",
+                      "line",
+                      "people"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k4",
+                    "kicker": "",
+                    "title": "a receipt",
+                    "text": "",
+                    "points": [
+                      "paper",
+                      "shop",
+                      "pay"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k5",
+                    "kicker": "",
+                    "title": "a deadline",
+                    "text": "",
+                    "points": [
+                      "time",
+                      "finish",
+                      "late"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k6",
+                    "kicker": "",
+                    "title": "a landlord",
+                    "text": "",
+                    "points": [
+                      "flat",
+                      "rent",
+                      "owner"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k7",
+                    "kicker": "",
+                    "title": "jet lag",
+                    "text": "",
+                    "points": [
+                      "plane",
+                      "tired",
+                      "time"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k8",
+                    "kicker": "",
+                    "title": "a souvenir",
+                    "text": "",
+                    "points": [
+                      "holiday",
+                      "buy",
+                      "remember"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k9",
+                    "kicker": "",
+                    "title": "a password",
+                    "text": "",
+                    "points": [
+                      "computer",
+                      "secret",
+                      "letters"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k10",
+                    "kicker": "",
+                    "title": "a traffic jam",
+                    "text": "",
+                    "points": [
+                      "cars",
+                      "road",
+                      "slow"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k11",
+                    "kicker": "",
+                    "title": "a refund",
+                    "text": "",
+                    "points": [
+                      "money",
+                      "back",
+                      "shop"
+                    ],
+                    "close": "",
+                    "note": ""
+                  },
+                  {
+                    "id": "u36k12",
+                    "kicker": "",
+                    "title": "homesick",
+                    "text": "",
+                    "points": [
+                      "miss",
+                      "family",
+                      "away"
+                    ],
+                    "close": "",
+                    "note": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners describe the word on a card to their group without using the word or the three words under it."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To get the group to say a word without using the words that would make it easy."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each group of three or four and cut out the ten cards. Each group needs a timer or a phone."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Explaining a word you can’t say"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s a kind of… It’s what you get when…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "It’s the opposite of… You need one when you…",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Describe "
+                        },
+                        {
+                          "type": "text",
+                          "text": "an umbrella",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " without saying "
+                        },
+                        {
+                          "type": "text",
+                          "text": "rain",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "wet",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " or "
+                        },
+                        {
+                          "type": "text",
+                          "text": "open",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ". The class guesses. Ask what made it hard."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Write the frames on the board: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s a kind of…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s what happens when…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s something you…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": ", "
+                        },
+                        {
+                          "type": "text",
+                          "text": "It’s how you feel when…",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of three or four. Give each group a set of cards, face down."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Explain. One learner takes a card and describes the word in bold. They can’t say it, or the three words under it. The learner on their right watches the card and says "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Stop",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " if they do."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate one turn with a group, using a word that is not on the cards."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The first person to guess keeps the card. Each turn is one minute at most. Learners play until the cards are gone."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Note good ways of explaining that you hear."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a group finishes early, each learner writes a new card for another group."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Share the best explanations you heard. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra challenge"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Play again in the same groups. This time the speaker can use only six words."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "036",
+    "title": "The word on the card",
+    "summary": "Learners describe everyday words to their group without using the word or three banned words.",
+    "focus": "Explaining a word you can’t say: It’s a kind of…, It’s what happens when…",
+    "level": "B1",
+    "minutes": 20,
+    "interaction": "Small groups",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 3,
+    "description": "Ten cards with a word and three words that can’t be said. Learners explain, the group guesses, and the first to guess keeps the card. Good practice for the moment when the right word won’t come.",
+    "leadIn": "Ask learners what they do when they can’t remember a word in English."
+  }
+}

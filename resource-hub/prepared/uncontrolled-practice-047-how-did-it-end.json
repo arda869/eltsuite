@@ -1,0 +1,886 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "How did it end?",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "How did it end?",
+        "instructions": "Everyone has a story that makes people ask, “And then what happened?” Tell yours, and stop just before the end.",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          333
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Choose a true story. Plan it in the box, and decide where you’ll stop."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell your story to your group and stop before the end. They ask two questions each and predict the ending."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Tell them what really happened. Who was closest?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          347
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u47pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A man stops in the middle of a story. Three people lean in.",
+                                "placement": {
+                                  "widthMm": 80,
+                                  "heightMm": 53.3,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 522
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time you got completely lost"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time you met someone by chance"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a journey that went wrong"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a present that was a mistake"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time you laughed at the wrong moment"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time a stranger helped you"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time you broke something"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a time you won something"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "a meal you’ll never forget"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 14,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 80
+                  },
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "When and where?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "What was happening?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "What had happened before?"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "What went wrong?"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "attrs": {
+                    "height": 80
+                  },
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 12,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Storyteller"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I think the story ended like this…"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Close?"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "I was …ing when… · I’d just… · By the time…, … · It turned out that…"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Had you been there before? · I bet you ended up …ing."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell a true story and stop just before the end. The others each predict the ending, and the storyteller says who was closest."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To tell a true story so well that the listeners want to predict the ending."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each learner."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Narrative tenses"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I was walking home when I realised I’d left my keys at work.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "By the time we got there, the last bus had gone.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell the class a true story of your own, about ninety seconds long. Stop just before the end and ask "
+                        },
+                        {
+                          "type": "text",
+                          "text": "How do you think it ended?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Take three guesses, then tell them."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Ask which tenses you used for the background, the main events and things that had happened earlier. Write one example of each on the board."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Give out the worksheets. Learners choose a story from the grid, or another true story they are happy to tell, and make notes in the planning box. Give five minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Tell learners to decide exactly where they will stop."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in groups of three. One tells the story and stops. The listeners can ask two questions each, then they write their prediction in the table."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The storyteller hears the predictions, tells the real ending and says who was closest."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Set a time limit of six minutes a story. Monitor and help. Note good uses of the past perfect and past continuous."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a group finishes early, each learner retells another learner’s story in thirty seconds."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask each group which ending surprised them most. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners choose the best story in their group and tell it to another group, with a new, invented ending. The other group decides if it is the real one."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "047",
+    "title": "How did it end?",
+    "summary": "Learners tell a true story, stop before the end and let their group predict what happened.",
+    "focus": "Narrative tenses: past simple, past continuous, past perfect",
+    "level": "B2",
+    "minutes": 30,
+    "interaction": "Small groups",
+    "prep": "Print",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "Nine ideas for a true story and a box to plan it in. The storyteller stops just before the end, the listeners ask questions and write a prediction, and the closest one wins.",
+    "leadIn": "Ask learners who in their family tells the best stories, and what makes them good."
+  }
+}

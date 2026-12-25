@@ -18,9 +18,11 @@ const env = await initializeTestEnvironment({ projectId, firestore: { rules: awa
 const firebase = initializeApp({ projectId }), db = getFirestore(firebase), auth = getAuth(firebase);
 // Inside the project, so the bundle finds firebase/firestore: the same copy the test environment uses.
 const work = await mkdtemp(join(process.cwd(), 'test/.hub-publish-'));
-const OWNER = 'owner1', FILES = (await readdir('resource-hub/prepared')).filter(name => name.endsWith('.json')).sort();
+// The checks below work with the first three worksheets; every file in the folder is published once, further down.
+const OWNER = 'owner1', ALL = (await readdir('resource-hub/prepared')).filter(name => name.endsWith('.json')).sort(), FILES = ALL.slice(0, 3);
 const [ONE, TWO, THREE] = FILES;
-const original = Object.fromEntries(await Promise.all(FILES.map(async file => [file, JSON.parse(await readFile('resource-hub/prepared/' + file, 'utf8'))])));
+const everything = Object.fromEntries(await Promise.all(ALL.map(async file => [file, JSON.parse(await readFile('resource-hub/prepared/' + file, 'utf8'))])));
+const original = Object.fromEntries(FILES.map(file => [file, everything[file]]));
 
 const run = (args = ['--publish'], extra = {}) => new Promise(resolve => execFile(process.execPath, ['scripts/hub-publish.mjs', `--list=${work}/publish.json`, `--folder=${work}`, ...args], { env: { ...process.env, GITHUB_ACTIONS: '', ...extra } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, out: stdout + stderr })));
 const files = async (map, list = Object.keys(map)) => { for (const [file, data] of Object.entries(map)) await writeFile(join(work, file), typeof data === 'string' ? data : JSON.stringify(data)); await writeFile(join(work, 'publish.json'), JSON.stringify({ publish: list })); };
@@ -233,8 +235,24 @@ try {
     await run(); await assert.rejects(read(`resourceHubReleases/${ONE.slice(0, -5)}`), /permission|PERMISSION/);
   });
 
+  await test('every worksheet in the folder publishes, and its pictures go with it', async () => {
+    await files(everything);
+    const first = await run();
+    assert.equal(first.code, 0, first.out); assert.equal(first.out.match(/: published\./g)?.length, ALL.length, first.out);
+    const rows = await all();
+    for (const file of ALL) {
+      const mark = await release(file), pictures = JSON.stringify(everything[file]).match(/data:image\/png;base64,/g)?.length ?? 0;
+      const held = Object.entries(rows).filter(([path]) => path.startsWith(`resourceHubPublished/${mark.resourceId}/editions/`)).map(([, row]) => JSON.stringify(row.data).match(/data:image\/png;base64,/g)?.length ?? 0);
+      assert.equal(held.length, 1, file); assert.equal(held[0], pictures, `${file}: the published copy has ${held[0]} of ${pictures} pictures`);
+      assert.ok(!JSON.stringify(everything[file]).includes('"mediaBrief"'), `${file} still has a picture to make`);
+    }
+    const second = await run();
+    assert.equal(second.code, 0); assert.equal(second.out.match(/Nothing to do/g)?.length, ALL.length, second.out);
+  });
+
   await test('the worksheets on the list hold no notes to ourselves', async () => {
-    for (const file of FILES) assert.doesNotMatch(JSON.stringify(original[file]), /picture prompt|suite ink|no text in the picture|coursebook|publisher|f2f|set up one|https?:/i, file);
+    // A picture's own data is letters and numbers by chance: only the words are read.
+    for (const file of ALL) assert.doesNotMatch(JSON.stringify(everything[file]).replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g, ''), /picture prompt|suite ink|no text in the picture|coursebook|publisher|f2f|set up one|https?:/i, file);
   });
   console.log(`${checks} checks passed.`);
 } finally {

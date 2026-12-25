@@ -1,0 +1,2316 @@
+{
+  "format": "elt-suite-prepared-lesson",
+  "version": 1,
+  "lesson": {
+    "title": "Lost and found",
+    "mode": "printouts",
+    "tasks": [
+      {
+        "title": "Lost and found",
+        "instructions": "You lost two things this week. Your partner works at the lost property office. Then you work there and your partner comes in.",
+        "versionGroup": "ab",
+        "version": "A",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Go to the office. Say what you lost, where and when. Answer the questions."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write the shelf number of each of your things."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Swap. Now you work in the office. Ask questions and find the right thing: some things look the same."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u52pic1",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A lost property office with strange things on the shelves.",
+                                "placement": {
+                                  "widthMm": 65,
+                                  "heightMm": 36.6,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 424
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I lost…"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "About it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "When and where"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Shelf"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A black umbrella",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "The handle is a duck’s head."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "On Tuesday, on the number 9 bus"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A small brown bag",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "There’s a sandwich and a book in it."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Yesterday, in the station café"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "In the office this week",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 4,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Shelf"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thing"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "About it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Found"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a blue hat"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "no flower"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Monday, the park"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a blue hat"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a yellow flower"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Monday, the park"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a red hat"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a yellow flower"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sunday, a bus"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "4"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a green suitcase"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "big, empty"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Saturday, the train"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "5"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a green suitcase"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "small, one shoe in it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Saturday, the train"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "6"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a wedding cake"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "very big, nobody has eaten any"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Friday, a taxi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "7"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "forty bananas"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "in a box"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "today, a bus stop"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "8"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a guitar"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "no strings"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sunday, the park"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Good morning. I lost my umbrella on Tuesday. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " What colour is it? Where did you lose it?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Is this it? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " No, mine was… / Yes, that’s it. Thank you."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners go to a lost property office to get back two things they lost. The office has some very strange things on its shelves, and some that look almost the same."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Communicative purpose:",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": " To describe a lost thing well enough for someone else to find the right one."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Preparation"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Copy one worksheet for each pair and cut it into A and B."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Language"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Past simple and "
+                },
+                {
+                  "type": "text",
+                  "text": "was / were",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "text": "; describing things"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "I lost my bag yesterday. It was in the station café.",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "What colour is it? What’s in it? Where did you lose it?",
+                  "marks": [
+                    {
+                      "type": "italic"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Procedure"
+                }
+              ]
+            },
+            {
+              "type": "orderedList",
+              "attrs": {
+                "start": 1
+              },
+              "content": [
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Hold up your keys. Tell the class you lost them last week and got them back from an office. Teach "
+                        },
+                        {
+                          "type": "text",
+                          "text": "lost property office",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " and "
+                        },
+                        {
+                          "type": "text",
+                          "text": "shelf",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": "."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Elicit the questions the office asks: "
+                        },
+                        {
+                          "type": "text",
+                          "text": "What did you lose? What colour is it? Where did you lose it? When?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " Model and drill."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Put learners in pairs, A and B, and give out the sheets. Make sure they can’t see each other’s sheets."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Learners read about their two things. Check "
+                        },
+                        {
+                          "type": "text",
+                          "text": "handle",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "text": " with the picture."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Demonstrate with a strong learner. You lost a red scarf on Monday. The learner asks you two questions."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "A goes to the office first. B asks questions, looks at the list and finds the right shelf. Then they swap. Set a time limit of twelve minutes."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Monitor and help. Check that the person in the office asks at least three questions before saying "
+                        },
+                        {
+                          "type": "text",
+                          "text": "Is this it?",
+                          "marks": [
+                            {
+                              "type": "italic"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "If a pair finishes early, they choose one strange thing from an office list and decide who lost it and how."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "listItem",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Get feedback. Ask who lost the wedding cake, and how. Then go through any problems you noted."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answers"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learner A’s things are on shelves 2 and 5 of B’s list. Learner B’s things are on shelves 2 and 5 of A’s list."
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "attrs": {
+                "level": 3
+              },
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Extra idea"
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Learners tell their partner about something they really lost. Did they get it back?"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "title": "Lost and found",
+        "instructions": "You lost two things this week. Your partner works at the lost property office. Then you work there and your partner comes in.",
+        "versionGroup": "ab",
+        "version": "B",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "table",
+              "attrs": {
+                "lines": "none",
+                "fit": "page",
+                "padY": 0,
+                "padX": 0
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          394
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Go to the office. Say what you lost, where and when. Answer the questions."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Write the shelf number of each of your things."
+                            }
+                          ]
+                        },
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "text": "  Swap. Now you work in the office. Ask questions and find the right thing: some things look the same."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "attrs": {
+                        "colwidth": [
+                          286
+                        ]
+                      },
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "picture",
+                              "attrs": {
+                                "id": "u52pic2",
+                                "src": "data:image/png;base64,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",
+                                "alt": "A lost property office with strange things on the shelves.",
+                                "placement": {
+                                  "widthMm": 65,
+                                  "heightMm": 36.6,
+                                  "fit": "contain",
+                                  "lockAspect": true,
+                                  "clearanceMm": 2
+                                },
+                                "w": 424
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 7,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "I lost…"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "About it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "When and where"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Shelf"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A blue hat",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "It has a yellow flower on it."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "On Monday, in the park"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "A small green suitcase",
+                              "marks": [
+                                {
+                                  "type": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "There’s only one shoe in it."
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "On Saturday, on the train"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "In the office this week",
+                  "marks": [
+                    {
+                      "type": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table",
+              "attrs": {
+                "look": "grid",
+                "padY": 4,
+                "fit": "page"
+              },
+              "content": [
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Shelf"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Thing"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "About it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableHeader",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Found"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "1"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a black umbrella"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a wooden handle"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tuesday, the number 9 bus"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "2"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a black umbrella"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a duck’s head handle"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Tuesday, the number 9 bus"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "3"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a grey umbrella"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a duck’s head handle"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Wednesday, the number 9 bus"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "4"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a brown bag"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "big, a laptop in it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "yesterday, the station café"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "5"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a brown bag"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "small, a sandwich and a book in it"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "yesterday, the station café"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "6"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a birthday present"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "not opened"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "today, platform 2"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "7"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "one left boot"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "new"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Monday, a taxi"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "tableRow",
+                  "content": [
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "8"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "a very big teddy bear"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "wearing a hat"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "tableCell",
+                      "content": [
+                        {
+                          "type": "paragraph",
+                          "content": [
+                            {
+                              "type": "text",
+                              "text": "Sunday, the train"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "textBox",
+              "attrs": {
+                "style": "box",
+                "tone": "grey",
+                "label": "Useful language",
+                "meta": "",
+                "side": "left",
+                "symbol": "",
+                "numbering": "none",
+                "width": "full"
+              },
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Good morning. I lost my umbrella on Tuesday. "
+                    },
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " What colour is it? Where did you lose it?"
+                    }
+                  ]
+                },
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "B:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " Is this it? "
+                    },
+                    {
+                      "type": "text",
+                      "text": "A:",
+                      "marks": [
+                        {
+                          "type": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "text": " No, mine was… / Yes, that’s it. Thank you."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "hub": {
+    "collectionId": "upr",
+    "resourceType": "activity",
+    "number": "052",
+    "title": "Lost and found",
+    "summary": "Learners describe two things they lost so that the lost property office can find the right ones.",
+    "focus": "Past simple and was / were: I lost…, It was on the bus. What colour is it?",
+    "level": "A2",
+    "minutes": 25,
+    "interaction": "Pairs",
+    "prep": "Print and cut",
+    "mode": "Face-to-face and online",
+    "energy": 2,
+    "description": "Each learner lost two things and visits the office, where the shelves hold a wedding cake, forty bananas and several things that look almost the same. The person in the office has to ask the right questions.",
+    "leadIn": "Ask learners what people often leave on buses and trains. What is the strangest thing?"
+  }
+}
