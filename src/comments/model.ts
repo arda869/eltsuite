@@ -73,8 +73,8 @@ export function oftenLike(uid: string, typed: string): string[] {
 }
 
 /** Where each card goes so that none lie over another: the open one level with its words, the rest making room. */
-export function level(items: { id: string; want: number; h: number }[], first: string | null, gap: number): Record<string, number> {
-  const list = [...items].sort((a, b) => a.want - b.want), out: Record<string, number> = {};
+export function level(items: { id: string; want: number; h: number; /** Where its words are, when it doesn't stand level with them: they keep the order of the page. */ top?: number }[], first: string | null, gap: number): Record<string, number> {
+  const list = [...items].sort((a, b) => (a.top ?? a.want) - (b.top ?? b.want)), out: Record<string, number> = {};
   if (!list.length) return out;
   const at = Math.max(0, list.findIndex((x) => x.id === first));
   out[list[at].id] = list[at].want;

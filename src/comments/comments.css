@@ -60,7 +60,7 @@
 .cx-box { display: flex; flex-direction: column; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 12px; background: var(--paper); }
 .cx-box:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); }
 .cx-layer .cx-box textarea { width: 100%; min-height: 36px; margin: 0; padding: 8px 12px 6px; border: 0; background: none; color: var(--ink); font: 14px/20px var(--sans); resize: none; outline: none; box-shadow: none; }
-.cx-box textarea::placeholder { color: var(--muted); opacity: 1; }
+.cx-box textarea::placeholder, :root[data-theme='dark'] .cx-box textarea::placeholder { color: var(--muted); opacity: 1; }
 .cx-tools { display: flex; align-items: center; gap: 0; padding: 0 4px 4px; }
 .cx-grow { flex: 1; }
 .cx-quiet { height: 30px; margin-right: 4px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
@@ -182,7 +182,10 @@
 .cx-foot > .cx-card > .cx-quote { margin: 16px 16px 0; }
 .cx-foot .cx-ib, .cx-foot .cx-send { width: 40px; height: 40px; }
 .cx-layer.cx-foot .cx-box textarea { font-size: 16px; }
-.cx-foot .cx-card.open .cx-scroll { max-height: 38vh; }
+.way-words:not(.cx-foot) .cx-card.open .cx-scroll { max-height: min(420px, 48vh, var(--room, 420px)); }
+.is-change .cx-by { flex-wrap: wrap; gap: 0 8px; }
+.cx-foot .cx-card.open .cx-scroll { max-height: 46vh; margin: 0 -12px; padding: 8px 12px 0; }
+.phone .cx-dot { border-radius: 9px 0 0 9px; }
 .cx-foot .cx-faces { right: -70px; } .cx-foot .cx-faces button { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { .cx-layer, .cx-layer * { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 @media print { .cx-layer { display: none; } }

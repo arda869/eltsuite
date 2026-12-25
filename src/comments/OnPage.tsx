@@ -107,11 +107,11 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
 
   // Small faces by the page's edge, one for each comment, level with its words.
   const faces = () => {
-    const s = phone ? 20 : 28, y = level(order.map((n) => ({ id: n.id, want: (at[n.id][0].top + at[n.id][0].bottom) / 2 - s / 2, h: s })), place.open, 6), left = phone ? g.limit - s - 1 : Math.min(g.sheet.right - s - 8, g.limit - s - 8);
+    const s = phone ? 18 : 28, y = level(order.map((n) => ({ id: n.id, want: (at[n.id][0].top + at[n.id][0].bottom) / 2 - s / 2, h: s })), place.open, 6), left = phone ? g.limit - s : Math.min(g.sheet.right - s - 8, g.limit - s - 8);
     return order.map((n) => { const last = n.said.length, busy = place.typing[n.id]?.length; return (
       <button key={'f' + n.id} type="button" className={'cx-dot' + (place.open === n.id ? ' on' : '') + (n.change ? ' change' : '') + (fin === n.id ? ' fin' : '')} style={{ left, top: 0, width: s, height: s, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour) }} data-note={n.id} aria-label={`${said(n)}${last > 1 ? `, ${last - 1} ${last === 2 ? 'reply' : 'replies'}` : ''}`} aria-expanded={place.open === n.id} data-tip={place.open === n.id ? undefined : n.change ? `${n.said[0].name} suggests a change` : `${n.said[0].name}: ${n.said[0].text.slice(0, 80)}`}
         onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => (place.open === n.id ? (place.setOpen(null), place.back()) : place.setOpen(n.id))}>
-        {fin === n.id ? <Tick size={16} /> : <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={s - 4} />}
+        {fin === n.id ? <Tick size={16} /> : <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={phone ? 16 : s - 4} />}
         {busy ? <span className="cx-dot-n busy"><i /><i /><i /></span> : last > 1 && <span className="cx-dot-n">{last}</span>}
       </button>); });
   };
@@ -119,7 +119,7 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
 
   if (phone) {
     const tabs = way === 'notes' ? (() => { const y = level(order.map((n) => ({ id: n.id, want: at[n.id][0].top, h: 28 })), null, 4); return order.map((n) => <button key={n.id} type="button" className={'cx-slip' + (n.change ? ' change' : '') + (place.open === n.id ? ' on' : '')} style={{ left: g.limit - 14, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour) }} data-note={n.id} aria-label={said(n)} aria-expanded={place.open === n.id} onClick={() => place.setOpen(place.open === n.id ? null : n.id)} />); })() : faces();
-    body = <>{tabs}{(draft || opened) && createPortal(<Foot at={() => place.linesOf(front!)} onKeys={keys} way={way} colour={opened?.colour ?? paperOf(place.me.id)} label={opened ? said(opened) : 'New comment'}>{draft ? <Draft place={place} quote close={<button type="button" className="cx-ib" aria-label="Close" onClick={place.cancel}><UiIcon name="close" size={18} /></button>} /> : <>{opened!.quote && <p className="cx-quote">{opened!.quote}</p>}{talk(opened!, true, shutBtn)}</>}</Foot>, document.body)}</>;
+    body = <>{tabs}{(draft || opened) && createPortal(<Foot host={host} at={() => place.linesOf(front!)} onKeys={keys} way={way} colour={opened?.colour ?? paperOf(place.me.id)} label={opened ? said(opened) : 'New comment'}>{draft ? <Draft place={place} quote close={<button type="button" className="cx-ib" aria-label="Close" onClick={place.cancel}><UiIcon name="close" size={18} /></button>} /> : <>{opened!.quote && <p className="cx-quote">{opened!.quote}</p>}{talk(opened!, true, shutBtn)}</>}</Foot>, document.body)}</>;
   } else if (way === 'words') {
     const lines = front ? at[front] : null;
     body = <>{faces()}{lines && <Pop key={front} lines={lines} g={g} off={seen.y} fixed={!!scroller} h={high[front!] ?? 0}>{(style, up) => <article ref={card(front!)} className={cls(opened, true, up ? ' up' : '')} style={{ ...style, width: W.words, ...(opened ? colour(opened.colour) : {}) }} aria-label={opened ? said(opened) : 'New comment'} onKeyDown={keys}>{draft ? <Draft place={place} /> : opened && talk(opened, true, shutBtn)}</article>}</Pop>}</>;
@@ -127,7 +127,7 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
     // Beside the words, wherever there is a side: its own, the pane's, or the blank edge of a wide page.
     const room = g.limit - g.text.right - 28, side = lane ? { left: lane.left - seen.x, width: lane.width } : g.free > 20 && room >= W.beside ? { left: Math.max(g.text.right + 28, Math.min(g.sheet.right + 16, g.limit - W.beside - 12)), width: W.beside } : null;
     const list = side ? order : opened ? [opened] : [], left = side?.left ?? g.limit - W.beside - 12, width = side?.width ?? W.beside;
-    const y = level([...list.map((n) => ({ id: n.id, want: wanted(n.id, 10, high[n.id] ?? 90, left), h: high[n.id] ?? 90 })), ...(draft ? [{ id: 'draft', want: wanted('draft', 10, high.draft ?? 130, left), h: high.draft ?? 130 }] : [])], front, GAP);
+    const y = level([...list.map((n) => ({ id: n.id, top: at[n.id][0].top, want: wanted(n.id, 10, high[n.id] ?? 90, left), h: high[n.id] ?? 90 })), ...(draft ? [{ id: 'draft', top: at.draft[0].top + .5, want: wanted('draft', 10, high.draft ?? 130, left), h: high.draft ?? 130 }] : [])], front, GAP);
     const to = front ?? hover, l = to && at[to] && y[to] !== undefined ? at[to].reduce((a, b) => (b.top < a.bottom - 4 ? { ...a, right: Math.max(a.right, b.right) } : a)) : null;
     const from = l && Math.min(l.right, left - 24);
     body = <>
@@ -141,7 +141,7 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
     const edge = g.sheet.right, spare = g.limit - g.sheet.right - 8, wide = spare >= 248 ? Math.min(W.notes, spare) : W.notes, under = g.limit - edge >= 12, peek = under ? Math.min(40, Math.max(18, g.free)) : 36;
     const rest = Math.min(under ? edge : g.limit, g.limit - wide - 8), shutAt = under ? edge + peek - wide : g.limit - peek;
     const isOut = (id: string) => id === front || (!!out && !draft) || fin === id;
-    const y = level([...order.map((n) => ({ id: n.id, want: wanted(n.id, isOut(n.id) ? 12 : 4, high[n.id] ?? 120, rest), h: isOut(n.id) ? high[n.id] ?? 120 : TAB })), ...(draft ? [{ id: 'draft', want: wanted('draft', 12, high.draft ?? 150, rest), h: high.draft ?? 150 }] : [])], front, 6);
+    const y = level([...order.map((n) => ({ id: n.id, top: at[n.id][0].top, want: wanted(n.id, isOut(n.id) ? 12 : 4, high[n.id] ?? 120, rest), h: isOut(n.id) ? high[n.id] ?? 120 : TAB })), ...(draft ? [{ id: 'draft', top: at.draft[0].top + .5, want: wanted('draft', 12, high.draft ?? 150, rest), h: high.draft ?? 150 }] : [])], front, 6);
     const place3 = (id: string): CSSProperties => { const o = isOut(id), h = !o && hover === id, x = fin === id ? (under ? edge - wide - 4 : g.limit) : o ? rest : h ? (under ? Math.min(edge, g.limit - wide - 8) - (wide - 232) : g.limit - 232) : shutAt; return { width: wide, transform: `translate(${x}px, ${y[id]}px)`, clipPath: `inset(-40px -90px -90px ${under ? Math.max(0, edge - x) : -40}px)` }; };
     const strip = (n: Note) => <button type="button" className="cx-strip" aria-label={`${said(n)}${n.said.length > 1 ? `, ${n.said.length - 1} replies` : ''}`} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => place.setOpen(n.id)}>
       <span className="cx-strip-in"><PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={22} /><span>{n.change ? <>{n.change.out && <del>{n.change.out}</del>} {n.change.put && <ins>{n.change.put}</ins>}</> : n.said[0].text}</span></span>
@@ -187,16 +187,17 @@ function Pop({ lines, g, off, fixed, h, children }: { lines: Box[]; g: Ground; o
     const top = fixed ? 0 : off - window.scrollY, below = window.innerHeight - (z.bottom + top) - 12, above = a.top + top - 160;
     setUp(below < h + 60 && above > below);
   }, [h]); // eslint-disable-line react-hooks/exhaustive-deps
+  const y0 = fixed ? 0 : off - window.scrollY, room = up ? a.top + y0 - 130 : window.innerHeight - (z.bottom + y0) - 18;
   const l = up ? a : z, right = Math.min(g.sheet.right, g.limit) - 12, left = Math.max(g.sheet.left + 8, Math.min(l.left - 16, right - W.words));
-  return <>{children({ left, top: up ? a.top - 10 - h : z.bottom + 10, opacity: up === null ? 0 : undefined, ['--nib' as string]: `${Math.max(18, Math.min(W.words - 30, Math.min(l.right, l.left + 60) - left - 12))}px` }, !!up)}</>;
+  return <>{children({ left, top: up ? a.top - 10 - h : z.bottom + 10, opacity: up === null ? 0 : undefined, ['--room' as string]: `${Math.max(120, Math.round(room - 98))}px`, ['--nib' as string]: `${Math.max(18, Math.min(W.words - 30, Math.min(l.right, l.left + 60) - left - 12))}px` }, !!up)}</>;
 }
 
 // On a phone: at the foot of the screen, over the keyboard, with the words it is about in sight above it.
-function Foot({ children, at, onKeys, way, colour, label }: { children: ReactNode; at: () => Box[]; onKeys: (e: React.KeyboardEvent) => void; way: Way; colour?: string; label: string }) {
+function Foot({ host, children, at, onKeys, way, colour, label }: { host: HTMLElement; children: ReactNode; at: () => Box[]; onKeys: (e: React.KeyboardEvent) => void; way: Way; colour?: string; label: string }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const t = window.setTimeout(() => { const top = el.current?.getBoundingClientRect().top ?? 0, l = at().at(-1); if (l && l.bottom > top - 24) window.scrollBy({ top: l.bottom - top + 48, behavior: 'smooth' }); }, 260);
+    const t = window.setTimeout(() => { const top = el.current?.getBoundingClientRect().top ?? 0, l = at().at(-1); let up: HTMLElement | null = host; while (up && !(/auto|scroll/.test(getComputedStyle(up).overflowY) && up.scrollHeight > up.clientHeight + 4)) up = up.parentElement; if (l && l.bottom > top - 24) (up ?? window).scrollBy({ top: l.bottom - top + 48, behavior: 'smooth' }); }, 260);
     return () => window.clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className={`cx-layer cx-foot way-${way}`} ref={el} role="dialog" aria-label={label} onKeyDown={onKeys} style={colour ? { ['--cn' as string]: colour } : undefined}><div className="cx-card open">{children}</div></div>;
+  return <div className={`cx-layer cx-foot way-${way}`} ref={el} role="dialog" aria-label={label} onKeyDown={onKeys} style={colour ? { ['--cn' as string]: colour } : undefined}><div className="cx-card open out">{children}</div></div>;
 }

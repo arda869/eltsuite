@@ -712,9 +712,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (teacher || modes.includes('edit') || modes.includes('suggest')) unmarkComment(session.doc, id);
   };
   const resolve = (id: string) => {
+    // Where its words are, for a comment kept without it: Undo brings it back to them.
+    const now = way && !threads[id]?.spot ? spots.find((x) => x.id === id) : undefined, spot = now && spotAt(editor, tabId, now.from, now.to);
     unmark(id);
     if (activeComment === id) setActiveComment(null);
-    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now() }).catch(() => {});
+    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now(), ...(spot ? { spot } : {}) }).catch(() => {});
   };
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => {});
   const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }));

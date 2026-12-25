@@ -129,8 +129,8 @@ export function Talk({ n, place, open, finishing, onDone, close }: { n: Note; pl
   const [text, setText] = useState(''), [all, setAll] = useState(false), scroll = useRef<HTMLDivElement>(null);
   const [head, ...rest] = n.said, last = rest.at(-1), typing = place.typing[n.id] ?? [];
   const hidden = open && !all && rest.length > 4 ? rest.length - 3 : 0;
-  const many = rest.length;
-  useEffect(() => { if (open && many) scroll.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); }, [many]); // eslint-disable-line react-hooks/exhaustive-deps
+  const many = rest.length, had = useRef(many);
+  useEffect(() => { if (open && many > had.current) scroll.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); had.current = many; }, [many]); // eslint-disable-line react-hooks/exhaustive-deps
   if (n.change) return (
     <div className="cx-talk is-change">
       <div className="cx-one">
