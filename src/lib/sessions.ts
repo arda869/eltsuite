@@ -1,4 +1,5 @@
 import { collection, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
+import { isSupportTab } from './proxy';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
 import { noteFeature } from '../discovery/store';
@@ -218,6 +219,7 @@ export function whenText(t: number) {
 // Each teacher's time zone, kept on their profile and in zones/{uid}, which colleagues can read
 // (so a meeting can show "12:00 PM for Sam, London"). Written only when it changes.
 export function saveMyZone(uid: string) {
+  if (isSupportTab()) return;
   const tz = localZone();
   const key = `${uid}:${tz}`;
   try {

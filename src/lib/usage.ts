@@ -1,3 +1,4 @@
+import { isSupportTab } from './proxy';
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { arrayUnion, doc, increment, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
@@ -104,7 +105,7 @@ export function UsageWatch() {
   const { pathname, search } = useLocation();
   const r = profile?.role === 'learner' ? 'learner' : profile?.role === 'teacher' ? 'teacher' : null;
   useEffect(() => {
-    if (user && r) startActivity(user.uid, r);
+    if (user && r && !isSupportTab()) startActivity(user.uid, r);
     else if (!user) stopActivity();
   }, [user?.uid, r]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

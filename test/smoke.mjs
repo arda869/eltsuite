@@ -8484,6 +8484,7 @@ const J = {
     if(await action.isEnabled())throw Error('Blank confirmation enables deletion');
     await dialog.getByText('Your classes, your learners’ accounts and work, and your files go for good.').waitFor();
     if(await dialog.getByText(/super admin|only admin/).count())throw Error('A teacher who runs nothing is told about admins');
+    await dialog.getByText('The teachers you share a class of yours with lose it too.').waitFor();
     await dialog.getByRole('textbox').fill('DELETE');
     await s.p.evaluate(()=>localStorage.setItem('mockDeleteError','Sign out and sign in again before deleting an account. Nothing has been deleted.'));
     await action.click();
@@ -8493,6 +8494,60 @@ const J = {
     await action.click();
     await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockDeleteRequest')||'{}').uid==='teacher1');
     await s.p.getByRole('heading',{name:'You need to sign in to see this.',exact:true}).waitFor();
+    await s.p.getByText('Your account, your classes and your files are being deleted.').waitFor();
+    return s;
+  },
+  'A paused account: one page over everything, and its own words when it is being deleted': async (b) => {
+    const s = await session(b); const p = s.p;
+    const account = (v) => p.evaluate(async (v) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), v, { merge: true }); }, v);
+    await p.goto(`${BASE}/class/${s.demo.classId}`);
+    await see(p, 'text=Demo class', 'a class');
+    await account({ suspended: true });
+    await p.getByRole('heading', { name: 'Your account is paused' }).waitFor();
+    await p.getByText('If you were changing something when it was paused, the last change may not be saved.').waitFor();
+    // Nothing else is left on the page to write in: no search, chats or bar.
+    await p.keyboard.press('Control+k');
+    await p.waitForTimeout(400);
+    if (await p.locator('[role=dialog], input, textarea, [contenteditable=true]').count()) throw Error('Something can still be written in while the account is paused');
+    await account({ suspended: true, deletionRequested: true });
+    await p.getByRole('heading', { name: 'Your account is being deleted' }).waitFor();
+    if (await p.getByText('are kept').count()) throw Error('An account being deleted is told that its work is kept');
+    await account({ suspended: false, deletionRequested: false });
+    await see(p, 'text=Demo class', 'the class again');
+    return s;
+  },
+  'Sign in as: a teacher’s own visits, status and time zone stay theirs, and Sign out goes back to the super admin': async (b) => {
+    const s = await session(b, { owner: true });
+    await s.p.evaluate(() => {
+      const a = JSON.parse(localStorage.mockauth); a.zed = { uid: 'zed', email: 'zed@example.com', displayName: 'Zed Moss' }; localStorage.mockauth = JSON.stringify(a);
+      const fs = JSON.parse(localStorage.getItem('mockfs')); fs['users/zed'] = { role: 'teacher', displayName: 'Zed Moss', email: 'zed@example.com', onboarding: 'done', tz: 'Asia/Tokyo' }; fs['zones/zed'] = { tz: 'Asia/Tokyo', at: 1 }; localStorage.setItem('mockfs', JSON.stringify(fs));
+    });
+    const openZed = async () => {
+      await s.p.goto(`${BASE}/admin?tab=teachers&t=zed`);
+      const go = s.p.getByRole('button', { name: 'Sign in as Zed' });
+      await go.waitFor({ timeout: 30000 });
+      const [tab] = await Promise.all([s.ctx.waitForEvent('page'), go.click()]);
+      await see(tab, '.proxy-bar:has-text("Viewing as Zed Moss")', 'the teacher’s view', 30000);
+      return tab;
+    };
+    const tab = await openZed();
+    await tab.goto(`${BASE}/`);
+    await see(tab, '.proxy-bar:has-text("Viewing as Zed Moss")', 'the teacher’s view after a reload', 30000);
+    await tab.goto(`${BASE}/timetable`);
+    await see(tab, '.proxy-bar', 'the teacher’s timetable', 30000);
+    await tab.waitForTimeout(2500);
+    const left = await tab.evaluate(async () => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), d = await import('/test/mock/database.ts');
+      return { zone: fs['zones/zed'].tz, tz: fs['users/zed'].tz, visits: Object.keys(fs).filter((k) => k.startsWith('usage/zed')).length, status: (await d.get(d.ref({}, 'presence/zed'))).val() };
+    });
+    if (left.zone !== 'Asia/Tokyo' || left.tz !== 'Asia/Tokyo') throw Error('Looking as a teacher changed their time zone: ' + JSON.stringify(left));
+    if (left.visits || left.status) throw Error('Looking as a teacher counts as their visit, or shows them online: ' + JSON.stringify(left));
+    // Sign out inside the view ends it: the tab closes, or starts again as the super admin.
+    await tab.getByRole('button', { name: /^Account/ }).click();
+    await tab.getByRole('menuitem', { name: 'Sign out' }).click();
+    if (!tab.isClosed()) await Promise.race([tab.waitForEvent('close', { timeout: 20000 }), tab.waitForFunction(() => !sessionStorage.getItem('ll.proxy') && !document.querySelector('.proxy-bar') && !/view…/.test(document.body.innerText), null, { timeout: 20000 })]);
+    await s.p.reload();
+    await s.p.getByRole('button', { name: 'Sign in as Zed' }).waitFor({ timeout: 30000 });
     return s;
   },
   'Admin account deletion confirmation': async (b) => {
