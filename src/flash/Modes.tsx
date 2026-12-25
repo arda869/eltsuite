@@ -709,7 +709,7 @@ function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
   useEffect(() => { const t = window.setTimeout(() => say(), 250); return () => window.clearTimeout(t); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   const answerWith = (text: string) => {
     if (!c || !s || fb) return;
-    const v = check(text, s.front, ruleFor(cfg, c, s.frontField, true)), ok = v === 'right';
+    const v = check(text, s.front, withGap(ruleFor(cfg, c, s.frontField, true), promptOf(s, 'front'))), ok = v === 'right';
     attempt(c.id, 'spell', 'none', ok ? 'right' : writtenOut(v, text));
     setGot((g) => ({ ...g, [c.id]: ok }));
     setFb({ verdict: v, typed: text });
