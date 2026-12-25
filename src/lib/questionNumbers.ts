@@ -110,7 +110,8 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
   const walk = (node: JSONContent, line?: Line) => {
     if (node.type === 'orderedList') {
       const type = String(node.attrs?.listType ?? '1'), set = typeof node.attrs?.start === 'number' && node.attrs.start !== 1;
-      let start = plainStarts.get(node) ?? 1;
+      // A list inside a table or a box keeps the first number the teacher gave it.
+      let start = plainStarts.get(node) ?? (set ? Number(node.attrs!.start) : 1);
       if (type === '1' && !set && plainStarts.has(node)) {
         start += moved;
         if (holdsQuestion(node) && start <= last) { moved += last + 1 - start; start = last + 1; }
