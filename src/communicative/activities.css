@@ -449,7 +449,7 @@ button.ca-die.ready:hover { transform: translateY(-2px) rotate(-4deg); }
 .ca-torn { list-style: none; margin: 0; padding: 0; gap: 10px; user-select: none; -webkit-user-select: none; }
 .ca-torn .ca-strip { grid-template-columns: 22px 1fr; padding: calc(16px * var(--dn-space, 1)) 22px calc(16px * var(--dn-space, 1)) 14px; border: 0; border-radius: 0; background: var(--paper);
   filter: drop-shadow(0 1px 1px rgba(0,0,0,.12)) drop-shadow(0 6px 10px rgba(0,0,0,.06));
-  clip-path: polygon(0 6%, 4% 0, 9% 5%, 15% 1%, 22% 6%, 29% 0, 36% 4%, 43% 1%, 51% 6%, 58% 2%, 65% 5%, 72% 0, 80% 5%, 87% 1%, 94% 6%, 100% 2%, 100% 95%, 95% 100%, 89% 95%, 82% 99%, 75% 94%, 68% 100%, 61% 96%, 54% 99%, 46% 94%, 39% 100%, 31% 95%, 24% 99%, 17% 94%, 10% 100%, 4% 95%, 0 99%);
+  clip-path: var(--cp-torn);
   cursor: grab; transition: transform .18s var(--ca-ease), opacity .18s; }
 .ca-torn .ca-strip:nth-child(even) { transform: rotate(.35deg); }
 .ca-torn .ca-strip:nth-child(3n) { transform: rotate(-.4deg); }
