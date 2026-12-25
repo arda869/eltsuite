@@ -1,6 +1,9 @@
 // Generated from the learner renderer scoring implementation. Run node scripts/sync-learning-core.mjs.
 // src/lib/pack.ts
-var norm = (s) => String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+var norm = (s) => {
+  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  return t.replace(/[.!?,;:]+$/, "").trim() || t;
+};
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
 function diffWords(expected, typed) {
   const e = words(expected).map(norm);
@@ -216,11 +219,12 @@ function questionIds(content, responses) {
   if (content) walk(content);
   return out;
 }
+var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
-  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
 }
 function normaliseKeepCase(s) {
-  return s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim().replace(/[.!?,;:]+$/, "").trim();
+  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim());
 }
 function textOf(r) {
   if (r && typeof r === "object" && !Array.isArray(r) && "fields" in r) return Object.values(r.fields ?? {}).filter((x) => typeof x === "string" && x.trim()).join(" \xB7 ");
@@ -244,6 +248,10 @@ var reflectAnswered = (r) => {
 };
 var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+var matchWant = (entry, r) => {
+  const { map, same } = entry, a = Array.isArray(r) ? r : [];
+  return same ? map.map((m, i) => m >= 0 && a[i] >= 0 && same[a[i]] === same[m] ? a[i] : m) : map;
+};
 function scoreQuestion(entry, r) {
   if (!entry || entry.ungraded) return { got: 0, max: 0 };
   switch (entry.kind) {
@@ -265,7 +273,7 @@ function scoreQuestion(entry, r) {
     }
     case "match": {
       const arr2 = Array.isArray(r) ? r : [];
-      return { got: entry.map.filter((m, i) => m >= 0 && arr2[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
+      return { got: matchWant(entry, r).filter((m, i) => m >= 0 && arr2[i] === m).length, max: entry.map.filter((m) => m >= 0).length };
     }
     case "drop":
       if (!entry.answer.trim()) return { got: 0, max: 0 };

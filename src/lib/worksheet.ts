@@ -25,7 +25,7 @@ import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './cl
 import { isScored, optionLetter } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
-import { dropSourceNumbers, olStarts } from './olNumbers';
+import { dropSourceNumbers } from './olNumbers';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
 import type { JSONContent } from '@tiptap/react';
 import { boxPhoto, boxWords, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
@@ -34,7 +34,8 @@ import { cellWords, docxTable } from './tableDocx';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun, ColumnBreak, PageBreak } from 'docx';
 import type { ExportTask } from './textformat';
 import { youngIcons, type YoungAction } from '../lessons/young';
-import { packAnswerText, scorePack, splitPack, type PackKind } from './pack';
+import { highlightText, packAnswerText, packWordRange, scorePack, splitPack, type PackKind } from './pack';
+import { matchOptions, mixed, splitWords } from './questions';
 import { keyPack } from './keyedBlocks';
 import type { DefData } from '../editor/Definition';
 import { highlightBg } from '../editor/Highlight';
@@ -160,18 +161,6 @@ export type Options = { code?: LessonCode | null; lessonStyle?: import('./lesson
 // letter: the version printed, a circle after the title; sheets: which worksheets to print, by key (all when left out); lesson: false leaves the lesson's own pages out; learner: a learner's own copy (its key pages are not "for the teacher")
 
 const abc = (x: string, y: string) => x.localeCompare(y, undefined, { sensitivity: 'base' });
-// The same order every time for the same words (a jumbled sentence stays jumbled the same way).
-const seeded = (list: string[], seed: string) => {
-  let h = 0;
-  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    h = (h * 1103515245 + 12345) | 0;
-    const j = Math.abs(h) % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-};
 const LET = 'abcdefghijklmnop';
 const UP = 'ABCDEFGHIJKLMNOP';
 const text = (n?: JSONContent): string => (n ? (n.text ?? '') + (n.content ?? []).map(text).join('') : '');
@@ -203,11 +192,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const activityBlocks: Record<string, Block[]> = {};
   const activityRuns: Record<string, Record<string, Run[]>> = {};
   let cur: Block[] = blocks;
-  // Numbered lists carry on through the task, so no two questions share a number.
-  const listStart = olStarts(t.content);
   const answers: (WsTask['answers'][number] & { line?: string })[] = [];
   // Which questions show a number, and which: decided once, for screen and paper (questionNumbers.ts).
   const numbering = numberQuestions(t.content), plainExamples = numberedExamples(t.content);
+  // Numbered lists carry on through the task, so no two questions share a number.
+  const listStart = numbering.starts;
   let n = 0;
   let onPaper = 0; // numbers a printed game took, which the screen doesn't count
   const numbered = (a: Record<string, any>) => { const own = numbering.lines[a.id] ? numbering.numbers[a.id] : (numbering.numbers[a.id] ?? n - onPaper + 1) + onPaper; n = own; };
@@ -430,15 +419,12 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       const m0 = marks;
       const al = answers.length;
       const cl = cur.length;
+      n = -1; // its own numbers, from 0, as on screen
       walk({ ...node, attrs: { ...a, example: false } }, list, mark);
       const got = answers.splice(al);
       n = n0;
       marks = m0;
       const made = cur.splice(cl).filter((b) => b.kind !== 'lines');
-      made.forEach((b) => {
-        if (b.kind === 'p') b.runs = b.runs.map((r) => (r.num !== undefined ? { ...r, num: 0 } : r));
-        if (b.kind === 'match') b.n = 0;
-      });
       cur.push(...made);
       const ans = node.type === 'writing' ? String(a.model ?? '') : got.map((x) => x.text.replace(/^Model: /, '')).join('; ');
       if (ans) cur.push({ kind: 'p', runs: [{ t: 'Example: ', italic: true }, { t: ans, ex: true }] });
@@ -514,7 +500,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const open = !Array.isArray(a.pairs) && Array.isArray(a.left);
         const pairs: { left: string; right: string }[] = open ? (a.left as unknown[]).map((left) => ({ left: String(left ?? ''), right: '' })) : a.pairs ?? [];
         const extras: string[] = a.extras ?? [];
-        const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()).sort(abc) : [...pairs.map((p) => p.right), ...extras].sort(abc);
+        // The options have the letters they have on screen.
+        const right = open ? ((a.right ?? []) as unknown[]).map(String).filter((x) => x.trim()) : matchOptions(pairs.map((p) => p.right), extras, String(a.id ?? 'ws'));
         numbered(a);
         const first = n;
         n += Math.max(1, pairs.length) - 1;
@@ -622,7 +609,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         marks++;
         answer(a, a.sentence ?? '');
         // Without the key a learner's copy has the words as they were mixed for them.
-        const words = a.sentence || !Array.isArray(a.words) ? seeded(String(a.sentence ?? '').split(/\s+/), String(a.sentence ?? '')) : (a.words as unknown[]).map(String);
+        const words = a.sentence || !Array.isArray(a.words) ? mixed(splitWords(String(a.sentence ?? '')), String(a.id ?? 'ws')) : (a.words as unknown[]).map(String);
         cur.push({ kind: 'p', runs: [...numOf(a), { t: words.join(' / '), italic: true }] });
         const said = own(a.id)?.text;
         cur.push({ kind: 'lines', n, count: 1, ...(said ? { text: said } : {}), ...keyed(a, { ans: String(a.sentence ?? '') }) });
@@ -678,11 +665,12 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           case 'transform':
             cur.push({ kind: 'p', runs: [...pre, ...richOr(a, 'first', String(d.first ?? ''))] });
             cur.push({ kind: 'p', runs: [...richOr(a, 'before', String(d.before ?? '')), { t: ' ' }, { blank: 24 }, { t: ' ' }, ...(d.keyWord ? [{ t: String(d.keyWord).toUpperCase(), bold: true, kw: true, stem: true }, { t: ' ' }] : []), ...richOr(a, 'after', String(d.after ?? ''))] });
+            if (packWordRange(d)) cur.push({ kind: 'note', text: packWordRange(d) });
             break;
           case 'highlight': {
             const instr: Run[] = richWordsOf(a, 'instruction') ? richOr(a, 'instruction', '') : [{ t: String(d.instruction ?? ''), bold: true }];
-            if(pub.format==='dialogue'&&Array.isArray(pub.turns)){cur.push({kind:'p',runs:[...pre,...instr]});pub.turns.forEach((turn:{speaker:string;start:number;end:number})=>cur.push({kind:'p',runs:[{t:turn.speaker?turn.speaker+': ':'',bold:true},{t:pub.toks.slice(turn.start,turn.end).join(' ').replace(/\s+([.,!?;:])/g,'$1')}]}));}
-            else cur.push({ kind: 'p', runs: [...pre, ...instr, { t: ' ' }, { t: pub.toks.join(' ') }] });
+            if(pub.format==='dialogue'&&Array.isArray(pub.turns)){cur.push({kind:'p',runs:[...pre,...instr]});pub.turns.forEach((turn:{speaker:string;start:number;end:number})=>cur.push({kind:'p',runs:[{t:turn.speaker?turn.speaker+': ':'',bold:true},{t:highlightText(pub,turn.start,turn.end)}]}));}
+            else cur.push({ kind: 'p', runs: [...pre, ...instr, { t: ' ' }, { t: highlightText(pub) }] });
             break;
           }
           case 'sentences':

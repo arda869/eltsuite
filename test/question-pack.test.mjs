@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import * as server from '../functions/learning/question-core.js';
 
-const bundle = await build({ stdin: { contents: ['pack', 'questions', 'questionNumbers', 'questionNames', 'snake', 'calendar'].map((m) => `export * from './src/lib/${m}.ts'`).join('\n') + "\nexport { shuffle } from './src/lib/questions.ts';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false });
+const bundle = await build({ stdin: { contents: ['pack', 'questions', 'questionNumbers', 'questionNames', 'snake', 'calendar', 'letterPattern'].map((m) => `export * from './src/lib/${m}.ts'`).join('\n') + "\nexport { shuffle } from './src/lib/questions.ts';", resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', write: false });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const pq = (kind, data, attrs = {}) => ({ type: 'doc', content: [{ type: 'pq', attrs: { id: 'q1', kind, data, ...attrs } }] });
 const split = (kind, data) => { const s = m.splitKey(pq(kind, data)); return { pub: s.content.content[0].attrs.data, key: s.key.q1, back: m.mergeKey(s.content, s.key).content[0].attrs.data }; };
@@ -130,4 +130,88 @@ test('word snake: bigger letters in shorter rows on a phone', () => {
 test('the answer to sentences in order isn’t cut short', () => {
   const long = 'This is a sentence that goes on for rather longer than forty letters.', { key, pub } = split('sentences', { items: [long, 'Short.'] });
   assert.ok(m.packAnswerText(key, pub).includes(long));
+});
+
+test('find the mistake: the word the teacher marked is the mistake, not the first one like it', () => {
+  const data = { sentence: 'He has a car and he has went home.', wrong: 'has', at: 6, fixes: ['had'] };
+  const { key, back } = split('fix', data);
+  same(key.k.range, [6]);
+  assert.equal(back.at, 6);
+  same(m.scorePack(key, { pick: [6], fix: 'had' }), { got: 2, max: 2 });
+  assert.equal(m.scorePack(key, { pick: [1], fix: 'had' }).got, 0);
+  // A question saved before this has no place: the first one, as it was.
+  const old = split('fix', { ...data, at: undefined });
+  same(old.key.k.range, [1]);
+  assert.equal(old.back.at, undefined);
+});
+
+test('find the mistake: a word beside a quotation mark or a bracket is found', () => {
+  for (const [sentence, wrong] of [['She said, “He goes”', 'goes'], ['They (was) late.', 'was'], ['‘I seen’ it.', 'seen']]) {
+    const { key } = split('fix', { sentence, wrong, fixes: ['x'] });
+    assert.equal(m.scorePack(key, { pick: key.k.range, fix: 'x' }).got, 2, sentence);
+    assert.ok(sentence.split(' ')[key.k.range[0]].includes(wrong), sentence);
+  }
+});
+
+const one = (type, attrs) => ({ type: 'doc', content: [{ type, attrs: { id: 'q1', ...attrs } }] });
+test('matching: two items with the same match can have either of them, once each', () => {
+  const pairs = [{ left: 'cat', right: 'animal' }, { left: 'dog', right: 'animal' }, { left: 'rose', right: 'plant' }];
+  const s = m.splitKey(one('match', { pairs })), k = s.key.q1, [a, b, c] = k.map;
+  for (const core of [m, server]) {
+    same(core.scoreQuestion(k, [b, a, c]), { got: 3, max: 3 });
+    assert.equal(core.scoreQuestion(k, [c, b, a]).got, 1, 'another word is still wrong');
+    assert.equal(core.scoreQuestion({ kind: 'match', map: [a, b, c] }, [b, a, c]).got, 1, 'a key saved before this');
+  }
+  assert.equal(m.splitKey(one('match', { pairs: pairs.slice(1) })).key.q1.same, undefined);
+});
+
+test('word order never starts as the answer when another order exists', () => {
+  for (let i = 0; i < 300; i++) {
+    const words = (sentence) => m.splitKey({ type: 'doc', content: [{ type: 'order', attrs: { id: 'o' + i, sentence } }] }).content.content[0].attrs.words;
+    for (const s of ['Go home', 'I am here', 'She works in a shop.']) {
+      const got = words(s);
+      assert.notEqual(got.join(' '), s);
+      assert.deepEqual([...got].sort(), s.split(' ').sort());
+    }
+    assert.deepEqual(words('no no'), ['no', 'no']);
+  }
+});
+
+test('an answer that is only a punctuation mark is that mark', () => {
+  for (const core of [m, server]) for (const caseSensitive of [false, true]) {
+    const k = { kind: 'gap', answers: ['?'], caseSensitive };
+    assert.equal(core.scoreQuestion(k, '?').got, 1);
+    assert.equal(core.scoreQuestion(k, '!').got, 0);
+    assert.equal(core.scoreQuestion({ kind: 'gap', answers: ['home'], caseSensitive }, 'home.').got, 1, 'an end stop after a word is let go, as before');
+  }
+});
+
+test('key word transformations take any dash, as a gap does', () => {
+  const { key } = split('transform', { first: 'x', keyWord: 'well', before: '', after: '', answers: ['well-known'], min: 1, max: 5 });
+  for (const said of ['well-known', 'well‑known', 'well–known']) assert.equal(m.scorePack(key, said).got, 1, said);
+});
+
+test('highlight keeps its lines, and has no space the teacher didn’t type', () => {
+  const text = 'I {{slep}}t late.\nThen I went (home).';
+  const { pub, key, back } = split('highlight', { text });
+  assert.equal(m.highlightText(pub), 'I slept late.\nThen I went (home).');
+  assert.equal(back.text, text);
+  assert.equal(key.k.groups.length, 1);
+  // Saved before this: words only. What stands at the end of a word goes to it.
+  assert.equal(m.highlightText({ toks: ['We', 'left', '.', 'Then', 'home', '.'] }), 'We left. Then home.');
+});
+
+test('a letter gap passes over a space and a sign, and takes letters of any language', () => {
+  assert.deepEqual(['a', 'É', 'ğ', '7'].map(m.isLetter), [true, true, true, true]);
+  assert.deepEqual([' ', '’', "'", '-', '.'].map(m.isLetter), [false, false, false, false, false]);
+});
+
+test('which words in a bank are extra isn’t in the learners’ copy', () => {
+  const doc = { type: 'doc', content: [{ type: 'wordbank', attrs: { extras: ['zebra', 'apple'] } }, { type: 'paragraph', content: [{ type: 'dropgap', attrs: { id: 'd1', answer: 'milk' } }] }] };
+  const s = m.splitKey(doc);
+  assert.ok(!JSON.stringify(s.content).includes('extras'));
+  assert.deepEqual(s.content.content[0].attrs.words, ['apple', 'milk', 'zebra']);
+  assert.deepEqual([...m.mergeKey(s.content, s.key).content[0].attrs.extras].sort(), ['apple', 'zebra']);
+  // A copy saved before this still says which are extra.
+  assert.deepEqual(m.mergeKey({ type: 'doc', content: [{ type: 'wordbank', attrs: { words: ['b', 'a'], extras: ['b'] } }] }, {}).content[0].attrs.extras, ['b']);
 });
