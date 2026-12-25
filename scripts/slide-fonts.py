@@ -4,7 +4,7 @@ PowerPoint can only carry plain cuts of a font in a file (regular, bold, italic)
 fonts the lesson itself uses, at the size and weights it uses them. Run by hand when one of those changes:
 
   pip install fonttools brotli
-  npm pack @fontsource-variable/fraunces @fontsource/karla @fontsource/kalam   (unpacked in FOLDER)
+  npm pack @fontsource-variable/fraunces @fontsource/karla @fontsource/kalam @fontsource/playpen-sans   (unpacked in FOLDER)
   python3 scripts/slide-fonts.py FOLDER
 
 It writes public/fonts/slides/*.ttf and prints the rows of WIDTHS in src/slides/metrics.ts.
@@ -83,9 +83,8 @@ if __name__ == '__main__':
     cut(joined(find('karla-latin-400-italic.woff')), 'Karla', 'Italic')
     cut(joined(find('kalam-latin-400-normal.woff')), 'Kalam', 'Regular')
     cut(joined(find('kalam-latin-700-normal.woff')), 'Kalam', 'Bold')
-    cut(TTFont(f'{FONTS}/atkinson/Regular.ttf'), 'Atkinson Hyperlegible', 'Regular')
-    cut(TTFont(f'{FONTS}/atkinson/Bold.ttf'), 'Atkinson Hyperlegible', 'Bold')
-    cut(TTFont(f'{FONTS}/atkinson/Italic.ttf'), 'Atkinson Hyperlegible', 'Italic')
-    for name, file in (('fraunces', 'Fraunces'), ('karla', 'Karla'), ('kalam', 'Kalam'), ('atkinson', 'AtkinsonHyperlegible')):
+    cut(joined(find('playpen-sans-latin-400-normal.woff')), 'Playpen Sans', 'Regular')
+    cut(joined(find('playpen-sans-latin-700-normal.woff')), 'Playpen Sans', 'Bold')
+    for name, file in (('fraunces', 'Fraunces'), ('karla', 'Karla'), ('kalam', 'Kalam'), ('playpen', 'PlaypenSans')):
         regular, bold = widths(f'{OUT}/{file}-Regular.ttf'), widths(f'{OUT}/{file}-Bold.ttf')
         print(f"  {name}: [\n    '{regular}',\n    '{bold}',\n  ],")

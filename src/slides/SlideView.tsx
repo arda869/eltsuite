@@ -7,7 +7,7 @@ import { heightOf, linesOf, RAISED } from './text';
 // laid out by the browser: every word stands where the file has it.
 const FAMILY: Record<Face, string> = {
   georgia: 'Georgia, Gelasio, Fraunces, serif', arial: 'Arial, "Liberation Sans", sans-serif', segoe: '"Segoe Print", Kalam, cursive',
-  fraunces: 'Fraunces, Georgia, serif', karla: 'Karla, Arial, sans-serif', kalam: 'Kalam, "Segoe Print", cursive', atkinson: '"Atkinson Hyperlegible", Arial, sans-serif',
+  fraunces: 'Fraunces, Georgia, serif', karla: 'Karla, Arial, sans-serif', kalam: 'Kalam, "Segoe Print", cursive', playpen: '"Playpen Sans", Arial, sans-serif',
 };
 const P = 72;
 
