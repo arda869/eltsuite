@@ -9,7 +9,7 @@ const stand = { name: 'stand-ins', setup(b) {
   b.onResolve({ filter: /^firebase\/|\/firebase$|\/discovery\/store$|\/site$|^react$/ }, () => ({ path: 'stand', namespace: 'stand' }));
   b.onLoad({ filter: /.*/, namespace: 'stand' }, () => ({ loader: 'js', contents: `
     export class FieldPath {} export const deleteField = () => 'gone', setDoc = async (_r, d, o) => { globalThis.__savedLive.push([d, o]); };
-    const no = () => ({}); export const rtdb = {}, onValue = () => () => {}, ref = () => ({}); export const db = {}, learnOrigin = '';
+    const no = () => ({}); export const db = {}, learnOrigin = '';
     export { ${NAMES.map((n) => 'no as ' + n).join(', ')} };` }));
 } };
 const load = async (file) => {
