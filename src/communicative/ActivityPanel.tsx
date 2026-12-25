@@ -26,7 +26,7 @@ import { moveChild } from './moveChild';
 import { ownTitle } from './richFields';
 import { WordRows } from './WordRows';
 import { changeWithUndo } from '../editor/rowKeys';
-import { configFromNode, isBlankMaze, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
+import { configFromNode, isBlankMaze, RETIRED_KINDS, RETIRED_NOTE, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { savedSettings, wayOfSettings } from './way';
 import { SpotPanel } from './SpotPanel';
 import { useActivityHalf, useTaskInteraction } from './wayContext';
@@ -37,7 +37,7 @@ import { useActivityHalf, useTaskInteraction } from './wayContext';
 
 const up = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** Fields that hold a sentence: a box that shows all of it. */
-const SENTENCES: Partial<Record<ActivityConfig['kind'], string[]>> = { opinion: ['title'], sealedBids: ['title', 'correction', 'note'], compareAccounts: ['title'], logicGrid: ['title'], passWrite: ['title'], guessChart: ['title'], pairedCrossword: ['clue'], formFill: ['question'], findPartner: ['title', 'match'] };
+const SENTENCES: Partial<Record<ActivityConfig['kind'], string[]>> = { opinion: ['title'], sealedBids: ['title', 'correction', 'note'], compareAccounts: ['title'], logicGrid: ['title'], passWrite: ['title'], guessChart: ['title'], pairedCrossword: ['clue'], hangman: ['clue'], formFill: ['question'], findPartner: ['title', 'match'] };
 /** Kinds that show words alone, wherever they are played: a picture on one of these would never be seen. */
 const WORDS_ONLY = ['passWrite', 'snap'];
 
@@ -118,6 +118,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   };
   return (
     <>
+      {RETIRED_KINDS.includes(c.kind) && <PHint>{RETIRED_NOTE}</PHint>}
       {item && n !== null && (
         <section className="el-sec ca-panel-part" aria-label={`This ${noun}`}>
           <div className="ca-panel-which">

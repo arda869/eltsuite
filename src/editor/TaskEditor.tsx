@@ -1205,7 +1205,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         <EditorContent editor={editor} className="doc" />
         <TableInsert editor={editor} host={host} />
         {handles && <BlockHandles editor={editor} host={host} space={classId} elements={hasElementBar} />}
-        {handles && <ElementBar editor={editor} host={host} space={classId} />}
+        {/* A training note has no pane, but its elements have the same bar and settings. Messages and plain fields hold only text and questions. */}
+        {(handles || (!textOnly && !classId.startsWith('chat:'))) && <ElementBar editor={editor} host={host} space={classId} />}
         {handles && <TableHandles editor={editor} host={host} />}
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
         <MentionMenu menu={mention} />

@@ -30,7 +30,6 @@
 .el-panel .ca-panel-settings .ca-setting > small { font-size: 12px; line-height: 1.45; color: var(--muted); }
 .el-panel .ca-panel-settings .ca-setting input:not([type="checkbox"]), .el-panel .ca-panel-settings .ca-setting textarea, .el-panel .ca-panel-item input:not([type="checkbox"]), .el-panel .ca-panel-item textarea { box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 400 14px var(--sans); color: var(--ink); }
 .el-panel .ca-panel-settings .ca-switch, .el-panel .ca-panel-item .ca-switch { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 30px; margin: 0; font: 400 13px var(--sans); color: var(--ink); }
-.el-panel .ca-panel-settings .ca-colour-setting { flex-direction: row; align-items: center; justify-content: space-between; min-height: 36px; font-size: 13px; color: var(--ink); }
 .el-panel .ca-panel-item:empty { display: none; }
 .el-panel .ca-panel-item { display: flex; flex-direction: column; gap: 8px; }
 .ca-panel-acts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -52,7 +51,6 @@
 /* What the whole window always offers, at its foot: the try-out, the paper view, ideas. */
 .el-panel .ca-panel-foot { position: sticky; bottom: -12px; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -16px -12px; padding: 12px 16px; border-top: 1px solid var(--hair); background: var(--paper); }
 .el-panel .ca-panel-foot .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
-.el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
 /* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
 .ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }
 /* Not ready to start: the box learners wait at, which never scrolls. */

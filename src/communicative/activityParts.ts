@@ -3,7 +3,7 @@ import { gridColumns, type GridColumn } from './ItemGrid';
 import { isGrid } from './gridgame/game';
 import { configForLearner, currentPerson, initialActivity, stateForLearner, transition, type ActivityState } from './state';
 import { isBlankMaze, type ActivityConfig, type ActivityItem, type ActivityKind, type ActivitySettings } from './model';
-import { crosswordOf } from './gameModel';
+import { ALPHABET, crosswordOf, hangmanPattern, wordOf } from './gameModel';
 import { budgetOf } from './pairModel';
 import { snapCardCount, snapQuestion } from './snap';
 import { tileGrid, touchingEdges } from './tiles';
@@ -15,11 +15,11 @@ import { tileGrid, touchingEdges } from './tiles';
 
 /** The kinds edited on their own look. The others still open the older form. */
 export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture',
-  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill', 'spot', 'compareAccounts', 'guessChart', 'languageMaze', 'logicGrid', 'pairedCrossword'];
+  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'counters', 'tiles', 'passWrite', 'formFill', 'spot', 'compareAccounts', 'guessChart', 'languageMaze', 'logicGrid', 'pairedCrossword', 'hangman', 'caseConference'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
-export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'passWrite'];
+export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner', 'snap', 'passWrite', 'hangman'];
 /** Kinds whose parts can't be added or taken away: a timer has none, and Spot the difference has its two pictures. */
 export const FIXED_KINDS: readonly ActivityKind[] = ['speaking', 'spot'];
 
@@ -70,6 +70,7 @@ export function wholeWords(c: ActivityConfig): WholeWord[] {
       ...(s.logicColumns ?? []).map((x, n): WholeWord => ({ key: `col-${n}`, label: `Column ${n + 1}`, shown: x.trim() || MISSING, saved: x, set: words => label('logicColumns', n, words) })),
       ...(s.logicRows ?? []).map((x, n): WholeWord => ({ key: `row-${n}`, label: `Row ${n + 1}`, shown: x.trim() || MISSING, saved: x, set: words => label('logicRows', n, words) })),
     ]; }
+    case 'caseConference': return s.caseQuestion?.trim() ? [{ key: 'caseQuestion', label: 'The question', shown: s.caseQuestion, set: caseQuestion => ({ caseQuestion }) }] : [];
     // “1:30”, or whole minutes. Anything else leaves the time as it was.
     case 'speaking': return s.timerDirection === 'up' ? [] : [{ key: 'seconds', label: 'Time', shown: clock(s.seconds ?? 60), set: words => {
       const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(words.trim()), seconds = m ? Number(m[1]) * 60 + Math.min(59, Number(m[2] ?? 0)) : 0;
@@ -135,6 +136,10 @@ const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
   logicGrid: () => ({}),
   // One learner's half: their own words, to explain to their partner.
   pairedCrossword: (c, _row, seat, other, half) => ({ crossword: { ...crosswordOf(c.items), roles: { [seat]: half === 'B' ? 'b' : 'a', [other]: half === 'B' ? 'a' : 'b' } } }),
+  // The word as everyone sees it once it is guessed.
+  hangman: (c, row) => ({ hangman: { at: row, item: c.items[row].id, guessed: [], wrong: [], pattern: hangmanPattern(wordOf(c.items[row]) || MISSING, ALPHABET), status: 'won', suggestions: {}, results: [{ item: c.items[row].id, result: 'won', wrong: 0 }], done: row === c.items.length - 1, total: c.items.length } }),
+  // The evidence and every role, as the group sees them at the end.
+  caseConference: () => ({ phase: 'revealed' }),
 };
 export const hasMoment = (kind: ActivityKind) => !!MOMENTS[kind];
 /** Whether the look shows “…” where a part of an item has no words yet. An opening line can be left out, a space with

@@ -104,7 +104,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .bp-toss.go, .bp-toss.go .bp-die-shadow { animation: none; } .bp-cube { transition: none; } }
 
-/* Start and Finish as a card in the list of squares (ItemCards.tsx): a light tint with a dashed starting line and an
+/* Start and Finish as a card in the list of squares: a light tint with a dashed starting line and an
    arrow, or a chequered strip, and a big level word. */
 .sf-sq { --sf: var(--accent); position: relative; overflow: hidden; }
 .sf-line { position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: repeating-linear-gradient(180deg, var(--sf) 0 11px, transparent 11px 18px); }

@@ -188,7 +188,6 @@ html[data-theme='dark'] :is(.ca-rank:not(.ca-diamond-live), .ca-torn) { filter: 
 .ca-pal-plum { --accent: #8d5aa8; --accent-text: #6b3d86; --tint: #f4edf7; --tint-strong: #e5d5ee; }
 .ca-pal-sunshine { --accent: #dea32a; --accent-text: #8c600a; --tint: #fdf6e2; --tint-strong: #f8e7b8; }
 .ca-pal-slate { --accent: #5b6b7a; --accent-text: #3e4a56; --tint: #eff1f4; --tint-strong: #dbe0e6; }
-.ca-colour-setting { display: flex; align-items: center; gap: 12px; }
 .ca-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .ca-swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 3px solid var(--paper); background: var(--accent); box-shadow: 0 0 0 1px var(--hair-strong); cursor: pointer; }
 .ca-swatch.ca-pal-class { background: conic-gradient(var(--accent) 0 50%, var(--tint-strong) 0); }
@@ -270,10 +269,6 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 
 /* ---------------------------------------------------------------- Item grid (editor) */
 /* Items as a calm spreadsheet: type, Tab, paste from Excel. Paper, hairlines and one accent, like the packs. */
-.ca-grid-wrap { margin: 14px 0 6px; }
-.ca-grid-head { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 8px; }
-.ca-grid-head b { font: 700 12px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
-.ca-grid-head .ca-cards-toggle { margin-left: auto; }
 .ig { --ig-line: color-mix(in srgb, var(--ink) 10%, transparent); position: relative; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--ig-line), var(--cp-lift-low); overflow: hidden; user-select: none; }
 .ig-row { display: grid; grid-template-columns: var(--ig-cols); align-items: stretch; border-top: 1px solid var(--ig-line); }
 .ig-row:first-child { border-top: 0; }
@@ -300,7 +295,7 @@ label.ca-switch input:focus-visible { outline: 2px solid var(--accent); outline-
 .ig-ghost select { opacity: .35; }
 /* The cards themselves (for pictures and formatting) open on request. */
 .ca-cards-hidden > .ca-rich-items { display: none; }
-.ca-editor-preview, .ca-editor-side { min-width: 0; }
+.ca-editor-preview { min-width: 0; }
 
 /* Taboo: a card of a sensible size, the words to avoid plain (not struck through), one rounded frame. */
 .ca-kind-taboo .ca-private { max-width: 420px; margin-inline: auto; }

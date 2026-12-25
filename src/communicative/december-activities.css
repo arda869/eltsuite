@@ -1,6 +1,6 @@
 /* The same compact controls across activity authoring, previews and learner actions. */
-.ca-preview-open .btn, .ca-preview-bar .btn, .ca-deal .btn, .ca-response-footer .btn, .ca-agreement-card .btn { box-sizing: border-box; min-height: 32px; height: 32px; padding: 0 12px; gap: 8px; font: 600 13px var(--sans); }
-.ca-preview-open, .ca-preview-bar, .ca-deal-acts { gap: 8px; }
+.ca-preview-bar .btn, .ca-deal .btn, .ca-response-footer .btn, .ca-agreement-card .btn { box-sizing: border-box; min-height: 32px; height: 32px; padding: 0 12px; gap: 8px; font: 600 13px var(--sans); }
+.ca-preview-bar, .ca-deal-acts { gap: 8px; }
 .ca-stage-main { min-width: 0; container-type: inline-size; }
 .ca-with-progress { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; container-type: inline-size; }
 .ca-progress { padding: 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--paper); min-width: 0; align-self: start; }
@@ -79,8 +79,6 @@
 .ca-maze > button > small { font: 700 10px var(--sans); color: var(--accent-text); text-transform: uppercase; }
 .ca-maze .ca-maze-step { position: absolute; right: 4px; top: 3px; color: var(--muted); font: 600 10px var(--sans); }
 .ca-response-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font: 400 13px/1.4 var(--sans); }
-.ca-maze-key { padding: 10px; border: 1px solid var(--hair); border-radius: 10px; display: grid; gap: 10px; }
-.ca-maze-key > p { margin: 0; }
 @keyframes ca-maze-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .ca-logic { display: flex; align-items: flex-start; gap: calc(20px * var(--dn-space, 1)) 20px; flex-wrap: wrap; }
 .ca-logic-scroll { min-width: 0; max-width: 100%; overflow: auto; }

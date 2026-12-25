@@ -7,9 +7,10 @@ import { LineDrawer } from './CounterLines';
 import { ACTIVITY_COLOURS, type ActivityConfig, type ActivityKind, type ActivitySettings } from './model';
 import { DEFAULT_BUDGET } from './pairModel';
 import { PASS_LINES, passLines } from './passWrite';
-import { crosswordLetters, crosswordOf, wordOf } from './gameModel';
+import { crosswordLetters, crosswordOf, livesOf, MAX_LIVES, MIN_LIVES, wordOf } from './gameModel';
 import { LogicSettings } from './LogicPanel';
 import { MazeSettings } from './MazePanel';
+import { WordRows } from './WordRows';
 import { SNAP_PENALTIES, snapCardCount, snapPenalty } from './snap';
 import { TILE_GRIDS, tileGrid, tilePairsNeeded } from './tiles';
 import { DOMINO_PLAYS, savedSettings, type wayOfSettings } from './way';
@@ -111,6 +112,14 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
     case 'pairedCrossword': { const { slots } = crosswordOf(c.items); if (!slots.length) return null; const across = slots.filter(x => x.dir === 'across').length, down = slots.length - across, out = c.items.filter(i => crosswordLetters(wordOf(i)).length > 1 && !slots.some(x => x.item === i.id)).length; return <>
       <PHint>Learner A explains the {across === 1 ? 'one word' : `${across} words`} across, and learner B the {down === 1 ? 'one word' : `${down} words`} down. Words that share a letter cross.</PHint>
       {out > 0 && c.items.length > 1 && <PHint>{out === 1 ? 'One word doesn’t cross any other, so it is left out.' : `${out} words don’t cross any other, so they are left out.`}</PHint>}</>; }
+    // Two kinds from older lessons: no longer offered, still edited like the others.
+    case 'hangman': return <>
+      <PNumber label="Wrong guesses allowed" value={livesOf(c)} min={MIN_LIVES} max={MAX_LIVES} set={lives => set({ lives })} />
+      <PHint>Each wrong letter adds a line to the drawing.</PHint></>;
+    case 'caseConference': return <>
+      <PField label="The question for each group" area rows={2} value={s.caseQuestion ?? ''} placeholder="For example: Who should get the job?" set={v => set({ caseQuestion: v.replace(/\s*\n\s*/g, ' ').slice(0, 300) })} />
+      <WordRows label="Decisions to choose from (optional)" add="Add a decision" name="decision" placeholder="For example: Hire Maya" words={s.caseOptions ?? []} set={caseOptions => set({ caseOptions })} />
+      <PHint>With no decisions here, each group writes its own.</PHint></>;
     case 'findPartner': return online ? <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p> : null;
   }
   return null;

@@ -11,11 +11,11 @@ import { composing, keyLabel } from '../lib/keys';
 // Ctrl+Shift+Backspace removes the row from any of its fields. Removing offers Undo.
 //
 // How a list says what it is: data-rows on the list, data-row on each row, data-row-add on its Add
-// button, RowRemove for ×, and tabIndex={-1} on any other button in a row. An activity's table and cards
-// (src/communicative/ItemGrid.tsx, ItemCards.tsx) are found by their own classes.
+// button, RowRemove for ×, and tabIndex={-1} on any other button in a row. An activity's table
+// (src/communicative/ItemGrid.tsx) is found by its own classes.
 
-const ROW = '[data-row], .ig-row, .cv-card';
-const REMOVE = '[data-row-remove], .ig-x, .cv-x';
+const ROW = '[data-row], .ig-row';
+const REMOVE = '[data-row-remove], .ig-x';
 const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
 export const REMOVE_ROW_KEYS = 'Mod+Shift+Backspace';
 

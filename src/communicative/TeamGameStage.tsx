@@ -197,11 +197,11 @@ function Hangman(props: PairStageProps) {
     <div className="ca-tg-hang-main">
       <Gallows wrong={hg.wrong.length} lives={lives} />
       <div className="ca-tg-hang-word">
-        <div className="ca-tg-letters" aria-label={playing ? `The word: ${hg.pattern.map(ch => ch === ' ' ? 'space' : ch || 'blank').join(', ')}` : wordOf(item)}>
+        <div className="ca-tg-letters" data-typed-item={item ? `${item.id}:title` : undefined} aria-label={playing ? `The word: ${hg.pattern.map(ch => ch === ' ' ? 'space' : ch || 'blank').join(', ')}` : wordOf(item)}>
           {hg.pattern.map((ch, n) => ch === ' ' ? <span key={n} className="ca-tg-space" aria-hidden="true" /> : <span key={n} className={`ca-tg-letter ${ch ? 'on' : ''}`} aria-hidden="true">{ch}</span>)}
         </div>
         {item?.picture?.src ? <div className="ca-tg-clue-pic">{picture(item.picture)}</div> : null}
-        <p className="ca-tg-clue">{clue ? <>Clue: {clue} </> : null}<span>{playing ? `${plural(left, 'wrong guess', 'wrong guesses')} left.` : outcome}</span></p>
+        <p className="ca-tg-clue">{clue ? <>Clue: <span data-typed-item={`${item!.id}:clue`}>{clue}</span> </> : null}<span>{playing ? `${plural(left, 'wrong guess', 'wrong guesses')} left.` : outcome}</span></p>
         <div className="ca-tg-keys" role="group" aria-label={teacher || learnerPlays ? 'Choose a letter' : 'Suggest a letter'}>{ALPHABET.map(l => {
           const tried = hg.guessed.includes(l), bad = hg.wrong.includes(l), count = teacher ? tally[l] ?? 0 : 0;
           return <button key={l} type="button" className={`ca-tg-key ${tried ? (bad ? 'bad' : 'good') : ''} ${mine === l ? 'mine' : ''} ${count ? 'asked' : ''}`} aria-pressed={!teacher && !learnerPlays ? mine === l : undefined}

@@ -1,18 +1,13 @@
 import { Extension } from '@tiptap/core';
-import { useEffect, useState } from 'react';
-import { NSelect } from '../components/Select';
-import { useLessonMode } from '../lib/lessonModeContext';
-import { playsOnScreen } from '../lib/lessonMode';
-import { plainText, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
-import { DEFAULT_BUDGET, type PairKind } from './pairModel';
-import { TEAMS_LABEL } from './wayWords';
+import { plainText } from './model';
+import { type PairKind } from './pairModel';
 import type { GridColumn } from './ItemGrid';
-import { GAME_DEFAULTS, GameActivitySettings, gameGridColumns } from './TeamGameSettings';
+import { GAME_DEFAULTS, gameGridColumns } from './TeamGameSettings';
 export { pairNewActivity } from './newActivity';
 import './pair-activities.css';
 
 // The editor's part for sealed bids, compare two accounts, find your partner and case conference:
-// their card fields, their settings, the columns of their item grid and a new activity's first cards.
+// their card fields, the columns of their item grid and a new activity's first cards.
 
 /** Card fields these activities add. Without them the editor would drop a verdict, correction or note. */
 export const PairCardAttributes = Extension.create({
@@ -30,8 +25,6 @@ export const PAIR_DEFAULTS: Record<PairKind, string> = {
   ...GAME_DEFAULTS,
 };
 
-
-
 const text = (key: string, label: string, placeholder = '', width = '1fr'): GridColumn => ({ key, label, placeholder, width, get: i => String((i as Record<string, unknown>)[key] ?? '') });
 const main = (label: string, placeholder: string): GridColumn => ({ key: 'title', label, placeholder, width: '1.4fr', get: i => i.title ?? '' });
 /** The item grid's columns for these activities. */
@@ -43,35 +36,4 @@ export function pairGridColumns(kind: string): GridColumn[] {
     case 'caseConference': return [main('Card title', 'For example: Café owner'), { key: 'cardType', label: 'Type', width: '170px', options: [{ value: 'evidence', label: 'Evidence for everyone' }, { value: 'role', label: 'Role' }], get: i => i.cardType === 'evidence' ? 'evidence' : 'role' }, { key: 'text', label: 'Card text', width: '2fr', placeholder: 'What the learner reads', get: i => plainText(i.content) }];
   }
   return gameGridColumns(kind);
-}
-
-/** The settings beside the activity in the editor. Who plays is the task's Interaction (Teach live), not set here. */
-export function PairActivitySettings({ config: c, update }: { config: ActivityConfig; update: (patch: Partial<ActivitySettings>) => void }) {
-  const kind = c.kind as PairKind, online = playsOnScreen(useLessonMode() ?? 'online');
-  const [options, setOptions] = useState((c.settings.caseOptions ?? []).join('\n'));
-  useEffect(() => setOptions((c.settings.caseOptions ?? []).join('\n')), [c.settings.caseOptions?.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>
-    {kind === 'findPartner' && online && <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p>}
-    {kind === 'sealedBids' && <>
-      <label className="ca-setting">Points for each team<input type="number" min={1} max={100000} step={1} value={c.settings.budget ?? DEFAULT_BUDGET} onChange={e => update({ budget: Number(e.target.value) })} /><small>Every team starts with these points. Learners bid them on the sentences.</small></label>
-      <label className="ca-switch"><input type="checkbox" checked={!!c.settings.teamScoring} onChange={e => update({ teamScoring: e.target.checked })} />{TEAMS_LABEL}</label>
-      <label className="ca-setting">Budget sheets to print<input type="number" min={1} max={40} value={c.settings.printCards ?? 4} onChange={e => update({ printCards: Number(e.target.value) })} /><small>One for each team.</small></label>
-    </>}
-    {kind === 'caseConference' && <>
-      <label className="ca-setting">The question for each group<input value={c.settings.caseQuestion ?? ''} maxLength={300} placeholder="For example: Who should get the job?" onChange={e => update({ caseQuestion: e.target.value })} /></label>
-      <label className="ca-setting">Decisions to choose from (optional)<textarea rows={3} value={options} placeholder={'One on each line, for example:\nHire Maya\nHire Tom'} onChange={e => setOptions(e.target.value)} onBlur={() => update({ caseOptions: options.split('\n').map(x => x.trim()).filter(Boolean) })} /><small>Leave this empty and each group writes its own decision.</small></label>
-    </>}
-    <GameActivitySettings config={c} update={update} />
-  </>;
-}
-
-/** More for each card, under the grid. Find your partner uses the shared matching-half fields instead. */
-export function PairItemSettings({ c, item, set }: { c: ActivityConfig; item: ActivityItem; set: (patch: Record<string, unknown>) => void }) {
-  if (c.kind === 'sealedBids') return <>
-    <label>Is it correct?<NSelect value={item.verdict ?? ''} onChange={e => set({ verdict: e.target.value || null })}><option value="">Choose…</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></NSelect></label>
-    {item.verdict === 'incorrect' && <label>Correct version<input value={item.correction ?? ''} onChange={e => set({ correction: e.target.value })} /></label>}
-    <label>Note (optional)<input value={item.note ?? ''} onChange={e => set({ note: e.target.value })} /></label>
-  </>;
-  if (c.kind === 'caseConference') return <label>Card type<NSelect value={item.cardType === 'evidence' ? 'evidence' : 'role'} onChange={e => set({ cardType: e.target.value })}><option value="evidence">Evidence for everyone</option><option value="role">Role: one learner sees it</option></NSelect></label>;
-  return null;
 }

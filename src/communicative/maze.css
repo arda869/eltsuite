@@ -98,9 +98,3 @@ button.ca-mz-sq { cursor: pointer; }
   .ca-mz-way, .ca-mz-sq { transition: none; }
 }
 
-/* The made maze in the editor: the teacher's key, with the way out numbered. */
-.ca-maze-made { display: flex; flex-direction: column; gap: 12px; }
-.ca-maze-made .ca-mz-key { max-width: calc(var(--mz-cols) * 112px); grid-auto-rows: minmax(60px, auto); }
-.ca-maze-made .ca-mz-sq { padding: 16px 8px 12px; font-size: 15px; }
-.ca-maze-made .ca-mz-sq.on { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
-.ca-maze-empty { margin: 0; max-width: 64ch; }
