@@ -1,5 +1,5 @@
 import { TIMELINE_CSS } from './paperPieces';
-import { fitActivity } from './activityFit';
+import { fitActivity, foldColumns } from './activityFit';
 import { SHARES, TIGHT, WIDE_SHARE, planDense, planPages } from './densePlan';
 import { worksheetMeasurementScript } from './worksheetMeasure';
 import { collectionLevel, collectionLevelColour, openFloorSvg, packArtOf, packColour, packSvg, usesOpenFloor } from './collectionHeader';
@@ -219,6 +219,15 @@ function formItem(it: FormItem, i: number): string {
   }
 }
 
+// The widths of pictures standing side by side with nothing else on their line, as grid columns; null for any other line.
+function pictureRow(list: Run[]): string | null {
+  const pics = list.flatMap((r) => (r.pic ? [r.pic] : []));
+  if (pics.length < 2 || list.some((r) => !r.pic && (r.t === undefined || r.t.trim() || r.t.includes('\n')))) return null;
+  const preset: Record<string, number> = { s: 28, m: 46, l: 70 };
+  const wide = pics.map((p) => p.placement?.widthMm ?? (Number(p.mm) > 0 ? Number(p.mm) : Number(p.w) > 0 ? Math.max(9.2, Math.round(Number(p.w) * 460 / 300) / 10) : preset[p.size]));
+  return wide.map((w) => `minmax(0,${w ? w + 'mm' : '1fr'})`).join(' ');
+}
+
 // A diagram on paper: the same layout as on screen, the lines drawn for the layout's fixed places.
 const RINGP: Record<string, [number, number]> = { T: [1, 2], TR: [1, 3], R: [2, 3], BR: [3, 3], B: [3, 2], BL: [3, 1], L: [2, 1], TL: [1, 1] };
 const MINDP = ['L', 'R', 'T', 'B', 'TL', 'TR', 'BR', 'BL'];
@@ -233,6 +242,25 @@ function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
   let body = '';
   // Branches on branches: a chart that branches down the page, the same boxes and lines for a tree and a mind map.
   const lay = (k === 'mind' || k === 'tree') ? layoutOf(k, b.cells) : null;
+  // Roughly how wide a box's longest word is, in mm, and the width there is for the diagram.
+  const wordMm = (c: (typeof b.cells)[number]) => 1.9 * Math.max(4, ...c.blocks.flatMap((x) => (x.kind === 'p' ? x.runs.map((q) => (q.blank ? q.blank / 2 : Math.max(0, ...(q.t ?? '').split(/\s+/).map((w) => w.length)))) : [8])));
+  const roomMm = SHEET_COLS > 1 ? 76 : 168;
+  if (lay) {
+    const kidsOf = (i: number) => lay.parent.flatMap((p, j) => (p === i ? [j] : []));
+    const flat = k === 'mind' && !lay.depth.some((d) => d > 1);
+    // More than eight branches round the middle: half at its right and half at its left, as on screen.
+    const longest = Math.max(0, ...b.cells.slice(1).map(wordMm));
+    if (lay.deep && flat && 2 * (longest + 9) + wordMm(b.cells[0]) + 18 <= roomMm) {
+      const side = (s: number) => `<ul class="dgw-side ${s > 0 ? 'r' : 'l'}">${lay.places.flatMap((p, i) => (p.side === s ? [`<li>${cellsHtml[i]}</li>`] : [])).join('')}</ul>`;
+      return `<figure class="dgw k-mind">${b.title ? `<figcaption class="dgw-t">${b.titleRuns?.length ? runs(b.titleRuns) : esc(b.title)}</figcaption>` : ''}<div class="dgw-s dgw-mid">${side(-1)}${cellsHtml[0]}${side(1)}</div></figure>`;
+    }
+    // Branches that don't fit beside each other across the sheet go down it, each under the box it hangs on.
+    const across = b.cells.reduce((w, c, i) => w + (kidsOf(i).length ? 0 : wordMm(c) + 10), 0);
+    if ((lay.deep || k === 'tree') && across > roomMm) {
+      const down = (i: number): string => { const kids = kidsOf(i); return `<li>${cellsHtml[i]}${kids.length ? `<ul>${kids.map(down).join('')}</ul>` : ''}</li>`; };
+      return `<figure class="dgw k-${k}">${b.title ? `<figcaption class="dgw-t">${b.titleRuns?.length ? runs(b.titleRuns) : esc(b.title)}</figcaption>` : ''}<div class="dgw-s"><ul class="dgw-out">${down(0)}</ul></div></figure>`;
+    }
+  }
   if (lay?.deep) {
     const branch = (i: number): string => {
       const kids = lay.parent.map((p, j) => (p === i ? j : -1)).filter((j) => j >= 0);
@@ -249,15 +277,18 @@ function diagramHtml(b: Extract<Block, { kind: 'diagram' }>): string {
   } else if (k === 'flow') body = `<div class="dgw-row">${cellsHtml.join('<span class="dgw-ar">→</span>')}</div>`;
   else if (k === 'steps') body = `<div class="dgw-steps">${cellsHtml.join('<svg class="dgw-down" viewBox="0 0 20 14" aria-hidden="true"><path d="M6.5 0H13.5V6H20L10 14L0 6H6.5Z"/></svg>')}</div>`;
   else if (k === 'tree') body = `<div class="dgw-root">${cellsHtml[0] ?? ''}</div><div class="dgw-kids" style="grid-template-columns:repeat(${Math.max(1, n - 1)},1fr)">${cellsHtml.slice(1).join('')}</div>`;
-  else if (k === 'cline') body = `<div class="dgw-scale"><span>${endHtml(b, 0)}</span><i></i><span>${endHtml(b, 1)}</span></div><div class="dgw-cols" style="grid-template-columns:repeat(${n},1fr)">${cellsHtml.join('')}</div>`;
+  // A cline whose words are too long to stand side by side runs down the sheet, as it does on a phone.
+  else if (k === 'cline' && Math.max(...b.cells.map(wordMm)) + 3 > roomMm / n) body = `<div class="dgw-fall"><span>${endHtml(b, 0)}</span><div><i class="up"></i>${cellsHtml.join('')}<i class="dn"></i></div><span>${endHtml(b, 1)}</span></div>`;
+  else if (k === 'cline') body = `<div class="dgw-scale"><span>${endHtml(b, 0)}</span><i></i><span>${endHtml(b, 1)}</span></div><div class="dgw-cols" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${cellsHtml.join('')}</div>`;
   else if (k === 'quad') body = `<span class="dgw-ax x0">${endHtml(b, 0)}</span><span class="dgw-ax x2">${endHtml(b, 2)}</span><div class="dgw-q">${cellsHtml.join('')}</div><span class="dgw-ax x3">${endHtml(b, 3)}</span><span class="dgw-ax x1">${endHtml(b, 1)}</span>`;
-  else if (k === 'pyramid') body = `<div class="dgw-pyr">${b.cells.map((c, i) => { const w = ((i + 0.5) / n + 0.35) / 1.35; const t = ((i / n + 0.35) / 1.35) / w; return `<div class="dgw-c" style="width:${(w * 100).toFixed(1)}%;clip-path:polygon(${((1 - t) * 50).toFixed(1)}% 0,${(100 - (1 - t) * 50).toFixed(1)}% 0,100% 100%,0 100%)">${inner(c)}</div>`; }).join('')}</div>`;
+  else if (k === 'pyramid') body = `<div class="dgw-pyr">${b.cells.map((c, i) => { const w = ((i + 0.5) / n + 0.35) / 1.35; const t = ((i / n + 0.35) / 1.35) / w; /* The words keep inside the band's top, its narrowest line. */ return `<div class="dgw-c" style="width:${(w * 100).toFixed(1)}%;padding-inline:calc(${((1 - t) * 50 * w).toFixed(1)}% + 1mm);clip-path:polygon(${((1 - t) * 50).toFixed(1)}% 0,${(100 - (1 - t) * 50).toFixed(1)}% 0,100% 100%,0 100%)">${inner(c)}</div>`; }).join('')}</div>`;
   else body = `<div class="dgw-cols" style="grid-template-columns:${k === 'venn' ? '1fr .7fr 1fr' : `repeat(${n},1fr)`}">${cellsHtml.join('')}</div>`;
   return `<figure class="dgw k-${k}">${b.title ? `<figcaption class="dgw-t">${b.titleRuns?.length ? runs(b.titleRuns) : esc(b.title)}</figcaption>` : ''}<div class="dgw-s">${body}</div></figure>`;
 }
 
 function block(b: Block): string {
   if (b.kind === 'pagebreak') return '<div class="ws-pb"></div>';
+  if (b.kind === 'nextcolumn') return ''; // taskUnit makes the columns
   switch (b.kind) {
     // Only slides read these: paper has their activity, cards and answers in places of their own.
     case 'live': return '';
@@ -286,6 +317,7 @@ function block(b: Block): string {
       if (b.list === 'number' && b.mark !== undefined) return `<p class="li label"><span class="mk">${esc(b.mark)}</span><span>${runs(b.runs)}</span></p>`;
       if (b.list === 'bullet' && b.mark === '') return `<p class="li"><span class="mk"></span><span>${runs(b.runs)}</span></p>`;
       if (b.list) return `<p class="li ${b.list}"><span class="mk"></span><span>${runs(b.runs)}</span></p>`;
+      if (!b.align) { const row = pictureRow(b.runs); if (row) return `<p class="pics" style="grid-template-columns:${row}">${runs(b.runs)}</p>`; }
       return `<p${b.align ? ` style="text-align:${b.align}"` : ''}>${runs(b.runs)}</p>`;
     case 'diagram':
       return diagramHtml(b);
@@ -327,8 +359,9 @@ function block(b: Block): string {
       if (b.head) return `<div class="sortcols">${b.rows[0].map((c, ci) => `<div class="sortcol"><span class="sortcol-h">${b.cells?.[0]?.[ci]?.length ? runs(b.cells[0][ci]) : esc(c)}</span>${'<span class="line"></span>'.repeat(b.rows.length - 1)}</div>`).join('')}</div>`;
       if (b.table) {
         // Its widths, colours, merged cells and lines as the teacher set them; with none set, the house look.
-        const t = resolveTable(b.table), at = new Map(t.rows.flatMap((r, ri) => r.cells.map((c, ci) => [c, b.cells?.[ri]?.[ci] ?? []] as const)));
-        return tableHtml(t, (_n, c) => runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
+        const t = resolveTable(b.table), inside = new Map(t.rows.flatMap((r, ri) => r.cells.flatMap((c, ci) => { const own = b.cellBlocks?.[ri]?.[ci]; return own ? [[c, own.map(block).join('')] as const] : []; })));
+        const at = new Map(t.rows.flatMap((r, ri) => r.cells.map((c, ci) => [c, b.cells?.[ri]?.[ci] ?? []] as const)));
+        return tableHtml(t, (_n, c) => inside.get(c) ?? runs(at.get(c)!), { className: 'grid' + (t.striped && !t.set ? ' striped' : '') + (t.lines !== 'all' && !t.set ? ` lines-${t.lines}` : '') });
       }
       const puzzle = !b.structure && b.rows.length > 1 && b.rows.slice(1).every((r) => r.every((c) => c.length <= 2));
       return `<table class="${b.board ? `grid board board-${b.board}` : puzzle ? 'puzzle' : 'grid'}"><tbody>${b.rows
@@ -353,10 +386,25 @@ function block(b: Block): string {
 const exNum = (num: number) => STYLE === 'exam' ? `<b class="ex-n"><span class="ex-part">Part </span>${num}</b>` : `<b class="ex-n">${num}</b>`;
 const markBox = (n: number) => `<span class="markbox"><span class="mb-blank"></span><span class="mb-max">${n}</span></span>`;
 
+// Two columns, as on screen: what is before the teacher's Next column and what comes after it, across the page. Young
+// learners' columns stand one under the other on screen, so they do here. A page break in the task, or a side with
+// nothing to print, keeps them one under the other too, as does a task too tall for a page (foldColumns).
+function sideBySide(t: WsTask): { at: number; wide: boolean } | null {
+  const at = t.blocks.findIndex((b) => b.kind === 'nextcolumn'), b = t.blocks[at];
+  if (b?.kind !== 'nextcolumn' || STYLE === 'young' || t.blocks.some((x) => x.kind === 'pagebreak')) return null;
+  const has = (list: Block[]) => list.some((x) => block(x).trim());
+  return has(t.blocks.slice(0, at)) && has(t.blocks.slice(at + 1)) ? { at, wide: !!b.wide } : null;
+}
+
+// A table with a crossword, a calendar, a clock or another drawing in a cell: half a page is too narrow for it.
+const drawnInCells = (blocks: Block[]): boolean => blocks.some((b) => b.kind === 'subtask' || b.kind === 'callout' || b.kind === 'live' ? drawnInCells(b.blocks) : b.kind === 'table' && !!b.cellBlocks?.some((r) => r.some((c) => c?.some((x) => !['p', 'box', 'lines', 'note'].includes(x.kind)))));
+
 // lead: what stands first under the instruction (which worksheet to take); more: what comes last.
 // attrs: data-wide (it needs the width of the page, also in Dense) and data-flow (several parts: it may go on to
 // the next page between two of them, and is never made smaller).
 function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', attrs = '') {
+  const cols = sideBySide(t);
+  if ((cols || drawnInCells(t.blocks)) && !attrs.includes('data-wide')) attrs += ' data-wide="1"';
   const componentId = t.id || `task-${num}`;
   const measuredBlock = (b: Block, i: number) => block(b).replace(/^<([a-z][a-z0-9]*)(?=[\s>])/i, `<$1 data-component-id="${esc(componentId)}-block-${i + 1}"`);
   const head = t.instructions?.trim() || t.title;
@@ -365,12 +413,12 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
   const first = t.blocks[firstIndex];
   // A task with no main instruction and a sub-task: "1  a  The sub-task's instruction"
   // on one line, as in a coursebook.
-  if (!t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
+  if (!cols && !t.instructions?.trim() && !runsText && first?.kind === 'subtask') {
     const rest = t.blocks.slice(firstIndex+1);
     return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${cols ? `<div class="ws-two${cols.wide ? ' wide' : ''}"><div>${t.blocks.slice(0, cols.at).map(measuredBlock).join('')}</div><div>${t.blocks.slice(cols.at + 1).map((b, i) => measuredBlock(b, cols.at + 1 + i)).join('')}</div></div>` : STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
 
 // ---------------------------------------------------------------- Worksheets
@@ -586,8 +634,13 @@ ${opts.clear ? `.cols, .cols :not(svg, svg *) { font-family: 'Atkinson Hyperlegi
 ${PANELS_PAPER_CSS}
 ${CLOCK_PAPER_CSS}
 ${SCORE_PAPER_CSS}
-.ws-snk { margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .ws-snk svg { display: block; width: 100%; height: auto; overflow: visible; } .ws-snk text { font-family: var(--serif, Fraunces), serif; font-weight: 600; fill: #262420; } .ws-snk .snk-ring { fill: none; stroke: var(--accent); stroke-opacity: .25; stroke-linecap: round; stroke-linejoin: round; } .dgw-steps { display: flex; flex-direction: column; align-items: center; } .k-steps .dgw-c { max-width: 100%; box-sizing: border-box; padding: calc(2mm * var(--dn-space, 1)) 4mm; border: .9pt solid #a9a49d; text-align: center; background: #fff; } .dgw-down { display: block; width: 4.4mm; height: 3.2mm; margin: calc(1.2mm * var(--dn-space, 1)) 0; fill: var(--accent); } .dgw-pyr { display: flex; flex-direction: column; align-items: center; gap: 1mm; } .dgw-pyr .dgw-c { background: color-mix(in srgb, var(--accent) 16%, #fff); padding: calc(2.5mm * var(--dn-space, 1)) 6mm; text-align: center; box-sizing: border-box; }
-.cal-p { margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .cal-p-title { margin: 0 0 calc(1.5mm * var(--dn-space, 1)); font: 800 8pt/1.2 Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent, #a6463a); } .cal-p table { width: 100%; border-collapse: collapse; table-layout: fixed; } .cal-p th { padding: calc(1.2mm * var(--dn-space, 1)) 1.5mm; font: 700 7.6pt/1.2 Karla, sans-serif; color: #66615b; text-align: left; border-bottom: .3mm solid #a9a49d; } .cal-p-week tbody th { width: 15mm; font-weight: 600; border-bottom: .2mm solid #d6d3cd; vertical-align: top; } .cal-p td { padding: calc(1.2mm * var(--dn-space, 1)) 1.5mm; height: 9mm; border-bottom: .2mm solid #d6d3cd; border-left: .2mm solid #ecebe7; vertical-align: top; font: 400 9pt/1.3 Fraunces, serif; } .cal-p-month td { height: 15mm; } .cal-p-month td b { display: block; font: 700 7pt Karla, sans-serif; color: #66615b; } .cal-p-month td.out { color: #a9a49d; background: #f6f5f2; } .cal-p-ev { display: block; } .cal-p-ev.ex { font-style: italic; } .cal-p-blank { display: block; height: 5mm; border-bottom: .3mm solid #262420; } .cal-p-blank small { display: block; font: 400 6.8pt Karla, sans-serif; color: #66615b; } .cal-p-how { margin: calc(1.5mm * var(--dn-space, 1)) 0 0; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-card { padding: calc(4mm * var(--dn-space, 1)) 5mm; border: .9pt dashed #6f6a64; break-inside: avoid; } .cal-pp-head { margin: 0 0 calc(2mm * var(--dn-space, 1)); font: 400 9.6pt/1.45 Fraunces, serif; color: #262420; } .cal-pp-role { display: inline-block; margin-right: 2mm; padding: .6mm 2.2mm; border-radius: 1.6mm; background: var(--accent, #a6463a); color: #fff; font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: .04em; text-transform: uppercase; vertical-align: .3mm; } .cal-p td.cal-pp-free { font: 600 8pt Karla, sans-serif; color: #262420; } .cal-p td.cal-pp-busy { background: #ecebe7; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write { display: flex; align-items: flex-end; gap: calc(2mm * var(--dn-space, 1)) 2mm; margin: calc(3mm * var(--dn-space, 1)) 0 0; font: 700 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write span { flex: 1; height: 5mm; border-bottom: .3mm solid #262420; } .cal-pp-cut { display: flex; align-items: center; height: 8mm; } .cal-pp-cut .scissors { display: block; line-height: 0; font-size: 12pt; color: var(--accent-ink, var(--accent, #a6463a)); } .ws-fig { margin: calc(3mm * var(--dn-space, 1)) auto calc(4mm * var(--dn-space, 1)); max-width: 150mm; break-inside: avoid; } .ws-fig img { display: block; width: 100%; height: auto; border: .25mm solid #d6d3cd; border-radius: 2mm; } .ws-fig-map img { max-height: 115mm; object-fit: contain; } .ws-fig figcaption { margin-top: calc(1.5mm * var(--dn-space, 1)); color: #66615b; font: italic 400 9pt/1.4 Fraunces, serif; text-align: center; } .tl { margin: calc(3mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .tl-svg { width: 100%; height: auto; display: block; color: #2b2a28; } .tl-title { font-weight: 600; font-size: 10pt; margin-bottom: 1mm; } .tl-sentence { font-style: italic; margin: 1mm 0 0; text-align: center; }
+.ws-snk { margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .ws-snk svg { display: block; width: 100%; height: auto; overflow: visible; } .ws-snk text { font-family: var(--serif, Fraunces), serif; font-weight: 600; fill: #262420; } .ws-snk .snk-ring { fill: none; stroke: var(--accent); stroke-opacity: .25; stroke-linecap: round; stroke-linejoin: round; } .dgw-steps { display: flex; flex-direction: column; align-items: center; } .k-steps .dgw-c { max-width: 100%; box-sizing: border-box; padding: calc(2mm * var(--dn-space, 1)) 4mm; border: .9pt solid #a9a49d; text-align: center; background: #fff; } .dgw-down { display: block; width: 4.4mm; height: 3.2mm; margin: calc(1.2mm * var(--dn-space, 1)) 0; fill: var(--accent); } .dgw-fall { font: 600 8pt Karla, sans-serif; color: #6f6a64; } .dgw-fall > div { position: relative; margin: 1.4mm 0; padding: 2.4mm 0 2.4mm 9mm; font: 10pt/1.4 var(--serif, Fraunces), serif; color: #2b2a28; } .dgw-fall > div::before { content: ''; position: absolute; left: 3mm; top: 1.6mm; bottom: 1.6mm; border-left: 1.2pt solid var(--accent); } .dgw-fall .dgw-c { position: relative; text-align: left; padding-inline: 2.5mm; } .dgw-fall .dgw-c + .dgw-c { margin-top: calc(1.2mm * var(--dn-space, 1)); } .dgw-fall .dgw-c::before { content: ''; position: absolute; left: -7.5mm; top: 50%; width: 5mm; border-top: 1.2pt solid var(--accent); }
+.dgw-fall i { position: absolute; left: calc(3mm + .6pt - 1.2mm); border: 1.2mm solid transparent; } .dgw-fall i.up { top: 0; border-top-width: 0; border-bottom: 2mm solid var(--accent); } .dgw-fall i.dn { bottom: 0; border-bottom-width: 0; border-top: 2mm solid var(--accent); }
+.k-cline .dgw-cols { gap: 1.4mm; } .k-cline .dgw-c { padding-inline: .6mm; overflow-wrap: anywhere; } .k-cline .dgw-c .blank { max-width: 100%; box-sizing: border-box; }
+.dgw-mid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); align-items: center; } .dgw-mid .dgw-c { padding-inline: 2mm; overflow-wrap: anywhere; } .dgw-side.l { grid-area: 1 / 1; } .dgw-side.r { grid-area: 1 / 3; } .dgw-mid > .dgw-c.main { grid-area: 1 / 2 !important; position: relative; margin: 0 4mm; max-width: 34mm; overflow-wrap: normal; } .dgw-mid > .main::before, .dgw-mid > .main::after { content: ''; position: absolute; top: 50%; width: 4mm; border-top: 1.2pt solid var(--accent); } .dgw-mid > .main::before { right: 100%; } .dgw-mid > .main::after { left: 100%; }
+.dgw-side { list-style: none; margin: 0; padding: 0; } .dgw-side li { position: relative; display: flex; padding: calc(.9mm * var(--dn-space, 1)) 0 calc(.9mm * var(--dn-space, 1)) 4mm; } .dgw-side.l li { justify-content: flex-end; padding: calc(.9mm * var(--dn-space, 1)) 4mm calc(.9mm * var(--dn-space, 1)) 0; } .dgw-side li::before, .dgw-side li::after { content: ''; position: absolute; left: 0; } .dgw-side li::before { top: 50%; width: 4mm; border-top: 1.2pt solid var(--accent); } .dgw-side li::after { top: 0; bottom: 0; border-left: 1.2pt solid var(--accent); } .dgw-side.l li::before, .dgw-side.l li::after { left: auto; right: 0; } .dgw-side li:first-child::after { top: 50%; } .dgw-side li:last-child::after { bottom: 50%; }
+.dgw-out, .dgw-out ul { list-style: none; margin: 0; padding: 0; } .dgw-out ul { padding-left: 8mm; } .dgw-out ul li { position: relative; padding-top: calc(1.6mm * var(--dn-space, 1)); } .dgw-out .dgw-c { width: fit-content; max-width: 100%; box-sizing: border-box; } .dgw-out ul li::before { content: ''; position: absolute; left: -4mm; top: 0; width: 4mm; height: calc(1.6mm * var(--dn-space, 1) + 3.4mm); box-sizing: border-box; border: solid var(--accent); border-width: 0 0 1.2pt 1.2pt; } .dgw-out ul li:not(:last-child)::after { content: ''; position: absolute; left: -4mm; top: 0; bottom: 0; border-left: 1.2pt solid var(--accent); } .dgw-pyr { display: flex; flex-direction: column; align-items: center; gap: 1mm; } .dgw-pyr .dgw-c { background: color-mix(in srgb, var(--accent) 16%, #fff); padding: calc(2.5mm * var(--dn-space, 1)) 6mm; text-align: center; box-sizing: border-box; }
+.cal-p { margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .cal-p-title { margin: 0 0 calc(1.5mm * var(--dn-space, 1)); font: 800 8pt/1.2 Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent, #a6463a); } .cal-p table { width: 100%; border-collapse: collapse; table-layout: fixed; } .cal-p th { padding: calc(1.2mm * var(--dn-space, 1)) 1.5mm; font: 700 7.6pt/1.2 Karla, sans-serif; color: #66615b; text-align: left; border-bottom: .3mm solid #a9a49d; } .cal-p-week tbody th { width: 15mm; font-weight: 600; border-bottom: .2mm solid #d6d3cd; vertical-align: top; } .cal-p td { overflow-wrap: anywhere; padding: calc(1.2mm * var(--dn-space, 1)) 1.5mm; height: 9mm; border-bottom: .2mm solid #d6d3cd; border-left: .2mm solid #ecebe7; vertical-align: top; font: 400 9pt/1.3 Fraunces, serif; } .cal-p-month td { height: 15mm; } .cal-p-month td b { display: block; font: 700 7pt Karla, sans-serif; color: #66615b; } .cal-p-month td.out { color: #a9a49d; background: #f6f5f2; } .cal-p-ev { display: block; } .cal-p-ev.ex { font-style: italic; } .cal-p-blank { display: block; height: 5mm; border-bottom: .3mm solid #262420; } .cal-p-blank small { display: block; font: 400 6.8pt Karla, sans-serif; color: #66615b; } .cal-p-how { margin: calc(1.5mm * var(--dn-space, 1)) 0 0; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-card { padding: calc(4mm * var(--dn-space, 1)) 5mm; border: .9pt dashed #6f6a64; break-inside: avoid; } .cal-pp-head { margin: 0 0 calc(2mm * var(--dn-space, 1)); font: 400 9.6pt/1.45 Fraunces, serif; color: #262420; } .cal-pp-role { display: inline-block; margin-right: 2mm; padding: .6mm 2.2mm; border-radius: 1.6mm; background: var(--accent, #a6463a); color: #fff; font: 800 7.6pt/1.3 Karla, sans-serif; letter-spacing: .04em; text-transform: uppercase; vertical-align: .3mm; } .cal-p td.cal-pp-free { font: 600 8pt Karla, sans-serif; color: #262420; } .cal-p td.cal-pp-busy { background: #ecebe7; font: 400 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write { display: flex; align-items: flex-end; gap: calc(2mm * var(--dn-space, 1)) 2mm; margin: calc(3mm * var(--dn-space, 1)) 0 0; font: 700 8pt Karla, sans-serif; color: #66615b; } .cal-pp-write span { flex: 1; height: 5mm; border-bottom: .3mm solid #262420; } .cal-pp-cut { display: flex; align-items: center; height: 8mm; } .cal-pp-cut .scissors { display: block; line-height: 0; font-size: 12pt; color: var(--accent-ink, var(--accent, #a6463a)); } .ws-fig { margin: calc(3mm * var(--dn-space, 1)) auto calc(4mm * var(--dn-space, 1)); max-width: 150mm; break-inside: avoid; } .ws-fig img { display: block; width: 100%; height: auto; border: .25mm solid #d6d3cd; border-radius: 2mm; } .ws-fig-map img { max-height: 115mm; object-fit: contain; } .ws-fig figcaption { margin-top: calc(1.5mm * var(--dn-space, 1)); color: #66615b; font: italic 400 9pt/1.4 Fraunces, serif; text-align: center; } .tl { margin: calc(3mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; } .tl-svg { width: 100%; height: auto; display: block; color: #2b2a28; } .tl-title { font-weight: 600; font-size: 10pt; margin-bottom: 1mm; } .tl-sentence { font-style: italic; margin: 1mm 0 0; text-align: center; }
 ${TIMELINE_CSS}
 @font-face { font-family: Fraunces; src: url('${opts.origin ?? ''}/fonts/Fraunces.ttf') format('truetype'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: Karla; src: url('${opts.origin ?? ''}/fonts/Karla.ttf') format('truetype'); font-weight: 200 800; font-display: block; }
@@ -654,6 +707,8 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 .ex-head { display: flex; gap: 2.4mm; margin-bottom: 1.6mm; font-size: 1.08em; line-height: 1.35; }
 .ex-n { flex: none; min-width: 3.4mm; font: 700 1em Fraunces, serif; color: var(--ink); }
 .ex-body { padding-left: 5.8mm; }
+table.grid .li .mk, table.grid .li.li .mk::before { color: inherit; }
+.ws-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4mm; } .ws-two.wide { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .ws-two > div { min-width: 0; } .ws-two > div + div { padding-left: 4mm; border-left: .5pt solid #d6d3cd; }
 p { margin: 0 0 1.4mm; }
 .sub { font-weight: 600; margin-top: calc(2mm * var(--dn-space, 1)); }
 .qn { display: inline-block; min-width: 3.2mm; margin-right: 1.2mm; font: 600 .96em Fraunces, serif; }
@@ -837,9 +892,14 @@ svg.sym-mont { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
 .ws-picture { display:inline-flex; flex-direction:column; vertical-align:top; margin:.6mm 2.4mm 1.6mm 0; }
 .ws-picture > .pic { width:100%; margin:0; }
 .ws-picture-caption { display:block; margin-top:auto; padding:1.2mm 1mm 0; text-align:center; font:12pt/1.35 Karla,sans-serif; color:#39352f; overflow-wrap:anywhere; }
-p:has(> .ws-picture ~ .ws-picture) { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,max-content); grid-template-rows:auto auto; align-items:stretch; }
-p:has(> .ws-picture ~ .ws-picture) > .ws-picture { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; min-width:0; }
-p:has(> .ws-picture ~ .ws-picture) .ws-picture-caption { margin-top:0; }
+/* Pictures side by side: each at its own width, less only when the line has no room for them all. */
+p.pics { display:grid; grid-template-rows:auto auto; column-gap:2.4mm; align-items:start; }
+p.pics > .ws-picture { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; min-width:0; width:100% !important; max-width:none !important; margin:.6mm 0 1.6mm; }
+p.pics > .ws-picture > .pic { align-self:start; }
+p.pics .ws-picture-caption { margin-top:0; }
+p:not(.pics):has(> .ws-picture ~ .ws-picture) { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,max-content); grid-template-rows:auto auto; align-items:stretch; }
+p:not(.pics):has(> .ws-picture ~ .ws-picture) > .ws-picture { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; min-width:0; }
+p:not(.pics):has(> .ws-picture ~ .ws-picture) .ws-picture-caption { margin-top:0; }
 /* Pictures, with their label in the top-right corner */
 .pic { position: relative; display: inline-block; vertical-align: top; margin: .6mm 2.4mm 1.6mm 0; border-radius: 1.6mm; overflow: hidden; line-height: 0; background: #f1efeb; }
 .pic img { display: block; width: 100%; height: auto; max-height: calc(var(--ph, 297mm) - 80mm); object-fit: contain; }
@@ -939,7 +999,7 @@ html.reader .page:not(:last-child) .foot { display: none; } html.reader .foot { 
 html.reader .band { grid-template-columns: 1fr; height: auto; } html.reader .band-right, html.reader .namebox { display: none; } html.reader .band-left { padding: 5mm 5mm 4mm; } html.reader .band-title { margin: 0; } html.reader .wsh { white-space: normal; } html.reader .band h1 { font-size: 17pt; }
 html.reader .tn-glance { padding: 5mm 5mm 0; font-size: 12pt; line-height: 1.5; } html.reader .tn-top { display: block; } html.reader .tn-top > div + div { margin-top: 3mm; }
 html.reader .tn-facts { row-gap: 1.5mm; } html.reader .tn-facts dd { font-size: 11pt; } html.reader :is(.tn-label, .tn-facts dt, .tnotes-h) { font-size: 8.6pt; } html.reader .tn-li, html.reader .tn-li.deep { grid-template-columns: 6.5mm minmax(0, 1fr); } html.reader .tn-li.dot > b::before { margin-top: 2.4mm; }
-html.reader .unit { zoom: 1 !important; margin-top: 0 !important; } html.reader .tcalls { overflow-x: auto; }
+html.reader .ws-two { display: block; } html.reader .ws-two > div + div { padding: 0; border: 0; } html.reader .unit { zoom: 1 !important; margin-top: 0 !important; } html.reader .tcalls { overflow-x: auto; }
 `;
 }
 
@@ -1340,6 +1400,7 @@ ${templates}
     return cols;
   }
   var fitActivity = ${fitActivity.toString()};
+  var foldColumns = ${foldColumns.toString()};
   var layoutWorksheets = ${layoutWorksheets.toString()};
   var over = function (col) { return col.scrollHeight > col.clientHeight + 1; };
   // Move the last parts of el into restEl (an empty copy of it) until the column is no longer too
@@ -1477,6 +1538,14 @@ ${templates}
     var units = Array.prototype.slice.call(byId(templateId).content.children).map(function (n) { return n.cloneNode(true); });
     if (!units.length) return;
     splits = []; pageNo = 0;
+    if (units.some(function (u) { return u.querySelector('.ws-two'); })) {
+      // Two columns side by side need a page they fit on: measured on one that is taken away again.
+      var c0 = newPage(bandId)[0], wrap0 = c0.parentElement, look0 = getComputedStyle(wrap0), room0 = c0.clientHeight;
+      var full0 = wrap0.clientWidth - parseFloat(look0.paddingLeft) - parseFloat(look0.paddingRight);
+      c0.style.width = full0 + 'px';
+      units.forEach(function (u) { if (!u.querySelector('.ws-two')) return; c0.appendChild(u); foldColumns(u, room0); c0.removeChild(u); });
+      c0.closest('.page').remove(); pageNo = 0;
+    }
     if (DENSE && templateId === 'u-main') {
       var plan = planFor(units, bandId);
       splits = plan.splits; pageNo = 0;

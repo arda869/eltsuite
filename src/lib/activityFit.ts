@@ -52,3 +52,15 @@ export function fitActivity(unit: ParentNode, fits: (() => boolean) | null): voi
     if (fits()) return;
   }
 }
+
+// A task in two columns (.ws-two in worksheetHtml.ts) that is taller than a page: its columns go one under the other,
+// so it can go on to the next page. The unit is on the page, at the full width; room is the height of a page. It must
+// stay self-contained too. Once folded, the task is an ordinary one, in the sheet's own columns.
+export function foldColumns(unit: HTMLElement, room: number): void {
+  const two = unit.querySelector('.ws-two');
+  // Room for a section heading over it.
+  if (!two || unit.offsetHeight <= room - 45) return;
+  Array.prototype.slice.call(two.children).forEach(function (col: HTMLElement) { while (col.firstChild) two.parentNode!.insertBefore(col.firstChild, two); });
+  two.remove();
+  unit.removeAttribute('data-wide');
+}
