@@ -20,6 +20,7 @@ import { MainNav } from './ColleaguesPage';
 import { Window } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { MoreButton } from '../components/MoreButton';
+import { useClassCardMenu } from '../components/ClassCardMenu';
 import type { MenuItem } from '../components/ContextMenu';
 import './classes-home.css';
 import { NewClassDialog } from '../components/NewClassDialog';
@@ -142,6 +143,7 @@ export function TeacherHome() {
   // Work from before the counts began is flagged once, in the classes I can mark.
   useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 
+  const cardMenu = useClassCardMenu(active);
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const further: MenuItem[] = [
     ...(active.length > 0 && canCreate && !active.some((c) => c.name === 'Demo class') ? [{ label: 'Add a demo class', icon: 'plus', disabled: !!demoStep, onClick: () => void makeDemo() }] : []),
@@ -318,7 +320,7 @@ export function TeacherHome() {
                 const waits = needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
                 const shared = c.teacherId !== user?.uid;
                 return (
-                  <article key={c.id} className="ch-card" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
+                  <article key={c.id} {...cardMenu.card(c)} className="ch-card" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
                     <CoverArt cover={c.cover} classId={c.id} />
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
@@ -347,6 +349,7 @@ export function TeacherHome() {
           </aside>
         )}
       </PageFrame>
+      {cardMenu.window}
 
       {showArchived && (
         <Window title="Archived classes" sub="They keep their lessons and learners. Restore one to teach it again." steady onClose={() => setShowArchived(false)}>

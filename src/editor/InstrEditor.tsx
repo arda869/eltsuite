@@ -22,6 +22,7 @@ import { showToast } from '../components/Window';
 import { openMenu } from '../components/ContextMenu';
 import { captureFieldSelection, editFieldClipboard } from '../lib/fieldClipboard';
 import StarterKit from '@tiptap/starter-kit';
+import { PasteAfter } from './pasteAfter';
 import Underline from '@tiptap/extension-underline';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -119,6 +120,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
       Underline,
       InlineMedia,
+      PasteAfter,
       Highlight,
       TextColor,
       Definition,

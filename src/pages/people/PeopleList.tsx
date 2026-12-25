@@ -1,5 +1,4 @@
-import type { KeyboardEvent, ReactNode, TouchEvent } from 'react';
-import { useRef } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { openMenu, type MenuItem } from '../../components/ContextMenu';
 import { Marked } from './parts';
 
@@ -22,23 +21,6 @@ export type Row = {
 export type Section = { id: string; label: string; rows: Row[] };
 
 export function PeopleList({ sections, q, label, id = 'pp' }: { sections: Section[]; q: string; label: string; id?: string }) {
-  const held = useRef(false);
-  const timer = useRef(0);
-  const hold = (r: Row) => ({
-    onTouchStart: (e: TouchEvent) => {
-      if (!r.menu) return;
-      const { clientX, clientY } = e.touches[0];
-      held.current = false;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        held.current = true;
-        navigator.vibrate?.(12);
-        openMenu(new MouseEvent('contextmenu', { clientX, clientY }), r.menu!());
-      }, 520);
-    },
-    onTouchMove: () => window.clearTimeout(timer.current),
-    onTouchEnd: () => window.clearTimeout(timer.current),
-  });
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.pp-row')];
@@ -52,7 +34,7 @@ export function PeopleList({ sections, q, label, id = 'pp' }: { sections: Sectio
         <div key={s.id} role="group" aria-labelledby={`${id}-s-${s.id}`}>
           <span className="pp-k" id={`${id}-s-${s.id}`} role="presentation">{s.label}</span>
           {s.rows.map((r) => (
-            <button key={r.key} type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={() => (held.current ? (held.current = false) : r.open())} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} {...hold(r)}>
+            <button key={r.key} type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={r.open} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} data-hold={r.menu ? '' : undefined}>
               {r.face}
               <span className="pp-row-t">
                 <b><Marked text={r.name} q={q} /></b>

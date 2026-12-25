@@ -18,6 +18,7 @@ import { HUB_COLLECTIONS, collectionArt, type HubActivity, type HubCollection } 
 import { ResourceDetail, HubFacts } from './ResourceDetail';
 import { grouping, mediumOf } from './hubFacts';
 import { ResourceCopy } from './ResourceCopy';
+import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { HubPagePic } from './HubPagePic';
 import { flushResourceMetrics, recordHubSearch, recordResourceMetric } from './usageMetrics';
 import { useHubState } from './hub-state';
@@ -65,9 +66,16 @@ function SaveMark({ saved, title, onSave }: { saved: boolean; title: string; onS
   return <button type="button" className={'hb-save-mark' + (saved ? ' saved' : '')} aria-pressed={saved} aria-label={saved ? `Saved: ${title}. Remove from Saved` : `Save ${title}`} data-tip={saved ? 'Remove from Saved' : 'Save'} onClick={onSave}><UiIcon name="bookmark" size={16} /></button>;
 }
 
+// An activity's right-click menu, the same on a card and a row: what its own buttons do.
+const cardMenu = ({ saved, onOpen, onAdd, onSave }: { saved?: boolean; onOpen: () => void; onAdd: () => void; onSave?: () => void }): MenuItem[] => [
+  { label: 'Open', icon: 'fullscreen', onClick: onOpen },
+  ...(onSave ? [{ label: saved ? 'Remove from Saved' : 'Save', icon: 'bookmark', onClick: onSave }] : []),
+  { label: 'Add to a class…', icon: 'classes', onClick: onAdd },
+];
+
 /** An activity as a card: the top of its first page, the collection, the title, the language point, level and time. */
-function ActivityCard({ activity, collection, saved, onOpen, onSave }: { activity: HubActivity; collection?: HubCollection; saved: boolean; onOpen: () => void; onSave: () => void }) {
-  return <article className="hb-card">
+function ActivityCard({ activity, collection, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; saved: boolean; onOpen: () => void; onAdd: () => void; onSave: () => void }) {
+  return <article className="hb-card" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
     <div className="hb-card-art"><button type="button" className="hb-card-open" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="card" /></button><SaveMark saved={saved} title={activity.title} onSave={onSave} /></div>
     <div className="hb-card-body">
       {collection && <span className="hb-kicker">{collection.title}</span>}
@@ -80,7 +88,7 @@ function ActivityCard({ activity, collection, saved, onOpen, onSave }: { activit
 
 /** An activity as a row: a small page, the title, the collection and language point, the facts and Add. */
 function ActivityRow({ activity, collection, rank, uses, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; rank?: number; uses?: number; saved?: boolean; onOpen: () => void; onAdd: () => void; onSave?: () => void }) {
-  return <li className="hb-lrow">
+  return <li className="hb-lrow" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
     {rank ? <span className="hb-rank" aria-hidden="true">{rank}</span> : null}
     <button type="button" className="hb-lrow-pic" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="thumb" /></button>
     <div className="hb-lrow-main"><button type="button" onClick={onOpen}>{rank ? <span className="hb-sr">{rank}. </span> : null}{activity.title}</button><small>{[uses != null ? (uses === 1 ? '1 use' : `${uses} uses`) : '', collection?.title, activity.focus].filter(Boolean).join(' · ')}</small></div>
@@ -235,7 +243,7 @@ export function ResourceHubPage() {
   const add = (activity: HubActivity) => setAdding(activity);
   const items = (list: HubActivity[]) => view === 'list'
     ? <ul className="hb-rows">{list.map(item => <ActivityRow key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onAdd={() => add(item)} onSave={() => toggleSaved(item)} />)}</ul>
-    : <div className="hb-grid">{list.map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onSave={() => toggleSaved(item)} />)}</div>;
+    : <div className="hb-grid">{list.map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onAdd={() => add(item)} onSave={() => toggleSaved(item)} />)}</div>;
 
   // The tools row: Everything, the five filters, the order and grid or list.
   const distinct = (pick: (item: HubActivity) => string) => [...new Set(activities.map(pick).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -312,7 +320,7 @@ export function ResourceHubPage() {
         {pickedClass && <section className="hb-row" aria-labelledby="hb-row-picked">
           <div className="hb-row-head"><h2 id="hb-row-picked" className="hb-kicker">Picked for {pickedClass.name}</h2>{picked.length > PICKED && <button type="button" className="hb-link" onClick={() => go({ list: 'picked' })}>See all</button>}</div>
           {classFacts(pickedClass) && <p className="hb-row-sub">{classFacts(pickedClass)}</p>}
-          {picked.length ? <div className="hb-grid three">{picked.slice(0, PICKED).map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onSave={() => toggleSaved(item)} />)}</div> : <p className="hb-muted">Nothing in the Hub fits {pickedClass.name} yet. Try another class, or look through the collections.</p>}
+          {picked.length ? <div className="hb-grid three">{picked.slice(0, PICKED).map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onAdd={() => add(item)} onSave={() => toggleSaved(item)} />)}</div> : <p className="hb-muted">Nothing in the Hub fits {pickedClass.name} yet. Try another class, or look through the collections.</p>}
         </section>}
         {popular.length > 0 && <section className="hb-row" aria-labelledby="hb-row-popular">
           <div className="hb-row-head"><h2 id="hb-row-popular" className="hb-kicker">Most used this month</h2>{popular.length > 5 && <button type="button" className="hb-link" onClick={() => go({ list: 'popular' })}>See all</button>}</div>

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { dockOpen } from '../../components/ChatDock';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { Loader } from '../../components/Loader';
+import { callRows } from '../../components/Rooms';
+import { useOpenCall } from '../../lib/calls';
+import { db } from '../../lib/firebase';
 import { TopBar } from '../../components/TopBar';
 import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
@@ -63,6 +67,7 @@ function People() {
   const teacher = profile?.role === 'teacher';
   const uid = teacher ? user?.uid : undefined;
   const dir = useDirectory();
+  const onCall = useOpenCall();
   const me = dir?.me;
   const appOn = useAppOn();
   const withColleagues = teacher && appOn('colleagues');
@@ -196,8 +201,19 @@ function People() {
     }
   };
   const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
+  // Someone in the list: writing to them, and calling them, as the buttons beside them do.
+  const callsTo = (p: Person): MenuItem[] => {
+    const c = dms.get(p.key);
+    return callRows(c, me!, onCall?.chatId, async () => {
+      if (c) return c;
+      const id = await openChat(me!, [p]);
+      return { ...(await getDoc(doc(db, 'chats', id))).data(), id } as Chat;
+    });
+  };
+  const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
+    ...(c.kind === 'dm' && !isSelf(c) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
     ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key) } as MenuItem] : []),
     'sep',
     dropItem(c),
@@ -231,11 +247,11 @@ function People() {
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);
     const what = m.title || (m.inOrg || !m.since ? 'Teacher' : `Colleague since ${since(m.since)}`);
-    return { key: 'p' + m.id, name: m.name, sub: note ? `${note.label}: ${note.text.slice(0, 90)}` : [what, s].filter(Boolean).join(' · '), face: <Face m={m} size={40} st={st[m.id]} />, fresh: freshOf(dms.get(m.id)), on: person?.key === m.id, open: () => openP(m.id) };
+    return { key: 'p' + m.id, name: m.name, sub: note ? `${note.label}: ${note.text.slice(0, 90)}` : [what, s].filter(Boolean).join(' · '), face: <Face m={m} size={40} st={st[m.id]} />, fresh: freshOf(dms.get(m.id)), on: person?.key === m.id, open: () => openP(m.id), menu: personMenu({ key: m.id, name: m.name, role: 'teacher' }) };
   };
   const learnerRow = (p: Person, label: string, start?: boolean): Row => {
     const c = dms.get(p.key);
-    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${c.last.text}` : c.last.text) : label, time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)) };
+    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${c.last.text}` : c.last.text) : label, time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)), menu: personMenu(p) };
   };
 
   const looking = q.trim().toLowerCase();

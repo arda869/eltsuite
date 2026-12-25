@@ -1442,8 +1442,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: c.fadeOut ? 'No fade out' : 'Fade out', icon: 'sync', hint: keyHint('Shift+F'), onClick: () => setClip(tr.id, c.id, { fadeOut: c.fadeOut ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
       ...(tr.kind === 'voice' ? [{ label: 'Add 1 second of silence here', icon: 'silence', onClick: () => insertSilence(1, inside ? t : clipEnd(c), tr.id) } as MenuItem] : []),
       'sep',
-      ...trackItems(tr),
-      'sep',
       { label: 'Delete', icon: 'trash', hint: keyHint('Delete'), danger: true, onClick: () => latest.current.removePicked() },
       { label: 'Delete and close the gap', icon: 'trash', hint: keyHint('Shift+Delete'), danger: true, onClick: () => latest.current.removeAndClose() },
     ]);

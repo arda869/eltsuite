@@ -55,9 +55,25 @@ const ONE_NAME = [
   [/^Put its sound on a track$/, 'Detach the sound'],
   [/^Move to \{\}$/, 'one “Move to…”, with the places in its window'],
   [/^Open (it )?in a new window$/, 'Open in a new tab'],
+  [/^(Write to|Message) \{\}$|^Send a message$/, 'Message'],
+  [/^(Call|Phone|Video) \{\}$|^Call$|^Start a (video )?call$/, 'Audio call and Video call'],
+  [/^(New|Add a) session$|^Add (one )?here$/, 'New session here'],
+  [/^(Delete|Remove) (the )?session$/, 'Take out'],
+  [/^(Unsave|Remove from saved)$/, 'Save and Remove from Saved'],
+  [/^Add to (a )?class$/, 'Add to a class…'],
+  [/^(Settings of the class|Edit the class|Class options)$/, 'Class settings'],
+  [/^(Write to|Email) the class$/, 'Message the class'],
+  [/^Paste (it )?(below|here after|behind)$/, 'Paste after'],
 ];
 test('one name for one action', () => {
   for (const [old, now] of ONE_NAME) none(rows.filter((r) => old.test(r.text)), `Use: ${now}`);
+});
+
+// The owner's choices for the menus.
+test('rows that were taken out stay out, and the ones asked for are there', () => {
+  none(rows.filter((r) => r.click && /^(Back|Reload)$/.test(r.text)), 'The browser has these.');
+  none(rows.filter((r) => r.at.includes('MediaArchive') && r.text === 'Cut'), 'My Files moves with “Move to…”; Ctrl+X still works.');
+  for (const text of ['Paste after', 'New session here', 'Take out', 'Message', 'Audio call', 'Video call', 'Message the class', 'Class settings', 'Remove from Saved']) assert.ok(rows.some((r) => r.text === text), text);
 });
 
 test('one icon for one action in right-click and ••• menus', () => {

@@ -13,6 +13,7 @@ import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { openMenuAt } from '../components/ContextMenu';
 import { CoverArt } from '../components/Covers';
+import { useClassCardMenu } from '../components/ClassCardMenu';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
@@ -82,6 +83,7 @@ export function HomePage() {
   const { items, live } = useClassDetails(ids);
   // With Classes off, only a class being taught right now is left, with the way back into its lesson.
   const active = useMemo(() => (withClasses ? every : every.filter((c) => isLive(live[c.id] ?? null))), [every, withClasses, live]);
+  const cardMenu = useClassCardMenu(active);
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
   const addTo = mine.find((c) => !c.learnerCount) ?? mine[0];
@@ -233,7 +235,7 @@ export function HomePage() {
             <ul className="hm-cards">{cards.slice(0, 8).map(({ c, next: n, session, last }) => {
               const soon = session ?? (n && { title: n.title, at: n.schedule!.at });
               return (
-                <li key={c.id} style={colours(c)}>
+                <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>
                     <CoverArt cover={c.cover} classId={c.id} className="hm-cardart" />
                     {pill(c)}
@@ -246,6 +248,7 @@ export function HomePage() {
                 </li>
               );
             })}</ul>
+            {cardMenu.window}
           </section>
         )}
 

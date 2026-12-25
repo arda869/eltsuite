@@ -243,7 +243,7 @@ export function EditorContextMenu({
   const items: Item[] = [
     { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), run: run(cut), show: anything },
     { label: 'Copy', icon: 'copy', hint: keyHint('Mod+C'), run: run(copy), show: anything },
-    { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), run: run(paste) },
+    { label: isObject ? 'Paste after' : 'Paste', icon: 'paste', hint: keyHint('Mod+V'), run: run(paste) },
     { label: 'Paste without formatting', icon: 'pastePlain', hint: keyHint('Mod+Shift+V'), run: run(pastePlain), show: !isObject, more: true },
     'sep',
     // The element's own “Replace” (a picture, a recording), the same button as on its small bar.
@@ -256,7 +256,7 @@ export function EditorContextMenu({
     { label: editor.isActive('lessonLink') || editor.isActive('link') ? 'Change link' : 'Link…', icon: 'link', hint: commandHint('link'), run: run(onLink), show: has || editor.isActive('lessonLink') || editor.isActive('link') },
     { label: editor.isActive('definition') ? 'Edit definition' : 'Add a definition', icon: 'definition', hint: short, run: run(() => onDefinition?.()), show: !!onDefinition && (has || editor.isActive('definition')), more: menus && !editor.isActive('definition') },
     { label: 'Add to the class notebook', icon: 'notebook', hint: short, run: run(() => actions.notebook?.(text, editor.state.doc.textBetween(editor.state.selection.$from.start(), editor.state.selection.$from.end(), ' '))), show: has && !!actions.notebook },
-    { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards },
+    { label: 'Make cards from selection', icon: 'cards', run: run(() => actions.flashcards?.(text)), show: has && !!actions.flashcards, more: !/\s/.test(text) },
     'sep',
     { label: 'Text', icon: 'text', show: has && !menus, items: [
       { label: 'Bold', icon: 'bold', hint: keyHint('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()) },
@@ -265,8 +265,8 @@ export function EditorContextMenu({
       { label: 'Strikethrough', icon: 'strike', hint: keyHint('Mod+Shift+S'), run: run(() => editor.chain().focus().toggleStrike().run()) },
       { label: 'Superscript', icon: 'superscript', hint: keyHint('Mod+.'), run: run(() => editor.chain().focus().toggleMark('superscript').run()), show: !!marks.superscript },
       { label: 'Subscript', icon: 'subscript', hint: keyHint('Mod+,'), run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
+      { label: 'Change case', icon: 'changeCase', items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
     ] },
-    { label: 'Change case', icon: 'changeCase', show: has && !menus, items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
     { label: 'Pronunciation', icon: 'ipa', show: has && !!actions.ipa, items: [
       { label: 'Add IPA after this', icon: 'ipa', run: run(() => (editor.chain().focus().setTextSelection(to).run(), actions.ipa?.())) },
       { label: 'Mark word stress', icon: 'stress', run: run(() => actions.stress?.(text)), show: !/\s/.test(text) },
@@ -286,7 +286,7 @@ export function EditorContextMenu({
     { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), run: run(() => editor.chain().focus().selectAll().run()), more: true },
     { label: 'Remove definition', icon: 'trash', run: run(() => editor.chain().focus().extendMarkRange('definition').unsetMark('definition').run()), show: editor.isActive('definition'), danger: true },
     { label: 'Remove link', icon: 'unlink', run: run(() => { const c = editor.chain().focus(); (editor.isActive('lessonLink') ? c.extendMarkRange('lessonLink').unsetMark('lessonLink') : c.extendMarkRange('link').unsetMark('link')).run(); }), show: editor.isActive('lessonLink') || editor.isActive('link'), danger: true },
-    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: anything, danger: isObject, more: !isObject },
+    { label: 'Delete', icon: 'trash', run: run(() => editor.chain().focus().deleteSelection().run()), show: isObject || cells, danger: isObject, more: cells },
   ];
   // What you reach for with the right button is in the menu; the rest is one row further, and in the menus and the side pane.
   const later = items.filter((x): x is Command => x !== 'sep' && !('items' in x) && !!x.more && x.show !== false);

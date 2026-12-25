@@ -56,6 +56,7 @@ import { insertTable } from './tableOps';
 import { TableTool } from './TablePicker';
 import { Choice, Gap, Mcq, newChoice, newGap } from './nodes';
 import { FreshIds, jsonClip } from './clipboard';
+import { PasteAfter } from './pasteAfter';
 import { TableInsert } from './TableInsert';
 import { Definition, DefinitionPop } from './Definition';
 import { Stress, newStress } from './Stress';
@@ -883,6 +884,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       ActivityRefNode,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
+      PasteAfter,
       Placeholder.configure({ placeholder: placeholder ?? 'Write the task. Type / for a question, list or picture.' }),
     ],
     content: withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content)),

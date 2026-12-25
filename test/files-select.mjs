@@ -75,7 +75,7 @@ export async function filesSelect(s, b, base, axe, out) {
   await p.getByRole('button', { name: 'A list', exact: true }).click();
   await item('Alpha notes').click(); await item('Spring term').click({ modifiers: ['ControlOrMeta'] });
   const rows = async (on) => { await item(on).click({ button: 'right' }); await menu.waitFor(); const r = await menu.locator('.ctx-l').allInnerTexts(); return r; };
-  const many = ['Star', 'Cut', 'Move 2 items to…', 'Download 2 items', 'Delete 2 items'];
+  const many = ['Star', 'Move 2 items to…', 'Download 2 items', 'Delete 2 items'];
   assert.deepEqual(await rows('Alpha notes'), many); await p.keyboard.press('Escape'); assert.deepEqual(await rows('Spring term'), many); await p.keyboard.press('Escape');
   await p.getByRole('button', { name: 'Clear', exact: true }).first().click().catch(() => {});
   // An app's own files work the same way, as a list and as cards.

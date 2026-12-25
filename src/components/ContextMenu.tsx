@@ -4,6 +4,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { keyLabel, keyHint } from '../lib/keys';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
+import { useLongPress } from './longPress';
+import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { menuSize, placeAtPointer } from './placeMenu';
@@ -13,8 +15,8 @@ import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer'
 // <MenuHost/> is mounted once, next to the dialogs.
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
-// or one of a set of choices. tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string } | 'sep'; // group: a small heading above this item, for the ones that belong together
+// or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean } | 'sep'; // group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
@@ -50,6 +52,10 @@ export function usePagePrint(run: (() => void) | null, on = true) {
   }, [on]);
 }
 
+// The second list of a menu (“New ›”): it comes where the first one was.
+let last: { x: number; y: number; anchorTop?: number } = { x: 0, y: 0 };
+export const openNext = (items: MenuItem[]) => void setter?.({ ...last, items, sheet: phoneSheet() });
+
 // spelling: the words offered for a word underlined in red (spellingAt), above the rest.
 export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], spelling: SpellingOffer | null = null) {
   const list = items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i - 1] !== 'sep'));
@@ -82,6 +88,7 @@ export function MenuHost() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useLongPress();
   useEffect(() => {
     const done = open?.onClose;
     return done ? () => done() : undefined;
@@ -116,8 +123,6 @@ export function MenuHost() {
       if (!items.length)
         items.push(
           ...(document.querySelector('.sp-launch, .sp-pill') ? [{ label: 'Search ELT Suite', icon: 'search', hint: keyHint('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
-          { label: 'Back', icon: 'back', disabled: window.history.length < 2, onClick: () => window.history.back() },
-          { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() },
           ...(!print ? [{ label: 'Print this page', icon: 'print', hint: keyHint('Mod+P'), onClick: () => window.print() } as MenuItem] : print.run ? [{ label: 'Print…', icon: 'print', onClick: print.run } as MenuItem] : []),
           'sep',
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
@@ -184,7 +189,9 @@ export function MenuHost() {
             aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
+            aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
+              last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
               setOpen(null);
               it.onClick();
             }}
@@ -192,6 +199,7 @@ export function MenuHost() {
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.next && <Chevron side size={12} />}
             {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
           </Fragment>

@@ -1,6 +1,7 @@
 import { DOMSerializer } from '@tiptap/pm/model';
 import type { Editor } from '@tiptap/react';
 import { pasteFromClipboard } from '../editor/clipboard';
+import { afterChosen } from '../editor/pasteAfter';
 import { tell } from '../lib/ask';
 
 export async function documentClipboard(editor: Editor, action: 'copy' | 'cut' | 'paste' | 'plain') {
@@ -17,6 +18,8 @@ export async function documentClipboard(editor: Editor, action: 'copy' | 'cut' |
       if (action === 'cut'&&editor.state.doc.eq(original)&&editor.isEditable) editor.view.dispatch(editor.state.tr.delete(from,to));
     } else {
       editor.view.focus();
+      const after = afterChosen(editor.state);
+      if (after && action === 'plain') editor.view.dispatch(after);
       if (action === 'paste' && typeof navigator.clipboard.read === 'function') { await pasteFromClipboard(editor.view.dom); return; }
       const text = await navigator.clipboard.readText();
       if (text) editor.chain().focus().insertContent(text.split(/\r?\n/).map((line) => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }))).run();

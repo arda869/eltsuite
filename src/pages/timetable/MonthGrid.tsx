@@ -8,7 +8,7 @@ import { addDays, atMinutes, clock, isToday, minutesOf, startOfDay } from './dat
 
 const ROW = 22;
 
-export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onCreate, onPick, onMore, onMove }: { days: number[]; month: number; evs: GridEv[]; hold: { key: string; start: number; mins: number } | null; picked: string | null; dir: number; onDay: (d: number) => void; onCreate: (day: number, at: Anchor) => void; onPick: (ev: GridEv, at: Anchor) => void; onMore: (day: number, list: GridEv[], at: Anchor) => void; onMove: (ev: GridEv, start: number) => void }) {
+export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onCreate, onEmptyMenu, onPick, onMore, onMove }: { days: number[]; month: number; evs: GridEv[]; hold: { key: string; start: number; mins: number } | null; picked: string | null; dir: number; onDay: (d: number) => void; onCreate: (day: number, at: Anchor) => void; onEmptyMenu: (e: React.MouseEvent, day: number, at: Anchor) => void; onPick: (ev: GridEv, at: Anchor) => void; onMore: (day: number, list: GridEv[], at: Anchor) => void; onMove: (ev: GridEv, start: number) => void }) {
   const evs = hold ? raw.map((e) => (e.key === hold.key ? { ...e, o: { ...e.o, start: hold.start, end: hold.start + hold.mins * 60000 } } : e)) : raw;
   const first = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(3);
@@ -68,6 +68,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
                 const r = e.currentTarget.getBoundingClientRect();
                 onCreate(d, r);
               }}
+              onContextMenu={(e) => !(e.target as HTMLElement).closest('button') && onEmptyMenu(e, d, e.currentTarget.getBoundingClientRect())}
             >
               <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
                 {new Date(d).getDate() === 1 ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : new Date(d).getDate()}

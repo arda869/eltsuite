@@ -47,7 +47,7 @@ import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
-import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
 import { useImageSrc } from '../editor/PackNode';
 import { MediaPlayer } from '../media/Player';
 import { recordingEditorUrl } from '../lib/recordingScript';
@@ -678,7 +678,6 @@ export function MediaArchive() {
     return [
       ...(files.length ? [starRow(files)] : []),
       ...(free ? [
-        { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), onClick: () => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)]) },
         { label: `Move ${nItems(free)} to…`, icon: 'folder', onClick: () => setMoving({ list: movable, folders: freeFolders }) },
       ] : []),
       { label: `Download ${nItems(sel.size)}`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
@@ -709,7 +708,6 @@ export function MediaArchive() {
         { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
         { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
-        { label: 'Cut', icon:'cut', hint:keyHint('Mod+X'), onClick:()=>beginCut([en.key]) },
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
@@ -720,7 +718,6 @@ export function MediaArchive() {
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
       { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
-      { label: 'Cut', icon:'cut', hint:keyHint('Mod+X'), onClick:()=>beginCut([en.key]) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void download([en]) },
       'sep',
@@ -739,7 +736,6 @@ export function MediaArchive() {
   const folderMenu = (f: string): MenuItem[] => sel.size > 1 && sel.has('f:' + f) ? manyMenu() : inClasses(f) ? [{ label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) }, ...(classOfFolder(f) ? [{ label: 'Open the class', icon: 'classes', onClick: () => open(`/class/${classOfFolder(f)!.classId}`) } as MenuItem] : [])] : [
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
-    {label:'Cut',icon:'cut',hint:keyHint('Mod+X'),onClick:()=>beginCut(['f:'+f])},
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',disabled:pasting,onClick:()=>void pasteCut(f)} as MenuItem]:[]),
     { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void download([], [f]) },
@@ -844,10 +840,9 @@ export function MediaArchive() {
     { label: 'Video', drawn: <FileIcon kind="video" size={22} />, onClick: () => open('/media/video/new') },
   ];
   const emptyMenu: MenuItem[] = [
+    ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, newMenu[1], { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(3)) } as MenuItem, 'sep' as const]),
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:pasting||inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
-    ...(inClasses(folder) ? [] : newMenu),
-    ...(view==='list'?[{label:'Reset column widths',icon:'sync',onClick:columns.reset} as MenuItem]:[]),
-    ...(order.length ? ['sep' as const, { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
+    ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
   ];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -1271,7 +1266,7 @@ export function MediaArchive() {
                 <button type="button" className={'ma-tool' + (details ? ' on' : '')} aria-pressed={details} aria-label="Details" data-tip={details ? 'Hide details' : 'Show details'} onClick={() => setDetails(!details)}><UiIcon name="info" size={17} /></button>
             </div>
             <PickHow />
-            <div ref={filesRef} className={'ma-files' + (band ? ' boxing' : '')} onPointerDown={marquee} onContextMenu={(e) => !(e.target as HTMLElement).closest('[data-sel]') && openMenu(e, emptyMenu)}>
+            <div ref={filesRef} className={'ma-files' + (band ? ' boxing' : '')} data-hold onPointerDown={marquee} onContextMenu={(e) => !(e.target as HTMLElement).closest('[data-sel]') && openMenu(e, emptyMenu)}>
               {!libraryReady && shown.length === 0 && subFolders.length === 0 ? (
                 <Loader label="Opening your files" />
               ) : shown.length === 0 && subFolders.length === 0 ? (
@@ -1283,7 +1278,7 @@ export function MediaArchive() {
                 </div>
               ) : view === 'list' ? (
                 <div className={'ma-list' + (phone ? ' ma-phone' : '')} role="grid" aria-multiselectable="true" aria-label="Files" style={phone ? undefined : columns.style}>
-                  {!phone && <span className="ma-lrow ma-lhead" role="row">
+                  {!phone && <span className="ma-lrow ma-lhead" role="row" onContextMenu={(e) => openMenu(e, [{ label: 'Reset column widths', icon: 'sync', onClick: columns.reset }])}>
                     {([['Name','name'],['Kind','type'],['Size','size'],['Folder',''],['Changed','new']] as [string,Sort|''][]).map(([label,by],i)=>{const on=!!by&&by===sort,up=by==='name'||by==='type'?!back:back;return <span key={label} role="columnheader" aria-sort={on?(up?'ascending':'descending'):undefined}>{by?<button type="button" className={'ma-sorter'+(on?' on':'')} onClick={()=>sortBy(by)}>{label}{on&&<Chevron open={up} size={13}/>}</button>:label}{columns.handle(i)}</span>;})}
                   </span>}
                   {subFolders.flatMap((f) => folderRows(f, 0))}

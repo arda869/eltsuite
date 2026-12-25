@@ -17,7 +17,9 @@ import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
 import { callStartError, openCall, pointGuestLink, takeRoom } from '../lib/calls';
 import { joinClassVideo } from '../components/VideoCall';
 import { tell } from '../lib/ask';
+import { keyHint } from '../lib/keys';
 import { IconBtn, UiIcon } from '../components/UiIcon';
+import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type ClassDoc } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, VIEWS, type View } from './timetable/dates';
@@ -25,7 +27,7 @@ import { TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
 import { MoreList, QuickCreate } from './timetable/Cards';
-import { SessionPop } from './timetable/SessionPop';
+import { SessionPop, sessionGo } from './timetable/SessionPop';
 import { CallPerson } from './timetable/CallPerson';
 import { CallHistoryPage } from './timetable/CallHistory';
 import { useCalls } from './timetable/useCalls';
@@ -388,11 +390,26 @@ function Week() {
 
   const onCreate = (start: number, end: number, at: Anchor) => (setPicked(null), setMore(null), setPending({ start, end, at }));
   const onPick = (ev: GridEv, at: Anchor) => (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at }));
+  // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
+  const sessionMenu = (ev: GridEv): MenuItem[] => {
+    const go = sessionGo(ev.o.s, itemOf(ev.o.s), teachesOnline(ev.o));
+    return [
+      ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
+      ...(ev.edit ? [{ label: 'Edit', icon: 'edit', hint: keyHint('E'), onClick: () => edit(ev) }] : []),
+      'sep',
+      ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Take out', icon: 'trash', hint: keyHint('Delete'), danger: true, onClick: () => void takeOut(ev) }] : []),
+    ];
+  };
+  const onMenu = (e: React.MouseEvent) => {
+    const key = (e.target as HTMLElement).closest<HTMLElement>('[data-occ]')?.dataset.occ, ev = evs.find((x) => x.key === key);
+    if (ev) openMenu(e, sessionMenu(ev));
+  };
+  const onEmptyMenu = (e: React.MouseEvent, from: number, till: number, at: Anchor) => openMenu(e, [{ label: 'New session here', icon: 'plus', onClick: () => onCreate(from, till, at) }]);
   const rosterOf = (classId?: string | null) => (dirx?.groups.find((g) => g.id === classId)?.people ?? []).filter((p) => p.role === 'learner').map((p) => ({ id: p.key, name: p.name }));
   const today = startOfDay(Date.now());
   const ps = picked?.ev.o.s;
   return (
-    <div className={'shell ttb-shell' + (side ? '' : ' no-side')}>
+    <div className={'shell ttb-shell' + (side ? '' : ' no-side')} onContextMenu={onMenu}>
       <TopBar>
         <MainNav on="home" />
       </TopBar>
@@ -483,12 +500,12 @@ function Week() {
               <IconBtn icon="keyboard" label="Keyboard shortcuts (?)" onClick={() => setHelp(true)} className="ttb-keysbtn" />
             </span>
           </header>
-          <div className="ttb-view" key={view}>
+          <div className="ttb-view" data-hold key={view}>
             {classes && !everything.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
-              <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
+              <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (
-              <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = niceStart(d); onCreate(st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
+              <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = niceStart(d); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = niceStart(d); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : (
               <Schedule from={from} to={to} evs={evs} picked={pickedKey} dir={dir} onPick={onPick} onDay={(d) => (jump(d), setView('day'))} />
             )}
