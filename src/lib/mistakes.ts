@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
+import { localDay } from './days';
 import { db } from './firebase';
 import { isCorrect, scoreQuestion, type AnswerKey, type QRef, type Responses } from './questions';
 import { shownAnswers, shownContent, shownKey } from './keptPlaces';
@@ -34,7 +35,6 @@ export type Mistake = {
 };
 
 const col = (classId: string) => collection(db, 'classes', classId, 'mistakes');
-const day = () => new Date().toISOString().slice(0, 10);
 
 // Text for a question and its key, for the review card.
 export function textFor(content: JSONContent | null, qid: string, key: AnswerKey, r: Responses[string]) {
@@ -121,7 +121,7 @@ export function useMistakes(classId: string, uid?: string, all = false) {
 
 // Review: right today → next review in 1 day, then 3 days; two right days and it is done.
 export async function reviewMistake(classId: string, m: Mistake, right: boolean) {
-  const today = day();
+  const today = localDay();
   if (!right) return setDoc(doc(col(classId), m.id), { wrongCount: (m.wrongCount ?? 1) + 1, nextAt: Date.now() + 10 * 60 * 1000 }, { merge: true });
   const days = m.rightDays.includes(today) ? m.rightDays : [...m.rightDays, today];
   const done = days.length >= 2;

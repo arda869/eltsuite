@@ -1,6 +1,8 @@
 // Dates for the timetable, in the viewer's own clock. Days start at midnight; minutes are set
 // with setHours so a day with a clock change still lands on the right wall-clock time.
 
+import { dayDiff, startOfDay } from '../../lib/days';
+
 export const DAY = 864e5;
 export const SNAP = 15; // minutes
 export type View = 'day' | 'three-days' | 'week' | 'month' | 'schedule';
@@ -13,11 +15,7 @@ export const VIEWS: { k: View; label: string; key: string }[] = [
 ];
 const SCHEDULE_DAYS = 28;
 
-export const startOfDay = (t: number) => {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
+export { dayDiff, startOfDay };
 export const addDays = (t: number, n: number) => {
   const d = new Date(t);
   d.setDate(d.getDate() + n);
@@ -53,7 +51,6 @@ export const atMinutes = (day: number, mins: number) => {
   d.setHours(0, mins, 0, 0);
   return d.getTime();
 };
-export const dayDiff = (a: number, b: number) => Math.round((startOfDay(b) - startOfDay(a)) / DAY);
 export const snap = (mins: number, to = SNAP) => Math.round(mins / to) * to;
 export const snapDown = (mins: number, to = SNAP) => Math.floor(mins / to) * to;
 

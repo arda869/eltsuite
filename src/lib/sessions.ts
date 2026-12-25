@@ -1,6 +1,7 @@
 import { collection, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
 import { useEffect, useMemo, useState } from 'react';
+import { dayDiff } from './days';
 import { db } from './firebase';
 import { noteFeature } from '../discovery/store';
 import { firstTime } from './series';
@@ -209,10 +210,8 @@ export function useClassSessions(classId?: string) {
 export const dayKey = (t: number) => new Date(t).toDateString();
 export const timeText = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 export function whenText(t: number) {
-  const d = new Date(t);
-  const today = new Date();
-  const tomorrow = new Date(Date.now() + 864e5);
-  const day = d.toDateString() === today.toDateString() ? 'Today' : d.toDateString() === tomorrow.toDateString() ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const away = dayDiff(Date.now(), t);
+  const day = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   return `${day}, ${timeText(t)}`;
 }
 

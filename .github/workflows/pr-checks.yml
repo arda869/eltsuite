@@ -107,7 +107,7 @@ jobs:
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Private messages, unsent words and repeating sessions
-        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs
+        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1
         run: node --test test/app-colours.test.mjs
       - name: Searchable PDF text keeps every word findable

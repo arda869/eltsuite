@@ -1,3 +1,4 @@
+import { localDay } from '../lib/days';
 import { learnerHtml } from '../lib/identity';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -135,7 +136,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
       <RichAttrField attrs={node.attrs} field="title" text={a.title} update={updateAttributes} className="cal-title-in" label="Calendar title" placeholder="Title, for example: My week" />
       <div className="cal-settings">
         <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
-        <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? new Date().toISOString().slice(0, 10) : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
+        <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? localDay() : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
         {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<input type="date" value={a.start} onChange={e => set({ start: e.target.value })} onKeyDown={stop} /></label>}
         {pair && <label className="cal-pair-len">Meeting<span>{pairLength(a.step)}, one slot</span></label>}
         {a.view === 'week' && <label>Days<NSelect value={String(a.days)} onChange={e => set({ days: Number(e.target.value) })}><option value="5">Five (Monday to Friday)</option><option value="7">Seven</option></NSelect></label>}

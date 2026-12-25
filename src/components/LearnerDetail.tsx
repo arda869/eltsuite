@@ -1,3 +1,4 @@
+import { nearDay } from '../lib/days';
 import { tell } from '../lib/ask';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -33,12 +34,7 @@ const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
 };
 const FILTERS = ['All', 'Work', 'Live', 'Discussion', 'Files'];
 const dayOf = (at: number) => {
-  const d = new Date(at);
-  const t = new Date();
-  const y = new Date(Date.now() - 86400000);
-  if (d.toDateString() === t.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
