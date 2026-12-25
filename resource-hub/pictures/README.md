@@ -91,3 +91,4 @@
 - `resource-hub/pictures/uncontrolled-practice-046-seven-in-the-morning/046-kitchen.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-047-how-did-it-end/047-and-then.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-048-make-it-less-terrible/048-the-umbrella.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-049-say-it-and-cross-it/049-cross-it-off.png` · 2560 × 1440 px · checked
