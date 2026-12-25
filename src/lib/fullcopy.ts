@@ -4,7 +4,7 @@ import { get, ref, set } from 'firebase/database';
 import { db, rtdb } from './firebase';
 import { notesRef, tasksCol } from './tasks';
 import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
-import { forAnyone, partsFor, readTaskParts, writeTaskParts } from './taskParts';
+import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
 import { mediaCol, mediaDoc } from './media';
 import { pagesOf } from '../components/LessonBoard';
 import type { Item } from './classes';
@@ -190,13 +190,11 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     createdAt: serverTimestamp(),
   });
   await b0.commit();
+  const linked = versionsIn(b.tasks.map((t) => ({ id: t.id, data: forAnyone(t.data) })), taskMap, 'another class');
   for (let i = 0; i < b.tasks.length; i++) {
     const t = b.tasks[i];
-    const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(t.data, mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));
-    const data = forAnyone(parts.data);
-    // task family links point at the new ids
-    if (typeof data.family === 'string' && taskMap[data.family]) data.family = taskMap[data.family];
-    if (Array.isArray(data.variants)) data.variants = data.variants.map((v: string) => taskMap[v] ?? v);
+    const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(linked[i], mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));
+    const data = parts.data;
     // References from other tasks find this one by its anchor, which stays the same in the copy.
     if (!data.anchor) data.anchor = t.id;
     const batch = writeBatch(db);

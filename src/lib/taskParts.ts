@@ -23,6 +23,34 @@ export function forAnyone(data: DocumentData): DocumentData {
   return rest;
 }
 
+type Dist = { mode?: string; sameId?: string | null; roomMap?: Record<string, string>; roleMap?: string[]; picks?: Record<string, string> } & DocumentData;
+/** Versions of a task stay one set in a copy: the links between them point at the copies (`ids`, old id → new), and a
+ *  version copied without the others is a task of its own. In another class nobody has been given a version yet: its
+ *  learners all have the same one until the teacher chooses there. `to` is where the copies go. Gives the tasks in order. */
+export function versionsIn(tasks: { id: string; data: DocumentData }[], ids: Record<string, string>, to: 'same class' | 'another class' | 'file'): DocumentData[] {
+  const sets = new Map<string, string[]>();
+  for (const { id, data } of tasks) if (typeof data.family === 'string' && data.family && ids[id]) sets.set(data.family, [...(sets.get(data.family) ?? []), id]);
+  const byId = new Map(tasks.map((t) => [t.id, t.data]));
+  return tasks.map(({ id, data }) => {
+    const { family, variant, variants: _v, dist: _d, distKept: _k, ...rest } = data; // eslint-disable-line @typescript-eslint/no-unused-vars
+    if (typeof family !== 'string' || !family) return data;
+    const set = sets.get(family) ?? [];
+    // On its own: open to whoever the task is for.
+    if (set.length < 2) return !data.audience || data.audience.mode === 'all' ? forAnyone(rest) : rest;
+    const main = set.includes(family) ? family : set[0], listed = ((byId.get(main)?.variants ?? []) as string[]).filter((v) => v !== main && set.includes(v)), others = [...listed, ...set.filter((v) => v !== main && !listed.includes(v))];
+    const renew = (d: Dist | null | undefined): Dist | null | undefined => {
+      if (!d) return d;
+      const one = (v?: string | null) => ids[v ?? ''] ?? ids[main], all = (m?: Record<string, string>) => m && Object.fromEntries(Object.entries(m).filter(([, v]) => ids[v]).map(([k, v]) => [k, ids[v]]));
+      const { groupSetId, sheets, picks, roomMap, sameId, roleMap, ...more } = d, mine = to === 'same class';
+      return { ...more, ...(sameId !== undefined ? { sameId: one(sameId) } : {}), ...(roleMap ? { roleMap: roleMap.map(one) } : {}), ...(mine ? { ...(groupSetId !== undefined ? { groupSetId } : {}), ...(sheets ? { sheets } : {}), ...(picks ? { picks: all(picks) } : {}), ...(roomMap ? { roomMap: all(roomMap) } : {}) } : {}) };
+    };
+    const lead = byId.get(main)!, dist = renew(lead.dist), kept = renew(lead.distKept);
+    const linked: DocumentData = { ...rest, family: ids[main], ...(variant !== undefined ? { variant } : {}), ...(id === main ? { variants: others.map((v) => ids[v]), ...(dist !== undefined ? { dist } : {}), ...(kept !== undefined ? { distKept: kept } : {}) } : {}) };
+    if (to !== 'another class' || dist?.mode === 'choose') return linked;
+    return ids[id] === (!dist?.mode || dist.mode === 'same' ? dist?.sameId ?? ids[main] : ids[main]) ? linked : { ...linked, restricted: true, allowed: [] };
+  });
+}
+
 /** The parts of a copy, ready to write: its activities' pictures where the new class can read them, and new ids for
  *  what a class keeps by the element's own id. */
 export async function partsFor(toClass: string, parts: TaskParts): Promise<TaskParts> {
