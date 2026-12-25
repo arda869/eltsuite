@@ -87,7 +87,8 @@ import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
-import { shownAnswers, shownContent, shownKey, turner } from '../lib/keptPlaces';
+import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/keptPlaces';
+import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
@@ -271,8 +272,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
   const contentIn = useMemo(() => shownContent(contentSaved, { surveys: false }), [contentSaved]);
   const responsesIn = useMemo(() => (turn ? shownAnswers(contentSaved, responsesSaved) : responsesSaved), [turn, contentSaved, responsesSaved]);
-  const resultsIn = useMemo(() => (resultsSaved ? shownKey(resultsSaved) : resultsSaved), [resultsSaved]), revealedIn = useMemo(() => (revealedSaved ? shownKey(revealedSaved) : revealedSaved), [revealedSaved]);
-  const onChange = !turn || !onAnswer ? onAnswer : (id: string, value: Response) => onAnswer(id, turn(id, value, 'stored'));
+  const resultsIn = useMemo(() => (resultsSaved ? shownKeyOf(contentSaved, resultsSaved) : resultsSaved), [contentSaved, resultsSaved]), revealedIn = useMemo(() => (revealedSaved ? shownKeyOf(contentSaved, revealedSaved) : revealedSaved), [contentSaved, revealedSaved]);
+  const onChange = !turn || !onAnswer ? onAnswer : (id: string, value: Response) => onAnswer(id, turn(id, value, 'stored', responsesSaved[id]));
   const shared = !turn || !sharedSaved ? sharedSaved : Object.fromEntries(Object.entries(sharedSaved).map(([id, p]) => [id, turn(id, p, 'shown') as typeof p]));
   const onSharedDraw = !turn || !onDrawn ? onDrawn : (id: string, next: PickState, seq: number) => onDrawn(id, turn(id, next, 'stored'), seq);
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
@@ -281,6 +282,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const onThisScreen = useContext(OfflineAnswers);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
+  const steady = useSteadyKeys(content);
+  useKeepWriting(content);
   // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
   const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const docRefs = useMemo(() => { if (!docLook || !content) return null; const refs = refData(content, docLook.headNumbers), heads = headList(refs); return { refs, heads, keys: readKeys(refs, heads) }; }, [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -303,7 +306,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   }, [content, citationStyle]);
   const picCount: Record<string, number> = {}; // picture labels count on in reading order
   const [picked, setPicked] = useState<string | null>(null); // word picked from a word bank
-  const [pair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number } | null>(null); // half-made match
+  const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string } | null>(null); // half-made match
   const checkedId = (id: string) => !ungraded.has(id) && (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!results);
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
   const locked = disabled || (!!results && !checkedQuestionIds);
@@ -653,6 +656,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const chosen: number[] = Array.isArray(raw) ? raw : [];
     const entry = results?.[id];
     const map = entry?.kind === 'match' ? matchWant(entry, raw) : [];
+    // The half that is picked goes with its words when the teacher adds a pair or takes one out.
+    const heldNow = heldPair?.id === id ? heldAt(heldPair, heldPair.side === 'l' ? left : right) : null;
+    const pair = heldPair && heldNow !== null ? { ...heldPair, i: heldNow } : null;
     const live = !checkedId(id) && !disabled;
     const setMatch = (li: number, rk: number) => {
       const next = [...chosen];
@@ -670,12 +676,12 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         next[i] = -1;
         onChange?.(id, next);
       }
-      setPair(pair?.id === id && pair.side === 'l' && pair.i === i ? null : { id, side: 'l', i });
+      setPair(pair?.side === 'l' && pair.i === i ? null : { id, side: 'l', i, words: left[i] ?? '' });
     };
     const pickRight = (k: number) => {
       if (!live) return;
       if (pair?.id === id && pair.side === 'l') return setMatch(pair.i, k);
-      setPair(pair?.id === id && pair.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k });
+      setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '' });
     };
     const active = (side: 'l' | 'r', i: number) => pair?.id === id && pair.side === side && pair.i === i;
     const waiting = pair?.id === id;
@@ -1069,7 +1075,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           <div key={key} className="table-wrap-task" data-bk={key}>
             <table className={['task-table lines-' + t.lines, t.striped && !t.set ? 'striped' : '', tableClass(t)].filter(Boolean).join(' ')} style={reactCss(tableCss(t))}>
               {t.cols && <colgroup>{t.cols.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>}
-              <tbody>{t.rows.map((r, i) => <tr key={`${key}.${i}`} style={r.height ? { height: r.height } : undefined}>{r.cells.map((c, j) => tableCell(c.source as JSONContent, `${key}.${i}.${j}`, c))}</tr>)}</tbody>
+              <tbody>{t.rows.map((r, i) => steady(node.content?.[i], `${key}.${i}`, <tr key={`${key}.${i}`} style={r.height ? { height: r.height } : undefined}>{r.cells.map((c, j) => steady(c.source as JSONContent, `${key}.${i}.${j}`, tableCell(c.source as JSONContent, `${key}.${i}.${j}`, c)))}</tr>))}</tbody>
             </table>
           </div>
         );
@@ -1523,13 +1529,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     }
   };
   const render = (node:JSONContent,key:string):ReactNode => {
-    const inner=renderInner(node,key);
+    // data-bk says where a part is; React knows it by a key that goes with it (lib/steadyKeys.ts).
+    const inner=steady(node,key,renderInner(node,key));
     // A document's picture, box or shape that stands free on the page (src/collab/objects/placeFlow.ts).
-    const result=!node.attrs?.place||inner===null?inner:['picture','docShape'].includes(node.type??'')?<span key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</span>:<div key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</div>;
+    const result=!node.attrs?.place||inner===null?inner:steady(node,key,['picture','docShape'].includes(node.type??'')?<span key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</span>:<div key={key} data-place={JSON.stringify(node.attrs.place)}>{inner}</div>);
     if(!node.attrs?.spellingOverride||result===null)return result;
-    return ['gap','choice','dropgap'].includes(node.type??'')
+    return steady(node,key,['gap','choice','dropgap'].includes(node.type??'')
       ? <span key={key} data-spelling-question-override="true">{result}</span>
-      : <div key={key} data-spelling-question-override="true">{result}</div>;
+      : <div key={key} data-spelling-question-override="true">{result}</div>);
   };
 
   if (!content) return <div className="task-body" />;

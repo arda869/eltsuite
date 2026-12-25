@@ -229,3 +229,48 @@ test('an answer key the AI fills in for a task as it is shown is saved in the pl
   const made = m.storedEntry({ kind: 'mcq', correct: shown.indexOf('ago') }, t.key.q1);
   assert.equal(m.scoreQuestion(made, 2).got, 1); assert.equal(m.scoreQuestion(made, 1).got, 0);
 });
+
+test('a part taken out, another answer changed, and Undo: the part comes back with its answer', () => {
+  /** What is saved when a learner changes the answer they see into `next(it)`. */
+  const change = (t, saved, next) => { const turn = m.turner(t.content); return turn('q1', next(turn('q1', saved, 'shown')), 'stored', saved); };
+  const shown = (t, saved) => m.shownAnswers(t.content, { q1: saved }).q1;
+  const match = (...left) => q('match', { pairs: left.map((l) => ({ left: l, right: l.toUpperCase() })), extras: [] });
+  const t = taskOf(match('hot', 'early', 'cheap')), right = (w) => t.content.content[0].attrs.right.indexOf(w);
+  const saved = [right('HOT'), right('EARLY'), -1];
+  t.save(match('hot', 'cheap'));
+  const after = change(t, saved, (r) => [r[0], r[0]]);
+  assert.equal(server.scoreQuestion(t.key.q1, after).got, 1, 'the one taken out counts for nothing meanwhile');
+  assert.deepEqual(m.standing(t.content, { q1: after }).q1[1], -1);
+  t.save(match('hot', 'early', 'cheap'));
+  assert.deepEqual(shown(t, after).map((i) => m.shownContent(t.content).content[0].attrs.right[i]), ['HOT', 'EARLY', 'HOT']);
+
+  const several = taskOf(choice(['apple', 'carrot', 'pear'], [0, 2]));
+  several.save(choice(['carrot', 'pear'], [1]));
+  const picked = change(several, [0, 1], (r) => [...r, 1]);
+  assert.equal(read(several, picked).said.length, 2);
+  several.save(choice(['apple', 'carrot', 'pear'], [0, 2]));
+  assert.deepEqual([...shown(several, picked)].sort(), [0, 1, 2]);
+
+  const lines = ['One.', 'Two.', 'Three.'], order = taskOf(pq('sentences', { items: lines })), words = (r) => shown(order, r).map((i) => m.shownContent(order.content).content[0].attrs.data.items[i]);
+  const at = (w) => order.content.content[0].attrs.data.items.indexOf(w), put = ['Two.', 'One.', 'Three.'].map(at);
+  order.save(pq('sentences', { items: ['Two.', 'Three.'] }));
+  const swapped = change(order, put, (r) => [...r].reverse());
+  assert.deepEqual(words(swapped), ['Three.', 'Two.']);
+  order.save(pq('sentences', { items: lines }));
+  assert.deepEqual(words(swapped), ['Three.', 'Two.', 'One.']);
+});
+
+test('what a learner has picked up goes with its words when the list changes', () => {
+  assert.equal(m.heldAt({ i: 1, words: 'chair' }, ['apple', 'chair']), 1);
+  assert.equal(m.heldAt({ i: 1, words: 'chair' }, ['grape', 'pen', 'chair']), 2);
+  assert.equal(m.heldAt({ i: 1, words: 'chair' }, ['chair']), 0);
+  assert.equal(m.heldAt({ i: 1, words: 'chair' }, ['apple', 'idea']), null, 'it was taken out: nothing is held');
+  assert.equal(m.heldAt({ i: 2, words: 'chair' }, ['chair', 'apple', 'chair']), 2, 'two the same: the one that was picked');
+});
+
+test('a right answer read before the task changed is shown on the option it means', () => {
+  const t = taskOf(choice(['since', 'for', 'ago'], 1)), early = plain(t.key);
+  t.save(choice(['ago', 'for'], 1));
+  assert.equal(m.shownContent(t.content).content[0].attrs.options[m.shownKeyOf(t.content, early).q1.correct], 'for');
+  assert.deepEqual(m.shownKeyOf(t.content, t.key), m.shownKey(t.key));
+});

@@ -258,6 +258,23 @@ function turn(how: How | undefined, k: Kept, r: any, to: 'shown' | 'stored'): an
   }
 }
 
+/** A changed answer in its saved places, with what was there for a part taken out since. Nobody sees that now, but
+ *  the teacher may bring the part back (Undo), and the learner's answer to it with it. */
+function withGone(how: How | undefined, k: Kept, r: any, before: any): any {
+  const left = (p: Places | null | undefined, list: unknown, now: number[]): number[] => (Array.isArray(list) && p ? [...now, ...list.filter((s) => typeof s === 'number' && s >= 0 && !p.at.includes(s) && !now.includes(s))] : now);
+  if (how === 'one' && Array.isArray(r)) return left(k.cols, before, r);
+  if (how === 'words' && Array.isArray(r)) return left(k.rows, before, r);
+  if (how === 'fix' && Array.isArray(r?.pick)) return { ...r, pick: left(k.rows, before?.pick, r.pick) };
+  if (how === 'order' && Array.isArray(r) && Array.isArray(before)) {
+    const out = [...r];
+    before.forEach((s, i) => { if (typeof s === 'number' && toShown(k.rows, s) < 0 && !out.includes(s)) out.splice(i ? out.indexOf(before[i - 1]) + 1 : 0, 0, s); });
+    return out;
+  }
+  if ((how !== 'map' && how !== 'each') || !Array.isArray(r) || !Array.isArray(before)) return r;
+  const was = turn(how, k, before, 'shown') as number[], rows = places(k.rows, r);
+  return r.map((v, s) => { const i = rows.indexOf(s); return v === -1 && typeof before[s] === 'number' && (i < 0 || was[i] === -1) ? before[s] : v; });
+}
+
 // Lists inside a question list (a reflection's choices, a survey's): each item has its own.
 type Item = Data & { id?: string; options?: string[]; points?: number[]; kept?: Places };
 const CHOOSE = ['choice', 'checklist', 'single', 'multi', 'rank'];
@@ -296,6 +313,14 @@ export const surveyCounts = <S extends Record<string, any>>(questions: { id: str
     const move = (list: number[] | undefined) => (to === 'shown' ? inOrder(q!.kept, list!).map((c) => c ?? 0) : spread(q!.kept, list!, 0));
     return [id, q ? { ...x, ...(x.counts ? { counts: move(x.counts) } : {}), ...(x.avgRank ? { avgRank: move(x.avgRank) } : {}) } : x];
   })) as S;
+
+/** Where something a learner has picked up, but not put down yet, stands in the list as it is now: its place when it
+ *  was picked, or where its words are after the teacher changed the list. null when it has gone. */
+export function heldAt(held: { i: number; words: string }, list: readonly string[]): number | null {
+  if (list[held.i] === held.words) return held.i;
+  const i = list.indexOf(held.words);
+  return i < 0 ? null : i;
+}
 
 // Whole tasks ----------------------------------------------------------------------------
 
@@ -358,21 +383,29 @@ export function shownContent<T extends JSONContent | null | undefined>(content: 
 /** The answer key as it is shown. */
 export const shownEntry = <E extends object>(e: E): E => ((e as Data).kept ? keyLists(e as Data, (e as Data).kept, 'shown') as E : e);
 export const shownKey = <K extends Record<string, any>>(key: K): K => (Object.values(key).some((e) => e?.kept) ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === 'object' ? shownEntry(e) : e])) as K : key);
+/** A key read before the teacher last changed the task, as the task is shown now. Its answers are in saved places, which
+ *  the task still knows. */
+export function shownKeyOf<K extends Record<string, any>>(content: JSONContent | null | undefined, key: K): K {
+  const places = new Map<string, Kept>();
+  if (content && holdsKept(content)) eachNode(content, (n) => { if (n.attrs?.kept && n.type !== 'randomPick') places.set(String(n.attrs.id), n.attrs.kept as Kept); });
+  return shownKey(places.size ? Object.fromEntries(Object.entries(key).map(([id, e]) => [id, e && typeof e === 'object' && places.has(id) ? { ...e, kept: places.get(id) } : e])) as K : key);
+}
 /** A question's new key, made from its lists as they are shown, in the places kept by the one it has now. */
 export const storedEntry = <E extends object>(e: E, now: object | null | undefined): E => ((now as Data | null)?.kept ? keyLists(e as Data, (now as Data).kept, 'stored') as E : e);
 /** An answer as it is shown, from the key alone. */
 export const shownByEntry = (e: object, r: any): any => ((e as Data).kept ? turn(howOfEntry(e as Data), (e as Data).kept, r, 'shown') : r);
 
-export type Turner = (id: string, r: any, to: 'shown' | 'stored') => any;
+/** `before`: the saved answer this one is written over. */
+export type Turner = (id: string, r: any, to: 'shown' | 'stored', before?: any) => any;
 /** Turns the answers to this task (its content as saved) into the places shown and back; null when nothing has moved. */
 export function turner(content: JSONContent | null | undefined): Turner | null {
   if (!content || !holdsKept(content)) return null;
   const by = new Map<string, JSONContent>();
   eachNode(content, (n) => { if (n.attrs?.id && (n.attrs.kept || n.type === 'reflect')) by.set(String(n.attrs.id), n); });
-  return (id, r, to) => {
+  return (id, r, to, before) => {
     const n = by.get(id);
     if (!n || r === undefined || r === null) return r;
-    if (n.type !== 'reflect') return turn(howOfNode(n), n.attrs!.kept as Kept, r, to);
+    if (n.type !== 'reflect') { const how = howOfNode(n), k = n.attrs!.kept as Kept, v = turn(how, k, r, to); return to === 'stored' ? withGone(how, k, v, before) : v; }
     if (!r.ratings) return r;
     const items = (n.attrs!.items ?? []) as Item[];
     return { ...r, ratings: Object.fromEntries(Object.entries(r.ratings).map(([k, v]) => { const q = items.find((x) => x.id === k); return [k, q ? itemAnswer(q, v, to) : v]; })) };

@@ -49,13 +49,16 @@ export function useLearnCopies(o: Input) {
 
   // A group that has checked its copy: everyone in it gets the key.
   const done = shared && !!data?.done?.[version];
-  const [key, setKey] = useState<{ of: string; key: AnswerKey } | null>(null);
+  const [key, setKey] = useState<{ of: string; key: AnswerKey } | null>(null), readFor = useRef('');
+  // Read again when the teacher puts a right answer right.
+  const changed = o.task?.updatedAt?.toMillis?.() ?? 0;
   useEffect(() => {
     if (!done) return;
     let on = true;
-    assessCopy(o.classId, o.itemId, version, 'read').then((r) => { if (on && r.key) setKey({ of, key: r.key }); }).catch(() => {});
-    return () => { on = false; };
-  }, [done, of, o.classId, o.itemId, version]);
+    const timer = window.setTimeout(() => { assessCopy(o.classId, o.itemId, version, 'read').then((r) => { if (on && r.key) setKey({ of, key: r.key }); }).catch(() => {}); }, readFor.current === of ? 600 : 0);
+    readFor.current = of;
+    return () => { on = false; window.clearTimeout(timer); };
+  }, [done, of, changed, o.classId, o.itemId, version]);
   return {
     shared, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
     responses: typing.responses, write: typing.write, settled: typing.settled, done, key: done && key?.of === of ? key.key : null,
