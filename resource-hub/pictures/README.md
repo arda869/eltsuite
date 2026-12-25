@@ -75,3 +75,9 @@
 - `resource-hub/pictures/uncontrolled-practice-036-the-word-on-the-card/036-dont-say-it.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-037-yes-no-or-yes-if/037-the-office.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-038-odd-pairs/038-coffee-and-a-baby.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-1-map.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-2-boot.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-3-cake.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-4-dog-lead.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-5-phone.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-039-what-was-in-the-car/039-6-towel.png` · 2048 × 2048 px · checked
