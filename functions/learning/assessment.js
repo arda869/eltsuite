@@ -285,6 +285,7 @@ async function markRun(db, root, exam, tasks, run) {
 export async function settleExam(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (auth.token?.proxyBy) throw denied();
   const { classId, scope, itemId, again = false } = data ?? {};
   if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
     throw new HttpsError('invalid-argument', 'Choose an exam.');
