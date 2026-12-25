@@ -5,6 +5,7 @@ import { strongAccent } from './lessonStyle';
 import { subTaskPaperInstruction, taskInstructionOnPaper } from './paperInstruction';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
 import { gameAnswerKey } from '../communicative/gameModel';
+import { activityAnswerKey } from '../communicative/answerKey';
 import { tilesKeyText } from '../communicative/tiles';
 import { snapKeyText } from '../communicative/snap';
 import { richParts, splitInline, LIST_FIELDS, inlineOf } from '../communicative/richFields';
@@ -768,8 +769,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'communicativeActivity': {
         const config = configFromNode(node); activities.push(config);
-        // Hangman words and both crossword halves go to the answer key, for the teacher only.
-        for (const entry of gameAnswerKey(config)) answers.push({ n: 0, ...entry });
+        // Hangman words, both crossword halves, a maze's way out, right matches and corrections go to the answer key, for the teacher only.
+        for (const entry of [...gameAnswerKey(config), ...activityAnswerKey(config)]) answers.push({ n: 0, ...entry });
         for (const item of config.items) {
           activityBlocks[item.id] = flattenTask({title: '',content: {type: 'doc',content: item.content ?? []}, keyed: t.keyed},lessonStyle).blocks;
           // Words with their marks on cards and squares (src/communicative/richFields.ts): each field, and

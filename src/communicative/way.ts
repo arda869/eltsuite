@@ -73,6 +73,14 @@ export function randomGroups<T>(people: readonly T[], size: number, random: () =
 /** How many of a kind's players sit together when nobody has chosen the groups. */
 export const groupSizeOf = (kind: string): number => ruleOf(kind).size ?? 2;
 
+// Where a late learner goes when the pairs were made on the spot: to a room that is still short of someone, else
+// they are the odd one out and make one room bigger by one, as at the start. Once a room is that big they open a
+// new one (null), and the next to arrive joins them there. Nobody already working is moved.
+export function lateRoom(sizes: readonly number[], size: number): number | null {
+  const least = sizes.indexOf(Math.min(...sizes));
+  return sizes[least] < size || (sizes[least] === size && sizes.every(n => n <= size)) ? least : null;
+}
+
 const WORKED_OUT = ['mode', 'way', 'dominoPlay', 'teamScoring', 'timerFor'] as const;
 /** Settings ready to save in the activity: what is worked out from the task (settingsForWay) goes back to what
  *  the activity itself holds, so a way is never saved as if the teacher had chosen it there. */
