@@ -33,20 +33,21 @@ try {
   await auth.createUser({ uid: 'owner1', email, emailVerified: true, displayName: 'Arda' }).catch(error => { if (error.code !== 'auth/uid-already-exists') throw error; });
   await db.doc('users/owner1').set({ role: 'teacher', displayName: 'Arda' });
   await db.doc('accounts/owner1').set({ suspended: false });
-  await writeFile(join(work, 'publish.json'), JSON.stringify({ publish: (await readdir('resource-hub/prepared')).filter(name => /^uncontrolled.*\.json$/.test(name)).sort() }));
+  const listed = (await readdir('resource-hub/prepared')).filter(name => /^uncontrolled.*\.json$/.test(name)).sort(), N = listed.length;
+  await writeFile(join(work, 'publish.json'), JSON.stringify({ publish: listed }));
   const published = await run('hub-publish', '--publish', `--list=${work}/publish.json`, `--folder=${process.cwd()}/resource-hub/prepared`);
   assert.equal(published.code, 0, published.out);
   const before = await all(), editions = Object.entries(before).filter(([path]) => /^resourceHubPublished\/[^/]+$/.test(path)).map(([, data]) => data);
-  assert.equal(editions.length, 3);
+  assert.equal(editions.length, N);
   assert.equal(Object.keys(before).filter(isPicture).length, 0, 'the release alone made no pictures, as it used to be');
 
   let made = await run('hub-pictures');
-  assert.equal(made.code, 0, made.out); assert.match(made.out, /0 already right, 3 to make/);
+  assert.equal(made.code, 0, made.out); assert.match(made.out, new RegExp(`0 already right, ${N} to make`));
   assert.deepEqual(await all(), before);
   pass('a rehearsal says what it would make and writes nothing');
 
   made = await run('hub-pictures', '--save');
-  assert.equal(made.code, 0, made.out); assert.match(made.out, /0 already right, 3 made\./);
+  assert.equal(made.code, 0, made.out); assert.match(made.out, new RegExp(`0 already right, ${N} made\\.`));
   const after = await all();
   assert.deepEqual(but(after, isPicture), before, 'the lessons, drafts and published copies are untouched');
   for (const { id, edition, publishedAt } of editions) {
