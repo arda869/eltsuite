@@ -37,6 +37,9 @@ async function sharedWork({ ctx, p: T, demo: d }, BASE) {
     await until(p, `${name} lost what the class wrote`, async () => (await T.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x, v]) => x.startsWith(k) && v.responses?.g2 === 'walked').length, `${C}/answers/${id}-2_`)) >= 2 && (await gapOf(p).inputValue()) === 'walked');
     assert.ok(await p.locator('.mini-go, .mini-choices').first().isVisible(), `${name}’s game has nothing to press`);
   }
+  // In pairs the game starts again: a new copy, so its card with the button to press.
+  await T.locator('.cp-way').first().click(); await T.getByRole('option', { name: /^In groups/ }).first().click();
+  await L.locator('.mini-go').waitFor();
 
   // A pair writes and checks together. Leo closes his page; then the lesson ends.
   await T.locator('.task-list .task-row').filter({ hasText: 'Our story' }).first().click();
