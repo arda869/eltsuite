@@ -585,7 +585,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const page = (Number(a.first) || 0) + i + 1;
           if (a.src) {
             const src = 'pdf-page:'+page+':'+a.src;
-            const drawings = (node.content || []).filter(c => ['pdfMark','pdfInk'].includes(c.type || '') && Number(c.attrs?.page || 0) === i).map(c => ({type:c.type,...c.attrs}));
+            const drawings = (node.content || []).filter(c => (['pdfMark','pdfInk','pdfShape'].includes(c.type || '') || (c.type === 'pdfBox' && c.attrs?.art && !c.attrs.key)) && Number(c.attrs?.page || 0) === i).map(c => ({type:c.type,...c.attrs}));
             cur.push({kind:'p',runs:[{pic:{src,key:drawings.length ? src+'#'+JSON.stringify(drawings) : src,size:'full',label:'',alt:'Page '+page}}]});
           }
           node.content?.filter(c => c.type === 'pdfBox' && !c.attrs?.key && Number(c.attrs?.page || 0) === i).forEach(c=>walk(c));

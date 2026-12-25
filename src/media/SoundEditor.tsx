@@ -35,7 +35,7 @@ const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => (
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
-import { encodeMp3, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
+import { encodeMp3, savedQ, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
 import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
@@ -65,14 +65,6 @@ export type SavedSound = { mediaId: string; archiveId: string; title: string; sc
 export type Use = { cls: string; lesson: string; task: string };
 export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; run: (blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[] }, onProgress: (p: number) => void) => Promise<void> };
 
-const savedQ = (): SoundQuality => {
-  try {
-    const q = localStorage.getItem('ll.soundQuality');
-    return q === 'clear' || q === 'small' ? q : 'standard';
-  } catch {
-    return 'standard';
-  }
-};
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
 type Progress = { stage: string; p: number };

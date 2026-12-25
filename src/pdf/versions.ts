@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { fromBase64, loadOriginalPdf, partsOf, saveFilePdf, toBase64, type PageSize } from './pdfData';
 
@@ -19,6 +19,21 @@ export async function keepVersion(id: string, rev: number, pages: PageSize[]) {
   await Promise.all(list.map((d) => setDoc(doc(col(id), `v${rev}-o${d.id.slice(1)}`), d.data())));
   await setDoc(doc(col(id), 'v' + rev), { rev, at: Date.now(), parts: parts.length, bytes: bytes.length, pages, read: list.map((d) => Number(d.id.slice(1))) } satisfies Kept);
 }
+// New pages take the place of the old ones part by part. While that goes on the file says so (`writing`), and is
+// read from the version kept before it (loadOriginalPdf): a window closed half way never leaves half a PDF.
+// One window at a time: two at once would mix their pages.
+export class PagesBusy extends Error {}
+const infoRef = (id: string) => doc(col(id), 'info');
+export async function startWriting(id: string, from: number, to: number) {
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(infoRef(id)), i = snap.data() as { rev?: number; at?: number; writing?: number; writingAt?: number } | undefined;
+    if (!i) return;
+    if ((i.writing && Date.now() - (i.writingAt ?? 0) < 60_000) || ((i.rev || 0) !== from && Date.now() - (i.at ?? 0) < 20_000)) throw new PagesBusy('This PDF’s pages are being changed in another window, or by a colleague. Wait a moment, then try again. Nothing is lost.');
+    tx.update(infoRef(id), { writing: to, writingAt: Date.now() });
+  });
+}
+// It didn't finish: the version from before stays the file, and another try may start at once.
+export const stoppedWriting = (id: string) => updateDoc(infoRef(id), { writingAt: 0 }).catch(() => {});
 export const hasVersion = async (id: string, rev: number) => (await getDoc(doc(col(id), 'v' + rev))).exists();
 export async function versionBytes(id: string, rev: number): Promise<Uint8Array[] | null> {
   const v = (await getDoc(doc(col(id), 'v' + rev))).data() as Kept | undefined;
@@ -28,6 +43,7 @@ export async function versionBytes(id: string, rev: number): Promise<Uint8Array[
 export async function bringBack(id: string, rev: number, left: number, leftPages: PageSize[], pages: PageSize[], stay?: number) {
   await keepVersion(id, left, leftPages);
   const bytes = await loadOriginalPdf('file:' + id, '', rev);
+  await updateDoc(infoRef(id), { writing: rev, writingAt: Date.now() });
   await saveFilePdf(id, bytes, pages, rev);
   const v = (await getDoc(doc(col(id), 'v' + rev))).data() as Kept | undefined, now = await getDocs(words(id));
   const back = await Promise.all((v?.read ?? []).map(async (n) => ({ n, data: (await getDoc(doc(col(id), `v${rev}-o${n}`))).data() })));

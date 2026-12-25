@@ -63,7 +63,8 @@ export const withAnswersIn = async (p: PdfRef, page: number, edits: PdfEdit[]) =
 export const clearerPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => { const r = await send<{ edits: PdfEdit[]; left: number }>({ kind: 'clearer', key: await ready(p), page, edits }); return { ...r, edits: r.edits.map((e) => (e.base ? e : { ...e, base: p.rev })) }; };
 export const letterFont = async (p: PdfRef, page: number, letter: number) => send<Uint8Array | null>({ kind: 'font', key: await ready(p), page, letter });
 export const editedPage = async (p: PdfRef, page: number, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'page', key: await ready(p), page, edits, pictures: await picturesFor(p, edits) });
-export const editedFile = async (p: PdfRef, edits: PdfEdit[]) => send<Uint8Array>({ kind: 'apply', key: await ready(p), page: 0, edits, pictures: await picturesFor(p, edits) });
+// With no changes it is the file itself: a protected one can't be opened to change, but can still be copied as pictures.
+export const editedFile = async (p: PdfRef, edits: PdfEdit[]) => !edits.length ? loadOriginalPdf(p.src, p.classId ?? '', p.rev) : send<Uint8Array>({ kind: 'apply', key: await ready(p), page: 0, edits, pictures: await picturesFor(p, edits) });
 // The file with lighter pictures, and what that saves.
 export const smallerFile = async (p: PdfRef, level: Level) => send<Smaller>({ kind: 'smaller', bytes: await loadOriginalPdf(p.src, p.classId ?? '', p.rev), level });
 // A finished file: some of its pages, as a file of their own that holds nothing of the others, and words put on them.

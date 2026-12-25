@@ -6,8 +6,8 @@ import { useAuth } from '../lib/auth';
 import { FileIcon } from './FileIcon';
 import { UiIcon } from './UiIcon';
 import { tell } from '../lib/ask';
-import { docLink, newSharedDoc, useSharedDoc } from '../lib/sharedDocs';
-import { openPdf, pageSizes, saveFilePdf } from '../pdf/pdfData';
+import { docLink, useSharedDoc } from '../lib/sharedDocs';
+import { openPdf } from '../pdf/pdfData';
 import { ShareDialog } from '../pages/DocPage';
 
 // A PDF that was just made, in a viewer: download it, or save it in My Files, and once it is
@@ -74,10 +74,7 @@ export function PdfPreview({ bytes, name, onClose, onDownload }: { bytes: Uint8A
     if (!user) return;
     setBusy(true);
     try {
-      const pages = await pageSizes(await openPdf(bytes.slice()));
-      const nid = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'pdf', title.trim() || name);
-      await saveFilePdf(nid, bytes, pages);
-      setId(nid);
+      setId(await (await import('../pdf/pageTools')).newPdf({ uid: user.uid, name: user.displayName || 'Teacher' }, title.trim() || name, bytes));
     } catch (e) {
       console.error(e);
       void tell('We couldn’t save the PDF. Check your connection and how much space you have left, then try again.');
