@@ -7,7 +7,7 @@ import { packActivityPictures, unpackActivityPictures } from '../communicative/p
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
 import { mediaDoc } from './media';
 import { mediaIds, remap } from './fullcopy';
-import { copySoundStems, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
+import { copySoundStems, pieceIds, archiveAdd, archiveGet, loadTeacherManifestStrict, setManifestScript, type ArchiveItem } from './archive';
 import { newId } from './tasks';
 import { modeOfItem } from './lessonMode';
 import { copyOfItem, withoutExam } from './itemKind';
@@ -97,9 +97,9 @@ async function copyMediaKeep(from: string, to: string, ids: Iterable<string>) {
     const m = await getDoc(mediaDoc(from, id)).catch(() => null);
     if (!m?.exists()) continue;
     const d = from.includes(':') ? m.data() : (await loadTeacherManifestStrict(from,id)) ?? m.data();
-    for (let k = 0; k < (d.parts ?? 0); k++) {
-      const p = await getDoc(mediaDoc(from, `${id}_p${k}`)).catch(() => null);
-      if (p?.exists()) await setDoc(mediaDoc(to, `${id}_p${k}`), p.data());
+    for (const piece of pieceIds(id, d)) {
+      const p = await getDoc(mediaDoc(from, piece)).catch(() => null);
+      if (p?.exists()) await setDoc(mediaDoc(to, piece), p.data());
     }
     if(d.stems){pending.add(d.stems.vocals);pending.add(d.stems.instrumental);}
     await setDoc(mediaDoc(to, id), strip(d));
@@ -216,9 +216,10 @@ async function carry(space: string, toClass: string, values: unknown[]) {
     if (!m?.exists()) continue;
     const d = m.data();
     const r = doc(collection(db, 'classes', toClass, 'media'));
-    for (let k = 0; k < (d.parts ?? 0); k++) {
-      const p = await getDoc(mediaDoc(space, `${id}_p${k}`)).catch(() => null);
-      if (p?.exists()) await setDoc(doc(db, 'classes', toClass, 'media', `${r.id}_p${k}`), p.data());
+    const into = pieceIds(r.id, d);
+    for (const [k, piece] of pieceIds(id, d).entries()) {
+      const p = await getDoc(mediaDoc(space, piece)).catch(() => null);
+      if (p?.exists()) await setDoc(doc(db, 'classes', toClass, 'media', into[k]), p.data());
     }
     const stems=d.stems?await copySoundStems({classId:space,stems:d.stems},toClass):undefined;
     const {script,...publicManifest}=d;
@@ -278,9 +279,10 @@ export async function copyMediaToArchive(sh: Share, uid: string) {
   const m = await getDoc(mediaDoc('share:' + sh.id, a.home.mediaId));
   if (!m.exists()) throw new Error('missing');
   const d = m.data();
-  for (let k = 0; k < (d.parts ?? 0); k++) {
-    const p = await getDoc(mediaDoc('share:' + sh.id, `${a.home.mediaId}_p${k}`));
-    if (p.exists()) await setDoc(mediaDoc(space, `${id}_p${k}`), p.data());
+  const into = pieceIds(id, d);
+  for (const [k, piece] of pieceIds(a.home.mediaId, d).entries()) {
+    const p = await getDoc(mediaDoc('share:' + sh.id, piece));
+    if (p.exists()) await setDoc(mediaDoc(space, into[k]), p.data());
   }
   const stems=d.stems?await copySoundStems({classId:'share:'+sh.id,stems:d.stems},space):undefined;
   await setDoc(mediaDoc(space, id), {...d,...(stems?{stems}:{})});

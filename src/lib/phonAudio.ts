@@ -13,8 +13,9 @@ const cache = new Map<string, string | null>();
 
 async function read(path: string): Promise<string | null> {
   if (cache.has(path)) return cache.get(path)!;
-  const s = await getDoc(doc(db, path)).catch(() => null);
-  const v = s?.exists() ? String(s.data()?.data ?? '') || null : null;
+  // One that couldn’t be reached is asked for again next time.
+  const s = await getDoc(doc(db, path));
+  const v = s.exists() ? String(s.data()?.data ?? '') || null : null;
   cache.set(path, v);
   return v;
 }
@@ -26,11 +27,13 @@ export async function soundFor(a: Accent, id: string, by?: string) {
 }
 
 let playing: HTMLAudioElement | null = null;
-// Plays the sound; false when there is no recording yet, 'wait' while the teacher plays them.
-export async function playSound(a: Accent, id: string, by?: string, fromTeacher = false): Promise<boolean | 'wait'> {
+// Plays the sound; false when there is no recording yet, 'wait' while the teacher plays them, 'failed' when it
+// couldn’t be fetched just now.
+export async function playSound(a: Accent, id: string, by?: string, fromTeacher = false): Promise<boolean | 'wait' | 'failed'> {
   if (!fromTeacher && !learnerMayPlay()) return 'wait';
   if (!fromTeacher) broadcast({ k: 'phon', accent: a, id, by });
-  const src = await soundFor(a, id, by);
+  const src = await soundFor(a, id, by).catch(() => undefined);
+  if (src === undefined) return 'failed';
   if (!src) return false;
   playing?.pause();
   playing = new Audio(src);

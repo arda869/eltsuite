@@ -63,7 +63,8 @@ import { SuggestionInput } from '../components/SuggestionInput';
 export type SoundSource = { /** The recording’s own name, when it isn’t the first track’s. */ title?: string; opened?: OpenedProject; songStems?:boolean;songVocalsMuted?:boolean; timedScript?: ScriptLine[]; blank?: boolean; buffer: AudioBuffer; name: string; marks?: number[]; script?: string[]; roomDb?: number; recorded?: boolean; file?: File; extra?: { name: string; buffer: AudioBuffer; at: number }[]; at?: number };
 export type SavedSound = { mediaId: string; archiveId: string; title: string; script: ScriptLine[] };
 export type Use = { cls: string; lesson: string; task: string };
-export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; run: (blob: Blob, meta: { script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[] }, onProgress: (p: number) => void) => Promise<void> };
+export type ReplaceTarget = { name: string; uses: () => Promise<Use[]>; /** Whether a newer version has been saved since this one was opened. */ changed?: () => Promise<boolean>; /** Gives the name it has now. */ run: (blob: Blob, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[] }, onProgress: (p: number) => void) => Promise<string | void> };
+class KeepEditing extends Error {} // the teacher chose to stay: not a fault
 
 // Whether the teacher keeps the script open: their last choice in this browser, '' until they have made one.
 const scriptChoice = (): 'open' | 'closed' | '' => { try { const v = localStorage.getItem('ll.scriptPanel'); return v === 'open' || v === 'closed' ? v : ''; } catch { return ''; } };
@@ -199,7 +200,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     });
     tick((n) => n + 1);
   }, []);
+  // While you record, and until that take is on its track, nothing may take the track away from under it.
+  const takeOn = useRef(false);
+  const recordingNow = () => { if (takeOn.current) setNote('You’re recording. Stop first, then make this change.'); return takeOn.current; };
   const undo = () => {
+    if (recordingNow()) return;
     const prev = past.current.pop();
     if (!prev) return;
     future.current.push(p);
@@ -208,6 +213,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     tick((n) => n + 1);
   };
   const redo = () => {
+    if (recordingNow()) return;
     const next = future.current.pop();
     if (!next) return;
     past.current.push(p);
@@ -427,6 +433,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     keyPlace.current = (all[i + 1] ?? all[i - 1])?.dataset.thing ?? 'head:' + names.indexOf(r?.querySelector('.sx-tname') as Element);
   };
   const removePicked = () => {
+    if (recordingNow()) return;
     if (pick && pick.kind !== 'track') say(pick.kind === 'line' ? 'Line removed.' : pick.kind === 'marker' ? 'Marker removed.' : 'Clip removed.');
     // Taking out a silence closes the gap it made.
     if (pick?.kind === 'clip' && pickedClip?.src === 'silence') {
@@ -443,7 +450,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   // Shift Delete: the clip goes, and everything after it moves back to fill the gap.
   const removeAndClose = () => {
-    if (!pickedClip) return;
+    if (!pickedClip || recordingNow()) return;
     const { project, by } = closeGap(p, pickedClip.id);
     edit(() => project);
     setPick(null);
@@ -482,7 +489,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
   // The selection, cut out of every track, and said.
   const cutOut = (a: number, b: number) => {
-    if (b - a < 0.02) return;
+    if (b - a < 0.02 || recordingNow()) return;
     cutRange(a, b);
     setNote(`Cut ${short(a)} – ${short(b)} from every track. ${keyLabel('Mod+Z')} puts it back.`);
   };
@@ -494,10 +501,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     setSel(null);
   };
   const keepRange = (a: number, b: number) => {
+    if (recordingNow()) return;
     const end = total;
-    edit((x) => x); // one undo step for both
-    cutRange(b, end + 1);
-    cutRange(0, a);
+    // One change, so one Undo puts it all back.
+    edit((x) => { const kept = end - b >= 0.02 ? cutTime(x, b, end + 1, newId) : x; return a >= 0.02 ? cutTime(kept, 0, a, newId) : kept; });
+    setHead(0);
+    setSel(null);
   };
   // In the chosen clip: the quiet start and end trimmed; long pauses shortened to half a second.
   const speechIn = (c: Clip) => {
@@ -675,7 +684,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const mine = p.lines.filter((l) => lineTrack(l) === tk);
     if (mine.some((l) => a >= l.a && a < l.b)) return setNote('There’s already a line here. Click it to change it, or move the playhead to a gap.');
     const next = mine.filter((l) => l.a > a).sort((x, y) => x.a - y.a)[0];
-    const b = Math.min(a + 3, next ? next.a : a + 3);
+    // It ends with the sound, or it would add silence to the end of the recording.
+    const ends = Math.max(0, ...p.tracks.flatMap((t) => t.clips.map(clipEnd)));
+    const b = Math.min(a + 3, next ? next.a : a + 3, ends - a >= 0.2 ? ends : a + 3);
     if (b - a < 0.2) return setNote('There isn’t room for a line here. Move the playhead to a longer gap.');
     const line: Line = { id: newId(), text: '', a, b, track: tk };
     edit((x) => ({ ...x, lines: [...x.lines, line] }));
@@ -728,7 +739,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const panels = usePanels('ll.recording', 900);
   const [asking, setAsking] = useState(false); // New…, from the File menu
   const [micOpen, setMicOpen] = useState(false), [readOpen, setReadOpen] = useState(false); // the two windows of the start screen
-  const [keeping, setKeeping] = useState(false); // a take that has just ended, until it is on the timeline
+  const [keeping, setKeepingState] = useState(false);
+  const setKeeping = (on: boolean) => { setKeepingState(on); if (!on) takeOn.current = false; };
+  // keeping: a take that has just ended, until it is on the timeline
   recOn.current = !!rec;
   // A new recording starts on its own screen until there is a sound. Deleting the only clip later doesn't bring it back.
   const [begun, setBegun] = useState(!source.blank || !!draft);
@@ -910,9 +923,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           // Recording starts a moment after pressing; line it up with what was playing.
           const latency = Math.min(0.25, (ctx.current?.baseLatency ?? 0) + (ctx.current?.outputLatency ?? 0.05));
           const id = newId();
-          const empty = p.tracks.find((t) => t.id === recTrack.current) ?? p.tracks.find((t) => t.kind === 'voice' && !t.clips.length);
+          // The track it was recorded on, as things are now. If that has gone, the take gets a track of its own.
+          const home = (x: Project) => x.tracks.find((t) => t.id === recTrack.current) ?? x.tracks.find((t) => t.kind === 'voice' && !t.clips.length);
           const newTr = newTrack(`Recording ${p.tracks.filter((t) => t.kind === 'voice').length + 1}`);
-          const into = empty ? empty.id : newTr.id;
           const n = p.tracks.filter((t) => t.kind === 'voice' && t.clips.length).length + 1;
           addSource(id, d, n === 1 ? 'Recording' : `Recording ${n}`);
           const clip = { id: newId(), src: id, a: Math.min(latency, d.length / rate), b: Math.min(d.length / rate, Math.min(latency, d.length / rate) + (until === undefined ? Infinity : until - at)), at, gain: 1, fx: '' as VoiceFx, fadeIn: 0, fadeOut: 0 };
@@ -924,6 +937,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           const gone = new Set(lines.length ? take!.old : []);
           setReading(null);
           edit((x) => {
+            const empty = home(x), into = empty ? empty.id : newTr.id;
             // Each line starts where Space was pressed; lines not marked share out the time around them.
             const read = lines.length ? lines : x.lines.filter((l) => open.has(l.id));
             const st: number[] = read.map((l) => marked.get(l.id) as number);
@@ -969,6 +983,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (under && at < under.length / rate - 0.05) playFrom(at, undefined, under);
       r.start(250);
       recorder.current = r;
+      takeOn.current = true;
       setRec({ at, started: performance.now(), until });
       say('Recording.');
     } catch (e) {
@@ -1160,6 +1175,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
   const [title, setTitle] = useState(source.title || source.name);
   const [error, setError] = useState('');
+  // What went wrong is read now, not after the last small note has gone.
+  useEffect(() => { if (error || recError) setNoteText(''); }, [error, recError]);
   const [scriptSaving, setScriptSaving] = useState(false);
   // How the editor closes once a save asked for on the way out is done.
   const leaving = useRef<'mark' | (() => void) | null>(null);
@@ -1193,6 +1210,14 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     ]);
     return { blob, stems, vocalsOff, duration: +(out.length / rate).toFixed(2), sc: recordingScript(o.p), pauses: savedPoints(o.p), project };
   };
+  // The separate tracks couldn’t be kept: the teacher decides, before anything is saved over.
+  const keptOrAsk = async (project: Promise<string | undefined>) => {
+    const text = await project;
+    if (text) return text;
+    const a = await askChoice('We couldn’t keep the separate tracks just now. You can save it as one track: it sounds the same, but later you can’t change each voice on its own. Or keep editing, and save again in a moment.', { ok: 'Save as one track', cancel: 'Keep editing' });
+    if (a !== 'ok') throw new KeepEditing();
+    return undefined;
+  };
   const produce = async () => {
     setSaving({ stage: 'Putting it together', p: 0.05 });
     const now = await soundReady(); // any cleaning or measuring still going on
@@ -1202,6 +1227,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   // A new recording in the same class and folder, with its place in My Files.
   const store = async (made: Made, name: string, step: (stage: string, q: number) => void) => {
     const { blob, stems, vocalsOff, duration, sc, pauses, project } = made;
+    if (stems) await project;
     const stemSource=stems?await saveStemResources(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
     step('Uploading', 0);
     const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9));
@@ -1222,14 +1248,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       online();
       const { name: now, base, ...made } = await produce(), name = called ?? now;
       online();
-      const { mediaId, archiveId } = await store(made, name, (stage, q) => setSaving({ stage, p: base + q * (1 - base) }));
+      const project = keptOrAsk(made.project);
+      project.catch(() => {}); // heard below, where it is waited for
+      const { mediaId, archiveId } = await store({ ...made, project }, name, (stage, q) => setSaving({ stage, p: base + q * (1 - base) }));
       const { sc } = made;
       await endDraft();
       onSaved({ mediaId, archiveId, title: name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
       if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
-      console.error(e);
+      leaving.current = null;
       setSaving(null);
+      if (e instanceof KeepEditing) return;
+      console.error(e);
       setError('We couldn’t save it. Check your connection and try again. Your work is still here.');
     } finally { busySaving.current = false; }
   };
@@ -1238,6 +1268,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (navigator.onLine === false) return setError('We couldn’t save it. Check your connection and try again. Your work is still here.');
     busySaving.current = true;
     stop();
+    // Saved in another tab, or by someone else, since it was opened: never over that without asking.
+    if (await replace.changed?.().catch(() => false)) {
+      const a = await askChoice(`“${replace.name}” was saved somewhere else after you opened it. Save over that version? It goes. You can’t undo this.`, { ok: 'Save over it', alt: 'Save as a new recording', danger: true });
+      if (a !== 'ok') {
+        busySaving.current = false;
+        if (a === 'alt') return void saveCopy();
+        leaving.current = null;
+        return;
+      }
+    }
     // Not known (no connection) is not the same as not used: then it asks too.
     const uses: Use[] | null = await replace.uses().catch(() => null);
     if (!uses || uses.length) {
@@ -1266,18 +1306,20 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       online();
       const { blob, stems, vocalsOff, duration, sc, pauses, base, project: keeping } = await produce();
       setSaving({ stage: 'Keeping each track', p: base });
-      const project = await keeping; // the old recording stays whole until everything is ready
+      const project = await keptOrAsk(keeping); // the old recording stays whole until everything is ready
       online();
       const stemSource=stems&&user?await saveStemResources(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
-      await replace.run(blob, { script: sc, duration, pauses, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
+      const called = await replace.run(blob, { title: title.trim() || replace.name, script: sc, duration, pauses, ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       await endDraft();
-      onSaved({ mediaId: '', archiveId: '', title: replace.name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
+      onSaved({ mediaId: '', archiveId: '', title: called || replace.name, script: sc }, leaving.current === 'mark', typeof leaving.current === 'function');
       if (typeof leaving.current === 'function') leaving.current();
     } catch (e) {
-      console.error(e);
+      leaving.current = null;
       setSaving(null);
-      setError('We couldn’t replace it. Check your connection and try again. Your work is still here.');
+      if (e instanceof KeepEditing) return;
+      console.error(e);
+      setError('We couldn’t save over the old recording, so learners still have that one. Check your connection and try again. Your work is still here.');
     } finally { busySaving.current = false; }
   };
   // The same recording, slower, as a new one beside it. This one stays open and isn’t touched.
@@ -1310,8 +1352,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       online();
       const name = slowName(title, speed);
       const { mediaId, archiveId } = await store(files, name, (_, x) => step(0.8 + x * 0.2));
+      const whole = await files.project;
       setSlow(false);
-      setNote(`Made “${name}”. It’s in your recordings.`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
+      setNote(`Made “${name}”. It’s in your recordings.${whole ? '' : ' We couldn’t keep its separate tracks, so it opens as one.'}`, { label: 'Open it', go: () => navigate(recordingEditorUrl(classId, mediaId, archiveId)) });
     } finally { own.close(); }
   };
   // Files made from what is on the screen. Nothing is stored and nothing is sent.

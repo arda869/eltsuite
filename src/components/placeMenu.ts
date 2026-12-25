@@ -14,3 +14,11 @@ export function placeAtPointer(at: { x: number; y: number }, size: { width: numb
   };
   return { left: flip(at.x, size.width, win.w), top: flip(at.y, size.height, win.h) };
 }
+
+// Where a menu that belongs to a button goes: above it, in line with its right edge. Below when there is no room
+// above, and always whole inside the window.
+export function placeByButton(by: { left: number; right: number; top: number; bottom: number }, size: { width: number; height: number }, win = { w: window.innerWidth, h: window.innerHeight }, gap = 6) {
+  const above = by.top - gap - size.height, below = by.bottom + gap;
+  const top = above >= EDGE ? above : below + size.height <= win.h - EDGE ? below : Math.max(EDGE, Math.min(above, win.h - EDGE - size.height));
+  return { left: Math.max(EDGE, Math.min(by.right - size.width, win.w - EDGE - size.width)), top };
+}

@@ -1,3 +1,4 @@
+import { FloatBy } from '../components/FloatBy';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Engine } from './Player';
 import type { ScriptLine } from '../lib/archive';
@@ -257,22 +258,22 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
           <span className="vs-menu-wrap">
             <button type="button" className={'vs-b vs-rate' + (e.rate !== 1 ? ' on' : '')} aria-haspopup="menu" aria-expanded={menu === 'speed'} aria-label={`Speed ${e.rate}×`} data-tip="Speed" onClick={() => setMenu((m) => (m === 'speed' ? '' : 'speed'))}>{e.rate}×</button>
             {menu === 'speed' && (
-              <span className="vs-menu" role="menu">
+              <FloatBy className="vs-menu" role="menu">
                 <span className="vs-menu-h">Speed</span>
                 {SPEEDS.map((r) => <button key={r} type="button" role="menuitemradio" aria-checked={e.rate === r} className={e.rate === r ? 'on' : ''} onClick={() => { e.setRate(r); setMenu(''); }}>{r === 1 ? 'Normal' : `${r}×`}</button>)}
-              </span>
+              </FloatBy>
             )}
           </span>
           <span className="vs-menu-wrap">
             {btn('More', <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>, () => setMenu((m) => (m === 'more' ? '' : 'more')), menu === 'more')}
             {menu === 'more' && (
-              <span className="vs-menu wide" role="menu">
+              <FloatBy className="vs-menu wide" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setMenu(''); markA(); }}>Mark the start of a loop <kbd>A</kbd></button>
                 <button type="button" role="menuitem" disabled={!loop} onClick={() => { setMenu(''); markB(); }}>Mark the end of the loop <kbd>B</kbd></button>
                 {html && <button type="button" role="menuitem" onClick={() => { setMenu(''); void still(); }}><Ic d={P.camera} size={16} /> Copy a still of this moment</button>}
                 {html && 'pictureInPictureEnabled' in document && <button type="button" role="menuitem" onClick={() => { setMenu(''); void pip(); }}><Ic d={P.pip} size={16} /> Picture in picture</button>}
                 <button type="button" role="menuitem" onClick={() => setMenu('keys')}><Ic d={P.keys} size={16} /> Keyboard shortcuts <kbd>?</kbd></button>
-              </span>
+              </FloatBy>
             )}
           </span>
           {btn(full ? 'Leave full screen (F)' : 'Full screen (F)', <Ic d={full ? P.unfull : P.full} />, fullscreen, false)}

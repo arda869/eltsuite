@@ -67,3 +67,13 @@ test('speakers carry on counting: two takes of two people are Speakers 1 to 4', 
   p = { ...p, tracks: [...p.tracks, track('home2', 'Speaker 3', 'voice', [clip('c2', 'b', 4)])] };
   take('home2'); assert.deepEqual(names(), ['Speaker 1', 'Speaker 2', 'Speaker 3', 'Speaker 4']);
 });
+test('a voice that isn’t sent yet waits for its own session, for 30 days', async () => {
+  const b = box(), s = draftStore(b), now = Date.now(), t = (id, where, at) => ({ id, uid: 'anna', where, at, name: 'My voice', blob: new Blob(['voice']), round: 2 });
+  await s.keepTake(t('a', 'together:s1', now)); await s.keepTake(t('b', 'together:s2', now)); await s.keepTake(t('c', 'together:s1', now - 31 * 864e5));
+  assert.deepEqual((await s.takes('anna', 'together:s1')).map((x) => x.id), ['c', 'a']);
+  assert.equal(await (await s.takes('anna', 'together:s1'))[1].blob.text(), 'voice');
+  assert.equal((await s.takes('ben', 'together:s1')).length, 0);
+  assert.equal(await s.sweep(now), 2, 'still something to look after');
+  assert.deepEqual((await s.takes('anna', 'together:s1')).map((x) => x.id), ['a']);
+  await s.dropTake(t('a', 'together:s1', now)); assert.equal((await s.takes('anna', 'together:s1')).length, 0);
+});

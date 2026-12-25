@@ -15,6 +15,7 @@ import '../lib/extras.css';
 export type ChartPart = 'all' | 'vowels' | 'diphs' | 'cons';
 export type CardKind = 'sound' | 'how';
 
+const TRY = 'It didn’t load. Press again'; // the sound is there, but couldn’t be fetched
 function usePlay(accent: Accent, by?: string) {
   const [on, setOn] = useState('');
   const [none, setNone] = useState('');
@@ -23,7 +24,7 @@ function usePlay(accent: Accent, by?: string) {
     const ok = await playSound(accent, p.id, by);
     window.setTimeout(() => setOn((x) => (x === p.id ? '' : x)), 650);
     if (ok !== true) {
-      setNone(p.id + (ok === 'wait' ? ':wait' : ''));
+      setNone(p.id + (ok === false ? '' : ':' + ok));
       window.setTimeout(() => setNone((x) => (x.startsWith(p.id) ? '' : x)), 1800);
     }
   };
@@ -58,7 +59,7 @@ export function PhonChart({ accent = 'RP', part = 'all', by }: { accent?: Accent
       {rows.map((r, i) => (
         <span key={i} className="ph-row">
           {r.map((p) => (
-            <Tile key={p.id} p={p} onPlay={play} playing={on === p.id} none={none.split(':')[0] === p.id ? (none.endsWith(':wait') ? 'Your teacher plays the sounds' : 'No recording yet') : ''} />
+            <Tile key={p.id} p={p} onPlay={play} playing={on === p.id} none={none.split(':')[0] === p.id ? (none.endsWith(':wait') ? 'Your teacher plays the sounds' : none.endsWith(':failed') ? TRY : 'No recording yet') : ''} />
           ))}
         </span>
       ))}
@@ -219,7 +220,7 @@ export function SoundCard({ p, accent, by, kind = 'sound' }: { p: Phoneme; accen
         <Example ex={p.ex} />
         <span className="ph-card-play" aria-hidden="true">
           <svg width="14" height="14" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" /></svg>
-          {none ? (none.endsWith(':wait') ? 'Your teacher plays it' : 'No recording yet') : 'Listen'}
+          {none ? (none.endsWith(':wait') ? 'Your teacher plays it' : none.endsWith(':failed') ? TRY : 'No recording yet') : 'Listen'}
         </span>
       </button>
       {kind === 'how' && (

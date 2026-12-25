@@ -45,8 +45,9 @@ export async function setOpen(db, uid, row, open) {
     const head = cls.collection('media').doc(mediaId), m = await head.get();
     if (!m.exists || (open ? m.get('closedInBin') !== true : m.get('public') !== true)) continue;
     const parts = Math.min(400, Math.max(0, Number(m.get('parts')) || 0));
+    const first = Number(m.get('first')) || 0; // a replaced recording’s pieces don’t start at 0
     for (let from = 0; from < parts; from += 200) {
-      const refs = Array.from({ length: Math.min(200, parts - from) }, (_, k) => cls.collection('media').doc(`${mediaId}_p${from + k}`));
+      const refs = Array.from({ length: Math.min(200, parts - from) }, (_, k) => cls.collection('media').doc(`${mediaId}_p${first + from + k}`));
       const found = await db.getAll(...refs, { fieldMask: ['part'] });
       const batch = db.batch();
       found.filter(s => s.exists).forEach(s => batch.update(s.ref, { public: open }));
