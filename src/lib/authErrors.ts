@@ -22,6 +22,8 @@ export function friendlyAuthError(e: unknown): string {
     case 'auth/quota-exceeded':
       return 'We’ve sent today’s limit of sign-in links. Use Google or your password for now.';
     case 'auth/network-request-failed':
+    case 'unavailable':
+    case 'deadline-exceeded':
       return 'No connection. Check your internet and try again.';
     case 'auth/invalid-action-code':
     case 'auth/expired-action-code':

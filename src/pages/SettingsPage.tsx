@@ -7,8 +7,10 @@ import { TeacherPassword } from '../components/TeacherPassword';
 import { ChangeName } from '../components/ChangeName';
 import { SpellingSettings } from '../spelling/SpellingSettings';
 import { isLearnerEmail } from '../lib/learners';
+import { cleanCode } from '../lib/codes';
+import { askText } from '../lib/ask';
 import { NSelect } from '../components/Select';
-import { answerOf, profileFieldsOf, saveProfileAnswer, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
+import { answerOf, profileFieldsOf, saveProfileAnswer, useAccount, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -376,6 +378,7 @@ export function SettingsPage() {
               Sign out
             </button>
           </Row>
+          {teacher && !learnerAcct && <JoinRow uid={user?.uid} />}
           {teacher && (
             <Row title="Delete my account" hint="Your classes, lessons and learners’ work are removed">
               <button type="button" className="btn small-btn set-danger" onClick={() => setDeleting(true)}>
@@ -394,6 +397,23 @@ export function SettingsPage() {
       {appOpen && <AppSetupDialog onClose={() => { setAppOpen(false); void push.look(); }} />}
       {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
     </div>
+  );
+}
+
+// For a teacher in no organisation: joining one with the code its admin gave them.
+function JoinRow({ uid }: { uid?: string }) {
+  const acc = useAccount(uid), nav = useNavigate();
+  if (!acc || acc.org) return null;
+  const type = async () => {
+    const typed = await askText('Type the invitation code your admin gave you.', '', { ok: 'Continue', title: 'Join an organisation', check: (v) => (cleanCode(v).length < 8 ? 'The code has eight letters and numbers, like ABCD-EF23.' : '') });
+    if (typed) nav(`/?code=${encodeURIComponent(cleanCode(typed))}`);
+  };
+  return (
+    <Row title="Join an organisation" hint="With an invitation code from its admin">
+      <button type="button" className="btn small-btn" onClick={() => void type()}>
+        Type the code
+      </button>
+    </Row>
   );
 }
 

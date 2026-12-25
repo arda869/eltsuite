@@ -13,7 +13,7 @@ const output = 'test/.onboarding-built.mjs';
 const storage = new Map();
 globalThis.sessionStorage = { getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,String(v)), removeItem: k => storage.delete(k) };
 try {
-  await build({ entryPoints: ['src/lib/teacherProfile.ts'], outfile: output, bundle: true, format: 'esm', platform: 'node', external: ['firebase/firestore', 'react'], plugins: [{ name: 'session', setup(b) {
+  await build({ stdin: { contents: "export * from './src/lib/teacherProfile'; export { joinWithCode, readCode } from './src/lib/codes';", resolveDir: process.cwd(), loader: 'ts' }, outfile: output, bundle: true, format: 'esm', platform: 'node', external: ['firebase/firestore', 'react'], plugins: [{ name: 'session', setup(b) {
     b.onResolve({filter: /^firebase\/firestore$/}, () => ({path: deps.resolve('firebase/firestore'), external: true}));
     b.onResolve({filter: /^\.\/firebase$/}, () => ({path: 'firebase', namespace: 'session'}));
     b.onResolve({filter: /^\.\/learners$/}, () => ({path: 'learners', namespace: 'session'}));
@@ -31,6 +31,8 @@ try {
     await setDoc(doc(db, 'inviteCodes', 'ABCD-EF23'), { maxUses: 1, uses: 0, usedBy: {}, expires: 0, by: 'admin' });
     await setDoc(doc(db, 'inviteCodes', 'ORGX-AB23'), { org: 'school', maxUses: 1, uses: 0, usedBy: {}, expires: 0, by: 'admin' });
     await setDoc(doc(db, 'orgs', 'school'), { name: 'School', adminEmails: ['admin@example.com'], teachers: {}, limits: { teachers: 5 } });
+    await setDoc(doc(db, 'inviteCodes', 'GONE-AB23'), { org: 'closed', orgName: 'Old School', maxUses: 5, uses: 0, usedBy: {}, expires: 0, by: 'admin' });
+    await setDoc(doc(db, 'inviteCodes', 'MANY-AB23'), { org: 'school', orgName: 'School', maxUses: 2, uses: 0, usedBy: {}, expires: 0, by: 'admin' });
     await setDoc(doc(db, 'orgInvites', 'invite'), { org: 'school', email: 'invited@example.com', status: 'pending' });
   });
   const one = await as('fresh-teacher', 'fresh@example.com', 'ABCD-EF23');
@@ -52,6 +54,16 @@ try {
   const invited = await as('invited-teacher', 'invited@example.com');
   storage.set('ll.afterSignIn', '/invite/invite');
   await invited.api.ensureProfile(invited.user); await invited.api.saveTeacherGoal(invited.user, 'team');
+  // The code of an organisation that has been removed: said plainly, and no account is made.
+  const late = await as('late', 'late@example.com', 'GONE-AB23');
+  await assert.rejects(late.api.ensureProfile(late.user), e => e instanceof late.api.NotInvited && e.say && e.message.includes('Old School'));
+  assert.equal((await getDoc(doc(late.db, 'users', late.user.uid))).exists(), false);
+  // A teacher who already has an account joins with the organisation's code, and it takes one use.
+  const joining = await as('fresh-teacher', 'fresh@example.com');
+  await joining.api.joinWithCode(await joining.api.readCode('many ab23'), { uid: 'fresh-teacher', name: 'Fresh', email: 'Fresh@example.com' });
+  assert.equal((await getDoc(doc(joining.db, 'accounts', 'fresh-teacher'))).data().org, 'school');
+  assert.equal((await getDoc(doc(joining.db, 'orgs', 'school'))).data().teachers['fresh-teacher'].email, 'fresh@example.com');
+  assert.equal((await getDoc(doc(joining.db, 'inviteCodes', 'MANY-AB23'))).data().uses, 1);
   const denied = await as('uninvited', 'unknown@example.com');
   await assert.rejects(denied.api.ensureProfile(denied.user), e => e instanceof denied.api.NotInvited);
   assert.equal((await getDoc(doc(denied.db, 'users', denied.user.uid))).exists(), false);

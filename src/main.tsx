@@ -32,6 +32,7 @@ import { isProxyTab } from './lib/proxy';
 import { TooltipLayer } from './components/Tooltip';
 import { EscapeToClose } from './components/EscapeToClose';
 import { PopupGuard } from './components/PopupGuard';
+import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
@@ -115,6 +116,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default:
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
 const AppFiles = lazy(() => import('./pages/AppFiles').then((m) => ({ default: m.AppFiles })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.InvitePage })));
+const CodeAnswer = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.CodeAnswer })));
 
 const AppliedLinguistics = lazy(() => import('./linguistics/AppliedLinguistics').then(m => ({default:m.AppliedLinguistics})));
 const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m => ({ default: m.ShortcutRunner })));
@@ -204,6 +206,8 @@ const Boot = () => <Loader full label="" />;
 function Home() {
   const { user, profile, ready } = useAuth();
   const [after] = useState(keptAddress);
+  const inLink = new URLSearchParams(useLocation().search).get('code')?.trim();
+  const code = inLink || (ready && user ? keptCode() : '');
   useEffect(() => { if (ready && user && after) { try { sessionStorage.removeItem(AFTER_SIGN_IN); } catch { /* This browser may block session storage. */ } } }, [ready, user, after]);
   if (!ready) return <Boot />;
   // learn.eltsuite.com: the learners' home page, to join a class.
@@ -218,6 +222,8 @@ function Home() {
   if (isLearnerEmail(user.email)) {
     return profile?.role === 'learner' ? <LearnerHome classId={profile.classId} name={profile.displayName} /> : <NoAccess />;
   }
+  // An invitation code, opened or typed by a teacher who has an account already.
+  if (code && profile?.role === 'teacher') return <CodeAnswer code={code} me={{ uid: user.uid, email: user.email ?? '', name: profile.displayName || user.displayName || '' }} />;
   return <HomePage />;
 }
 

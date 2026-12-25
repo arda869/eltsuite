@@ -12,7 +12,11 @@ export type Profile = (
   | { role: 'teacher'; displayName?: string }
   | { role: 'learner'; classId: string; learnerId: string; displayName: string }
 ) & { onboarding?: 'new' | 'done'; teacherGoal?: string; textSize?: TextSize; avatar?: string; reading?: Reading; showRecent?: boolean };
-export class NotInvited extends Error {}
+// say: the message is for the teacher, on the sign-in page.
+export class NotInvited extends Error {
+  say: boolean;
+  constructor(message: string, say = false) { super(message); this.say = say; }
+}
 export function inviteFields(): { invite?: string } {
   try { const m = /^\/invite\/([^/?#]+)/.exec(sessionStorage.getItem(AFTER_SIGN_IN) || ''); return m ? { invite: m[1] } : {}; }
   catch { return {}; }
@@ -30,6 +34,7 @@ async function provision(user: User): Promise<Profile | null> {
   if (isLearnerEmail(user.email)) return null;
   const displayName = user.displayName || keptName();
   const typed = cleanCode(keptCode());
+  let joining = '';
   try {
     const result = await runTransaction(db, async (tx) => {
       // Recheck inside the transaction: another tab may already have completed setup.
@@ -38,10 +43,11 @@ async function provision(user: User): Promise<Profile | null> {
       const p = { role: 'teacher' as const, displayName, email: user.email || '', onboarding: 'new' as const, createdAt: serverTimestamp(), msgPrefs: { email: true, after: 15 }, ...inviteFields() };
       if (typed) {
         const code = await tx.get(doc(db, 'inviteCodes', typed));
-        if (!code.exists()) throw new NotInvited('This invitation code is no longer available.');
+        if (!code.exists()) throw new NotInvited('This invitation code isn’t there any more.', true);
         const c = { ...code.data(), code: code.id } as InviteCode;
         const problem = codeProblem(c, user.email || '');
-        if (problem) throw new NotInvited(problem);
+        if (problem) throw new NotInvited(problem, true);
+        joining = c.org ? c.orgName || 'its organisation' : '';
         tx.set(ref, { ...p, code: c.code });
         spendCode(tx, c, { uid: user.uid, name: displayName, email: user.email || '' });
       } else tx.set(ref, p);
@@ -51,9 +57,12 @@ async function provision(user: User): Promise<Profile | null> {
     return result;
   } catch (e) {
     // A concurrent setup may have succeeded while this request was refused. Keep that account.
-    if ((e as { code?: string }).code === 'permission-denied') {
+    // 'not-found': the organisation the code is for has been removed.
+    const refused = (e as { code?: string }).code;
+    if (refused === 'permission-denied' || (refused === 'not-found' && joining)) {
       const current = await getDoc(ref);
       if (current.exists()) return profileOf(current.data());
+      if (joining) throw new NotInvited(`This invitation code couldn’t add you to ${joining}. It may have no places left, or not be in ELT Suite any more.`, true);
       throw new NotInvited('This email needs a valid invitation before the account can be set up.');
     }
     throw e;

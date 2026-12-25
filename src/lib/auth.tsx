@@ -9,9 +9,9 @@ import { Wordmark } from '../components/Mark';
 export type { Profile, TextSize, Reading } from './teacherProfile';
 export { inviteFields } from './teacherProfile';
 
-type AuthState = { user: User | null; profile: Profile | null; ready: boolean; notInvited: string; signOutNow: () => Promise<void>; setTextSize: (t: TextSize) => void; setReading: (r: Reading) => void; setOnboardingLocal: (goal: string) => void; setAvatarLocal: (k: string) => void; setNameLocal: (name: string) => void };
+type AuthState = { user: User | null; profile: Profile | null; ready: boolean; notInvited: string; notInvitedWhy: string; signOutNow: () => Promise<void>; setTextSize: (t: TextSize) => void; setReading: (r: Reading) => void; setOnboardingLocal: (goal: string) => void; setAvatarLocal: (k: string) => void; setNameLocal: (name: string) => void };
 
-const Ctx = createContext<AuthState>({ user: null, profile: null, ready: false, notInvited: '', signOutNow: async () => {}, setTextSize: () => {}, setReading: () => {}, setOnboardingLocal: () => {}, setAvatarLocal: () => {}, setNameLocal: () => {} });
+const Ctx = createContext<AuthState>({ user: null, profile: null, ready: false, notInvited: '', notInvitedWhy: '', signOutNow: async () => {}, setTextSize: () => {}, setReading: () => {}, setOnboardingLocal: () => {}, setAvatarLocal: () => {}, setNameLocal: () => {} });
 export const TEXT_SCALE: Record<TextSize, number> = { S: 0.9, M: 1, L: 1.15, XL: 1.32 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -20,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   // The email of someone whose teacher profile could not be created with an invitation.
   const [notInvited, setNotInvited] = useState('');
+  const [notInvitedWhy, setNotInvitedWhy] = useState('');
   const [profileError, setProfileError] = useState('');
   const [profileConnectionError, setProfileConnectionError] = useState(false);
   const [temporaryConnectionError, setTemporaryConnectionError] = useState(false);
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!active()) return;
             if (e instanceof NotInvited) {
               setNotInvited(u.email ?? '');
+              setNotInvitedWhy(e.say ? e.message : '');
               // Keep the sign-in account intact so a corrected invitation can be retried.
               if (active()) await signOut(auth).catch(() => {});
               return;
@@ -66,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               .catch((late) => {
                 if (!active() || !(late instanceof NotInvited)) return;
                 setNotInvited(u.email ?? '');
+                setNotInvitedWhy(late.say ? late.message : '');
                 void signOut(auth).catch(() => {});
               });
           }
@@ -118,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </>}
     <button type="button" className="btn" onClick={() => void signOutNow()}>Sign out</button>
   </section></main>;
-  return <Ctx.Provider value={{ user, profile, ready, notInvited, signOutNow, setTextSize, setReading, setOnboardingLocal: (goal: string) => setProfile(p => p ? { ...p, onboarding: 'done', teacherGoal: goal } : p), setAvatarLocal: (k: string) => setProfile((p) => (p ? { ...p, avatar: k } : p)), setNameLocal: (name: string) => setProfile((p) => (p ? { ...p, displayName: name } : p)) }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, profile, ready, notInvited, notInvitedWhy, signOutNow, setTextSize, setReading, setOnboardingLocal: (goal: string) => setProfile(p => p ? { ...p, onboarding: 'done', teacherGoal: goal } : p), setAvatarLocal: (k: string) => setProfile((p) => (p ? { ...p, avatar: k } : p)), setNameLocal: (name: string) => setProfile((p) => (p ? { ...p, displayName: name } : p)) }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

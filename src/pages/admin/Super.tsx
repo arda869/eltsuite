@@ -13,7 +13,7 @@ import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
 import { openAsUser } from '../../lib/proxy';
-import { APP_LIST, appDefault, appSwitch, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, setFeature, setTeacherApp, setTeacherOrg, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
+import { APP_LIST, appDefault, appSwitch, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
@@ -227,13 +227,14 @@ function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; 
   const [to, setTo] = useState('');
   const org = d.orgs.find((o) => o.id === to) ?? null;
   const leaving = list.filter((t) => d.accounts[t.uid]?.org);
+  const admins = org ? list.filter((t) => staysAdmin(t, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org), org)) : [];
   const save = async () => {
     for (const t of org ? list : leaving) await setTeacherOrg(t, org, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null);
     onDone(org ? `${plural(list.length, 'teacher')} in ${org.name} now.` : `${plural(leaving.length, 'teacher')} on their own now.`);
   };
   return (
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
-      <p className="hint">{org ? 'They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.' : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one to move them to.'}</p>
+      <p className="hint">{org ? 'They take the organisation’s plan and space at once, without being asked. To ask them first, invite them from the organisation instead.' + (admins.length ? ` ${admins.map((t) => t.name || t.email).join(', ')} ${admins.length === 1 ? 'is an admin' : 'are admins'} where they are now, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${org.name}.` : '') : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one to move them to.'}</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
@@ -305,8 +306,9 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   const name = t.name || t.email;
   const moveTo = async (id: string) => {
     const next = d.orgs.find((o) => o.id === id) ?? null;
+    const runs = !!next && staysAdmin(t, org, next);
     if (!next && !org) return;
-    if (!(await (next ? ask(`Move ${name} to ${next.name}? They take its plan and space at once.`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
+    if (!(await (next ? ask(`Move ${name} to ${next.name}? They take its plan and space at once.${runs ? ` They’re an admin of ${org!.name}, so they become an admin of ${next.name}, and stop being one of ${org!.name}.` : ''}`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
     await setTeacherOrg(t, next, org);
   };
   return (

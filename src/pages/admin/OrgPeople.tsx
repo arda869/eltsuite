@@ -28,6 +28,7 @@ import {
   setJobTitle,
   setTeacherGb,
   setTeacherOrg,
+  staysAdmin,
   setTeacherTags,
   setTrainer,
   useTeacherProfile,
@@ -259,6 +260,7 @@ function BulkSpace({ d, uids, onClose, onDone }: { d: OrgData; uids: string[]; o
 function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
   const [add, setAdd] = useState('');
   const free = d.allTeachers.filter((t) => !d.org.teachers[t.uid]);
+  const chosen = d.allTeachers.find((t) => t.uid === add), from = d.orgs.find((o) => o.id === d.allAccounts[add]?.org);
   const go = async () => {
     const t = d.allTeachers.find((x) => x.uid === add);
     if (!t) return;
@@ -269,6 +271,7 @@ function AddExisting({ d, onClose }: { d: OrgData; onClose: () => void }) {
   return (
     <Sheet title="Add a teacher with an account" onClose={onClose}>
       <span className="hint">They join {d.org.name} at once, with its plan and space, and leave any organisation they’re in now. To ask them first, invite them instead.</span>
+      {chosen && staysAdmin(chosen, from, d.org) && <span className="hint" role="status">{chosen.name || chosen.email} is an admin of {from!.name}, so they become an admin of {d.org.name}, and stop being one there.</span>}
       <Select value={add} search placeholder="Choose a teacher…" options={free.map((t) => ({ v: t.uid, label: t.name || t.email, hint: t.email + (d.allAccounts[t.uid]?.org ? ` · now in ${d.orgs.find((o) => o.id === d.allAccounts[t.uid]?.org)?.name ?? 'another organisation'}` : '') }))} onChange={setAdd} label="Teacher to add" />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>

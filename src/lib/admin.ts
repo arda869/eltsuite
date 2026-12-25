@@ -278,6 +278,7 @@ export const removeOrgAdmin = (o: Org, email: string) => updateDoc(doc(db, 'orgs
 // A teacher in an organisation takes its plan and space.
 // Moving a teacher: out of the old organisation, and out of its admins too (an admin of the old
 // one stays an admin, of the new one), so the organisation admin pages follow them.
+export const staysAdmin = (t: { email?: string }, from: Org | null | undefined, to: Org) => !!from && from.id !== to.id && !!t.email && from.adminEmails.includes(lower(t.email));
 export async function setTeacherOrg(t: Teacher, org: Org | null, from?: Org | null) {
   const { arrayRemove, arrayUnion } = await import('firebase/firestore');
   const email = lower(t.email ?? '');
@@ -292,6 +293,9 @@ const ON_THEIR_OWN = () => ({ org: null, plan: 'free', limitGb: deleteField() })
 export const removeOrg = async (o: Org) => {
   await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), ON_THEIR_OWN(), { merge: true })));
   const { deleteDoc } = await import('firebase/firestore');
+  // Its codes and the invitations still waiting would lead nowhere: codes are turned off, invitations taken back.
+  const [codes, waiting] = await Promise.all(['inviteCodes', 'orgInvites'].map((k) => getDocs(query(collection(db, k), where('org', '==', o.id)))));
+  await Promise.all([...codes.docs.filter((d) => !d.data().off).map((d) => updateDoc(d.ref, { off: true })), ...waiting.docs.filter((d) => d.data().status === 'pending').map((d) => deleteDoc(d.ref))]);
   await deleteDoc(doc(db, 'orgs', o.id));
 };
 
@@ -557,13 +561,31 @@ export function useInvite(id?: string) {
   }, [id]);
   return inv;
 }
-// Saying yes: the teacher adds themselves to the organisation, as the invitation allows.
-export async function acceptInvite(inv: OrgInvite, me: { uid: string; name: string; email: string }) {
+// The organisation a teacher is in now, read afresh. null: none, or one that has been removed.
+export async function orgNow(uid: string): Promise<Org | null> {
+  const id = (await getDoc(doc(db, 'accounts', uid))).data()?.org as string | undefined;
+  if (!id) return null;
+  try {
+    const s = await getDoc(doc(db, 'orgs', id));
+    return s.exists() ? orgOf(s.id, s.data()) : null;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'permission-denied') return null;
+    throw e;
+  }
+}
+export const onlyAdmin = (o: Org, email: string) => o.adminEmails.includes(lower(email)) && o.adminEmails.length < 2;
+// Saying yes: the teacher adds themselves to the organisation, as the invitation allows. A teacher is in one
+// organisation at a time, so the same write takes them out of the one they are in (from), and out of its admins.
+export async function acceptInvite(inv: OrgInvite, me: { uid: string; name: string; email: string }, from?: Org | null) {
   const { writeBatch } = await import('firebase/firestore');
   const b = writeBatch(db);
   const { arrayUnion } = await import('firebase/firestore');
   // An invitation as an admin also makes them one of the organisation's admins.
   b.update(doc(db, 'orgs', inv.org), { [`teachers.${me.uid}`]: { name: me.name || inv.name, email: me.email.toLowerCase(), ...(inv.title ? { title: inv.title } : {}), invite: inv.id }, ...(inv.admin ? { adminEmails: arrayUnion(me.email.toLowerCase()) } : {}) });
+  if (from && from.id !== inv.org && from.teachers[me.uid]) {
+    const { arrayRemove } = await import('firebase/firestore');
+    b.update(doc(db, 'orgs', from.id), { [`teachers.${me.uid}`]: deleteField(), ...(from.adminEmails.includes(lower(me.email)) ? { adminEmails: arrayRemove(lower(me.email)) } : {}) });
+  }
   b.set(doc(db, 'accounts', me.uid), { org: inv.org, invite: inv.id }, { merge: true });
   b.update(doc(db, 'orgInvites', inv.id), { status: 'accepted', uid: me.uid, answeredAt: Date.now() });
   await b.commit();

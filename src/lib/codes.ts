@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, deleteField, doc, getDoc, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, type DocumentReference, type DocumentData } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
 
 // Invitation codes: ELT Suite is open by invitation for now. A super admin makes a code (for
@@ -99,12 +99,23 @@ export function codeProblem(c: InviteCode, email?: string) {
 }
 export const codeState = (c: InviteCode): 'open' | 'used' | 'expired' | 'off' => (c.off ? 'off' : (c.uses ?? 0) >= (c.maxUses ?? 1) ? 'used' : c.expires && c.expires < Date.now() ? 'expired' : 'open');
 
-// Looking a code up, before there is an account (the code is the secret: see firestore.rules).
+// A teacher who already has an account, joining an organisation with its code, in one write: one use of the
+// code, their place there and their account.
+export async function joinWithCode(c: InviteCode, me: { uid: string; name: string; email: string }) {
+  const b = writeBatch(db), email = me.email.toLowerCase();
+  b.update(doc(db, 'inviteCodes', c.code), { uses: increment(1), [`usedBy.${me.uid}`]: { name: me.name.slice(0, 80), email, at: Date.now() } });
+  b.update(doc(db, 'orgs', c.org!), { [`teachers.${me.uid}`]: { name: me.name || c.name || me.email, email, code: c.code } });
+  b.set(doc(db, 'accounts', me.uid), { org: c.org, code: c.code }, { merge: true });
+  await b.commit();
+}
+
+// Looking a code up, before there is an account (the code is the secret: see firestore.rules). null: there is
+// no such code. When it can't be looked up at all, this fails, so nobody is told their code is wrong.
 export async function readCode(typed: string): Promise<InviteCode | null> {
   const code = cleanCode(typed);
   if (code.length < 8) return null;
-  const s = await getDoc(doc(db, 'inviteCodes', code)).catch(() => null);
-  return s?.exists() ? { ...(s.data() as Omit<InviteCode, 'code'>), code: s.id } : null;
+  const s = await getDoc(doc(db, 'inviteCodes', code));
+  return s.exists() ? { ...(s.data() as Omit<InviteCode, 'code'>), code: s.id } : null;
 }
 
 // The code a person typed in, kept until their account is made (sign-in with Google leaves the page).

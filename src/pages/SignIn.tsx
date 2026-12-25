@@ -71,7 +71,7 @@ function codeWanted() {
 
 // intro: what shows beside the form, for example an organisation's invitation; start: the form filled in.
 export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mode?: Mode; name?: string; email?: string } } = {}) {
-  const { notInvited } = useAuth();
+  const { notInvited, notInvitedWhy } = useAuth();
   // Open sign-up (Super Admin → Invitation codes): anyone can make a teacher account without a code.
   const open = useSignUpOpen();
   const linked = start ? '' : codeInLink();
@@ -193,7 +193,9 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
 
         {notInvited && !error && (
           <span className="error" role="alert">
-            {open
+            {notInvitedWhy
+              ? `${notInvited} couldn’t finish account setup. ${notInvitedWhy} Ask whoever invited you for a new one.`
+              : open
               ? `${notInvited} couldn’t finish account setup just now. Try again in a moment.`
               : `${notInvited} couldn’t finish account setup without a valid invitation. ELT Suite is invitation-only for now. If you have a code, choose “I have an invitation”.`}
           </span>
