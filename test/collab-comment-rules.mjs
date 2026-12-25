@@ -64,6 +64,18 @@ try {
   await assertFails(set(ref(peer, thread), null));
   await assertSucceeds(set(ref(alice, thread), null));
   if ((await get(ref(owner, thread))).exists()) throw Error('Own thread deletion did not remove the thread.');
+
+  // A kept version can be given a name by anyone who can edit; nothing else in it ever changes.
+  const version = `${path}/versions/v1`;
+  await assertSucceeds(set(ref(owner, version), { name: 'Kept', by: 'owner', author: 'Owner', at: 1, content: '{}', layout: '{}' }));
+  await assertSucceeds(set(ref(owner, `${version}/name`), 'Before the test'));
+  await assertFails(set(ref(owner, `${version}/name`), null));
+  await assertFails(set(ref(owner, `${version}/name`), 'x'.repeat(101)));
+  await assertFails(set(ref(owner, `${version}/content`), '{"changed":true}'));
+  await assertFails(set(ref(owner, version), null));
+  await assertFails(set(ref(owner, `${path}/versions/none/name`), 'No such version'));
+  await assertFails(set(ref(viewer, `${version}/name`), 'Viewer'));
+  await assertFails(set(ref(outsider, `${version}/name`), 'Outsider'));
   console.log('Collab comment author permissions and provider writes passed.');
 } finally {
   await env.cleanup();

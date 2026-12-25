@@ -181,7 +181,10 @@
         "versions": {
           "$version": {
             ".write": "auth != null && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true && !data.exists() && newData.child('by').val() === auth.uid",
-            ".validate": "newData.hasChildren(['name', 'by', 'author', 'at', 'content', 'layout']) && newData.child('content').isString() && newData.child('content').val().length <= 500000 && newData.child('layout').isString() && newData.child('name').isString() && newData.child('name').val().length <= 100"
+            ".validate": "newData.hasChildren(['name', 'by', 'author', 'at', 'content', 'layout']) && newData.child('content').isString() && newData.child('content').val().length <= 500000 && newData.child('layout').isString() && newData.child('name').isString() && newData.child('name').val().length <= 100",
+            "name": {
+              ".write": "auth != null && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true && data.exists() && newData.isString()"
+            }
           }
         }
       }
