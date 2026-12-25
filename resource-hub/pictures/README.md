@@ -88,3 +88,4 @@
 - `resource-hub/pictures/uncontrolled-practice-043-splitting-600/043-the-stall.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-044-the-time-capsule/044-the-box.png` · 2560 × 1440 px · checked
 - `resource-hub/pictures/uncontrolled-practice-045-closer-than-you-think/045-read-your-partner.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-046-seven-in-the-morning/046-kitchen.png` · 2400 × 1600 px · checked
