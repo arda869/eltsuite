@@ -3,6 +3,10 @@
 // Which of the three ways of showing them is on: ?comments=beside | words | notes, remembered on this device.
 // With none chosen, comments stay as they are today.
 
+/** Each person's note paper: always the same for the same person. */
+const PAPER = ['#d0624a', '#6f86d6', '#c9568f', '#a56a3c', '#9068cf', '#3f8ed0', '#cf9a12', '#4a9d8e', '#2f93a8', '#6c9a3e'];
+export const paperOf = (uid: string) => { let h = 7; for (const c of uid) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return PAPER[h % PAPER.length]; };
+
 export type Way = 'beside' | 'words' | 'notes';
 export type Who = { id: string; name: string };
 export type Said = Who & { key: string; text: string; at: number; edited?: boolean; mine: boolean; from?: string; /** One reaction a person. */ re?: Record<string, string> };
@@ -35,6 +39,7 @@ export type Place = {
   done?: (id: string) => void; accept?: (id: string, yes: boolean) => void;
   canReply: boolean;
   /** Marks a teacher can give the chosen words instead of a comment (correction codes). */
+  /** The place has no marks of its own on the words: they are lit from here. */ light?: boolean;
   codes?: { code: string; meaning: string; give: () => void }[];
   /** Back to the words when a comment is closed or sent. */
   back: () => void;

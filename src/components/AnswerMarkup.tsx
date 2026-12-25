@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { AnswerNotes, type Talking } from '../comments/AnswerNotes';
+import { commentWay } from '../comments/model';
 import { addAnnotation, removeAnnotation, type Annotation, type Code } from '../lib/annotations';
 
 // A learner's long answer as text, with the teacher's codes, highlights and comments on it.
@@ -11,12 +13,13 @@ export function segments(text: string, anns: Annotation[]) {
   return pts.slice(0, -1).map((s, i) => ({ s, e: pts[i + 1], text: text.slice(s, pts[i + 1]), anns: anns.filter((a) => a.start <= s && a.end >= pts[i + 1] && a.end > a.start) }));
 }
 
-export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove }: { text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void }) {
+export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, talking }: { text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void; talking?: Talking }) {
+  const [way] = useState(commentWay);
   const ref = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<{ start: number; end: number; quote: string } | null>(null);
   const [note, setNote] = useState('');
   const parts = segments(text, anns);
-  const endsHere = (e: number) => anns.filter((a) => a.end === e && (a.kind === 'code' || a.kind === 'comment'));
+  const endsHere = (e: number) => anns.filter((a) => a.end === e && (a.kind === 'code' || (a.kind === 'comment' && !way)));
 
   const onUp = () => {
     if (!editable) return;
@@ -33,16 +36,14 @@ export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove }: {
     if (end > start) setSel({ start, end, quote: r.toString() });
   };
 
-  return (
-    <div className="am">
-      <div className="am-text" ref={ref} onMouseUp={onUp}>
+  const written = <>
         {parts.map((p, i) => {
           const code = p.anns.find((a) => a.kind === 'code');
           const hl = p.anns.find((a) => a.kind === 'highlight');
           const cm = p.anns.find((a) => a.kind === 'comment');
           return (
             <span key={i}>
-              <span className={(code ? 'am-coded' + (code.code === '✓' ? ' good' : '') : '') + (hl ? ' am-hl' : '') + (cm ? ' am-cm' : '')}>{p.text}</span>
+              <span className={(code ? 'am-coded' + (code.code === '✓' ? ' good' : '') : '') + (hl ? ' am-hl' : '') + (cm && !way ? ' am-cm' : '')}>{p.text}</span>
               {endsHere(p.e).map((a) => (
                 <sup key={a.id} className={'am-code' + (a.code === '✓' ? ' good' : '')} title={a.kind === 'comment' ? a.replies[0]?.text : codes.find((c) => c.code === a.code)?.meaning}>
                   {a.kind === 'comment' ? '💬' : a.code}
@@ -57,7 +58,11 @@ export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove }: {
           );
         })}
         {!text && <span className="hint">No answer yet.</span>}
-      </div>
+  </>;
+  if (way) return <div className="am"><AnswerNotes {...{ way, anns, codes, editable, onAdd, onRemove, talking }}>{written}</AnswerNotes></div>;
+  return (
+    <div className="am">
+      <div className="am-text" ref={ref} onMouseUp={onUp}>{written}</div>
       {anns.filter((a) => a.kind === 'comment').length > 0 && (
         <ul className="am-comments">
           {anns

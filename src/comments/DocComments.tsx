@@ -5,10 +5,9 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import type { Thread } from '../collab/Comments';
 import type { Suggestion } from '../collab/suggest';
-import { colorOf } from '../collab/people';
 import { COMMENT_HOLD, heldRange } from '../editor/holdSelection';
 import { OnPage } from './OnPage';
-import type { Box, Note, Place, Way, Who } from './model';
+import { paperOf, type Box, type Note, type Place, type Way, type Who } from './model';
 
 // A Collab document's comments and suggestions, as notes on its page.
 
@@ -70,10 +69,10 @@ export function DocComments(p: Props) {
   });
   const notes: Note[] = [
     ...Object.entries(p.threads).filter(([id, t]) => !t.resolved && at.has(id)).map(([id, t]): Note => ({
-      id, colour: colorOf(t.by), quote: t.quote || wholeName(t.about),
+      id, colour: paperOf(t.by), quote: t.quote || wholeName(t.about),
       said: [['', t] as const, ...Object.entries(t.r ?? {}).sort((a, b) => a[1].at - b[1].at)].map(([key, m]) => ({ key, id: m.by, name: m.name, text: m.text, at: m.at, edited: !!m.edited, mine: m.by === me.id, re: m.re, from: m.from ? 'From the Word file' : undefined })),
     })),
-    ...changes.map((c): Note => ({ id: c.id, colour: colorOf(c.parts[0].by), said: [{ key: '', id: c.parts[0].by, name: c.parts[0].name, text: '', at: 0, mine: false }], change: { out: c.parts.filter((x) => x.kind === 'del').map((x) => x.text).join(''), put: c.parts.filter((x) => x.kind === 'ins').map((x) => x.text).join('') } })),
+    ...changes.map((c): Note => ({ id: c.id, colour: paperOf(c.parts[0].by), said: [{ key: '', id: c.parts[0].by, name: c.parts[0].name, text: '', at: 0, mine: false }], change: { out: c.parts.filter((x) => x.kind === 'del').map((x) => x.text).join(''), put: c.parts.filter((x) => x.kind === 'ins').map((x) => x.text).join('') } })),
   ];
   const sel = editor.state.selection, whole = wholeChosen(editor), can = p.canComment && !p.draft && editor.view.hasFocus() && (whole || (!sel.empty && !!editor.state.doc.textBetween(sel.from, sel.to, ' ').trim()));
   const chosen = can ? linesAt(editor, whole?.from ?? sel.from, whole?.to ?? sel.to)[0] ?? null : null;

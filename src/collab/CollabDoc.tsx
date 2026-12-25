@@ -804,6 +804,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const counts = side === 'people' ? contributions(session.doc, session.pud) : null;
 
   notesNow.current = () => showNotes();
+  // Beside the words: a comment that opens brings the side it stands in to the front.
+  useEffect(() => { if (activeComment && beside && docked && paneOpen && side !== 'notes') showNotes(); }, [activeComment]); // eslint-disable-line react-hooks/exhaustive-deps
   const ALIGN = TEXT_ALIGN;
   const alignNow = ALIGN.find(([a]) => a !== 'left' && editor.isActive({ textAlign: a })) ?? ALIGN[0];
   // The text being written in: the document, or its header or footer while one is open. The toolbar and the menus work on it.

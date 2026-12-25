@@ -1,6 +1,7 @@
 /* Comments over a page (OnPage.tsx): beside the words, on the words, and notes under the sheet. */
 .cx-layer { position: absolute; z-index: 57; top: 0; left: 0; height: 0; pointer-events: none; font: 14px/20px var(--sans); color: var(--ink); text-align: left; --cx-line: color-mix(in srgb, var(--ink) 14%, transparent); }
 .cx-layer.fixed { position: fixed; z-index: 1300; width: 100vw; }
+.cx-layer.fixed.in-window { z-index: 1460; }
 .cx-layer :is(.cx-card, .cx-dot, .cx-add, .cx-slip) { position: absolute; pointer-events: auto; }
 .cx-clip { position: absolute; inset: 0; pointer-events: none; }
 .cx-layer *, .cx-layer *::before, .cx-layer *::after { box-sizing: border-box; }
@@ -28,6 +29,7 @@
 .cx-done { color: var(--accent-text); }
 .cx-one + .cx-one .cx-acts > *, .cx-earlier ~ .cx-one .cx-acts > * { opacity: 0; }
 .cx-one:is(:hover, :focus-within) .cx-acts > *, .cx-acts:has([aria-expanded=true]) > * { opacity: 1 !important; }
+@media (hover: hover) { .cx-one + .cx-one:not(:hover, :focus-within) .cx-by { margin-right: -60px; } }
 @media (hover: none) { .cx-one .cx-acts > * { opacity: 1 !important; } }
 .cx-earlier { align-self: flex-start; height: 30px; margin-left: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--accent-text); font: 600 13px var(--sans); cursor: pointer; }
 .cx-earlier:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -184,5 +186,13 @@
 .cx-foot .cx-faces { right: -70px; } .cx-foot .cx-faces button { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { .cx-layer, .cx-layer * { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 @media print { .cx-layer { display: none; } }
+/* One light on the words, also where a comment is kept both in the text and beside it. */
+.cm-mark .cm-mark { background: none !important; border: 0 !important; box-shadow: none !important; }
+.cx-lits { position: fixed; z-index: 1290; inset: 0 0 auto; height: 0; pointer-events: none; mix-blend-mode: multiply; }
+.cx-lits.in-window { z-index: 1459; }
+:root[data-theme='dark'] .cx-lits { mix-blend-mode: normal; }
+.cx-lit { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 2px; background: color-mix(in srgb, var(--cn) 22%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--cn) 70%, transparent); transition: background .12s; }
+.cx-lit.on { background: color-mix(in srgb, var(--cn) 36%, transparent); border-color: var(--cn); }
 /* A comment on a whole picture or table */
 .cm-whole { border-radius: 6px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+.cx-foot-done { margin-top: auto; padding: 12px 16px; position: relative; z-index: 2; background: inherit; }

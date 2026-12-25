@@ -6,13 +6,13 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { usePhone } from '../lib/useMedia';
 import { Draft, Talk, Tick } from './Talk';
-import { level, type Box, type Ground, type Note, type Place, type Way } from './model';
+import { level, paperOf, type Box, type Ground, type Note, type Place, type Way } from './model';
 
 // The comments of a place, drawn over its page. Nothing here is part of the page: opening, writing or answering a
 // comment never moves or resizes a line of it. Three ways: beside the words, on the words, and notes tucked under
 // the sheet. On a phone every way opens at the foot of the screen, above the keyboard.
 
-const W = { beside: 288, words: 344, notes: 304 }, GAP = 8, TAB = 34;
+const W = { beside: 288, words: 344, notes: 296 }, GAP = 8, TAB = 34;
 type Seen = { at: Record<string, Box[]>; ground: Ground; x: number; y: number };
 type Props = {
   place: Place; way: Way; /** What scrolls with the page: the comments are laid in it. */ host: HTMLElement;
@@ -26,7 +26,7 @@ const round = (b: Box): Box => ({ left: Math.round(b.left), top: Math.round(b.to
 
 export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props) {
   const phone = usePhone(), [seen, setSeen] = useState<Seen | null>(null), [high, setHigh] = useState<Record<string, number>>({}), [hover, setHover] = useState<string | null>(null), [fin, setFin] = useState<string | null>(null);
-  const now = useRef({ place, seen }); now.current.place = place;
+  const held = useRef<{ key: string; y: number } | null>(null), now = useRef({ place, seen }); now.current.place = place;
   // Where everything is. Looked at again after each change of the page, and compared, so nothing is drawn twice.
   const look = useCallback(() => {
     const { place } = now.current, o = scroller ? { left: 0, top: 0 } : host.getBoundingClientRect(), at: Record<string, Box[]> = {};
@@ -88,12 +88,26 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
   const colour = (c: string) => ({ ['--cn' as string]: c });
   const cls = (n: Note | null, open: boolean, more = '') => 'cx-card' + (open ? ' open' : '') + (n && fin === n.id ? ' fin' : '') + (n?.change ? ' change' : '') + more;
   const add = place.chosen && !draft && at.chosen && <button type="button" className="cx-add" style={{ left: phone ? g.limit - 48 : Math.min(g.sheet.right - 42, g.limit - 44), top: (at.chosen[0].top + at.chosen[0].bottom) / 2 - 18 }} aria-label="Add a comment (Ctrl+Alt+M)" data-tip="Add a comment · Ctrl+Alt+M" onMouseDown={(e) => e.preventDefault()} onClick={place.begin}><svg className="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5V15a1.5 1.5 0 0 1-1.5 1.5H12L8 20v-3.5H5.5A1.5 1.5 0 0 1 4 15V6.5A1.5 1.5 0 0 1 5.5 5zM12 8v5.5M9.25 10.75h5.5" /></svg></button>;
-  const lit = way !== 'notes' ? [] : [...order.map((n) => ({ id: n.id, c: n.colour })), ...(draft ? [{ id: 'draft', c: 'var(--accent)' }] : [])];
+  const lit = way !== 'notes' ? [] : [...order.map((n) => ({ id: n.id, c: n.colour })), ...(draft ? [{ id: 'draft', c: paperOf(place.me.id) }] : [])];
+  const view = scroller?.getBoundingClientRect();
+  // Where the open card goes: level with its words. If it would lie over them it goes under them, or above them when
+  // there is no room; and all of it is in sight. Once there it scrolls with the page.
+  const wanted = (id: string, up: number, tall: number, from = Infinity) => {
+    const b = at[id], first = b[0], last = b[b.length - 1], level = first.top - up;
+    if (id !== front) return level;
+    const covers = b.some((l) => l.right > from), see = view ? [view.top + 8, view.bottom - 12] : [window.scrollY - seen.y + 116, window.scrollY - seen.y + window.innerHeight - 12], key = [id, tall, first.top, from].join();
+    if (!view && held.current?.key === key) return held.current.y;
+    let y = covers ? last.bottom + 8 : level;
+    if (y + tall > see[1]) y = covers && first.top - 8 - tall > see[0] ? first.top - 8 - tall : Math.max(see[0], see[1] - tall);
+    if (first.top > see[1] || last.bottom < see[0]) y = covers ? last.bottom + 8 : level;
+    if (!view) held.current = { key, y };
+    return y;
+  };
   let body: ReactNode = null;
 
   // Small faces by the page's edge, one for each comment, level with its words.
   const faces = () => {
-    const s = phone ? 20 : 28, y = level(order.map((n) => ({ id: n.id, want: (at[n.id][0].top + at[n.id][0].bottom) / 2 - s / 2, h: s })), place.open, 4), left = phone ? g.limit - s - 1 : Math.min(g.sheet.right - s - 8, g.limit - s - 8);
+    const s = phone ? 20 : 28, y = level(order.map((n) => ({ id: n.id, want: (at[n.id][0].top + at[n.id][0].bottom) / 2 - s / 2, h: s })), place.open, 6), left = phone ? g.limit - s - 1 : Math.min(g.sheet.right - s - 8, g.limit - s - 8);
     return order.map((n) => { const last = n.said.length, busy = place.typing[n.id]?.length; return (
       <button key={'f' + n.id} type="button" className={'cx-dot' + (place.open === n.id ? ' on' : '') + (n.change ? ' change' : '') + (fin === n.id ? ' fin' : '')} style={{ left, top: 0, width: s, height: s, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour) }} data-note={n.id} aria-label={`${said(n)}${last > 1 ? `, ${last - 1} ${last === 2 ? 'reply' : 'replies'}` : ''}`} aria-expanded={place.open === n.id} data-tip={place.open === n.id ? undefined : n.change ? `${n.said[0].name} suggests a change` : `${n.said[0].name}: ${n.said[0].text.slice(0, 80)}`}
         onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => (place.open === n.id ? (place.setOpen(null), place.back()) : place.setOpen(n.id))}>
@@ -105,15 +119,15 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
 
   if (phone) {
     const tabs = way === 'notes' ? (() => { const y = level(order.map((n) => ({ id: n.id, want: at[n.id][0].top, h: 28 })), null, 4); return order.map((n) => <button key={n.id} type="button" className={'cx-slip' + (n.change ? ' change' : '') + (place.open === n.id ? ' on' : '')} style={{ left: g.limit - 14, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour) }} data-note={n.id} aria-label={said(n)} aria-expanded={place.open === n.id} onClick={() => place.setOpen(place.open === n.id ? null : n.id)} />); })() : faces();
-    body = <>{tabs}{(draft || opened) && createPortal(<Foot at={() => place.linesOf(front!)} onKeys={keys} way={way} colour={opened?.colour ?? place.notes.find((n) => n.said[0].id === place.me.id)?.colour} label={opened ? said(opened) : 'New comment'}>{draft ? <Draft place={place} quote close={<button type="button" className="cx-ib" aria-label="Close" onClick={place.cancel}><UiIcon name="close" size={18} /></button>} /> : <>{opened!.quote && <p className="cx-quote">{opened!.quote}</p>}{talk(opened!, true, shutBtn)}</>}</Foot>, document.body)}</>;
+    body = <>{tabs}{(draft || opened) && createPortal(<Foot at={() => place.linesOf(front!)} onKeys={keys} way={way} colour={opened?.colour ?? paperOf(place.me.id)} label={opened ? said(opened) : 'New comment'}>{draft ? <Draft place={place} quote close={<button type="button" className="cx-ib" aria-label="Close" onClick={place.cancel}><UiIcon name="close" size={18} /></button>} /> : <>{opened!.quote && <p className="cx-quote">{opened!.quote}</p>}{talk(opened!, true, shutBtn)}</>}</Foot>, document.body)}</>;
   } else if (way === 'words') {
     const lines = front ? at[front] : null;
     body = <>{faces()}{lines && <Pop key={front} lines={lines} g={g} off={seen.y} fixed={!!scroller} h={high[front!] ?? 0}>{(style, up) => <article ref={card(front!)} className={cls(opened, true, up ? ' up' : '')} style={{ ...style, width: W.words, ...(opened ? colour(opened.colour) : {}) }} aria-label={opened ? said(opened) : 'New comment'} onKeyDown={keys}>{draft ? <Draft place={place} /> : opened && talk(opened, true, shutBtn)}</article>}</Pop>}</>;
   } else if (way === 'beside') {
     // Beside the words, wherever there is a side: its own, the pane's, or the blank edge of a wide page.
-    const room = g.limit - g.text.right - 28, side = lane ? { left: lane.left - seen.x, width: lane.width } : room >= W.beside ? { left: Math.max(g.text.right + 28, Math.min(g.sheet.right + 16, g.limit - W.beside - 12)), width: W.beside } : null;
+    const room = g.limit - g.text.right - 28, side = lane ? { left: lane.left - seen.x, width: lane.width } : g.free > 20 && room >= W.beside ? { left: Math.max(g.text.right + 28, Math.min(g.sheet.right + 16, g.limit - W.beside - 12)), width: W.beside } : null;
     const list = side ? order : opened ? [opened] : [], left = side?.left ?? g.limit - W.beside - 12, width = side?.width ?? W.beside;
-    const y = level([...list.map((n) => ({ id: n.id, want: at[n.id][0].top - 10, h: high[n.id] ?? 90 })), ...(draft ? [{ id: 'draft', want: at.draft[0].top - 10, h: high.draft ?? 130 }] : [])], front, GAP);
+    const y = level([...list.map((n) => ({ id: n.id, want: wanted(n.id, 10, high[n.id] ?? 90, left), h: high[n.id] ?? 90 })), ...(draft ? [{ id: 'draft', want: wanted('draft', 10, high.draft ?? 130, left), h: high.draft ?? 130 }] : [])], front, GAP);
     const to = front ?? hover, l = to && at[to] && y[to] !== undefined ? at[to].reduce((a, b) => (b.top < a.bottom - 4 ? { ...a, right: Math.max(a.right, b.right) } : a)) : null;
     const from = l && Math.min(l.right, left - 24);
     body = <>
@@ -124,29 +138,32 @@ export function OnPage({ place, way, host, scroller, lane, out, onUndo }: Props)
     </>;
   } else {
     // Notes under the sheet: the edge of each shows, in the colour of the person who wrote it.
-    const edge = g.sheet.right, under = g.limit - edge >= 12, peek = under ? Math.min(40, Math.max(18, g.free)) : 36;
-    const rest = Math.min(under ? edge : g.limit, g.limit - W.notes - 12), shutAt = under ? edge + peek - W.notes : g.limit - peek;
+    const edge = g.sheet.right, spare = g.limit - g.sheet.right - 8, wide = spare >= 248 ? Math.min(W.notes, spare) : W.notes, under = g.limit - edge >= 12, peek = under ? Math.min(40, Math.max(18, g.free)) : 36;
+    const rest = Math.min(under ? edge : g.limit, g.limit - wide - 8), shutAt = under ? edge + peek - wide : g.limit - peek;
     const isOut = (id: string) => id === front || (!!out && !draft) || fin === id;
-    const y = level([...order.map((n) => ({ id: n.id, want: at[n.id][0].top - (isOut(n.id) ? 12 : 4), h: isOut(n.id) ? high[n.id] ?? 120 : TAB })), ...(draft ? [{ id: 'draft', want: at.draft[0].top - 12, h: high.draft ?? 150 }] : [])], front, 6);
-    const place3 = (id: string): CSSProperties => { const o = isOut(id), h = !o && hover === id, x = fin === id ? (under ? edge - W.notes - 4 : g.limit) : o ? rest : h ? (under ? Math.min(edge, g.limit - W.notes - 12) - (W.notes - 232) : g.limit - 232) : shutAt; return { width: W.notes, transform: `translate(${x}px, ${y[id]}px)`, clipPath: `inset(-40px -40px -40px ${under ? Math.max(0, edge - x) : -40}px)` }; };
+    const y = level([...order.map((n) => ({ id: n.id, want: wanted(n.id, isOut(n.id) ? 12 : 4, high[n.id] ?? 120, rest), h: isOut(n.id) ? high[n.id] ?? 120 : TAB })), ...(draft ? [{ id: 'draft', want: wanted('draft', 12, high.draft ?? 150, rest), h: high.draft ?? 150 }] : [])], front, 6);
+    const place3 = (id: string): CSSProperties => { const o = isOut(id), h = !o && hover === id, x = fin === id ? (under ? edge - wide - 4 : g.limit) : o ? rest : h ? (under ? Math.min(edge, g.limit - wide - 8) - (wide - 232) : g.limit - 232) : shutAt; return { width: wide, transform: `translate(${x}px, ${y[id]}px)`, clipPath: `inset(-40px -90px -90px ${under ? Math.max(0, edge - x) : -40}px)` }; };
     const strip = (n: Note) => <button type="button" className="cx-strip" aria-label={`${said(n)}${n.said.length > 1 ? `, ${n.said.length - 1} replies` : ''}`} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => place.setOpen(n.id)}>
       <span className="cx-strip-in"><PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={22} /><span>{n.change ? <>{n.change.out && <del>{n.change.out}</del>} {n.change.put && <ins>{n.change.put}</ins>}</> : n.said[0].text}</span></span>
-      <span className="cx-tab" style={{ width: peek }}>{place.typing[n.id]?.length ? <span className="cx-typing"><i /><i /><i /></span> : peek >= 34 ? <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={24} /> : n.change ? <UiIcon name="edit" size={14} /> : n.said.length > 1 ? n.said.length : ''}</span>
+      <span className="cx-tab" style={{ width: peek }}>{place.typing[n.id]?.length ? <span className="cx-typing"><i /><i /><i /></span> : n.change ? <UiIcon name="edit" size={peek >= 34 ? 18 : 14} /> : <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={peek >= 34 ? 26 : 18} />}</span>
     </button>;
     body = <>
       {order.map((n) => { const o = isOut(n.id), open = place.open === n.id && !draft; return <article key={n.id} ref={card(n.id)} data-note={n.id} className={cls(n, open, (o ? ' out' : '') + (under ? ' under' : ' over') + (o && rest === edge ? ' tucked' : ''))} style={{ ...place3(n.id), ...colour(n.colour) }} aria-label={said(n)} onKeyDown={keys} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onClick={() => o && !open && place.setOpen(n.id)}>{o ? talk(n, open, open ? <button type="button" className="cx-ib" aria-label="Put it back" data-tip="Put it back (Esc)" onClick={(e) => { e.stopPropagation(); place.setOpen(null); place.back(); }}><svg className="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 4.5v15M20 12H9M13 7.5 8.5 12l4.5 4.5" /></svg></button> : undefined) : strip(n)}</article>; })}
-      {draft && <article ref={card('draft')} className={'cx-card open out new' + (under ? ' under' : ' over') + (rest === edge ? ' tucked' : '')} style={{ ...place3('draft'), ['--from' as string]: `${shutAt}px`, ...colour(place.notes.find((n) => n.said[0].id === place.me.id)?.colour ?? '#a8861a') }} aria-label="New comment"><Draft place={place} /></article>}
+      {draft && <article ref={card('draft')} className={'cx-card open out new' + (under ? ' under' : ' over') + (rest === edge ? ' tucked' : '')} style={{ ...place3('draft'), ['--from' as string]: `${shutAt}px`, ...colour(paperOf(place.me.id)) }} aria-label="New comment"><Draft place={place} /></article>}
     </>;
   }
   // The words of an open comment, or the one pointed at, are lit; a note's words have its colour.
   const strong = [place.open, hover].filter(Boolean) as string[];
   const mark = (id: string) => `[data-comment="${CSS.escape(id)}"]`;
-  return createPortal(
-    <div className={`cx-layer way-${way}` + (phone ? ' phone' : '') + (scroller ? ' fixed' : '')} contentEditable={false} suppressContentEditableWarning style={scroller ? undefined : { width: g.limit }}>
+  const lights = place.light && [...order.map((n) => n.id), ...(draft ? ['draft'] : [])].flatMap((id) => at[id].map((b, i) => <i key={id + i} className={'cx-lit' + (strong.includes(id) || id === 'draft' ? ' on' : '')} style={{ left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top, ...colour(way === 'notes' ? order.find((n) => n.id === id)?.colour ?? paperOf(place.me.id) : 'var(--accent)') }} onClick={() => id !== 'draft' && place.setOpen(id)} />));
+  return createPortal(<>
+    {lights && <div className={'cx-lits' + (host.closest('.wn-back') ? ' in-window' : '')} style={view ? { clipPath: `inset(${view.top}px 0 ${-view.bottom}px 0)` } : undefined}>{lights}</div>}
+    <div className={`cx-layer way-${way}` + (phone ? ' phone' : '') + (scroller ? ' fixed' : '') + (host.closest('.wn-back') ? ' in-window' : '')} contentEditable={false} suppressContentEditableWarning style={view ? { clipPath: `inset(${view.top}px 0 ${-view.bottom}px 0)` } : { width: g.limit }}>
       <style>{lit.map(({ id, c }) => `.cm-mark${mark(id)}{background:color-mix(in srgb, ${c} 20%, transparent);border-color:color-mix(in srgb, ${c} 70%, transparent)}`).join('') + strong.map((id) => { const c = way === 'notes' ? order.find((n) => n.id === id)?.colour ?? 'var(--accent)' : 'var(--accent)'; return `.cm-mark${mark(id)}{background:color-mix(in srgb, ${c} 34%, transparent)!important;box-shadow:0 2px 0 ${c}}`; }).join('')}</style>
       {lane && way === 'beside' ? <Clip top={lane.top}>{body}</Clip> : body}
       {add}
-    </div>,
+    </div>
+  </>,
     scroller ? document.body : host,
   );
 }

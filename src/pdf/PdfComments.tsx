@@ -6,13 +6,15 @@ import { ago } from '../lib/activity';
 import { fromStack, toStack } from './PdfStack';
 import type { PageSize } from './pdfData';
 import { firstRev, follow, type Trail } from './pagePlan';
+import { commentWay } from '../comments/model';
+import { PdfNotes } from '../comments/PdfNotes';
 import { colorOf } from '../collab/CollabDoc';
 
 // Comments pinned to a spot on a page. They are the file's comments (sharedDocs/{id}/comments), with
 // a `spot` on a page; replies carry `parent`. So they also show in the Comments panel, and anyone
 // who can comment on the file can place one, not only people who can edit it.
 
-export type PdfComment = { id: string; by: string; name: string; text: string; at: number; done?: boolean; rev?: number; spot?: { page: number; x: number; y: number }; parent?: string };
+export type PdfComment = { id: string; by: string; name: string; text: string; at: number; done?: boolean; rev?: number; spot?: { page: number; x: number; y: number; /** The chosen words, line by line, in parts of the page. */ lines?: { x: number; y: number; w: number; h: number }[] }; parent?: string; quote?: string; re?: Record<string, string> };
 export const GOTO_SPOT = 'll:pdf-goto-spot';
 
 // Where a comment is now: the pages may have moved since it was made (null: its page was deleted).
@@ -28,6 +30,7 @@ type Props = { fileId: string; pages: PageSize[]; me: { uid: string; name: strin
 
 export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner, trail, rev, list: all, placing, onPlaced, showDone }: Props) {
   const list = all.map((c) => (c.spot ? { ...c, spot: spotNow(c, trail, rev) ?? undefined } : c));
+  const [way] = useState(commentWay);
   const [stack, setStack] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<string | null>(null); // a thread, or 'new'
   const [draft, setDraft] = useState<{ page: number; x: number; y: number } | null>(null);
@@ -48,6 +51,7 @@ export function PdfCommentPins({ fileId, pages, me, canWrite, canResolve, owner,
     return () => window.removeEventListener(GOTO_SPOT, f);
   }, []);
   if (!stack) return null;
+  if (way) return createPortal(<PdfNotes {...{ way, stack, fileId, pages, me, canWrite, canResolve, owner, trail, rev, list: all, placing, onPlaced }} />, stack);
   const pins = list.filter((c) => c.spot && !c.parent && (showDone || !c.done));
   const repliesOf = (id: string) => list.filter((c) => c.parent === id);
   const send = async (spot?: { page: number; x: number; y: number }, parent?: string) => {
