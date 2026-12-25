@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { NSelect } from '../components/Select';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
+import { MoreButton } from '../components/MoreButton';
 import { UiIcon } from '../components/UiIcon';
 import { FlashCard } from './FlashCard';
 import { StudyHub } from './Modes';
 import { answersToCheck } from './scoring';
-import { deckDocId, forWho, GOAL_MAX, mySets, takeDeck, useOf, WAYS, WHO, whoLabel, type Deck, type DeckUse, type DoneRule, type SetChoice } from './deck';
-import { TEST_PCTS } from './classReport';
+import { deckDocId, mySets, takeDeck, useOf, whoLabel, type Deck, type DeckUse, type SetChoice } from './deck';
 import { DeckResults } from './ClassResults';
-import { DeckPreview, ListenNote } from './DeckPreview';
+import { DeckUseSettings } from './DeckUseSettings';
 import { bothSides } from './sides';
 import { PictureCredits } from './SetPage';
 import './modes.css';
@@ -43,11 +42,6 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [preview, setPreview] = useState(false);
-  // The goal is saved when the teacher leaves the box, so typing isn't a save for each letter.
-  const [goal, setGoal] = useState(use.goal ?? '');
-  useEffect(() => { setGoal(use.goal ?? ''); }, [use.goal]);
-  const keepGoal = () => { const g = goal.trim().slice(0, GOAL_MAX); if (g !== (use.goal ?? '')) { const { goal: _was, ...rest } = use; onUse(g ? { ...rest, goal: g } : rest); } };
   useEffect(() => { if (choosing && !sets) void mySets().then((l) => { setSets(l); if (!l.length) setHow('make'); }, () => setSets([])); }, [choosing, sets]);
   const rows = splitCards(text);
   async function make() {
@@ -81,15 +75,6 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
       setBusy('');
     }
   }
-  const toggle = (k: DeckUse['ways'][number]) => {
-    const ways = use.ways.includes(k) ? use.ways.filter((w) => w !== k) : [...use.ways, k];
-    // Without Test, a Test score can't be what counts as done: back to every card right twice.
-    if (ways.length) onUse({ ...use, ways: WAYS.map((w) => w.k).filter((w) => ways.includes(w)), ...(use.done?.k === 'test' && !ways.includes('test') ? { done: { k: 'known' } as DoneRule } : {}) });
-  };
-  const rule: DoneRule = use.done ?? { k: 'known' };
-  // Choosing a Test score turns Test on, so learners can reach it.
-  const setRule = (r: DoneRule) => onUse({ ...use, done: r, ...(r.k === 'test' && !use.ways.includes('test') ? { ways: WAYS.map((w) => w.k).filter((w) => w === 'test' || use.ways.includes(w)) } : {}) });
-  const answering = use.ways.some((w) => ['learn', 'write', 'spell', 'test'].includes(w));
   return (
     <div className="deck-setup">
       {deck && !choosing && (
@@ -97,11 +82,12 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
           <span className="deck-mini" aria-hidden="true"><i /><i /><i /></span>
           <span className="deck-head-t">
             <strong>{deck.title}</strong>
-            <span className="hint">{deck.cards.length} {deck.cards.length === 1 ? 'card' : 'cards'}{deck.setId && deck.copiedAt ? ` · copied ${fmt(deck.copiedAt)}` : ''}</span>
+            <span className="hint">{deck.cards.length} {deck.cards.length === 1 ? 'card' : 'cards'}{busy ? '. Copying…' : deck.setId && deck.copiedAt ? `, copied ${fmt(deck.copiedAt)}` : ''}</span>
           </span>
-          {deck.setId && <a className="btn small-btn" href={`/doc/${deck.setId}`} target="_blank" rel="noreferrer">Open the set</a>}
-          {deck.setId && <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => void bring(deck.setId)}>{busy ? 'Copying…' : 'Copy the set again'}</button>}
-          <button type="button" className="btn small-btn" disabled={!!busy} onClick={() => setChoosing(true)}>Choose another set</button>
+          <MoreButton label="More for this set" disabled={!!busy} items={() => [
+            ...(deck.setId ? [{ label: 'Open the set', icon: 'open', onClick: () => void window.open(`/doc/${deck.setId}`, '_blank', 'noreferrer') }, { label: 'Copy the set again', icon: 'sync', onClick: () => void bring(deck.setId) }] : []),
+            { label: 'Choose another set', icon: 'cards', onClick: () => setChoosing(true) },
+          ]} />
         </div>
       )}
       {deck?.trimmed && !choosing && <p className="hint deck-warn">This set is large, so pictures and recordings saved in it were left out. Cards keep their words and any web addresses.</p>}
@@ -145,65 +131,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {deck && !choosing && (
-        <>
-          <fieldset className="deck-ways">
-            <legend>How learners use the cards</legend>
-            {WAYS.map((w) => {
-              const can = forWho(w.k, use.who);
-              return (
-                <label key={w.k} className={'deck-way' + (use.ways.includes(w.k) ? ' on' : '') + (can ? '' : ' off')}>
-                  <input type="checkbox" checked={use.ways.includes(w.k)} disabled={!can || (use.ways.length === 1 && use.ways.includes(w.k))} onChange={() => toggle(w.k)} />
-                  <span><strong>{w.label}</strong><span className="hint">{can ? w.about : 'For individual learners only: each learner’s cards come back on their own days.'}{can && w.k === 'spell' && <> <ListenNote deck={deck} /></>}</span></span>
-                </label>
-              );
-            })}
-          </fieldset>
-          <fieldset className="deck-who">
-            <legend>Play with</legend>
-            <span className="seg small-seg" role="radiogroup" aria-label="Play with">
-              {WHO.map((w) => <button key={w.k} type="button" role="radio" aria-checked={use.who === w.k} className={use.who === w.k ? 'on' : ''} onClick={() => onUse({ ...use, who: w.k })}>{w.label}</button>)}
-            </span>
-            <span className="hint">{WHO.find((w) => w.k === use.who)?.about}</span>
-          </fieldset>
-          {use.who === 'individual' && (
-            <fieldset className="deck-who deck-done">
-              <legend>Done means</legend>
-              <span className="deck-done-row">
-                <span className="seg small-seg" role="radiogroup" aria-label="Done means">
-                  <button type="button" role="radio" aria-checked={rule.k === 'opened'} className={rule.k === 'opened' ? 'on' : ''} onClick={() => setRule({ k: 'opened' })}>Opened it</button>
-                  <button type="button" role="radio" aria-checked={rule.k === 'known'} className={rule.k === 'known' ? 'on' : ''} onClick={() => setRule({ k: 'known' })}>Every card right twice</button>
-                  <button type="button" role="radio" aria-checked={rule.k === 'test'} className={rule.k === 'test' ? 'on' : ''} onClick={() => setRule({ k: 'test', pct: rule.k === 'test' ? rule.pct : 80 })}>A Test score</button>
-                </span>
-                {rule.k === 'test' && (
-                  <label className="deck-done-pct">Score to reach
-                    <NSelect value={rule.pct} onChange={(e) => setRule({ k: 'test', pct: Number(e.target.value) })}>{[...new Set([...TEST_PCTS, rule.pct])].sort((a, b) => a - b).map((p) => <option key={p} value={p}>{p}%</option>)}</NSelect>
-                  </label>
-                )}
-              </span>
-              <span className="hint">{rule.k === 'opened' ? 'A learner is done when they have opened the set.'
-                : rule.k === 'test' ? `A learner is done when they get ${rule.pct}% or more in Test. The test has to ask about every card, or ten of them in a larger set.`
-                : 'A learner is done when they have answered every card right twice in a row.'}</span>
-              {rule.k === 'known' && !answering && <span className="hint deck-warn" role="status">With the ways you chose, learners turn cards over and match them but never answer, so no one can finish. Add a way with answers, such as Learn, or choose “Opened it”.</span>}
-            </fieldset>
-          )}
-          <label className="deck-goal-in">Goal for learners
-            <span className="hint">One sentence that says what the set is for. Learners see it above the cards. You can leave it empty.</span>
-            <input value={goal} maxLength={GOAL_MAX} placeholder="For example: Learn these phrases before Friday’s speaking lesson." onChange={(e) => setGoal(e.target.value)} onBlur={keepGoal} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); keepGoal(); } }} />
-          </label>
-          <label className="deck-ask">Learners answer with
-            <span className="seg small-seg" role="radiogroup" aria-label="Learners answer with">
-              <button type="button" role="radio" aria-checked={use.ask === 'back'} className={use.ask === 'back' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'back' })}>The back</button>
-              <button type="button" role="radio" aria-checked={use.ask === 'front'} className={use.ask === 'front' ? 'on' : ''} onClick={() => onUse({ ...use, ask: 'front' })}>The front</button>
-            </span>
-          </label>
-          <span className="deck-preview-row">
-            <button type="button" className="btn small-btn" onClick={() => setPreview(true)}><UiIcon name="videoEye" size={14} /> Preview what learners get</button>
-            <span className="hint">The prompt, the sound and the answer of each card, in each way you chose.</span>
-          </span>
-          {preview && <DeckPreview deck={deck} use={use} onClose={() => setPreview(false)} />}
-        </>
-      )}
+      {deck && !choosing && <DeckUseSettings deck={deck} use={use} onUse={onUse} />}
     </div>
   );
 }
@@ -214,10 +142,12 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
 // lesson file) is kept only while it is open.
 // title is the name learners know the cards by in the class (the item's title; the set's name in a
 // lesson). closed says why learners can't open the cards now (hidden or locked), so no reminder is sent.
-export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, preview, title, closed }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string }) {
+export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, preview, title, closed, view }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string; view?: 'progress' | 'learner' }) {
   const { user, profile } = useAuth();
   const use = useOf(useIn);
-  const [tab, setTab] = useState<'progress' | 'learner'>('progress');
+  const [own, setTab] = useState<'progress' | 'learner'>('progress');
+  // The class page has As a learner in its bar, so it says which one is shown.
+  const tab = view ?? own;
   if (!deck) return teacher ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set in the lesson editor to bring its cards in.</span></div> : null;
   if (!deck.cards.length) return <div className="ma-empty"><strong>No cards in this set yet</strong><span className="hint">{teacher ? 'Add cards to the set, then copy it again.' : 'Your teacher will add the cards.'}</span></div>;
   // Only cards with something on both sides are studied, counted and reported: a large set copied
@@ -233,10 +163,10 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const learnerId = learner ? profile.learnerId : '';
   const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
   const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={deck.title} done={use.who === 'individual' ? use.done : undefined} />;
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || view ? undefined : deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
   // The teacher's one sentence about what the set is for, above the cards.
-  const goal = use.goal ? <p className="deck-goal"><span className="st-k">Goal</span> {use.goal}</p> : null;
+  const goal = use.goal ? <p className="deck-goal">{use.goal}</p> : null;
 
   if (use.who === 'class') {
     const board = <>{gone}<p className="deck-note">{use.race ? 'To race with these cards, choose Activities, then Flashcards race while you teach live. Until then, show them on the board.' : 'Show this on the board. Ask the class, then turn the card over.'}</p>{hub('board')}<PictureCredits cards={deck.cards} /></>;
@@ -245,19 +175,19 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
     if (teacher && use.race && classId) {
       return (
         <div className="deck-play">
-          <div className="deck-tabs">
+          {!view && <div className="deck-tabs">
             {badge}
             <span className="seg small-seg" role="tablist" aria-label="Flashcards view">
               <button type="button" role="tab" aria-selected={tab === 'progress'} className={tab === 'progress' ? 'on' : ''} onClick={() => setTab('progress')}>Learners’ progress</button>
               <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>On the board</button>
             </span>
-          </div>
+          </div>}
           {goal}
           {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : board}
         </div>
       );
     }
-    if (teacher) return <div className="deck-play">{badge}{goal}{board}</div>;
+    if (teacher) return <div className="deck-play">{!view && badge}{goal}{board}</div>;
     return (
       <div className="deck-play">
         {goal}
@@ -272,13 +202,13 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   if (teacher && classId) {
     return (
       <div className="deck-play">
-        <div className="deck-tabs">
+        {!view && <div className="deck-tabs">
           {badge}
           <span className="seg small-seg" role="tablist" aria-label="Flashcards view">
             <button type="button" role="tab" aria-selected={tab === 'progress'} className={tab === 'progress' ? 'on' : ''} onClick={() => setTab('progress')}>Learners’ progress</button>
             <button type="button" role="tab" aria-selected={tab === 'learner'} className={tab === 'learner' ? 'on' : ''} onClick={() => setTab('learner')}>As a learner</button>
           </span>
-        </div>
+        </div>}
         {gone}
         {tab === 'progress' ? <DeckResults classId={classId} deckKey={deckKey} cfg={deck.cfg} cards={cards} use={use} title={title || deck.title} closed={closed} /> : <>{goal}{note}{hub('preview')}<PictureCredits cards={deck.cards} /></>}
       </div>

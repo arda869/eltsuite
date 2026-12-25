@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -6,16 +6,20 @@ import { useAuth } from '../lib/auth';
 import { postAnnouncement, useAnnouncements } from '../lib/announce';
 import type { Card, FlashConfig } from '../lib/flash';
 import { downloadCsv } from '../lib/survey';
+import { Chevron } from '../components/Chevron';
+import { MoreButton } from '../components/MoreButton';
 import { UiIcon } from '../components/UiIcon';
+import { Avatar, showToast } from '../components/Window';
 import { MODES } from './Modes';
 import { learning, sidesOf, summarise, type Progress } from './study';
 import {
-  averageTime, doneLabel, hardestWords, learnerStatus, missedLabel, missedShort, STATUS_LABEL, timeLabel, wordStats,
+  hardestWords, learnerStatus, missedLabel, STATUS_LABEL, timeLabel, wordStats,
   type DoneRule, type LearnerRecord, type TestScore,
 } from './classReport';
 import type { DeckUse } from './deck';
 import type { Phrase, ReuseKind } from './reuse';
 import { ReuseDialog } from './ReuseDialog';
+import './deck-class.css';
 
 // A set given to a class, for the teacher. Who has opened it and who is done (by the rule the
 // teacher chose), each learner's practice time and how they answered (what they said they know,
@@ -28,7 +32,7 @@ import { ReuseDialog } from './ReuseDialog';
 type DeckRow = { id: string; uid: string; learnerId: string; name: string; cards: Progress; updatedAt: number; firstAt: number; lastAt: number; modes: Record<string, number>; time: number; test: TestScore | null };
 
 const fmt = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const listNames = (n: string[]) => (n.length <= 1 ? n.join('') : n.length <= 4 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : `${n.slice(0, 3).join(', ')} and ${n.length - 3} more`);
+const cardsOf = (n: number) => (n === 1 ? '1 card' : `${n} cards`);
 const people = (n: number) => (n === 1 ? '1 learner' : `${n} learners`);
 
 export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }: { classId: string; deckKey: string; cfg: FlashConfig; cards: Card[]; use: DeckUse; title: string; closed?: string }) {
@@ -40,10 +44,11 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const [rows, setRows] = useState<DeckRow[] | null>(null);
   const [roster, setRoster] = useState<{ id: string; uid: string; name: string }[] | null>(null);
   const [view, setView] = useState<'learners' | 'words'>('learners');
+  const [opened, setOpened] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [reuse, setReuse] = useState<{ kind: ReuseKind; ids: string[] } | null>(null);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(0);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const announcements = useAnnouncements(classId);
   useEffect(() => onSnapshot(query(collection(db, 'classes', classId, 'deckProgress'), where('deckKey', '==', deckKey)),
@@ -79,7 +84,6 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
   const notStarted = roster.filter((l) => !started.has(l.id) && !started.has(l.uid)).sort((a, b) => a.name.localeCompare(b.name));
   const classSize = Math.max(roster.length, rows.length);
   const done = rows.filter((r) => learnerStatus(rule, recOf(r), ids) === 'done').length;
-  const played = named.some((r) => { const m = sumOf(r); return m.race.r + m.race.w + m.game.r + m.game.w > 0; });
   const tally = (t: { r: number; w: number }) => `${t.r} of ${t.r + t.w} right`;
   const csv = () => {
     const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
@@ -101,7 +105,8 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
         text: `Your flashcards “${title}” are waiting. Open them from your class page and practise for a few minutes.`,
         ...(link ? { link } : {}), to: notStarted.map((l) => l.id), chime: true, byName: (user?.displayName || 'Teacher').split(' ')[0], deck: deckKey,
       });
-      setSent(notStarted.length);
+      setSent(true);
+      showToast(`Reminder sent to ${people(notStarted.length)}.`);
     } catch {
       setError('We couldn’t send the reminder just now. Check your connection and try again.');
     } finally {
@@ -109,15 +114,10 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
     }
   }
   const reminder = notStarted.length > 0 && who === 'individual' && (
-    <div className="deck-remind">
-      <button type="button" className="btn small-btn" disabled={sending || !!closed || sent > 0} onClick={() => void remind()}>
-        <UiIcon name="bell" size={14} /> {sending ? 'Sending…' : notStarted.length === 1 ? 'Send them a reminder' : `Send ${notStarted.length} reminders`}
-      </button>
-      {closed ? <span className="hint">{closed}</span>
-        : sent > 0 ? <span className="hint" role="status">Reminder sent to {people(sent)}. It’s on their class page now.</span>
-        : last ? <span className="hint">You last sent a reminder on {fmt(last.sendAt)}.</span>
-        : <span className="hint">Only {notStarted.length === 1 ? 'this learner gets' : `these ${notStarted.length} learners get`} it, as a class announcement.</span>}
-    </div>
+    <button type="button" className="btn deck-remind-b" disabled={sending || !!closed || sent} onClick={() => void remind()}
+      data-tip={closed ? closed : last ? `You last sent a reminder on ${fmt(last.sendAt)}` : `Only the ${notStarted.length === 1 ? 'learner who hasn’t' : `${notStarted.length} learners who haven’t`} opened it`}>
+      <UiIcon name="bell" size={16} /> {sent ? 'Reminder sent' : sending ? 'Sending…' : `Remind ${people(notStarted.length)}`}
+    </button>
   );
   const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved to any learner. To see each learner here, set the cards for individual learners.</p>;
   if (!rows.length) {
@@ -139,133 +139,89 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
     );
   }
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  // The hardest words first: they are the ones to teach again.
+  const hardIds = hardest.map((h) => h.id);
+  const words = [...stats].sort((a, b) => (hardIds.indexOf(a.id) + 1 || 99) - (hardIds.indexOf(b.id) + 1 || 99) || a.average - b.average);
+  const chosen = picked.length ? ids.filter((id) => picked.includes(id)) : hardIds;
+  const facts = (r: DeckRow): [string, ReactNode, string?][] => {
+    const m = sumOf(r);
+    return [
+      ['Practice time', timeLabel(r.time), 'A break of more than two minutes isn’t counted'],
+      ['Right on their own', cardsOf(m.unaided)],
+      ['Right with help', cardsOf(m.assisted), 'The choices were on screen, or the answer had been shown'],
+      ['Said they know', cardsOf(m.confidence), '“I know it” in Flashcards, and the ratings in Review'],
+      ...(m.earlier > 0 ? [['Earlier progress', cardsOf(m.earlier), 'Saved before ELT Suite kept how each card was answered'] as [string, ReactNode, string]] : []),
+      ...(r.test ? [['Best in Test', `${r.test.best}%`] as [string, ReactNode]] : rule.k === 'test' ? [['Best in Test', 'No Test yet'] as [string, ReactNode]] : []),
+      ...(m.race.r + m.race.w > 0 ? [['Race', tally(m.race)] as [string, ReactNode]] : []),
+      ...(m.game.r + m.game.w > 0 ? [['Games', tally(m.game)] as [string, ReactNode]] : []),
+      ['Ways used', modesOf(r).join(', ') || 'None yet'],
+    ];
+  };
+  const bar = (k: number, l = 0) => <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>;
   return (
     <div className="deck-results">
-      <div className="deck-sum">
-        <ul aria-label="This set in the class">
-          <li><b>{rows.length} of {classSize}</b> have opened it</li>
-          <li><b>{done} of {classSize}</b> are done <span className="deck-sum-r">({doneLabel(rule)})</span></li>
-          <li><b>{timeLabel(averageTime(records))}</b> average practice</li>
-          <li><b>{cards.length}</b> {cards.length === 1 ? 'card' : 'cards'}</li>
-        </ul>
-      </div>
       <div className="deck-bar">
         <span className="seg small-seg" role="tablist" aria-label="Show">
           <button type="button" role="tab" aria-selected={view === 'learners'} className={view === 'learners' ? 'on' : ''} onClick={() => setView('learners')}>Learners</button>
           <button type="button" role="tab" aria-selected={view === 'words'} className={view === 'words' ? 'on' : ''} onClick={() => setView('words')}>Words</button>
         </span>
-        <button type="button" className="btn small-btn" onClick={csv}>Download as CSV</button>
+        <span className="deck-bar-t">{rows.length} of {people(classSize)} {rows.length === 1 ? 'has' : 'have'} opened it{done ? `, and ${done === 1 ? '1 is' : `${done} are`} done` : ''}.</span>
+        {view === 'learners' ? reminder : chosen.length > 0 && (
+          <button type="button" className="btn" onClick={() => setReuse({ kind: 'quiz', ids: chosen })}><UiIcon name="quiz" size={16} /> {picked.length ? `Make a task from ${picked.length === 1 ? 'this word' : `these ${picked.length} words`}` : `Make a task from the ${chosen.length === 1 ? 'hardest word' : `${chosen.length} hardest words`}`}</button>
+        )}
+        <MoreButton label="More for these results" items={() => [{ label: 'Download as CSV', icon: 'download', onClick: csv }]} />
       </div>
       {groups}
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="deck-main">
-        {view === 'learners' ? (
-        <div className="deck-tablewrap" role="region" aria-label="Each learner’s progress" tabIndex={0}>
-        <table className="deck-table">
-          <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col">Cards known</th><th scope="col" className="deck-num">Said they know</th><th scope="col" className="deck-num">Right with help</th><th scope="col" className="deck-num">Right on their own</th><th scope="col" className="deck-num">Practice time</th>{played && <th scope="col">Race and games</th>}<th scope="col">Ways used</th><th scope="col">Hardest for them</th></tr></thead>
-          <tbody>
-            {named.map((r) => {
-              const m = sumOf(r), k = m.known, l = ids.filter((id) => learning(r.cards[id])).length;
-              const st = learnerStatus(rule, recOf(r), ids);
-              return (
-                <tr key={r.id}>
-                  <th scope="row" className="deck-name">
-                    <span className="deck-name-n">{r.name}</span>
-                    <span className={'deck-status ' + (st === 'done' ? 'done' : 'started')}>{STATUS_LABEL[st]}</span>
-                    {rule.k === 'test' && <span className="deck-test">{r.test ? `Best in Test: ${r.test.best}%` : 'No Test yet'}</span>}
-                  </th>
-                  <td className="hint">{r.lastAt ? fmt(r.lastAt) : ''}</td>
-                  <td>
-                    <span className="deck-known">
-                      <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(k / total) * 100}%` }} /><i className="l" style={{ width: `${(l / total) * 100}%` }} /></span>
-                      <span className="deck-n">{k} of {cards.length}</span>
-                    </span>
-                    {m.earlier > 0 && <span className="deck-earlier">Earlier progress: {m.earlier} {m.earlier === 1 ? 'card' : 'cards'}</span>}
-                  </td>
-                  <td className="deck-num" data-k="Said they know">{m.confidence}</td>
-                  <td className="deck-num" data-k="Right with help">{m.assisted}</td>
-                  <td className="deck-num" data-k="Right on their own">{m.unaided}</td>
-                  <td className="deck-num deck-time" data-k="Practice time">{timeLabel(r.time)}</td>
-                  {played && <td className="deck-played" data-k="Race and games">{m.race.r + m.race.w > 0 && <span>Race: {tally(m.race)}</span>}{m.game.r + m.game.w > 0 && <span>Games: {tally(m.game)}</span>}{m.race.r + m.race.w + m.game.r + m.game.w === 0 && <span className="hint">None</span>}</td>}
-                  <td className="deck-ways">{modesOf(r).join(', ') || <span className="hint">None yet</span>}</td>
-                  <td className="deck-hardfor">{hardFor(r).join(', ') || <span className="hint">None</span>}</td>
-                </tr>
-              );
-            })}
-            {who === 'individual' && notStarted.map((l) => (
-              <tr key={'none-' + l.id} className="deck-row-none">
-                <th scope="row" className="deck-name"><span className="deck-name-n">{l.name}</span><span className="deck-status none">{STATUS_LABEL['not started']}</span></th>
-                <td className="hint">Not opened yet</td>
-                <td><span className="deck-known"><span className="st-bar" aria-hidden="true" /><span className="deck-n">0 of {cards.length}</span></span></td>
-                <td className="deck-num" data-k="Said they know">0</td>
-                <td className="deck-num" data-k="Right with help">0</td>
-                <td className="deck-num" data-k="Right on their own">0</td>
-                <td className="deck-num deck-time" data-k="Practice time">{timeLabel(0)}</td>
-                {played && <td className="deck-played" data-k="Race and games"><span className="hint">None</span></td>}
-                <td className="deck-ways"><span className="hint">None yet</span></td>
-                <td className="deck-hardfor"><span className="hint">None</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="deck-foot">
-          <p className="hint">A card is known when it has been answered right twice in a row in Learn, Write, Spell or Test. “I know it” in Flashcards and the ratings in Review count as Said they know. Right with help means choices were on screen or the answer had been shown. The numbers are cards.</p>
-          <p className="hint">Practice time is the time a learner spends answering. A break of more than two minutes isn’t counted.{played ? ' Answers in a race or in Match are play: they are shown apart and never count as right on their own.' : ''}</p>
-          {named.some((r) => sumOf(r).earlier > 0) && <p className="hint">Earlier progress was saved before ELT Suite kept how each card was answered. It counts in Cards known as it was saved, but we can’t say whether it was with help or on their own.</p>}
-        </div>
-        </div>
-        ) : (
-        <div className="deck-tablewrap" role="region" aria-label="Each word in the class" tabIndex={0}>
-          <div className="deck-pickbar">
-            <span className="hint" role="status">{picked.length ? `${picked.length === 1 ? '1 phrase' : `${picked.length} phrases`} chosen.` : 'Tick the phrases you want in a task for the next lesson.'}</span>
-            <button type="button" className="btn small-btn primary" disabled={!picked.length} onClick={() => setReuse({ kind: 'quiz', ids: ids.filter((id) => picked.includes(id)) })}>{picked.length > 1 ? `Make a task from these ${picked.length}` : 'Make a task from these'}</button>
-          </div>
-          <table className="deck-table deck-words">
-            <thead><tr><th scope="col"><span className="sr-only">Choose</span></th><th scope="col">Phrase</th><th scope="col">Class average</th><th scope="col">Learners who missed it</th></tr></thead>
+      {view === 'learners' ? (
+        <div className="deck-tablewrap" role="region" aria-label="Each learner’s progress">
+          <table className="deck-table deck-who-t">
+            <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col"><span data-tip="Known means right twice in a row in Learn, Write, Spell or Test">Cards known</span></th><th scope="col">Hardest words</th><th scope="col"><span className="sr-only">More</span></th></tr></thead>
             <tbody>
-              {stats.map((s) => {
-                const p = phrases.find((x) => x.id === s.id)!;
-                const label = p.front || 'A picture card';
+              {named.map((r) => {
+                const m = sumOf(r), l = ids.filter((id) => learning(r.cards[id])).length, on = opened === r.id;
                 return (
-                  <tr key={s.id}>
-                    <td className="deck-tick"><input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} aria-label={`Choose “${label}”`} /></td>
+                  <Fragment key={r.id}>
+                    <tr className={'deck-one' + (on ? ' on' : '')} onClick={() => setOpened(on ? '' : r.id)}>
+                      <th scope="row" className="deck-name"><span className="deck-name-i"><Avatar name={r.name} seed={r.uid || r.learnerId} size={28} /><span className="deck-name-n">{r.name}</span>{learnerStatus(rule, recOf(r), ids) === 'done' && <span className="deck-done-c"><UiIcon name="check" size={13} /> Done</span>}</span></th>
+                      <td data-k="Last opened">{r.lastAt ? fmt(r.lastAt) : ''}</td>
+                      <td data-k="Cards known"><span className="deck-known">{bar(m.known, l)}<span className="deck-n">{m.known} of {cards.length}</span></span></td>
+                      <td className="deck-hardfor" data-k="Hardest words">{hardFor(r).join(', ')}</td>
+                      <td className="deck-more-c"><button type="button" className={'deck-chev' + (on ? ' on' : '')} aria-expanded={on} aria-label={`More about ${r.name}`} onClick={(e) => { e.stopPropagation(); setOpened(on ? '' : r.id); }}><Chevron /></button></td>
+                    </tr>
+                    {on && <tr className="deck-facts-r"><td colSpan={5}><dl className="deck-facts">{facts(r).map(([k, v, tip]) => <div key={k}><dt data-tip={tip}>{k}</dt><dd>{v}</dd></div>)}</dl></td></tr>}
+                  </Fragment>
+                );
+              })}
+              {who === 'individual' && notStarted.map((l) => (
+                <tr key={'none-' + l.id} className="deck-row-none">
+                  <th scope="row" className="deck-name"><span className="deck-name-i"><Avatar name={l.name} seed={l.uid || l.id} size={28} /><span className="deck-name-n">{l.name}</span></span></th>
+                  <td colSpan={4}>Not opened yet</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="deck-tablewrap" role="region" aria-label="Each word in the class">
+          <table className="deck-table deck-words">
+            <thead><tr><th scope="col"><span className="sr-only">Choose</span></th><th scope="col">Word</th><th scope="col"><span data-tip="Of the learners who have started">Know it</span></th><th scope="col"><span data-tip="Their first answer was wrong">Missed it</span></th></tr></thead>
+            <tbody>
+              {words.map((s) => {
+                const p = phrases.find((x) => x.id === s.id)!, label = p.front || 'A picture card', on = picked.includes(s.id);
+                return (
+                  <tr key={s.id} className={'deck-one' + (on ? ' on' : '')} onClick={() => toggle(s.id)}>
+                    <td className="deck-tick"><input type="checkbox" checked={on} onClick={(e) => e.stopPropagation()} onChange={() => toggle(s.id)} aria-label={`Choose “${label}”`} /></td>
                     <th scope="row" className="deck-word"><span className="deck-word-f">{label}</span>{p.back && <span className="deck-word-b">{p.back}</span>}</th>
-                    <td data-k="Class average">
-                      <span className="deck-known">
-                        <span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${Math.round(s.average * 100)}%` }} /></span>
-                        <span className="deck-n">{Math.round(s.average * 100)}%</span>
-                      </span>
-                      <span className="deck-earlier">{s.known} of {s.started} know it</span>
-                    </td>
-                    <td data-k="Missed" className="deck-missed">{s.tried ? missedLabel(s) : <span className="hint">No one has answered it yet</span>}</td>
+                    <td data-k="Know it"><span className="deck-known"><span className="st-bar" aria-hidden="true"><i className="k" style={{ width: `${(s.known / Math.max(1, s.started)) * 100}%` }} /><i className="l" style={{ width: `${Math.max(0, s.average - s.known / Math.max(1, s.started)) * 100}%` }} /></span><span className="deck-n">{s.known} of {s.started}</span></span></td>
+                    <td data-k="Missed it" className="deck-missed">{s.tried ? <span title={missedLabel(s)}>{s.missed} of {s.tried}</span> : <span className="hint">No answers yet</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <div className="deck-foot">
-            <p className="hint">The class average is how well the learners who have started know the phrase: 100% when every one of them knows it, half for one right answer. A learner missed a phrase when their first answer to it was wrong, so one learner who gets it wrong six times counts once.</p>
-          </div>
         </div>
-        )}
-        <aside className="deck-side">
-          {hardest.length > 0 && (
-            <div className="deck-hard">
-              <strong>Hardest in this class</strong>
-              <ol>{hardest.map((h) => <li key={h.id}><span>{front(h.id)}</span><span className="hint" title={missedLabel(h)}>{missedShort(h)}</span></li>)}</ol>
-              <p className="hint deck-hard-n">Learners who missed it, out of learners who tried.</p>
-              <button type="button" className="btn small-btn" onClick={() => setReuse({ kind: 'quiz', ids: hardest.map((h) => h.id) })}><UiIcon name="plus" size={14} /> Make a quick quiz from these</button>
-            </div>
-          )}
-          {notStarted.length > 0 && (
-            <div className="deck-hard deck-not">
-              <strong>Not started</strong>
-              <p className="hint">{listNames(notStarted.map((l) => l.name))} {notStarted.length === 1 ? 'hasn’t' : 'haven’t'} opened the set yet.</p>
-              {reminder}
-            </div>
-          )}
-        </aside>
-      </div>
+      )}
       {reuse && <ReuseDialog classId={classId} itemId={itemId} setTitle={title} phrases={phrases} chosen={reuse.ids} kind={reuse.kind} onClose={() => setReuse(null)} />}
     </div>
   );

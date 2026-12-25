@@ -461,7 +461,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       {sharing && <ShareDialog set={d.id} title={d.title} onClose={() => setSharing(false)} />}
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
-      {open && open !== 'practise' && open !== 'wall' && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} /></Full>}
+      {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}
+      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} /></Full>}
     </div>
     </ToolRowContext.Provider>
   );

@@ -1,113 +1,108 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { NSelect } from '../components/Select';
-import { Chevron } from '../components/Chevron';
-import { UiIcon } from '../components/UiIcon';
+import { Fold } from '../components/Fold';
+import { Choice, Do, Row } from '../media/PaneRows';
 import { sizeName, VIDEO_SIZES } from './finish';
-import { length, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from './model';
+import { end, length, time, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from './model';
 
-// The right column: the clip that is picked, else the track that is picked, else the whole video.
-export function Inspector({ p, clip, clipTrack, asset, track, locked, setClip, moveTo, setTrack, moveTrack, setVideo }: {
-  p: VideoProject;
-  clip?: VideoClip;
-  clipTrack?: VideoTrack;
-  asset?: VideoAsset;
-  track?: VideoTrack;
-  locked: boolean;
-  setClip: (patch: Partial<VideoClip>, group?: string) => void;
-  moveTo: (track: string) => void;
-  setTrack: (id: string, patch: Partial<VideoTrack>, group?: string) => void;
-  moveTrack: (id: string, by: -1 | 1) => void;
-  setVideo: (patch: Partial<Pick<VideoProject, 'width' | 'height' | 'background'>>, group?: string) => void;
-}) {
-  const n = (label: string, value: number, key: keyof VideoClip) => <ClipNumber label={label} value={value} disabled={locked} change={(v) => setClip({ [key]: v })} />;
-  const words = clip?.text !== undefined;
+// The pane at the right: the whole video, or what was clicked (a clip or a track) and nothing else.
+
+export function VideoSettings({ p, locked, setVideo }: { p: VideoProject; locked: boolean; setVideo: (patch: Partial<Pick<VideoProject, 'width' | 'height' | 'background'>>, group?: string) => void }) {
   return (
-    <aside className="sx-insp" aria-label={clip ? 'Clip settings' : track ? 'Track settings' : 'This video'}>
-      {clip ? (
-        <>
-          <h4>Clip settings</h4>
-          <div className="vx-fields">
-            {!words && <b>{asset?.name || 'Media clip'}</b>}
-            {words && <label>Caption<textarea value={clip.text} rows={3} maxLength={2000} disabled={locked} onChange={(e) => setClip({ text: e.target.value }, 'text' + clip.id)} /></label>}
-            <div className="vx-pair">
-              {n('Timeline start', clip.at, 'at')}
-              <ClipNumber label="Duration" value={length(clip)} disabled={locked} change={(v) => setClip({ out: clip.in + v * (clip.speed || 1) })} />
-            </div>
-            {!words && (
-              <>
-                <label>Playback speed
-                  <NSelect value={clip.speed || 1} disabled={locked} onChange={(e) => setClip({ speed: Number(e.target.value), fadeIn: 0, fadeOut: 0 })}>
-                    {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4].map((v) => <option value={v} key={v}>{v}×</option>)}
-                  </NSelect>
-                </label>
-                <label>Volume · {Math.round(clip.gain * 100)}%
-                  <input type="range" min={0} max={2} step={0.05} value={clip.gain} disabled={locked} onChange={(e) => setClip({ gain: Number(e.target.value) }, 'gain' + clip.id)} />
-                </label>
-              </>
-            )}
-            {clipTrack?.kind === 'video' && (
-              <label>Frame
-                <NSelect value={clip.fit} disabled={locked} onChange={(e) => setClip({ fit: e.target.value as VideoClip['fit'] })}>
-                  <option value="contain">Fit whole picture</option>
-                  <option value="cover">Crop to fill</option>
-                </NSelect>
-              </label>
-            )}
-            <More name="Position and fades">
-              <div className="vx-pair">{n('Scale', clip.scale, 'scale')}{n('Opacity', clip.opacity, 'opacity')}</div>
-              <div className="vx-pair">{n('Horizontal position', clip.x, 'x')}{n('Vertical position', clip.y, 'y')}</div>
-              <div className="vx-pair">{n('Fade in', clip.fadeIn, 'fadeIn')}{n('Fade out', clip.fadeOut, 'fadeOut')}</div>
-            </More>
-            <More name="Source and track">
-              <div className="vx-pair">{n('Source in', clip.in, 'in')}{n('Source out', clip.out, 'out')}</div>
-              <label>Move to track
-                <NSelect value={clipTrack?.id} disabled={locked} onChange={(e) => moveTo(e.target.value)}>
-                  {p.tracks.filter((t) => t.kind === clipTrack?.kind).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                </NSelect>
-              </label>
-            </More>
-          </div>
-        </>
-      ) : track ? (
-        <>
-          <h4>Track</h4>
-          <div className="vx-fields">
-            <label>Track name<input value={track.name} maxLength={80} disabled={locked} onChange={(e) => setTrack(track.id, { name: e.target.value }, 'name' + track.id)} /></label>
-            {track.kind !== 'audio' && <span className="hint">Upper tracks appear in front.</span>}
-            <div className="vx-actions">
-              <button type="button" className="vx-button" disabled={locked || p.tracks[0].id === track.id} onClick={() => moveTrack(track.id, -1)}><UiIcon name="moveUp" size={16} /> Move up</button>
-              <button type="button" className="vx-button" disabled={locked || p.tracks[p.tracks.length - 1].id === track.id} onClick={() => moveTrack(track.id, 1)}><UiIcon name="moveDown" size={16} /> Move down</button>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <h4>This video</h4>
-          <div className="vx-fields">
-            <label>Size
-              <NSelect value={`${p.width}x${p.height}`} disabled={locked} onChange={(e) => { const [width, height] = e.target.value.split('x').map(Number); setVideo({ width, height }); }}>
-                {VIDEO_SIZES.map(([w, h]) => <option key={`${w}x${h}`} value={`${w}x${h}`}>{sizeName(w, h)}</option>)}
-              </NSelect>
-            </label>
-            <label>Background<input type="color" value={p.background} disabled={locked} onChange={(e) => setVideo({ background: e.target.value }, 'background')} /></label>
-            <span className="hint">The background shows wherever a picture doesn’t fill the video.</span>
-            <span className="hint">Click a clip to change it, or a track’s name to rename or move it. Drag a clip to move it, and drag either edge to trim it.</span>
-          </div>
-        </>
-      )}
-    </aside>
+    <>
+      <label className="field"><span>Size</span>
+        <NSelect aria-label="Size" value={`${p.width}x${p.height}`} disabled={locked} onChange={(e) => { const [width, height] = e.target.value.split('x').map(Number); setVideo({ width, height }); }}>
+          {VIDEO_SIZES.map(([w, h]) => <option key={`${w}x${h}`} value={`${w}x${h}`}>{sizeName(w, h)}</option>)}
+        </NSelect>
+      </label>
+      <label className="field"><span>Background</span><input type="color" value={p.background} disabled={locked} onChange={(e) => setVideo({ background: e.target.value }, 'background')} /></label>
+    </>
   );
 }
 
-function More({ name, children }: { name: string; children: ReactNode }) {
-  return <details className="vx-inspector-more" onToggle={(e) => (e.currentTarget.dataset.open = String(e.currentTarget.open))}><summary>{name}<Chevron /></summary>{children}</details>;
+export function TrackSettings({ p, track, locked, setTrack, moveTrack }: {
+  p: VideoProject; track: VideoTrack; locked: boolean;
+  setTrack: (id: string, patch: Partial<VideoTrack>, group?: string) => void;
+  moveTrack: (id: string, by: -1 | 1) => void;
+}) {
+  const at = p.tracks.findIndex((t) => t.id === track.id);
+  return (
+    <>
+      <label className="field"><span>Name</span><input aria-label="Track name" value={track.name} maxLength={80} disabled={locked} onChange={(e) => setTrack(track.id, { name: e.target.value }, 'name' + track.id)} /></label>
+      {track.kind !== 'audio' && <span className="hint">A track higher up shows in front.</span>}
+      <div className="sx-dos">
+        <Do icon="moveUp" off={locked || at === 0} onClick={() => moveTrack(track.id, -1)}>Move up</Do>
+        <Do icon="moveDown" off={locked || at === p.tracks.length - 1} onClick={() => moveTrack(track.id, 1)}>Move down</Do>
+      </div>
+    </>
+  );
 }
 
-function ClipNumber({ label, value, change, disabled }: { label: string; value: number; change: (n: number) => void; disabled: boolean }) {
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+export function ClipSettings({ p, clip, clipTrack, asset, name, locked, setClip, moveTo, dos }: {
+  p: VideoProject; name: string; clip: VideoClip; clipTrack?: VideoTrack; asset?: VideoAsset; locked: boolean;
+  setClip: (patch: Partial<VideoClip>, group?: string) => void;
+  moveTo: (track: string) => void;
+  dos: { label: string; icon: string; off: boolean; danger?: boolean; run: () => void }[];
+}) {
+  const [open, setOpen] = useState('');
+  const words = clip.text !== undefined, seen = clipTrack?.kind !== 'audio', sounds = !words && asset?.kind !== 'image';
+  const slide = (label: string, key: 'gain' | 'scale' | 'opacity' | 'x' | 'y' | 'fadeIn' | 'fadeOut', max: number, say: (v: number) => string, step = 0.05, min = 0) => (
+    <Row label={label} value={say(clip[key])}>
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={clip[key]} disabled={locked} onChange={(e) => setClip({ [key]: Number(e.target.value) }, key + clip.id)} />
+    </Row>
+  );
+  const percent = (v: number) => `${Math.round(v * 100)}%`, seconds = (v: number) => (v ? `${v.toFixed(1)} s` : 'None');
+  const number = (label: string, value: number, change: (v: number) => void) => (
+    <label className="field"><span>{label}</span><input aria-label={label} type="number" step={0.1} min={0} value={Number(value.toFixed(2))} disabled={locked} onChange={(e) => { if (e.target.value !== '') change(Number(e.target.value)); }} /></label>
+  );
+  const tracks = p.tracks.filter((t) => t.kind === clipTrack?.kind), fade = Math.max(0.1, Math.min(5, length(clip)));
   return (
-    <label>
-      {label}
-      <input aria-label={label} type="number" step={0.1} min={0} value={Number(value.toFixed(3))} disabled={disabled} onChange={(e) => { if (e.target.value !== '') change(Number(e.target.value)); }} />
-    </label>
+    <>
+      <h4>{words ? 'Caption' : name || 'Clip'}</h4>
+      <span className="sx-when">{time(clip.at)} to {time(end(clip))}</span>
+      {words && <label className="field"><span className="sr">Words</span><textarea aria-label="Caption" value={clip.text} rows={3} maxLength={2000} disabled={locked} onChange={(e) => setClip({ text: e.target.value }, 'text' + clip.id)} /></label>}
+      {sounds && slide('Volume', 'gain', 2, percent)}
+      {sounds && (
+        <label className="field"><span>Speed</span>
+          <NSelect aria-label="Speed" value={clip.speed || 1} disabled={locked} onChange={(e) => setClip({ speed: Number(e.target.value), fadeIn: 0, fadeOut: 0 })}>
+            {SPEEDS.map((v) => <option value={v} key={v}>{v === 1 ? 'Normal' : `${v}×`}</option>)}
+          </NSelect>
+        </label>
+      )}
+      {seen && !words && <Choice label="In the frame" names={['Show it all', 'Fill']} value={clip.fit === 'cover' ? 1 : 0} off={locked} onPick={(i) => setClip({ fit: i ? 'cover' : 'contain' })} />}
+      <div>
+        {seen && (
+          <Fold id="place" title="Size and place" open={open} setOpen={setOpen}>
+            {slide('Size', 'scale', 3, percent, 0.05, 0.1)}
+            {slide('Across', 'x', 1, percent, 0.01)}
+            {slide('Down', 'y', 1, percent, 0.01)}
+            {slide('Opacity', 'opacity', 1, percent)}
+          </Fold>
+        )}
+        <Fold id="fade" title="Fade in and out" open={open} setOpen={setOpen}>
+          {slide('Fade in', 'fadeIn', fade, seconds, 0.1)}
+          {slide('Fade out', 'fadeOut', fade, seconds, 0.1)}
+        </Fold>
+        <Fold id="times" title="Exact times" open={open} setOpen={setOpen}>
+          <div className="vx-pair">
+            {number('Starts at', clip.at, (at) => setClip({ at }))}
+            {number('Lasts', length(clip), (v) => setClip({ out: clip.in + v * (clip.speed || 1) }))}
+          </div>
+          {sounds && <div className="vx-pair">
+            {number('Use from', clip.in, (v) => setClip({ in: v }))}
+            {number('Use to', clip.out, (out) => setClip({ out }))}
+          </div>}
+          {tracks.length > 1 && (
+            <label className="field"><span>Track</span>
+              <NSelect aria-label="Move to track" value={clipTrack?.id} disabled={locked} onChange={(e) => moveTo(e.target.value)}>
+                {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </NSelect>
+            </label>
+          )}
+        </Fold>
+      </div>
+      <div className="sx-dos vx-dos">{dos.map((d) => <Do key={d.label} icon={d.icon} off={d.off} danger={d.danger} onClick={d.run}>{d.label}</Do>)}</div>
+    </>
   );
 }

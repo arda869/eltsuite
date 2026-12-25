@@ -1,13 +1,18 @@
-import { WinActions, Window } from '../components/Window';
-import { useEffect, useMemo, useState } from 'react';
+import { Chevron } from '../components/Chevron';
+import { CoverArt } from '../components/Covers';
+import { DateTimeField } from '../components/DateTimeField';
+import { UiIcon } from '../components/UiIcon';
+import { showToast, Window } from '../components/Window';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { theme } from '../lib/themes';
 import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import type { Card } from '../lib/flash';
-import type { Mode } from './Modes';
-import { takeDeck, WAYS, type DeckUse } from './deck';
+import { takeDeck, useOf, type DeckUse } from './deck';
+import { DeckUseSettings, useInWords } from './DeckUseSettings';
 
 // Sharing a flashcard set with classes: where it is already, and the window that gives it to one.
 
@@ -38,80 +43,63 @@ export function PictureCredits({ cards }: { cards: Card[] }) {
   return <p className="fsx-credits"><strong>Picture credits.</strong> {credits.join(' · ')}</p>;
 }
 
-// Share a set with one or more classes (board 19 D). Each class gets a flashcards item with a copy of
-// the cards, under its lessons, so learners see it in To do while it's due.
+// Share a set with one or more classes. Each class gets a flashcards item with a copy of the cards, under its lessons,
+// so learners see it in To do while it's due. How it is used is the same part as on the class page.
 export function ShareDialog({ set, title, onClose }: { set: string; title: string; onClose: () => void }) {
   const { user } = useAuth();
   const { classes } = useTeacherClasses(user?.uid);
   const live = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
   const [pick, setPick] = useState<string[]>([]);
   const [due, setDue] = useState('');
-  const [ways, setWays] = useState<DeckUse['ways']>(['flashcards', 'learn', 'match', 'write', 'spell']);
+  const [use, setUse] = useState<DeckUse>(() => useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' }));
+  const [how, setHow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [done, setDone] = useState<string[] | null>(null);
+  // The class is the question, so it has the cursor once the classes are here.
+  const ready = live.length > 0, box = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => { if (ready) box.current?.querySelector('button')?.focus({ preventScroll: true }); }, [ready]);
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const toggleWay = (k: Mode) => setWays((w) => (w.includes(k) ? (w.length > 1 ? w.filter((x) => x !== k) : w) : WAYS.map((x) => x.k).filter((x) => x === k || w.includes(x))));
+  const names = pick.map((id) => live.find((c) => c.id === id)?.name ?? 'the class');
+  const said = names.length === 1 ? names[0] : `${names.length} classes`;
   async function share() {
     if (!pick.length || busy) return;
     setBusy(true);
     setError('');
     try {
       const deck = await takeDeck(set);
-      const at = due ? new Date(due + 'T23:59').getTime() : null;
+      const at = due ? new Date(due).getTime() : null;
       for (const id of pick) {
         const items = await getDocs(collection(db, 'classes', id, 'items'));
-        await addItem(id, null, title || 'Flashcards', items.size, 'flashcards', at, { deck, deckUse: { ways, who: 'individual', ask: 'back' } });
+        await addItem(id, null, title || 'Flashcards', items.size, 'flashcards', at, { deck, deckUse: use });
       }
-      setDone(pick.map((id) => live.find((c) => c.id === id)?.name ?? 'the class'));
+      showToast(`Shared with ${said}.`);
+      onClose();
     } catch {
       setError('We couldn’t share the set just now. Check your connection and try again.');
-    } finally {
       setBusy(false);
     }
   }
   return (
-    <Window steady title={<>Share “{title || 'Flashcards'}” with a class</>} size="md" className="fsx-share" onClose={onClose}>
-      {done ? (
-          <>
-            <p role="status">Shared with {done.join(' and ')}. Learners find it in their class under To do.</p>
-            <WinActions><button type="button" className="btn primary" onClick={onClose}>Done</button></WinActions>
-          </>
-        ) : (
-          <>
-            <fieldset className="fsx-share-f">
-              <legend>Which classes?</legend>
-              {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : (
-                <div className="fsx-share-cls">
-                  {live.map((c) => (
-                    <label key={c.id} className={'fsx-cls' + (pick.includes(c.id) ? ' on' : '')}>
-                      <input type="checkbox" checked={pick.includes(c.id)} onChange={() => toggle(c.id)} />
-                      <span><strong>{c.name}</strong><span className="hint">{c.level}</span></span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </fieldset>
-            <label className="fsx-share-f">Practise by (optional)
-              <input type="date" className="fs-in" value={due} onChange={(e) => setDue(e.target.value)} />
-              <span className="hint">Learners see it in To do until then.</span>
-            </label>
-            <fieldset className="fsx-share-f">
-              <legend>Ways learners can use</legend>
-              <div className="fsx-chips">
-                {WAYS.map((w) => (
-                  <button key={w.k} type="button" className={'fsx-chip' + (ways.includes(w.k) ? ' on' : '')} aria-pressed={ways.includes(w.k)} onClick={() => toggleWay(w.k)}>{w.label}</button>
-                ))}
-              </div>
-            </fieldset>
-            <p className="hint">The set stays yours. Learners practise a copy of it, so they can’t change it. You see who has practised in the class.</p>
-            {error && <p className="error" role="alert">{error}</p>}
-            <WinActions>
-              <button type="button" className="btn" onClick={onClose}>Cancel</button>
-              <button type="button" className="btn primary" disabled={!pick.length || busy} onClick={() => void share()}>{busy ? 'Sharing…' : 'Share with the class'}</button>
-            </WinActions>
-          </>
-        )}
+    <Window steady title={`Share “${title || 'Flashcards'}” with a class`} size="md" initial="window" className="fsx-share" onClose={onClose}
+      note={error ? <span className="error" role="alert">{error}</span> : undefined}
+      actions={<button type="button" className="btn primary" disabled={!pick.length || busy} onClick={() => void share()}>{busy ? 'Sharing…' : pick.length ? `Share with ${said}` : 'Share'}</button>}>
+      <div className="fsx-body">
+        <fieldset className="fsx-rows" ref={box}>
+          <legend>Class</legend>
+          {!classes ? <span className="hint">One moment…</span> : !live.length ? <span className="hint">No classes yet. Make a class first, then share the set with it.</span> : live.map((c) => (
+            <button key={c.id} type="button" className={'fsx-row' + (pick.includes(c.id) ? ' on' : '')} role="checkbox" aria-checked={pick.includes(c.id)} onClick={() => toggle(c.id)}>
+              <span className="fsx-row-c" style={{ ['--accent' as string]: theme(c.themeColor).accent }}><CoverArt cover={c.cover} classId={c.id} /></span>
+              <span className="fsx-row-t"><b>{c.name}</b><span>{c.level}</span></span>
+              {pick.includes(c.id) && <UiIcon name="check" size={18} />}
+            </button>
+          ))}
+        </fieldset>
+        <DateTimeField label="Practise by (if you want a date)" time="23:59" value={due} onChange={setDue} />
+        <div className="fsx-how">
+          <button type="button" className="fsx-how-h" aria-expanded={how} onClick={(e) => { const at = e.currentTarget; setHow(!how); if (!how) requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><span>How it’s used{!how && <span>{useInWords(use)}</span>}</span><Chevron /></button>
+          {how && <DeckUseSettings deck={null} use={use} onUse={setUse} />}
+        </div>
+      </div>
     </Window>
   );
 }

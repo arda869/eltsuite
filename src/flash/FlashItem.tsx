@@ -1,68 +1,62 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LearnerBar } from '../components/LearnerBar';
+import { SidePaneLayout, usePanels } from '../components/SidePane';
+import { FILE_LOOK } from '../components/suiteIcons';
 import { TopBar } from '../components/TopBar';
-import { Wordmark } from '../components/Wordmark';
+import { UiIcon } from '../components/UiIcon';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { theme } from '../lib/themes';
 import { DeckPlayer, DeckSetup } from './DeckPlayer';
-import { useOf, wayLabel } from './deck';
-import { doneLabel } from './classReport';
+import { useOf } from './deck';
 import './modes.css';
+import './deck-use.css';
+import './deck-class.css';
 
-// A flashcard item in Classes, one kind of self-practice. The teacher sets it up and sees
-// each learner's progress; learners study the cards the ways the teacher chose.
+// A flashcard item in Classes, one kind of self-practice. The teacher sees each learner's progress, with the set and
+// how it is used in the pane at the right; learners study the cards the ways the teacher chose.
 
-const due = (ms?: number | null) => (ms ? new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '');
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+// Flashcards keep their own colour wherever they are opened.
+const colour = { ['--accent' as string]: FILE_LOOK.flash.colour };
 
 export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }) {
-  const th = theme(c?.themeColor);
   const use = useOf(item.deckUse);
-  const [setup, setSetup] = useState(!item.deck);
+  const panels = usePanels('ll.deckPane', 1100);
+  const [learner, setLearner] = useState(false);
   const [error, setError] = useState('');
   const save = (patch: Partial<Item>) => updateItem(c?.id ?? '', item.id, patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.'));
+  const note = [item.due ? `Practise by ${day(item.due)}` : '', item.hidden ? 'Hidden from learners' : item.locked ? 'Locked' : ''].filter(Boolean).join('. ');
   return (
-    <div className="shell classes-shell deck-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-      <TopBar file title={item.title} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${c?.id ?? ''}` }]} />
-      <main className="deck-page">
-        <header className="deck-page-h">
-          <span className="kicker">Flashcards{item.due ? ` · due ${due(item.due)}` : ''}</span>
-          <h1>{item.title}</h1>
-          <p className="hint">{use.ways.map(wayLabel).join(' · ')}{item.hidden ? ' · hidden from learners' : ''}</p>
-          {use.who === 'individual' && <p className="hint deck-page-done">Done means {doneLabel(use.done ?? { k: 'known' })}.</p>}
-          <button type="button" className={'btn small-btn' + (setup ? ' on' : '')} aria-expanded={setup} onClick={() => setSetup((v) => !v)}>{setup ? 'Done' : 'Change the set or how it’s used'}</button>
-        </header>
-        {error && <p className="error" role="alert">{error}</p>}
-        {setup && (
-          <section className="deck-page-setup" aria-label="Set up">
-            <DeckSetup deck={item.deck ?? null} use={item.deckUse ?? null} onDeck={(d) => void save({ deck: d, ...(item.deckUse ? {} : { deckUse: use }) })} onUse={(u) => void save({ deckUse: u })} />
-          </section>
-        )}
-        {c && <DeckPlayer deck={item.deck ?? null} use={use} deckKey={'i_' + item.id} classId={c.id} teacher title={item.title} closed={item.hidden ? 'These cards are hidden from learners. Show them first, then send a reminder.' : item.locked ? 'These cards are locked. Unlock them first, then send a reminder.' : ''} />}
-      </main>
+    <div className="shell deck-shell deck-file side-pane-shell" style={colour}>
+      <TopBar file look={FILE_LOOK.flash} title={item.title} path={[{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${c?.id ?? ''}` }]}>
+        {item.deck && <button type="button" aria-label="As a learner" className={'btn deck-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)}><UiIcon name="eye" size={16} /> <span>As a learner</span></button>}
+        {panels.compact && <button type="button" className="icon-btn deck-how" aria-label="How it’s used" aria-expanded={panels.right} onClick={panels.toggleRight}><UiIcon name="settings" size={18} /></button>}
+      </TopBar>
+      <SidePaneLayout panels={panels} label="How it’s used" tabs={[['use', 'How it’s used']]} tab="use" pane={
+        <DeckSetup deck={item.deck ?? null} use={item.deckUse ?? null} onDeck={(d) => void save({ deck: d, ...(item.deckUse ? {} : { deckUse: use }) })} onUse={(u) => void save({ deckUse: u })} />
+      }>
+        <main className="deck-page">
+          {error && <p className="error" role="alert">{error}</p>}
+          {note && !learner && <p className="deck-when">{note}</p>}
+          {!item.deck ? <div className="ma-empty"><strong>No flashcard set yet</strong><span className="hint">Choose a set at the right to bring its cards in.</span></div>
+            : c && <DeckPlayer deck={item.deck} use={use} deckKey={'i_' + item.id} classId={c.id} teacher title={item.title} view={learner ? 'learner' : 'progress'} closed={item.hidden ? 'These cards are hidden from learners. Show them first, then send a reminder.' : item.locked ? 'These cards are locked. Unlock them first, then send a reminder.' : ''} />}
+        </main>
+      </SidePaneLayout>
     </div>
   );
 }
 
 export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
-  const th = theme(c?.themeColor);
   return (
-    <div className="shell lesson-shell deck-shell" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }}>
-      <header className="topbar">
-        <Link to="/" style={{ textDecoration: 'none' }}><Wordmark /></Link>
-        <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/">{c?.name ?? 'Home'}</Link>
-          <span aria-hidden="true">/</span>
-          <span className="here">{item.title}</span>
-        </nav>
-      </header>
+    <div className="shell lesson-shell deck-shell is-learner" style={colour}>
+      <LearnerBar classId={c?.id ?? ''} c={c} title={item.title} />
       <main className="deck-page">
-        <header className="deck-page-h">
-          <span className="kicker">Flashcards{item.due ? ` · by ${due(item.due)}` : ''}</span>
-          <h1>{item.title}</h1>
-        </header>
+        <h1 className="sr-only">{item.title}</h1>
         {item.locked
           ? <div className="ma-empty"><strong>These cards are locked</strong><span className="hint">You can open them when your teacher unlocks them.</span></div>
-          : <DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} />}
+          : <>
+            {item.due && <p className="deck-when">Practise by {day(item.due)}</p>}
+            <DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} />
+          </>}
       </main>
     </div>
   );

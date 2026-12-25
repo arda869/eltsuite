@@ -15,10 +15,6 @@
 :root[data-theme='dark'] .speech-dialog .btn { background: var(--paper); color: var(--muted); border-color: var(--hair); }
 :root[data-theme='dark'] .speech-feedback { color: var(--muted); }
 :root[data-theme='dark'] .speech-feedback [role=alert] { color: color-mix(in srgb, #9e342c 50%, #fff); }
-:root[data-theme='dark'] .recording-script-rows textarea,
-:root[data-theme='dark'] .recording-script-rows input,
-:root[data-theme='dark'] .recording-script-rows select { background: var(--paper); color: var(--muted); border-color: var(--hair); }
-:root[data-theme='dark'] .recording-effect-label { color: color-mix(in srgb, #86643a 50%, #fff); }
 :root[data-theme='dark'] .speech-script { background: var(--paper); border-color: var(--hair); }
 :root[data-theme='dark'] .speech-line-settings>div { background: var(--surface); }
 :root[data-theme='dark'] .speech-script { background: var(--paper); }
@@ -258,7 +254,6 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 :root[data-theme='dark'] .chat-head { background: var(--paper); }
 :root[data-theme='dark'] .ann-comment-form input { background: var(--paper); }
 :root[data-theme='dark'] :is(.ann-tools, .ann-hov) { background: var(--selected); outline: 1px solid var(--hair-strong); }
-:root[data-theme='dark'] .daw-head { background: var(--paper); }
 :root[data-theme='dark'] .cd-text th { background: var(--surface); }
 :root[data-theme='dark'] .pd-head { background: var(--paper); color: var(--ink); }
 :root[data-theme='dark'] .pd-note .task-editor { background: var(--paper); }
@@ -270,7 +265,6 @@ html:root[data-theme='dark'] .rad-status.is-published { background: color-mix(in
 :root[data-theme='dark'] .sbf-bgb.bg-grey { background: var(--surface); }
 :root[data-theme='dark'] .sbf-who button { background: var(--paper); }
 :root[data-theme='dark'] .sbf-li { background: var(--paper); }
-:root[data-theme='dark'] .rt-head { background: var(--paper); }
 
 /* By hand: colours set from variables that have no dark value. */
 :root[data-theme='dark'] .rh-app-shell { --rh-olive: color-mix(in srgb, #8b3d6b 45%, #fff); }

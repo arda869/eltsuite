@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { UiIcon } from '../components/UiIcon';
 import type { Card, FlashConfig } from '../lib/flash';
-import { CueLine, IpaLine, MarksOf, Words } from './CardText';
+import { MarksOf } from './CardText';
 import type { Attempt } from './evidence';
 import { FlashCard } from './FlashCard';
 import { Full } from './Full';
-import { Letters, Options, SayButton, Speaker, StarButton, useAttempts, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
+import { StarButton, useAttempts, usePracticeTime, writtenOut, type Mode, type Opts } from './Modes';
+import { QuestionCard, RoundEnd } from './QuestionCard';
 import { NEW_PER_SESSION, reviewPlan, whenLabel } from './review';
 import { askable, GAP } from './sides';
 import { check, choices, known, learning, listenOf, normalise, play, promptOf, rolesOf, ruleFor, shuffle, sidesOf, targetFirst, useVoice, withGap, type Sides, type Study, type Verdict } from './study';
@@ -46,8 +46,6 @@ export function planSession(cards: Card[], study: Pick<Study, 'progress'>, can: 
   return out;
 }
 
-const LABEL: Record<Kind, string> = { flip: 'Look at the word, then turn the card over', choose: 'Choose the answer', listen: 'Listen, then write the word', write: 'Write the word', gap: 'Finish the sentence' };
-
 export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onClose, standalone }: { cfg: FlashConfig; cards: Card[]; all: Card[]; study: Study; opts: Opts; ways: Mode[]; title?: string; onClose: () => void; standalone?: boolean }) {
   usePracticeTime(study, !!standalone);
   const voice = useVoice();
@@ -72,10 +70,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const [missed, setMissed] = useState<Record<string, number>>({});
   const [fb, setFb] = useState<{ verdict: Verdict; typed: string; picked?: string; a?: Attempt; mode?: Mode } | null>(null);
   const [turned, setTurned] = useState(false);
-  const [typed, setTyped] = useState('');
   const seen = useRef(new Set<string>()); // words whose answer was shown: the next time is with help
-  const input = useRef<HTMLInputElement>(null);
-  const go = useRef<HTMLButtonElement>(null);
 
   const step = queue[0];
   const card = step && cards.find((c) => c.id === step.card);
@@ -87,15 +82,13 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
 
   useEffect(() => { if (kind) study.opened(kind === 'flip' ? 'flashcards' : kind === 'choose' ? 'learn' : kind === 'listen' ? 'spell' : writeAs); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (kind === 'write' || kind === 'gap' || kind === 'listen') input.current?.focus({ preventScroll: true });
     if (!s || (kind !== 'listen' && !opts.audio)) return;
     const t = window.setTimeout(() => hear(), 280);
     return () => window.clearTimeout(t);
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (fb) go.current?.focus({ preventScroll: true }); }, [fb]);
 
   const next = (again: boolean) => {
-    setFb(null); setTurned(false); setTyped('');
+    setFb(null); setTurned(false);
     setTurn((n) => n + 1);
     setQueue((q) => {
       const rest = q.slice(1);
@@ -146,15 +139,15 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
     return () => window.removeEventListener('keydown', k);
   });
 
-  const left = new Set(queue.map((x) => x.card));
-  const done = words.filter((w) => !left.has(w));
+  const togo = new Set(queue.map((x) => x.card));
+  const done = words.filter((w) => !togo.has(w));
   const minutes = Math.max(1, Math.round((queue.length * 9) / 60));
-  const again = (list: Card[]) => { const q = planSession(list, study, can); setQueue(q); setWords([...new Set(q.map((x) => x.card))]); setMissed({}); seen.current.clear(); setFb(null); setTurned(false); setTyped(''); setTurn((n) => n + 1); };
+  const again = (list: Card[]) => { const q = planSession(list, study, can); setQueue(q); setWords([...new Set(q.map((x) => x.card))]); setMissed({}); seen.current.clear(); setFb(null); setTurned(false); setTurn((n) => n + 1); };
 
   const bar = (
     <>
       <span className="fl-segs" role="progressbar" aria-label="Words finished" aria-valuemin={0} aria-valuemax={words.length} aria-valuenow={done.length}>
-        {words.map((w) => { const of = queue.filter((x) => x.card === w).length; return <i key={w} className={!left.has(w) ? (missed[w] ? 'again' : 'done') : w === step?.card ? 'now' : ''} style={{ ['--of' as string]: left.has(w) ? `${Math.max(12, 100 - of * 34)}%` : '100%' }} />; })}
+        {words.map((w) => { const of = queue.filter((x) => x.card === w).length; return <i key={w} className={!togo.has(w) ? (missed[w] ? 'again' : 'done') : w === step?.card ? 'now' : ''} style={{ ['--of' as string]: togo.has(w) ? `${Math.max(12, 100 - of * 34)}%` : '100%' }} />; })}
       </span>
       {card ? <StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /> : <span className="fl-ic" />}
     </>
@@ -164,78 +157,42 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
     const good = words.filter((w) => !missed[w]).map(of).filter(Boolean) as Card[], hard = words.filter((w) => missed[w]).map(of).filter(Boolean) as Card[];
     const after = reviewPlan(cards, study.progress);
     const more = cards.filter((c) => !words.includes(c.id) && !known(study.progress[c.id]));
-    const list = (l: Card[]) => <ul>{l.map((c) => { const x = targetFirst(cfg, sidesOf(cfg, c)); return <li key={c.id}><span><b><Words t={x.front || 'A picture card'} doc={x.frontDoc} /></b><span><Words t={x.back} doc={x.backDoc} /></span></span><SayButton s={x} side="front" accent={opts.accent} /></li>; })}</ul>;
     return (
       <Full label="Practise" onClose={onClose} bar={bar} className="fl-sum-full">
         <MarksOf cfg={cfg} cards={all}>
-        <section className="fl-sum" role="status">
-          <span className="fl-sum-ic"><UiIcon name="check" size={26} /></span>
-          <h2>{words.length ? 'That’s enough for now' : 'Nothing to practise yet'}</h2>
-          <p>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next && !hard.length ? ` The next word comes back ${whenLabel(after.next)}.` : ''}</p>
-          {words.length > 0 && <div className="fl-sum-g">
-            {good.length > 0 && <div className="good"><h3>Learnt today <span>{good.length}</span></h3>{list(good)}</div>}
-            {hard.length > 0 && <div className="hard"><h3>To see again <span>{hard.length}</span></h3>{list(hard)}</div>}
-          </div>}
-          <div className="fl-sum-a">
+        <RoundEnd cfg={cfg} accent={opts.accent} title={words.length ? 'That’s enough for now' : 'Nothing to practise yet'} good={good} hard={hard} names={['Learnt today', 'To see again']}
+          line={<>{!words.length ? 'These cards need words on both sides.' : hard.length ? `You practised ${words.length === 1 ? '1 word' : `${words.length} words`}. ${hard.length === 1 ? 'One needs' : `${hard.length} need`} another look.` : `You practised ${words.length === 1 ? '1 word' : `${words.length} words`} and got ${words.length === 1 ? 'it' : 'every one'} right.`}{after.next && !hard.length ? ` The next word comes back ${whenLabel(after.next)}.` : ''}</>}
+          actions={<>
             {hard.length > 0 ? <button type="button" className="btn" onClick={() => again(hard)}>Practise {hard.length === 1 ? 'that word' : `those ${hard.length}`} again</button> : more.length > 0 && <button type="button" className="btn" onClick={() => again(more)}>Do {Math.min(PER_SESSION, more.length)} more</button>}
             <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
-          </div>
-        </section>
+          </>} />
         </MarksOf>
       </Full>
     );
   }
 
-  const writing = kind === 'write' || kind === 'gap' || kind === 'listen';
-  // Heard and finished in a sentence, when the example has a gap: more to go on than the word alone.
-  const cue = kind === 'gap' || kind === 'write' ? s.frontCue : kind === 'listen' ? promptOf(s, 'front').frontCue : undefined;
-  const gapped = writing && cue?.gap && cue.text.includes(GAP) ? cue.text.split(GAP) : null;
-  const hint = kind === 'listen' ? s.back : s.front;
-  const pic = kind === 'listen' ? s.backPic ?? s.frontPic : s.frontPic ?? (kind === 'gap' ? s.backPic : undefined);
-  // As wide as the answer, and wider for a longer one that was typed.
-  const size = Math.max(6, Math.min(18, (cue?.gap ?? answer).length + 2), (fb ? fb.typed : typed).length + 2);
-  const field = <input ref={input} className={'fl-in' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')} value={fb ? fb.typed || (cue?.gap && gapped ? cue.gap : answer) : typed} readOnly={!!fb} style={gapped ? { width: `${size}ch` } : undefined} onChange={(e) => setTyped(e.target.value)} aria-label="Your answer" placeholder={gapped ? '' : 'Write the word'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />;
+  const left = <span className="fl-left">{done.length} of {words.length} {words.length === 1 ? 'word' : 'words'}. About {minutes === 1 ? '1 minute' : `${minutes} minutes`} left.</span>;
   const swapped = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   return (
     <Full label={title ? `Practise ${title}` : 'Practise'} onClose={onClose} bar={bar}>
       <MarksOf cfg={cfg} cards={all}>
-      <form className={'fl-q k-' + kind} key={turn} onSubmit={(e) => { e.preventDefault(); if (fb) next(fb.verdict !== 'right'); else if (writing) answerWith(typed); }}>
-        <h2 className="fl-q-k">{kind === 'listen' && gapped ? 'Listen, then finish the sentence' : LABEL[kind]}</h2>
-        {kind === 'flip' ? (
+      {kind === 'flip' ? (
+        <div className="fl-q k-flip" key={turn}>
+          <h2 className="fl-q-k">Look at the word, then turn the card over</h2>
           <div className="fl-flip">
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
           </div>
-        ) : (
-          <div className={'fl-card' + (pic ? ' has-pic' : '')}>
-            {pic && <img className="fl-card-pic" src={pic} alt="" />}
-            <div className="fl-card-b">
-              {kind === 'listen' && <span className="fl-hear"><button type="button" className="fl-big-say" aria-label="Listen again" onClick={() => hear()}><Speaker size={26} /></button><button type="button" className="btn small-btn" onClick={() => hear(0.6)}>Slower</button></span>}
-              {kind === 'choose' && <span className="fl-ask">{s.front ? <Words t={s.front} doc={s.frontDoc} /> : null}<SayButton s={s} side="front" accent={opts.accent} /></span>}
-              {kind === 'choose' && s.frontIpa && <IpaLine ipa={s.frontIpa} />}
-              {kind === 'choose' && s.frontCue && <CueLine cue={s.frontCue} />}
-              {writing && hint && <span className={'fl-hint-m' + (gapped ? '' : ' lead')}><Words t={hint} /></span>}
-              {gapped ? <p className="fl-sentence">{gapped[0]}{field}{gapped.slice(1).join(GAP)}</p> : writing ? field : null}
-              {fb?.verdict === 'close' && writing && fb.typed && <Letters typed={fb.typed} answer={gapped && cue?.gap ? cue.gap : answer} />}
-            </div>
+          <div className="fl-foot">
+            {turned ? <>
+              <button type="button" className="btn" onClick={() => sortCard(false)}>Still learning</button>
+              <button type="button" className="btn primary fl-main" onClick={() => sortCard(true)}>I know it</button>
+            </> : <button type="button" className="btn primary fl-main" autoFocus onClick={() => setTurned(true)}>Turn it over</button>}
           </div>
-        )}
-        {kind === 'choose' && <Options options={options} answer={answer} picked={fb?.picked ?? null} onPick={pickOne} />}
-        <div className={'fl-foot' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')}>
-          {fb && <span className="fl-said" role="status">{fb.verdict === 'right' ? 'Right' : fb.verdict === 'close' ? 'Nearly. Look at the difference.' : fb.typed ? 'Not quite' : 'Here’s the answer'}{fb.verdict !== 'right' && <span className="fl-said-a"> The answer is <b><Words t={gapped && cue?.gap ? cue.gap : answer} /></b>.</span>}</span>}
-          {fb ? <>
-            {fb.verdict !== 'right' && fb.typed && fb.a && <button type="button" className="btn" onClick={override}>I was right</button>}
-            <button ref={go} type="submit" className="btn primary fl-main">Continue</button>
-          </> : kind === 'flip' ? (turned ? <>
-            <button type="button" className="btn" onClick={() => sortCard(false)}>Still learning</button>
-            <button type="button" className="btn primary fl-main" onClick={() => sortCard(true)}>I know it</button>
-          </> : <button type="button" className="btn primary fl-main" autoFocus onClick={() => setTurned(true)}>Turn it over</button>)
-            : writing ? <>
-            <button type="button" className="btn" onClick={() => answerWith('')}>Show me</button>
-            <button type="submit" className="btn primary fl-main" disabled={!typed.trim()}>Check</button>
-          </> : null}
+          {left}
         </div>
-        <span className="fl-left">{done.length} of {words.length} {words.length === 1 ? 'word' : 'words'}. About {minutes === 1 ? '1 minute' : `${minutes} minutes`} left.</span>
-      </form>
+      ) : (
+        <QuestionCard key={turn} kind={kind} s={s} answer={answer} options={options} accent={opts.accent} fb={fb} onHear={hear} onPick={pickOne} onWrite={answerWith} onNext={() => next(fb?.verdict !== 'right')} onOverride={fb?.a ? override : undefined}>{left}</QuestionCard>
+      )}
       </MarksOf>
     </Full>
   );

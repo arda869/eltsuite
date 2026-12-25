@@ -5,7 +5,7 @@ import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { DeckSetup } from '../flash/DeckPlayer';
-import { DEFAULT_USE, type Deck, type DeckUse } from '../flash/deck';
+import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
 import { Select } from './Select';
@@ -35,7 +35,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   const [at, setAt] = useState('');
   const [cards, setCards] = useState(false);
   const [deck, setDeck] = useState<Deck | null>(null);
-  const [deckUse, setDeckUse] = useState<DeckUse>(DEFAULT_USE);
+  const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const self = what === 'self', topic = what === 'topic';

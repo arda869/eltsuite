@@ -9,9 +9,9 @@ import './start-pages.css';
 // for ELT Suite's templates) and it does the rest: whole cards only, however wide the page is, a row to
 // swipe on a phone, and folding away for good (kept with the teacher's profile under `app`).
 
-export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row: on a computer the cards run on to a second line for it. */ keep?: boolean };
+export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row, on a second line if it has to be. */ keep?: boolean };
 
-export function MakeRow({ app, title, cards, more, actions, busy, kinds, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
+export function MakeRow({ app, title, cards, more, actions, busy, kinds, across, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** Always this many on one line, sharing its width: what every group needs, so no card is left alone under the others. */ across?: number; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
   const folded = !!useStartPrefs().folded[app];
   const id = useId();
   const row = useRef<HTMLUListElement>(null);
@@ -20,13 +20,13 @@ export function MakeRow({ app, title, cards, more, actions, busy, kinds, things 
     const el = row.current;
     if (!el) return;
     // Cards on two lines share the width, so theirs says nothing about how many fit on one.
-    const read = () => setFit(window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, (el.classList.contains('wraps') ? 0 : el.querySelector('li')?.offsetWidth) || (window.matchMedia('(max-width: 1024px)').matches ? 176 : undefined)));
+    const read = () => setFit(across ? (el.clientWidth >= 880 ? across : 0) : window.matchMedia('(max-width: 640px)').matches ? cards.length : cardsThatFit(el.clientWidth, (el.classList.contains('wraps') ? 0 : el.querySelector('li')?.offsetWidth) || (window.matchMedia('(max-width: 1024px)').matches ? 176 : undefined)));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [folded, cards.length]);
-  const show = Math.max(fit, cards.filter((c) => c.keep).length);
+  }, [folded, cards.length, across]);
+  const show = across ? (fit ? across : cards.length) : Math.max(fit, cards.filter((c) => c.keep).length);
   return (
     <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
       <header className="mk-make-h">
@@ -44,7 +44,7 @@ export function MakeRow({ app, title, cards, more, actions, busy, kinds, things 
         </div>
       )}
       {!folded && (
-        <ul className={'mk-cards' + (show > fit ? ' wraps' : fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
+        <ul style={across ? { ['--n' as string]: across } : undefined} className={'mk-cards' + (across ? (fit ? ' across' : ' slides') : show > fit ? ' wraps' : fit < cards.length ? ' full' : '')} id={id + 'r'} ref={row}>
           {cards.slice(0, show).map((c) => (
             <li key={c.id} style={c.colour ? { ['--app' as string]: c.colour } : undefined}>
               <button type="button" className="mk-card" disabled={busy} aria-haspopup={c.menu ? 'menu' : undefined} onClick={(e) => c.onPick(e.currentTarget)}>

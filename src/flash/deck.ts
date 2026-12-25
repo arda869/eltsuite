@@ -39,6 +39,8 @@ export const forWho = (k: Mode, who: DeckWho) => k !== 'review' || who === 'indi
 
 // Review is never turned on for the teacher: cards set up before it was offered keep their ways.
 export const DEFAULT_USE: DeckUse = { ways: ['flashcards', 'match'], who: 'individual', ask: 'back' };
+// What a set starts with when a teacher adds it now: Learn asks for answers, so learners can finish it.
+export const NEW_USE: DeckUse = { ...DEFAULT_USE, ways: ['flashcards', 'learn', 'match'] };
 export const useOf = (u?: Partial<DeckUse> | null): DeckUse => {
   const who = u?.who ?? DEFAULT_USE.who;
   const ways = (u?.ways ?? DEFAULT_USE.ways).filter((w) => WAYS.some((x) => x.k === w) && forWho(w, who));
@@ -108,7 +110,7 @@ export const deckDocId = (key: string, uid: string) => `${key}_${uid}`;
 export type InlineKind = { key: string; label: string; hint: string; about: string; use: DeckUse };
 const one = (k: Mode, who: DeckWho = 'individual'): DeckUse => ({ ways: [k], who, ask: 'back' });
 export const INLINE: InlineKind[] = [
-  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: DEFAULT_USE,
+  { key: 'flashdeck', label: 'Flashcards', hint: 'Bring in a flashcard set and choose how learners use it', use: NEW_USE,
     about: 'Bring in one of your flashcard sets. Choose how learners use the cards (Flashcards, Learn, Write, Match, Test, Spell or Review) and whether the whole class, pairs or groups, or each learner works with them. You see each learner’s progress.' },
   { key: 'flash-flip', label: 'Turn the cards over', hint: 'Learners turn each card and say if they know it', use: one('flashcards'),
     about: 'Learners turn each card over and sort it into “I know it” or “Still learning”. What they say counts as Said they know, not as an answer.' },

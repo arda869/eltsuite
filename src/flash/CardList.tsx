@@ -99,8 +99,8 @@ function ExampleLine({ cfg, card, id, word }: { cfg: FlashConfig; card: Card; id
   return at ? <>{line.slice(0, at.start)}<b>{line.slice(at.start, at.end)}</b>{line.slice(at.end)}</> : <>{line}</>;
 }
 
-function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, act, next, prev }: {
-  cfg: FlashConfig; card: Card; n: number; on: boolean; spot: Spot | null; canEdit: boolean; star: boolean; strength?: Strength; drafted?: Drafted; fresh: boolean;
+function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, act, next, prev }: {
+  cfg: FlashConfig; card: Card; n: number; pics: boolean; on: boolean; spot: Spot | null; canEdit: boolean; star: boolean; strength?: Strength; drafted?: Drafted; fresh: boolean;
   dragging: boolean; over: boolean; onDrag: (e: 'start' | 'end' | 'over' | 'drop') => void; act: ListActions; next: string; prev?: string;
 }) {
   const id = (p: Part) => placeOf(cfg, p);
@@ -144,6 +144,8 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
     // The word is the way in from the keyboard; Tab goes on from there.
     return part === 'word' ? <button type="button" className="fl-t is-word" aria-label={`${words || 'Card'}, card ${n}`} onClick={pick}>{shown}</button> : <span className={`fl-t is-${part}`} onClick={pick}>{shown}</span>;
   };
+  // A picture is offered on the row you point at. In a set with pictures it has their place; otherwise it sits with the sound.
+  const addPic = (cls: string) => <button type="button" className={cls} aria-label={`Add a picture to ${word || `card ${n}`}`} data-tip="Add a picture" onClick={(e) => { e.stopPropagation(); act.choose(card.id); act.picture(card); }}><UiIcon name="picture" size={18} /></button>;
   return (
     <li className={'fl-row' + (on ? ' on' : '') + (fresh ? ' fresh' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : '')} data-card={card.id} aria-current={on || undefined}
       onClick={() => act.choose(card.id)} onContextMenu={canEdit ? (e) => { if ((e.target as HTMLElement).closest('.ProseMirror')) return; act.choose(card.id); openMenu(e, act.menu(card)); } : undefined}
@@ -151,9 +153,7 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
       <span className="fl-n" draggable={canEdit} title={canEdit ? 'Drag to move the card' : undefined} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', card.id); const r = e.currentTarget.closest('li'); if (r) e.dataTransfer.setDragImage(r, 16, 24); onDrag('start'); }} onDragEnd={() => onDrag('end')}>
         <b>{n}</b>{canEdit && <Six />}
       </span>
-      {pic ? <img className="fl-pic" src={pic} alt="" draggable={false} loading="lazy" />
-        : canEdit ? <button type="button" className="fl-pic none" aria-label={`Add a picture to ${word || `card ${n}`}`} data-tip="Add a picture" onClick={(e) => { e.stopPropagation(); act.choose(card.id); act.picture(card); }}><UiIcon name="picture" size={18} /></button>
-        : <span className="fl-pic none" />}
+      {pic ? <img className="fl-pic" src={pic} alt="" draggable={false} loading="lazy" /> : pics && (canEdit ? addPic('fl-pic none') : <span />)}
       <span className="fl-w">
         {text('word')}
         <span className="fl-note">
@@ -166,16 +166,17 @@ function Row({ cfg, card, n, on, spot, canEdit, star, strength, drafted, fresh, 
       </span>
       <span className="fl-m">{text('meaning')}{text('example')}</span>
       <span className="fl-end">
+        {!pics && canEdit && addPic('fl-ic fl-addpic')}
         <button type="button" className="fl-ic say" aria-label={`Listen to ${word || 'the card'}`} data-tip="Listen" disabled={!word && !val('audio')} onClick={(e) => { e.stopPropagation(); act.say(card); }}><Glyph icon="sound" /></button>
         <button type="button" className={'fl-ic st-star' + (star ? ' on' : '')} aria-pressed={star} aria-label={star ? `Starred: ${word}. Remove the star` : `Star ${word || `card ${n}`}`} onClick={(e) => { e.stopPropagation(); act.star(card.id); }}><UiIcon name="star" size={16} /></button>
-        {strength && <span className={'fl-line is-' + strength.kind} role="img" aria-label={strength.label} data-tip={strength.label}><i style={{ width: `${Math.round(strength.of * 100)}%` }} /></span>}
+        {strength && (strength.kind !== 'new' || strength.of > 0) && <span className={'fl-line is-' + strength.kind} role="img" aria-label={strength.label} data-tip={strength.label}><i style={{ width: `${Math.round(strength.of * 100)}%` }} /></span>}
       </span>
     </li>
   );
 }
 
 // The last row: type a word and press Enter, and the next one waits. The word is a card at once.
-function NewRow({ n, spot, act }: { n: number; spot: Spot | null; act: ListActions }) {
+function NewRow({ n, pics, spot, act }: { n: number; pics: boolean; spot: Spot | null; act: ListActions }) {
   const [t, setT] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   const note = useNote(t);
@@ -191,7 +192,7 @@ function NewRow({ n, spot, act }: { n: number; spot: Spot | null; act: ListActio
   return (
     <li className="fl-row fl-new" onClick={() => ref.current?.focus()}>
       <span className="fl-n"><b>{n}</b></span>
-      <span className="fl-pic none" aria-hidden="true"><UiIcon name="plus" size={18} /></span>
+      {pics && <span className="fl-pic none" aria-hidden="true"><UiIcon name="plus" size={18} /></span>}
       <span className="fl-w">
         <input ref={ref} className="fl-t is-word" value={t} aria-label="Type a word" placeholder="Type a word" autoComplete="off" autoCapitalize="off" spellCheck
           onChange={(e) => setT(e.target.value)} onBlur={() => add('word')}
@@ -217,6 +218,8 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const order = new Map(all.map((c, i) => [c.id, i + 1]));
+  // A set without pictures gives their place to the words, and there is no line for practice before there is any.
+  const picId = placeOf(cfg, 'pic'), pics = !!picId && all.some((c) => typeof c.f[picId] === 'string' && !!c.f[picId]);
   const groups: [string, Card[]][] = !group ? [['', cards]] : (() => {
     const m = new Map<string, Card[]>();
     for (const c of cards) { const t = tagsOf(c.f[group.id] ?? null)[0] ?? ''; m.set(t, [...(m.get(t) ?? []), c]); }
@@ -227,7 +230,7 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
   const place = new Map(flat.map((c, i) => [c.id, i]));
   const drop = (before: string | null, tag: string | null) => { if (drag && drag !== before) act.drop(drag, before, tag); setDrag(null); setOver(null); };
   return (
-    <div className="fl-list" ref={onOwner} onPasteCapture={(e) => {
+    <div className={'fl-list' + (pics ? '' : ' no-pics')} ref={onOwner} onPasteCapture={(e) => {
       const rows = canEdit && sel ? rowsOf(e) : null;
       const part = (e.target as HTMLElement).closest('[data-part]')?.getAttribute('data-part') as TextPart | undefined;
       if (!rows || !part) return;
@@ -241,11 +244,11 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
           <ol className="fl-rows">
             {list.map((c) => {
               const i = place.get(c.id)!;
-              return <Row key={c.id} cfg={cfg} card={c} n={order.get(c.id) ?? 0} on={sel === c.id} spot={spot?.id === c.id ? spot : null} canEdit={canEdit} star={stars.has(c.id)} strength={strength.get(c.id)} drafted={drafted.get(c.id)} fresh={fresh.has(c.id)}
+              return <Row key={c.id} cfg={cfg} card={c} pics={pics} n={order.get(c.id) ?? 0} on={sel === c.id} spot={spot?.id === c.id ? spot : null} canEdit={canEdit} star={stars.has(c.id)} strength={strength.get(c.id)} drafted={drafted.get(c.id)} fresh={fresh.has(c.id)}
                 dragging={drag === c.id} over={!!drag && over === c.id && drag !== c.id} act={act} next={flat[i + 1]?.id ?? 'new'} prev={flat[i - 1]?.id}
                 onDrag={(e) => (e === 'start' ? setDrag(c.id) : e === 'end' ? (setDrag(null), setOver(null)) : e === 'over' ? drag && setOver(c.id) : drop(c.id, group ? tag : null))} />;
             })}
-            {canEdit && g === groups.length - 1 && <NewRow n={all.length + 1} spot={spot?.id === 'new' ? spot : null} act={act} />}
+            {canEdit && g === groups.length - 1 && <NewRow n={all.length + 1} pics={pics} spot={spot?.id === 'new' ? spot : null} act={act} />}
           </ol>
         </section>
       ))}

@@ -1,12 +1,11 @@
 import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
-import { UiIcon } from "../components/UiIcon";
+import { SidePaneLayout, usePanels } from "../components/SidePane";
 import { VideoDialog } from "./VideoDialog";
 import { WinActions } from "../components/Window";
-import { VideoButton } from "./VideoButton";
-import { DocumentMenuBar, type DocumentMenuItem } from "../components/DocumentMenuBar";
+import { type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
@@ -16,20 +15,23 @@ import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
-import { EditorBar, EditorTool, useMediaPlace, type KeyGroup } from "../media/EditorBar";
+import { EditorBar, useMediaPlace, type KeyGroup } from "../media/EditorBar";
 import { fitStretch, keepPlace } from "../lib/timelineEdits";
 import { useEditorLeft } from "../media/returnFocus";
 import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
+import { EditorNote } from "../media/EditorNote";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
-import { archiveGet, loadManifest, useArchive } from "../lib/archive";
+import { archiveGet, loadManifest, useArchive, type ArchiveItem } from "../lib/archive";
 import { blankProject, clipFor, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
-import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary, videoCall } from "./library";
+import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary } from "./library";
 import { addTake, detachAudio, insertPause, rippleDelete } from "./operations";
 import { VideoEngine } from "./engine";
-import { AssetPreview } from "./CharacterLibrary";
+import { AddMedia, type MediaFrom } from "./AddMedia";
+import { ClipFilm } from "./ClipFilm";
+import { VideoStart } from "./VideoStart";
 import { FinishWindow, MakingWindow, makingWords, type Making } from "./FinishWindow";
-import { Inspector } from "./Inspector";
+import { ClipSettings, TrackSettings, VideoSettings } from "./Inspector";
 import { nextVersion, type FinishChoices } from "./finish";
 import { makeVideo } from "./makeVideo";
 import { fileTaken, waitingFile } from "./openHere";
@@ -50,6 +52,14 @@ const KEYS: KeyGroup[] = [
   ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
   ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
 ];
+const plainName = (n: string) => n.replace(/\.(mp4|m4v|mov|webm|mp3|m4a|wav|ogg|png|jpe?g|webp|gif)$/i, "");
+// A new video has one track of each kind. More come from Add.
+// Our own words are shown as they are. An error from the browser or the network is said in plain ones.
+const told = (e: unknown, instead: string) => {
+  const x = e as Error & { code?: unknown }, code = String(x?.code ?? "");
+  return x?.constructor === Error || (code.startsWith("functions/") && !code.endsWith("internal")) ? x.message : instead;
+};
+const newVideo = (): VideoProject => ({ ...blankProject(), tracks: [track("caption", "Captions"), track("video", "Video 1"), track("audio", "Sound 1")] });
 const KIND_NAMES = { video: "Video", audio: "Sound", caption: "Caption" } as const;
 
 // One video at a time. Its first Save gives it an address of its own without starting it again; opening
@@ -90,7 +100,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const [projectId, setProjectId] = useState(() => (fromFile ? `file-${fromFile}` : routeId && routeId !== "new" ? routeId : newId()));
   const [kept, setKept] = useState(false); // there is a saved project to go back to
 
-  const [p, setP] = useState<VideoProject>(blankProject),
+  const [p, setP] = useState<VideoProject>(newVideo),
     [ready, setReady] = useState(false),
     [dirty, setDirty] = useState(false),
     [saving, setSaving] = useState(false),
@@ -104,7 +114,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     [selected, setSelected] = useState(""),
     [selectedTrack, setSelectedTrack] = useState(""),
     [trackOpen, setTrackOpen] = useState(false), // the track's own settings are in the inspector
-    [shut, setShut] = useState(false),
+    [paneTab, setPaneTab] = useState<"video" | "picked">("video"),
+    [adding, setAdding] = useState<MediaFrom | "">(""), // the add window, and where it opens
+    [begun, setBegun] = useState(() => !!given || (!!routeId && routeId !== "new") || !!fromFile), // until the first clip there is only the start
     [keysOpen, setKeysOpen] = useState(false),
     [asking, setAsking] = useState(false),
     [together, setTogether] = useState(false),
@@ -112,32 +124,30 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     [making, setMaking] = useState<Making | null>(null),
     [away, setAway] = useState(false), // carrying on while the MP4 is made
     [takeAt, setTakeAt] = useState<number | null>(null),
-    [simulated, setSimulated] = useState(false),
     [sharing, setSharing] = useState<VideoAsset | null>(null),
     [shareOrg, setShareOrg] = useState(false),
     [readers, setReaders] = useState<string[]>([]);
-  const panels = useStudioPanels(true, 64);
+  const sizes = useStudioPanels(true), panels = usePanels("ll.video", 900);
   const { items: library, error: libraryError } = useVideoLibrary(uid, org?.id || "");
   const archive = useArchive(uid);
-  // Finished videos can go into another video from where they are saved, without a second copy.
-  const finished = useMemo<VideoAsset[]>(
+  // What is in My Files is used from where it is saved, without a second copy.
+  const filed = useMemo<VideoAsset[]>(
     () =>
       (archive ?? [])
-        .filter((a) => a.kind === "video" && a.home && !a.link && !a.deletedAt)
-        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: "video", type: "video/mp4", size: a.size, parts: 1, duration: a.duration ?? 0, description: "Finished video", voice: "", org: "", readers: [], createdAt: a.createdAt, ready: true })),
+        .filter((a) => a.home && !a.link && !a.deletedAt && ["video", "audio", "image"].includes(a.kind))
+        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: a.kind as VideoAsset["kind"], type: "", size: a.size, parts: 1, duration: a.duration ?? 0, description: "", voice: "", org: "", readers: [], createdAt: 0, ready: true })),
     [archive],
   );
-  const assets = useMemo(() => [...library, ...finished], [library, finished]);
+  const assets = useMemo(() => [...library, ...filed], [library, filed]);
   // Before, finishing also made a copy here: the finished video itself stands for the two.
-  const names = new Set(finished.map((a) => a.name));
-  const media = library.filter((a) => a.kind !== "character" && !(a.description === "Edited video" && a.owner === uid && names.has(a.name)));
+  const names = new Set(filed.filter((a) => a.kind === "video").map((a) => a.name));
+  const media = library.filter((a) => a.kind !== "character" && a.description !== "Freeze frame" && !(a.description === "Edited video" && a.owner === uid && names.has(a.name)));
   // The finished video this project already made.
   const before = (archive ?? []).find((a) => !a.deletedAt && !!a.home && (a.videoProject === projectId || `file-${a.id}` === projectId)) ?? null;
 
   const sourceInput = useRef<HTMLInputElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     scroller = useRef<HTMLDivElement>(null),
-    inspector = useRef<HTMLDivElement>(null),
     engine = useRef<VideoEngine>(),
     past = useRef<VideoProject[]>([]),
     future = useRef<VideoProject[]>([]),
@@ -153,6 +163,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const recording = takeAt !== null; // a voice-over: the video plays, and nothing else changes until it stops
   const locked = !!busy || making?.stage === "record" || recording;
   const long = duration(p);
+  useEffect(() => { if (long) setBegun(true); }, [long]);
   const say = (s: string) => { setDone(""); setMessage(s); };
   const ownerName = profile?.displayName || "Teacher";
   const fileMeta = { owner: uid, ownerName, description: "", voice: "", org: "", readers: [] as string[] };
@@ -198,19 +209,17 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         if (gone) return;
         setBusy("");
         setReady(true);
-        const status = await videoCall<{ simulated?: boolean }>({ action: "status" });
-        if (!gone) setSimulated(!!status.simulated);
       } catch (e) {
         if (gone) return;
         setBusy("");
-        say((e as Error).message);
+        say(told(e, "We couldn’t open this video just now. Check your connection and try again."));
         setReady(true);
       }
     })();
     return () => void (gone = true);
   }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!ready || !canvas.current) return;
+    if (!ready || !begun || !canvas.current) return;
     const e = new VideoEngine(canvas.current, projectRef.current, assetBlob, setHead, () => setPlaying(false), say);
     engine.current = e;
     return () => {
@@ -218,7 +227,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       e.dispose();
       engine.current = undefined;
     };
-  }, [ready]);
+  }, [ready, begun]);
   useEffect(() => engine.current?.update(p), [p]);
   useEffect(() => {
     if (!playing) return setMeter(0);
@@ -269,9 +278,42 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setTracks((t) => ({ ...t, clips: t.clips.map((c) => (c.id === selected ? { ...c, ...patch } : c)) }), together);
   };
   const trackFor = (kind: VideoTrack["kind"]) => p.tracks.find((t) => t.id === selectedTrack && t.kind === kind) || p.tracks.find((t) => t.kind === kind);
-  const addAsset = (a: VideoAsset) => {
-    const target = trackFor(a.kind === "audio" ? "audio" : "video");
-    if (target) addClip(target.id, clipFor(a, Math.max(0, ...target.clips.map(end))));
+  // One after another, after what is on the track already.
+  const addAssets = (list: VideoAsset[]) => {
+    let next = projectRef.current;
+    const added: { clip: VideoClip; track: string }[] = [];
+    for (const a of list) {
+      const kind = a.kind === "audio" ? "audio" : "video";
+      if (!next.tracks.some((t) => t.kind === kind)) next = { ...next, tracks: [...next.tracks, track(kind, `${KIND_NAMES[kind]} 1`)] };
+      const to = next.tracks.find((t) => t.id === selectedTrack && t.kind === kind) ?? next.tracks.find((t) => t.kind === kind)!;
+      const c = clipFor(a, Math.max(0, ...to.clips.map(end)));
+      added.push({ clip: c, track: to.id });
+      next = { ...next, tracks: next.tracks.map((t) => (t.id === to.id ? { ...t, clips: [...t.clips, c] } : t)) };
+    }
+    const last = added[added.length - 1];
+    if (!last) return;
+    edit(next);
+    setSelected(last.clip.id);
+    chooseTrack(last.track);
+  };
+  // From My Files. An older recording doesn’t know how long it is until it is opened.
+  const addItems = async (items: ArchiveItem[]) => {
+    setBusy("Adding…");
+    try {
+      const list: VideoAsset[] = [];
+      for (const i of items) {
+        const a = filed.find((x) => x.id === (i.home ? mediaAsset(i.home.classId, i.home.mediaId) : ""));
+        if (!a) throw Error(`“${i.name}” is a link, so it can’t go in a video.`);
+        list.push(a.duration ? a : { ...a, duration: (await mediaInfo(await assetBlob(a.id))).duration });
+      }
+      if (!alive.current) return;
+      addAssets(list);
+      setAdding("");
+    } catch (e) {
+      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
+    } finally {
+      setBusy("");
+    }
   };
   // to: "video" opens the file as this video; "take" puts a voice-over on the timeline, where it was recorded.
   const upload = async (files: File[], to?: "video" | "take", at = 0) => {
@@ -279,26 +321,29 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setBusy("Uploading…");
     say("");
     try {
+      const list: VideoAsset[] = [];
       for (const f of files) {
         const info = await mediaInfo(f);
         const id = await saveAsset(f, { ...fileMeta, name: f.name, kind: info.kind, duration: info.duration }, (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`));
         if (!alive.current) return;
-        const take = clipFor({ id, duration: info.duration } as VideoAsset, at), taken = to === "take" && addTake(projectRef.current, take);
+        const asset = { id, name: f.name, kind: info.kind, duration: info.duration } as VideoAsset;
+        if (to === "video") {
+          oneClip(plainName(f.name), asset);
+          setDirty(true);
+          return;
+        }
+        const take = clipFor(asset, at), taken = to === "take" && addTake(projectRef.current, take);
         if (taken && validProject(taken)) {
           edit(taken);
           setSelected(take.id);
           chooseTrack(taken.tracks.find((t) => t.clips.includes(take))!.id);
           requestAnimationFrame(() => scroller.current?.querySelector(".sx-clip.picked")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
-          say("Your voice-over is on the timeline.");
-        } else say(`${f.name} is in your media. Add it to the timeline when you’re ready.`);
-        if (to === "video") {
-          say("");
-          oneClip(f.name.replace(/\.[^.]+$/, ""), { id, duration: info.duration } as VideoAsset);
-          setDirty(true);
-        }
+        } else list.push(asset);
       }
+      addAssets(list);
+      setAdding("");
     } catch (e) {
-      say((e as Error).message);
+      say(told(e, "We couldn’t add that just now. Check your connection and try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -332,7 +377,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const addCaption = () => {
     const target = trackFor("caption");
     if (target) addClip(target.id, { ...clipFor({ id: "", duration: 4 } as VideoAsset, head), text: "Your caption", y: 0.85 });
-    else say("Add a caption track first: Add, then Caption track.");
+    else say("There’s no caption track. Choose Add, then Caption track.");
   };
   const addTrack = (kind: VideoTrack["kind"]) => edit({ ...p, tracks: [...p.tracks, track(kind, `${KIND_NAMES[kind]} ${p.tracks.filter((t) => t.kind === kind).length + 1}`)] });
   const moveTrack = (id: string, by: -1 | 1) => {
@@ -356,7 +401,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     const o = new ResizeObserver(() => setVw(Math.max(100, el.clientWidth - HEAD_W)));
     o.observe(el);
     return () => o.disconnect();
-  }, []);
+  }, [begun]);
   const fit = vw / Math.max(20, long * 1.08), pps = held ?? (zoom === null ? fit : Math.max(fit, zoom));
   const view = (next: number, to: number) => {
     const el = scroller.current;
@@ -507,13 +552,16 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     try {
       const at = head,
         snapshot = projectRef.current;
+      // The picture without its captions: the question goes over it.
+      engine.current?.update({ ...snapshot, tracks: snapshot.tracks.filter((t) => t.kind !== "caption") });
+      await new Promise((ok) => setTimeout(ok, 120));
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.current!.toBlob(
           (b) =>
             b ? resolve(b) : reject(Error("We couldn’t take that picture. Move the playhead and try again.")),
           "image/png",
         ),
-      );
+      ).finally(() => engine.current?.update(projectRef.current));
       const asset = await saveAsset(blob, {
         owner: uid,
         ownerName,
@@ -527,12 +575,12 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       });
       if (projectRef.current !== snapshot)
         throw Error("The video changed while we did that. Try again.");
-      edit(insertPause(snapshot, at, asset));
-      say(
-        "A three-second pause with a question is on the timeline. Change its words in Clip settings.",
-      );
+      const paused = insertPause(snapshot, at, asset), question = paused.tracks[0];
+      edit(paused);
+      setSelected(question.clips[0].id); // its words are in the pane, ready to change
+      chooseTrack(question.id);
     } catch (e) {
-      say((e as Error).message);
+      say(told(e, "We couldn’t add the question just now. Try again. Your video is still here."));
     } finally {
       setBusy("");
     }
@@ -561,6 +609,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         void upload([new File(chunks, `Voice-over ${n}`, { type: r.mimeType })], "take", from);
       };
       say("");
+      setBegun(true);
       if (long && alive.current) {
         setPlaying(true);
         await engine.current?.play(from, true).catch((e) => { setPlaying(false); say((e as Error).message); });
@@ -618,14 +667,24 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       busySaving.current = false;
     }
   };
+  // The first Save asks what to call it, unless it has a name already.
+  const pressSave = async () => {
+    if (kept || projectRef.current.title.trim() !== blankProject().title) return save();
+    const title = (await askText("What should it be called?", "", { ok: "Save" }))?.trim().slice(0, 160);
+    if (!title || !alive.current) return false;
+    const project = { ...projectRef.current, title };
+    projectRef.current = project;
+    setP(project);
+    return save(true, { id: projectId, project });
+  };
   // Ctrl S while the last Save is still going, or while the video is still opening: saved straight after.
-  saveAgain.current = () => void save();
+  saveAgain.current = () => void pressSave();
   const saveKey = async () => {
     for (let i = 0; (busySaving.current || !readyRef.current) && alive.current && i < 300; i++) await new Promise((ok) => setTimeout(ok, 100));
     if (alive.current && dirtyRef.current) saveAgain.current?.();
   };
   const saveAsNew = async () => {
-    const title = (await askText("Save as a new video. The new video goes to My Files. This one stays as it is.", nextVersion(p.title), { ok: "Save as a new video" }))?.trim().slice(0, 160);
+    const title = (await askText("What should the new video be called?", nextVersion(p.title), { ok: "Save" }))?.trim().slice(0, 160);
     if (!title) return;
     const id = newId(), project = { ...p, title };
     if (!(await save(true, { id, project }))) return;
@@ -706,8 +765,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       }
       if (made.mediaId && made.archiveId) onSaved?.({ mediaId: made.mediaId, archiveId: made.archiveId, title: project.title });
     } catch (e) {
-      if (alive.current) say((e as Error).message);
-      else showToast((e as Error).message);
+      const why = told(e, "We couldn’t finish the video just now. Try again. Your video is still here.");
+      if (alive.current) say(why);
+      else showToast(why);
     } finally {
       if (alive.current) setMaking(null);
     }
@@ -719,13 +779,13 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       if (e.defaultPrevented) return;
       if (e.key === "Escape") return setKeysOpen(false);
       const on = e.target as HTMLElement;
-      if (sharing || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full, .sx-keys")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
+      if (sharing || adding || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full, .sx-keys")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]");
       if (mod && k === "s") {
         e.preventDefault();
         if (locked) return;
         if (busySaving.current || !ready) void saveKey();
-        else void save();
+        else void pressSave();
         return;
       }
       if (mod && k === "e") {
@@ -779,10 +839,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   });
 
   const setVideo = (patch: Partial<Pick<VideoProject, "width" | "height" | "background">>, together = "") => edit({ ...p, ...patch }, together);
+  // The pane at the right: the video, or what is picked.
+  const openTrack = trackOpen && !picked ? p.tracks.find((t) => t.id === selectedTrack) : undefined;
+  const thing = picked ? (picked.text !== undefined ? "Caption" : pickedAsset?.kind === "image" ? "Picture" : pickedTrack?.kind === "audio" ? "Sound" : "Clip") : openTrack ? "Track" : "";
+  const thingId = picked?.id ?? openTrack?.id ?? "";
+  useEffect(() => setPaneTab(thingId ? "picked" : "video"), [thingId]);
   const showSize = () => {
-    setSelected("");
-    setTrackOpen(false);
-    requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>(".sx-insp button, .sx-insp input")?.focus());
+    setPaneTab("video");
+    if (!panels.right) panels.toggleRight();
   };
   const recordOff = locked && !recording;
   const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: "R", icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
@@ -793,9 +857,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         { label: "Open from the list…", icon: "folder", run: () => goTo("/media?show=videos") },
         "sep" as const,
       ]),
-      { label: "Save", icon: "videoSave", hint: keyLabel("Mod+S"), disabled: !ready || locked || saving, run: () => void save() },
-      { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving, run: () => void saveAsNew() },
-      { label: "Video size and background…", icon: "landscape", disabled: locked, run: showSize },
+      { label: "Save", icon: "check", hint: keyLabel("Mod+S"), disabled: !ready || locked || saving || !begun, run: () => void pressSave() },
+      { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving || !begun, run: () => void saveAsNew() },
+      { label: "Video size and background…", icon: "landscape", disabled: locked || !begun, run: showSize },
       { label: "Finish the video…", icon: "export", hint: keyLabel("Mod+E"), disabled: !ready || locked || !long, run: openFinish },
       "sep",
       { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), run: () => void discard() },
@@ -813,48 +877,49 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       "sep",
       { label: "Delete", icon: "trash", hint: "Del", disabled: locked || !picked, run: remove },
       { label: "Delete and close the gap", icon: "videoRipple", hint: "Shift+Del", keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
-      "sep",
-      { label: "Reset the panels", icon: "settings", keys: ["layout"], run: () => { panels.reset(); setShut(false); } },
     ] },
     { label: "Add", items: [
-      { label: "Upload media…", icon: "upload", disabled: locked, run: () => sourceInput.current?.click() },
+      { label: "Video, picture or sound…", icon: "picture", keys: ["upload", "media", "my files"], disabled: !ready || locked, run: () => setAdding("files") },
       recordTool,
-      { label: "Caption", icon: "videoCaptions", hint: "C", disabled: locked, run: addCaption },
+      { label: "Caption", icon: "videoCaptions", hint: "C", disabled: locked || !begun, run: addCaption },
       { label: "Pause for a question", icon: "videoPause", disabled: locked || !long || p.tracks.length > 28, run: () => void freezeFrame() },
       "sep",
-      ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || p.tracks.length >= 30, run: () => addTrack(kind) })),
+      ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || !begun || p.tracks.length >= 30, run: () => addTrack(kind) })),
     ] },
   ];
-  const openTrack = trackOpen && !picked ? p.tracks.find((t) => t.id === selectedTrack) : undefined;
   const soloed = p.tracks.some((t) => t.solo);
   const [doneText, doneTitle] = done.split("|");
-  const card = (a: VideoAsset) => (
-    <article key={a.id}>
-      {a.description === "Finished video" ? <span className="vx-thumb"><UiIcon name="video" size={26} /></span> : <AssetPreview asset={a} />}
-      <b>{a.name}</b>
-      <small>{a.kind === "image" ? "Picture" : `${KIND_NAMES[a.kind as "video"] ?? a.kind} · ${time(a.duration)}`}</small>
-      <VideoButton icon="none" disabled={locked} onClick={() => addAsset(a)}>Add to the video</VideoButton>
-      {a.owner === uid && (
-        <VideoButton
-          icon="none"
-          onClick={() => {
-            setSharing(a);
-            setShareOrg(!!a.org);
-            setReaders(a.readers);
+  const showDone = () => goTo(`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`);
+  const dos = [
+    { label: "Split at the playhead", icon: "videoSplit", off: locked || !canSplit, run: split },
+    { label: "Duplicate", icon: "duplicate", off: locked, run: duplicate },
+    ...(canDetach ? [{ label: "Put its sound on a track", icon: "videoDetach", off: locked, run: () => edit(detachAudio(p, selected)) }] : []),
+    { label: "Delete and close the gap", icon: "videoRipple", off: locked, run: ripple },
+    { label: "Delete", icon: "trash", off: locked, danger: true, run: remove },
+  ];
+  const pane = (
+    <div className="sx-pane">
+      {paneTab === "picked" && picked ? (
+        <ClipSettings
+          key={picked.id} p={p} clip={picked} clipTrack={pickedTrack} name={plainName(pickedAsset?.name ?? "")} asset={pickedAsset} locked={locked} setClip={setClip} dos={dos}
+          moveTo={(id) => {
+            setTracks((t) => ({ ...t, clips: [...t.clips.filter((c) => c.id !== selected), ...(t.id === id ? [picked] : [])] }));
+            chooseTrack(id);
           }}
-        >
-          Share
-        </VideoButton>
-      )}
-    </article>
+        />
+      ) : paneTab === "picked" && openTrack ? <TrackSettings p={p} track={openTrack} locked={locked} setTrack={setTrack} moveTrack={moveTrack} />
+        : <VideoSettings p={p} locked={locked} setVideo={setVideo} />}
+    </div>
   );
+  const foot = making && away ? `${makingWords(making)}…` : busy || message || doneText || libraryError || "";
   return (
-    <div className="daw sx vx" role="region" aria-label="Media Editor: video" data-own-keys="" style={panels.style}>
+    <div className="daw sx vx side-pane-shell" role="region" aria-label="Media Editor: video" data-own-keys="" style={sizes.style}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); if (ready && !locked) void upload(Array.from(e.dataTransfer.files)); } }}>
       <EditorBar
         mark={{
           kind: "video",
-          where: (onBack ? place : fromFile ? "My Files" : "Media Editor") + (simulated ? " · Test preview" : ""),
-          saved: saving ? "Saving…" : dirty ? "Unsaved changes" : kept ? "Saved" : "Not saved yet",
+          where: onBack ? place : "My Files",
           back: {
             to: from?.to ?? "/media",
             state: from?.state,
@@ -866,80 +931,21 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           },
         }}
         name={<FileName className="sx-name" label="Video name" least={8} value={p.title} disabled={locked} onType={(title) => edit({ ...p, title }, "title")} />}
-        menus={<DocumentMenuBar label="Video menus" menus={menus} onShortcuts={() => setKeysOpen(true)} />}
+        menus={menus} menusLabel="Video menus"
         keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
-        tools={<>
-          <EditorTool icon={recording ? "videoStop" : "mic"} label={recording ? "Stop" : "Record"} name={recording ? "Stop recording" : "Record a voice-over"} tip={recording ? "Stop recording (R)" : "Record a voice-over (R)"} active={recording} className={recording ? "sx-tool-rec" : undefined} disabled={!ready || recordOff} onClick={() => void record()} />
-          <EditorTool icon="export" label="Finish" tip={`Finish the video (${keyLabel("Mod+E")})`} disabled={!ready || locked || !long} onClick={openFinish} />
-        </>}
-        save={{ disabled: !ready || locked || saving, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void save() }}
-        more={{ label: "More: save as, discard changes", menu: () => [
-          { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving, onClick: () => void saveAsNew() },
-          "sep",
-          { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), onClick: () => void discard() },
-        ] }}
+        save={{ disabled: !ready || locked || saving || !dirty, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void pressSave() }}
+        main={{ label: "Finish", icon: "export", tip: `Finish the video (${keyLabel("Mod+E")})`, disabled: !ready || locked || !long, onClick: openFinish }}
       />
-      {(message || done || libraryError || (making && away)) && (
-        <div role="status" className="vx-message">
-          <span>{making && away ? `${makingWords(making)}…` : message || doneText || libraryError}</span>
-          {making && away && making.stage !== "convert" && <progress max={1} value={making.p} aria-label="Making your video" />}
-          {done && !(making && away) && doneTitle !== undefined && <Link to={`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`} onClick={(e) => { if (dirty) { e.preventDefault(); goTo(`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`); } }}>Open in My Files</Link>}
-          {(message || done) && !(making && away) && <button type="button" className="sx-x" aria-label="Dismiss message" onClick={() => say("")}>×</button>}
-        </div>
-      )}
       <input ref={sourceInput} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { void upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
-      <div className={"vx-workspace" + (shut ? " panel-shut" : "")}>
-        <nav className="vx-rail" aria-label="Panels">
-          <button type="button" aria-expanded={!shut} onClick={() => setShut((v) => !v)}><UiIcon name="folder" size={18} />Media</button>
-        </nav>
-        {!shut && (
-          <>
-            <aside className="vx-left" aria-label="Media">
-              <div className="vx-side-body" tabIndex={0} role="group" aria-label="Your media">
-                <h2>Media</h2>
-                <div className="vx-actions">
-                  <VideoButton icon="upload" disabled={!ready || locked} onClick={() => sourceInput.current?.click()}>Upload media</VideoButton>
-                  <VideoButton icon={recording ? "videoStop" : "mic"} disabled={!ready || recordOff} onClick={() => void record()}>{recording ? "Stop recording" : "Record a voice-over"}</VideoButton>
-                </div>
-                <p className="vx-help">Files you add stay here. Put one on the timeline when you need it. The file itself never changes.</p>
-                {media.length > 0 && <div className="vx-asset-grid">{media.map(card)}</div>}
-                {finished.length > 0 && (
-                  <>
-                    <h3>Finished videos</h3>
-                    <div className="vx-asset-grid">{finished.map(card)}</div>
-                  </>
-                )}
-              </div>
-            </aside>
-            <StudioDivider label="Resize the media panel" orientation="vertical" value={panels.sizes.library} min={180} max={panels.limits.library} onChange={(n) => panels.change("library", n)} onReset={() => panels.change("library", 280)} />
-          </>
-        )}
-        <main className="vx-centre">
-          <div className="vx-preview">
-            {!long && (
-              <div className="vx-preview-empty">
-                <UiIcon name="video" size={34} />
-                <b>Your video shows here</b>
-                <span>Upload a video or a picture, then add it to the timeline.</span>
-              </div>
-            )}
-            <canvas ref={canvas} role="img" aria-label="Video preview" style={{ aspectRatio: `${p.width}/${p.height}` }} />
-          </div>
-        </main>
-        <StudioDivider label="Resize the settings" orientation="vertical" value={panels.sizes.inspector} min={180} max={panels.limits.inspector} direction={-1} onChange={(n) => panels.change("inspector", n)} onReset={() => panels.change("inspector", 280)} />
-        <div ref={inspector} style={{ display: "contents" }}>
-          <Inspector
-            p={p} clip={picked} clipTrack={pickedTrack} asset={pickedAsset} track={openTrack} locked={locked}
-            setClip={setClip} setTrack={setTrack} moveTrack={moveTrack} setVideo={setVideo}
-            moveTo={(id) => {
-              if (!picked) return;
-              setTracks((t) => ({ ...t, clips: [...t.clips.filter((c) => c.id !== selected), ...(t.id === id ? [picked] : [])] }));
-              chooseTrack(id);
-            }}
-          />
+      {!begun ? <VideoStart busy={busy} error={message} onUpload={() => sourceInput.current?.click()} onFiles={() => setAdding("files")} onVoice={() => void record()} /> : (
+      <SidePaneLayout panels={panels} label="Settings" tabs={[["video", "Video"], ...(thing ? [["picked", thing] as ["picked", string]] : [])]} tab={paneTab} onTab={setPaneTab} pane={pane}>
+      <main className="vx-centre">
+        <div className="vx-preview">
+          <canvas ref={canvas} role="img" aria-label="Video preview" style={{ aspectRatio: `${p.width}/${p.height}` }} />
+          {ready && !long && !busy && <button type="button" className="btn vx-first" onClick={() => setAdding("files")}>Add a video, picture or sound</button>}
         </div>
-      </div>
-      <StudioDivider label="Resize timeline" orientation="horizontal" value={panels.sizes.timeline} min={150} max={panels.limits.timeline} direction={-1} onChange={(n) => panels.change("timeline", n)} onReset={() => panels.change("timeline", Math.round(window.innerHeight * 0.32))} />
+      </main>
+      <StudioDivider label="Resize timeline" orientation="horizontal" value={sizes.sizes.timeline} min={150} max={sizes.limits.timeline} direction={-1} onChange={(n) => sizes.change("timeline", n)} onReset={() => sizes.change("timeline", Math.round(window.innerHeight * 0.32))} />
       <Transport
         head={head} total={long} playing={playing} stopWord="Pause" nudgeKeys={false} disabled={!ready || locked || !long} meter={meter}
         onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
@@ -952,7 +958,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       />
       <div className="sx-tl" ref={scroller} role="region" aria-label="Video timeline" onScroll={(e) => setScroll(e.currentTarget.scrollLeft)} onWheel={wheel}>
         <div className="sx-inner" style={{ width: width + HEAD_W }}>
-          <Ruler label="Tracks" pps={pps} scroll={scroll} width={vw} onPointerDown={scrub} />
+          <Ruler label="Tracks" add={menus[2].items} pps={pps} scroll={scroll} width={vw} onPointerDown={scrub} />
           {p.tracks.map((t) => (
             <div key={t.id} className={`sx-row is-${t.kind}` + (t.hidden || (t.kind !== "caption" && (t.mute || (soloed && !t.solo && t.kind === "audio"))) ? " muted" : "") + (selectedTrack === t.id ? " picked" : "")} data-vtrack={t.id}>
               <TrackHead
@@ -974,33 +980,29 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
                 }}
               >
                 {t.clips.map((c) => {
-                  const name = c.text ?? assets.find((a) => a.id === c.asset)?.name ?? "Media", w = Math.max(10, length(c) * pps);
+                  const name = c.text ?? plainName(assets.find((a) => a.id === c.asset)?.name ?? "Media"), w = Math.max(10, length(c) * pps);
                   return (
                     <ClipBox
                       key={c.id} kind={t.kind === "caption" ? "words" : t.kind === "audio" ? "sound" : "picture"} state={c.id === selected ? " picked" : ""}
                       style={{ left: c.at * pps, width: w }} onDown={(side) => (e) => drag(e, c, t, side)}
                       button={{ label: `${name || "Caption"} at ${time(c.at)}`, picked: c.id === selected, onClick: () => { setSelected(c.id); chooseTrack(t.id); } }}
                     >
-                      {w > 30 && <span className="sx-clip-name">{name || "Caption"}{w > 90 && <small>{time(length(c))}</small>}{(c.speed || 1) !== 1 && <em>{c.speed}×</em>}</span>}
+                      {t.kind !== "caption" && w > 16 && <ClipFilm asset={assets.find((a) => a.id === c.asset)} from={c.in} speed={c.speed || 1} pps={pps} width={w} />}
+                      {w > 30 && <span className="sx-clip-name"><span>{name || "Caption"}</span>{w > (t.kind === "caption" ? 180 : 90) && <small>{time(length(c))}</small>}{(c.speed || 1) !== 1 && <em>{c.speed}×</em>}</span>}
                     </ClipBox>
                   );
                 })}
               </span>
             </div>
           ))}
-          <div className="sx-row sx-addtrack">
-            <span className="sx-head-cell"><span className="hint">Add a track</span></span>
-            <span className="sx-lane">
-              {(["video", "audio", "caption"] as const).map((kind) => (
-                <button key={kind} type="button" className="sx-add" disabled={locked || p.tracks.length >= 30} onClick={() => addTrack(kind)}>+ {KIND_NAMES[kind]} track</button>
-              ))}
-            </span>
-          </div>
           <Playhead at={head * pps} />
         </div>
       </div>
-      {busy && <div role="status" className="vx-busy">{busy}</div>}
-      <span className="hint daw-keys">Space · Play or pause&nbsp;&nbsp;&nbsp;{MOD} B · Split&nbsp;&nbsp;&nbsp;C · Caption&nbsp;&nbsp;&nbsp;R · Record a voice-over&nbsp;&nbsp;&nbsp;? · Every shortcut</span>
+      </SidePaneLayout>
+      )}
+      {begun && !adding && <EditorNote text={foot} busy={!!busy || (!!making && away)} act={doneTitle !== undefined && foot === doneText ? { label: "Open in My Files", go: showDone } : null} onClose={busy || (making && away) ? undefined : () => say("")} />}
+      <span className="sr" role="status">{foot}</span>
+      {adding && <AddMedia uid={uid} from={adding} library={media} busy={busy || message} onFiles={(f) => void upload(f)} onItems={(i) => void addItems(i)} onAsset={(a) => { addAssets([a]); setAdding(""); }} onShare={(a) => { setSharing(a); setShareOrg(!!a.org); setReaders(a.readers); }} onClose={() => { setAdding(""); say(""); }} />}
       {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       {finishing && <FinishWindow project={p} before={before} onMake={(c) => void finish(c)} onClose={() => setFinishing(false)} />}

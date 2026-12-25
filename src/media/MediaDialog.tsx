@@ -96,7 +96,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
   ] : [
     { k: 'archive', label: 'My Files', icon: 'folder', about: 'Recordings and videos you have used before. Opens where you were last time.' },
-    { k: 'upload', label: 'Upload', icon: 'upload', about: `A sound file (MP3, M4A, WAV, up to ${MAX_MIN} minutes) or a video.` },
+    { k: 'upload', label: 'Upload', icon: 'upload', about: 'A sound or a video from your computer or phone.' },
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
     { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Nothing is uploaded, so links take no space.' },
   ];
@@ -146,11 +146,9 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           >
             <UiIcon name="upload" size={26} />
             <strong>{onPictures ? 'Choose pictures, sound or video' : 'Choose a sound or video file'}</strong>
-            <span className="hint">{onPictures ? `Pictures (JPG, PNG) go straight in. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor to trim and clean up.` : 'You can trim it, clean it up and make it smaller next.'}</span>
+            <span className="hint">{onPictures ? `Pictures (JPG, PNG) go straight in. Sounds (MP3, M4A, WAV, up to ${MAX_MIN} minutes) open in the editor to trim and clean up.` : `or drop it here. A sound of up to ${MAX_MIN} minutes, or a video of up to 100 MB. You can trim it before it goes in.`}</span>
             <input ref={file} type="file" accept={onPictures ? 'image/*,audio/*,video/*' : 'audio/*,video/*'} multiple={!!onPictures} hidden onChange={(e) => (e.target.files && take2(e.target.files), (e.target.value = ''))} />
           </div>
-          <span className="hint">A sound opens as a recording in Media Editor, and a video opens as a video. Save the recording, or finish the video, to add it here. Videos can be up to 100 MB; use a link for larger files.</span>
-          <span className="hint">Want to make one? Make a recording or a video in <a href="/media" target="_blank" rel="noopener">Media Editor</a>. It’s in My Files when you’re done.</span>
         </>
       ) : tab === 'archive' ? (
         <ArchivePicker uid={user?.uid} kind="sound" onPick={fromArchive} busy={!!busy} onUpload={() => setTab('upload')} />
