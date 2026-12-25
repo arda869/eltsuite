@@ -4,6 +4,8 @@ import { NSelect } from '../components/Select';
 import { FRAMEWORKS, withStages } from './frameworks';
 import { tr } from '../lib/terms';
 import { mergeAttributes, Node } from '@tiptap/core';
+import { closeHistory } from '@tiptap/pm/history';
+import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { JSONContent } from '@tiptap/react';
@@ -405,6 +407,15 @@ function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewPr
     return !!(e.target as HTMLElement).closest(TT_ACTS);
   };
   const choose = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number') editor.chain().focus().setNodeSelection(pos).run(); };
+  // A framework's stages all at once: one Undo of its own takes them back, so the form is chosen, not a field in it.
+  const fill = (p: Data) => {
+    const pos = typeof getPos === 'function' ? getPos() : undefined;
+    if (typeof pos !== 'number') return;
+    const richWords = Object.keys(p).reduce<Record<string, JSONContent> | null>((r, k) => withRichWords({ richWords: r }, `data.${k}`, null), (node.attrs.richWords ?? null) as Record<string, JSONContent> | null);
+    const tr = closeHistory(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, data: { ...(node.attrs.data ?? {}), ...p }, richWords }));
+    editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)));
+    editor.view.focus();
+  };
   const a = node.attrs as { kind: TTKind; title: string; mode: 'model' | 'complete'; data: Data; def?: TTFormDef };
   // In a shared document everyone writes in the same form, so the choice is only for lessons.
   const shared = editor.extensionManager.extensions.some((e) => e.name === 'collaboration');
@@ -423,7 +434,7 @@ function TTView({ node, updateAttributes, editor, selected, getPos }: NodeViewPr
       }}>
         <RichForm.Provider value={{ attrs: node.attrs, set: (k, words, richWords) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: words }, richWords }) }}>
           <Form kind={a.kind} def={a.def} v={a.data ?? {}} set={(k, x) => updateAttributes({ data: { ...(node.attrs.data ?? {}), [k]: x } })}
-            setMany={(p) => updateAttributes({ data: { ...(node.attrs.data ?? {}), ...p }, richWords: Object.keys(p).reduce<Record<string, JSONContent> | null>((r, k) => withRichWords({ richWords: r }, `data.${k}`, null), (node.attrs.richWords ?? null) as Record<string, JSONContent> | null) })} />
+setMany={fill} />
         </RichForm.Provider>
       </div>
     </NodeViewWrapper>

@@ -185,6 +185,18 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     }
     return s;
   },
+  'A lesson plan: a framework keeps the stages typed, and one Undo takes only the framework back': async (b) => {
+    const s = await session(b), { p } = s;
+    const id = await lesson(s, BASE, [{ type: 'tt', attrs: { kind: 'plan', mode: 'template', data: {} } }, { type: 'paragraph' }]);
+    const stages = async () => { const d = (await saved(s, id)).find((n) => n.type === 'tt').attrs.data; return [0, 1, 2, 3, 4].map((i) => d[`s${i}.stage`] ?? ''); };
+    await field(p).locator('.tt-plan .c-stage').first().getByRole('textbox').click(); await p.keyboard.type('My warmer');
+    await until(p, async () => (await stages())[0] === 'My warmer', 'The stage typed was not saved.');
+    await field(p).getByRole('button', { name: 'PPP', exact: true }).click();
+    await until(p, async () => { const x = await stages(); return x[0] === 'My warmer' && x.slice(1).every(Boolean); }, 'The framework should fill the empty stages and keep the one typed.');
+    await p.keyboard.press('ControlOrMeta+z');
+    await until(p, async () => { const x = await stages(); return x[0] === 'My warmer' && !x.slice(1).some(Boolean); }, 'One Undo should take back the framework, not what was typed.');
+    return s;
+  },
   'Reading looks in a Collab document: added from the menu, typed in and kept': async (b) => {
     const s = await session(b), { p } = s;
     const id = await p.evaluate(async () => {
