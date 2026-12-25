@@ -6355,6 +6355,10 @@ const J = {
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
     await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
     if (await s.p.locator('.lr-list li').count() !== 6) throw new Error('Duplicate submission added learners');
+    // The live pane has a list of learners of its own. Its styles, once loaded, must leave this one alone.
+    await s.p.evaluate(() => import('/src/communicative/ProgressPanel.tsx'));
+    const apart = await s.p.locator('ul.lr-list li').first().evaluate(li => li.querySelector('.lr-who').getBoundingClientRect().left - li.querySelector('.lr-face').getBoundingClientRect().right);
+    if (apart < 8) throw new Error(`A learner’s picture and name are ${apart} px apart.`);
     await field.fill('Audit Name');
     await s.p.getByRole('button', { name: 'Add 1 learner', exact: true }).click();
     await see(s.p, '.lr-added .lr-pins:has-text("Audit Name")', 'one learner added, with their PIN');
