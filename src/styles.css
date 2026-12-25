@@ -1470,11 +1470,11 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 /* Composer */
 .bd-compose { display: grid; grid-template-columns: auto 1fr; gap: calc(10px * var(--dn-space, 1)) 12px; align-items: start; padding: calc(14px * var(--dn-space, 1)) 14px; border-radius: 16px; background: var(--paper); border: 1px solid rgba(0,0,0,0.07); box-shadow: 0 10px 30px -18px rgba(0,0,0,0.25); }
 .bd-compose textarea { border: 0; outline: none; resize: none; font: 16px/1.5 var(--serif); padding: calc(6px * var(--dn-space, 1)) 0; min-height: 2.6em; field-sizing: content; background: transparent; color: var(--ink); }
-.bd-compose-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; justify-content: flex-end; }
+.bd-compose-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: calc(10px * var(--dn-space, 1)) 10px; justify-content: flex-end; }
 .bd-av { width: 34px; height: 34px; border-radius: 50%; background: var(--track); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--sans); letter-spacing: 0.04em; flex: none; }
 .bd-av.me { background: var(--ink); color: var(--on-ink); }
 .from-teacher .bd-av { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
-.bd-send { border-radius: 999px; padding: 0 16px; }
+.bd-send { border-radius: 999px; padding: 0 16px; margin-left: auto; }
 .note-compose { grid-template-columns: 1fr; background: var(--note); border: 0; border-radius: 4px 4px 14px 4px; box-shadow: 0 14px 24px -14px rgba(0,0,0,0.35); transform: rotate(-0.6deg); max-width: 420px; }
 .note-compose textarea { font: 19px/1.45 var(--hand); color: #2c2b29; }
 .note-compose textarea::placeholder { color: rgba(0,0,0,0.35); }
@@ -2235,7 +2235,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .pq-sent-text { flex: 1; }
 .pq-sent-move { display: flex; gap: 2px; }
 .pq-label-stage { position: relative; max-width: 640px; border-radius: 14px; overflow: visible; }
-.pq-label-stage img { display: block; width: 100%; border-radius: 14px; user-select: none; }
+.pq-label-stage img, .doc .ProseMirror .pq-label-stage img { display: block; width: 100%; max-width: none; margin: 0; border-radius: 14px; user-select: none; }
 .pq-noimg { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 14px; background: var(--surface); color: var(--soft); font-family: var(--sans); }
 .pq-pin { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; padding: calc(3px * var(--dn-space, 1)) 10px calc(3px * var(--dn-space, 1)) 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
 .pq-pin:not(.filled) { padding-right: 3px; }

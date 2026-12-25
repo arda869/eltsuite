@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import type { ClassDoc } from '../lib/classes';
-import { pieceId, type Piece } from '../lib/markWork';
+import { namesOf, pieceId, pieceName, type Piece } from '../lib/markWork';
 import { loadKey, splitKey, taskRef, type AnswerDoc, type AnswerKey } from '../lib/tasks';
 import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
@@ -43,11 +43,11 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
     <button type="button" className="btn primary" onClick={() => (at + 1 < list.length ? setAt(at + 1) : onClose())}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
   </> : <button type="button" className="btn primary" onClick={onClose}>Done</button>;
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
-  const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${piece.learner.displayName.split(' ')[0]} sees your mark when you press ${next}.`;
+  const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} your mark when you press ${next}.`;
   if (error || loaded?.id !== piece.taskId) return (
-    <Window steady title={piece.learner.displayName} label={piece.learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
+    <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
       {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s writing is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
-  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose} />;
+  return <AnswerWindow key={pieceId(piece)} classId={c.id} taskId={piece.taskId} learner={piece.learner} group={piece.group} answer={answer} content={loaded.content} answerKey={loaded.key} codes={c.codes ?? DEFAULT_CODES} annotations={notes} about={[loaded.title, piece.item.title].filter(Boolean).join(' · ')} task={loaded.asks} note={where} actions={move} onClose={onClose} />;
 }

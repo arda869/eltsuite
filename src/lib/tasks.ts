@@ -1,5 +1,6 @@
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import {
+  FieldPath,
   collection,
   deleteDoc,
   doc,
@@ -180,7 +181,7 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }; // crit: score per rubric criterion
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
-export type AnswerDoc = { ungradedIds?: string[]; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
+export type AnswerDoc = { /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; ungradedIds?: string[]; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
 
 // The answer's "waiting" flag follows each mark and correction, so the Classes list counts
 // only what still needs the teacher (src/lib/needs.ts).
@@ -211,13 +212,22 @@ export async function saveMark(classId: string, taskId: string, learnerUid: stri
 export const answerRef = (classId: string, taskId: string, uid: string) => doc(db, 'classes', classId, 'answers', `${taskId}_${uid}`);
 
 export async function saveResponses(classId: string, base: Omit<AnswerDoc, 'checked' | 'responses'>, responses: Responses, checked = false, score?: { score: number; total: number }, extra: Partial<AnswerDoc> = {}) {
+  const answers = Object.fromEntries(Object.entries(responses).map(([id, r]) => [id, savable(r) ?? null])), ids = Object.keys(answers);
+  // A time-tracking record may already exist without a checked field. Only the
+  // assessment service can mark an answer checked; autosave must not add it.
+  const rest = savable({ ...base, ...(checked ? { checked } : {}), ...(score ?? {}), ...extra }) as Record<string, unknown>;
   await setDoc(
     answerRef(classId, base.taskId, base.learnerUid),
-    // A time-tracking record may already exist without a checked field. Only the
-    // assessment service can mark an answer checked; autosave must not add it.
-    { ...base, responses, ...(checked ? { checked } : {}), ...(score ?? {}), ...extra, updatedAt: serverTimestamp() },
-    { merge: true },
+    { ...rest, responses: answers, updatedAt: serverTimestamp() },
+    // Each answer is saved whole, in place of the one before: merged into it, a part a learner took away would come back.
+    { mergeFields: [...Object.keys(rest), 'updatedAt', ...(ids.length ? ids.map((id) => new FieldPath('responses', id)) : ['responses'])] },
   );
+}
+/** An answer as the database takes it: it turns down the whole save if any part of one is undefined. */
+export function savable(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map((x) => savable(x) ?? null);
+  if (!v || Object.prototype.toString.call(v) !== '[object Object]') return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, savable(x)]));
 }
 
 // Teacher notes for a task, kept apart from what learners can read.

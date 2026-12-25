@@ -15,7 +15,7 @@ globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} clo
 
 const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
 const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts') };
-const out = await build({ stdin: { contents: `export * as copy from './src/lib/copy.ts'; export { addTask, loadKey, mergeKey } from './src/lib/tasks.ts'; export { applyAccess } from './src/lib/groups.ts'; export { gatherLesson } from './src/lib/transfer.ts'; export { lessonBundle, importBundle } from './src/lib/fullcopy.ts'; export { createShare, shareTasks, copyTasksInto, copyLessonInto } from './src/lib/sharing.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const out = await build({ stdin: { contents: `export * as copy from './src/lib/copy.ts'; export { addTask, loadKey, mergeKey, saveResponses } from './src/lib/tasks.ts'; export { applyAccess } from './src/lib/groups.ts'; export { gatherLesson } from './src/lib/transfer.ts'; export { lessonBundle, importBundle } from './src/lib/fullcopy.ts'; export { createShare, shareTasks, copyTasksInto, copyLessonInto } from './src/lib/sharing.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
 const file = new URL('./.copies.mjs', import.meta.url);
 await writeFile(file, out.outputFiles[0].text);
 let app; try { app = await import(file.href); } finally { await unlink(file); }
@@ -80,4 +80,13 @@ test('a lesson shared with a colleague, copied twice into one class', async () =
     same(one.content); fresh(one.content); forMia(list.find((t) => t.title === 'For Mia').content); decks.push(idOf(one.content, 'flashDeck'));
   }
   assert.notEqual(decks[0], decks[1]);
+});
+
+test('answers are saved whole: nothing undefined, and what a learner takes away stays away', async () => {
+  const base = { learnerUid: 'u1', learnerId: 'mia', itemId: L, taskId: mixed }, at = fs.doc(db, 'classes', C, 'answers', `${mixed}_u1`);
+  const save = async (r) => { await app.saveResponses(C, base, r); return (await fs.getDoc(at)).data(); };
+  await save({ odd: { pick: 2, reason: 'It is a fruit' }, sort: { cat: 1, dog: 0 }, 'a.b': 'one' });
+  const d = await save({ odd: { pick: undefined, reason: 'It is a fruit' }, sort: { cat: 1 }, list: [undefined, 1], none: undefined });
+  assert.deepEqual(d.responses, { odd: { reason: 'It is a fruit' }, sort: { cat: 1 }, 'a.b': 'one', list: [null, 1], none: null });
+  assert.equal(d.itemId, L);
 });

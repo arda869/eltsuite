@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
+import { keepShared } from './assessment';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
 
@@ -45,6 +46,11 @@ export function useAttendance(classId: string, on = true) {
     return onSnapshot(collection(db, 'classes', classId, 'attendance'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Attendance, 'id'>) }))), () => {});
   }, [classId, on]);
   return list;
+}
+/** What learners wrote together in this lesson becomes each one's own, if the end of the lesson didn't do it. Without a
+ *  lesson: every lesson that ended before that was done at the end. Once for each opening. */
+export function useKeptShared(classId: string, on: boolean, itemId?: string) {
+  useEffect(() => { if (on && classId) void keepShared(classId, itemId).catch(() => {}); }, [on, classId, itemId]);
 }
 export const correctAttendance = (classId: string, a: Attendance, minutes: number | null, note = '') => setDoc(doc(db, 'classes', classId, 'attendance', a.id), { corrected: minutes, note }, { merge: true });
 export const addAttendance = (classId: string, itemId: string, learner: { id: string; uid: string; name: string }, minutes: number) =>

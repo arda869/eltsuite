@@ -169,7 +169,29 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   mutate(KEY, (s) => ops.forEach((o) => o(s as Record<string, Data>)));
 }
-const setOp = (r: DocRef, d: Data, opt?: { merge?: boolean }) => (s: Record<string, Data>) => {
+/** The real database turns down the whole save when any part of it is undefined. Checked for learners' answers. */
+const refuseUndefined = (v: unknown, at: string): void => {
+  if (v === undefined) throw Object.assign(new Error(`Function setDoc() called with invalid data. Unsupported field value: undefined (${at})`), { code: 'invalid-argument' });
+  if (Array.isArray(v)) v.forEach((x, i) => refuseUndefined(x, `${at}.${i}`));
+  else if (v && Object.getPrototypeOf(v) === Object.prototype) for (const [k, x] of Object.entries(v)) refuseUndefined(x, `${at}.${k}`);
+};
+type SetOptions = { merge?: boolean; mergeFields?: (string | FieldPath)[] };
+const setOp = (r: DocRef, d: Data, opt?: SetOptions) => (s: Record<string, Data>) => {
+  if (r.path.includes('/answers/')) refuseUndefined(d, '');
+  if (opt?.mergeFields) {
+    const t = JSON.parse(JSON.stringify(s[r.path] ?? {})) as Data;
+    for (const f of opt.mergeFields) {
+      const parts = typeof f === 'string' ? f.split('.') : f.parts, last = parts[parts.length - 1];
+      let to = t, from: unknown = d;
+      for (const k of parts.slice(0, -1)) { to = (to[k] && typeof to[k] === 'object' ? to[k] : (to[k] = {})) as Data; from = (from as Data)?.[k]; }
+      const v = (from as Data)?.[last];
+      if (v === undefined) throw new Error(`Field '${parts.join('.')}' is specified in your field mask but missing from your input data.`);
+      delete to[last];
+      mergeInto(to, { [last]: v }, false);
+    }
+    s[r.path] = t;
+    return;
+  }
   const t: Data = opt?.merge ? { ...(s[r.path] ?? {}) } : {};
   mergeInto(t, d, !!opt?.merge);
   s[r.path] = t;
@@ -181,7 +203,7 @@ const updOp = (r: DocRef, d: Data) => (s: Record<string, Data>) => {
   s[r.path] = t;
 };
 const delOp = (r: DocRef) => (s: Record<string, Data>) => void delete s[r.path];
-export async function setDoc(r: DocRef, d: Data, opt?: { merge?: boolean }) { await beforeOperation('set', r.path); write([setOp(r, d, opt)]); }
+export async function setDoc(r: DocRef, d: Data, opt?: SetOptions) { await beforeOperation('set', r.path); write([setOp(r, d, opt)]); }
 export class FieldPath { parts: string[]; constructor(...parts: string[]) { this.parts = parts; } }
 export async function updateDoc(r: DocRef, d: Data | FieldPath, value?: unknown) {
   if (d instanceof FieldPath) d = { [d.parts.join('.')]: value };

@@ -457,10 +457,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'assessTask' && d.shared) {
     // The server's own code, over the stand-in databases.
     const { getAuth } = await import('./auth');
-    const [{ assessCopyForLearner }, { adminDb }, rt] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./database')]);
+    const [{ assessCopyForLearner }, { keepForTeacher }, { adminDb }, rt] = await Promise.all([import('../../functions/learning/assessment.js'), import('../../functions/learning/shared-copy.js'), import('./quiz-admin'), import('./database')]);
     const at = (path: string): Record<string, unknown> => ({
       child: (p: string) => at(path + '/' + p), get: () => rt.get({ path }), set: (v: unknown) => rt.set({ path }, v), update: (v: Record<string, unknown>) => rt.update({ path }, v),
     });
+    if (d.action === 'keep') return { data: await keepForTeacher(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
     return { data: await assessCopyForLearner(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
   }
   if (name === 'assessTask') {

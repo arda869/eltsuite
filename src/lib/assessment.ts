@@ -13,3 +13,7 @@ export function resubmitCorrection(classId: string, taskId: string, questionId: 
 export function assessCopy(classId: string, itemId: string, taskId: string, action: 'check' | 'read' | 'reset') {
   return httpsCallable<Record<string, unknown>, { key: AnswerKey | null; checked: boolean }>(getFunctions(app, 'us-central1'), 'assessTask')({ classId, itemId, taskId, action, shared: true }).then(r => r.data);
 }
+/** For the class's teachers: what learners wrote together becomes each one's own (functions/learning/shared-copy.js).
+ *  Without a lesson: the lessons that ended before the server did this at the end of every lesson. */
+export const keepShared = (classId: string, itemId?: string, taskIds?: string[]) =>
+  httpsCallable<Record<string, unknown>, { kept: number }>(getFunctions(app, 'us-central1'), 'assessTask')({ classId, ...(itemId ? { itemId } : {}), ...(taskIds ? { taskIds } : {}), action: 'keep', shared: true }).then(r => r.data.kept);

@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
+import { keepForTeacher } from './shared-copy.js';
 
 // True while the teacher has long answers to read or corrections to look at. The Classes
 // list asks for these answers only (src/lib/needs.ts keeps the same rule).
@@ -137,7 +138,8 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
 }
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
-export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true
+export const assessTask = onCall({ region: 'us-central1', maxInstances: 10 }, request => request.data?.shared === true && request.data?.action === 'keep'
+  ? keepForTeacher(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data) : request.data?.shared === true
   ? assessCopyForLearner(getFirestore(), getDatabase(undefined, RTDB), request.auth, request.data)
   : assessTaskForLearner(getFirestore(), request.auth, request.data));
 
