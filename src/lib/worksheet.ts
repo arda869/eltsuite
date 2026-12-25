@@ -339,11 +339,11 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           else if (node.type === 'mention') out.push({t:'@'+String(a.label || 'colleague')});
           else if (node.type === 'lessonLink') out.push({t:String(a.label || a.title || 'Linked activity')});
           else if (node.type === 'activityRef') { const v = resolveRef(a as RefAttrs, null); out.push({ t: refText(v), aref: v }); }
-          else if (node.type === 'ipa') out.push({ ipa: { text: String(a.text ?? ''), accent: String(a.accent ?? 'RP'), show: !!a.showAccent } });
+          else if (node.type === 'ipa') String(a.text ?? '').trim() && out.push({ ipa: { text: String(a.text ?? ''), accent: String(a.accent ?? 'RP'), show: !!a.showAccent } });
           else if (node.type === 'stress') out.push({ stress: { syl: (a.syllables ?? []) as string[], on: Number(a.stressed ?? 0), style: String(a.style ?? 'box') } });
           else if (node.type === 'plink') out.push({ t: a.k === 'pause' ? ' | ' : a.k === 'stop' ? ' || ' : ['j', 'w', 'r'].includes(a.k) ? `‿/${a.k}/‿` : '‿', pl: { k: String(a.k ?? 'link'), s: String(a.s ?? 'under') } });
           else if (node.type === 'phonChart' || node.type === 'phonCard') out.push({ t: node.type === 'phonCard' ? ` /${String(a.sound ?? '')}/ ` : ' [phonemic chart] ', phon: { type: node.type, a: a as Record<string, unknown> } });
-          else if (node.type === 'subst') out.push({ t: ` | ${((a.options ?? []) as string[]).join(' / ')} | `, subs: (a.options ?? []) as string[] });
+          else if (node.type === 'subst') ((a.options ?? []) as string[]).some((o) => o.trim()) && out.push({ t: ` | ${((a.options ?? []) as string[]).join(' / ')} | `, subs: (a.options ?? []) as string[] });
           else if (node.type === 'mergeField') out.push(...runsOf([{ type: 'text', text: fieldText(node), marks: fieldMarks(node) }]));
           else if (node.type === 'equation') out.push({ math: { source: String(a.source ?? ''), display: !!a.display } });
           else if (node.type === 'icon') out.push({ icon: { name: String(a.name ?? ''), tone: String(a.tone ?? 'ink') } });

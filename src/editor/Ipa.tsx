@@ -63,6 +63,7 @@ export function playListen(l: Listen, accent: Accent) {
 }
 
 export function IpaText({ text, accent, showAccent, listen }: { text: string; accent: Accent; showAccent?: boolean; listen?: Listen }) {
+  if (!text.trim()) return null;
   const inner = (
     <>
       {showAccent && <span className="ipa-acc">{accentLabel(accent)}</span>}/{text}/
