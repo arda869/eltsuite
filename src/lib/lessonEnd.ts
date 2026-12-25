@@ -1,4 +1,4 @@
-import { isAnswered, questionIds } from './questions';
+import { isAnswered, isHandedIn, questionIds } from './questions';
 import type { AnswerDoc, Task } from './tasks';
 
 // The end of a lesson: which tasks are done, from the answers that are saved.
@@ -13,7 +13,7 @@ export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { 
   const responses = answer?.responses ?? {};
   const qs = questionIds(task.content ?? null, responses);
   const answered = qs.filter((q) => isAnswered(responses[q.id])).length;
-  const handIn = !!task.exam || (qs.length > 0 && qs.every((q) => q.type === 'writing' || q.type === 'reflect'));
+  const handIn = !!task.exam || (qs.length > 0 && qs.every(isHandedIn));
   const end = (state: TaskEnd['state']): TaskEnd => ({ state, answered, total: qs.length, handIn });
   if (!qs.length) return end('none');
   if (answer?.checked || (task.exam && examHandedIn)) return end('done');

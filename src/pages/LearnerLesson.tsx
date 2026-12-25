@@ -51,7 +51,7 @@ import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
-import { mergeKey } from '../lib/questions';
+import { isHandedIn, mergeKey } from '../lib/questions';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -451,6 +451,7 @@ export function LearnerLesson() {
   const checkedQuestionIds = groupedChecking ? checkedParts.flatMap((id) => partQuestionIds[partIds.indexOf(id)] ?? []) : undefined;
   const answerReady = ownReady && copies.ready;
   // Counted as the task is numbered: each row of a matching set is one (src/lib/questionNames.ts).
+  const counted = qs.length > 0 && !qs.every((q) => q.type === 'tt');
   const { answered, of: numbered } = useMemo(() => answeredOf(task?.content, responses, withShared), [task, responses, withShared]);
   const base = user && task ? { learnerUid: user.uid, learnerId, itemId, taskId: task.id } : null;
 
@@ -945,8 +946,8 @@ export function LearnerLesson() {
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint">{tr('Handed in. Your teacher will share the results soon.')}</span>
-                ) : neutralResult ? (
-                  <span className="hint" role="status">Your teacher has your answers.</span>
+                ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
+                  <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>
                     {result.total > 0 ? (
@@ -954,15 +955,16 @@ export function LearnerLesson() {
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
                       </>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{result.total > 0 ? 'your teacher has your writing' : 'Your teacher has your writing'}</span>}
-                    {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} teacher will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span>}
+                    {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
                 ) : (
                   <span className="hint foot-status">
                     {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= numbered ? 'happy' : 'hello'} size={46} />}
                     {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
-                    {qs.length > 0 && <span className="foot-short">{answered}/{numbered}</span>}
-                    {qs.length > 0 ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
+                    {/* A form is one answer however many boxes it has, so “1 of 1” would say it is finished. */}
+                    {counted && <span className="foot-short">{answered}/{numbered}</span>}
+                    {counted ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
                     {notSaved}
                     {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} to look at again`}
                   </span>
@@ -994,7 +996,7 @@ export function LearnerLesson() {
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={check}>
-                        {busy ? 'One moment…' : qs.every((q) => q.type === 'writing' || q.type === 'reflect') ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
+                        {busy ? 'One moment…' : qs.every(isHandedIn) ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
                       </button>
                     ))}
                   {canFinish ? (

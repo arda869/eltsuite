@@ -131,7 +131,7 @@ await paper.waitForFunction(() => window.__laidOut, null, { timeout: 20000 });
 const pages = await paper.evaluate(() => ({ n: document.querySelectorAll('.page').length, wide: document.querySelectorAll('.page.land').length, text: document.querySelector('#pages').innerText, over: [...document.querySelectorAll('.page .body')].map((b) => b.scrollHeight - b.clientHeight) }));
 assert.ok(pages.wide >= 1 && pages.n > pages.wide, 'the front stands up and the procedure lies on its side');
 assert.ok(pages.over.every((x) => x <= 1), 'no page holds more than it can show: ' + pages.over);
-for (const words of ['learners will be better able to', 'Marker sentence', 'Has she (ever) been', 'Pairs take turns to draw a card', 'Total: 60 minutes', 'Point out that a finished time']) assert.ok(pages.text.includes(words), 'printed: ' + words);
+for (const words of ['learners will be better able to', 'Model sentence', 'Has she (ever) been', 'Pairs take turns to draw a card', 'Total: 60 minutes', 'Point out that a finished time']) assert.ok(pages.text.includes(words), 'printed: ' + words);
 assert.ok(!/Tutor’s comments/.test(pages.text), 'the tutor’s column is off to begin with');
 if (SHOTS) writeFileSync(`${SHOTS}/plan.pdf`, await paper.pdf({ preferCSSPageSize: true, printBackground: true }));
 await paper.close();

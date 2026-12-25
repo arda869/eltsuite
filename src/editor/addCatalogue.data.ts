@@ -3041,6 +3041,32 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "observation-form",
+  "group": "teacher",
+  "name": "Observation form",
+  "line": "Criteria and evidence for a lesson you watch.",
+  "who": "",
+  "paper": "",
+  "onPaper": "As on screen.",
+  "words": [
+   "observe",
+   "teaching practice",
+   "feedback",
+   "peer observation",
+   "criteria",
+   "strengths",
+   "action points"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "tt-observe",
+    "name": "Observation form",
+    "line": "Criteria and evidence for a lesson you watch."
+   }
+  ]
+ },
+ {
   "id": "reflective-inquiry",
   "group": "teacher",
   "name": "Reflective inquiry",

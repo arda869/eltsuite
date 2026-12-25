@@ -75,7 +75,7 @@ export async function planDocx(p: PlanPage, o: Pick<PlanLook, 'accent' | 'mono' 
   if (items.length) first.push(head('Language analysis'));
   for (const x of items) {
     first.push(new Paragraph({ keepNext: true, spacing: { before: 140, after: 40 }, children: [t(x.target || 'Language', { sans: true, bold: true, size: 22 })] }));
-    if (x.sentence.trim()) first.push(new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [t('Marker sentence  ', { sans: true, bold: true, size: 15, color: muted }), t(x.sentence, { italics: true, size: 21 })] }));
+    if (x.sentence.trim()) first.push(new Paragraph({ keepNext: true, spacing: { after: 120 }, children: [t('Model sentence  ', { sans: true, bold: true, size: 15, color: muted }), t(x.sentence, { italics: true, size: 21 })] }));
     const shown = SIDES.filter(({ k }) => hasWords([x[k], x.problems[k]]) || (k === 'meaning' && hasWords(x.ccqs)));
     if (shown.length) first.push(table(sides, [heads(['', 'Analysis', 'Problem', 'Solution'], sides), ...shown.map(({ k, label: name }) => new TableRow({ cantSplit: true, children: [
       cell([label(name, 16)], sides[0]),

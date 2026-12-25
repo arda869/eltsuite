@@ -118,7 +118,7 @@ function Language({ item, no, ro, onChange, onRemove }: { item: LanguageItem; no
         <Words ro={ro} className="is-target" label="Language" value={item.target} placeholder="The language, for example: present perfect for experience" onChange={(target) => set({ target })} />
         {onRemove && !ro && <button type="button" className="icon-btn" aria-label={`Remove ${item.target || 'this language'}`} data-tip="Remove this language" onClick={onRemove}><UiIcon name="trash" size={16} /></button>}
       </div>
-      <div className="lplan-marker"><span>Marker sentence</span><Words ro={ro} className="is-marker" label="Marker sentence" value={item.sentence} placeholder="The sentence you’ll teach it from" onChange={(sentence) => set({ sentence })} /></div>
+      <div className="lplan-marker"><span>Model sentence</span><Words ro={ro} className="is-marker" label="Model sentence" value={item.sentence} placeholder="The sentence you’ll teach it from" onChange={(sentence) => set({ sentence })} /></div>
       <table className="lplan-table lplan-sides">
         <thead><tr><th scope="col">Analysis</th><th scope="col">Problem</th><th scope="col">Solution</th></tr></thead>
         <tbody>{SIDES.map(({ k, label }) => <tr key={k}>

@@ -5246,6 +5246,48 @@ const J = {
     await see(s.p,'.speak-class','speaking practice in teacher training').catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-5000)+' '+s.errors.join(';'));});
     return s;
   },
+  'Teacher training: forms for trainees, in the class’s own words': async (b) => {
+    const s = await session(b), { classId, itemId } = s.demo;
+    const at = await s.p.evaluate(async ({ classId, itemId }) => {
+      const { doc, updateDoc, collection, getDocs } = await import('/test/mock/firestore.ts'), { addTask } = await import('/src/lib/tasks.ts'), { newTT } = await import('/src/training/Training.tsx');
+      await updateDoc(doc({}, 'classes', classId), { kind: 'training' });
+      const plan = newTT('plan'); Object.assign(plan.attrs.data, { level: 'B1, 1 hour', n: '2', 's0.time': '30', 's1.time': '40' });
+      for (const [title, node] of [['Analyse it', newTT('analysis')], ['Plan it', plan], ['Think about it', newTT('reflection')], ['Watch it', newTT('observe')]]) await addTask(classId, itemId, 90, 'task', { title, instructions: '', content: { type: 'doc', content: [node, { type: 'paragraph' }] } });
+      const tasks = await getDocs(collection({}, 'classes', classId, 'items', itemId, 'tasks'));
+      return Object.fromEntries(tasks.docs.map((t) => [t.data().title, t.id]));
+    }, { classId, itemId });
+    const lesson = `${BASE}/class/${classId}/lesson/${itemId}`;
+    // Each problem has its solution beside it; what was saved before still reads.
+    await s.p.goto(`${lesson}?task=${at['Analyse it']}`);
+    await s.p.locator('.tt-pairs').waitFor();
+    await s.p.locator('.tt').first().click({ position: { x: 4, y: 4 } });
+    await s.p.getByLabel('Problem 1').fill('“I have seen it yesterday”');
+    await s.p.getByLabel('Solution 1').fill('A timeline | and two questions');
+    await s.p.getByRole('button', { name: '+ Add a problem' }).click();
+    await s.p.getByLabel('Problem 2').fill('Weak “been” is hard to hear');
+    await s.p.waitForFunction((id) => JSON.stringify(Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.endsWith('/tasks/' + id))?.[1]).includes('“I have seen it yesterday” | A timeline and two questions\\nWeak “been” is hard to hear | '), at['Analyse it']);
+    // A plan says when its stages don't fit the lesson.
+    await s.p.goto(`${lesson}?task=${at['Plan it']}`);
+    await see(s.p, 'text=Total: 70 minutes. The lesson is 60: 10 too many.', 'minutes that don’t fit');
+    // Someone else's lesson is observed, and a lesson may give no chance to see something.
+    await s.p.goto(`${lesson}?task=${at['Watch it']}`);
+    await see(s.p, '.tt-obs >> text=Teacher observed', 'who is observed');
+    await s.p.getByRole('radio', { name: 'Not seen' }).first().waitFor();
+    await s.p.goto(`${BASE}/class/${classId}?tab=reports`);
+    await s.p.getByRole('tab', { name: 'One trainee' }).waitFor();
+    if (/\blearners?\b/i.test(await s.p.locator('.rp-views').innerText())) throw Error('Reports call trainees learners');
+    // A form is handed in, not checked, and one box filled in is not “1 of 1 answered”.
+    const m = await s.p.context().newPage();
+    await m.goto(`${BASE}/dev.html?as=Mia`);
+    await m.goto(`${BASE}/learn/${itemId}?as=Mia&task=${at['Think about it']}`);
+    await m.locator('.tt textarea').first().fill('Do I wait long enough?');
+    const foot = m.locator('.frame-foot').last(), hand = foot.getByRole('button', { name: 'Hand in' });
+    await hand.waitFor();
+    if (/answered/.test(await foot.innerText())) throw Error('A form counts as one answer');
+    await hand.click();
+    await foot.getByText('Your trainer has your answers.').waitFor();
+    return s;
+  },
   'Speech: teacher setup, script writing, preview and speaker tracks': async (b) => {
     const s=await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);

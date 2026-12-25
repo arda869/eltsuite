@@ -30,7 +30,7 @@ export type Side = (typeof SIDES)[number]['k'];
 export type LanguageItem = {
   id: string;
   target: string; // what the language is
-  sentence: string; // the marker sentence it is taught from
+  sentence: string; // the model sentence it is taught from
   ccqs: string; // concept-checking questions, with answers
 } & Record<Side, string> & { problems: Partial<Record<Side, Problem>> };
 

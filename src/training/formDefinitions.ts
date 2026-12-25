@@ -18,3 +18,5 @@ export const CRITERIA: { g: string; items: { id: string; t: string }[] }[] = [
   { g: 'Learners', items: [{ id: 's1', t: tr('Participation and teacher input serve the lesson aims') }, { id: 's2', t: 'Interaction patterns fit the task and include everyone' }, { id: 's3', t: tr('Rapport, and every learner included') }] },
 ];
 export const RATINGS = ['Not yet', 'Achieved', 'Strong'];
+/** In an observation, what the lesson gave no chance to see. Kept last: a rating is saved as its place here. */
+export const OBSERVED = [...RATINGS, 'Not seen'];

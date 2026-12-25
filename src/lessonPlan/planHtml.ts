@@ -39,7 +39,7 @@ function front(p: PlanPage) {
   if (items.length) out.push(heading('Language analysis'));
   items.forEach((x) => {
     const sides = SIDES.filter(({ k }) => hasWords([x[k], x.problems[k]]) || (k === 'meaning' && hasWords(x.ccqs)));
-    out.push(`<div class="unit lang" data-keep><h3>${esc(x.target || 'Language')}</h3>${x.sentence.trim() ? `<p class="marker"><span>Marker sentence</span>${esc(x.sentence)}</p>` : ''}</div>`);
+    out.push(`<div class="unit lang" data-keep><h3>${esc(x.target || 'Language')}</h3>${x.sentence.trim() ? `<p class="marker"><span>Model sentence</span>${esc(x.sentence)}</p>` : ''}</div>`);
     if (sides.length) out.push(`<div class="unit g4 th" data-th><span></span><span>Analysis</span><span>Problem</span><span>Solution</span></div>`);
     out.push(...sides.map(({ k, label }) => `<div class="unit g4"><h4>${label}</h4><div data-split>${paras(x[k])}${k === 'meaning' && x.ccqs.trim() ? `<div class="ccq"><span>Concept-checking questions</span>${paras(x.ccqs)}</div>` : ''}</div><div>${paras(x.problems[k]?.p ?? '')}</div><div>${paras(x.problems[k]?.s ?? '')}</div></div>`));
   });

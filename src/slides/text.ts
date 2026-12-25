@@ -85,8 +85,8 @@ export function textOf(runs: Run[], look: Look, mode: Mode): TR[] {
     const next = runs[i + 1];
     if (r.pic) return;
     // A gap for a letter, or for a sentence of a text, has its number inside it.
-    if ((r.num !== undefined || r.ql) && next?.blank && next.blank <= 6 && next.drop) return;
-    if (r.num !== undefined || r.ql) return label(String(r.ql ?? r.num));
+    if ((r.num !== undefined) && next?.blank && next.blank <= 6 && next.drop) return;
+    if (r.num !== undefined) return label(String(r.num));
     if (r.ol) return put(`${r.ol}${NB}${NB}`, { face: th.label, bold: true, color: th.soft });
     if (r.blank) { const before = runs[i - 1], short = r.blank <= 6; return gap(short ? (r.drop ? 62 : 30) * P : size * (look.gap ?? 0.06), r.ans, { drop: r.drop, letter: short && (r.ans?.length ?? 0) <= 1, ...(short && r.drop && before?.num !== undefined ? { n: String(before.num) } : {}) }); }
     if (r.letters) {

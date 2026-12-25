@@ -17,7 +17,7 @@ export const DECIDED = {
   ...all('text', `textbox read-box read-notebook read-sticky read-email read-browser read-message info b-useful b-tip b-didyouknow b-note b-aims b-rule b-notice b-watch
     read-feature read-cutting read-interview read-profiles read-quiz read-review read-guide read-postcard read-ads read-menu dialogue b-dialogue b-glossary
     pq-speaking b-discuss survey survey-scored reflect b-cando peer cite dictcut b-wordbox stress ipa phoncard b-pron subst heading h1 h2 h3 text list numbered checklist quote
-    subtask pdf tt-plan studio-plan block-plan tt-analysis studio-language tt-loop tt-rehearsal tt-exam tt-reflection tt-org studio-reflection block-reflection
+    subtask pdf tt-plan studio-plan block-plan tt-analysis studio-language tt-loop tt-rehearsal tt-exam tt-reflection tt-observe tt-org studio-reflection block-reflection
     studio-reading block-reading studio-research studio-corpus studio-discourse block-observation block-meeting activity-compareAccounts activity-findSomeone activity-formFill activity-passWrite activity-speaking`),
   ...all('shapes', `activity-cue activity-cue-pair activity-survey activity-opinion activity-ranking activity-guessChart activity-bingo activity-taboo activity-backToBoard
     drawcard wheel boxes panels panels-bubbles dg-mind dg-tree dg-venn dg-compare dg-quad dg-flow dg-steps dg-cycle dg-cline dg-pyramid table drawboard linkcard`),
