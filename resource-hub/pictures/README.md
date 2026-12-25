@@ -90,3 +90,4 @@
 - `resource-hub/pictures/uncontrolled-practice-045-closer-than-you-think/045-read-your-partner.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-046-seven-in-the-morning/046-kitchen.png` · 2400 × 1600 px · checked
 - `resource-hub/pictures/uncontrolled-practice-047-how-did-it-end/047-and-then.png` · 2400 × 1600 px · checked
+- `resource-hub/pictures/uncontrolled-practice-048-make-it-less-terrible/048-the-umbrella.png` · 2560 × 1440 px · checked
