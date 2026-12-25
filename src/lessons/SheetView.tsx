@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { UiIcon } from '../components/UiIcon';
 import { DOTS } from '../editor/nodes';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
-import { keyLabel } from '../lib/keys';
+import { keyHint } from '../lib/keys';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
 import { fitActivity, foldColumns } from '../lib/activityFit';
 import { SHARES, TIGHT, planDense, planPages, type PlanUnit, type Split } from '../lib/densePlan';
@@ -65,7 +65,7 @@ export type Zoom = 'width' | 'page';
 // A paper break drawn on the page: where a column or page ends early, with the space after it shaded.
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
-export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace }: { onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
+export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace, onPrint }: { onPrint?: () => void; onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
   const blocks = useMemo(() => (parts.code ? [...tasks, { id: CODE_ID, html: parts.code } as SheetBlock] : tasks), [parts.code, tasks]);
   const css = useShadowCss(parts.css);
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
@@ -489,10 +489,11 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
     if (!b || b.heading || !b.onClick) return;
     const now = b.breakBefore ?? null;
     openMenu(e, [
-      { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: keyLabel('Mod+Shift+Enter'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
-      { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: keyLabel('Mod+Enter'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
+      { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: keyHint('Mod+Shift+Enter'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
+      { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: keyHint('Mod+Enter'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
       ...(now ? (['sep', { label: 'Remove break', icon: 'trash', onClick: () => onBreak(b.id, null) }] as MenuItem[]) : []),
       ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: b.place.on === 'sheet' ? 'back' : 'page', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
+      ...(onPrint ? (['sep', { label: 'Print…', icon: 'print', onClick: onPrint }] as MenuItem[]) : []),
     ]);
   };
 

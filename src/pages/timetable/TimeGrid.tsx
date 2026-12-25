@@ -27,6 +27,7 @@ export function TimeGrid({
   picked,
   dir,
   onCreate,
+  onEmptyMenu,
   onPick,
   onChange,
   onDay,
@@ -39,6 +40,7 @@ export function TimeGrid({
   picked: string | null;
   dir: number;
   onCreate: (start: number, end: number, at: Anchor) => void;
+  onEmptyMenu: (e: React.MouseEvent, start: number, end: number, at: Anchor) => void;
   onPick: (ev: GridEv, at: Anchor) => void;
   onChange: (ev: GridEv, start: number, mins: number) => void;
   onDay: (day: number) => void;
@@ -138,6 +140,7 @@ export function TimeGrid({
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('contextmenu', cancel, true);
       if (edge.current) cancelAnimationFrame(edge.current.raf), (edge.current = null);
       set(null);
       if (touch && (Math.abs(ev.clientX - x0) > 8 || Math.abs(ev.clientY - y0) > 8)) return;
@@ -161,12 +164,15 @@ export function TimeGrid({
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
+      window.removeEventListener('contextmenu', cancel, true);
       if (edge.current) cancelAnimationFrame(edge.current.raf), (edge.current = null);
       set(null);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
+    // A long press opened a menu: lifting the finger adds nothing.
+    if (touch) window.addEventListener('contextmenu', cancel, { once: true, capture: true });
   };
 
   // While "This one, or every week?" is asked, the session waits where it was dropped.
@@ -214,6 +220,11 @@ export function TimeGrid({
                   else if (over?.day !== d || over.a !== a) setOver({ day: d, a });
                 }}
                 onPointerLeave={() => setOver(null)}
+                onContextMenu={(e) => {
+                  if ((e.target as HTMLElement).closest('.ttb-ev')) return;
+                  const a = snapDown(minsAt(col, e.clientY)), b = Math.min(1440, a + 60);
+                  onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), anchorFor(col, a, b));
+                }}
                 onPointerDown={(e) => {
                   if ((e.target as HTMLElement).closest('.ttb-ev')) return;
                   if (e.pointerType !== 'touch') e.preventDefault();

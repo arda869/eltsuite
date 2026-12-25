@@ -142,7 +142,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
         {list.map((a) => {
           const targets = a.to === 'all' ? roster.map((r) => r.id) : (a.to as string[]), waits = (a.sendAt ?? 0) > Date.now();
           const notYet = targets.filter((id) => !(a.acks?.[id] && a.acks[id] >= (a.remindAt ?? 0))), read = targets.length - notYet.length;
-          return <div key={a.id} className="an-past-row">
+          return <div key={a.id} className="an-past-row" data-menu-row>
             <span>
               <b>{a.text}</b>
               <small>{waits ? <em>Goes out {toLocal(a.sendAt)}</em> : <>{toLocal(a.sendAt ?? a.at?.toMillis?.() ?? Date.now())} · {notYet.length === 0 ? 'Everyone has read it' : `${read} of ${targets.length} have read it`}</>}{a.pinned && ' · at the top of the class page'}</small>

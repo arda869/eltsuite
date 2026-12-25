@@ -5203,6 +5203,9 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .ctx-menu { position: fixed; z-index: 300; min-width: 200px; max-width: 340px; max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 14px 34px var(--shadow); font: 13.5px var(--sans); display: flex; flex-direction: column; animation: ask-fade .1s ease-out; }
 .ctx-item { display: flex; flex: none; align-items: center; gap: 9px; min-height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ctx-item:disabled { opacity: .45; cursor: default; }
+/* Held on a touch screen for its menu: no link preview and no chosen words in its place. */
+@media (pointer: coarse) { [data-hold], [data-hold] a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+.ctx-item .ui-chevron { flex: none; margin-left: auto; color: var(--soft); }
 .ctx-ic { width: 18px; display: grid; place-items: center; color: var(--muted); flex: none; }
 .ctx-item.danger .ctx-ic { color: var(--ink); }
 .ctx-l { flex: 1; white-space: nowrap; }

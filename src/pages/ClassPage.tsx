@@ -1,9 +1,9 @@
 import { CoverArt } from '../components/Covers';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
-import { ask, tell } from '../lib/ask';
+import { ask } from '../lib/ask';
 import { useAppOn } from '../lib/admin';
-import { openClassChat } from '../lib/chat';
+import { messageClass } from '../lib/messageClass';
 import { Loader } from '../components/Loader';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -137,20 +137,13 @@ export function ClassPage() {
   }
 
   const appOn = useAppOn();
-  // The class's own chat, named after it: every learner in it, and anyone who has joined since.
-  const writeToClass = async (k: ClassDoc) => {
-    if (!user) return;
-    const me = { key: user.uid, name: user.displayName || 'Teacher', role: 'teacher' as const };
-    try { navigate(`/people?c=${await openClassChat(me, k, learners.map((l) => ({ key: l.id, name: l.displayName, role: 'learner' as const, classId: k.id, authUid: l.authUid })))}`); }
-    catch { void tell('We couldn’t open the class chat just now. Check your connection and try again.'); }
-  };
   const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
   // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
   // holds Invite learners, Search and Help too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, { label: 'Help', icon: 'help', onClick: () => void window.dispatchEvent(new Event('elt-open-help')) }, 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
-    ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void writeToClass(k) }] : []),
+    ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k, learners).then((to) => to && navigate(to))) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
@@ -158,7 +151,7 @@ export function ClassPage() {
     ...(!edits ? [] : ['sep' as const, k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
       : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) }]),
-    ...(k.teacherId === user?.uid ? [{ label: 'Delete class…', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
+    ...(k.teacherId === user?.uid ? [{ label: 'Delete class', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
   ];
 
   // The hidden class of a lesson file taught live has no page of its own: its lesson has.

@@ -7,10 +7,17 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.
 // "Mod+Shift+K" → "⌘⇧K" on a Mac, "Ctrl+Shift+K" elsewhere.
 export function keyLabel(combo: string): string {
   const parts = combo.split('+').map((p) => p.trim());
-  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫' };
+  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫', Delete: '⌫' };
   const pc: Record<string, string> = { Mod: 'Ctrl', Up: '↑', Down: '↓', Left: '←', Right: '→' };
   return isMac ? parts.map((p) => mac[p] ?? p).join('') : parts.map((p) => pc[p] ?? p).join('+');
 }
+
+// A shortcut beside a menu's row: the same words as keyLabel, and nothing where there is no keyboard to
+// press it on (a phone, or a tablet until a keyboard is used with it). Every menu writes its shortcuts with this.
+let keyboardUsed = false;
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || /^(Arrow|Tab|Escape|F\d)/.test(e.key)) keyboardUsed = true; }, { capture: true, passive: true });
+export const hasKeyboard = () => typeof window === 'undefined' || (!window.matchMedia('(max-width: 640px)').matches && (keyboardUsed || window.matchMedia('(any-pointer: fine)').matches));
+export const keyHint = (combo: string): string | undefined => (hasKeyboard() ? keyLabel(combo) : undefined);
 
 // True while an input method is composing: the key belongs to the IME, not to the app.
 // Safari sends the Enter that confirms a word with isComposing false but keyCode 229.

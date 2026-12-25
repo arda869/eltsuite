@@ -6,6 +6,7 @@ import { isLearnerEmail } from '../lib/learners';
 import { uploadPicture } from '../editor/PackNode';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { PasteAfter } from '../editor/pasteAfter';
 import { FormatKeys } from '../editor/formatKeys';
 import Underline from '@tiptap/extension-underline';
 import { TABLE_NODES } from '../editor/tableKit';
@@ -69,6 +70,7 @@ export const DOC_NODES = [
   InvestigationNode,
   StudioFormNode,
   StarterKit.configure({ history: false, heading: { levels: [1, 2, 3, 4, 5, 6] }, codeBlock: false, orderedList: false, listItem: false }),
+  PasteAfter,
   ListItem.extend({ content: '(paragraph | dialogue) block*' }),
   OrderedList.extend({
     addAttributes() {

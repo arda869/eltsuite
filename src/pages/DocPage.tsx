@@ -32,7 +32,7 @@ import { FileComments } from '../components/FileComments';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
 import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
-import { openMenuAt } from '../components/ContextMenu';
+import { openMenuAt, usePagePrint } from '../components/ContextMenu';
 import { FILE_LOOK } from '../components/suiteIcons';
 import '../lessons/lessonFileHeader.css';
 
@@ -58,6 +58,8 @@ export function DocIcon({ kind, sub }: { kind: DocKind; sub?: string }) {
 const firstHeading = () => [...document.querySelectorAll<HTMLElement>('.dp-main .ProseMirror :is(.doc-title, h1, h2, h3)')].map((h) => (h.textContent ?? '').replace(/\s+/g, ' ').trim()).find(Boolean)?.slice(0, 120) ?? '';
 
 export function DocPage() {
+  // A document, a PDF and a lesson each give the right-click menu their own Print; no other file prints its page.
+  usePagePrint(null);
   const { id = '', key = '' } = useParams();
   const [qs, setQs] = useSearchParams();
   const [slot, setSlot] = useState<HTMLSpanElement | null>(null);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import { addTab, duplicateTab, moveTab, removeTab, renameTab, type DocTab } from './tabs';
-import { openMenuAt } from '../components/ContextMenu';
+import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 import { ask } from '../lib/ask';
 
 export type NavHeading = { text: string; level: number; num?: string };
@@ -33,15 +33,16 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
       </nav>
     );
   }
-  const menu = (t: DocTab, el: HTMLElement) => {
+  const menu = (t: DocTab): MenuItem[] => {
     const i = tabs.findIndex((x) => x.id === t.id);
-    openMenuAt(el, [
-      { label: 'Rename', icon: 'edit', onClick: () => setRenaming(t.id) },
-      { label: 'Duplicate', icon: 'copyall', onClick: () => onTab(duplicateTab(doc, t.id)) },
-      ...(i > 0 ? [{ label: 'Move up', icon: 'moveUp', onClick: () => moveTab(doc, t.id, -1) }] : []),
-      ...(i < tabs.length - 1 ? [{ label: 'Move down', icon: 'moveDown', onClick: () => moveTab(doc, t.id, 1) }] : []),
-      ...(tabs.length > 1 ? [{ label: 'Delete', icon: 'trash', onClick: () => void ask(`Delete the tab “${t.title}”? Its text goes too. You can’t undo this.`, { ok: 'Delete tab' }).then((ok) => { if (!ok) return; if (t.id === current) onTab(tabs[i === 0 ? 1 : i - 1].id); removeTab(doc, t.id); }) }] : []),
-    ]);
+    return [
+      { label: 'Rename', icon: 'rename', onClick: () => setRenaming(t.id) },
+      { label: 'Duplicate', icon: 'duplicate', onClick: () => onTab(duplicateTab(doc, t.id)) },
+      { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => moveTab(doc, t.id, -1) },
+      { label: 'Move down', icon: 'moveDown', disabled: i >= tabs.length - 1, onClick: () => moveTab(doc, t.id, 1) },
+      'sep',
+      { label: 'Delete', icon: 'trash', danger: true, disabled: tabs.length < 2, onClick: () => void ask(`Delete the tab “${t.title}”? Its text goes too. You can’t undo this.`, { ok: 'Delete tab' }).then((ok) => { if (!ok) return; if (t.id === current) onTab(tabs[i === 0 ? 1 : i - 1].id); removeTab(doc, t.id); }) },
+    ];
   };
   return (
     <nav className="dn" aria-label="Tabs and outline">
@@ -60,7 +61,7 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
       </div>
       <ul className="dn-tabs">
         {tabs.map((t) => (
-          <li key={t.id} className={'dn-tab' + (t.id === current ? ' on' : '')}>
+          <li key={t.id} className={'dn-tab' + (t.id === current ? ' on' : '')} data-menu-row>
             {renaming === t.id ? (
               <input
                 ref={input}
@@ -78,7 +79,7 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
               </button>
             )}
             {canEdit && renaming !== t.id && (
-              <button type="button" className="dn-more" aria-label={`More for ${t.title}`} onClick={(e) => menu(t, e.currentTarget)}>
+              <button type="button" ref={moreRef(() => menu(t))} className="dn-more" aria-label={`More for ${t.title}`} onClick={(e) => openMore(e.currentTarget, menu(t))}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="18.5" r="1.6" /></svg>
               </button>
             )}

@@ -47,6 +47,13 @@ function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title:
   );
 }
 
+// What starting a session does here, on its card and in its right-click menu; nothing when it can't be started.
+export function sessionGo(s: Session, item: Item | undefined, online: boolean): { label: string; icon: string } | null {
+  if (s.kind !== 'class') return !s.online ? null : { label: joinUrl(s) ? joinText(s) : s.live ? 'Join' : 'Start now', icon: 'video' };
+  if (item) return canTeachLive(modeOfItem(item)) ? { label: 'Start teaching', icon: 'present' } : { label: 'Open the lesson', icon: 'task' };
+  return online ? { label: 'Start the class', icon: 'present' } : { label: 'Open the class', icon: 'classes' };
+}
+
 type Props = {
   o: Occurrence;
   c?: ClassDoc;
@@ -83,8 +90,7 @@ export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learn
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
   const own = isClass && s.title && s.title !== c?.name && s.title !== item?.title ? s.title : '';
   const link = joinUrl(s);
-  const canStart = isClass || s.online;
-  const go = !isClass ? (link ? joinText(s) : s.live ? 'Join' : 'Start now') : item ? (canTeachLive(mode) ? 'Start teaching' : 'Open the lesson') : online ? 'Start the class' : 'Open the class';
+  const go = sessionGo(s, item, online);
   return (
     <div className="ttb-card">
       <div className="ttb-card-top">
@@ -133,11 +139,11 @@ export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learn
         {!isClass && s.online && !external(s) && !lone && (mine || !!s.guest) && <GuestInvite s={s} o={o} mine={mine} />}
         {s.notes && <li className="ttb-notes">{s.notes}</li>}
       </ul>
-      {(canStart || mine) && (
+      {(go || mine) && (
         <div className="ttb-card-go">
-          {canStart && (
+          {go && (
             <button type="button" className={'btn ttb-go' + (isClass || isNow(o) || s.live ? ' primary' : '')} onClick={onStart} data-autofocus>
-              {go}
+              {go.label}
             </button>
           )}
           {mine && (

@@ -141,12 +141,12 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
         </div>
         {days.map(([day, label]) => <section key={day} aria-label={label}>
           <h3>{label}</h3>
-          {versions.filter((v) => dayOf(v.at) === day).map((v) => <div key={v.id} className={'dh-row' + (at === v.id ? ' on' : '')}>
+          {versions.filter((v) => dayOf(v.at) === day).map((v) => <div key={v.id} className={'dh-row' + (at === v.id ? ' on' : '')} data-menu-row>
             <button type="button" className="dh-pick" aria-pressed={at === v.id} onClick={() => setAt(v.id)}>
               <b>{named(v) || clock(v.at)}</b><small>{named(v) ? clock(v.at) + ' · ' : ''}{v.author}</small>
             </button>
             {canEdit && <MoreButton label={`More for ${named(v) || clock(v.at)}`} items={() => [
-              { label: named(v) ? 'Change the name…' : 'Name this version…', icon: 'edit', onClick: () => void name(v) },
+              { label: named(v) ? 'Change the name…' : 'Name this version…', icon: 'rename', onClick: () => void name(v) },
               { label: 'Restore this version…', icon: 'history', onClick: () => void restore(v) },
             ]} />}
           </div>)}

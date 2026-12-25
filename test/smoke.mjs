@@ -2798,6 +2798,118 @@ const J = {
     } else console.log('   no plain title field here');
     return s;
   },
+  'Right-click menus: the chosen words stay chosen, instructions are spell-checked, and Print is the lesson’s own': async (b) => {
+    const s = await session(b), p = s.p;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const field = p.locator('.task-editor .ProseMirror').first(), menu = p.locator('.ctx-menu');
+    await field.waitFor();
+    const rows = () => menu.locator('.ctx-l').allInnerTexts();
+    await field.locator('p').last().click(); await p.keyboard.press('ControlOrMeta+End'); await p.keyboard.press('Enter'); await p.keyboard.type('She crossed the wonderful ocean');
+    // Esc puts the reader back in the text with the same words chosen, so the next key works on them.
+    const at = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('.task-editor .ProseMirror'), 4); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('wonderful'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 9); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } });
+    await p.mouse.dblclick(at.x, at.y); await p.mouse.click(at.x, at.y, { button: 'right' }); await menu.waitFor(); await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
+    await p.keyboard.type('blue');
+    if (!(await field.innerText()).includes('She crossed the blue ocean')) throw Error('After Esc the chosen word was not kept: ' + (await field.innerText()).slice(-80));
+    // A right-click away from chosen words is about the page, not about them.
+    await p.mouse.dblclick(at.x - 60, at.y);
+    await p.locator('.suite-topbar').click({ button: 'right', position: { x: 560, y: 4 } }); await menu.waitFor();
+    let has = await rows();
+    if (has.includes('Copy')) throw Error('Copy was offered away from the chosen words: ' + has.join(', '));
+    if (!has.includes('Print…') || has.includes('Print this page')) throw Error('Print is not the lesson’s own: ' + has.join(', '));
+    await menu.getByRole('menuitem', { name: /^Print…/ }).click(); await p.getByRole('dialog').filter({ hasText: /Worksheet|Print/ }).first().waitFor(); await p.keyboard.press('Escape');
+    // The instruction has the same suggestions as the task's text.
+    const instr = p.locator('.instr-editor').first(); await instr.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Work with a partnr now');
+    await p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'partnr'), null, { timeout: 120000 });
+    const bad = await p.evaluate(() => { const r = [...CSS.highlights.get('elt-spelling')].find((x) => x.toString() === 'partnr').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.click(bad.x, bad.y, { button: 'right' }); await menu.locator('.ctx-spell').getByRole('menuitem', { name: 'partner', exact: true }).click();
+    if (!/Work with a partner now/.test(await instr.innerText())) throw Error('The suggestion did not go into the instruction: ' + await instr.innerText());
+    // Make Version B in the task list makes one version.
+    const count = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.includes('/tasks/') && v.variant === 'B').length), had = await count();
+    await p.locator('.task-row').last().click({ button: 'right' }); await menu.getByRole('menuitem', { name: 'Make Version B' }).click();
+    await p.locator('.task-list .task-row:has-text("Version B")').first().waitFor(); await p.waitForTimeout(800);
+    if (await count() !== had + 1) throw Error('Make Version B made ' + (await count() - had) + ' versions.');
+    // The Paper view: a page break is one step, and Ctrl+Z takes it off again.
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+    const block = p.locator('.sh-block.pick').nth(1); await block.waitFor(); await block.click({ button: 'right' }); await menu.waitFor(); has = await rows();
+    if (!has.includes('Print…')) throw Error('A task in the Paper view has no Print…: ' + has.join(', '));
+    await menu.getByRole('menuitem', { name: /^Start on a new page/ }).click(); await p.locator('.sh-break-chip').first().waitFor(); await p.getByText('Starts on a new page.').waitFor();
+    await p.keyboard.press('ControlOrMeta+z'); await p.locator('.sh-break-chip').first().waitFor({ state: 'detached' });
+    return s;
+  },
+  'Right-click menus: the Timetable, the Resource Hub, people, class cards and empty space have their own, and Paste after keeps the question': async (b) => {
+    const s = await session(b), p = s.p, menu = p.locator('.ctx-menu');
+    const rows = () => menu.locator('.ctx-l').allInnerTexts();
+    const same = (have, want, what) => { if (have.join('|') !== want.join('|')) throw Error(`${what}: ${have.join(', ')}. It should be: ${want.join(', ')}`); };
+    const open = async (loc, o = {}) => { await loc.click({ button: 'right', ...o }); await menu.waitFor(); return rows(); };
+    const choose = (name) => menu.getByRole('menuitem', { name, exact: true }).click();
+    const close = async () => { await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' }); };
+    // The page's own menu: nothing the browser has already.
+    await p.goto(`${BASE}/classes`); await p.locator('.ch-card').first().waitFor();
+    let has = await open(p.locator('.suite-topbar'), { position: { x: 560, y: 4 } });
+    if (has.some((x) => /^(Back|Reload)$/.test(x))) throw Error('The page menu still has Back or Reload: ' + has.join(', '));
+    await close();
+    // A class card.
+    const card = p.locator('.ch-card').first();
+    same(await open(card.locator('h2 a')), ['Open', 'Open in a new tab', 'Copy the link', 'Class settings', 'Message the class'], 'A class card');
+    await choose('Class settings'); await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
+    await open(card.locator('h2 a')); await choose('Message the class'); await p.waitForURL(/\/people\?.*c=/); await p.locator('.pp-main.is-chat').waitFor();
+    // A person in the list: Message and the calls.
+    const cls = await p.evaluate(async (d) => { const { addSession } = await import('/src/lib/sessions.ts'); const at = new Date(); at.setHours(10, 0, 0, 0); await addSession({ owner: 'teacher1', ownerName: 'Test teacher', kind: 'class', title: 'Menu lesson', classId: d.classId, itemId: d.itemId, start: at.getTime(), mins: 60, weeks: 1, online: false, live: null }); return d.classId; }, s.demo);
+    await p.goto(`${BASE}/people?show=learners`); await p.locator('.pp-row').first().waitFor();
+    const fresh = p.locator('.pp-row').filter({ hasText: 'No messages yet' }).first(), who = await fresh.locator('b').innerText();
+    same(await open(fresh), ['Message', 'Audio call', 'Video call'], 'A learner in the list');
+    await choose('Message'); await p.waitForURL(/[?&]c=/); await p.locator('.chat-head', { hasText: who }).waitFor();
+    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Delete chat for everyone'], 'Their chat in the list');
+    await close();
+    // The Timetable: a session, and an empty time.
+    await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();
+    same(await open(ev, { position: { x: 20, y: 12 } }), ['Start teaching', 'Edit', 'Take out'], 'A session');
+    if (await p.locator('.ttb-pop').count()) throw Error('A right-click opened the session’s card as well.');
+    await choose(/^Edit/); await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
+    const box = await ev.boundingBox();
+    await p.mouse.click(box.x + 20, box.y + box.height + 60, { button: 'right' }); await menu.waitFor(); same(await rows(), ['New session here'], 'An empty time');
+    await choose('New session here'); await p.locator('.ttb-pop-quick').waitFor(); await p.keyboard.press('Escape'); await p.locator('.ttb-pop-quick').waitFor({ state: 'detached' });
+    await open(ev, { position: { x: 20, y: 12 } }); await choose(/^Take out/); await ev.waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await ev.waitFor();
+    // A Resource Hub card, saved from its menu.
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs['resourceHubPublished/hubm'] = { id: 'hubm', resourceType: 'lesson', collectionId: 'upr', number: '', title: 'Talk about plans', summary: 'Plans.', focus: 'going to', level: 'A2', minutes: 30, interaction: 'Pairs', prep: 'None', energy: 2, mode: 'Face-to-face and online', publishedAt: Date.now(), edition: 1, sections: [{ id: 'a', title: 'Talk', audience: 'learner', kind: 'task', instructions: 'Talk.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'What are you going to do?' }] }] } }] }; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await p.goto(`${BASE}/resource-hub`); const hub = p.locator('.hb-card', { hasText: 'Talk about plans' }).first(); await hub.waitFor();
+    same(await open(hub), ['Open', 'Save', 'Add to a class…'], 'A Resource Hub card');
+    await choose('Save'); await hub.locator('.hb-save-mark.saved').waitFor(); same(await open(hub), ['Open', 'Remove from Saved', 'Add to a class…'], 'A saved card');
+    await choose('Add to a class…'); await p.getByRole('dialog').first().waitFor();
+    // Empty space in My Files; the rest of the new things are one step in.
+    await p.goto(`${BASE}/my-files?show=files`); await p.locator('.ma-files').waitFor(); await p.waitForTimeout(600);
+    const empty = async () => { const r = await p.locator('.ma-files').boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height - 6, { button: 'right' }); await menu.waitFor(); return rows(); };
+    has = await empty(); same(has.filter((x) => x !== 'Select all'), ['New folder', 'Upload files…', 'New'], 'Empty space in My Files');
+    await choose(/^New$/); await menu.getByRole('menuitem', { name: 'Collab document', exact: true }).waitFor(); if ((await rows()).includes('New folder')) throw Error('New › repeats New folder'); await close();
+    // A question in a task: Paste after, and Ctrl+V with it chosen, keep it. One Undo takes the words away.
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await p.goto(`${BASE}/class/${cls}/lesson/${s.demo.itemId}`);
+    const field = p.locator('.task-editor .ProseMirror').first(); await field.waitFor(); await field.locator('p').last().click(); await p.keyboard.press('ControlOrMeta+End');
+    for (const how of ['menu', 'keys']) {
+      const q = field.locator('[data-node-view-wrapper]').first(), n = await field.locator('[data-node-view-wrapper]').count(), before = await field.innerText();
+      await p.evaluate(() => navigator.clipboard.writeText('pasted words'));
+      has = await open(q); if (!has.includes('Paste after') || has.includes('Paste')) throw Error('A question has no Paste after: ' + has.join(', '));
+      if (how === 'menu') await choose(/^Paste after/); else { await close(); await p.keyboard.press('ControlOrMeta+v'); }
+      await field.getByText('pasted words').waitFor();
+      if (await field.locator('[data-node-view-wrapper]').count() !== n) throw Error(`Pasting (${how}) took the question away.`);
+      await p.keyboard.press('ControlOrMeta+z'); await field.getByText('pasted words').waitFor({ state: 'detached' });
+      if (await field.innerText() !== before) throw Error(`One Undo after pasting (${how}) did not leave the task as it was.`);
+    }
+    // On a phone, a long press opens the same menu, and lifting the finger does nothing more.
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await p.context().storageState() }), f = await c.newPage();
+    f.on('pageerror', (e) => s.errors.push('phone: ' + e.message));
+    await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
+    const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
+    const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await f.waitForTimeout(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
+    await f.goto(`${BASE}/timetable`); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
+    const r = await block.boundingBox();
+    same(await hold(r.x + 40, r.y + 16), ['Start teaching', 'Edit', 'Take out', 'Cancel'], 'A long press on a session');
+    await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    same(await hold(r.x + 40, r.y + r.height + 40), ['New session here', 'Cancel'], 'A long press on an empty time');
+    if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
+    await c.close();
+    return s;
+  },
   'Words joined by a linking mark, a line break or a gap are checked one by one': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -5888,7 +6000,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share with colleagues…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -5922,7 +6034,7 @@ const J = {
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
     await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Share with colleagues…');
+    await menu(); await choose('Share…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     const copy = p.locator('.cw-row', { hasText: 'Second lesson (copy)' });
     await menu(copy); await choose('Delete');
@@ -5948,7 +6060,7 @@ const J = {
     await p.getByRole('button', { name: 'Class actions', exact: true }).focus(); await p.keyboard.press('Enter');
     await p.getByRole('menuitem', { name: 'Class settings', exact: true }).waitFor();
     const all = (await names()).join('|');
-    for (const t of ['Class settings', 'Send an announcement', 'ideo room', 'Archive class', 'Delete class…']) if (!all.includes(t)) throw Error(`The class’s ⋯ has no ${t}: ${all}`);
+    for (const t of ['Class settings', 'Send an announcement', 'ideo room', 'Archive class', 'Delete class']) if (!all.includes(t)) throw Error(`The class’s ⋯ has no ${t}: ${all}`);
     await p.keyboard.press('Escape');
     // An old link to the Portfolio tab lands on Learners, and the learner opened there shows their portfolio.
     await p.goto(`${BASE}/class/${classId}?tab=portfolio`);
@@ -8807,13 +8919,13 @@ const J = {
     await s.p.goto(`${BASE}/admin?org=o1&tab=library`);
     // A folder another admin made: its files are in that admin's space, so the page says who can delete it.
     await s.p.getByRole('button', { name: 'More for Sofia’s papers' }).click();
-    await s.p.getByRole('menuitem', { name: 'Delete the folder' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await s.p.getByText(/^Sofia Rossi made “Sofia’s papers”, so only they can delete it/).waitFor();
     await s.p.getByRole('button', { name: 'Got it' }).click();
     if (await s.p.getByRole('button', { name: 'More for General' }).count()) throw Error('The library’s first section can be deleted');
     // A section, with its folder and its file.
     await s.p.getByRole('button', { name: 'More for Exams' }).click();
-    await s.p.getByRole('menuitem', { name: 'Delete the section' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
     await s.p.getByText(/Its 1 file goes to the recycle bin in your My Files for 30 days/).waitFor();
     await s.p.getByRole('button', { name: 'Delete section' }).click();

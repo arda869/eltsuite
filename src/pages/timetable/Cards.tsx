@@ -135,10 +135,10 @@ export function QuickCreate({ start, end, classes, colleagues, lastClass, me, pr
 // "3 more" in the month: that day's sessions.
 export function MoreList({ day, list, onPick }: { day: number; list: GridEv[]; onPick: (ev: GridEv, at: DOMRect) => void }) {
   return (
-    <div className="ttb-morelist">
+    <div className="ttb-morelist" data-hold>
       <b className="ttb-morelist-d">{longDay(day)}</b>
       {list.map((ev) => (
-        <button key={ev.key} type="button" className="ttb-chip" style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+        <button key={ev.key} type="button" data-occ={ev.key} className="ttb-chip" style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
           <i aria-hidden="true" />
           <span className="ttb-chip-t">{clockRange(ev.o.start, ev.o.end)}</span>
           <b>{ev.o.s.title || 'Untitled'}</b>

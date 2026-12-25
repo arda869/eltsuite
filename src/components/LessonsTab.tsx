@@ -110,7 +110,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
       ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
-    { label: 'Share with colleagues…', icon: 'groups', onClick: () => setWin('share') },
+    { label: 'Share…', icon: 'person', onClick: () => setWin('share') },
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -129,7 +129,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     : null;
   const date = dateOnRow(item);
   return (
-    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind}>
+    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
       <ItemTile item={item} label />
       <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>
@@ -178,7 +178,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc;
   };
   const note = [t.hidden ? 'Hidden' : '', t.locked ? 'Locked' : ''].filter(Boolean).join(', ');
   return (
-    <div className="cw-topic-head">
+    <div className="cw-topic-head" data-menu-row>
       {editing ? (
         <input className="topic-input" autoFocus aria-label="Topic name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save(true)} onKeyDown={(e) => { if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.stopPropagation(); save(false); } }} />
       ) : (

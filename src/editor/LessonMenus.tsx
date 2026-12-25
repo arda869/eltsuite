@@ -1,5 +1,5 @@
 import { tr } from '../lib/terms';
-import { keyLabel } from '../lib/keys';
+import { keyHint } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODES, type LessonMode } from '../lib/lessonMode';
@@ -128,7 +128,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.rename ? [{ label: 'Rename lesson', icon: 'info', keys: ['title', 'lesson details'], disabled: !c.canEdit, run: c.rename }] : []),
       ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], icon: KIND_ICON[k], tone: k, checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
       ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
-      ...(c.share ? [{ label: 'Share with colleagues…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
+      ...(c.share ? [{ label: 'Share…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
       'sep',
       // One row for each thing: the worksheet's and the plan's windows print them and make a PDF or a Word file.
       ...(c.slides || c.offline ? [{ label: 'Download', icon: 'download', items: [
@@ -141,7 +141,7 @@ export function LessonMenus(c: LessonMenuContext) {
         ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
       ] },
       ...(c.versionHistory ? ['sep' as const, { label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
-      ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson…', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
+      ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
     ] },
     { label: 'Edit', items: [
       command('undo', () => { chain().undo().run(); }, { disabled: noText || !ed!.can().undo() }),
@@ -161,7 +161,7 @@ export function LessonMenus(c: LessonMenuContext) {
       command('moveDown', () => { ed!.commands.focus(); moveBlock(ed!, 1); }, { disabled: noText }),
       { label: 'Duplicate task', icon: 'copy', keys: ['copy'], disabled: !c.canEdit || !c.hasTask, run: c.duplicateTask },
       ...(c.copyTask ? [{ label: 'Copy to another lesson…', icon: 'copy', keys: ['copy to another class', 'duplicate'], disabled: !c.canEdit || !c.hasTask, run: c.copyTask }] : []),
-      ...(c.deleteTask ? [{ label: 'Delete task…', icon: 'trash', danger: true, disabled: !c.canEdit || !c.hasTask, run: c.deleteTask }] : []),
+      ...(c.deleteTask ? [{ label: 'Delete task', icon: 'trash', danger: true, disabled: !c.canEdit || !c.hasTask, run: c.deleteTask }] : []),
       'sep',
       { label: 'Copy as text', icon: 'copy', keys: ['copy for ai', 'plain text', 'brackets', 'suitescript', 'export as text'], disabled: !c.canEdit, items: [
         { label: 'Copy this task as text', icon: 'copy', disabled: !c.hasTask, run: () => c.copyAsText('task') },
@@ -171,9 +171,9 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     { label: 'View', items: [
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
-      ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, hint: keyLabel('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
+      ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, hint: keyHint('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
-      { label: 'Paper view', checked: c.view.paper, hint: keyLabel('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      { label: 'Paper view', checked: c.view.paper, hint: keyHint('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
       ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),

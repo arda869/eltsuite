@@ -1,9 +1,11 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { keyLabel } from '../lib/keys';
+import { keyLabel, keyHint } from '../lib/keys';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
+import { useLongPress } from './longPress';
+import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { menuSize, placeAtPointer } from './placeMenu';
@@ -13,28 +15,72 @@ import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer'
 // <MenuHost/> is mounted once, next to the dialogs.
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
-// or one of a set of choices. tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string } | 'sep'; // group: a small heading above this item, for the ones that belong together
+// or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean } | 'sep'; // group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
 
 let setter: ((o: Open) => void) | null = null;
 
-export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[]) {
+// A row's ••• and a right-click on the row are one menu. The button keeps its list here (moreRef), the row says
+// data-menu-row, and the page-wide menu below shows the button's own list where the pointer is.
+const MORE = new WeakMap<Element, (button: HTMLElement) => MenuItem[]>();
+export const moreRef = (items: (button: HTMLElement) => MenuItem[]) => (el: HTMLElement | null) => { if (el) { el.dataset.more = ''; MORE.set(el, items); } };
+function rowMenu(t: HTMLElement): { button: HTMLElement; items: MenuItem[] } | null {
+  const row = t.closest<HTMLElement>('[data-menu-row]');
+  const button = row && [...row.querySelectorAll<HTMLButtonElement>('[data-more]')].find((b) => b.closest('[data-menu-row]') === row && !b.disabled);
+  return button ? { button, items: MORE.get(button)!(button) } : null;
+}
+// A second list (“Copy…”) of a menu opened with the right button comes where the first one was.
+let pointed: { button: HTMLElement; x: number; y: number } | null = null;
+
+// Pressing the ••• itself.
+export function openMore(el: HTMLElement, items: MenuItem[], onClose?: () => void) { pointed = null; openMenuAt(el, items, onClose); }
+
+// What “Print” in the page-wide menu does here. A page that is itself something to print gives its own way;
+// one with nothing to print (teaching live, a learner's lesson) gives null and has no such row.
+const PRINTS: { run: (() => void) | null }[] = [];
+export function usePagePrint(run: (() => void) | null, on = true) {
+  const own = useRef<{ run: (() => void) | null }>({ run });
+  own.current.run = run;
+  useEffect(() => {
+    if (!on) return;
+    const mine = own.current;
+    PRINTS.push(mine);
+    return () => void PRINTS.splice(PRINTS.indexOf(mine), 1);
+  }, [on]);
+}
+
+// The second list of a menu (“New ›”): it comes where the first one was.
+let last: { x: number; y: number; anchorTop?: number } = { x: 0, y: 0 };
+export const openNext = (items: MenuItem[]) => void setter?.({ ...last, items, sheet: phoneSheet() });
+
+// spelling: the words offered for a word underlined in red (spellingAt), above the rest.
+export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], spelling: SpellingOffer | null = null) {
   const list = items.filter((it, i, a) => it !== 'sep' || (i > 0 && i < a.length - 1 && a[i - 1] !== 'sep'));
   if (!list.length || !setter) return;
   e.preventDefault();
   e.stopPropagation();
-  setter({ x: e.clientX, y: e.clientY, items: list, sheet: phoneSheet() });
+  pointed = null;
+  setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet() });
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
 // when it closes, so the button can turn its chevron back.
 export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
+  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose }); }
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
   setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: document.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose });
+}
+
+// The words selected on the page, when the click is on them (or the menu key was pressed): never words elsewhere.
+function selectedAt(e: MouseEvent): string {
+  const s = window.getSelection(), text = s?.toString() ?? '';
+  if (!text || !s!.rangeCount) return '';
+  if ((e as PointerEvent).pointerType === '') return text;
+  return [...s!.getRangeAt(0).getClientRects()].some((r) => e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) ? text : '';
 }
 
 export function MenuHost() {
@@ -42,6 +88,7 @@ export function MenuHost() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd);
+  useLongPress();
   useEffect(() => {
     const done = open?.onClose;
     return done ? () => done() : undefined;
@@ -56,25 +103,27 @@ export function MenuHost() {
       const link = t.closest('a[href]') as HTMLAnchorElement | null;
       const spelling = field ? spellingAt(e) : null;
       const saved=field?captureFieldSelection(field):null;
-      const text = saved?.text ?? window.getSelection()?.toString() ?? '';
+      const text = saved?.text ?? selectedAt(e);
+      const row = field ? null : rowMenu(t);
+      pointed = row ? { button: row.button, x: e.clientX, y: e.clientY } : null;
       const items: MenuItem[] = [];
       const copy = (v: string) => void copyText(v).catch(() => {});
       if (field) {
         items.push(
-          { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
-          { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
-          { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => void (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
+          { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !text||!!(field as HTMLInputElement).readOnly||!!(field as HTMLInputElement).disabled, onClick: () => void editFieldClipboard(field,'cut',saved!) },
+          { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !text, onClick: () => void editFieldClipboard(field,'copy',saved!) },
+          { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => void (navigator.clipboard?.readText ? navigator.clipboard.readText() : Promise.reject()).then((v) => (field.focus(), document.execCommand('insertText', false, v))).catch(() => (field.focus(), void tell(`Your browser doesn’t let menus paste. Press ${keyLabel('Mod+V')} to paste.`))) },
           'sep',
-          { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
+          { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => (field.focus(), document.execCommand('selectAll')) },
         );
-      } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), onClick: () => copy(text) });
+      } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
       if (link) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), { label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') }, { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
+      if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
+      const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
       if (!items.length)
         items.push(
-          ...(document.querySelector('.sp-launch, .sp-pill') ? [{ label: 'Search ELT Suite', icon: 'search', hint: keyLabel('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
-          { label: 'Back', icon: 'back', disabled: window.history.length < 2, onClick: () => window.history.back() },
-          { label: 'Reload', icon: 'sync', onClick: () => window.location.reload() },
-          { label: 'Print this page', icon: 'print', hint: keyLabel('Mod+P'), onClick: () => window.print() },
+          ...(document.querySelector('.sp-launch, .sp-pill') ? [{ label: 'Search ELT Suite', icon: 'search', hint: keyHint('Mod+K'), onClick: () => window.dispatchEvent(new CustomEvent('elt-open-search', { detail: '' })) } as MenuItem, 'sep' as MenuItem] : []),
+          ...(!print ? [{ label: 'Print this page', icon: 'print', hint: keyHint('Mod+P'), onClick: () => window.print() } as MenuItem] : print.run ? [{ label: 'Print…', icon: 'print', onClick: print.run } as MenuItem] : []),
           'sep',
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
@@ -140,7 +189,9 @@ export function MenuHost() {
             aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
+            aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
+              last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
               setOpen(null);
               it.onClick();
             }}
@@ -148,6 +199,7 @@ export function MenuHost() {
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.next && <Chevron side size={12} />}
             {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>
           </Fragment>

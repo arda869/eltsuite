@@ -164,7 +164,7 @@ export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, 
                 {list.map(([k, what]) => (
                   <span key={k + what} className="sx-key">
                     <span className="sx-kbd">
-                      {k.split(' ').map((x, i) => (
+                      {k.split(/ |(?<=\w)\+/).map((x, i) => (
                         <kbd key={i}>{x}</kbd>
                       ))}
                     </span>

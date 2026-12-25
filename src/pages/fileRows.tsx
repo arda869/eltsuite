@@ -54,7 +54,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
   const first: DocumentMenuItem[] = [
     ...(teacher && d.kind === 'doc' ? [{ label: 'New document', icon: 'pages', keys: ['blank', 'make a document'], disabled: busy, run: make }] : []),
     ...(owner || take ? [{ label: 'Make a copy', icon: 'copy', keys: ['duplicate', 'save as'], disabled: busy, run: copy }] : []),
-    ...(owner ? [{ label: 'Share…', icon: 'groups', keys: ['colleagues', 'link', 'send'], run: share }] : []),
+    ...(owner ? [{ label: 'Share…', icon: 'person', keys: ['colleagues', 'link', 'send'], run: share }] : []),
     'sep',
     ...(canRename ? [{ label: 'Rename', icon: 'rename', keys: ['title', 'name'], run: rename }] : []),
     // A file in the organisation library is moved there, not in My Files.

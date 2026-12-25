@@ -188,7 +188,7 @@ import { MiniTools, useMiniBoards } from '../minigames/MiniTeach';
 import { MiniFace, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { TaskVersionsDialog, WhoSeesDialog } from '../components/TaskDialogs';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
 import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { PollPane } from '../components/Poll';
@@ -1443,13 +1443,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const after = step < 0 ? mains[i] : mains[i + 1];
     void reorder(t.id, after ? tasks.indexOf(after) : tasks.length);
   }
-  function sectionMenu(t: Task): MenuItem[] {
-    if (preview || viewer || teachingHere) return [];
+  function moveRows(t: Task): MenuItem[] {
     const mains = tasks.filter((x) => !isVariant(x)), i = mains.indexOf(t);
     return [
-      { label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(() => { const input = document.querySelector<HTMLInputElement>(`[data-section="${t.id}"]`); input?.focus(); input?.select(); }, 0) },
       { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => moveRow(t, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: i >= mains.length - 1, onClick: () => moveRow(t, 1) },
+    ];
+  }
+  function sectionMenu(t: Task): MenuItem[] {
+    if (preview || viewer || teachingHere) return [];
+    return [
+      { label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(() => { const input = document.querySelector<HTMLInputElement>(`[data-section="${t.id}"]`); input?.focus(); input?.select(); }, 0) },
+      ...moveRows(t),
       'sep',
       { label: 'Remove', icon: 'trash', danger: true, onClick: () => void removeSection(t) },
     ];
@@ -1477,6 +1482,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       ...(!isFile ? [{ label: 'Who sees this…', icon: 'person', onClick: onIt('who') }, 'sep' as const,
         { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: 'eye', onClick: () => void setTaskFlags(classId, itemId, t.id, { hidden: !t.hidden }) },
         { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void setTaskFlags(classId, itemId, t.id, { locked: !t.locked }) }] : []),
+      ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows(t)] : []),
       ...(!teachingHere ? ['sep' as const, ...(!isVariant(t) ? copyRows(t) : []), { label: 'Delete', icon: 'trash', danger: true, onClick: () => void remove(t) }] : []),
     ];
   }
@@ -1510,8 +1516,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // An action chosen from the right-click menu, once its task is the open one.
   const [rowNext, setRowNext] = useState<{ id: string; run: 'who' | 'versions' | 'make' } | null>(null);
+  const rowDone = useRef<typeof rowNext>(null);
   useEffect(() => {
-    if (!rowNext || task?.id !== rowNext.id || !draft || !editorKey.startsWith(rowNext.id + ':')) return;
+    // Once for each choice: another render can come before the state is empty, and two Version Bs were made.
+    if (!rowNext || rowDone.current === rowNext || task?.id !== rowNext.id || !draft || !editorKey.startsWith(rowNext.id + ':')) return;
+    rowDone.current = rowNext;
     setRowNext(null);
     if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
   }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1576,11 +1585,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   };
   // A paper break before a task (in the Paper view only, never on screen): it starts in the next
   // column or on a new page. Kept with the task's paper settings, not in its content.
+  // Undo (or Ctrl+Z) puts back what was there.
   const setPaperBreak = (id: string, kind: PaperBreak | null) => {
     const t = tasks.find((x) => x.id === id);
     if (!t || t.kind === 'section') return;
-    const { breakBefore: _old, ...rest } = t.print ?? {};
-    void setTaskFlags(classId, itemId, id, { print: kind ? { ...rest, breakBefore: kind } : rest }).catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
+    const was = t.print?.breakBefore ?? null;
+    const put = (to: PaperBreak | null) => {
+      const { breakBefore: _old, ...rest } = tasksToday.current.find((x) => x.id === id)?.print ?? {};
+      return setTaskFlags(classId, itemId, id, { print: to ? { ...rest, breakBefore: to } : rest });
+    };
+    const saved = put(kind);
+    // At once, not when the save has come back: Ctrl+Z straight after is about this.
+    showUndo(!kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was));
+    void saved.catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
   };
   // Where a task's activity prints. Moving it is one step, and Undo (or Ctrl+Z) puts it back.
   const tasksToday = useRef(tasks);
@@ -1610,6 +1627,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
+
+  // “Print…” in the right-click menus: the worksheet window, never a picture of the editor. Teaching live and as a
+  // learner there is nothing to print.
+  const printLesson = canSendPdf(lessonMode) && !teachingHere && mode === 'edit' ? () => void flush().then((ok) => { if (ok !== false) setWorksheet(true); }) : null;
+  usePagePrint(printLesson);
 
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? (
@@ -2455,6 +2477,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onDensity={viewer ? undefined : chooseDensity}
                     onBreak={viewer ? undefined : setPaperBreak}
                     onPlace={viewer ? undefined : setPaperPlace}
+                    onPrint={printLesson ?? undefined}
                     blocks={sheetTasks.map((t) => {
                       const p = sheetData.byId[t.id];
                       const on = t.id === task.id && sheetEdit;

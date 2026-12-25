@@ -96,7 +96,7 @@ export async function oneList(s, base, axe, out) {
   await p.getByRole('tab', { name: /^My Files/ }).click();
   const menu = (name) => p.getByRole('button', { name: `More for ${name}`, exact: true }).click();
   for (const [was, now] of [['School trip', 'Museum trip'], ['Weather report', 'Weather in May']]) {
-    await menu(was); await item(p, 'Rename…').click();
+    await menu(was); await item(p, 'Rename').click();
     const field = p.locator('.ask-scrim input, .ask input').first(); await field.fill(now); await field.press('Enter');
     await row(p, now).waitFor();
   }
@@ -105,17 +105,17 @@ export async function oneList(s, base, axe, out) {
 
   // Deleting names the lessons that use it, and Undo brings it back.
   const lesson = await p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}`].title, demo);
-  await menu('At the café'); await item(p, 'Delete…').click();
+  await menu('At the café'); await item(p, 'Delete').click();
   const ask = p.locator('.ask-scrim'); await ask.getByText(lesson).waitFor();
   assert.match(await ask.innerText(), /Delete “At the café”\?[\s\S]*recycle bin in My Files for 30 days[\s\S]*that lesson too/);
   await axe(p, 'Delete a recording that a lesson uses', out);
   await ask.getByRole('button', { name: 'Delete recording' }).click(); await row(p, 'At the café').waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Undo' }).click(); await row(p, 'At the café').waitFor();
   // Nothing uses it: it goes at once, with Undo.
-  await menu('Market tour'); await item(p, 'Delete…').click(); await p.getByText('Deleted “Market tour”.').waitFor();
+  await menu('Market tour'); await item(p, 'Delete').click(); await p.getByText('Deleted “Market tour”.').waitFor();
   assert.equal(await row(p, 'Market tour').count(), 0, 'neither the finished video nor its project is left in the list');
   await p.getByRole('button', { name: 'Undo' }).click(); await row(p, 'Market tour').waitFor();
-  await menu('Untouched video'); await item(p, 'Delete…').click();
+  await menu('Untouched video'); await item(p, 'Delete').click();
   await p.locator('.ask-scrim').getByText('A finished video made from it stays. You can’t undo this.').waitFor();
   await p.getByRole('button', { name: 'Delete video' }).click(); await row(p, 'Untouched video').waitFor({ state: 'detached' });
 

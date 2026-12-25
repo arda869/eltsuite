@@ -10,6 +10,7 @@ import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
 import { useTeacherSessions } from '../lib/sessions';
 import { UiIcon } from './UiIcon';
+import type { MenuItem } from './ContextMenu';
 import { PersonFace } from './avatars';
 
 // Calls: the call window (beside the work, or the whole screen), the ringing card for a call
@@ -181,6 +182,24 @@ function useRing(on: boolean) {
   }, [on]);
 }
 
+async function callChat(c: Chat, me: Person, kind: CallKind) {
+  try {
+    const k = await startChatCall(c, me, kind);
+    openCall({ url: k.url, title: chatTitle(c, me.key), kind: k.kind, chatId: c.id, code: k.code });
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
+  } catch (e) {
+    void tell(callStartError(e, 'We couldn’t start the call. Try again.'));
+  }
+}
+const joinCall = (c: Chat, me: Person) => { const on = callOn(c); if (on) openCall({ url: on.url, title: chatTitle(c, me.key), kind: on.kind, chatId: c.id, code: on.code }); };
+
+/** The same calls as rows of a person's or a chat's menu. chat: the chat with them, made if there isn't one yet. */
+export function callRows(c: Chat | undefined, me: Person, open: string | undefined, chat: () => Promise<Chat>): MenuItem[] {
+  if (callOn(c)) return open === c!.id ? [] : [{ label: 'Join the call', icon: 'phone', onClick: () => joinCall(c!, me) }];
+  const go = (kind: CallKind) => () => void chat().then((x) => callChat(x, me, kind), () => tell('We couldn’t start the call. Try again.'));
+  return [{ label: 'Audio call', icon: 'phone', onClick: go('audio') }, { label: 'Video call', icon: 'video', onClick: go('video') }];
+}
+
 // Audio and video call buttons, for a chat's header.
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -190,18 +209,14 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
     if (busy) return;
     setBusy(true);
     try {
-      const k = await startChatCall(c, me, kind);
-      openCall({ url: k.url, title: chatTitle(c, me.key), kind: k.kind, chatId: c.id, code: k.code });
-      if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
-    } catch (e) {
-      void tell(callStartError(e, 'We couldn’t start the call. Try again.'));
+      await callChat(c, me, kind);
     } finally {
       setBusy(false);
     }
   };
   if (on && open?.chatId !== c.id)
     return (
-      <button type="button" className={'btn small-btn call-join' + (compact ? ' compact' : '')} onClick={() => openCall({ url: on.url, title: chatTitle(c, me.key), kind: on.kind, chatId: c.id, code: on.code })} data-tip={`${on.byName} started a call`}>
+      <button type="button" className={'btn small-btn call-join' + (compact ? ' compact' : '')} onClick={() => joinCall(c, me)} data-tip={`${on.byName} started a call`}>
         <span className="vc-live" aria-hidden="true" /> Join
       </button>
     );

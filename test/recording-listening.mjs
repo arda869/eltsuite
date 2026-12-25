@@ -194,7 +194,7 @@ export async function gapsAndMusic(s, base, axe, out) {
   await openSaved(p, base, demo); await tools(p);
   const long = await total(p), size = async () => { await p.waitForTimeout(150); return total(p); }, repeat = p.locator('.sx-clip[aria-label*="gap to repeat"]');
   await part(p, 'Gaps to repeat'); await p.getByRole('combobox', { name: 'How long each gap is' }).or(button(p, 'How long each gap is')).first().click(); await p.getByRole('option', { name: 'As long as the line' }).click();
-  await button(p, 'Add gaps to repeat').click(); await says(p, /^5 gaps added\. Ctrl Z takes them out\.$/); assert.equal(await repeat.count(), 5);
+  await button(p, 'Add gaps to repeat').click(); await says(p, /^5 gaps added\. Ctrl\+Z takes them out\.$/); assert.equal(await repeat.count(), 5);
   near(await size(), long + 4 + 2.2 + 3.9 + 4 + 2, 0.06, 'longer by its lines'); await has(p, 'Maya, gap to repeat, 0:05.0 to 0:09.0');
   await axe(p, 'Recording editor: gaps to repeat', out);
   // One taken out closes its gap; one Ctrl Z each puts it, then all of them, back.
@@ -202,7 +202,7 @@ export async function gapsAndMusic(s, base, axe, out) {
   await p.keyboard.press('Control+z'); await p.keyboard.press('Control+z'); await p.waitForFunction(() => !document.querySelector('.sx-clip[aria-label*="gap to repeat"]')); near(await size(), long, 0.01, 'back');
   // Shorter pauses, everywhere at once.
   await tools(p); await part(p, 'Shorter pauses'); const found = p.locator('.lt').getByRole('button', { name: /^Shorten \d+ pauses$/ }); const n = Number((await found.innerText()).match(/\d+/)[0]); assert(n >= 4, `${n} pauses`);
-  await found.click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Ctrl Z puts them back\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
+  await found.click(); await says(p, new RegExp(`^${n} pauses shortened\\. The recording is 0:0\\d shorter\\. Ctrl\\+Z puts them back\\.$`)); const cut = Number((await foot(p).innerText()).match(/0:(\d\d) shorter/)[1]);
   near(long - await size(), cut, 0.6, 'the time saved'); await tools(p); await part(p, 'Shorter pauses'); await p.getByText('None that long').waitFor(); await p.keyboard.press('Control+z'); near(await size(), long, 0.01, 'all back');
   // Without a script there is nothing to repeat.
   await openSaved(p, base, demo, { ...DIALOGUE, lines: [] }, { name: 'No script' }); await tools(p); await part(p, 'Gaps to repeat'); await p.getByText('Add a script first, so we know where each line ends.').waitFor(); assert.equal(await button(p, 'Add gaps to repeat').count(), 0);

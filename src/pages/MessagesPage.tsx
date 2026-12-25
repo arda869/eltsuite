@@ -353,7 +353,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const hint = isSelf(c) ? 'Write a note…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
   // A group with no pane beside it (a small window, a learner’s chat) is looked after from its menu.
   const groupRows: MenuItem[] = [
-    ...(me.role === 'teacher' ? [{ label: 'Rename the group…', icon: 'edit', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
+    ...(me.role === 'teacher' ? [{ label: 'Rename the group', icon: 'rename', onClick: () => void renameTheGroup(c) }] satisfies MenuItem[] : []),
     ...(managesGroup(c, me.key) ? [{ label: 'Add people…', icon: 'plus', onClick: () => setAddingTo(true) }] satisfies MenuItem[] : []),
     { label: 'Leave the group…', icon: 'signOut', onClick: () => void leaveTheGroup(c, me.key).then((gone) => gone && onBack()) },
   ];

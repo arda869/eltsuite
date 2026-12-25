@@ -1,3 +1,4 @@
+import { keyHint } from '../lib/keys';
 import { FoldTop } from '../components/FoldTop';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { isSubmenu, type DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -6,6 +7,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode,
 // What the Recording editor and video mode share under the bar: the transport, the ruler, the playhead, the
 // track names at the left of each track, and the look of a clip. Each editor keeps its own work; these only draw.
 
+const tipOf = (what: string, combo: string) => (keyHint(combo) ? `${what} (${keyHint(combo)})` : what);
 export const HEAD_W = 168; // the track names on the left
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
 
@@ -85,13 +87,13 @@ export function Transport({ head, total, playing, stopWord = 'Stop', nudgeKeys =
       </span>}
       <span style={{ flex: 1 }} />
       <span className="daw-btns">
-        <button type="button" className="daw-b" disabled={split.disabled} onClick={split.onClick} aria-label="Split" data-tip="Split at the playhead (Ctrl B)">
+        <button type="button" className="daw-b" disabled={split.disabled} onClick={split.onClick} aria-label="Split" data-tip={tipOf('Split at the playhead', 'Mod+B')}>
           <Line d={['M12 3v18', 'M5 8l-3 4 3 4M19 8l3 4-3 4']} />
         </button>
-        <button type="button" className="daw-b" onClick={undo.onClick} disabled={undo.disabled} aria-label="Undo" data-tip="Undo (Ctrl Z)">
+        <button type="button" className="daw-b" onClick={undo.onClick} disabled={undo.disabled} aria-label="Undo" data-tip={tipOf('Undo', 'Mod+Z')}>
           <Line d={['M9 14 4 9l5-5', 'M4 9h10.5a5.5 5.5 0 0 1 0 11H11']} />
         </button>
-        <button type="button" className="daw-b" onClick={redo.onClick} disabled={redo.disabled} aria-label="Redo" data-tip="Redo (Ctrl Shift Z)">
+        <button type="button" className="daw-b" onClick={redo.onClick} disabled={redo.disabled} aria-label="Redo" data-tip={tipOf('Redo', 'Mod+Shift+Z')}>
           <Line d={['m15 14 5-5-5-5', 'M20 9H9.5a5.5 5.5 0 0 0 0 11H13']} />
         </button>
       </span>

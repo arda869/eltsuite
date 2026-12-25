@@ -1,15 +1,16 @@
 import { FileName } from "../components/FileName";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StudioDivider, useStudioPanels } from "./StudioPanels";
 import { SidePaneLayout, usePanels } from "../components/SidePane";
 import { VideoDialog } from "./VideoDialog";
 import { WinActions } from "../components/Window";
+import { openMenu, type MenuItem } from "../components/ContextMenu";
 import { type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
-import { isMac, keyLabel } from "../lib/keys";
+import { isMac, keyLabel, keyHint } from "../lib/keys";
 import { askText } from "../lib/ask";
 import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
@@ -364,8 +365,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     edit(rippleDelete(p, selected));
     setSelected("");
   };
-  const canSplit = !!picked && head > picked.at + 0.02 && head < end(picked) - 0.02;
-  const split = () => canSplit && setTracks((t) => ({ ...t, clips: t.clips.flatMap((c) => (c.id === selected ? splitClip(c, head) : [c])) }));
+  const canSplitAt = (at: number) => !!picked && at > picked.at + 0.02 && at < end(picked) - 0.02, canSplit = canSplitAt(head);
+  const split = (at = head) => canSplitAt(at) && setTracks((t) => ({ ...t, clips: t.clips.flatMap((c) => (c.id === selected ? splitClip(c, at) : [c])) }));
+  const detach = () => edit(detachAudio(p, selected));
   const duplicate = () => picked && pickedTrack && addClip(pickedTrack.id, { ...picked, id: newId(), at: end(picked) });
   const copy = () => { if (picked && pickedTrack) clipboard.current = { clip: structuredClone(picked), kind: pickedTrack.kind }; };
   const cut = () => { copy(); remove(); };
@@ -466,6 +468,36 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setPlaying(false);
       say(e.message);
     });
+  };
+  const playFrom = (at: number) => {
+    engine.current?.pause();
+    engine.current?.seek(at);
+    setPlaying(true);
+    void engine.current?.play(at).catch((e) => {
+      setPlaying(false);
+      say(e.message);
+    });
+  };
+  // Right-click on a clip: it is chosen first, so the rows run the same work as the keys and the panel do for it.
+  const now = useRef({ duplicate, cut, copy, remove, ripple, split, detach });
+  now.current = { duplicate, cut, copy, remove, ripple, split, detach };
+  const clipMenu = (c: VideoClip, t: VideoTrack) => (e: ReactMouseEvent) => {
+    const at = Math.max(0, (e.clientX - scroller.current!.getBoundingClientRect().left - HEAD_W + scroller.current!.scrollLeft) / pps);
+    const inside = at > c.at + 0.02 && at < end(c) - 0.02;
+    setSelected(c.id);
+    chooseTrack(t.id);
+    openMenu(e, [
+      { label: "Play from here", icon: "present", disabled: !ready || recording, onClick: () => playFrom(at) },
+      "sep",
+      { label: "Split here", icon: "videoSplit", hint: keyHint("Mod+B"), disabled: locked || !inside, onClick: () => { seek(at); now.current.split(at); } },
+      { label: "Duplicate", icon: "duplicate", hint: keyHint("Mod+D"), disabled: locked, onClick: () => now.current.duplicate() },
+      { label: "Cut", icon: "cut", hint: keyHint("Mod+X"), disabled: locked, onClick: () => now.current.cut() },
+      { label: "Copy", icon: "copyall", hint: keyHint("Mod+C"), onClick: () => now.current.copy() },
+      ...(t.kind === "video" && assets.find((a) => a.id === c.asset)?.kind === "video" ? ["sep" as const, { label: "Detach the sound", icon: "videoDetach", disabled: locked, onClick: () => now.current.detach() } as MenuItem] : []),
+      "sep",
+      { label: "Delete", icon: "trash", hint: keyHint("Delete"), danger: true, disabled: locked, onClick: () => now.current.remove() },
+      { label: "Delete and close the gap", icon: "videoRipple", hint: keyHint("Shift+Delete"), danger: true, disabled: locked, onClick: () => now.current.ripple() },
+    ]);
   };
   const drag = (
     e: ReactPointerEvent,
@@ -849,7 +881,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (!panels.right) panels.toggleRight();
   };
   const recordOff = locked && !recording;
-  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: "R", icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
+  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: keyHint("R"), icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: "File", items: [
       ...(onSaved ? [] : [
@@ -857,31 +889,31 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         { label: "Open from the list…", icon: "folder", run: () => goTo("/media?show=videos") },
         "sep" as const,
       ]),
-      { label: "Save", icon: "check", hint: keyLabel("Mod+S"), disabled: !ready || locked || saving || !begun, run: () => void pressSave() },
+      { label: "Save", icon: "check", hint: keyHint("Mod+S"), disabled: !ready || locked || saving || !begun, run: () => void pressSave() },
       { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving || !begun, run: () => void saveAsNew() },
       { label: "Video size and background…", icon: "landscape", disabled: locked || !begun, run: showSize },
-      { label: "Finish the video…", icon: "export", hint: keyLabel("Mod+E"), disabled: !ready || locked || !long, run: openFinish },
+      { label: "Finish the video…", icon: "export", hint: keyHint("Mod+E"), disabled: !ready || locked || !long, run: openFinish },
       "sep",
       { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), run: () => void discard() },
     ] },
     { label: "Edit", items: [
-      { label: "Undo", icon: "undo", hint: keyLabel("Mod+Z"), disabled: locked || !past.current.length, run: undo },
-      { label: "Redo", icon: "redo", hint: keyLabel("Mod+Y"), disabled: locked || !future.current.length, run: redo },
+      { label: "Undo", icon: "undo", hint: keyHint("Mod+Z"), disabled: locked || !past.current.length, run: undo },
+      { label: "Redo", icon: "redo", hint: keyHint("Mod+Y"), disabled: locked || !future.current.length, run: redo },
       "sep",
-      { label: "Cut", icon: "cut", hint: keyLabel("Mod+X"), disabled: locked || !picked, run: cut },
-      { label: "Copy", icon: "copy", hint: keyLabel("Mod+C"), disabled: !picked, run: copy },
-      { label: "Paste", icon: "paste", hint: keyLabel("Mod+V"), disabled: locked || !clipboard.current, run: paste },
-      { label: "Duplicate", icon: "duplicate", hint: keyLabel("Mod+D"), disabled: locked || !picked, run: duplicate },
-      { label: "Split at the playhead", icon: "videoSplit", hint: keyLabel("Mod+B"), disabled: locked || !canSplit, run: split },
-      { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: () => edit(detachAudio(p, selected)) },
+      { label: "Cut", icon: "cut", hint: keyHint("Mod+X"), disabled: locked || !picked, run: cut },
+      { label: "Copy", icon: "copy", hint: keyHint("Mod+C"), disabled: !picked, run: copy },
+      { label: "Paste", icon: "paste", hint: keyHint("Mod+V"), disabled: locked || !clipboard.current, run: paste },
+      { label: "Duplicate", icon: "duplicate", hint: keyHint("Mod+D"), disabled: locked || !picked, run: duplicate },
+      { label: "Split at the playhead", icon: "videoSplit", hint: keyHint("Mod+B"), disabled: locked || !canSplit, run: () => split() },
+      { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: detach },
       "sep",
-      { label: "Delete", icon: "trash", hint: "Del", disabled: locked || !picked, run: remove },
-      { label: "Delete and close the gap", icon: "videoRipple", hint: "Shift+Del", keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
+      { label: "Delete", icon: "trash", hint: keyHint("Delete"), disabled: locked || !picked, run: remove },
+      { label: "Delete and close the gap", icon: "videoRipple", hint: keyHint("Shift+Delete"), keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
     ] },
     { label: "Add", items: [
       { label: "Video, picture or sound…", icon: "picture", keys: ["upload", "media", "my files"], disabled: !ready || locked, run: () => setAdding("files") },
       recordTool,
-      { label: "Caption", icon: "videoCaptions", hint: "C", disabled: locked || !begun, run: addCaption },
+      { label: "Caption", icon: "videoCaptions", hint: keyHint("C"), disabled: locked || !begun, run: addCaption },
       { label: "Pause for a question", icon: "videoPause", disabled: locked || !long || p.tracks.length > 28, run: () => void freezeFrame() },
       "sep",
       ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || !begun || p.tracks.length >= 30, run: () => addTrack(kind) })),
@@ -891,9 +923,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const [doneText, doneTitle] = done.split("|");
   const showDone = () => goTo(`/my-files?show=files&q=${encodeURIComponent(doneTitle)}`);
   const dos = [
-    { label: "Split at the playhead", icon: "videoSplit", off: locked || !canSplit, run: split },
+    { label: "Split at the playhead", icon: "videoSplit", off: locked || !canSplit, run: () => split() },
     { label: "Duplicate", icon: "duplicate", off: locked, run: duplicate },
-    ...(canDetach ? [{ label: "Put its sound on a track", icon: "videoDetach", off: locked, run: () => edit(detachAudio(p, selected)) }] : []),
+    ...(canDetach ? [{ label: "Detach the sound", icon: "videoDetach", off: locked, run: detach }] : []),
     { label: "Delete and close the gap", icon: "videoRipple", off: locked, run: ripple },
     { label: "Delete", icon: "trash", off: locked, danger: true, run: remove },
   ];
@@ -984,7 +1016,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
                   return (
                     <ClipBox
                       key={c.id} kind={t.kind === "caption" ? "words" : t.kind === "audio" ? "sound" : "picture"} state={c.id === selected ? " picked" : ""}
-                      style={{ left: c.at * pps, width: w }} onDown={(side) => (e) => drag(e, c, t, side)}
+                      style={{ left: c.at * pps, width: w }} onDown={(side) => (e) => drag(e, c, t, side)} onMenu={clipMenu(c, t)}
                       button={{ label: `${name || "Caption"} at ${time(c.at)}`, picked: c.id === selected, onClick: () => { setSelected(c.id); chooseTrack(t.id); } }}
                     >
                       {t.kind !== "caption" && w > 16 && <ClipFilm asset={assets.find((a) => a.id === c.asset)} from={c.in} speed={c.speed || 1} pps={pps} width={w} />}

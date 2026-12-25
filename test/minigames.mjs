@@ -41,7 +41,7 @@ export async function minigamesHome(s, base, axe, found) {
   // The list says which game and how many words; rename, copy, delete and undo.
   await p.goto(base + '/minigames'); const row = (t) => p.locator('.af-row', { hasText: t }), menu = (t, item) => p.getByRole('button', { name: `More for ${t}`, exact: true }).click().then(() => p.getByRole('menuitem', { name: item, exact: true }).click());
   await row('Around town').getByText('Word bridge · 8 words').waitFor(); await row('Untitled minigame').getByText('Speed sort · No words yet').waitFor();
-  await menu('Around town', 'Rename…'); await p.getByRole('dialog').or(p.getByRole('alertdialog')).last().getByRole('textbox').fill('Town race'); await p.keyboard.press('Enter'); await row('Town race').waitFor();
+  await menu('Around town', 'Rename'); await p.getByRole('dialog').or(p.getByRole('alertdialog')).last().getByRole('textbox').fill('Town race'); await p.keyboard.press('Enter'); await row('Town race').waitFor();
   await menu('Town race', 'Make a copy'); await row('Town race (copy)').getByText('Word bridge · 8 words').waitFor();
   await menu('Town race (copy)', 'Delete'); await row('Town race (copy)').waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await row('Town race (copy)').waitFor();
   await p.getByRole('button', { name: 'Cards', exact: true }).click(); await p.locator('.af-card .fh-prev.img img').first().waitFor(); await axe(p, 'Minigames as cards', found);

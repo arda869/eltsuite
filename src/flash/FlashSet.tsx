@@ -8,6 +8,7 @@ import { addCard, addCards, configOf, patchCards, plainOf, putCard, removeCard, 
 import { newId } from '../lib/tasks';
 import { command, commandTip } from '../lib/editorCommands';
 import { ask, tell } from '../lib/ask';
+import { keyHint } from '../lib/keys';
 import { AiButton, AiMark, CreditCost } from '../components/AiMark';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -212,11 +213,11 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     menu: (card) => [
       { label: placeOf(cur, 'pic') && card.f[placeOf(cur, 'pic')!] ? 'Change the picture' : 'Add a picture', icon: 'picture', onClick: () => setPicFor(card.id) },
       { label: 'Listen', icon: 'music', onClick: () => say(card) },
-      { label: progress[card.id]?.star ? 'Remove the star' : 'Star', icon: 'star', onClick: () => study.star(card.id) },
+      { label: progress[card.id]?.star ? 'Remove star' : 'Star', icon: 'star', onClick: () => study.star(card.id) },
       'sep',
       { label: 'Duplicate', icon: 'duplicate', onClick: () => void duplicate(card) },
-      { label: 'Move up', icon: 'moveUp', onClick: () => move(card.id, -1) },
-      { label: 'Move down', icon: 'moveDown', onClick: () => move(card.id, 1) },
+      { label: 'Move up', icon: 'moveUp', disabled: list[0]?.id === card.id, onClick: () => move(card.id, -1) },
+      { label: 'Move down', icon: 'moveDown', disabled: list[list.length - 1]?.id === card.id, onClick: () => move(card.id, 1) },
       'sep',
       { label: 'Delete', icon: 'trash', danger: true, onClick: () => remove(card) },
     ],
@@ -356,8 +357,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Find a word', icon: 'find', run: find, shortcut: 'Mod+F' },
       'sep',
       { label: 'Duplicate card', icon: 'copy', disabled: !card, run: () => card && void duplicate(card) },
-      { label: 'Move up', icon: 'moveUp', disabled: !card, run: () => card && move(card.id, -1), shortcut: 'Alt+ArrowUp', hint: 'Alt ↑' },
-      { label: 'Move down', icon: 'moveDown', disabled: !card, run: () => card && move(card.id, 1), shortcut: 'Alt+ArrowDown', hint: 'Alt ↓' },
+      { label: 'Move up', icon: 'moveUp', disabled: !card, run: () => card && move(card.id, -1), shortcut: 'Alt+ArrowUp', hint: keyHint('Alt+Up') },
+      { label: 'Move down', icon: 'moveDown', disabled: !card, run: () => card && move(card.id, 1), shortcut: 'Alt+ArrowDown', hint: keyHint('Alt+Down') },
       'sep',
       { label: 'Delete card', icon: 'trash', danger: true, disabled: !card, run: () => card && remove(card) },
       ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); }) }] : []),
