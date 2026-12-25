@@ -150,7 +150,7 @@ async function blockUnits(c: Ctx, b: Block, names: Names): Promise<Unit[]> {
       return t ? [t] : [];
     }
     case 'note': return [words(c, [{ t: b.text }], { label: true, color: th.soft, scale: 0.86 })];
-    case 'pagebreak': return [];
+    case 'pagebreak': case 'nextcolumn': return [];
     case 'callout': return calloutUnits(c, b);
     case 'glossary': return b.items.length ? [{ ...words(c, [{ t: 'Useful words' }], { kind: 'heading', label: true, bold: true, color: th.accent, keep: true }), seam: true, page: b.items.length > 3 }, ...b.items.map((it) => words(c, [{ t: it.word, bold: true }, ...(it.d.ipa ? [{ t: ' ' }, { ipa: { text: it.d.ipa.replace(/^\/|\/$/g, ''), accent: 'RP', show: false } }] : []), ...(it.d.pos ? [{ t: ` (${it.d.pos})`, italic: true }] : []), { t: it.d.meaning ? `  ${it.d.meaning}` : '' }], { gap: 0.45 }))] : [];
     case 'dict': {
