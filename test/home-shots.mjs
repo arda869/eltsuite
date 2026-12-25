@@ -1,7 +1,7 @@
 // Screenshots of the real app for the public home page: test/home-shots-lesson.js, made and played in the
 // mock app with three learners. Never fake HTML: every picture is the app.
 // Start the mock app:  node node_modules/vite/bin/vite.js --config test/vite.config.ts --port 5197
-// Then:  BASE=http://127.0.0.1:5197 node test/home-shots.mjs [phone|live|ladders|make|tools|taboo|dominoes|cue|language|media|sheet1|sheet2|sheet3…]
+// Then:  BASE=http://127.0.0.1:5197 node test/home-shots.mjs [phone|path|ladders|make|tools|taboo|dominoes|cue|language|media|looks|ai|sheet1|sheet2|sheet3…]
 // Each is saved to public/shots as WebP, and as PNG in outputs/home-shots for review. Some also have a
 // short silent clip (MP4, needs ffmpeg) of the app doing something: a counter moving, gaps being filled in.
 // The app's clock runs slowly while a clip is filmed, so the movement is smooth, and the clip plays at full speed. Windows are 1440 × 900
@@ -9,12 +9,14 @@
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { LESSON, MORE, NOTES, PAIRS } from './home-shots-lesson.js';
+import { demoReady } from './demo-ready.mjs';
+import { TASKS, seedDense } from './dense-lesson.mjs';
+import { LESSON, LOOK, MORE, NOTES, PAIRS } from './home-shots-lesson.js';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5197';
 const root = new URL('..', import.meta.url).pathname, out = root + 'public/shots/', review = process.env.OUT || root + 'outputs/home-shots/';
 mkdirSync(out, { recursive: true }); mkdirSync(review, { recursive: true });
-const ALL = ['phone', 'live', 'ladders', 'make', 'tools', 'taboo', 'dominoes', 'cue', 'language', 'media', 'sheet1', 'sheet2', 'sheet3'];
+const ALL = ['phone', 'path', 'ladders', 'make', 'tools', 'taboo', 'dominoes', 'cue', 'language', 'media', 'looks', 'ai', 'sheet1', 'sheet2', 'sheet3'];
 const jobs = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -132,16 +134,14 @@ const firstPage = async (t, name) => {
   await save(await t.locator('.sh-sheet').first().screenshot(), name, 1240);
 };
 
-// A board game with counters on it, then two more turns on film: the teacher's window, or Mia's.
+// A board game with counters on it, as Mia sees it. Snakes and ladders also has two more turns on film.
 async function board(n, name) {
   const s = await start({ lesson: LESSON, learners: ['Mia', 'Leo', 'Sara'] });
   await s.teach(); await s.play(n);
   const next = () => roll(s.t, { classId: s.demo.classId, itemId: s.demo.itemId, taskId: s.ids[n], activityId: LESSON.tasks[n].content.content[0].attrs.id });
   for (let i = 0; i < 7; i++) { await next(); await rest(250); }
   await rest(2800); await snap(s.pages.Mia, 'home-' + name);
-  const [page, film_] = name === 'path' ? [s.t, 'home-live'] : [s.pages.Mia, 'home-ladders'];
-  if (name === 'path') await snap(page, film_);
-  await film(page, film_, 5, async (wait) => { await wait(0.3); await next(); await wait(2.3); await next(); });
+  if (name === 'ladders') await film(s.pages.Mia, 'home-ladders', 5, async (wait) => { await wait(0.3); await next(); await wait(2.3); await next(); });
 }
 
 const JOBS = {
@@ -156,12 +156,11 @@ const JOBS = {
     }, { width: 780 });
     await snap(leo, 'home-phone', 780);
   },
-  live: () => board(1, 'path'),
+  path: () => board(1, 'path'),
   ladders: () => board(2, 'ladders'),
   async make() {
     const s = await start({ lesson: LESSON });
     await s.pick(3); await snap(s.t, 'home-partners');
-    await s.pick(1); await snap(s.t, 'home-editor');
     await s.pick(0); await paper(s.t); await snap(s.t, 'home-paper-view'); await firstPage(s.t, 'home-page');
   },
   async tools() {
@@ -236,6 +235,37 @@ const JOBS = {
     await t.goto(`${BASE}/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`); await rest(7000); await snap(t, 'home-recording');
     // The sound keeps its own time, so this one is filmed at full speed.
     await film(t, 'home-recording', 5, async (wait) => { await wait(0.3); await t.getByRole('button', { name: 'Play', exact: true }).click(); }, { rate: 1 });
+  },
+  // One short task in each class's look, as Mia sees it. All three pictures are cut to the same size.
+  async looks() {
+    const ctx = await browser.newContext({ viewport: { width: 600, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light', reducedMotion: 'reduce' }), t = await ctx.newPage(), m = await ctx.newPage();
+    const demo = await demoReady(t, BASE + '/dev.html?seed&as=teacher');
+    for (const [style, name] of [['adult', 'everyday'], ['exam', 'exam'], ['young', 'young']]) {
+      const all = TASKS.splice(0, TASKS.length, LOOK);
+      const id = await seedDense(t, demo, { style }); TASKS.splice(0, TASKS.length, ...all);
+      if (style === 'adult') { await m.goto(BASE + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle'); }
+      await m.goto(`${BASE}/learn/${id}?task=${LOOK.id}`); await m.locator('.task-frame .task-title').waitFor(); await quiet(m); await m.evaluate(() => document.fonts.ready); await m.mouse.move(2, 2); await rest(1500);
+      const { x, y } = await m.locator('.task-frame').first().boundingBox();
+      await save(await m.screenshot({ clip: { x, y, width: 582, height: 290 } }), 'home-' + name, 1164);
+    }
+  },
+  // Making a task with AI: the stand-in plays a job through the server's own code (test/mock/live.ts).
+  async ai() {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'light' }), t = await ctx.newPage();
+    await demoReady(t, BASE + '/dev.html?seed&as=teacher');
+    await t.evaluate(async () => {
+      const { doc, setDoc } = await import('/test/mock/firestore.ts');
+      await setDoc(doc({}, 'aiPilot', 'teacher1'), { enabled: true });
+      await setDoc(doc({}, 'sharedDocs', 'live-file'), { owner: 'teacher1', ownerName: 'Arda', title: 'Markets and food', kind: 'lesson', standaloneLesson: true, docKey: 'fixture-key', members: {}, memberIds: [] });
+      await setDoc(doc({}, 'sharedDocs', 'live-file', 'tasks', 'first'), { order: 0, kind: 'task', title: 'Weekend stories', instructions: 'Complete it.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I went out.' }] }] } });
+      localStorage.setItem('mockLive', 'auto'); localStorage.setItem('mockLiveSpeed', '1');
+    });
+    await t.goto(BASE + '/doc/live-file'); await t.locator('.lesson-file-shell').waitFor(); await rest(1500);
+    await t.evaluate(() => window.dispatchEvent(new Event('elt:file-lesson-ai-next')));
+    const box = t.getByRole('dialog', { name: 'Make a task with AI' });
+    await box.getByRole('textbox').first().fill('A short reading about a night market.'); await box.getByRole('button', { name: 'Make the task' }).click(); await quiet(t); await t.mouse.move(720, 899);
+    await t.locator('.ai-live ins').filter({ hasText: 'have a stall' }).first().waitFor({ timeout: 90000 }); await rest(1400);
+    await save(await t.screenshot(), 'home-ai', 2880);
   },
 };
 // Worksheets prepared for the Resource Hub (resource-hub/prepared), as the Hub itself prints them.

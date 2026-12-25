@@ -91,3 +91,13 @@ export const NOTES = {
     { type: 'heading', attrs: { level: 2 }, content: [text('More ways to say yes')] },
     { type: 'bulletList', content: ['That sounds great.', 'I’d love to.', 'Yes, let’s do that.'].map((t) => ({ type: 'listItem', content: [p(text(t, [note]))] })) }, p()),
 };
+
+// The task shown in each class's look.
+const ask = (id, prompt, options, correct) => ({ type: 'mcq', attrs: { id, prompt, options, correct } });
+export const LOOK = {
+  id: 'look', title: 'The Sunday walk', instructions: 'Read the article again. Choose the best answer.',
+  content: [
+    ask('look1', 'Why did Leila nearly stay at home?', ['She was tired.', 'It was raining.', 'She had to work.'], 1),
+    ask('look2', 'What does she do now?', ['She organises the walk.', 'She works in the bakery.', 'She plays chess.'], 0),
+  ],
+};

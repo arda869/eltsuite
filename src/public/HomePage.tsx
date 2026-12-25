@@ -56,12 +56,12 @@ function Hero() {
 
 const Activities = () => (
   <section id="activities" className="hp-wide hp-section" aria-labelledby="hp-act">
-    <div className="hp-head"><h2 id="hp-act">Get your learners talking.</h2><p className="hp-lede">Put your own words and questions into a game. Play it on screen, or print it and cut it out.</p></div>
+    <div className="hp-head"><h2 id="hp-act">Get your learners talking.</h2><p className="hp-lede">Put your own words and questions into a game. Play it on screen, or print it.</p></div>
     <div className="hp-games">
-      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Board games</h3><p>A winding path, a ring, or snakes and ladders. Roll the die, move and talk.</p></div><Pic of={S.ladders} part={[238, 152, 1186, 600]} phone={[250, 232, 520, 420]} /></div>
+      <div className="hp-game hp-game-wide" data-tone="peach"><div><h3>Board games</h3><p>A winding path, a ring, or snakes and ladders. Roll the die, move and talk.</p></div><Pic of={S.ladders} part={[238, 152, 1186, 600]} phone={[246, 166, 520, 480]} /></div>
       <div className="hp-game" data-tone="rose"><h3>Taboo</h3><p>Describe the word. Don’t say it.</p><Pic of={S.taboo} part={[430, 226, 500, 375]} /></div>
       <div className="hp-game" data-tone="sage"><h3>Dominoes</h3><p>Match the halves to make a line.</p><Pic of={S.dominoes} part={[330, 236, 480, 360]} /></div>
-      <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} /></div>
+      <div className="hp-game" data-tone="sand"><h3>Cue cards</h3><p>Everyone has a different part.</p><Pic of={S.cue} part={[0, 16, 560, 404]} /></div>
     </div>
   </section>
 );
@@ -96,8 +96,8 @@ function Language() {
 
 const Pages = () => (
   <section id="worksheets" className="hp-wide hp-section hp-two" aria-label="Worksheets and listening">
-    <div className="hp-card" data-tone="sand"><h2>Worksheets you’d be happy to hand out</h2><p>Your lesson becomes professionally designed A4 pages. Change a task, and the page changes with it.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[250, 150, 600, 480]} /></div>
-    <div className="hp-card" data-tone="sage"><h2>Listenings you make yourself</h2><p>Write the script and give each speaker a voice, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 80, 600, 480]} /></div>
+    <div className="hp-card" data-tone="sand"><h2>Worksheets you’d be happy to hand out</h2><p>Your lesson becomes professionally designed A4 pages. Change a task, and the page changes with it.</p><Pic of={S.paperView} part={[245, 98, 900, 640]} phone={[258, 168, 430, 400]} /></div>
+    <div className="hp-card" data-tone="sage"><h2>Listenings you make yourself</h2><p>Write the script and give each speaker a voice, or record your own. Then add it to a lesson.</p><Pic of={S.recording} part={[0, 0, 900, 640]} phone={[0, 54, 600, 480]} /></div>
   </section>
 );
 
@@ -167,7 +167,7 @@ const Ai = () => (
       </ul>
       <Link className="pub-secondary" to="/ai-and-your-teaching">How AI works here</Link>
     </div>
-    <div className="hp-panel" data-tone="peach"><Pic of={S.ai} part={[190, 148, 1080, 660]} phone={[210, 150, 720, 600]} /></div>
+    <div className="hp-panel" data-tone="peach"><Pic of={S.ai} part={[190, 207, 1080, 553]} phone={[255, 455, 620, 300]} /></div>
   </section>
 );
 

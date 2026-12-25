@@ -4112,52 +4112,35 @@ const J = {
     for(const [i,link] of (await data.all()).entries())await mails(link,undefined,'Email link '+(i+1)+' on For schools: how we handle data');
     if(errors.length)throw Error(errors.join('; '));return {ctx,errors};
   },
-  'Public home: five things to do as real tabs, pictures of the app, clips that play once, and the questions': async (b) => {
+  'Public home: one lesson three ways, a look for each class, AI said plainly, clips that play once, and the questions': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>m.type()==='error'&&!NOISE.some(n=>n.test(m.text()))&&errors.push(m.text().slice(0,240)));
     await p.goto(BASE+'/');
     const hero=p.locator('.hp-hero');
-    await hero.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+    await hero.getByRole('heading',{level:1,name:'Your English lessons, ready to teach.'}).waitFor();
     if(await p.getByRole('heading',{level:1}).count()!==1)throw Error('The home page has more than one main heading');
-    if((await hero.locator('.hp-lede').innerText()).trim()!=='Find an activity, adapt it for your learners, then teach it live or print it.')throw Error('The hero line is not the agreed copy');
     // The main button opens a short form while sign-up is closed; closing it leaves the page as it was.
     await hero.getByRole('button',{name:'Ask for an invitation',exact:true}).click();
     const ask=p.getByRole('dialog',{name:'Ask for an invitation',exact:true});await ask.getByLabel('Your name',{exact:true}).waitFor();await axe(p,'Ask for an invitation',A11Y_FOUND);
     await ask.getByRole('button',{name:'Cancel',exact:true}).click();await ask.waitFor({state:'detached'});
-    if(await hero.getByText('Free plan. No card needed.').count())throw Error('The free plan note shows while sign-up is closed');
-    if(await hero.getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
-    // Five tabs, keyboard first, and nothing moves on by itself.
-    const list=hero.getByRole('tablist',{name:'What you can do'});
-    const names=(await list.getByRole('tab').locator('b').allInnerTexts()).map(t=>t.trim());
-    if(names.join('|')!=='Make a lesson|Teach it live|Print it|Speaks your language|Record a listening')throw Error('The tabs are not the agreed five: '+names.join('|'));
-    const pictures=['home-editor','home-live','home-paper-view','home-language','home-recording'];
-    const shown=async()=>{
-      const t=list.locator('[role=tab][aria-selected=true]'),panel=p.locator('#'+await t.getAttribute('aria-controls')),img=panel.locator('img');
-      if(await panel.getAttribute('aria-labelledby')!==await t.getAttribute('id'))throw Error('The picture is not named by its tab');
-      if(!await img.evaluate(async i=>{try{await i.decode()}catch{};return i.naturalWidth>1000}))throw Error('The picture did not load');
-      return names.indexOf((await t.locator('b').innerText()).trim())+':'+(await img.getAttribute('src')).replace(/^\/shots\/|\.webp$/g,'');
-    };
-    const expect=async(n,why)=>{const now=await shown();if(now!==n+':'+pictures[n])throw Error(why+': '+now);};
-    await expect(1,'Teach it live is not shown first');
-    await p.waitForTimeout(3000);await expect(1,'The tabs move on by themselves');
-    await list.getByRole('tab',{name:'Teach it live'}).focus();
-    for(const n of [2,3,4,0]){await p.keyboard.press('ArrowRight');await expect(n,'The right arrow did not show '+names[n]);
-      if(!(await p.evaluate(()=>document.activeElement?.textContent)).startsWith(names[n]))throw Error('Focus did not follow to '+names[n]);}
-    await p.keyboard.press('ArrowLeft');await expect(4,'The left arrow does not wrap');
-    await p.keyboard.press('Home');await expect(0,'Home does not show the first tab');
-    await p.keyboard.press('End');await expect(4,'End does not show the last tab');
-    await list.getByRole('tab',{name:'Print it'}).click();await expect(2,'Clicking a tab does not show it');
-    if(await list.locator('[role=tab][tabindex="0"]').count()!==1)throw Error('More than one tab is in the tab order');
-    // The parts of the page, and the bar that goes to each and marks where you are.
-    const bar=p.getByRole('navigation',{name:'On this page'});
-    for(const [id,name,title] of [['lessons','Lessons','Make it once. Teach it your way.'],['activities','Activities','Activities that get learners talking.'],['language','Language','It speaks your language.'],['worksheets','Worksheets and listening','Worksheets that look right'],['hub','Resource Hub','Start with something ready.'],['apps','Apps','Everything in one place.'],['questions','Questions','Questions teachers ask']]){
-      await bar.getByRole('link',{name,exact:true}).click();
-      await p.locator('#'+id).getByRole('heading',{level:2,name:title}).waitFor();
-      await p.waitForFunction(n=>document.querySelector('.hp-bar [aria-current=true]')?.textContent===n,name,{timeout:5000}).catch(()=>{throw Error('The bar does not mark '+name)});
-      const y=(await p.locator('#'+id).getByRole('heading',{level:2}).first().boundingBox()).y,under=await bar.evaluate(e=>e.getBoundingClientRect().bottom);
-      if(y<under)throw Error(name+' lands under the bar');
-    }
+    // While sign-up is closed, the page says so beside the button, before anyone presses it.
+    await hero.getByText('Open by invitation for now',{exact:false}).waitFor();
+    if(await hero.getByRole('link',{name:'Look through a lesson'}).getAttribute('href')!=='/resources')throw Error('Look through a lesson does not go to the Resource Hub');
+    // One lesson on a screen, on a phone and on paper, with a line about each.
+    const loaded=async(where,n)=>{const imgs=where.locator('img');if(await imgs.count()!==n)throw Error('Expected '+n+' pictures, found '+await imgs.count());
+      for(const i of await imgs.all())if(!await i.evaluate(async e=>{e.loading='eager';try{await e.decode()}catch{};return e.naturalWidth>700}))throw Error('A picture did not load: '+await i.getAttribute('src'));};
+    await loaded(hero,3);
+    if((await hero.locator('.hp-ways h2').allInnerTexts()).join('|')!=='Online|In class, with phones|On paper')throw Error('The three ways to teach are not named');
+    // The parts of the page, in order.
+    const parts=await p.locator('main > section').evaluateAll(l=>l.map(e=>e.id).filter(Boolean));
+    if(parts.join('|')!=='hub|activities|worksheets|classes|language|ai|questions')throw Error('The parts are not in the agreed order: '+parts.join('|'));
+    if(await p.locator('#hub').getByRole('link',{name:'Browse the Resource Hub'}).getAttribute('href')!=='/resources')throw Error('Browse the Resource Hub does not go to /resources');
+    // The same task in the three looks a class can have.
+    await loaded(p.locator('#classes'),3);
+    if((await p.locator('#classes h3').allInnerTexts()).join('|')!=='Regular|Exam Prep|Young learner')throw Error('The looks are not the three a class can have');
+    await loaded(p.locator('#ai'),1);await p.locator('#ai').getByText('You can leave AI out completely.').waitFor();
+    if(await p.locator('#ai').getByRole('link',{name:'How AI works here'}).getAttribute('href')!=='/ai-and-your-teaching')throw Error('How AI works here goes to the wrong page');
     // Language: one part open at a time, with its own picture.
     const lang=p.locator('#language');
     for(const [name,src] of [['Timelines for tenses','home-timeline'],['Gaps, choices and matching','home-questions'],['Learner A and Learner B','home-partners'],['Grammar and sounds','home-language']]){
@@ -4165,9 +4148,6 @@ const J = {
       await lang.locator(`img[src="/shots/${src}.webp"]`).waitFor();
       if(await lang.locator('.hp-choices p:visible').count()!==1)throw Error('More than one language part is open');
     }
-    // Every app, each going to its part of the Tour.
-    const apps=await p.locator('#apps li a').evaluateAll(as=>as.map(a=>a.querySelector('strong').textContent+' '+a.getAttribute('href')));
-    if(apps.length!==9||!apps.includes('Media Editor /tour#media-editor')||!apps.includes('Calendar /tour#timetable'))throw Error('The apps are not the nine: '+apps.join(' | '));
     // The questions open and close, one at a time.
     const qs=p.locator('#questions');
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
@@ -4184,39 +4164,38 @@ const J = {
     const moving=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
     try{
       const m=await moving.newPage();await m.goto(BASE+'/');
-      const clip=m.locator('#hp-stage video');
+      const clip=m.locator('.hp-game-wide video');
       // The test server mounts a page twice and goes to its top again, so scroll once more if that took it back.
       const inView=()=>clip.evaluate(v=>{const r=v.parentElement.getBoundingClientRect();return Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>r.height*.9});
       for(let n=0;n<20;n++){await clip.scrollIntoViewIfNeeded();await m.waitForTimeout(250);if(await inView())break;}
       if(!await inView())throw Error('The clip does not fit on the screen');
       const playable=await m.evaluate(()=>document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'));
-      await m.waitForFunction(()=>document.querySelector('#hp-stage video')?.getAttribute('src')==='/shots/home-live.mp4');
+      await m.waitForFunction(()=>document.querySelector('.hp-game-wide video')?.getAttribute('src')==='/shots/home-ladders.mp4');
       if(!await clip.evaluate(v=>v.muted&&!v.loop&&v.playsInline&&!v.controls))throw Error('A clip is not silent and playing once');
       if(playable){
         // Scrolled past part-way, it stops, and carries on when it is back on screen.
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').currentTime>.2,null,{timeout:15000}).catch(()=>{throw Error('The clip did not start')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').currentTime>.2,null,{timeout:15000}).catch(()=>{throw Error('The clip did not start')});
         await m.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').paused,null,{timeout:5000}).catch(()=>{throw Error('The clip plays on off screen')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').paused,null,{timeout:5000}).catch(()=>{throw Error('The clip plays on off screen')});
         await clip.scrollIntoViewIfNeeded();
-        await m.waitForFunction(()=>document.querySelector('#hp-stage video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
+        await m.waitForFunction(()=>document.querySelector('.hp-game-wide video').ended,null,{timeout:15000}).catch(()=>{throw Error('The clip did not play to its end')});
         if(await clip.evaluate(v=>v.duration)>5.2)throw Error('A clip is longer than five seconds');
         await m.waitForTimeout(800);if(!await clip.evaluate(v=>v.ended))throw Error('The clip starts again by itself');
-        await m.mouse.move(5,5);await m.locator('#hp-stage').hover();
-        await m.waitForFunction(()=>!document.querySelector('#hp-stage video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
+        await m.mouse.move(5,5);await m.locator('.hp-game-wide .hp-pic').hover();
+        await m.waitForFunction(()=>!document.querySelector('.hp-game-wide video').ended,null,{timeout:4000}).catch(()=>{throw Error('Pointing at the clip does not play it again')});
       }else if(await clip.evaluate(v=>v.classList.contains('on')))throw Error('A clip that can’t play covers its picture');
     }finally{await moving.close();}
-    // A phone: everything fits, and the hero shows a closer part of the picture.
+    // A phone: everything fits, and each picture shows a closer part of the app.
     for(const width of [390,320]){
       const phone=await b.newContext({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       try{
         const q=await phone.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(BASE+'/');
-        await q.getByRole('heading',{level:1,name:'The complete teaching workspace.'}).waitFor();
+        await q.getByRole('heading',{level:1,name:'Your English lessons, ready to teach.'}).waitFor();
         if(await q.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('The home page overflows at '+width);
-        const [t,v]=await Promise.all([q.locator('.hp-hero-text').boundingBox(),q.locator('.hp-stage').boundingBox()]);
+        const [t,v]=await Promise.all([q.locator('.hp-hero-text').boundingBox(),q.locator('.hp-three').boundingBox()]);
         if(!(v.y>=t.y+t.height-1))throw Error('On a phone the picture is not under the text');
-        const zoom=await q.locator('#hp-stage .hp-pic').evaluate(e=>e.querySelector('img').getBoundingClientRect().width/e.getBoundingClientRect().width);
+        const zoom=await q.locator('#ai .hp-pic').evaluate(e=>e.querySelector('img').getBoundingClientRect().width/e.getBoundingClientRect().width);
         if(zoom<2)throw Error('On a phone the picture is not a closer part ('+zoom.toFixed(1)+')');
-        for(const t of await q.getByRole('tab').all()){const x=await t.boundingBox();if(x.height<44)throw Error('A tab is too small to tap');}
         if(width===390)await axe(q,'Public home phone',A11Y_FOUND);
       }finally{await phone.close();}
     }
@@ -4762,7 +4741,7 @@ const J = {
     const want=['t2','t5','d1After','d3Screen','d4After','r1','r7','r8'];
     if(Object.keys(shots).join('|')!==want.join('|'))throw Error('The Tour’s shots are not the agreed set');
     const home=await p.evaluate(async()=>(await import('/src/public/homeShots.ts')).HOME_SHOTS);
-    if(Object.keys(home).length!==18)throw Error('The home page’s pictures are not the agreed eighteen');
+    if(Object.keys(home).length!==20)throw Error('The home page’s pictures are not the agreed twenty');
     for(const [key,shot] of [...Object.entries(shots),...Object.entries(home)]){
       if(!/^\/shots\/[a-z0-9-]+\.webp$/.test(shot.src))throw Error(key+' is not a WebP in /shots');
       if(shot.alt.length<40||/screenshot|image of/i.test(shot.alt))throw Error(key+' has no useful alt text');
@@ -4802,7 +4781,7 @@ const J = {
     p.on('pageerror',e=>errors.push(e.message));
     const requests=[];p.on('request',r=>{if(/cloudfunctions.net|firestore.googleapis.com/.test(r.url()))requests.push(r.url());});
     const pages=[
-      ['/','The complete teaching workspace.'],
+      ['/','Your English lessons, ready to teach.'],
       ['/tour','Take a look around.'],
       ['/resources','Resource Hub'],
       ['/schools','A shared space for your teaching team'],
@@ -4889,7 +4868,7 @@ const J = {
     const mobile=await b.newContext({viewport:{width:320,height:740},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     try{
       const phone=await mobile.newPage();await phone.goto(BASE+'/');
-      await phone.getByRole('heading',{name:'The complete teaching workspace.'}).waitFor();
+      await phone.getByRole('heading',{name:'Your English lessons, ready to teach.'}).waitFor();
       if(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Small phone overflows');
       if(process.env.PUBLIC_MOBILE_SCREENSHOT)await phone.screenshot({path:process.env.PUBLIC_MOBILE_SCREENSHOT});
     }finally{await mobile.close();}
@@ -4933,7 +4912,7 @@ const J = {
     p.on('pageerror', (e) => errors.push(e.message));
     await p.goto(BASE + '/');
     await see(p, '.pub-design-home', 'public homepage');
-    await see(p, '.pub-design-home .hp-hero img[src="/shots/home-live.webp"]', 'a lesson taught live');
+    await see(p, '.pub-design-home .hp-hero img[src="/shots/home-path.webp"]', 'a lesson on screen');
     await p.reload();
     await see(p, '.pub-design-home', 'public homepage after reload');
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
