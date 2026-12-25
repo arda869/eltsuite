@@ -48,9 +48,9 @@ function Tile({ face, v = false, flip = false, className = '', ...rest }: { face
 
 type Drag = { id: string; x: number; y: number; dx: number; dy: number; tilt: number; over: 'start' | 'end' | null };
 
-export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, title, status }: {
+export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, title, status, empty = 'All your tiles are on the table.' }: {
   line: string[]; hand: string[]; faceOf: (id: string) => DominoFace | null; canPlace: boolean;
-  onPlace: (id: string, end: 'start' | 'end') => void; error?: string; title: ReactNode; status?: ReactNode;
+  onPlace: (id: string, end: 'start' | 'end') => void; error?: string; title: ReactNode; status?: ReactNode; empty?: string;
 }) {
   const table = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720), [room, setRoom] = useState(0);
@@ -172,7 +172,7 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
             className={`dm-in-hand ${picked === id ? 'picked' : ''} ${shaking === id ? 'shake' : ''} ${hidden ? 'hidden' : ''} ${canPlace ? 'can' : ''}`}
             style={{ ['--i' as string]: i, ['--n' as string]: hand.length }}
             onPointerDown={down(id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(picked === id ? '' : id); } }} />;
-        }) : <p className="dm-empty">All your tiles are on the table.</p>}
+        }) : <p className="dm-empty">{empty}</p>}
       </div>
       {drag && (() => { const f = faceOf(drag.id); return f ? <div ref={floating} className="dm-floating" style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, transform: reduce ? undefined : `rotate(${drag.tilt}deg) scale(1.06)` }}><Tile face={f} className={drag.over ? 'will-snap' : ''} /></div> : null; })()}
     </div>

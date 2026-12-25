@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { plainText, type ActivityConfig, type ActivityItem, type ActivityPicture, type Participant } from './model';
 import { budgetOf, isEvidence, type PairKind } from './pairModel';
 import { accountVerdict, accountWords, allHandedIn, auctionOutcome, matchOf, sameAccount, teamName, teamOf, type Auction } from './pairActivities';
@@ -229,7 +229,15 @@ function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Pri
   const [editing, setEditing] = useState(false);
   const [decision, setDecision] = useState(record?.decision ?? '');
   const [reasons, setReasons] = useState(record?.reasons ?? '');
-  useEffect(() => { setDecision(record?.decision ?? ''); setReasons(record?.reasons ?? ''); setEditing(false); }, [record?.version, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Somebody in the group saves a decision while you are writing: yours stays as you typed it, beside theirs.
+  const seen = useRef(record), [theirs, setTheirs] = useState(false);
+  useEffect(() => {
+    const was = seen.current, clean = decision === (was?.decision ?? '') && reasons === (was?.reasons ?? '');
+    const same = !!record && decision.trim() === record.decision && reasons.trim() === record.reasons;
+    seen.current = record;
+    if (record && !clean && !same) { setEditing(true); setTheirs(true); return; }
+    setDecision(record?.decision ?? ''); setReasons(record?.reasons ?? ''); setEditing(false); setTheirs(false);
+  }, [record?.version, s.startedAt, c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const evidence = c.items.filter(isEvidence);
   const roleIds = teacher || s.phase === 'revealed' ? null : s.assignments[selfId] ?? [];
   const roles = c.items.filter(i => !isEvidence(i) && (!roleIds || roleIds.includes(i.id)));
@@ -242,14 +250,14 @@ function CaseConference({ c, s, selfId, teacher, canAct, send, body, avatar, Pri
     <div className="ca-pair-agreed"><span className="ca-pair-dots">{s.people.map(p => <span key={p.id} className={s.agreed.includes(p.id) ? 'yes' : 'wait'} title={`${p.name}: ${s.agreed.includes(p.id) ? 'agrees' : 'not yet'}`}>{avatar(p, 24)}</span>)}</span>
       <small>{s.submitted ? 'Everyone agrees.' : `${list(agreedNames)} ${agreedNames.length === 1 && agreedNames[0] !== 'You' ? 'agrees' : 'agree'}. Written by ${nameOf(s, record.by, selfId)}.`}</small></div>
   </div>;
-  const form = <form className="ca-pair-case-form" onSubmit={e => { e.preventDefault(); if (canAct) send({ type: 'caseRecord', decision, reasons, version: record?.version ?? 0 }); }}>
+  const form = <>{theirs && record && <>{recordCard}<p role="status">Your group has saved this decision. What you wrote is still here. Save yours, or keep the saved one.</p></>}<form className="ca-pair-case-form" onSubmit={e => { e.preventDefault(); if (canAct) send({ type: 'caseRecord', decision, reasons, version: record?.version ?? 0 }); }}>
     {options.length ? <fieldset><legend>Our decision</legend><div className="ca-pair-options">{options.map(o => <label key={o}><input type="radio" name={`case-${c.id}`} value={o} checked={decision === o} disabled={!typing} onChange={() => setDecision(o)} /><span>{o}</span></label>)}</div></fieldset>
       : <label className="ca-pair-field">Our decision<input type="text" maxLength={300} value={decision} disabled={!typing} onChange={e => setDecision(e.target.value)} /></label>}
     <label className="ca-pair-field">Our reasons<textarea rows={3} maxLength={2000} value={reasons} disabled={!typing} onChange={e => setReasons(e.target.value)} placeholder="Give at least one reason…" /></label>
-    <div className="ca-pair-actions">{record && <button type="button" className="btn small-btn" onClick={() => { setEditing(false); setDecision(record.decision); setReasons(record.reasons); }}>Keep the saved decision</button>}
+    <div className="ca-pair-actions">{record && <button type="button" className="btn small-btn" onClick={() => { setEditing(false); setTheirs(false); setDecision(record.decision); setReasons(record.reasons); }}>Keep the saved decision</button>}
       <button type="submit" className="btn primary" disabled={!canAct || !decision.trim() || !reasons.trim()}>Save our decision</button></div>
     {record && <p className="hint">Saving a new decision asks everyone to agree again.</p>}
-  </form>;
+  </form></>;
   return <div className="ca-pair-case">
     {c.settings.caseQuestion && <p className="ca-pair-question">{c.settings.caseQuestion}</p>}
     <div className="ca-pair-case-grid">

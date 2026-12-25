@@ -5,6 +5,7 @@ import { PAIR_KEYED, PAIR_KINDS, PAIR_LABELS, validatePairActivity, type PairIte
 import { validatePassWrite } from './passWrite';
 import { validateTiles } from './tiles';
 import { validateSnap } from './snap';
+import { tilesJoin } from './sameCard';
 import { validateCounters } from './counters';
 import { validateFish } from './goFish';
 import { isGrid, validateGrid, type GridSettings } from './gridgame/game';
@@ -304,8 +305,7 @@ export function dominoTiles(items: readonly ActivityItem[]) {
 }
 export function checkDominoes(items: readonly ActivityItem[], order: readonly string[]): boolean {
   if (order.length !== items.length || new Set(order).size !== items.length) return false;
-  const tiles = new Map(dominoTiles(items).map(t => [t.id, t]));
-  return order.every((id, n) => !!tiles.get(id) && (n === 0 || tiles.get(order[n - 1])!.rightPair === tiles.get(id)!.leftPair));
+  return order.every((id, n) => items.some(i => i.id === id) && (n === 0 || tilesJoin(items, order[n - 1], id)));
 }
 
 export function oppositePairs(values: readonly { id: string; value: number }[]): string[][] {
