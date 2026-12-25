@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
-import { openMenuAt } from '../components/ContextMenu';
+import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 
 // Comments in a Collab document, in the way people know from other editors: each thread is a card
 // beside the text with the person's picture and when they wrote it. Click the highlighted words (or
@@ -32,9 +32,13 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.text);
   const [menu, setMenu] = useState(false);
+  const items = (): MenuItem[] => [
+    ...(onEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(m.text); setEditing(true); } }] : []),
+    ...(onDelete ? [{ label: deleteLabel, icon: 'trash', danger: true, onClick: onDelete }] : []),
+  ];
   const save = () => { const t = text.trim(); if (t && t !== m.text) onEdit?.(t); setEditing(false); };
   return (
-    <div className="cm-msg">
+    <div className="cm-msg" data-menu-row>
       <span className="cm-face"><PersonFace id={m.from ? undefined : m.by} name={m.name} size={28} /></span>
       <div className="cm-body">
         <span className="cm-who">
@@ -42,12 +46,9 @@ function Message({ m, mine, onEdit, onDelete, deleteLabel }: { m: Msg; mine: boo
           <span className="cm-when" title={new Date(m.at).toLocaleString('en-GB')}>{when(m.at)}{m.edited ? ' · edited' : ''}</span>
           {mine && (onEdit || onDelete) && !editing && (
             <span className="cm-more" onClick={(e) => e.stopPropagation()}>
-              <button type="button" className="cm-ic" aria-label="More options" aria-haspopup="menu" aria-expanded={menu} data-tip="More" onClick={(e) => {
+              <button type="button" ref={moreRef(items)} className="cm-ic" aria-label="More options" aria-haspopup="menu" aria-expanded={menu} data-tip="More" onClick={(e) => {
                 setMenu(true);
-                openMenuAt(e.currentTarget, [
-                  ...(onEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(m.text); setEditing(true); } }] : []),
-                  ...(onDelete ? [{ label: deleteLabel, icon: 'trash', danger: true, onClick: onDelete }] : []),
-                ], () => setMenu(false));
+                openMore(e.currentTarget, items(), () => setMenu(false));
               }}>
                 <UiIcon name="more" size={16} />
               </button>

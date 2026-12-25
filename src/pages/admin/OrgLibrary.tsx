@@ -96,7 +96,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
                 <GbInput value={x.quotaGb} onSave={(gb) => saveDrive(k, { ...x, quotaGb: gb }, `${x.name}: ${gb} GB`)} max={org.limitGb} label={`Space for ${x.name} in GB`} />
               </span>
               {k !== 'main' && (
-                <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${x.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete the section', icon: 'trash', danger: true, onClick: () => void removeSection(k, x, list) }])}>
+                <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${x.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSection(k, x, list) }])}>
                   <UiIcon name="more" size={16} />
                 </button>
               )}
@@ -290,7 +290,7 @@ function DriveFolderRow({ d, f, driveAccess, open, onToggle, onDelete }: { d: Or
         <button type="button" className="btn small-btn" aria-expanded={open} onClick={onToggle}>
           {open ? 'Done' : 'Who can see it'}
         </button>
-        <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${f.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete the folder', icon: 'trash', danger: true, onClick: onDelete }])}>
+        <button type="button" className="lib-x" aria-haspopup="menu" aria-label={`More for ${f.name}`} data-tip="More" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Delete', icon: 'trash', danger: true, onClick: onDelete }])}>
           <UiIcon name="more" size={16} />
         </button>
       </span>

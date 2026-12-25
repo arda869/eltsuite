@@ -1,4 +1,4 @@
-import { keyLabel } from '../lib/keys';
+import { keyHint } from '../lib/keys';
 import { ActivityRefNode } from './ActivityRef';
 import { InlineMedia, newInlineMedia } from './MediaNode';
 import { EditorClassContext, useEditorClass } from './context';
@@ -38,6 +38,7 @@ import { ElementBar } from './ElementBar';
 import { MarkClicks, useMarkPanels } from './markClicks';
 import type { InstrPictures } from './instrPictures';
 export { InstrView } from './InstrView';
+import { spellingAt } from '../spelling/offer';
 import { showUndo } from '../components/UndoToast';
 import { useQuickUnmount } from './quickUnmount';
 import { EmojiText } from '../emoji/EmojiText';
@@ -319,15 +320,15 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     if (!onTasks || !teacherRef.current || !field) return;
     const saved = captureFieldSelection(field);
     openMenu(event, [
-      { label: 'Cut', icon: 'cut', hint: keyLabel('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
-      { label: 'Copy', icon: 'copyall', hint: keyLabel('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
-      { label: 'Paste', icon: 'paste', hint: keyLabel('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); if (!onTasks(value, '') && !pastePlain(editor, value, '', { space: givenClass || ctx.classId, field: true })) document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
-      { label: 'Select all', icon: 'selectAll', hint: keyLabel('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
+      { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'cut', saved) },
+      { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), disabled: !saved.text, onClick: () => void editFieldClipboard(field, 'copy', saved) },
+      { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => { void navigator.clipboard.readText().then(value => { field.focus(); if (!onTasks(value, '') && !pastePlain(editor, value, '', { space: givenClass || ctx.classId, field: true })) document.execCommand('insertText', false, value); }).catch(() => void tell('Use your normal Paste shortcut here.')); } },
+      { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => editor.chain().focus().selectAll().run() },
       // In a lesson the instruction's own bar is the lesson's row; a video in its line is added from here.
       ...(inRow && all ? ['sep' as const, { label: 'Embed a video', icon: 'video', onClick: () => editor.chain().focus().insertContent(newInlineMedia()).run() }] : []),
       'sep',
-      { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), onClick: () => copyText.current() },
-    ]);
+      { label: 'Copy as text', icon: 'copyall', hint: keyHint(keyFor('copy-suite-script')), onClick: () => copyText.current() },
+    ], spellingAt(event.nativeEvent));
   };
   return (
     <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openFieldMenu}>

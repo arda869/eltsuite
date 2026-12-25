@@ -2793,6 +2793,39 @@ const J = {
     } else console.log('   no plain title field here');
     return s;
   },
+  'Right-click menus: the chosen words stay chosen, instructions are spell-checked, and Print is the lesson’s own': async (b) => {
+    const s = await session(b), p = s.p;
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    const field = p.locator('.task-editor .ProseMirror').first(), menu = p.locator('.ctx-menu');
+    await field.waitFor();
+    const rows = () => menu.locator('.ctx-l').allInnerTexts();
+    await field.locator('p').last().click(); await p.keyboard.press('ControlOrMeta+End'); await p.keyboard.press('Enter'); await p.keyboard.type('She crossed the wonderful ocean');
+    // Esc puts the reader back in the text with the same words chosen, so the next key works on them.
+    const at = await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('.task-editor .ProseMirror'), 4); let n; while ((n = w.nextNode())) { const i = n.data.indexOf('wonderful'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 9); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; } } });
+    await p.mouse.dblclick(at.x, at.y); await p.mouse.click(at.x, at.y, { button: 'right' }); await menu.waitFor(); await p.keyboard.press('Escape'); await menu.waitFor({ state: 'detached' });
+    await p.keyboard.type('blue');
+    if (!(await field.innerText()).includes('She crossed the blue ocean')) throw Error('After Esc the chosen word was not kept: ' + (await field.innerText()).slice(-80));
+    // A right-click away from chosen words is about the page, not about them.
+    await p.mouse.dblclick(at.x - 60, at.y);
+    await p.locator('.suite-topbar').click({ button: 'right', position: { x: 560, y: 4 } }); await menu.waitFor();
+    let has = await rows();
+    if (has.includes('Copy')) throw Error('Copy was offered away from the chosen words: ' + has.join(', '));
+    if (!has.includes('Print…') || has.includes('Print this page')) throw Error('Print is not the lesson’s own: ' + has.join(', '));
+    await menu.getByRole('menuitem', { name: /^Print…/ }).click(); await p.getByRole('dialog').filter({ hasText: /Worksheet|Print/ }).first().waitFor(); await p.keyboard.press('Escape');
+    // The instruction has the same suggestions as the task's text.
+    const instr = p.locator('.instr-editor').first(); await instr.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Work with a partnr now');
+    await p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'partnr'), null, { timeout: 120000 });
+    const bad = await p.evaluate(() => { const r = [...CSS.highlights.get('elt-spelling')].find((x) => x.toString() === 'partnr').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.click(bad.x, bad.y, { button: 'right' }); await menu.locator('.ctx-spell').getByRole('menuitem', { name: 'partner', exact: true }).click();
+    if (!/Work with a partner now/.test(await instr.innerText())) throw Error('The suggestion did not go into the instruction: ' + await instr.innerText());
+    // The Paper view: a page break is one step, and Ctrl+Z takes it off again.
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+    const block = p.locator('.sh-block.pick').nth(1); await block.waitFor(); await block.click({ button: 'right' }); await menu.waitFor(); has = await rows();
+    if (!has.includes('Print…')) throw Error('A task in the Paper view has no Print…: ' + has.join(', '));
+    await menu.getByRole('menuitem', { name: /^Start on a new page/ }).click(); await p.locator('.sh-break-chip').first().waitFor(); await p.getByText('Starts on a new page.').waitFor();
+    await p.keyboard.press('ControlOrMeta+z'); await p.locator('.sh-break-chip').first().waitFor({ state: 'detached' });
+    return s;
+  },
   'Words joined by a linking mark, a line break or a gap are checked one by one': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
@@ -5817,7 +5850,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share with colleagues…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -5851,7 +5884,7 @@ const J = {
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
     await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Share with colleagues…');
+    await menu(); await choose('Share…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     const copy = p.locator('.cw-row', { hasText: 'Second lesson (copy)' });
     await menu(copy); await choose('Delete');
@@ -5877,7 +5910,7 @@ const J = {
     await p.getByRole('button', { name: 'Class actions', exact: true }).focus(); await p.keyboard.press('Enter');
     await p.getByRole('menuitem', { name: 'Class settings', exact: true }).waitFor();
     const all = (await names()).join('|');
-    for (const t of ['Class settings', 'Send an announcement', 'ideo room', 'Archive class', 'Delete class…']) if (!all.includes(t)) throw Error(`The class’s ⋯ has no ${t}: ${all}`);
+    for (const t of ['Class settings', 'Send an announcement', 'ideo room', 'Archive class', 'Delete class']) if (!all.includes(t)) throw Error(`The class’s ⋯ has no ${t}: ${all}`);
     await p.keyboard.press('Escape');
     // An old link to the Portfolio tab lands on Learners, and the learner opened there shows their portfolio.
     await p.goto(`${BASE}/class/${classId}?tab=portfolio`);
@@ -8694,13 +8727,13 @@ const J = {
     await s.p.goto(`${BASE}/admin?org=o1&tab=library`);
     // A folder another admin made: its files are in that admin's space, so the page says who can delete it.
     await s.p.getByRole('button', { name: 'More for Sofia’s papers' }).click();
-    await s.p.getByRole('menuitem', { name: 'Delete the folder' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await s.p.getByText(/^Sofia Rossi made “Sofia’s papers”, so only they can delete it/).waitFor();
     await s.p.getByRole('button', { name: 'Got it' }).click();
     if (await s.p.getByRole('button', { name: 'More for General' }).count()) throw Error('The library’s first section can be deleted');
     // A section, with its folder and its file.
     await s.p.getByRole('button', { name: 'More for Exams' }).click();
-    await s.p.getByRole('menuitem', { name: 'Delete the section' }).click();
+    await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await s.p.getByText('Delete the section “Exams” and its 1 folder?').waitFor();
     await s.p.getByText(/Its 1 file goes to the recycle bin in your My Files for 30 days/).waitFor();
     await s.p.getByRole('button', { name: 'Delete section' }).click();

@@ -1,3 +1,4 @@
+import { keyHint } from '../lib/keys';
 import { FileFacts } from './FileFacts';
 import { newFileRows } from '../lib/newFileMenu';
 import { worldOf } from '../minigames/worlds';
@@ -8,7 +9,7 @@ import { Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
-import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useDrive, libName, type DriveFolder } from '../lib/admin';
+import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
@@ -59,10 +60,11 @@ import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
-import { canPrint, modeOfItem, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
+import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { uploadPicture, type PicQuality } from '../editor/PackNode';
 import { isImageFile, openPictures, pictureOfDoc, pictureOfHandIn, pictureOfItem } from '../lib/pictures';
 
+const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
 
 // The resources library: pictures, sounds, videos and tasks the teacher keeps, in folders, to use
@@ -77,7 +79,6 @@ const KINDS = [
 ] as const;
 type Kind = 'game' | 'minigame' | 'image' | 'audio' | 'video' | 'task' | 'lesson' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file';
 const ALL_KINDS: { k: Kind; label: string }[] = [{ k: 'game', label: 'Games' }, { k: 'lesson', label: 'Lessons' }, { k: 'doc', label: 'Collab documents' }, { k: 'flash', label: 'Flashcards' }, { k: 'minigame', label: 'Minigames' }, { k: 'pd', label: 'Reading Journal' }, { k: 'pdf', label: 'PDFs' }, ...KINDS.map((k) => ({ k: k.k as Kind, label: k.label })), { k: 'file', label: 'Other files' }];
-const COLLAB_KINDS: Kind[] = ['doc', 'slides', 'pdf', 'file'];
 type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
 type View = 'icons' | 'list' | 'time';
@@ -228,7 +229,7 @@ export function MediaArchive() {
   const uploadRef = useRef<(l: File[]) => Promise<void>>(async () => {});
   const [upBusy, setUpBusy] = useState('');
   const [over, setOver] = useState(false);
-  const [moving, setMoving] = useState<Entry[] | null>(null);
+  const [moving, setMoving] = useState<{ list: Entry[]; folders: string[] } | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // a library task open in its window
   const [renaming, setRenaming] = useState<string | null>(null); // an entry key or 'f:' + path
   const [together, setTogether] = useState(false);
@@ -306,6 +307,8 @@ export function MediaArchive() {
   const foreignDocs = useMemo(() => (docsWithMe ?? []).filter((d) => d.owner !== uid).map((d): Entry => ({ ...entryOfDoc(d), foreign: true })), [docsWithMe, uid]);
   const pool = useMemo(() => [...entries, ...foreignDocs], [entries, foreignDocs]);
   const starred = useMemo(() => [...new Set([...starredHere, ...entries.filter((e) => appStars[appStar(e)]).map((e) => e.key)])], [starredHere, entries, appStars]);
+  const withClasses = useAppOn()('classes');
+  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null);
   const [sharingLesson, setSharingLesson] = useState<ClassLesson | null>(null);
   const [exporting, setExporting] = useState<ClassLesson | null>(null);
   const [lessonWarned, setLessonWarned] = useState(false);
@@ -665,42 +668,50 @@ export function MediaArchive() {
   };
   const makeCopy = (d: SharedDoc) => copyBeside(d, { uid: uid!, name: user?.displayName || 'Teacher' }).catch(() => void tell(`We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is unchanged.`));
   const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
-  const entryMenu = (en: Entry): MenuItem[] => {
-    const base = entryMenuBase(en);
-    const keys = sel.has(en.key) && sel.size > 1 ? selEntries.map((e) => e.key) : [en.key];
-    if (!keys.length) return base;
+  const starRow = (keys: string[]): MenuItem => {
     const on = keys.every((k) => starred.includes(k));
-    const star: MenuItem = { label: on ? 'Remove star' : 'Star', icon: 'star', onClick: () => toggleStar(keys, !on) };
+    return { label: on ? 'Remove star' : 'Star', icon: 'star', onClick: () => toggleStar(keys, !on) };
+  };
+  // Several chosen, files and folders together: one menu, whichever of them it is opened on.
+  const manyMenu = (): MenuItem[] => {
+    const files = selEntries.filter((e) => !e.foreign).map((e) => e.key), free = movable.length + freeFolders.length;
+    return [
+      ...(files.length ? [starRow(files)] : []),
+      ...(free ? [
+        { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), onClick: () => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)]) },
+        { label: `Move ${nItems(free)} to…`, icon: 'folder', onClick: () => setMoving({ list: movable, folders: freeFolders }) },
+      ] : []),
+      { label: `Download ${nItems(sel.size)}`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
+      ...(free ? ['sep' as const, { label: `Delete ${nItems(free)}`, icon: 'trash', danger: true, onClick: () => void removeAll(movable, freeFolders) }] : []),
+    ];
+  };
+  const entryMenu = (en: Entry): MenuItem[] => {
+    if (sel.has(en.key) && sel.size > 1) return manyMenu();
+    const base = entryMenuBase(en);
     if (en.foreign) return base;
-    if (keys.length > 1) return [star, ...base];
+    const star = starRow([en.key]);
     const tab: MenuItem[] = en.item ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
     const about: MenuItem[] = section === 'media' ? [{ label: 'Details', icon: 'info', onClick: () => (setDetails(true), setSel(new Set([en.key]))) }] : [];
     return [base[0], ...tab, star, ...about, ...(base.length > 1 ? ['sep' as const] : []), ...base.slice(1)];
   };
   const entryMenuBase = (en: Entry): MenuItem[] => {
-    if (sel.has(en.key) && sel.size > 1)
-      return [
-        ...(movable.length || freeFolders.length ? [{ label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut([...movable.map(e=>e.key),...freeFolders.map(f=>'f:'+f)]) } as MenuItem] : []),
-        ...(movable.length ? [{ label: `Move ${nItems(movable.length)} to…`, icon: 'folder', onClick: () => setMoving(movable) } as MenuItem] : []),
-        { label: `Download ${sel.size} items`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
-        ...(movable.length || freeFolders.length ? ['sep' as const, { label: `Delete ${nItems(movable.length + freeFolders.length)}`, icon: 'trash', danger: true, onClick: () => void removeAll(movable, freeFolders) } as MenuItem] : []),
-      ];
     if (en.hand || en.project || en.foreign)
       return [{ label: 'Open', icon: 'fullscreen', onClick: () => openE(en) }];
     if (en.cls)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline lesson', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
-        { label: 'Share with a colleague…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
+        { label: 'Share…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
     if (en.doc)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        { label: COLLAB_KINDS.includes(en.kind) ? 'Share…' : 'Share with colleagues…', icon: 'person', onClick: () => setSharing(en.doc!) },
-        { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => setRenaming(en.key) },
+        { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
+        { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
-        { label: 'Cut', icon:'cut', hint:'Ctrl/⌘ X', onClick:()=>beginCut([en.key]) },
-        { label: 'Move to…', icon: 'folder', onClick: () => setMoving([en]) },
+        { label: 'Cut', icon:'cut', hint:keyHint('Mod+X'), onClick:()=>beginCut([en.key]) },
+        { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
+        ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
@@ -708,36 +719,32 @@ export function MediaArchive() {
       ];
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
-      { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => setRenaming(en.key) },
-      { label: 'Cut', icon:'cut', hint:'Ctrl/⌘ X', onClick:()=>beginCut([en.key]) },
-      { label: 'Move to…', icon: 'folder', onClick: () => setMoving([en]) },
+      { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
+      { label: 'Cut', icon:'cut', hint:keyHint('Mod+X'), onClick:()=>beginCut([en.key]) },
+      { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void download([en]) },
       'sep',
       { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
     ];
   };
   // Folders in Classes follow the classes: renaming one means renaming the class or topic there.
+  const classOfFolder = (f: string) => entries.find((e) => e.cls && e.cls.className === f.split('/')[1])?.cls;
   const renameF = async (f: string) => {
     if (!inClasses(f)) return setSel(new Set(['f:' + f])), setRenaming('f:' + f);
-    const parts = f.split('/');
-    const cls = entries.find((e) => e.cls && e.cls.className === parts[1])?.cls;
+    const parts = f.split('/'), cls = classOfFolder(f);
     if (parts.length < 2 || !cls) return void (await ask('The Classes folder keeps your lessons in step with your classes, so you can’t rename it here. Rename a class or a topic in the class, and its folder follows.', { ok: 'Got it', cancel: '' }));
     const what = parts.length === 2 ? `the class “${parts[1]}”` : `the topic “${parts[parts.length - 1]}” in ${parts[1]}`;
     if (await ask(`This folder follows ${what}. To rename it, rename it in the class: the folder changes with it.`, { ok: 'Open the class', cancel: 'Cancel' })) open(`/class/${cls.classId}`);
   };
-  const folderMenu = (f: string): MenuItem[] => sel.size > 1 && sel.has('f:' + f) ? [
-    ...(movable.length || freeFolders.length ? [{ label: 'Cut', icon: 'cut', hint: 'Ctrl/⌘ X', onClick: () => beginCut([...movable.map((e) => e.key), ...freeFolders.map((x) => 'f:' + x)]) } as MenuItem] : []),
-    { label: `Download ${sel.size} items`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
-    ...(movable.length || freeFolders.length ? ['sep' as const, { label: `Delete ${nItems(movable.length + freeFolders.length)}`, icon: 'trash', danger: true, onClick: () => void removeAll(movable, freeFolders) } as MenuItem] : []),
-  ] : inClasses(f) ? [{ label: 'Open', icon: 'folder', onClick: () => openFolder(f) }, { label: 'Rename', icon: 'edit', onClick: () => void renameF(f) }] : [
-    { label: 'Open', icon: 'folder', onClick: () => openFolder(f) },
+  const folderMenu = (f: string): MenuItem[] => sel.size > 1 && sel.has('f:' + f) ? manyMenu() : inClasses(f) ? [{ label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) }, ...(classOfFolder(f) ? [{ label: 'Open the class', icon: 'classes', onClick: () => open(`/class/${classOfFolder(f)!.classId}`) } as MenuItem] : [])] : [
+    { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
-    {label:'Cut',icon:'cut',hint:'Ctrl/⌘ X',onClick:()=>beginCut(['f:'+f])},
+    {label:'Cut',icon:'cut',hint:keyHint('Mod+X'),onClick:()=>beginCut(['f:'+f])},
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',disabled:pasting,onClick:()=>void pasteCut(f)} as MenuItem]:[]),
-    { label: 'Rename', icon: 'edit', hint: 'F2', onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
+    { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void download([], [f]) },
     'sep',
-    { label: 'Delete the folder', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
+    { label: 'Delete', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
   ];
   // A PDF: uploaded into the file itself, then opened to write on.
   const pdfIn = useRef<HTMLInputElement>(null);
@@ -837,10 +844,10 @@ export function MediaArchive() {
     { label: 'Video', drawn: <FileIcon kind="video" size={22} />, onClick: () => open('/media/video/new') },
   ];
   const emptyMenu: MenuItem[] = [
-    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:'Ctrl/⌘ V',disabled:pasting||inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
+    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:pasting||inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
     ...(inClasses(folder) ? [] : newMenu),
     ...(view==='list'?[{label:'Reset column widths',icon:'sync',onClick:columns.reset} as MenuItem]:[]),
-    ...(order.length ? ['sep' as const, { label: 'Select everything', icon: 'check', hint: 'Ctrl A', onClick: picks.all } as MenuItem] : []),
+    ...(order.length ? ['sep' as const, { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
   ];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -1119,7 +1126,7 @@ export function MediaArchive() {
       {one && <BarButton icon="fullscreen" label="Open" onClick={() => openKey(one)} />}
       {oneEntry?.doc && !oneEntry.foreign && <BarButton icon="person" label="Share" onClick={() => setSharing(oneEntry.doc!)} />}
       {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="cut" label="Cut" onClick={() => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)])} />}
-      {movable.length > 0 && <BarButton icon="folder" label="Move to…" onClick={() => setMoving(movable)} />}
+      {movable.length + freeFolders.length > 0 && <BarButton icon="folder" label="Move to…" onClick={() => setMoving({ list: movable, folders: freeFolders })} />}
       {(selEntries.some(canDownload) || selFolders.some(countIn)) && <BarButton icon="import" label="Download" onClick={() => void download(selEntries, selFolders)} />}
       {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="trash" label="Delete" onClick={() => void removeAll(movable, freeFolders)} />}
       {one && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, oneFolder ? folderMenu(oneFolder) : oneEntry ? entryMenu(oneEntry) : [])} />}
@@ -1429,7 +1436,9 @@ export function MediaArchive() {
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={(f) => void addPictures(f)} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
-        {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f))} names={moving.map(entry => entry.name)} count={moving.length} from={moving.length === 1 ? moving[0].folder : null} onClose={() => setMoving(null)} onMove={(to) => (void moveTo(moving, to), setMoving(null))} />}
+        {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
+          onMove={(to) => (void (moving.folders.length ? moveKeys([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
+        {addingTo && <Suspense fallback={null}><CopyToClass docId={addingTo.id} title={addingTo.title} type={addingTo.ltype} mode={storedModeOf(addingTo)} onClose={() => setAddingTo(null)} /></Suspense>}
         {sharingLesson && !lessonWarned && (
         <Window title={<>Share “{sharingLesson.title}”</>} label="Share the lesson" size="sm" role="alertdialog" onClose={() => setSharingLesson(null)}
       actions={<>

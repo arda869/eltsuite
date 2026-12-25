@@ -1,3 +1,4 @@
+import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
@@ -117,6 +118,7 @@ function feedbackFailure(error: unknown) {
 }
 
 export function LearnerLesson() {
+  usePagePrint(null);
   const { itemId = '' } = useParams();
   const { user, profile } = useAuth();
   const classId = profile?.role === 'learner' ? profile.classId : '';

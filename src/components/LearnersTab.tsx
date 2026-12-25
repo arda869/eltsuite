@@ -214,7 +214,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
             const at = p?.at?.toMillis?.() ?? 0;
             const first = l.displayName.split(' ')[0];
             return (
-              <li key={l.id} className="cw-row lr-row">
+              <li key={l.id} className="cw-row lr-row" data-menu-row>
                 <span className="lr-face"><Avatar k={faces[l.id] ?? p?.avatar} name={l.displayName} size={40} />{on && <i className="lr-on" aria-hidden="true" />}</span>
                 <span className="lr-who">
                   {manage ? <span className="title">{l.displayName}</span> : <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>}

@@ -23,7 +23,7 @@ import { ProsodyTool } from '../editor/Prosody';
 import { SymbolTool } from '../editor/Symbols';
 import { DefinitionPop } from '../editor/Definition';
 import { tell } from '../lib/ask';
-import { keyLabel } from '../lib/keys';
+import { keyLabel, keyHint } from '../lib/keys';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
@@ -34,7 +34,7 @@ import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
-import type { MenuItem } from '../components/ContextMenu';
+import { usePagePrint, type MenuItem } from '../components/ContextMenu';
 import { DocumentMenuBar } from '../components/DocumentMenuBar';
 import { showUndo } from '../components/UndoToast';
 import { showToast } from '../components/Window';
@@ -330,6 +330,8 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
     mo.observe(root, { childList: true, subtree: true });
     return () => { mo.disconnect(); cancelAnimationFrame(raf); };
   }, [findOpen, query, hits, hitAt]);
+  const printPdf = useRef(() => {});
+  usePagePrint(() => printPdf.current());
   if (!editor) return <PdfSkeleton />;
   // The cursor always rests in some box; leaving one is a matter of not writing in it any more.
   const [left, setLeft] = useState(false), inBox = editor.isActive('pdfBox') && !left, leaveBox = () => { editor.commands.blur(); window.getSelection()?.removeAllRanges(); setLeft(true); };
@@ -483,25 +485,28 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
       ...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies')), ...(canEdit && !phone ? [T('ab', 'Learner A and B', 'ab', toggle('ab'))] : []), T('savers', 'Save paper and ink', 'savers', toggle('savers')), T('larger', 'Larger print', 'larger', toggle('larger')), ...(canEdit ? [T('smaller', 'Smaller file', 'smaller', toggle('smaller'))] : [])] : []),
     ] },
   ];
+  printPdf.current = () => { if (src && !exporting) void exportPdf('print'); };
   const pageMenu = (i: number): MenuItem[] => [
     { label: 'Turn right', icon: 'next', onClick: () => void pageOp({ kind: 'rotate', pages: [i], dir: 1 }, 'Turning the page…') },
     { label: 'Turn left', icon: 'prev', onClick: () => void pageOp({ kind: 'rotate', pages: [i], dir: -1 }, 'Turning the page…') },
-    ...(i > 0 ? [{ label: 'Move up', icon: 'up', onClick: () => void pageOp({ kind: 'move', pages: [i], to: i - 1 }, 'Moving the page…') }] : []),
-    ...(i < pages.length - 1 ? [{ label: 'Move down', icon: 'down', onClick: () => void pageOp({ kind: 'move', pages: [i], to: i + 2 }, 'Moving the page…') }] : []),
-    { label: 'Copy page', icon: 'copy', onClick: () => void pageOp({ kind: 'copy', pages: [i] }, 'Copying the page…') },
-    { label: 'Add a blank page after', icon: 'plus', onClick: () => void pageOp({ kind: 'blank', after: i }, 'Adding a page…') },
     'sep',
+    { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => void pageOp({ kind: 'move', pages: [i], to: i - 1 }, 'Moving the page…') },
+    { label: 'Move down', icon: 'moveDown', disabled: i >= pages.length - 1, onClick: () => void pageOp({ kind: 'move', pages: [i], to: i + 2 }, 'Moving the page…') },
+    'sep',
+    { label: 'Copy page', icon: 'copyall', onClick: () => void pageOp({ kind: 'copy', pages: [i] }, 'Copying the page…') },
+    { label: 'Add a blank page after', icon: 'plus', onClick: () => void pageOp({ kind: 'blank', after: i }, 'Adding a page…') },
     { label: 'Arrange pages', icon: 'pages', onClick: () => void openTool('arrange') },
-    ...(pages.length > 1 ? [{ label: 'Delete page', icon: 'trash', danger: true, onClick: () => void pageOp({ kind: 'delete', pages: [i] }, 'Deleting the page…', `Page ${i + 1} deleted.`) }] : []),
+    'sep',
+    { label: 'Delete page', icon: 'trash', danger: true, disabled: pages.length < 2, onClick: () => void pageOp({ kind: 'delete', pages: [i] }, 'Deleting the page…', `Page ${i + 1} deleted.`) },
   ];
   const C = (id: Parameters<typeof command>[0], run: () => void, disabled = false) => command(id, run, { disabled });
-  const clip = (k: 'cut' | 'copy' | 'paste') => () => { if (k === 'paste') { void navigator.clipboard?.readText().then((t) => { if (te.block) document.execCommand('insertText', false, t); else if (inBox) editor.chain().focus().insertContent(t).run(); }).catch(() => tell('Your browser didn’t allow that. Press Ctrl+V instead.')); } else document.execCommand(k); };
+  const clip = (k: 'cut' | 'copy' | 'paste') => () => { if (k === 'paste') { void navigator.clipboard?.readText().then((t) => { if (te.block) document.execCommand('insertText', false, t); else if (inBox) editor.chain().focus().insertContent(t).run(); }).catch(() => tell(`Your browser didn’t allow that. Press ${keyLabel('Mod+V')} instead.`)); } else document.execCommand(k); };
   const fromList = (k: string) => groups.flatMap((g) => g.tools).filter((t) => t.k === k).map((t) => ({ label: t.label, icon: ({ arrange: 'pages', header: 'headerFooter', print: 'print', download: 'download', gaps: 'gap', words: 'script', task: 'task', copies: 'groups', ab: 'groups', savers: 'print', larger: 'print', smaller: 'download', edit: 'pen', show: 'present' } as Record<string, string>)[k], disabled: t.disabled, run: t.run }));
   const comment = () => pick('comment');
   const row = (m: Exclude<MenuItem, 'sep'>) => ({ label: m.label, icon: m.icon, drawn: m.drawn, run: m.onClick });
   const menus = [
     { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
-    { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: keyLabel('Mod+F'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
+    { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: keyHint('Mod+F'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined, true).map((m) => (m === 'sep' ? m : row(m))) : []), ...(canEdit ? [{ label: 'Question', icon: 'question', items: questionItems(pick).map(row) }, { label: 'Shape', icon: 'shape', items: shapeItems(editor, pick).map(row) }] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),

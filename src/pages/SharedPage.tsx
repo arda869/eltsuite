@@ -76,7 +76,8 @@ export function SharedPage() {
   const [sh, setSh] = useState<Share | 'denied' | null | undefined>(undefined);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
   const [cur, setCur] = useState(0);
-  const [copying, setCopying] = useState(false);
+  // “Make a copy” in Shared opens the page with the window that asks where.
+  const [copying, setCopying] = useState(() => new URLSearchParams(location.search).has('copy'));
   const teacher = !!user && !isLearnerEmail(user.email);
   useEffect(() => {
     if (!teacher) return;

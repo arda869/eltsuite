@@ -197,7 +197,7 @@ function People() {
   };
   const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
   const rowMenu = (c: Chat): MenuItem[] => [
-    { label: 'Open', icon: 'message', onClick: () => openC(c.id) },
+    { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key) } as MenuItem] : []),
     'sep',
     dropItem(c),

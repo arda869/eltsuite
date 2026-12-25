@@ -406,7 +406,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
       ...(me.teacher && reported ? [{ label: 'It’s fine. Clear the report', icon: 'check', onClick: () => void clearReports(c.id, tid, p?.id ?? null) }] : []),
       ...(me.teacher && person?.learnerId && !item.teacher ? [{ label: s.muted.includes(person.learnerId) ? `Let ${first} post again` : `Stop ${first} posting`, icon: 'message', onClick: () => void muteLearner(c, person.learnerId!, !s.muted.includes(person.learnerId!)) }] : []),
       ...(!me.teacher && !own ? [{ label: item.reported?.[me.uid] ? 'You told your teacher' : 'Tell your teacher about this', icon: 'flag', disabled: !!item.reported?.[me.uid], onClick: () => void report(c.id, tid, p?.id ?? null, me.uid) }] : []),
-      ...(me.teacher || own ? ['sep' as const, { label: 'Delete…', icon: 'trash', danger: true, onClick: remove }] : []),
+      ...(me.teacher || own ? ['sep' as const, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] : []),
     ] as MenuItem[];
     return (
       <span className="post-tools">
@@ -424,7 +424,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   const card = (p: Post | null) => {
     const x = p ?? t, id = p?.id ?? 'thread';
     return (
-      <article className={'post' + (p ? '' : ' op') + (x.hidden ? ' hidden-post' : '')}>
+      <article className={'post' + (p ? '' : ' op') + (x.hidden ? ' hidden-post' : '')} data-menu-row>
         <Avatar k={x.teacher ? faces.teacher : faces.byLearner[x.learnerId ?? '']} name={x.byName} size={p ? 32 : 40} />
         <div className="post-main">
           <header className="post-head">

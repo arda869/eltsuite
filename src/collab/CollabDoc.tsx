@@ -55,7 +55,7 @@ import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEditorKeys } from '../editor/editorKeys';
 import { cleanPastedHTML } from '../editor/pasteClean';
-import { keyLabel } from '../lib/keys';
+import { keyLabel, keyHint } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
@@ -90,7 +90,7 @@ import { TableTool } from '../editor/TablePicker';
 import { insertTableItem, tableItems } from '../editor/tableMenu';
 import { LinkPop } from '../editor/LessonLink';
 import { EditorContextMenu } from '../editor/ContextMenu';
-import { openMenuAt } from '../components/ContextMenu';
+import { openMenuAt, usePagePrint } from '../components/ContextMenu';
 import { TextColorTool } from '../editor/TextColor';
 import { DefinitionPop } from '../editor/Definition';
 import { newIpa } from '../editor/Ipa';
@@ -133,7 +133,7 @@ import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
 
 // Comment on the selection: the key the document runs itself.
-const COMMENT_KEY = keyLabel('Mod+Alt+M');
+const COMMENT_COMBO = 'Mod+Alt+M', COMMENT_KEY = keyLabel(COMMENT_COMBO);
 // Lists keep a document's own tools.
 const DOC_OWN_TOOLS = ['orderedList'] as const;
 
@@ -549,6 +549,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     dom.addEventListener('keydown', key);
     return () => { dom.removeEventListener('click', click); dom.removeEventListener('keydown', key); };
   }, [editor]);
+  // “Print…” in the right-click menu is the File menu's own Print.
+  const printAll = useRef(() => {});
+  usePagePrint(teacher || canDownload ? () => printAll.current() : null, page);
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.
@@ -569,6 +572,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     (editor.view.nodeDOM(b.pos) as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   const wholeDoc = () => allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
+  printAll.current = () => void printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom);
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
       const same = heads.slice(0, i).filter((x) => x.text === h.text).length;
@@ -686,7 +690,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     command('copy', () => void documentClipboard(editor, 'copy'), { disabled: editor.state.selection.empty }),
     command('selectAll', () => { editor.chain().focus().selectAll().run(); }),
     { ...command('find', documentTools.openFind), label: 'Find…' },
-    ...(canComment ? ['sep' as const, { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
+    ...(canComment ? ['sep' as const, { label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), disabled: !quote, run: startComment }] : []),
   ] }];
   // A tool that is one of the shared commands: its name, icon and shortcut come from the one list.
   const T = (id: EditorCommandId, run: () => void, on?: boolean, disabled = false) => (
@@ -767,7 +771,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     {T('numberedList', () => editor.chain().focus().toggleOrderedList().run(), editor.isActive('orderedList'))}
   </>);
   const alignTool = (
-    <ToolButton label="Alignment" onClick={(e) => openMenuAt(e.currentTarget, ALIGN.map(([a, label, icon, key]) => ({ label, icon, hint: keyLabel(`Mod+Shift+${key}`), onClick: () => editor.chain().focus().setTextAlign(a).run() })))}>
+    <ToolButton label="Alignment" onClick={(e) => openMenuAt(e.currentTarget, ALIGN.map(([a, label, icon, key]) => ({ label, icon, hint: keyHint(`Mod+Shift+${key}`), onClick: () => editor.chain().focus().setTextAlign(a).run() })))}>
       <Glyph icon={alignNow[2]} />
     </ToolButton>
   );
@@ -1071,7 +1075,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'With a password…', icon: 'password', keys: ['protect', 'encrypt', 'lock'], run: () => setFileFor({ doc: wholeDoc(), name: title, review: reviewOf(wholeDoc()) }) },
             { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(editor.getText({ blockSeparator: '\n\n' }), title) },
           ] },
-          { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom) },
+          { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printAll.current() },
           ...(writing ? [] : ['sep' as const, wordCountRow]),
           ...(fileRows ? ['sep' as const, ...fileRows.last] : []),
         ] },
@@ -1124,7 +1128,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Equation', icon: 'equation', disabled: eff !== 'edit' || inRunning, keys: ['formula', 'maths', 'math', 'fraction', 'latex', 'square root', 'symbols'], run: () => insertEquation(editor) },
           { label: 'Shape', icon: 'shape', disabled: inRunning, items: SHAPES.map((s) => ({ label: s.label, icon: 'shape', keys: ['drawing', 'draw'], run: () => insertShape(editor, s.value) })) },
           command('link', () => setLinkOpen(true), { disabled: !writing || writingIn.state.selection.empty }),
-          ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: COMMENT_KEY, disabled: !quote, run: startComment }] : []),
+          ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), disabled: !quote, run: startComment }] : []),
           'sep',
           { label: 'Break', icon: 'breaks', disabled: inRunning, items: [
             command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
@@ -1137,7 +1141,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => void hf.write('footer', true) },
           ] },
           { ...command('footnote', () => {}), disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
-          { label: 'Endnote', icon: 'footnote', hint: keyLabel('Mod+Alt+D'), disabled: inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
+          { label: 'Endnote', icon: 'footnote', hint: keyHint('Mod+Alt+D'), disabled: inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
           { label: 'Table of contents', icon: 'toc', disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); } },
           { label: 'References', icon: 'bookmark', disabled: inRunning, items: [
             { label: 'Caption', icon: 'labels', keys: ['table 1', 'figure 1', 'label'], run: () => { if (!addCaption(editor)) void tell('Place the cursor next to the table or picture, then choose Caption again.'); } },
@@ -1191,7 +1195,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           { label: 'Paragraph…', icon: 'paragraph', disabled: !writing, keys: ['keep with next', 'keep heading', 'keep lines together', 'widow', 'orphan', 'page break before', 'indents', 'spacing', 'line and page breaks'], run: showParagraph },
           { label: 'Align and indent', icon: 'align', disabled: !writing, items: [
-            ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyLabel(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
+            ...(['left', 'center', 'right', 'justify'] as const).map((a) => ({ label: a === 'center' ? 'Align centre' : a === 'justify' ? 'Justify' : 'Align ' + a, icon: 'align' + (a === 'center' ? 'Centre' : a[0].toUpperCase() + a.slice(1)), hint: keyHint(`Mod+Shift+${{ left: 'L', center: 'E', right: 'R', justify: 'J' }[a]}`), run: () => { editor.chain().focus().setTextAlign(a).run(); } })),
             'sep' as const,
             { label: 'Increase indent', icon: 'indentMore', run: () => { changeIndent(editor, 1); } },
             { label: 'Decrease indent', icon: 'indentLess', run: () => { changeIndent(editor, -1); } },
@@ -1402,7 +1406,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <EditorContextMenu
           editor={editor}
           host={host}
-          linkLabel="Add a link"
           menus
           onDefinition={() => setDefOpen(true)}
           onLink={() => setLinkOpen(true)}
@@ -1411,9 +1414,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             ipa: addPhonemic,
           }}
           extra={[
-            { label: 'Comment', icon: 'comment', hint: COMMENT_KEY, run: startComment, show: !!quote && canComment },
+            { label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), run: startComment, show: !!quote && canComment },
             { label: 'Footnote', icon: 'footnote', hint: commandHint('footnote'), run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }, show: eff === 'edit', more: true },
-            { label: 'Synonyms', icon: 'thesaurus', run: synonyms.open, show: !(editor.state.selection instanceof NodeSelection) },
+            { label: 'Synonyms', icon: 'thesaurus', run: synonyms.open, show: !editor.state.selection.empty && !(editor.state.selection instanceof NodeSelection) },
             { label: isAsWritten(editor) ? 'Correct as usual' : 'Keep as written', icon: 'text', run: () => toggleAsWritten(editor), show: !!profileTeacher && eff === 'edit' && !editor.state.selection.empty, more: true },
             { label: 'Paragraph', icon: 'styles', items: [
               { label: 'Normal text', icon: 'text', hint: commandHint('normalText'), run: () => editor.chain().focus().setParagraph().run(), show: !editor.isActive('paragraph') },
@@ -1425,12 +1428,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
               { label: 'Numbered list', icon: 'numberedList', hint: commandHint('numberedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
               { label: 'Checklist', icon: 'checklist', hint: commandHint('checklist'), run: () => editor.chain().focus().toggleTaskList().run() },
             ] },
-            { label: 'Copy as text', icon: 'copyall', show: !!teacher, hint: keyLabel(keyFor('copy-suite-script')), run: copyAsText, more: true },
+            { label: 'Copy as text', icon: 'copyall', show: !!teacher, hint: keyHint(keyFor('copy-suite-script')), run: copyAsText, more: true },
             { label: 'Add…', icon: 'insert', hint: '/', run: () => setGallery({}), more: true },
           ]}
         />
       )}
-      {inRunning && hf.editor && writing && <EditorContextMenu key="running" editor={hf.editor} host={hf.editor.view.dom.closest<HTMLElement>('.pg-hf')} linkLabel="Add a link" onLink={() => setLinkOpen(true)} actions={{}} />}
+      {inRunning && hf.editor && writing && <EditorContextMenu key="running" editor={hf.editor} host={hf.editor.view.dom.closest<HTMLElement>('.pg-hf')} onLink={() => setLinkOpen(true)} actions={{}} />}
       {writing && <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />}
       {gallery && (
         <InsertGallery

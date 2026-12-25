@@ -14,7 +14,7 @@ import { EditorClassContext } from '../editor/context';
 import { useCollabSaveStatus } from '../collab/session';
 import { Loader } from '../components/Loader';
 import { useCloseGuard } from '../components/SaveState';
-import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, usePagePrint, type MenuItem } from '../components/ContextMenu';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { ask, askText, tell } from '../lib/ask';
@@ -133,6 +133,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
   const [bin, setBin] = useState(false);
   const [find, setFind] = useState(false);
   const [print, setPrint] = useState<PrintScope | null>(null);
+  usePagePrint(() => setPrint('page'));
   const [history, setHistory] = useState(false);
   const [picture, setPicture] = useState(false);
   const [sound, setSound] = useState<{ from: MediaTab; file?: File } | null>(null), fileInput = useRef<HTMLInputElement>(null);
@@ -156,12 +157,12 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     try { const sid = await addSection(classId, me, title, tree.sections, tabs.length); setPlace({ sid, pid: null }); if (panel) setPanel('pages'); } catch (e) { fail(e); }
   };
   const sectionMenu = (t: Tab): MenuItem[] => [
-    ...(t.itemId && t.doc?.itemId !== undefined && lessons.some((l) => l.id === t.itemId) ? [] : [{ label: 'Rename…', icon: 'rename', onClick: async () => { const title = (await askText('Name the section', t.title, { ok: 'Save' }))?.trim(); if (title) await setSection(classId, me, t, { title }, tree.pages).catch(fail); } }] as MenuItem[]),
+    ...(t.itemId && t.doc?.itemId !== undefined && lessons.some((l) => l.id === t.itemId) ? [] : [{ label: 'Rename', icon: 'rename', onClick: async () => { const title = (await askText('Name the section', t.title, { ok: 'Save' }))?.trim(); if (title) await setSection(classId, me, t, { title }, tree.pages).catch(fail); } }] as MenuItem[]),
     { label: 'Colour', icon: 'design', onClick: () => window.setTimeout(() => openMenuAt(root.current!.querySelector(`[data-section="${t.id}"]`)!, COLOURS.map((c, i) => ({ label: c.name, drawn: <i className="cnb-swatch" style={{ background: c.c }} />, checked: colourOf(t.colour) === c.c, onClick: () => void setSection(classId, me, t, { colour: i }, tree.pages).catch(fail) }))), 0) },
     t.lessonHidden ? { label: 'Hidden with its lesson', icon: 'hide', disabled: true, onClick: () => {} }
-      : { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'revealAll' : 'hide', onClick: () => void setSection(classId, me, t, { hidden: !t.hidden }, tree.pages).catch(fail) },
+      : { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'eye' : 'hide', onClick: () => void setSection(classId, me, t, { hidden: !t.hidden }, tree.pages).catch(fail) },
     { label: 'Print or make a PDF…', icon: 'print', onClick: () => { openTab(t); setPrint('section'); } },
-    ...(t.doc && !lessons.some((l) => l.id === t.itemId) ? ['sep' as const, { label: 'Delete section…', icon: 'trash', danger: true, onClick: async () => {
+    ...(t.doc && !lessons.some((l) => l.id === t.itemId) ? ['sep' as const, { label: 'Delete section', icon: 'trash', danger: true, onClick: async () => {
       const n = tree.pages.filter((p) => p.sid === t.id).length;
       if (await ask(`Delete “${t.title}”? ${n ? `Its ${n === 1 ? 'page goes' : `${n} pages go`} to the notebook’s bin for 30 days.` : 'It has no pages.'}`, { ok: 'Delete section', danger: true })) await deleteSection(classId, me, t, tree.pages).catch(fail);
     } }] : []),
@@ -176,7 +177,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
     const i = list.indexOf(p), above = list[i - 1], own = teacher || p.by === me.uid, next = list.slice(i + 1).find((x) => x.level <= p.level), prev = [...list.slice(0, i)].reverse().find((x) => x.level <= p.level);
     const after = next && list.slice(list.indexOf(next) + 1).find((x) => x.level <= next.level);
     return [
-      ...(own ? [{ label: 'Rename…', icon: 'rename', onClick: async () => { const t = await askText('Name the page', p.title, { ok: 'Save' }); if (t != null) await renamePage(classId, p.id, t.trim()).catch(fail); } }] as MenuItem[] : []),
+      ...(own ? [{ label: 'Rename', icon: 'rename', onClick: async () => { const t = await askText('Name the page', p.title, { ok: 'Save' }); if (t != null) await renamePage(classId, p.id, t.trim()).catch(fail); } }] as MenuItem[] : []),
       { label: 'New page under it', icon: 'plus', onClick: () => void newPage({ after: withSubpages(list, p.id).at(-1)!.id, level: Math.min(DEEPEST, p.level + 1) }) },
       ...(teacher ? [
         'sep' as const,
@@ -186,7 +187,7 @@ export function ClassNotebook({ classId, me, lessons, lessonsReady = true, archi
         { label: 'Move down', icon: 'moveDown', disabled: !next, onClick: () => next && void movePage(classId, list, p.id, after?.id ?? null).catch(fail) },
         'sep' as const,
         { label: p.locked ? 'Let learners write' : 'Learners can only read', icon: p.locked ? 'unlock' : 'lock', onClick: () => void setPage(classId, p, { locked: !p.locked }, !tab?.hidden).catch(fail) },
-        { label: p.hidden ? 'Show to learners' : 'Hide from learners', icon: p.hidden ? 'revealAll' : 'hide', onClick: () => void setPage(classId, p, { hidden: !p.hidden }, !tab?.hidden).catch(fail) },
+        { label: p.hidden ? 'Show to learners' : 'Hide from learners', icon: p.hidden ? 'eye' : 'hide', onClick: () => void setPage(classId, p, { hidden: !p.hidden }, !tab?.hidden).catch(fail) },
       ] : []),
       'sep',
       { label: 'Print or make a PDF…', icon: 'print', onClick: () => { setPlace({ sid: p.sid, pid: p.id }); setPrint('page'); } },

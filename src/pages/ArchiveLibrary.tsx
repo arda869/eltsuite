@@ -3,6 +3,7 @@ import { MoreButton } from '../components/MoreButton';
 import { askFolderName } from '../lib/newFolder';
 import './shared-place.css';
 import { worldOf } from '../minigames/worlds';
+import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { useOpenFile, type Click } from '../lib/openFile';
@@ -191,7 +192,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
                 openMenu(e, [
                   { label: 'Open', icon: 'fullscreen', onClick: () => (window.location.href = `/class/${t.classId}/lesson/${t.itemId}?task=${t.id}`) },
                   ...(editable(t.classId) ? [{ label: 'Copy to…', icon: 'copyall', onClick: () => setCopy(t) }] : []),
-                  { label: 'Share…', icon: 'link', onClick: () => setSharing({ kind: 'task', title: t.title, about: t.instructions, src: { classId: t.classId, itemId: t.itemId, taskId: t.id } }) },
+                  { label: 'Share…', icon: 'person', onClick: () => setSharing({ kind: 'task', title: t.title, about: t.instructions, src: { classId: t.classId, itemId: t.itemId, taskId: t.id } }) },
                   { label: 'Download as a text file', icon: 'import', hint: '.md', onClick: () => downloadTask(t) },
                 ])
               }
@@ -247,6 +248,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
 function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid: string; from: string; folders?: SharedFolder[]; heading?: ReactNode }) {
   const open = useOpenFile(from);
+  const [moving, setMoving] = useState<SharedDoc | null>(null);
   const menuFor = (d: SharedDoc): MenuItem[] => {
     const shared = d.owner !== uid;
     return [
@@ -254,12 +256,13 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
       { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
       { label: 'Copy the link', icon: 'link', onClick: () => void navigator.clipboard?.writeText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
       'sep',
-      ...(!shared && folders?.length ? folders.filter((f) => f.id !== d.folder).map((f): MenuItem => ({ label: `Move to ${f.name}`, icon: 'move', onClick: () => void moveToFolder(d, f) })) : []),
+      ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
       ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => void moveToFolder(d, null) } as MenuItem] : []),
       ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
     ];
   };
   return (
+    <>
     <TileGrid from={from} heading={heading} items={docs.map((d) => ({
       id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
@@ -267,6 +270,24 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
       note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
       open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
     }))} />
+    {moving && <MoveToShared d={moving} folders={(folders ?? []).filter((f) => f.id !== moving.folder)} onClose={() => setMoving(null)} />}
+    </>
+  );
+}
+// Into one of the teacher's shared folders.
+function MoveToShared({ d, folders, onClose }: { d: SharedDoc; folders: SharedFolder[]; onClose: () => void }) {
+  const [to, setTo] = useState(folders[0]?.id ?? '');
+  const move = () => {
+    const f = folders.find((x) => x.id === to);
+    onClose();
+    if (f) void moveToFolder(d, f).catch(() => tell(`We couldn’t move “${d.title}” just now. Check your connection and try again. It is where it was.`));
+  };
+  return (
+    <Window title="Move to a shared folder" label="Move" onClose={onClose} size="md" steady className="wn-dest"
+      head={<span className="wn-chip ma-move-chip">{d.title}</span>} note="Everyone in the folder can open it."
+      actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!to} onClick={move}>Move here</button></>}>
+      <DestinationPicker label="Shared folders" items={folders.map((f) => ({ id: f.id, label: f.name, icon: 'folder' }))} selected={to} onSelect={setTo} />
+    </Window>
   );
 }
 // No line at the end of a menu, or two together.
@@ -298,7 +319,7 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
           </span>
           {own && <button type="button" className="btn" onClick={() => setSharing(true)}>Share</button>}
           {canAdd && <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(add))}>+ New</button>}
-          {own && <MoreButton label="Folder actions" items={() => [{ label: 'Delete the folder', icon: 'trash', danger: true, onClick: drop }]} />}
+          {own && <MoreButton label="Folder actions" items={() => [{ label: 'Delete', icon: 'trash', danger: true, onClick: drop }]} />}
         </span>
       </div>
       <div className="ma-files fd-panel">
@@ -390,6 +411,8 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         open: (e?: Click) => go(`/s/${x.id}`, e),
         menu: (): MenuItem[] => [
           { label: 'Open', icon: 'fullscreen', onClick: () => go(`/s/${x.id}`) },
+          { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') },
+          ...(!byMe ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => go(`/s/${x.id}?copy`) } as MenuItem] : []),
           ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Take it off this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
         ],
       };

@@ -195,7 +195,7 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
             </button>
           </li>}
           {people.map((k) => (
-            <li key={k} className="pp-thing">
+            <li key={k} className="pp-thing" data-menu-row>
               <button type="button" className="pp-thing-main" onClick={() => onPerson(k)}>
                 <Face m={{ id: k, name: c.names[k] ?? '?' }} size={30} st={st[k]} />
                 <span className="pp-thing-t"><b>{c.names[k] ?? 'Someone'}</b><span className="pp-thing-meta">{about(k)}</span></span>

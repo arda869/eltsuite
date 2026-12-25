@@ -157,7 +157,7 @@ export function ClassPage() {
     k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
       : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) },
-    ...(k.teacherId === user?.uid ? [{ label: 'Delete class…', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
+    ...(k.teacherId === user?.uid ? [{ label: 'Delete class', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
   ];
 
   // The hidden class of a lesson file taught live has no page of its own: its lesson has.

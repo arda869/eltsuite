@@ -22,6 +22,8 @@ export function tableItems(editor: Editor, can = true): DocumentMenuItem[] {
     const next = by < 0 ? (from > 0 ? movedWith(t.node, kind, from - 1)[0] : -1) : to < end ? movedWith(t.node, kind, to)[1] : -1;
     return { disabled: off || next < 0, run: () => { moveLine(editor, t.pos, kind, i, next); } };
   };
+  // Several rows or columns with a chosen cell in them: all of them go.
+  const several = (kind: 'row' | 'column') => !!t && (kind === 'row' ? t.rect.bottom - t.rect.top : t.rect.right - t.rect.left) > 1;
   const fit = (a.fit as string | null) ?? 'content';
   return [
     { label: 'Insert row above', icon: 'rowAdd', disabled: off, run: () => { addLines(editor, 'row', false); } },
@@ -29,8 +31,8 @@ export function tableItems(editor: Editor, can = true): DocumentMenuItem[] {
     { label: 'Insert column left', icon: 'colAdd', disabled: off, run: () => { addLines(editor, 'column', false); } },
     { label: 'Insert column right', icon: 'colAdd', disabled: off, run: () => { addLines(editor, 'column', true); } },
     'sep',
-    { label: 'Delete row', icon: 'rowDelete', disabled: off, run: () => { deleteLines(editor, 'row'); } },
-    { label: 'Delete column', icon: 'rowDelete', disabled: off, run: () => { deleteLines(editor, 'column'); } },
+    { label: several('row') ? 'Delete rows' : 'Delete row', icon: 'rowDelete', disabled: off, run: () => { deleteLines(editor, 'row'); } },
+    { label: several('column') ? 'Delete columns' : 'Delete column', icon: 'rowDelete', disabled: off, run: () => { deleteLines(editor, 'column'); } },
     { label: 'Delete table', icon: 'trash', danger: true, disabled: off, run: () => { deleteLines(editor, 'table'); } },
     'sep',
     { label: 'Merge cells', icon: 'merge', disabled: off || !canMerge(editor), run: () => { merge(editor); } },

@@ -24,7 +24,7 @@ import {QUESTION_TYPES} from '../lib/questions';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
-import { keyLabel } from '../lib/keys';
+import { keyHint } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import { newTimeline, TimelineNode } from './Timeline';
 import { ChartNode, drawNow, MapNode, newChart, newMap } from './FigureNodes';
@@ -1219,7 +1219,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
           onLink={() => setLinkOpen(true)}
           extra={teacherRef.current ? [
             ...(!textOnly ? [{ label: 'Add…', icon: 'plus', run: () => { setDefOpen(false); setLinkOpen(false); setGallery({}); }, more: true }] : []),
-            { label: 'Copy as text', icon: 'copyall', hint: keyLabel(keyFor('copy-suite-script')), run: () => void copyText(), more: true },
+            { label: 'Copy as text', icon: 'copyall', hint: keyHint(keyFor('copy-suite-script')), run: () => void copyText(), more: true },
             ...(!classId.startsWith('chat:') ? [{ label: 'Use your own AI…', icon: 'ai', run: () => { setDefOpen(false); setLinkOpen(false); if (window.dispatchEvent(new CustomEvent('ll:own-ai', { cancelable: true }))) setOwnAi(true); }, more: true }] : []),
           ] : []}
           actions={{

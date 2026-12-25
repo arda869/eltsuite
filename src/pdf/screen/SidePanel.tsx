@@ -5,7 +5,7 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { ago } from '../../lib/activity';
-import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
+import { moreRef, openMore, type MenuItem } from '../../components/ContextMenu';
 import { colorOf } from '../../collab/CollabDoc';
 import { MARK_COLORS, THICK, ToolOptions, pdfStore, penOnly, setPenOnly, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
 import { PdfThumb } from '../PdfStack';
@@ -37,9 +37,9 @@ export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }:
           const u = units.find((x) => x.from === i + 1), was = units.find((x) => x.to === i);
           return [
             (u || (was && !units.some((x) => i + 1 >= x.from && i + 1 <= x.to))) && <h3 key={'u' + i} className="pds-unit">{u ? u.name : 'Other pages'}</h3>,
-            <span key={i} className="pds-th-i">
+            <span key={i} className="pds-th-i" data-menu-row>
               <button type="button" className={'pdff-th' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'page' : undefined} aria-label={`Page ${i + 1}`} onClick={() => go(i)}><PdfThumb src={src} n={i + first} size={p} rev={rev} wide={112} /><span className="pdff-th-n">{i + 1}</span></button>
-              {menu && <button type="button" className="pdff-th-more" aria-label={`Page ${i + 1}: more`} disabled={!!busy} onClick={(e) => openMenuAt(e.currentTarget, menu(i))}><Ic n="more" size={14} /></button>}
+              {menu && <button type="button" ref={moreRef(() => menu(i))} className="pdff-th-more" aria-label={`Page ${i + 1}: more`} disabled={!!busy} onClick={(e) => openMore(e.currentTarget, menu(i))}><Ic n="more" size={14} /></button>}
             </span>,
           ];
         })}

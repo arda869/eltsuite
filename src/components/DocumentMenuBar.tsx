@@ -9,7 +9,7 @@ import { MenuSearch } from './MenuSearch';
 import { openMenuAt, type MenuItem } from './ContextMenu';
 import { openShortcuts, setMenuShortcuts } from './Shortcuts';
 import { command } from '../lib/editorCommands';
-import { isMac, keyLabel, composing } from '../lib/keys';
+import { isMac, composing, keyHint } from '../lib/keys';
 import type { Editor } from '@tiptap/core';
 import { holdSelection } from '../editor/holdSelection';
 // One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
@@ -56,7 +56,7 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 // A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
-const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyLabel(i.shortcut) } : i));
+const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyHint(i.shortcut) } : i));
 export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
   // onShortcuts: an editor with a list of keys of its own opens that one.
   // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),

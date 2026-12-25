@@ -71,6 +71,13 @@ export async function filesSelect(s, b, base, axe, out) {
   // A right click chooses and shows its menu, inside the window.
   await item('Delta letter').click({ button: 'right' }); const menu = p.locator('.ctx-menu'); await menu.getByRole('menuitem', { name: 'Open', exact: true }).waitFor();
   assert.deepEqual(await chosen(), ['Delta letter']); const m = await menu.boundingBox(); assert.ok(m.x >= 0 && m.y >= 0 && m.x + m.width <= 1440 && m.y + m.height <= 900, 'the menu is inside the window'); await p.keyboard.press('Escape');
+  // Files and a folder chosen together: the same menu on each of them, and Move takes them all.
+  await p.getByRole('button', { name: 'A list', exact: true }).click();
+  await item('Alpha notes').click(); await item('Spring term').click({ modifiers: ['ControlOrMeta'] });
+  const rows = async (on) => { await item(on).click({ button: 'right' }); await menu.waitFor(); const r = await menu.locator('.ctx-l').allInnerTexts(); return r; };
+  const many = ['Star', 'Cut', 'Move 2 items to…', 'Download 2 items', 'Delete 2 items'];
+  assert.deepEqual(await rows('Alpha notes'), many); await p.keyboard.press('Escape'); assert.deepEqual(await rows('Spring term'), many); await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Clear', exact: true }).first().click().catch(() => {});
   // An app's own files work the same way, as a list and as cards.
   await p.goto(base + '/collab');
   for (const layout of ['A list', 'Cards']) {

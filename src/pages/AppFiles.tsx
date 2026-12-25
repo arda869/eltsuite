@@ -279,22 +279,23 @@ export function AppFiles({ app }: { app: AppKey }) {
   const menuFor = (e: Entry): MenuItem[] => {
     const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
     return [
-      { label: 'Open', icon: 'open', onClick: () => open(e.to) },
-      { label: stars[e.star] ? 'Remove the star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
+      { label: 'Open', icon: 'fullscreen', onClick: () => open(e.to) },
+      { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') },
+      { label: stars[e.star] ? 'Remove star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
       ...(e.inClass ? [
         { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },
         { label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(e) },
       ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
-        { label: 'Rename…', icon: 'rename', onClick: () => void renameMedia(e) },
+        { label: 'Rename', icon: 'rename', onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
         'sep' as const,
-        { label: 'Delete…', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
+        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
         { label: 'Share…', icon: 'person', onClick: () => setSharing(d) },
-        { label: 'Rename…', icon: 'rename', onClick: () => void rename(d) },
+        { label: 'Rename', icon: 'rename', onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
@@ -350,7 +351,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         <div className="ma-toolwrap">
         <SelectionBar picks={picks}>
           {one && <BarButton icon="fullscreen" label="Open" onClick={() => open(one.to)} />}
-          <BarButton icon="star" label={allStarred ? 'Remove the star' : 'Star'} onClick={() => picked.forEach((e) => void setStar(uid, e.star, !allStarred))} />
+          <BarButton icon="star" label={allStarred ? 'Remove star' : 'Star'} onClick={() => picked.forEach((e) => void setStar(uid, e.star, !allStarred))} />
           {picked.length > 1 && picked.every(mineToDelete) && <BarButton icon="trash" label="Delete" onClick={() => removeAll(picked.map((e) => e.doc!))} />}
           {one && <BarButton icon="more" label="More" menu onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(one))} />}
         </SelectionBar>

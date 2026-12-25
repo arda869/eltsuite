@@ -4,6 +4,13 @@ import { useEffect, useRef, type RefObject } from 'react';
 const pointer = { x: -1, y: -1 };
 if (typeof window !== 'undefined') for (const type of ['pointermove', 'pointerdown'] as const) window.addEventListener(type, (e) => { pointer.x = e.clientX; pointer.y = e.clientY; }, { capture: true, passive: true });
 
+// An editor gets the focus its own way, which puts back the words that were selected. The browser's way leaves
+// whatever it made of the selection while the menu was open: the whole paragraph, so the next key replaced it.
+const refocus = (el: HTMLElement) => {
+  const view = (el as HTMLElement & { editor?: { isDestroyed: boolean; view: { focus: () => void } } }).editor;
+  if (view && !view.isDestroyed) view.view.focus(); else el.focus({ preventScroll: true });
+};
+
 // Keys for every menu (role="menu" with role="menuitem" buttons): ↑ ↓ Home End move, a letter jumps
 // to the next item starting with it, Enter or Space chooses (the buttons' own click), Escape and
 // Tab close. Focus goes into the menu when it opens and back where it was when it closes.
@@ -74,7 +81,7 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
       back.current = null;
       window.setTimeout(() => {
         const now = document.activeElement;
-        if (el?.isConnected && (!now || now === document.body || menu.contains(now) || !now.isConnected)) el.focus({ preventScroll: true });
+        if (el?.isConnected && (!now || now === document.body || menu.contains(now) || !now.isConnected)) refocus(el);
       }, 0);
     };
   }, [open, ref, first]);

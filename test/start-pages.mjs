@@ -97,7 +97,7 @@ export async function startPagesFiles(s, base, axe, found) {
   // Star it, and find it under Starred.
   await p.getByRole('button', { name: 'Star Book list', exact: true }).click(); await tab('Starred').click(); await row('Book list').waitFor(); await tab('Recent').click();
   // Rename, copy, share, delete and undo, from the ••• menu.
-  await menu('Autumn plan', 'Rename…'); const ask = p.getByRole('dialog').or(p.getByRole('alertdialog')).last(); await ask.getByRole('textbox').fill('Spring plan'); await p.keyboard.press('Enter'); await row('Spring plan').waitFor();
+  await menu('Autumn plan', 'Rename'); const ask = p.getByRole('dialog').or(p.getByRole('alertdialog')).last(); await ask.getByRole('textbox').fill('Spring plan'); await p.keyboard.press('Enter'); await row('Spring plan').waitFor();
   await menu('Spring plan', 'Make a copy'); await row('Spring plan (copy)').waitFor();
   await menu('Spring plan (copy)', 'Delete'); await row('Spring plan (copy)').waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Undo', exact: true }).click(); await row('Spring plan (copy)').waitFor();

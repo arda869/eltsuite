@@ -1,4 +1,4 @@
-import { keyLabel } from './keys';
+import { keyHint } from './keys';
 import { keyFor } from './shortcuts';
 import type { DocumentMenuCommand } from '../components/DocumentMenuBar';
 
@@ -58,7 +58,7 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
 };
 export const commandKeyOf = (id: EditorCommandId) => { const k = EDITOR_COMMANDS[id].key; return typeof k === 'function' ? k() : k; };
 // The shortcut as people read it on this computer ("Ctrl+Shift+H", "⌘⇧H").
-export const commandHint = (id: EditorCommandId) => { const k = commandKeyOf(id); return k ? keyLabel(k) : undefined; };
+export const commandHint = (id: EditorCommandId) => { const k = commandKeyOf(id); return k ? keyHint(k) : undefined; };
 // Its plain name on a toolbar, without the “…” of a menu row.
 export const commandName = (id: EditorCommandId) => EDITOR_COMMANDS[id].label.replace(/…$/, '');
 // A toolbar tip: the name and, if it has one, the key ("Bold (Ctrl+B)").

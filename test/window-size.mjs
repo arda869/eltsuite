@@ -121,7 +121,7 @@ export function openers({ p, B, demo, menu }) {
     'Copy to another class': () => lessonMenu(/^Copy…/, /^To another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
     'Set a date': () => lessonMenu(/^Set a date/),
-    'Share with colleagues (lesson)': () => lessonMenu(/^Share with c/),
+    'Share with colleagues (lesson)': () => lessonMenu(/^Share…/),
     'Make a class': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().click(); await wn().waitFor(); return wn(); },
     'Calendar: add': async () => { await go(B + '/timetable'); await p.getByRole('button', { name: /^(\+ )?New/ }).first().click(); await wn().waitFor(); return wn(); },
     'Calendar: time zone list': async () => { await go(B + '/timetable'); await p.getByRole('button', { name: /^(\+ )?New/ }).first().click(); await wn().waitFor(); await wn().getByRole('button', { name: /UTC|GMT|Time zone/i }).first().click(); const l = p.locator('.sel-list:visible').last(); await l.waitFor(); return l; },

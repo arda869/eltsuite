@@ -112,7 +112,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
         </header>
         {timeline.length ? <ul>
           {timeline.map((t, n) => { const d = card(t); return (
-            <li key={n} className={'k-' + t.k}>
+            <li key={n} className={'k-' + t.k} data-menu-row>
               <small><b>{d.kind}</b>{when(t.at)}</small>
               <h3>{d.from ? <Link to={`/class/${c.id}/lesson/${d.from.id}`}>{d.title}</Link> : d.title}</h3>
               {d.note && <p>{d.note}</p>}
