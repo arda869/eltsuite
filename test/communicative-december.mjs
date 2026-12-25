@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { newImportElement } from '../functions/ai/import-types.js';
 import { nativeImportedElements } from '../functions/ai/import-elements.js';
@@ -183,4 +184,18 @@ test('the printed answer key has the answers of every activity with a right answ
   assert.deepEqual(key(config('findPartner', 2)), ['Partners: Item 0 – Match 0; Item 1 – Match 1']);
   const form = config('formFill', 2); form.items[0].accepted = ['Mia', 'Maria']; Object.assign(form.items[1], { fieldKind: 'tick', options: ['Mon', 'Tue'], accepted: ['Mon; Tue'] });
   assert.deepEqual(key(form), ['Item 0: Mia / Maria', 'Item 1: Mon + Tue']);
+});
+
+test('very long text stays readable: the torn edge keeps its size on a tall card, and long words break', () => {
+  const css = name => readFileSync(new URL('../src/communicative/' + name, import.meta.url), 'utf8');
+  const torn = css('pieces.css').match(/--cp-torn:([^;]*);/)[1];
+  // Every tooth between the corners has a limit in pixels, so it never grows with the card into its words.
+  const points = torn.replace(/^\s*polygon\(|\)\s*$/g, '').split(/,(?![^(]*\))/).map(p => p.trim().replace(/^\S+ /, ''));
+  assert.ok(points.length > 20);
+  for (const y of points) assert.match(y, /^(0|100%|min\([\d.]+%, [\d.]+px\)|calc\(100% - min\([\d.]+%, [\d.]+px\)\))$/);
+  assert.doesNotMatch(css('activities.css'), /\.ca-torn \.ca-strip \{[^}]*polygon/);
+  for (const [file, rule] of [['writing-puzzles.css', '.pw-sheet {'], ['writing-puzzles.css', '.pw-story {'], ['december-activities.css', '.ca-fsw .ca-fsw-q {']]) {
+    const at = css(file).indexOf(rule); assert.ok(at >= 0, rule);
+    assert.match(css(file).slice(at, css(file).indexOf('}', at)), /overflow-wrap: anywhere/, rule);
+  }
 });
