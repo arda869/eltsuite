@@ -119,6 +119,7 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
   if (action === 'host') {
     const who = await caller(db, auth);
     if (!who?.teacher) fail('permission-denied', 'Sign in as a teacher to start a game.');
+    if ((await get(db, 'accounts/' + who.uid))?.suspended === true) fail('permission-denied', 'This account is suspended.');
     // The game keeps its own copy, with every option where it is shown now.
     const loaded = await loadSource(db, who, data.source), src = { ...loaded, content: shownContent(loaded.content), key: shownKey(loaded.key) };
     const slides = slidesOf(src.content, src.settings, src.sizes);

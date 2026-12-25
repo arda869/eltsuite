@@ -14,6 +14,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   const c = classDoc.data();
   if (c.teacherId !== auth.uid && c.coTeachers?.[auth.uid]?.role !== 'co')
     throw new HttpsError('permission-denied', 'Only a class teacher can remove learners.');
+  if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw new HttpsError('permission-denied', 'This account is suspended.');
   const learner = await db.doc(`classes/${classId}/learners/${learnerId}`).get();
   if (!learner.exists) return { deleted: true };
   const uid = learner.get('authUid');

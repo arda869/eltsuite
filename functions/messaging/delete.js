@@ -11,6 +11,7 @@ export async function deleteConversationFor(db, auth, data) {
   const chat = await ref.get();
   if (!chat.exists) return { deleted: true };
   if (!me || chat.get('createdBy') !== me) throw new HttpsError('permission-denied', 'Only the person who started this chat can delete it for everyone.');
+  if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw new HttpsError('permission-denied', 'This account is suspended.');
   // A parent-only delete leaves messages, answers and media underneath it in Firestore.
   // Recursive deletion keeps those private records in the same lifecycle as the chat.
   await db.recursiveDelete(ref);

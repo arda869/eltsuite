@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
-import { waitingFor } from './assessment.js';
+import { topicLetsIn, waitingFor } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
 
@@ -34,6 +34,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   const t = task.data(), i = item.data();
   if (i.hidden || i.locked || t.locked || t.hidden || t.kind === 'section' || i.type === 'exam' || t.exam || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId'))))
     throw new HttpsError('permission-denied', 'This task cannot be checked now.');
+  if (!await topicLetsIn(root, item, now)) throw new HttpsError('permission-denied', 'This task cannot be checked now.');
   const content = t.restricted
     ? (await taskRef.collection('private').doc('body').get()).get('content')
     : t.content;
