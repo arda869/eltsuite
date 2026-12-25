@@ -12,7 +12,7 @@ import { openMenuAt } from '../components/ContextMenu';
 // all on the card. Threads marked as done stay in the Done list and can be opened again.
 
 export type Msg = { by: string; name: string; color: string; text: string; at: number; edited?: number; from?: 'word' };
-export type Thread = Msg & { quote?: string; resolved?: boolean; resolvedBy?: string; resolvedAt?: number; r?: Record<string, Msg> };
+export type Thread = Msg & { quote?: string; resolved?: boolean; resolvedBy?: string; resolvedAt?: number; /** Where its words are, when they aren’t marked in the text (commentPlaces.ts). */ spot?: { tab: string; a: string; b: string }; r?: Record<string, Msg> };
 
 // “Just now”, “5 min ago”, “14:05”, “Yesterday 14:05”, “24 Nov”.
 export function when(at: number, now = Date.now()) {

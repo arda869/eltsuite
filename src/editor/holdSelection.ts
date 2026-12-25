@@ -36,5 +36,7 @@ export function holdSelection(editor: Editor, key: PluginKey = KEY): () => void 
   });
   editor.unregisterPlugin(key);
   editor.registerPlugin(plugin);
-  return () => { if (!editor.isDestroyed) editor.unregisterPlugin(key); };
+  // A menu closes while the editor is still putting in what was chosen from it. Letting go of the words at that moment
+  // would put the old text back over the new, so it waits until the change is in.
+  return () => queueMicrotask(() => { if (!editor.isDestroyed && editor.state.plugins.includes(plugin)) editor.unregisterPlugin(key); });
 }

@@ -1,7 +1,9 @@
 import { Extension, Mark } from '@tiptap/core';
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
 import type { MarkType, Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
+import { keepAsSuggestion, placeOf } from './suggestMerge';
 
 // Suggesting and commenting, as in Google Docs.
 // Suggesting: what you type is marked as your suggestion, and what you delete is crossed out
@@ -59,104 +61,119 @@ function strike(tr: Transaction, from: number, to: number, a: Author, ins: MarkT
   [...own].reverse().forEach(([x, y]) => tr.delete(x, y));
 }
 
-export function suggestionsPlugin(get: () => { mode: CollabMode; author: Author }) {
-  const key = new PluginKey('suggest');
+// How far one press of Backspace or Delete reaches: a letter (an emoji is one), or with Ctrl a word, or with ⌘ the line.
+export function reach(line: string, at: number, back: boolean, by: 'letter' | 'word' | 'line'): number {
+  const side = back ? line.slice(0, at) : line.slice(at);
+  if (by === 'line') return side.length;
+  if (by === 'word') return (back ? /(?:[\p{L}\p{N}\p{M}’']+|[^\p{L}\p{N}\p{M}\s]+|)\s*$/u : /^\s*(?:[\p{L}\p{N}\p{M}’']+|[^\p{L}\p{N}\p{M}\s]+|)/u).exec(side)![0].length;
+  const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(side)];
+  return (back ? parts[parts.length - 1] : parts[0])?.segment.length ?? 0;
+}
+
+// The text turned into another, changing only what differs: a letter where it can, else the blocks it is in.
+function become(tr: Transaction, to: PMNode): Transaction | null {
+  const doc = tr.doc, from = doc.content.findDiffStart(to.content);
+  if (from === null) return null;
+  let { a, b } = doc.content.findDiffEnd(to.content)!;
+  const over = from - Math.min(a, b);
+  if (over > 0) { a += over; b += over; }
+  const step = new ReplaceStep(from, a, to.slice(from, b));
+  if (step.apply(doc).doc?.eq(to)) return tr.step(step);
+  let s = 0, e = 0;
+  while (s < doc.childCount && s < to.childCount && doc.child(s).eq(to.child(s))) s++;
+  while (e < doc.childCount - s && e < to.childCount - s && doc.child(doc.childCount - 1 - e).eq(to.child(to.childCount - 1 - e))) e++;
+  const at = (n: PMNode, i: number) => { let p = 0; for (let k = 0; k < i; k++) p += n.child(k).nodeSize; return p; };
+  return tr.step(new ReplaceStep(at(doc, s), at(doc, doc.childCount - e), to.slice(at(to, s), at(to, to.childCount - e))));
+}
+
+type Get = () => { mode: CollabMode; author: Author };
+/** `denied` hears of a change that isn’t a suggestion: it was left out. */
+export function suggestionsPlugin(get: Get, denied: () => void = () => {}) {
+  const turns = new WeakMap<Transaction, number>();
   return new Plugin({
-    key,
     filterTransaction: (tr) => {
       const { mode } = get();
       if (!tr.docChanged || fromSync(tr) || tr.getMeta('collab-ok')) return true;
       return mode === 'edit' || mode === 'suggest';
     },
+    // Everything somebody does while suggesting comes through here, whatever button, key or window did it:
+    // it becomes a suggestion, or it doesn’t happen (suggestMerge.ts).
+    appendTransaction(trs, old, state) {
+      const { mode, author } = get();
+      if (mode !== 'suggest') return null;
+      let was = old.doc, changed = false;
+      for (const t of trs) { if (!t.docChanged) continue; if (fromSync(t) || t.getMeta('collab-ok')) { was = t.doc; changed = false; } else changed = true; }
+      if (!changed || was.eq(state.doc)) return null;
+      const root = (trs[0].getMeta('appendedTransaction') as Transaction | undefined) ?? trs[0], turn = (turns.get(root) ?? 0) + 1;
+      turns.set(root, turn);
+      if (turn > 6) return null; // two parts of the editor pulling against each other: stop there
+      const { $anchor, $head } = state.selection, words = state.selection instanceof TextSelection;
+      const kept = keepAsSuggestion(was, state.doc, { by: author.by, name: author.name, color: author.color }, words ? [$anchor, $head].map(($p) => ({ node: $p.parent, offset: $p.parentOffset })) : []);
+      if (kept.refused && !trs.some((t) => t.getMeta('appendedTransaction'))) denied();
+      const tr = become(state.tr, kept.doc);
+      if (!tr) return null;
+      const [x, y] = kept.at.map((c) => placeOf(kept.doc, c));
+      if (words && x != null && y != null) tr.setSelection(TextSelection.create(tr.doc, x, y));
+      return tr.setMeta('collab-ok', true);
+    },
+  });
+}
+
+// Backspace and Delete, so the cursor moves past what they cross out and the next press takes the next letter.
+function deletePlugin(get: Get) {
+  return new Plugin({
     props: {
-      handleTextInput(view, from, to, text) {
-        const { mode, author } = get();
-        if (mode !== 'suggest') return false;
-        const { ins, del } = types(view.state);
-        const tr = view.state.tr;
-        if (from < to) strike(tr, from, to, author, ins, del);
-        const at = tr.mapping.map(to);
-        tr.insertText(text, at);
-        tr.removeMark(at, at + text.length, del);
-        tr.addMark(at, at + text.length, ins.create(author));
-        tr.setSelection(TextSelection.create(tr.doc, at + text.length));
-        tr.setMeta('collab-ok', true);
-        view.dispatch(tr);
-        return true;
-      },
       handleKeyDown(view, e) {
-        const { mode, author } = get();
-        if (mode !== 'suggest' || (e.key !== 'Backspace' && e.key !== 'Delete')) return false;
+        const { mode, author } = get(), { selection } = view.state;
+        if (mode !== 'suggest' || (e.key !== 'Backspace' && e.key !== 'Delete') || !(selection instanceof TextSelection)) return false;
         const { ins, del } = types(view.state);
-        const { from, to, empty, $from } = view.state.selection;
+        const { from, to, empty, $from } = selection;
         const tr = view.state.tr;
         if (empty) {
           const back = e.key === 'Backspace';
-          if (back ? $from.parentOffset === 0 : $from.parentOffset === $from.parent.content.size) return false; // joining lines stays a plain change
-          const a = back ? from - 1 : from;
-          strike(tr, a, a + 1, author, ins, del);
-          const pos = back ? tr.mapping.map(a, -1) : tr.mapping.map(a + 1);
-          tr.setSelection(TextSelection.create(tr.doc, pos));
+          if (back ? $from.parentOffset === 0 : $from.parentOffset === $from.parent.content.size) return false;
+          const n = reach($from.parent.textBetween(0, $from.parent.content.size, '', '\ufffc'), $from.parentOffset, back, e.metaKey ? 'line' : e.ctrlKey || e.altKey ? 'word' : 'letter');
+          if (!n) return false;
+          const a = back ? from - n : from, b = a + n;
+          // A picture, a note or a break isn’t words: that goes the usual way, and stays unless it is theirs.
+          let words = true;
+          view.state.doc.nodesBetween(a, b, (x) => { if (x.isInline && !x.isText) words = false; });
+          if (!words) return false;
+          strike(tr, a, b, author, ins, del);
+          tr.setSelection(TextSelection.create(tr.doc, back ? tr.mapping.map(a, -1) : tr.mapping.map(b)));
         } else {
+          if (!selection.$from.sameParent(selection.$to)) return false;
+          let words = true;
+          view.state.doc.nodesBetween(from, to, (x) => { if (x.isInline && !x.isText) words = false; });
+          if (!words) return false;
           strike(tr, from, to, author, ins, del);
           tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(from, -1)));
         }
-        tr.setMeta('collab-ok', true);
-        view.dispatch(tr);
+        e.preventDefault();
+        view.dispatch(tr.setMeta('collab-ok', true).scrollIntoView());
         return true;
       },
-      handlePaste(view, _e, slice) {
-        const { mode, author } = get();
-        if (mode !== 'suggest') return false;
-        const text = slice.content.textBetween(0, slice.content.size, '\n');
-        if (!text) return true;
-        const { ins, del } = types(view.state);
-        const { from, to } = view.state.selection;
-        const tr = view.state.tr;
-        if (from < to) strike(tr, from, to, author, ins, del);
-        const at = tr.mapping.map(to);
-        tr.insertText(text, at);
-        tr.addMark(at, at + text.length, ins.create(author));
-        tr.setMeta('collab-ok', true);
-        view.dispatch(tr);
-        return true;
-      },
+      // Dragging words somewhere else is taking them out and putting them in: cut and paste do that as suggestions.
       handleDrop: () => get().mode === 'suggest' || get().mode === 'comment',
-    },
-    // Typing that does not come through the keys above (phone keyboards): still marked.
-    appendTransaction(trs, _old, state) {
-      const { mode, author } = get();
-      if (mode !== 'suggest') return null;
-      const { ins } = types(state);
-      const tr = state.tr;
-      let changed = false;
-      trs.forEach((t) => {
-        if (!t.docChanged || fromSync(t) || t.getMeta('collab-ok')) return;
-        t.steps.forEach((step, i) => {
-          step.getMap().forEach((_a, _b, nf, nt) => {
-            if (nt <= nf) return;
-            let from = nf;
-            let to = nt;
-            for (let k = i + 1; k < t.steps.length; k++) (from = t.steps[k].getMap().map(from)), (to = t.steps[k].getMap().map(to));
-            tr.addMark(from, to, ins.create(author));
-            changed = true;
-          });
-        });
-      });
-      return changed ? tr.setMeta('collab-ok', true) : null;
     },
   });
 }
 
 const types = (s: EditorState) => ({ ins: s.schema.marks.suggestIns, del: s.schema.marks.suggestDel, cm: s.schema.marks.comment });
 
-export const Suggestions = Extension.create<{ get: () => { mode: CollabMode; author: Author } }>({
+type Options = { get: Get; denied: () => void };
+const options = (): Options => ({ get: () => ({ mode: 'edit' as CollabMode, author: { by: '', name: '', color: '' } }), denied: () => {} });
+// First in line, so it sees each change as it was made, before anything else adds to it.
+const SuggestRule = Extension.create<Options>({ name: 'suggestRule', priority: 10000, addOptions: options, addProseMirrorPlugins() { return [suggestionsPlugin(this.options.get, this.options.denied)]; } });
+export const Suggestions = Extension.create<Options>({
   name: 'suggestions',
-  addOptions: () => ({ get: () => ({ mode: 'edit' as CollabMode, author: { by: '', name: '', color: '' } }) }),
-  addProseMirrorPlugins() {
-    return [suggestionsPlugin(this.options.get)];
-  },
+  addOptions: options,
+  addExtensions() { return [SuggestRule.configure(this.options)]; },
+  addProseMirrorPlugins() { return [deletePlugin(this.options.get)]; },
 });
+
+/** This person’s changes become suggestions, so what isn’t words (a note, a picture’s settings) is not theirs to change. */
+export const onlySuggests = (editor: { extensionManager: { extensions: { name: string; options: unknown }[] } }) => (editor.extensionManager.extensions.find((e) => e.name === 'suggestions')?.options as Options | undefined)?.get().mode === 'suggest';
 
 // ------------------------------------------------------------------ the list beside the text
 

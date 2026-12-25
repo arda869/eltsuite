@@ -97,6 +97,7 @@ import { newIpa } from '../editor/Ipa';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
+import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
 import { ProsodyTool } from '../editor/Prosody';
 import { useToolGate } from '../lib/toolbarPrefs';
@@ -106,7 +107,7 @@ import { claimStart, collabRef, setLock, watchFlags } from './provider';
 import { CompareWindow } from './word/CompareWindow';
 import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/DownloadWindow';
 import { applyStart, forgetStart, unpackStart } from './word/start';
-import { CommentMark, commentSpots, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
+import { CommentMark, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
 import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
@@ -268,6 +269,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [side, setSide] = useState<'none' | 'notes' | 'people'>('none');
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
   const [threads, setThreads] = useState<Record<string, Thread>>({});
+  const threadsIn = useRef(false); // the comments have been read
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
   const [draft, setDraft] = useState<{ quote: string } | null>(null);
   // A comment being written comes in front of an element's settings in the side.
@@ -279,7 +281,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [, tick] = useState(0);
   const gate = useToolGate();
   const [picFor, setPicFor] = useState<Editor | null>(null);
-  const [layout, setLayout, ownFont] = useLayout(session.doc);
+  const [layout, writeLayout, ownFont] = useLayout(session.doc);
+  // The page and how it looks are for whoever is editing; a suggestion is a change of words (suggest.ts).
+  const [leftOut, setLeftOut] = useState(0);
+  const notWords = useRef(() => {});
+  notWords.current = () => setLeftOut((n) => n + 1);
+  useEffect(() => { if (!leftOut) return; const t = window.setTimeout(() => setLeftOut(0), 7000); return () => window.clearTimeout(t); }, [leftOut]);
+  const setLayout = (p: Partial<Layout>) => { if (eff === 'edit') writeLayout(p); else notWords.current(); };
   // Document tabs: the open tab is remembered in the address (?tab=), so a link opens it.
   const tabs = useDocTabs(session.doc);
   const [tabWanted, setTabWanted] = useState(() => { try { return new URLSearchParams(location.search).get('tab') || 'default'; } catch { return 'default'; } });
@@ -295,7 +303,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (eff !== 'edit' && eff !== 'suggest') return;
     const m = session.doc.getMap('layout'), empty = !m.size && !session.doc.getXmlFragment('default').length;
     const first = firstLayout(textSize, empty, page ? savedPageDefault() : null);
-    if (first) setLayout(first);
+    if (first) writeLayout(first);
   };
   useEffect(() => { if (synced) beNew.current(); }, [synced, eff]);
   const [showRuler, setShowRulerState] = useState(() => { try { return localStorage.getItem('cd.ruler') !== '0'; } catch { return true; } });
@@ -326,6 +334,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, []);
 
   const corrections = useCorrections(me.uid, !!profileTeacher), [correctionsOpen, setCorrectionsOpen] = useState(false), [dictating, setDictating] = useState(false);
+  // What the comments’ lights need to know (commentPlaces.ts).
+  const places = useRef<{ tab: string; threads: Record<string, Thread & { spot?: Spot }> | null }>({ tab: tabId, threads: null });
+  places.current = { tab: tabId, threads: threadsIn.current ? threads : null };
   const editor = useEditor(
     {
       extensions: [
@@ -335,7 +346,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         SuggestIns,
         SuggestDel,
         CommentMark,
-        Suggestions.configure({ get: () => live.current }),
+        Suggestions.configure({ get: () => live.current, denied: () => notWords.current() }),
+        CommentPlaces.configure({ get: () => places.current }),
         Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
         Collaboration.configure({ document: session.doc, field: fieldOf(tabId) }),
         CollaborationCursor.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
@@ -491,7 +503,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     set(collabRef(docKey, `who/${me.uid}`), { name: author.name, color: author.color }).catch(() => {});
     return () => aw.off('change', f);
   }, [editor, session, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => onValue(collabRef(docKey, 'c'), (s) => setThreads((s.val() as Record<string, Thread>) ?? {})), [docKey]);
+  useEffect(() => onValue(collabRef(docKey, 'c'), (s) => { threadsIn.current = true; setThreads((s.val() as Record<string, Thread>) ?? {}); }), [docKey]);
+  useEffect(() => { (editor as unknown as { emit: (e: string) => void } | null)?.emit('commentThreads'); }, [editor, threads]);
   useEffect(() => onValue(collabRef(docKey, 'who'), (s) => setWho((s.val() as Record<string, { name: string; color: string }>) ?? {})), [docKey]);
   useEffect(() => {
     if (!wcOpen) return;
@@ -516,7 +529,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   });
   const fullLayout = useMemo(() => ({ ...layout, running: hf.running }), [layout, hf.running]);
   const documentTools = useDocumentTools(editor, eff === 'edit' || eff === 'suggest', eff === 'edit', !!page && eff !== 'view', layout.font);
-  const history = useDocumentHistory(editor, docKey, me.uid, author.name, fullLayout, hf.restore, !!page, eff === 'edit', synced);
+  const history = useDocumentHistory(editor, docKey, me.uid, author.name, fullLayout, hf.restore, !!page, eff === 'edit', synced, session.doc, tabId, tabs, openTab);
+  const [longSeen, setLongSeen] = useState(false);
   // Tools → Check accessibility: everyone can look; only editors can fix, checked when they do.
   const canEditNow = useRef(false);
   canEditNow.current = eff === 'edit' && !locked;
@@ -549,6 +563,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     dom.addEventListener('keydown', key);
     return () => { dom.removeEventListener('click', click); dom.removeEventListener('keydown', key); };
   }, [editor]);
+  // The words of a comment picked in another tab, once that tab is open.
+  const goingTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editor || !goingTo.current) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const id = goingTo.current, p = id && !editor.isDestroyed ? placesOf(editor, tabId, threads).find((x) => x.id === id) : null;
+      if (p) editor.chain().focus().setTextSelection({ from: p.from, to: p.to }).scrollIntoView().run();
+      if (p || ++tries > 30) { goingTo.current = null; window.clearInterval(timer); }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [editor, tabId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.
@@ -558,7 +584,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const heads = headingsOf(editor.state.doc, layout.headNumbers);
   // Paragraph styles: the paragraph you are in becomes the look of every paragraph of its kind.
   // What is set for the whole document is one step to undo, as a change to its text is.
-  const stepLayout = (p: Partial<Layout>) => setLayoutStep(editor, session.doc, p);
+  const stepLayout = (p: Partial<Layout>) => { if (eff === 'edit') setLayoutStep(editor, session.doc, p); else notWords.current(); };
   const [refOpen, setRefOpen] = useState(false);
   const docLook = { headNumbers: layout.headNumbers ?? null, styles: layout.styles };
   const styles = styleActions(hf.editor ?? editor, session.doc, layout);
@@ -581,7 +607,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     dom?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const sugg = listSuggestions(editor.state.doc);
-  const spots = commentSpots(editor.state.doc);
+  const spots = placesOf(editor, tabId, threads);
   const open = Object.entries(threads).filter(([, t]) => !t.resolved);
   const done = Object.entries(threads).filter(([, t]) => t.resolved).sort((a, b) => (b[1].resolvedAt ?? b[1].at) - (a[1].resolvedAt ?? a[1].at));
   const canResolve = !!teacher || (allowed.includes('edit') && !locked);
@@ -625,10 +651,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const rows: { id: string; run: () => void }[] = [
       { id: 'page-break', run: go(() => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }) },
       { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); }) },
-      { id: 'footnote', run: go(() => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
+      { id: 'footnote', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
       { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
       { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words to link first.'); else setLinkOpen(true); }) },
-      { id: 'bookmark', run: go(() => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
+      { id: 'bookmark', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
       { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
       { id: 'person', run: go(() => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); }) },
       { id: 'special-characters', run: go(() => setCharsOpen(true)) },
@@ -644,19 +670,20 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const text = draftText.trim();
     if (!text || !draft) return;
     const id = newId();
-    const words = heldRange(editor, COMMENT_HOLD);
-    (words ? editor.chain().setTextSelection(words) : editor.chain())
+    const words = heldRange(editor, COMMENT_HOLD) ?? editor.state.selection;
+    // Somebody who can only comment can’t mark the text: the comment remembers its own place (commentPlaces.ts).
+    const canMark = !!teacher || modes.includes('edit') || modes.includes('suggest'), spot = canMark ? null : spotAt(editor, tabId, words.from, words.to);
+    if (canMark) (words ? editor.chain().setTextSelection(words) : editor.chain())
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
       .run();
-    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote }).catch(() => {});
+    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch(() => {});
     setDraft(null);
     setDraftText('');
   };
   const reply = (id: string, text: string) => text.trim() && set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }).catch(() => {});
   const unmark = (id: string) => {
-    const spot = spots.find((s) => s.id === id);
-    if (spot) editor.view.dispatch(editor.state.tr.removeMark(spot.from, spot.to, editor.schema.marks.comment).setMeta('collab-ok', true));
+    if (teacher || modes.includes('edit') || modes.includes('suggest')) unmarkComment(session.doc, id);
   };
   const resolve = (id: string) => {
     unmark(id);
@@ -672,6 +699,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     unmark(id);
     setActiveComment(null);
     set(collabRef(docKey, `c/${id}`), null).catch(() => {});
+  };
+  // A comment’s words can be in another tab: it opens, then they are shown (below, once its text is there).
+  const openComment = (id: string) => {
+    setActiveComment(id);
+    const sp = spots.find((s) => s.id === id);
+    if (sp) return goTo(sp.from, sp.to);
+    const tab = tabOfComment(session.doc, id, threads[id]?.spot);
+    if (tab && tab !== tabId) { goingTo.current = id; openTab(tab); }
   };
   const goTo = (from: number, to: number) => {
     editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run();
@@ -967,7 +1002,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 .map(([id, t]) => (
                   <CommentThread
                     key={id} id={id} t={t} me={me.uid} active={activeComment === id}
-                    onOpen={() => { setActiveComment(id); const sp = spots.find((s) => s.id === id); if (sp) goTo(sp.from, sp.to); }}
+                    onOpen={() => openComment(id)}
                     onReply={(x) => reply(id, x)}
                     onResolve={eff !== 'view' || teacher ? () => resolve(id) : undefined}
                     onEdit={(rid, x) => editComment(id, rid, x)}
@@ -1060,7 +1095,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {page && inBar(<DocumentMenuBar editor={writingIn} menus={[
         { label: 'File', items: [
           ...(fileRows ? [...fileRows.first, 'sep' as const] : []),
-          ...(writing ? [{ label: 'Page setup…', icon: 'pageSetup', run: () => setPageSetupRequest((n) => n + 1) }] : []),
+          ...(eff === 'edit' && !past ? [{ label: 'Page setup…', icon: 'pageSetup', run: () => setPageSetupRequest((n) => n + 1) }] : []),
           ...(citation ? [{ label: 'Citation style', icon: 'cite', keys: ['references', 'bibliography', 'harvard', 'apa', 'mla'], items: CITE_STYLES.map((c) => ({ label: c.label, checked: citation.style === c.k, disabled: !citation.set, run: () => citation.set?.(c.k) })) }] : []),
           { label: 'Version history…', icon: 'history', run: history.open },
           'sep',
@@ -1096,7 +1131,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] : []),
         ] }])),
         { label: 'View', items: [
-          ...(writing ? [{ label: 'Page layout', icon: 'pages', items: [
+          ...(eff === 'edit' && !past ? [{ label: 'Page layout', icon: 'pages', items: [
             { label: 'Pages', checked: layout.paged, run: () => setLayout({ paged: true }) },
             { label: 'Pageless', checked: !layout.paged, run: () => setLayout({ paged: false }) },
           ] }] : []),
@@ -1136,8 +1171,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Footer', icon: 'headerFooter', keys: ['bottom of every page'], run: () => void hf.write('footer') },
             { label: 'Page numbers', icon: 'pageNumbers', keys: ['number the pages'], run: () => void hf.write('footer', true) },
           ] },
-          { ...command('footnote', () => {}), disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
-          { label: 'Endnote', icon: 'footnote', hint: keyLabel('Mod+Alt+D'), disabled: inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
+          { ...command('footnote', () => {}), disabled: inRunning, run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
+          { label: 'Endnote', icon: 'footnote', hint: keyLabel('Mod+Alt+D'), disabled: inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
           { label: 'Table of contents', icon: 'toc', disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); } },
           { label: 'References', icon: 'bookmark', disabled: inRunning, items: [
             { label: 'Caption', icon: 'labels', keys: ['table 1', 'figure 1', 'label'], run: () => { if (!addCaption(editor)) void tell('Place the cursor next to the table or picture, then choose Caption again.'); } },
@@ -1152,7 +1187,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
           { label: 'Person…', icon: 'person', disabled: inRunning, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
-          { label: 'Bookmark', icon: 'bookmark', disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
+          { label: 'Bookmark', icon: 'bookmark', disabled: inRunning, run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); } },
           command('special', () => setCharsOpen(true), { disabled: !writing }),
           { label: 'Horizontal line', icon: 'line', disabled: !writing, run: () => { writingIn.chain().focus().setHorizontalRule().run(); } },
           ...(profileTeacher ? [{ label: 'Cite a source…', icon: 'cite', disabled: inRunning, run: () => setCitationRequest((n) => n + 1) }] : []),
@@ -1208,7 +1243,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             command('checklist', () => { editor.chain().focus().toggleTaskList().run(); }),
             ...listItems(editor, layout, eff === 'edit' && !inRunning ? stepLayout : null),
           ] },
-          { label: 'Columns', icon: 'columns', disabled: !writing, items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) stepLayout({ columns }); } })) },
+          { label: 'Columns', icon: 'columns', disabled: !writing || eff !== 'edit', items: [1, 2, 3].map((columns) => ({ label: `${columns} ${columns === 1 ? 'column' : 'columns'}`, checked: (Number(editor.getAttributes('docSection').columns) || layout.columns) === columns, run: () => { if (!sectionColumns(editor, columns)) stepLayout({ columns }); } })) },
           ...(currentSectionOrientation(editor) !== undefined ? [{ label: 'This section', icon: 'portrait', disabled: !writing, items: (['landscape', 'portrait', null] as const).map((v) => ({ label: v === 'landscape' ? 'Landscape' : v === 'portrait' ? 'Portrait' : 'As the document', checked: currentSectionOrientation(editor) === v, run: () => void sectionOrientation(editor, v) })) }] : []),
           'sep',
           command('copyFormat', documentTools.copyFormatting, { disabled: !writing }),
@@ -1332,6 +1367,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       )}
       {saveStatus === 'error' ? <div className="cd-save-status error" role="status">Changes are still on this device. <button type="button" className="btn small-btn" onClick={() => session.provider.retrySave()}>Retry save</button></div>
         : saveStatus === 'pending' && offline && <div className="cd-save-status" role="status">You’re offline. Your changes are on this device and save when you’re back.</div>}
+      {history.tooLong && !longSeen && <div className="cd-save-status left-out" role="status">This tab is too long to keep earlier versions of. Your words are saved. <button type="button" className="btn small-btn" onClick={() => setLongSeen(true)}>Got it</button></div>}
+      {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so only changes to the words count. {allowed.includes('edit') ? 'Change to Editing for the page, tables and how things look.' : 'The page, tables and how things look are for people who can edit.'}</div>}
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
         {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
