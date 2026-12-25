@@ -315,7 +315,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes, deleteNode
       <div contentEditable={false}>
         <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS[c.kind]}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
           <ActivityTyping c={c} half={half && VERSIONED_KINDS.includes(c.kind) ? half : undefined} classId={classId} active={editor.isEditable} chosen={chosenPart} select={() => { setActive(true); select(); }}
-            onChoose={part => choosePart(c.id, part)}
+            onChoose={part => choosePart(c.id, part)} onWhole={settings}
             onText={(part, v) => applyGrid(c.kind === 'goFish' && part.key === 'match' ? fishRename(c.items, part.row, v) : [{ row: part.row, key: part.key, value: v, ...(part.key === 'title' || part.key === 'text' ? { doc: plain(v) } : {}) }], 0)} />
         </RestGuard>
         {issues.length > 0 && <p className="hint ca-rest-missing">Still to do: {issues[0].message}</p>}

@@ -27,7 +27,18 @@ try {
  const rectOf=(root,words)=>root.evaluate((el,words)=>{const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let t=walk.nextNode();t;t=walk.nextNode()){if((t.textContent??'').trim()!==words)continue;const range=document.createRange();range.selectNodeContents(t);const r=range.getBoundingClientRect();if(r.width&&r.height)return {x:r.x,y:r.y,width:r.width,height:r.height};}return null;},words);
  const shows=(words)=>node.locator('.ca-typing-look').filter({hasText:words}).waitFor();
  const doc=()=>p.locator('.task-editor .ProseMirror').first().evaluate(el=>JSON.stringify(el.editor.getJSON()));
- for(const kind of d.kinds){
+ for(const kind of d.kinds.filter(k=>!process.env.KINDS||process.env.KINDS.split(',').includes(k))){
+  if(kind==='speaking'){
+   // A timer has no words of its own: its time is what is typed, where it is.
+   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});await row.getByRole('button').first().click();await p.locator('.ca-typing-look:visible').first().waitFor();if(!await rest.isVisible())await row.getByRole('button').first().click();
+   const still=rest.locator('.ca-typing-look');await still.waitFor();await p.waitForTimeout(500);const at=await rectOf(still,'0:30'),before=await still.boundingBox();assert.ok(at,'speaking: the time is not on the look at rest');
+   await p.mouse.click(at.x+at.width/2,at.y+at.height/2);await box.waitFor();assert.equal(await box.inputValue(),'0:30');const after=await node.locator('.ca-typing-look').boundingBox();
+   assert.ok(Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=2.5&&Math.abs(before.width-after.width)<=1&&Math.abs(before.height-after.height)<=1,'speaking: the look moved or changed size when editing began: '+JSON.stringify({before,after}));
+   await box.fill('1:15');await box.press('Escape');await box.waitFor({state:'detached'});assert.ok((await doc()).includes('"seconds":75'),'speaking: the typed time is not in the lesson');await shows('1:15');
+   await win.waitFor();const parts=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??''));assert.equal(parts[0],'The whole activity');assert.equal(parts[1],'More settings');for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await node.locator('.ca-typing-look').filter({hasText:'0:30'}).waitFor();assert.ok(!(await doc()).includes('"seconds":75'),'speaking: undo did not take the typing back');
+   console.log('PASS speaking looks the same at rest and while editing; its time is typed where it is, and undone');continue;
+  }
   const noun=d.nouns[kind],one=d.oneCard.includes(kind);let word=d.words[kind][one?0:1];
   // At rest: the task shows what a learner sees, not a form and not the try-out.
   const row=p.locator('.task-row:not(.variant-row):not(.half-row)',{hasText:'Typed '+kind});
@@ -59,7 +70,7 @@ try {
    assert.ok(b.x>=editing.x-1&&b.x+b.width<=editing.x+editing.width+1&&b.y>=editing.y-3,kind+': the typing box leaves the look: '+JSON.stringify(b));
    assert.ok(b.x<=target.x+1&&b.x+b.width>=target.x+target.width-1&&Math.abs((b.y+b.height/2)-(target.y+target.height/2-(atRest.y-editing.y)))<=Math.max(6,b.height/2),kind+': the typing box is not over its words: '+JSON.stringify({b,target,now:await node.locator('.ca-typing-look').evaluate((el,w)=>[...el.querySelectorAll('*')].filter(e=>e.children.length===0&&e.textContent.trim()===w).map(e=>{const r=e.getBoundingClientRect();return e.tagName+'.'+e.className+' '+Math.round(r.x)+','+Math.round(r.y)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+getComputedStyle(e).fontSize+' vis '+getComputedStyle(e).visibility+' op '+getComputedStyle(e).opacity}),word),part:await p.locator('.ca-part').evaluateAll(l=>l.map(e=>e.dataset.part+' '+e.style.left+','+e.style.top+' '+e.style.width)).then(l=>l.slice(0,4))}));
    // A card is a small part of the look. A strip, a question or a thing to rank is a row of the activity's own column: the box stays inside that row, beside the side column, never across it.
-   if(['findSomeone','survey','strips','ranking'].includes(kind)){const view=await node.locator('.ca-typing-look .fb-view').first().boundingBox();assert.ok(b.x>=view.x-1&&b.x+b.width<=view.x+view.width+1,kind+': the typing box is wider than its row: '+JSON.stringify({b,view}));}
+   if(['findSomeone','survey','strips','ranking','opinion','sealedBids'].includes(kind)){const view=await node.locator('.ca-typing-look .fb-view').first().boundingBox();assert.ok(b.x>=view.x-1&&b.x+b.width<=view.x+view.width+1,kind+': the typing box is wider than its row: '+JSON.stringify({b,view}));}
    else assert.ok(b.width<=editing.width*0.6,kind+': the typing box is wider than a card: '+JSON.stringify(b));}
   // All of the activity is on show: nothing is cut and nothing scrolls inside the look (the owner's rule for every activity).
   {const cut=await node.locator('.ca-typing-look').evaluate(look=>{const a=look.getBoundingClientRect(),f=look.querySelector('.ca-typing-frame');const out=[...look.querySelectorAll('.ca-stage-main *, .as-side *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('[hidden]')&&(r.bottom>a.bottom+1||(r.right>a.right+1&&!e.closest('.fb-paged')));}).slice(0,3).map(e=>e.className.toString().slice(0,40)+' '+Math.round(e.getBoundingClientRect().bottom-a.bottom));return {out,scroll:f?f.scrollHeight-f.clientHeight:0,pages:look.querySelectorAll('.fb-pages, .fb-pager').length};});
@@ -125,7 +136,7 @@ try {
    else{await box.press('Escape');await box.waitFor({state:'detached'});}
    console.log('PASS taboo words are typed one a line, where they are');
   }
-  if(one){
+  if(one&&d.counts[kind]>1){
    // One card at a time: the next card is shown on the same look.
    await win.getByRole('button',{name:'The next '+noun,exact:true}).click();
    await shows(d.words[kind][1]);

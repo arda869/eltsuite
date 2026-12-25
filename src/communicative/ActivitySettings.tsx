@@ -1,0 +1,102 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { PCheck, PField, PHint, PSeg, PSelect } from '../editor/ElementPanel';
+import { useLessonMode } from '../lib/lessonModeContext';
+import { playsOnScreen } from '../lib/lessonMode';
+import { ACTIVITY_COLOURS, type ActivityConfig, type ActivityKind, type ActivitySettings } from './model';
+import { DEFAULT_BUDGET } from './pairModel';
+import { DOMINO_PLAYS, savedSettings, type wayOfSettings } from './way';
+import { DOMINO_PLAY_NAME, DOMINO_PLAY_WHAT, TEAMS_LABEL } from './wayWords';
+
+// Every setting of a whole activity, for its tab in the pane (ActivityPanel.tsx): `main` is what teachers change
+// most, `more` is the rest, under one line. The board game (BoardPanel.tsx), Go fish and the grid games keep theirs.
+
+type Props = {
+  c: ActivityConfig;
+  way: ReturnType<typeof wayOfSettings>;
+  /** The settings as they are saved on the activity. */
+  saved: Parameters<typeof savedSettings>[1];
+  set: (patch: Partial<ActivitySettings>) => void;
+  updateAttributes: (attrs: Record<string, unknown>) => void;
+};
+
+/** A number in a box. What is typed counts as soon as it is in range, and is put right when the box is left. */
+export function PNumber({ label, value, min, max, set, unit, aria }: { label?: string; value: number; min: number; max: number; set: (n: number) => void; unit?: string; aria?: string }) {
+  const [v, setV] = useState(String(value)), [typing, setTyping] = useState(false);
+  useEffect(() => { if (!typing) setV(String(value)); }, [value, typing]);
+  const take = (n: number) => { if (n !== value) set(n); };
+  const box = <span className="ca-num"><input type="number" min={min} max={max} aria-label={aria ?? label} value={v} onFocus={() => setTyping(true)}
+    onChange={e => { setV(e.target.value); const n = Number(e.target.value); if (e.target.value && Number.isInteger(n) && n >= min && n <= max) take(n); }}
+    onBlur={() => { setTyping(false); const n = v.trim() && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : value; setV(String(n)); take(n); }}
+    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{unit && <span>{unit}</span>}</span>;
+  return label ? <label className="el-field"><span className="el-label">{label}</span>{box}</label> : box;
+}
+
+function Colours({ c, set }: Pick<Props, 'c' | 'set'>) {
+  return <div className="el-field"><span className="el-label">Colours</span><span className="ca-swatches" role="radiogroup" aria-label="Colours">{ACTIVITY_COLOURS.map(o => <button key={o.v} type="button" role="radio" aria-checked={(c.settings.colours ?? 'class') === o.v} aria-label={o.label} title={o.label} className={`ca-swatch ca-pal-${o.v} ${(c.settings.colours ?? 'class') === o.v ? 'on' : ''}`} onClick={() => set({ colours: o.v })} />)}</span></div>;
+}
+
+/** What More settings holds, said on its line. */
+const MORE: Partial<Record<ActivityKind, string>> = {
+  bingo: 'Colours, printed cards', memory: 'Colours, turns', taboo: 'Colours, turns', ranking: 'Colours, useful language', cue: 'Colours, useful language', findSomeone: 'Colours, useful language',
+  opinion: 'Colours, pins, names', sealedBids: 'Colours, teams, printing', backToBoard: 'Colours, teams',
+};
+export const moreLine = (kind: ActivityKind) => MORE[kind] ?? 'Colours';
+
+export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: Props): ReactNode {
+  const s = c.settings, online = playsOnScreen(useLessonMode() ?? 'online');
+  switch (c.kind) {
+    case 'memory': return <>
+      <PSelect label="Card layout" value={s.memoryLayout ?? 'single'} options={[['single', 'One grid'], ['two', 'Two groups']] as const} set={memoryLayout => set({ memoryLayout })} />
+      <PHint>In two groups, turn over one card from each group.</PHint></>;
+    case 'dominoes': { const who = way === 'own' ? 'own' : 'groups', play = s.dominoPlay ?? 'chain'; return <>
+      <PSelect label="How to play" value={play} options={DOMINO_PLAYS[way].map(p => [p, DOMINO_PLAY_NAME[who][p]] as const)} set={dominoPlay => set({ dominoPlay })} />
+      <PHint>{DOMINO_PLAY_WHAT[who][play]}</PHint></>; }
+    case 'bingo': return <>
+      <PSelect label="Card size" value={s.gridSize ?? 4} options={([3, 4, 5] as const).map(n => [n, `${n} × ${n}`] as const)} set={gridSize => set({ gridSize, freeCentre: false })} />
+      <PSelect label="Win rule" value={s.winRule ?? 'line'} options={[['line', 'One line'], ['twoLines', 'Two lines'], ['full', 'Full card']] as const} set={winRule => set({ winRule })} />
+      <PSelect label="Calls visible to learners" value={s.learnerCalls ?? (s.showCalls ? 'current' : 'none')} options={[['none', 'Hide calls'], ['current', 'Current call only'], ['list', 'Calls so far only']] as const} set={learnerCalls => set({ learnerCalls })} />
+      <PCheck on={!!s.freeCentre} set={freeCentre => set({ freeCentre })}>Free centre square</PCheck></>;
+    case 'taboo': return <>
+      <PNumber label="Seconds per turn" value={s.seconds ?? 60} min={15} max={180} set={seconds => set({ seconds })} />
+      <PCheck on={s.scoring !== false} set={scoring => set({ scoring })}>Keep score</PCheck></>;
+    case 'findSomeone': return <>
+      <PSelect label="Layout" value={s.layout === 'grid' ? 'grid' : 'list'} options={[['list', 'List'], ['grid', 'Grid']] as const} set={layout => set({ layout })} />
+      <PCheck on={!!s.nameOnce} set={nameOnce => set({ nameOnce })}>Use each name once</PCheck>
+      <PCheck on={!!s.showFollowUp} set={showFollowUp => set({ showFollowUp })}>Ask for one extra detail</PCheck></>;
+    case 'strips': case 'ranking': return <>
+      <PSelect label="Order and rank" value={c.kind} options={[['strips', 'Right order'], ['ranking', 'Group ranking']] as const} set={kind => updateAttributes({ kind, settings: savedSettings({ ...s, noCorrectAnswer: kind === 'ranking', layout: 'list' }, saved) })} />
+      {c.kind === 'ranking' && <PSelect label="Layout" value={s.layout === 'diamond' ? 'diamond' : 'list'} options={[['list', 'Ranked list'], ['diamond', 'Diamond 9']] as const} set={layout => set({ layout })} />}</>;
+    case 'opinion': return <>
+      <div className="el-two"><PField label="Left label" value={s.lowLabel ?? ''} placeholder="Strongly disagree" set={lowLabel => set({ lowLabel })} /><PField label="Right label" value={s.highLabel ?? ''} placeholder="Strongly agree" set={highLabel => set({ highLabel })} /></div>
+      <PCheck on={!!s.askReason} set={askReason => set({ askReason })}>Ask for a reason</PCheck></>;
+    case 'speaking': { const total = s.seconds ?? 60, up = s.timerDirection === 'up'; return <>
+      <PSeg label="Counts" value={up ? 'up' : 'down'} options={[['down', 'Down'], ['up', 'Up']] as const} set={timerDirection => set({ timerDirection })} />
+      {!up && <div className="el-field" role="group" aria-label="Count down from"><span className="el-label" aria-hidden="true">Count down from</span><span className="el-two"><PNumber aria="Minutes" unit="min" value={Math.floor(total / 60)} min={0} max={60} set={m => set({ seconds: m * 60 + total % 60 })} /><PNumber aria="Seconds" unit="sec" value={total % 60} min={0} max={59} set={n => set({ seconds: Math.floor(total / 60) * 60 + n })} /></span></div>}
+      <PSeg label="Timer size" value={s.timerSize ?? 'large'} options={[['large', 'Large'], ['inline', 'One line']] as const} set={timerSize => set({ timerSize })} /></>; }
+    case 'backToBoard': return <>
+      <PSelect label="Change the guesser" value={s.guesserChange ?? 'each'} options={[['each', 'After each word guessed'], ['teacher', 'Only when I choose']] as const} set={guesserChange => set({ guesserChange })} />
+      <PHint>{s.teamScoring ? 'The turn goes to each team in order.' : 'The turn goes round the class.'} A skipped word keeps the same guesser.</PHint></>;
+    case 'sealedBids': return <>
+      <PNumber label="Points for each team" value={s.budget ?? DEFAULT_BUDGET} min={1} max={100000} set={budget => set({ budget })} />
+      <PHint>Every team starts with these points. Learners bid them on the sentences.</PHint></>;
+    case 'findPartner': return online ? <p className="ca-pair-online" role="note"><b>This may not work well online.</b> Learners need to walk around and talk to find their partner. It works best in a classroom.</p> : null;
+  }
+  return null;
+}
+
+export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {
+  const s = c.settings;
+  return <>
+    {c.kind === 'opinion' && <>
+      <PSelect label="Learners see other pins" value={s.pinsVisible ?? 'reveal'} options={[['reveal', 'When you reveal them'], ['after', 'After they save their own pin'], ['always', 'All the time']] as const} set={pinsVisible => set({ pinsVisible })} />
+      <PSelect label="After saving, learners can" value={s.pinMove === false ? 'no' : 'yes'} options={[['yes', 'Move their pin'], ['no', 'Not move their pin']] as const} set={v => set({ pinMove: v === 'yes' })} />
+      <PCheck on={s.showNames !== false} set={showNames => set({ showNames })}>Show names after revealing</PCheck></>}
+    {['memory', 'taboo'].includes(c.kind) && <PSelect label="Turn order" value={s.turnOrder ?? 'fixed'} options={[['fixed', 'Set order'], ['random', 'Random']] as const} set={turnOrder => set({ turnOrder })} />}
+    {(['memory', 'taboo'].includes(c.kind) && way === 'class' || ['sealedBids', 'backToBoard'].includes(c.kind)) && <PCheck on={!!s.teamScoring} set={teamScoring => set({ teamScoring })}>{TEAMS_LABEL}</PCheck>}
+    {c.kind === 'sealedBids' && <><PNumber label="Budget sheets to print" value={s.printCards ?? 4} min={1} max={40} set={printCards => set({ printCards })} /><PHint>One for each team.</PHint></>}
+    {c.kind === 'bingo' && <><PNumber label="Number of printed cards" value={s.printCards ?? 12} min={1} max={100} set={printCards => set({ printCards })} />
+      <PCheck on={!!s.randomColours} set={randomColours => set({ randomColours })}>Each card in its own colour</PCheck></>}
+    {['ranking', 'cue', 'findSomeone'].includes(c.kind) && <PField label="Useful language (optional)" area value={s.useful ?? ''} set={useful => set({ useful })} />}
+    <Colours c={c} set={set} />
+  </>;
+}

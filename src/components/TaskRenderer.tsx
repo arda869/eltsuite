@@ -13,9 +13,8 @@ import { GapInput } from './GapInput';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers, olStarts } from '../lib/olNumbers';
-import { LocalActivity, LocalActivityMode } from '../communicative/LocalActivity';
+import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
-import { TimerNode } from '../communicative/ActivityStage';
 import { OfflineAnswers } from '../offline/answers';
 import { OfflineMedia } from '../offline/OfflineMedia';
 import { OfflineNote } from '../offline/OfflineNote';
@@ -1198,7 +1197,7 @@ export function TaskRenderer({ content: contentIn, responses: responsesIn, onCha
       }
       case 'communicativeActivity':
         // A timer is a tool: it runs where it is, for whoever starts it, and starts nothing for the class.
-        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <TimerNode key={key} node={node} teacher={!!teacher} />;
+        if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <LocalTimer key={key} node={node} classId={classId} teacher={!!teacher} />;
         if (offlineActivity) return <LocalActivity key={key} node={node} classId={classId} renderItem={item => (item.content ?? []).map((child,n) => render(child,key+'.offline.'+item.id+'.'+n))} />;
         return <LiveActivity key={key} node={node} classId={classId} itemId={itemId} taskId={taskId} teacher={teacher} renderItem={item => (item.content ?? []).map((child, n) => render(child, key + '.activity.' + item.id + '.' + n))} />;
       case 'randomPick': {

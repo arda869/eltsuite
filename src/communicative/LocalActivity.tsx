@@ -1,9 +1,9 @@
 import {createContext,lazy,Suspense,useContext,useState,type KeyboardEvent} from 'react';
 import type {JSONContent} from '@tiptap/react';
-import {ActivityStage} from './ActivityStage';
+import {ActivityStage,TimerNode} from './ActivityStage';
 import {GameBox,GameBoxOpening,StartIcon,useOpening} from './GameBox';
 import {ACTIVITY_LABELS,configFromNode,validateActivity,VERSIONED_KINDS,type ActivityItem} from './model';
-import {useActivityHalf} from './wayContext';
+import {useActivityHalf,useTaskInteraction} from './wayContext';
 import {wayOfSettings} from './way';
 import {configForLearner,initialActivity,stateForLearner,transition,withRoll,type ActivityAction} from './state';
 import { IN_FILE } from '../offline/inFile';
@@ -13,7 +13,7 @@ export const EditorRestMode=createContext(false);
 const ActivityAtRest=lazy(()=>import('./ActivityTyping'));
 const BoardAtRest=lazy(()=>import('./BoardTyping').then(m=>({default:m.BoardAtRest})));
 // Kept in step with TYPED_KINDS in activityParts.ts by test/communicative-way.test.mjs; named here so learners' pages don't load the editor.
-export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking','goFish','ships','secretPicture'];
+export const REST_LOOK_KINDS=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking','goFish','ships','secretPicture','opinion','speaking','backToBoard','sealedBids','findPartner'];
 /** An editor learner preview can project one seat without exposing teacher controls. */
 export const LocalLearnerPreviewMode=createContext<number|null>(null);
 type LocalActivityProps={node:JSONContent;classId?:string;renderItem?:(item:ActivityItem)=>React.ReactNode};
@@ -25,6 +25,11 @@ export function LocalActivity(props:LocalActivityProps){
  if(rest&&props.node.attrs?.kind==='board')return <Suspense fallback={null}><BoardAtRest c={configFromNode(props.node)} classId={props.classId??''}/></Suspense>;
  const seat=half&&VERSIONED_KINDS.includes(props.node.attrs?.kind)?(half==='B'?1:0):null;
  return seat===null?<PlayableLocalActivity {...props}/>:<LocalLearnerPreviewMode.Provider value={seat}><div className="ca-half" data-half={half}><PlayableLocalActivity key={half} {...props}/></div></LocalLearnerPreviewMode.Provider>;
+}
+/** A timer runs where it is. In the lesson editor it has the size it has while it is edited. */
+export function LocalTimer({node,classId='',teacher}:{node:JSONContent;classId?:string;teacher:boolean}){
+ const rest=useContext(EditorRestMode),way=useTaskInteraction();
+ return rest?<Suspense fallback={null}><ActivityAtRest c={configFromNode(node,way)} classId={classId}/></Suspense>:<TimerNode node={node} teacher={teacher}/>;
 }
 function PlayableLocalActivity({node,renderItem,classId=''}:LocalActivityProps) {
  const config=configFromNode(node),learnerSeat=useContext(LocalLearnerPreviewMode),rest=useContext(EditorRestMode);

@@ -29,7 +29,7 @@ try {
  // The Add window (SOW-016) names things from one catalogue, and look-alikes are one card with kinds:
  // the search words for each thing this journey adds, and the name of the match that adds it.
  const ADD_AS={'Board game':['board game','Add board game'],'Bingo':['bingo','Add bingo'],'Dominoes':['dominoes','Add dominoes'],'Pelmanism':['pelmanism','Add pelmanism'],'Order and rank':['put a story in order','Add order and rank · put a story in order'],'Cue cards':['cue cards','Add cue cards'],'Survey':['class survey','Add class survey'],'Find someone who':['find someone who','Add find someone who'],'Ranking':['rank by opinion','Add order and rank'],'Opinion line':['opinion line','Add opinion line'],'Spot the difference':['spot the difference','Add spot the difference'],'Taboo cards':['taboo','Add taboo'],'Timer':['timer','Add timer'],'Gap fill':['gap','Add gap'],'Multiple choice, as a list':['multiple choice','Add multiple choice'],'Find and fix the mistake':['find and fix the mistake','Add find and fix the mistake'],'Long answer':['writing','Add writing']};
- async function insert(label){await shut();const selector=label==='Gap fill'?'.gap-node':label==='Multiple choice, as a list'?'.choice-node':label==='Find and fix the mistake'?'.pq-node':label==='Long answer'?'.q-block:has(.writing-edit)':'.ca-editor-node';const previous=await p.locator(selector).count();await p.locator('.task-editor .ProseMirror').first().focus();const trigger=p.locator('.lesson-tools-row .tb-add').first(),dialog=p.getByRole('dialog',{name:'Add to task'});await trigger.click();if(!await dialog.isVisible())await trigger.click();const [words,option]=ADD_AS[label];await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(words);await dialog.getByRole('option',{name:option,exact:true}).click();await p.waitForFunction(({selector,previous})=>document.querySelectorAll(selector).length>previous,{selector,previous});}
+ async function insert(label){await shut();const selector=label==='Gap fill'?'.gap-node':label==='Multiple choice, as a list'?'.choice-node':['Find and fix the mistake','Long answer'].includes(label)?'.ar-rest':'.ca-editor-node';const previous=await p.locator(selector).count();await p.locator('.task-editor .ProseMirror').first().focus();const trigger=p.locator('.lesson-tools-row .tb-add').first(),dialog=p.getByRole('dialog',{name:'Add to task'});await trigger.click();if(!await dialog.isVisible())await trigger.click();const [words,option]=ADD_AS[label];await dialog.getByRole('searchbox', { name: 'Search what you can add' }).fill(words);await dialog.getByRole('option',{name:option,exact:true}).click();await p.waitForFunction(({selector,previous})=>document.querySelectorAll(selector).length>previous,{selector,previous});}
  if(!process.env.QUESTION_SETTINGS_ONLY){
  // A board game (SOW-029 item 12) is typed on the board itself; who plays, its size, shape and rules are in
  // its edit window. A new board starts from a filled example, never empty, so it can be played at once.
@@ -94,19 +94,22 @@ try {
  }
  // “No correct answer” is a tick box in each question's bar (the bar shows for the element that is selected or being typed in).
  const barToggle=()=>p.locator('.el-bar').getByRole('checkbox',{name:'No correct answer',exact:true});
- const pick=async(type,node)=>{if(type==='gap')await node.locator('.gap-chip').click();else if(type==='choice')await node.locator('.choice-chip').click();else await node.click({position:{x:4,y:4}});await barToggle().waitFor();};
+ // A question whose settings are in the pane has it there, under Marking (PMarking, src/editor/PackPanel.tsx).
+ const paneToggle=()=>p.locator('.el-win').getByRole('checkbox',{name:'No correct answer',exact:true});
+ const toggleOf=type=>type==='pq'?paneToggle():barToggle();
+ const pick=async(type,node)=>{if(type==='pq'){await node.getByRole('button',{name:'Question. Click to choose it',exact:true}).click();const fold=p.locator('.el-win').getByRole('button',{name:/^Marking/});await fold.waitFor();if(await fold.getAttribute('aria-expanded')!=='true')await fold.click();await paneToggle().waitFor();return;}if(type==='gap')await node.locator('.gap-chip').click();else if(type==='choice')await node.locator('.choice-chip').click();else await node.click({position:{x:4,y:4}});await barToggle().waitFor();};
  await open('Question settings verification');
- for(const [label,type,selector] of [['Gap fill','gap','.gap-node'],['Multiple choice, as a list','choice','.choice-node'],['Find and fix the mistake','pq','.pq-node']]){
+ for(const [label,type,selector] of [['Gap fill','gap','.gap-node'],['Multiple choice, as a list','choice','.choice-node'],['Find and fix the mistake','pq','.ar-rest']]){
   await insert(label);const node=p.locator(selector).last();await pick(type,node);if(type==='choice'){await node.getByLabel('Option a',{exact:true}).fill('Bus');await node.getByLabel('Option b',{exact:true}).fill('Tram');}
-  await barToggle().click();assert.equal(await barToggle().isChecked(),true);if(type==='choice')assert.equal(await node.getByText('Mark the correct option.',{exact:true}).count(),0);
+  await toggleOf(type).click();assert.equal(await toggleOf(type).isChecked(),true);if(type==='choice')assert.equal(await node.getByText('Mark the correct option.',{exact:true}).count(),0);
   await p.keyboard.press('Escape');
   console.log('PASS',type,'No correct answer set in actual editor');
  }
  // A long answer is the one the teacher marks: its bar has no “No correct answer”.
- await insert('Long answer');await p.locator('.q-block:has(.writing-edit)').last().click({position:{x:4,y:4}});await p.locator('.el-tabs [role="tab"][aria-selected="true"]').getByText('Writing',{exact:true}).waitFor();assert.equal(await barToggle().count(),0);await p.keyboard.press('Escape');
+ await insert('Long answer');await p.locator('.ar-rest').last().getByRole('button',{name:/Click to choose it$/}).click();await p.locator('.el-tabs [role="tab"][aria-selected="true"]').getByText('Writing',{exact:true}).waitFor();assert.equal(await barToggle().count()+await paneToggle().count(),0);await p.keyboard.press('Escape');
  console.log('PASS writing has no No correct answer');
  await p.waitForTimeout(1600);await open('Question settings verification');
- for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.pq-node']]){if(type==='pq')await p.getByRole('button',{name:'Question. Click to choose it',exact:true}).last().click();const node=p.locator(selector).last();await pick(type,node);assert.equal(await barToggle().isChecked(),true,type+' persisted');await p.keyboard.press('Escape');}
+ for(const [type,selector] of [['gap','.gap-node'],['choice','.choice-node'],['pq','.ar-rest:has([aria-label^="Question."])']]){const node=p.locator(selector).last();await pick(type,node);assert.equal(await toggleOf(type).isChecked(),true,type+' persisted');await p.keyboard.press('Escape');}
  console.log('PASS gap, choice and pack No correct answer settings saved and reopened');
 
 

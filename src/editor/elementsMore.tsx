@@ -1,5 +1,5 @@
 import { CommunicativePanel } from '../communicative/ActivityPanel';
-import { isTypedKind } from '../communicative/activityParts';
+import { FIXED_KINDS, isTypedKind } from '../communicative/activityParts';
 import { elementAct, registerElement, type BarChoice } from './elementKinds';
 import { addPartLabel, askActivity, choosePart } from '../communicative/activityParts';
 import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
@@ -46,6 +46,7 @@ registerElement('communicativeActivity', {
       ];
     }
     if (!isTypedKind(kind)) return [];
+    if (FIXED_KINDS.includes(kind)) return rest;
     const c = configFromNode(node.toJSON());
     // Go fish grows by whole families of four cards.
     if (kind === 'goFish') return [

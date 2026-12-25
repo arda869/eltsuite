@@ -35,7 +35,7 @@
 .el-panel .ca-panel-item { display: flex; flex-direction: column; gap: 8px; }
 .ca-panel-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .el-panel .ca-panel-acts .ne-btn { height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
-.el-panel .ca-panel-acts .ca-panel-remove { border-color: transparent; color: var(--muted); padding-left: 0; }
+.el-panel .ca-panel-acts .ca-panel-remove { border-color: transparent; background: transparent; color: var(--muted); padding-left: 0; }
 /* At rest the look sits exactly where it does while editing (the editor's block has 10px above it and 4px inside). */
 .lesson-task-surface__preview .ca.ca-typed { position: relative; top: 14px; margin-top: 0; margin-bottom: 14px; }
 .ui-chevron.ca-chev-before { transform: rotate(90deg); }
@@ -55,8 +55,16 @@
 .el-panel .ca-panel-settings .ca-colour-setting .ca-swatches { flex-wrap: nowrap; gap: 4px; }
 /* A bingo card takes its size from the screen's height in a lesson; here, from the room the look has. */
 .ca-typing-look .ca[data-fit]:not(:has(.ca-call)) .ca-bingo { width: min(100%, 440px, calc(var(--ca-fit) - 100px)); }
-/* A paragraph on the look has the space under it that it has in a lesson, not the editor's own. */
-.doc .ProseMirror .ca-typing-look p { margin-bottom: 12px; }
-.doc .ProseMirror .ca-typing-look .ca-agreement-card p { margin: 0; }
 /* Not ready to start: the box learners wait at, which never scrolls. */
 .ca-typing-look[data-room] > .ca-typing-zoom > .ca-typing-frame:has(.gb-table) { overflow: hidden; }
+/* What is seldom changed is under one line, as in every item's settings (element-bar.css, .el-fold): the line says what is there. */
+.el-panel .ca-fold { padding: 0; }
+.el-panel .ca-fold + .ca-fold { margin-top: 0; }
+.el-panel .el-fold + .ca-fold { margin-top: 0; }
+.el-panel .ca-fold > .el-fold-top { justify-content: flex-start; width: calc(100% + 16px); height: 40px; padding: 0 8px; color: var(--ink); }
+.el-panel .ca-fold > .el-fold-top > .ui-icon, .el-panel .ca-fold > .el-fold-top > svg { flex: none; color: var(--muted); }
+.el-panel .ca-fold > .el-sec-body { padding: 4px 0 16px; }
+.el-panel .ca-num { display: flex; align-items: center; gap: 8px; font: 400 13px var(--sans); color: var(--muted); }
+.el-panel .ca-num > input { flex: 1; min-width: 0; }
+.el-panel .el-field > .ca-swatches { display: flex; gap: 4px; }
+.el-panel .ca-panel-part .el-field input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }

@@ -296,7 +296,7 @@ a.btn.primary { color: #ffffff; }
 .tool-sep { width: 1px; height: 16px; background: var(--hair); margin: 0 6px; }
 .editor-host { position: relative; }
 .doc .ProseMirror { font-family: var(--serif); font-size: 16px; line-height: 1.7; outline: none; min-height: 280px; }
-.doc .ProseMirror p { margin: 0 0 calc(10px * var(--dn-space, 1)); }
+.doc .ProseMirror p:where(:not(.ca-typing-look *)) { margin: 0 0 calc(10px * var(--dn-space, 1)); } /* an activity's look keeps the spaces it has for learners */
 .doc .ProseMirror h3 { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
 .doc .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #b0b0b0; float: left; height: 0; pointer-events: none; font-family: var(--sans); font-size: 14px; }
 .doc .ProseMirror img, .task-img { max-width: min(100%, 420px); border-radius: 12px; display: block; margin: calc(8px * var(--dn-space, 1)) 0; }
@@ -327,7 +327,7 @@ a.btn.primary { color: #ffffff; }
 
 /* Task rendering for learners */
 .task-body { font-family: var(--serif); font-size: 16px; line-height: calc(1.7 * var(--dn-line, 1)); }
-.task-body p { margin: 0 0 calc(12px * var(--dn-space, 1)); }
+.task-body p, .ca-typing-look p { margin: 0 0 calc(12px * var(--dn-space, 1)); }
 .task-body h3 { font-size: 16px; font-weight: 600; margin: calc(14px * var(--dn-space, 1)) 0 calc(6px * var(--dn-space, 1)); }
 .q-num { font-family: var(--sans); font-weight: 600; color: var(--accent-text); margin-right: 6px; }
 .gap-wrap { white-space: nowrap; }

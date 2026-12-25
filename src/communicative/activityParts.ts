@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { gridColumns, type GridColumn } from './ItemGrid';
 import { isGrid } from './gridgame/game';
 import { configForLearner, currentPerson, initialActivity, stateForLearner, transition, type ActivityState } from './state';
-import type { ActivityConfig, ActivityKind } from './model';
+import type { ActivityConfig, ActivityKind, ActivitySettings } from './model';
+import { budgetOf } from './pairModel';
 
 // Editing an activity never changes its look: the lesson editor draws it as a learner sees it, at rest and
 // while editing (ActivityTyping.tsx), and the edit window beside it (ActivityPanel.tsx) holds the rest.
@@ -10,11 +11,14 @@ import type { ActivityConfig, ActivityKind } from './model';
 // each part is on the screen.
 
 /** The kinds edited on their own look. The others still open the older form. */
-export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture'];
+export const TYPED_KINDS: readonly ActivityKind[] = ['bingo', 'taboo', 'dominoes', 'memory', 'findSomeone', 'survey', 'cue', 'strips', 'ranking', 'goFish', 'ships', 'secretPicture',
+  'opinion', 'speaking', 'backToBoard', 'sealedBids', 'findPartner'];
 export const isTypedKind = (kind: ActivityKind) => TYPED_KINDS.includes(kind);
 
 /** Kinds that show a learner one card at a time: the look shows the card that is chosen. */
-export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue'];
+export const ONE_CARD_KINDS: readonly ActivityKind[] = ['taboo', 'cue', 'opinion', 'backToBoard', 'sealedBids', 'findPartner'];
+/** Kinds whose parts can't be added or taken away: a timer has none. */
+export const FIXED_KINDS: readonly ActivityKind[] = ['speaking'];
 
 /** What one item is called: “This word”, “Add a card”, “See all 24 words as a list”. */
 const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
@@ -22,6 +26,7 @@ const NOUNS: Partial<Record<ActivityKind, [string, string]>> = {
   findSomeone: ['prompt', 'prompts'], survey: ['question', 'questions'], cue: ['card', 'cards'], strips: ['strip', 'strips'], ranking: ['item', 'items'],
   opinion: ['statement', 'statements'], guessChart: ['prompt', 'prompts'], formFill: ['field', 'fields'], logicGrid: ['clue', 'clues'], counters: ['space', 'spaces'],
   passWrite: ['opening line', 'opening lines'], snap: ['card', 'cards'], goFish: ['card', 'cards'], ships: ['heading', 'headings'], secretPicture: ['heading', 'headings'], hangman: ['word', 'words'], backToBoard: ['word', 'words'], pairedCrossword: ['word', 'words'],
+  sealedBids: ['sentence', 'sentences'], compareAccounts: ['question', 'questions'],
 };
 export const partNoun = (kind: ActivityKind, many = false) => (NOUNS[kind] ?? ['item', 'items'])[many ? 1 : 0];
 
@@ -35,6 +40,28 @@ export const emptyNote = (kind: ActivityKind) => `Nothing here yet. Add the firs
 export const textColumns = (kind: ActivityKind): GridColumn[] => gridColumns(kind).filter(col => !col.options && col.key !== 'move');
 
 export type Part = { row: number; key: string };
+
+/** Words on the look that belong to the whole activity, not to one of its parts: the ends of an opinion line, a
+ * timer's time. They are typed where they are too. `shown` is what the look says now. */
+export type WholeWord = { key: string; label: string; shown: string; set: (words: string) => Partial<ActivitySettings> };
+/** The `row` of a part that belongs to the whole activity. */
+export const WHOLE = -1;
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+export function wholeWords(c: ActivityConfig): WholeWord[] {
+  const s = c.settings;
+  switch (c.kind) {
+    case 'opinion': return [
+      { key: 'lowLabel', label: 'Left label', shown: s.lowLabel || 'Strongly disagree', set: lowLabel => ({ lowLabel }) },
+      { key: 'highLabel', label: 'Right label', shown: s.highLabel || 'Strongly agree', set: highLabel => ({ highLabel }) },
+    ];
+    // “1:30”, or whole minutes. Anything else leaves the time as it was.
+    case 'speaking': return s.timerDirection === 'up' ? [] : [{ key: 'seconds', label: 'Time', shown: clock(s.seconds ?? 60), set: words => {
+      const m = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(words.trim()), seconds = m ? Number(m[1]) * 60 + Math.min(59, Number(m[2] ?? 0)) : 0;
+      return seconds ? { seconds: Math.min(3600, seconds) } : {};
+    } }];
+  }
+  return [];
+}
 const chosen = new Map<string, Part | null>(), listeners = new Set<() => void>();
 /** The part of an activity the teacher is working on (by the activity's id), shared with its edit window. */
 export function choosePart(id: string, part: Part | null) {
@@ -58,6 +85,35 @@ export const useIdeaCount = (id: string): number => useSyncExternalStore(subscri
 export const LOOK_PEOPLE = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
 export type Look = { config: ActivityConfig; state: ActivityState; selfId: string; teacher: boolean };
 
+/** What a missing word looks like on the look, so a new or unfinished activity keeps its shape. */
+export const MISSING = '…';
+/** Kinds drawn from a moment of the activity set out here, so they show what learners see before every part is filled in. */
+type Moment = (c: ActivityConfig, row: number, seat: string, other: string) => Partial<ActivityState>;
+const MOMENTS: Partial<Record<ActivityKind, Moment>> = {
+  opinion: () => ({}),
+  speaking: () => ({}),
+  // The word on the board, as those who explain it see it.
+  backToBoard: (c, row, _seat, other) => ({ board: { at: row, guesser: other, turns: [], scores: {}, done: false, total: c.items.length, shown: true } }),
+  // Bidding is open on the sentence.
+  sealedBids: (c, row, seat, other) => ({ auction: { lot: row, step: 'open', teams: [seat, other], balances: { [seat]: { left: budgetOf(c), stars: 0 }, [other]: { left: budgetOf(c), stars: 0 } }, submitted: [], bids: [], ledger: [], done: false } }),
+  // Two learners who have found each other: the one screen with both halves.
+  findPartner: (c, row, seat, other) => ({ partners: { cards: { [seat]: { item: c.items[row].id, side: 'a' }, [other]: { item: c.items[row].id, side: 'b' } }, proposals: {}, matches: [{ id: 'look', people: [seat, other], correct: true, at: 0 }] } }),
+};
+export const hasMoment = (kind: ActivityKind) => !!MOMENTS[kind];
+/** The activity with “…” in place of the words that are missing. */
+function dotted(c: ActivityConfig): ActivityConfig {
+  return { ...c, items: c.items.map(it => ({ ...it,
+    title: it.title.trim() || it.picture?.src || c.kind === 'speaking' ? it.title : MISSING,
+    ...(c.kind === 'findPartner' && !it.match?.trim() && !it.matchPicture?.src ? { match: MISSING } : {}),
+  })) };
+}
+function momentLook(c: ActivityConfig, ready: ActivityState, moment: Moment, row: number, half?: 'A' | 'B'): Look {
+  const [seat, other] = half === 'B' ? ['preview-b', 'preview-a'] : ['preview-a', 'preview-b'];
+  const full = dotted(c), shown = c.kind === 'opinion' ? { ...full, items: full.items.slice(row, row + 1) } : full;
+  const run: ActivityState = { ...ready, phase: 'running', endsAt: null, ...moment(shown, row, seat, other) };
+  return { config: configForLearner(shown, run, seat), state: stateForLearner(shown, run, seat), selfId: seat, teacher: false };
+}
+
 /** The activity as a learner sees it once it has started. `row` is the card to show where learners see one at a
  * time; `half` is Learner A or B where each has their own. Before it can start, the teacher's ready screen. */
 export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: number; dotted?: boolean } = {}): Look | null {
@@ -66,6 +122,8 @@ export function learnerLook(c: ActivityConfig, opts: { half?: 'A' | 'B'; row?: n
   let seed = 20261222;
   const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { ready = initialActivity(c, LOOK_PEOPLE, random); } catch { return null; }
+  const moment = MOMENTS[c.kind];
+  if (moment && c.items.length) return momentLook(c, ready, moment, Math.max(0, Math.min(c.items.length - 1, opts.row ?? 0)), opts.half);
   // Go fish: every set laid out, as everyone sees them after a game, finished or not.
   // Battleships and Secret picture: the whole grid with its sentences.
   if ((c.kind === 'goFish' || isGrid(c.kind)) && c.items.length) return { config: c, state: { ...ready, phase: 'revealed' }, selfId: opts.half === 'B' ? 'preview-b' : 'preview-a', teacher: false };
