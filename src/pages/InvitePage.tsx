@@ -9,8 +9,6 @@ import { Chevron } from '../components/Chevron';
 import { Loader } from '../components/Loader';
 import { Wordmark } from '../components/Wordmark';
 import { isLearnerEmail } from '../lib/learners';
-import { auth } from '../lib/firebase';
-import { signOut } from 'firebase/auth';
 
 // An organisation's invitation, from the link in its email. A new teacher makes their account
 // here; a teacher with one already sees what joining means and says yes or no.
@@ -18,7 +16,7 @@ import { signOut } from 'firebase/auth';
 export function InvitePage() {
   const { id } = useParams();
   const inv = useInvite(id);
-  const { user, profile, ready } = useAuth();
+  const { user, profile, ready, signOutNow } = useAuth();
   useEffect(() => {
     if (!ready || !id) return;
     try {
@@ -106,7 +104,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       <Frame inv={inv}>
         <h1>This invitation is for {inv.email}</h1>
         <p className="hint">You’re signed in as {me.email || 'a learner'}. Sign out, then sign in with {inv.email}.</p>
-        <button type="button" className="btn primary" onClick={() => void signOut(auth)}>
+        <button type="button" className="btn primary" onClick={() => void signOutNow()}>
           Sign out
         </button>
       </Frame>

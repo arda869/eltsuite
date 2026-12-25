@@ -17,6 +17,7 @@ import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -186,10 +187,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [shareAns, setShareAns] = useState(true);
   // What was being typed is kept for this chat until it is sent: switching chats, minimising the
   // small window or leaving Messages loses nothing (kept for this browser tab).
-  const draftKey = 'chat-draft:' + c.id;
+  const [draft] = useState(() => chatDraft(c.id));
   const [content, setContent] = useState<JSONContent>(() => {
     try {
-      const d = sessionStorage.getItem(draftKey);
+      const d = draft.read();
       return d ? (JSON.parse(d) as JSONContent) : EMPTY;
     } catch {
       return EMPTY;
@@ -198,14 +199,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const draftT = useRef(0);
   const keepDraft = (v: JSONContent | null) => {
     window.clearTimeout(draftT.current);
-    const write = () => {
-      try {
-        if (!v || isEmptyContent(v)) sessionStorage.removeItem(draftKey);
-        else sessionStorage.setItem(draftKey, JSON.stringify(v));
-      } catch {
-        /* storage full or blocked: the draft just is not kept */
-      }
-    };
+    const write = () => draft.write(!v || isEmptyContent(v) ? null : JSON.stringify(v));
     if (v) draftT.current = window.setTimeout(write, 250);
     else write();
   };

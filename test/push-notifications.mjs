@@ -24,19 +24,19 @@ for (const link of ['//evil.example', '/\\evil.example', 'https://evil.example']
 
 // Run the actual client module with controlled platform/Firebase boundaries.
 const pushSource = ts.transpileModule(readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-function client({ saved = true, permission = 'granted', failSave = false, failToken = false, marker = false, wanted = false, off = false, subscription = true } = {}) {
+function client({ saved = true, permission = 'granted', failSave = false, failToken = false, marker = false, wanted = false, off = false, subscription = true, offline = false } = {}) {
   const storage = new Map();
   if (marker) storage.set('ll.push', 'private-token');
   if (wanted) storage.set('ll.push.wanted', '1');
   if (off) storage.set('ll.push.disabled', '1');
   const calls = []; let registered = saved; let fail = failSave;
-  const reg = { active: { state: 'activated' }, pushManager: { getSubscription: async () => subscription ? {} : null } };
+  const reg = { active: { state: 'activated' }, pushManager: { getSubscription: async () => subscription ? { unsubscribe: async () => { calls.push('unsubscribe'); subscription = false; } } : null } };
   const firestore = {
     doc: (_db, collection, id) => ({ collection, id }), serverTimestamp: () => 1,
     setDoc: async () => { calls.push('save'); if (fail) throw { code: 'permission-denied', message: 'private-token must not appear' }; registered = true; },
     getDocFromServer: async () => ({ exists: () => registered, data: () => ({ uid: 'u' }) }),
     updateDoc: async (_ref, value) => { calls.push({ diagnostic: value }); },
-    deleteDoc: async () => { registered = false; calls.push('delete-record'); },
+    deleteDoc: async () => { if (offline) return new Promise(() => {}); registered = false; calls.push('delete-record'); },
   };
   const notification = { permission, requestPermission: () => { calls.push('permission'); notification.permission = 'granted'; return Promise.resolve('granted'); } };
   const messaging = { isSupported: async () => { calls.push('supported'); return true; }, getMessaging: () => ({}), getToken: async () => { calls.push('token'); if (failToken) throw { code: 'messaging/token-subscribe-failed', message: 'private-token' }; return 'private-token'; }, deleteToken: async () => { calls.push('delete-token'); } };
@@ -72,6 +72,24 @@ c = client({ marker: true, saved: false }); assert.equal(await c.api.pushState('
 c = client({ marker: true, subscription: false }); assert.equal(await c.api.pushState('u'), 'repair');
 c = client({ saved: false }); await c.api.renewPush('u','u','teacher'); assert.equal(c.calls.length, 0, 'legacy explicit off (no marker) must not silently resubscribe');
 c = client({ failToken: true }); await assert.rejects(c.api.enablePush('u','u','teacher'), /token/); assert.equal(c.api.lastPushDiagnostic().step, 'token');
+
+// Signing out: this device stops getting that person's notifications, and only they get them back by signing in.
+c = client({ marker: true });
+await c.api.forgetThisDevice('u');
+assert.ok(c.calls.includes('delete-record') && c.calls.includes('unsubscribe'), 'the record and the subscription both go');
+assert.equal(c.storage.has('ll.push'), false);
+const quiet = c.calls.length;
+await c.api.renewPush('someone-else', 'x', 'teacher');
+assert.equal(c.calls.length, quiet, 'the next person on this device is not signed up for notifications');
+assert.equal(await c.api.pushState('someone-else'), 'off');
+await c.api.renewPush('u', 'learner', 'learner', 'class');
+assert.ok(c.calls.includes('save'), 'the same person has theirs back');
+c = client({ marker: true, offline: true });
+const began = Date.now();
+await c.api.forgetThisDevice('u', 60);
+assert.ok(Date.now() - began < 1000, 'no connection does not hold the sign-out up');
+assert.ok(c.calls.includes('unsubscribe'), 'offline, the subscription still ends');
+c = client({ saved: false }); await c.api.forgetThisDevice('u'); assert.equal(c.storage.size, 0, 'nothing to forget');
 
 // Exercise actual worker callbacks, including returned notification lifetime and click routing.
 const handlers = {}, ordering = [], shown = [], opened = [];
@@ -128,5 +146,8 @@ for (const fails of [true,false]) {
   const run=new (Object.getPrototypeOf(async function(){}).constructor)('initializeApp','applicationDefault','getFirestore','getMessaging','sendDevices','console','process',scriptSource);
   await run(()=>{},()=>({}),()=>db,()=>({send:async()=>{if(fails)throw{code:'messaging/server-unavailable'};return 'accepted';}}),(a,b,c,d)=>sendDevices(a,b,c,{...d,log(){}}),{log(){},error(){}},{exit(){throw new Error('Unexpected exit');}});
   assert.equal(updates.length,fails?0:2,'scheduled sender must leave failed chat and announcement eligible');
+}
+{ // A message taken back before the scheduled run sends nothing.
+  assert.match(scriptSource, /d\.last\.deleted\) continue/);
 }
 console.log('Real-time and scheduled sender acknowledgement integration tests passed.');

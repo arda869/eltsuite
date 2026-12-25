@@ -8,6 +8,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
+import { chatDraft } from '../../lib/drafts';
 import { chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
@@ -126,7 +127,7 @@ function People() {
   const openRef = useRef('');
   openRef.current = cur?.id ?? (chats === null ? cid : '');
   const kept = useRef(false); // “Keep in a small window” has already opened it
-  useEffect(() => () => void (openRef.current && !kept.current && sessionStorage.getItem('chat-draft:' + openRef.current) && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
+  useEffect(() => () => void (openRef.current && !kept.current && chatDraft(openRef.current).read() && !window.matchMedia('(max-width: 640px)').matches && dockOpen(openRef.current, true)), []);
 
   // The person's pane, opened by its button where there is no room for three.
   const [pane, setPane] = useState(false);

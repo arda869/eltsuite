@@ -1,13 +1,12 @@
 import { WinActions, Window } from './Window';
 import { useState } from 'react';
-import { signOut } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, auth } from '../lib/firebase';
+import { app } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { useOrgs, useSuper } from '../lib/admin';
 
 export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; target?: { uid: string; email: string } }) {
-  const { user } = useAuth();
+  const { user, signOutNow } = useAuth();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -22,7 +21,7 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
     try {
       await httpsCallable(getFunctions(app, 'us-central1'), 'deleteAccount')({ uid: target?.uid || user.uid, confirmation: typed });
       setAccepted(true);
-      if (self) await signOut(auth);
+      if (self) await signOutNow();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'We couldn’t delete the account just now. Check your connection and try again.');
     } finally { setBusy(false); }
