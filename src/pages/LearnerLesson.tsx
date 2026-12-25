@@ -307,11 +307,11 @@ export function LearnerLesson() {
   // starts leading takes the learner back into the lesson. An exam has its own hand-in instead.
   const ended = params.get('end') === '1' && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
   useEffect(() => { if (synced) leaveEnd(); }, [synced]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arriving from a notification or link: open that task.
+  // Arriving from a notification or link: open that task, unless the teacher is moving the class.
   useEffect(() => {
     const t = params.get('task');
     if (t && tasks.some((x) => x.id === t && !x.locked)) {
-      setCurrent(t);
+      if (!(synced && syncTo)) setCurrent(t);
       setParams({}, { replace: true });
     }
   }, [params, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
