@@ -36,3 +36,4 @@
 - `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-2-market.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-3-gym.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-014-near-my-home/014-4-bus-stop.png` · 2048 × 2048 px · checked
+- `resource-hub/pictures/uncontrolled-practice-015-i-think-you-do/015-guess-first.png` · 2400 × 1600 px · checked
