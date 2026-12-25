@@ -61,3 +61,4 @@
 - `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-3-ines.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-028-which-teacher/028-4-pavel.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-029-as-soon-as-i-can/029-if-it-rains.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-030-the-festival-crew/030-setting-up.png` · 2400 × 1600 px · checked
