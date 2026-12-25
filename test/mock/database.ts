@@ -88,11 +88,19 @@ function childWatch(r: Ref, kind: 'added' | 'changed' | 'removed', cb: (s: Snap)
 export const onChildAdded = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'added', cb);
 export const onChildChanged = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'changed', cb);
 export const onChildRemoved = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'removed', cb);
+/** As the real one: when someone else's change comes in at the same moment, the function works out the new
+ *  value again from theirs, so both are kept. */
 export async function runTransaction(r: Ref, f: (cur: unknown) => unknown) {
-  const cur = getAt(tree(), r.path) ?? null;
-  const next = f(cur === null ? null : JSON.parse(JSON.stringify(cur)));
-  if (next === undefined) return { committed: false, snapshot: { val: () => cur } };
-  await set(r, next);
-  return { committed: true, snapshot: { val: () => next } };
+  const now = (t: Record<string, unknown>) => { const v = getAt(t, r.path) ?? null; return v === null ? null : JSON.parse(JSON.stringify(v)) as unknown; };
+  const cur = now(tree()), first = f(cur);
+  if (first === undefined) return { committed: false, snapshot: { val: () => cur } };
+  await beforeWrite(r.path);
+  let made = false;
+  mutate('mockrtdb', (t) => {
+    const next = made || JSON.stringify(now(t)) !== JSON.stringify(cur) ? f(now(t)) : first;
+    made = true;
+    if (next !== undefined) setAt(t, r.path, next);
+  });
+  return { committed: true, snapshot: { val: () => first } };
 }
 export type DatabaseReference = Ref;

@@ -122,7 +122,7 @@ export async function oneList(s, base, axe, out) {
   // Ctrl+K: once as an app, and each file under Media Editor.
   await p.keyboard.press('Control+k'); const find = p.getByRole('combobox').first();
   for (const word of ['media editor', 'recordings', 'video editor']) {
-    await find.fill(word); const apps = p.getByRole('listbox', { name: 'Results' }).locator('.sp-group[aria-label="Apps"] .sp-title');
+    await find.fill(word); const apps = p.getByRole('region', { name: 'Results' }).locator('.sp-group[aria-label="Apps"] .sp-title');
     await apps.filter({ hasText: 'Media Editor' }).waitFor(); assert.equal((await apps.allInnerTexts()).filter((t) => /Media Editor|^Recordings|^Video/.test(t)).length, 1, word);
   }
   await find.fill('pomegranates'); await p.locator('[role=option]', { hasText: 'Market tour' }).getByText(/Media Editor · Video/).waitFor();

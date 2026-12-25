@@ -1517,6 +1517,7 @@ const J = {
     await T.waitForFunction(() => !document.querySelector('.copy-row'));
     await has(mia, 0, '', 'The class should start with an empty copy.');
     await box(mia, 0).click(); await mia.keyboard.type('walked');
+    await has(mia, 0, 'walked', 'What Mia types should stay in the class’s copy.');
     await has(leo, 0, 'walked', 'The class should share one copy.'); await has(T, 0, 'walked', 'The teacher should see the class’s copy.');
     await T.locator('.lp-class li').first().getByRole('img', { name: /Written by: Mia/ }).waitFor();
     if (await mia.getByRole('button', { name: /^Check/ }).count()) throw Error('In the class’s copy the teacher shows the answers.');
