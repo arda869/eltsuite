@@ -95,3 +95,4 @@
 - `resource-hub/pictures/uncontrolled-practice-050-the-claim/050-a-the-suitcase.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-050-the-claim/050-b-the-cafe.png` · 2048 × 2048 px · checked
 - `resource-hub/pictures/uncontrolled-practice-051-the-small-print/051-the-small-print.png` · 2560 × 1440 px · checked
+- `resource-hub/pictures/uncontrolled-practice-052-lost-and-found/052-lost-property.png` · 2560 × 1440 px · checked
