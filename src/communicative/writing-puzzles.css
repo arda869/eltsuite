@@ -39,12 +39,13 @@
 .ft-tile.picked { border-color: var(--accent); background: var(--tint); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); z-index: 1; }
 .ft-tile.lift { opacity: .5; }
 .ft-face { position: absolute; inset: 0; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
-.ft-edge { position: absolute; left: 50%; top: 50%; width: calc(100% - 32px); text-align: center; font: 500 clamp(11px, 11cqw, 16px)/1.15 var(--serif); overflow-wrap: anywhere; pointer-events: none; }
+/* Long words are drawn smaller (FitBox), so the four sides never run over each other. */
+.ft-edge { position: absolute; left: 50%; top: 50%; width: calc(100% - 32px); box-sizing: border-box; max-height: 36px; padding: 4px 0; overflow: hidden; text-align: center; font: 500 clamp(11px, 11cqw, 16px)/1.15 var(--serif); overflow-wrap: anywhere; pointer-events: none; }
 .ft-edge.ft-e0 { transform: translate(-50%, -50%) translateY(calc(-50cqw + 16px)); }
 .ft-edge.ft-e1 { transform: translate(-50%, -50%) rotate(90deg) translateY(calc(-50cqw + 16px)); }
 .ft-edge.ft-e2 { transform: translate(-50%, -50%) rotate(180deg) translateY(calc(-50cqw + 16px)); }
 .ft-edge.ft-e3 { transform: translate(-50%, -50%) rotate(270deg) translateY(calc(-50cqw + 16px)); }
-.ft-word { display: inline-block; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+.ft-word { display: block; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
 .ft-word.flip { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .ft-face, .ft-word { transition: none; } }
 .ft-mark { position: absolute; z-index: 3; display: grid; place-items: center; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; font: 700 11px/1 var(--sans); color: #fff; pointer-events: none; }
