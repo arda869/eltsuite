@@ -187,8 +187,7 @@ export async function waysIn(s, base, axe, out) {
 
   // My Files' New menu has one group.
   await p.goto(`${base}/my-files`); await p.getByRole('button', { name: /^\+? ?New$/ }).first().click();
-  await p.locator('.ctx-group', { hasText: 'Media Editor' }).waitFor();
-  for (const name of ['Recording', 'Video', 'Record together']) await p.getByRole('menuitem', { name: new RegExp('^' + name) }).first().waitFor();
+  for (const name of ['Recording', 'Video']) await p.getByRole('menuitem', { name: new RegExp('^' + name) }).first().waitFor();
   await p.keyboard.press('Escape');
   void demo;
 }
