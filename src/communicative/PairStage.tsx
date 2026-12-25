@@ -58,7 +58,7 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, s
   const typing = s.phase === 'running' && !teacher;
   const au = s.auction;
   const [amount, setAmount] = useState('');
-  useEffect(() => setAmount(''), [au?.lot]);
+  useEffect(() => setAmount(''), [au?.lot, s.startedAt]);
   if (!au) return <Wait title="Waiting for the auction">Your teacher will open bidding for the first sentence.</Wait>;
   const name = (t: string) => teamName(c, s, t), total = c.items.length, item = c.items[au.lot];
   const settledLot = (n: number) => au.ledger.find(l => l.n === n);
@@ -95,11 +95,13 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, s
   const team = teamOf(s, selfId), wallet = au.balances[team] ?? { left: budgetOf(c), stars: 0 }, own = au.bids.find(b => b.team === team);
   const value = Number(amount), valid = amount.trim() !== '' && Number.isInteger(value) && value >= 0 && value <= wallet.left;
   const submit = (e: FormEvent) => { e.preventDefault(); if (valid && canAct) send({ type: 'bid', lot: au.lot, amount: value }); };
-  const teamWord = au.teams.length && s.people.some(p => p.teamId) ? name(team) : 'You';
+  // Without teams everyone bids for themselves, so the words are “you”, never “your team”.
+  const alone = !s.people.some(p => p.teamId), teamWord = alone ? 'You' : name(team);
+  const top = au.balances[standings[0]]?.stars ?? 0, draw = standings.filter(t => au.balances[t].stars === top).length > 1;
   const bought = au.ledger.filter(l => l.winner === team);
   let step: ReactNode;
   if (au.done && current) step = null;
-  else if (au.step === 'ready') step = <Wait title="Bidding isn’t open yet">Read the sentence with your team. Is it correct?</Wait>;
+  else if (au.step === 'ready') step = <Wait title="Bidding isn’t open yet">{alone ? 'Read the sentence.' : 'Read the sentence with your team.'} Is it correct?</Wait>;
   else if (au.step === 'open' && !own) step = <form className="ca-pair-bid" onSubmit={submit}>
     <label htmlFor={`bid-${c.id}`}>{teamWord === 'You' ? 'Your bid' : 'Your team’s bid'}</label>
     <div className="ca-pair-bid-row"><input id={`bid-${c.id}`} type="number" inputMode="numeric" min={0} max={wallet.left} step={1} value={amount} onChange={e => setAmount(e.target.value)} disabled={!typing} />
@@ -107,17 +109,17 @@ function SealedBids({ c, s, selfId, teacher, canAct, send, body, Wait, inPane, s
     <p className="hint">{teamWord === 'You' ? 'One bid for each sentence.' : 'Agree with your team first. One bid for each team.'} A bid of 0 is a pass. You have {wallet.left} points.</p>
   </form>;
   else if (au.step === 'open' || au.step === 'closed') step = <div className="ca-pair-sent" role="status">
-    {own ? <p><b>{teamWord === 'You' ? 'You' : 'Your team'} {own.amount === 0 ? 'passed' : `bid ${own.amount}`}.</b> {own.by !== selfId ? `${nameOf(s, own.by)} sent it. ` : ''}Bids stay hidden until your teacher reveals them.</p> : <p><b>Bidding has closed for this sentence.</b> Your team didn’t bid.</p>}
-    <p className="hint">{au.step === 'closed' ? 'Bidding has closed. Your teacher will reveal the bids.' : `${au.submitted.length} of ${au.teams.length} ${au.teams.length === 1 ? 'team has' : 'teams have'} bid.`}</p>
+    {own ? <p><b>{teamWord === 'You' ? 'You' : 'Your team'} {own.amount === 0 ? 'passed' : `bid ${own.amount}`}.</b> {own.by !== selfId ? `${nameOf(s, own.by)} sent it. ` : ''}Bids stay hidden until your teacher reveals them.</p> : <p><b>Bidding has closed for this sentence.</b> {alone ? 'You' : 'Your team'} didn’t bid.</p>}
+    <p className="hint">{au.step === 'closed' ? 'Bidding has closed. Your teacher will reveal the bids.' : `${au.submitted.length} of ${au.teams.length} ${alone ? au.teams.length === 1 ? 'learner has' : 'learners have' : au.teams.length === 1 ? 'team has' : 'teams have'} bid.`}</p>
   </div>;
   return <div className="ca-pair-bids learner">
     <div className="ca-pair-bar">{where}</div>
     <div className="ca-pair-lotcard"><div className="ca-pair-sentence">{item ? body(item) : null}</div>
       {current && item && <><p className="ca-pair-outcome" role="status">{auctionOutcome(c, s, current, team)}</p><Verdict item={item} correct={current.correct} />
-        <ul className="ca-pair-allbids" aria-label="Every bid">{current.bids.map(b => <li key={b.team} className={b.team === current.winner ? 'won' : ''}><span>{b.team === team ? 'Your team' : name(b.team)}</span><b>{bidText(b.amount)}</b></li>)}</ul></>}
+        <ul className="ca-pair-allbids" aria-label="Every bid">{current.bids.map(b => <li key={b.team} className={b.team === current.winner ? 'won' : ''}><span>{b.team === team ? alone ? 'You' : 'Your team' : name(b.team)}</span><b>{bidText(b.amount)}</b></li>)}</ul></>}
     </div>
     {step}
-    {au.done && current && <p className="ca-pair-end" role="status">The auction has ended. {standings[0] === team ? 'Your team has the most stars.' : `${name(standings[0])} has the most stars.`}</p>}
+    {au.done && current && <p className="ca-pair-end" role="status">The auction has ended. {draw ? `${standings[0] === team ? alone ? 'You win' : 'Your team wins' : `${name(standings[0])} wins`}. It was a draw on stars, so the points left decided it.` : standings[0] === team ? alone ? 'You have the most stars.' : 'Your team has the most stars.' : `${name(standings[0])} has the most stars.`}</p>}
     <div className="ca-pair-wallet"><span>{teamWord === 'You' ? 'You' : name(team)}</span><b>{wallet.left}</b><small>points left · {stars(wallet.stars)}</small></div>
     {bought.length > 0 && <div className="ca-pair-ledger"><h4>{teamWord === 'You' ? 'Your sentences' : 'Your team’s sentences'}</h4><ul>{bought.map(l => <li key={l.lot} className={l.correct ? 'ok' : 'no'}><span>{l.n + 1}</span>{plainText(c.items.find(i => i.id === l.lot)?.content) || c.items.find(i => i.id === l.lot)?.title}<b>{l.paid}</b><small>{l.correct ? 'Correct' : 'Incorrect'}</small></li>)}</ul></div>}
     <div className="ca-pair-teams small" aria-label="All teams">{standings.map(t => <div key={t} className={t === team ? 'me' : ''}><b>{t === team ? (teamWord === 'You' ? 'You' : 'Your team') : name(t)}</b><span>{au.balances[t].left} left</span><span>{stars(au.balances[t].stars)}</span></div>)}</div>
@@ -147,7 +149,7 @@ function CompareAccounts(props: PairStageProps) {
   // Typing stays open while an earlier answer is saving, so nothing typed is lost.
   const typing = s.phase === 'running' && !teacher;
   const [values, setValues] = useState<Record<string, string>>(s.answers[selfId] ?? {});
-  useEffect(() => setValues(s.answers[selfId] ?? {}), [c.id, s.phase, selfId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setValues(s.answers[selfId] ?? {}), [c.id, s.phase, s.startedAt, selfId]); // eslint-disable-line react-hooks/exhaustive-deps
   const handedIn = s.completed ?? [], waitingFor = s.people.filter(p => !handedIn.includes(p.id));
   const together = s.phase === 'revealed' || allHandedIn(s);
   if (teacher) return <div className="ca-pair-acc-wrap">
@@ -188,6 +190,14 @@ function FindPartner({ c, s, selfId, teacher, canAct, send, picture, avatar, Pri
         <button type="button" className="btn small-btn" disabled={!canAct} onClick={() => send({ type: 'reopenMatch', matchId: m.id })}>Open again</button></li>)}</ul>}
       {looking.length > 0 && <div className="ca-pair-looking"><h4>Still looking</h4><ul>{looking.map(x => <li key={x.id}>{avatar(x, 24)}<b>{x.name}</b>{cardFace(x.id)}{p.proposals[x.id] && <small>chose {nameOf(s, p.proposals[x.id])}</small>}</li>)}</ul></div>}
     </div>;
+  }
+  if (s.phase === 'revealed') {
+    // Everyone's cards are open now: each learner sees who has the other half of theirs.
+    const card = p.cards[selfId], half = s.people.filter(x => x.id !== selfId && card && p.cards[x.id]?.item === card.item && p.cards[x.id].side !== card.side);
+    return <div className="ca-pair-partners learner"><div className={`ca-pair-matched ${half.length ? 'ok' : ''}`} role="status">
+      <p><b>{half.length ? `Your partner is ${list(half.map(x => x.name))}. Your cards go together.` : 'Nobody has the other half of your card this time.'}</b></p>
+      <div className="ca-pair-together">{[selfId, ...half.map(x => x.id)].map(id => <div key={id}><small>{nameOf(s, id, selfId)}</small>{cardFace(id)}</div>)}</div>
+    </div></div>;
   }
   const mine = matchOf(p, selfId), chosen = p.proposals[selfId];
   const askers = Object.entries(p.proposals).filter(([, to]) => to === selfId).map(([from]) => from).filter(id => !mine?.people.includes(id));

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { NSelect } from '../components/Select';
 import type { ActivityConfig } from './model';
 import { PAPER_SHAPES, thingToWrite } from './paperShapes';
@@ -38,7 +38,10 @@ export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, on
   const partner = s.assignments[me]?.[0] ?? '';
   const partnerOrder = s.cards[partner] ?? [];
   const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === me)?.[0] ?? '';
+  // What is typed here stays as it is while it saves; a restart starts with empty paper.
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const sent = useRef<Record<string, string>>({});
+  useEffect(() => { sent.current = {}; setDraft({}); }, [s.startedAt, me]);
   const writing = s.round === 0;
   const prompts = [...c.items].sort((a, b) => a.title.localeCompare(b.title));
 
@@ -53,7 +56,7 @@ export function GuessChart({ c, s, selfId, teacher, canAct, send, respondent, on
         <div className="gc-head"><b>{teacher ? `${nameOf(me)}’s chart` : 'Write your answers'}</b><span className="hint">A word or a few words on each piece of paper. Keep your chart to yourself for now.</span></div>
         <div className={'gc-layout' + ((writing ? myOrder : partnerOrder).length > 9 ? ' many' : '')}>
           <ol className={'gc-steps' + (myOrder.length > 8 ? ' many' : '')} aria-label="What to write">{myOrder.map((id, n) => <li key={id}><b>{n + 1}</b><span>{thingToWrite(title(id))}</span></li>)}</ol>
-          <Chart order={myOrder}>{(id, n) => <Thing n={n}>{teacher ? <span>{s.answers[me]?.[id] || '…'}</span> : <textarea aria-label={`Answer ${n + 1}`} maxLength={80} rows={2} disabled={!canAct} value={draft[id] ?? s.answers[me]?.[id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))} onBlur={(e) => { if ((s.answers[me]?.[id] ?? '') !== e.target.value) send({ type: 'answer', itemId: id, value: e.target.value }); }} />}</Thing>}</Chart>
+          <Chart order={myOrder}>{(id, n) => <Thing n={n}>{teacher ? <span>{s.answers[me]?.[id] || '…'}</span> : <textarea aria-label={`Answer ${n + 1}`} maxLength={80} rows={2} disabled={!canAct} value={draft[id] ?? s.answers[me]?.[id] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [id]: e.target.value }))} onBlur={(e) => { if ((sent.current[id] ?? s.answers[me]?.[id] ?? '') !== e.target.value) { sent.current[id] = e.target.value; send({ type: 'answer', itemId: id, value: e.target.value }); } }} />}</Thing>}</Chart>
         </div>
       </> : <>
         <div className="gc-head"><b>{teacher ? `${nameOf(me)} is guessing ${nameOf(partner)}’s chart` : `${nameOf(partner)}’s chart`}</b><span className="hint">What is each answer about? Choose, then ask your partner about it.</span></div>
