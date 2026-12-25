@@ -4,7 +4,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 
 const saved = (globalThis.__savedLive = []);
-const NAMES = ['collection', 'doc', 'getDoc', 'getDocs', 'noteFeature', 'onSnapshot', 'query', 'serverTimestamp', 'updateDoc', 'useEffect', 'useState', 'where', 'writeBatch', 'addDoc', 'deleteDoc', 'orderBy', 'limit', 'runTransaction', 'useMemo', 'useRef', 'useCallback', 'createContext', 'useContext', 'increment', 'arrayUnion', 'arrayRemove', 'documentId'];
+const NAMES = ['app', 'getFunctions', 'httpsCallable', 'collection', 'doc', 'getDoc', 'getDocs', 'noteFeature', 'onSnapshot', 'query', 'serverTimestamp', 'updateDoc', 'useEffect', 'useState', 'where', 'writeBatch', 'addDoc', 'deleteDoc', 'orderBy', 'limit', 'runTransaction', 'useMemo', 'useRef', 'useCallback', 'createContext', 'useContext', 'increment', 'arrayUnion', 'arrayRemove', 'documentId'];
 const stand = { name: 'stand-ins', setup(b) {
   b.onResolve({ filter: /^firebase\/|\/firebase$|\/discovery\/store$|\/site$|^react$/ }, () => ({ path: 'stand', namespace: 'stand' }));
   b.onLoad({ filter: /.*/, namespace: 'stand' }, () => ({ loader: 'js', contents: `
