@@ -238,8 +238,12 @@ async function openFigure(s, kind) {
 const savedFigures = (s) => s.p.evaluate(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).filter((n) => n.attrs?.figure).map((n) => n.attrs.figure), s.demo);
 
 async function openRecordingComposer(page, name) {
-  await page.getByRole('button', { name: 'Make with AI', exact: true }).click();
-  await page.getByRole('menuitem', { name, exact: true }).click();
+  // An empty recording offers both on its start screen; after that they are in the Add menu.
+  const start = page.getByRole('button', { name: name === 'Make song' ? 'Make a song' : name, exact: true }), add = page.getByRole('menuitem', { name: 'Add', exact: true });
+  await start.or(add).first().waitFor();
+  if (await start.count()) return start.click();
+  await add.click();
+  await page.getByRole('menuitem', { name: name === 'Make song' ? 'Song…' : 'Speech…', exact: true }).click();
 }
 async function axe(p, name, out) {
   if (!A11Y) return;
@@ -256,8 +260,10 @@ async function axe(p, name, out) {
 }
 
 async function openAssistant(p, section = 'help') {
-  await p.getByRole('button', { name: 'Help', exact: true }).click();
-  await p.getByRole('menuitem', { name: section === 'help' ? /^Help/ : /^Feature tips/ }).click();
+  // Help is one press: a pane with Ask, Topics and Feature tips.
+  const pane = p.getByRole('dialog', { name: 'Help', exact: true });
+  if (!await pane.count()) await p.getByRole('button', { name: 'Help', exact: true }).click();
+  await pane.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: section === 'help' ? 'Ask' : 'Feature tips', exact: true }).click();
 }
 
 // ------------------------------------------------------------------ the journeys
@@ -786,7 +792,7 @@ const J = {
       if (kind === 'Cue cards') {
         await node.locator('.ca-typing-look .ca-cue').waitFor();
         if (!(await node.locator('.ca-typing-look .ca-cue-text').innerText()).trim()) throw Error(`${kind}: the card went when the cursor moved on.`);
-        if (await node.locator('.ca-rest-missing, .ca-sum').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
+        if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do, as its own look.`);
         continue;
       }
       // A board game starts from a filled example and keeps the learners' board in place (SOW-029 item 12).
@@ -1475,7 +1481,7 @@ const J = {
     await row('Mia').waitFor(); await row('Leo').waitFor();
     if (await mia.locator('.copy-row').count()) throw Error('A learner sees one task, not the copies.');
     await box(mia, 0).fill('goes'); await box(leo, 0).fill('ran');
-    await T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-count', { hasText: '1 of 3' }).waitFor();
+    await T.waitForFunction(() => { const row = [...document.querySelectorAll('.lg-row')].find((r) => r.textContent.includes('Mia')); return row && row.querySelectorAll('.lg-cell').length === 3 && row.querySelectorAll('.lg-cell:not(.empty)').length === 1; });
     await axe(T, 'Teach live, on their own', A11Y_FOUND);
     await open('Mia');
     await has(T, 0, 'goes', 'The teacher should see what Mia wrote.');
@@ -1898,14 +1904,14 @@ const J = {
     made = await nodes();
     if (made.length !== 2 || made[1].kind !== 'spot' || made[1].cards !== 2) throw Error(`A new spot the difference should start with pictures A and B: ${JSON.stringify(made)}`);
     await s.p.locator('.ca-editor-node').nth(1).click();
-    await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+    await s.p.getByRole('region', { name: 'The differences', exact: true }).waitFor();
     // Its two pictures are named as the learners' versions are: Picture A and Picture B, never Card 1 and Card 2.
     // The version switcher chooses whose picture is on show and edited: Learner A’s, then Learner B’s.
     const showHalf = async l => {
       await s.p.locator('.task-row.half-row', { hasText: `Learner ${l}` }).first().getByRole('button').click();
       if (await s.p.locator('.lesson-task-surface:not(.is-editing)').count()) await s.p.getByRole('button', { name: 'Edit task', exact: true }).click();
       await s.p.locator(`.ca-editor-node[data-half="${l}"]:visible`).click();
-      await s.p.locator('.ca-editor-node, .el-panel').getByText('Mark the differences', { exact: true }).first().waitFor();
+      await s.p.getByRole('region', { name: 'The differences', exact: true }).waitFor();
     };
     await showHalf('A');
     if (!(await s.p.locator('.ca-editor-node').nth(1).innerText()).includes('Picture A')) throw Error('Learner A of spot the difference should show “Picture A”.');
@@ -3216,13 +3222,12 @@ const J = {
     if(await s.p.locator('.question-spelling-toggle').count()!==1)throw Error('Choice question has an irrelevant spelling setting');
     await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Edit with AI',exact:true});
-    if(await dialog.getByRole('button',{name:'Preview changes',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
-    await dialog.getByText('Say what to change first.',{exact:true}).waitFor();
+    if(await dialog.getByRole('button',{name:'Change the task',exact:true}).isEnabled())throw Error('Blank required direction should not submit');
     await dialog.locator('textarea').fill('Change the title to A memorable day. Keep the rest.');
-    await dialog.getByRole('button',{name:'Preview changes',exact:true}).click();await reviewAi(s.p,'Edit with AI');
-    await dialog.getByRole('button',{name:'Apply changes',exact:true}).waitFor();
+    await dialog.getByRole('button',{name:'Change the task',exact:true}).click();await reviewAi(s.p,'Edit with AI');
+    await dialog.getByRole('button',{name:'Use the new version',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='Friday activity')throw Error('AI applied changes before review');
-    await axe(s.p,'AI edit review',A11Y_FOUND);await dialog.getByRole('button',{name:'Apply changes',exact:true}).click();
+    await axe(s.p,'AI edit review',A11Y_FOUND);await dialog.getByRole('button',{name:'Use the new version',exact:true}).click();
     await s.p.waitForFunction(()=>document.querySelector('input[aria-label="Task title"]')?.value==='A memorable day');
     await s.p.reload();await s.p.getByRole('textbox',{name:'Task title',exact:true}).waitFor();
     if(await s.p.getByRole('textbox',{name:'Task title',exact:true}).inputValue()!=='A memorable day')throw Error('AI edit did not persist');
@@ -3243,7 +3248,7 @@ const J = {
     await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await openPlanning(s.p);await aiJob(s.p,'Fill in the answer key').click().catch(async e=>{throw Error(e.message+' '+s.errors.join(';')+' '+(await s.p.locator('body').innerText()).slice(0,2500));});
     let dialog=s.p.getByRole('dialog',{name:'Fill in the answer key'});
-    await dialog.getByRole('button',{name:'Fill in missing answers'}).click();await reviewAi(s.p,'Fill in the answer key');
+    await dialog.getByRole('button',{name:'Find the answers'}).click();await reviewAi(s.p,'Fill in the answer key');
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).waitFor();
     await axe(s.p,'Answer key review',A11Y_FOUND);
     await dialog.getByRole('button',{name:/^Add \d+ answers?$/}).click();
@@ -3255,11 +3260,11 @@ const J = {
     await teachMenu.getByRole('menuitem',{name:'Make Version B',exact:true}).click();
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
     await openPlanning(s.p);await aiJob(s.p,'Suggest next task').click();await reviewAi(s.p,'Suggest next task');
-    dialog=s.p.getByRole('dialog',{name:'Suggest next task'});
-    await dialog.getByRole('button',{name:'Suggest two options',exact:true}).click();
-    await dialog.getByRole('button',{name:/Option 1 Plan a weekend/}).click();
-    await dialog.getByRole('button',{name:'Make the task'}).click();await reviewAi(s.p,'Suggest next task');
-    await dialog.getByRole('button',{name:/^(Add to the lesson|Add after this task)$/}).click();
+    dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
+    await dialog.getByRole('button',{name:'Give me two ideas',exact:true}).click();
+    await dialog.getByRole('button',{name:/^Plan a weekend/}).click();
+    await dialog.getByRole('button',{name:'Make this task'}).click();await reviewAi(s.p,'Suggest next task');
+    await dialog.getByRole('button',{name:'Add it to the lesson',exact:true}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
     await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next task').waitFor();await s.p.keyboard.press('Escape');
@@ -3535,7 +3540,7 @@ const J = {
     await chart.getByRole('button', { name: 'Done' }).click();
     const map = await openFigure(s, 'map');
     // The map editor's tools are a rail down the left; each opens its section beside it (board 08, row 36).
-    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await map.getByRole('tab', { name: 'Maps', exact: true }).click();
     await axe(design, 'Map editor', A11Y_FOUND);
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
@@ -3546,7 +3551,7 @@ const J = {
     const symbolPicker = map.getByRole('group', { name: 'Selected symbol appearance', exact: true });
     if (await symbolPicker.getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbol should use plain artwork');
     await symbolPicker.getByLabel('Selected symbol colour').fill('#286c7d');
-    await map.getByRole('button', { name: 'Save map' }).click();
+    await map.getByRole('button', { name: 'Done', exact: true }).click();
     await design.waitForFunction(({ classId, itemId }) => {
       const figures = (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).map((n) => n.attrs?.figure).filter(Boolean);
       return figures.some((f) => f.kind === 'map' && f.items.some((item) => item.icon === 'café'));
@@ -3580,8 +3585,10 @@ const J = {
     await seedFigureTask(s, true);
     await design.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     const map = await openFigure(s, 'map');
-    if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Save map' }).count() !== 1) throw Error('Map tools and Save are not immediately available');
-    await map.getByText('Unsaved changes').waitFor({ state: 'detached' });
+    if (await map.getByRole('tab', { name: 'Select', exact: true }).count() !== 1 || await map.getByRole('button', { name: 'Done', exact: true }).count() !== 1) throw Error('Map tools and Done are not immediately available');
+    // The right side has what is chosen, and everything on the map in its other tab.
+    const pane = map.getByRole('tablist', { name: 'Settings', exact: true }), everything = () => pane.getByRole('tab', { name: 'Everything on it', exact: true }).click(), chosen = () => pane.getByRole('tab').first().click();
+    const pick = async name => { await everything(); await map.locator('.dz-layer-main').filter({ hasText: name }).click(); await chosen(); };
     // The tools are a rail down the left; each opens its section beside it (board 08, row 36).
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     if (await map.getByRole('group', { name: 'Symbol appearance', exact: true }).getByRole('button', { name: 'Plain' }).getAttribute('aria-pressed') !== 'true') throw Error('New map symbols do not start with the plain background');
@@ -3594,8 +3601,8 @@ const J = {
     await map.getByRole('group', { name: 'Symbol categories' }).getByRole('button', { name: 'Nature and water' }).click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count() || !await categories.evaluate(element => element === document.activeElement)) throw Error('Choosing a symbol category did not return focus to its control');
     await categories.click();
-    // Outside the categories: the side panel's heading (it sits in a row with the button that folds the panel).
-    await map.locator('.dz-map-inspector .dz-map-panel-heading > strong').first().click();
+    // Outside the categories: the map’s own settings at the right.
+    await map.locator('.dz-map-inspector').getByText('Before and after', { exact: true }).first().click();
     if (await map.getByRole('group', { name: 'Symbol categories' }).count()) throw Error('Symbol categories stayed open after an outside click');
     await map.getByRole('group', { name: 'Browse map symbols' }).getByRole('button', { name: 'All', exact: true }).click();
     await design.waitForFunction(() => {
@@ -3606,7 +3613,7 @@ const J = {
       return inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1 && center.scrollHeight <= center.clientHeight + 2;
     });
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT.replace(/\.png$/, '-fit.png') });
-    await map.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await map.getByRole('tab', { name: 'Maps', exact: true }).click();
     const starterNames = await map.locator('.dz-map-start-list button b').allTextContents();
     const presets = await design.evaluate(async () => (await import('/src/figures/figureTemplates.ts')).MAP_PRESETS.map(p => p.name));
     if (presets.length !== 13) throw Error('Expected thirteen ready-made maps');
@@ -3625,7 +3632,6 @@ const J = {
       await canvas.click({ position: { x: bounds.width * x, y: bounds.height * y }, modifiers });
     };
     await clickMap(.32, .48);
-    await map.getByRole('status').filter({ hasText: 'Unsaved changes' }).waitFor();
     await map.getByRole('textbox', { name: 'Name this map object' }).fill('Library');
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
     await map.getByRole('tab', { name: 'Lines', exact: true }).click();
@@ -3634,11 +3640,12 @@ const J = {
     await clickMap(.42, .65);
     await clickMap(.65, .76);
     await map.getByRole('button', { name: 'Finish line' }).click();
-    await map.getByRole('button', { name: 'Undo map change' }).click();
+    await everything();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
     if (await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).count()) throw Error('Undo did not remove the new route');
-    await map.getByRole('button', { name: 'Redo map change' }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
     await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).waitFor();
-    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click();
+    await pick('Library');
     await map.getByText('Exact position and size').click();
     await map.getByRole('spinbutton', { name: 'Width (%)' }).fill('25');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('20');
@@ -3646,9 +3653,9 @@ const J = {
     await map.getByRole('button', { name: 'Add next letter (A)' }).click();
     await clickMap(.77, .32);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
-    await map.getByRole('button', { name: 'Undo map change' }).click();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
     if (await map.locator('[aria-label="Map marker A"]').count()) throw Error('Undo did not remove the letter marker');
-    await map.getByRole('button', { name: 'Redo map change' }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
     await map.locator('[aria-label="Map marker A"]').waitFor();
     await map.getByRole('button', { name: 'Add text label' }).click();
     await clickMap(.7, .23);
@@ -3660,10 +3667,12 @@ const J = {
     await clickMap(.13, .29);
     await clickMap(.4, .36, ['Shift']);
     await map.getByRole('button', { name: 'Finish line' }).click();
-    if (await map.getByRole('button', { name: 'Clear selection' }).isEnabled()) await map.getByRole('button', { name: 'Clear selection' }).click();
-    await map.getByRole('checkbox', { name: 'Select Library' }).check();
+    await everything();
+    // Pressing a name chooses only that one; the box beside each adds to what is chosen.
+    await map.locator('.dz-layer-main').filter({ hasText: 'Library' }).click();
     await map.getByRole('checkbox', { name: 'Select Road' }).check();
-    await map.getByRole('button', { name: 'Group selected' }).click();
+    await chosen();
+    await map.getByRole('region', { name: 'The things chosen' }).getByRole('button', { name: 'Group', exact: true }).click();
     await canvas.scrollIntoViewIfNeeded();
     const groupBox = await canvas.boundingBox();
     if (!groupBox) throw Error('Map canvas disappeared');
@@ -3671,9 +3680,9 @@ const J = {
     await design.mouse.down();
     await design.mouse.move(groupBox.x + groupBox.width * .37, groupBox.y + groupBox.height * .5, { steps: 6 });
     await design.mouse.up();
-    await map.getByRole('button', { name: 'Undo map change' }).click();
-    await map.getByRole('button', { name: 'Redo map change' }).click();
-    await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).click();
+    await map.getByRole('button', { name: 'Undo', exact: true }).click();
+    await map.getByRole('button', { name: 'Redo', exact: true }).click();
+    await pick('Road');
     await map.getByRole('spinbutton', { name: 'Rotation (°)' }).fill('40');
     await map.getByRole('tab', { name: 'Symbols', exact: true }).click();
     await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('café');
@@ -3692,7 +3701,7 @@ const J = {
     await map.getByLabel('Symbol colour', { exact: true }).fill('#9b6a40');
     await clickMap(.25, .17);
     await map.getByRole('textbox', { name: 'Name this map object' }).press('Enter');
-    await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).click();
+    await pick('Café');
     if (process.env.MAP_SCREENSHOT) {
       await map.getByRole('searchbox', { name: 'Search map symbols' }).fill('');
       await map.locator('.dz-map-fly-title').filter({ hasText: 'Symbols' }).scrollIntoViewIfNeeded();
@@ -3705,6 +3714,7 @@ const J = {
       await map.screenshot({ path: process.env.MAP_DARK_SCREENSHOT });
       await axe(design, 'Map editing in dark mode', A11Y_FOUND);
     }
+    await everything();
     await map.getByRole('button', { name: 'Hide Café' }).click();
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Café' }).isDisabled()) throw Error('A hidden symbol can still be selected');
     await map.getByRole('button', { name: 'Show Café' }).click();
@@ -3712,10 +3722,11 @@ const J = {
     if (!await map.locator('.dz-layer-main').filter({ hasText: 'Road' }).isDisabled()) throw Error('A locked road can still be selected');
     await map.getByRole('button', { name: 'Unlock Road' }).click();
     if (process.env.MAP_PHONE_SCREENSHOT) await map.screenshot({ path: process.env.MAP_PHONE_SCREENSHOT });
-    await map.getByRole('button', { name: 'Phone', exact: true }).click();
+    await map.getByRole('button', { name: 'More for this map', exact: true }).click();
+    await design.getByRole('menuitemcheckbox', { name: 'On a phone', exact: true }).or(design.getByRole('menuitemradio', { name: 'On a phone', exact: true })).or(design.getByRole('menuitem', { name: 'On a phone', exact: true })).first().click();
     if (!await map.locator('.dz-map-preview-phone').count()) throw Error('Phone preview was not shown');
     await axe(design, 'Map editing', A11Y_FOUND);
-    await map.getByRole('button', { name: 'Save map' }).click();
+    await map.getByRole('button', { name: 'Done', exact: true }).click();
     await design.waitForFunction(({ classId, itemId }) => (JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/figures`].content.content).some(({ attrs: value }) => {
       if (value?.figure?.kind !== 'map') return false;
       const library = value.figure.items.find(item => item.label === 'Library');
@@ -3888,75 +3899,47 @@ const J = {
   },
   'Feature discovery is optional, private and based on completed workflows': async (b) => {
     const s = await session(b);
+    const saved = () => s.p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).find(([k]) => k.startsWith('featureDiscovery/'))?.[1]);
+    const usage = async () => (await saved())?.settings?.tracking === true;
     await s.p.goto(BASE + '/');
-    const launch = { click: () => openAssistant(s.p, 'discovery') };
-    await launch.click();
-    await s.p.getByRole('button', { name: 'See the features', exact: true }).click();
-    const iconsCentered = await s.p.locator('.discovery-feature-icon').evaluateAll(icons => icons.every(icon => {
-      const box = icon.getBoundingClientRect(), svg = icon.querySelector('svg').getBoundingClientRect();
-      return Math.abs(box.left + box.width / 2 - svg.left - svg.width / 2) < 1 && Math.abs(box.top + box.height / 2 - svg.top - svg.height / 2) < 1;
-    }));
-    if (!iconsCentered) throw Error('Discovery feature icons are not centered');
-    const guides = await s.p.getByRole('button', { name: /^Show visual guide for / }).all();
-    const labels = await Promise.all(guides.map(g => g.getAttribute('aria-label')));
-    for (const label of labels) {
-      await s.p.getByRole('button', { name: label, exact: true }).click();
-      await see(s.p, '.discovery-visual-guide .discovery-art', 'illustrated workflow');
-      await s.p.getByRole('button', { name: 'Next step', exact: true }).click();
-      await s.p.getByRole('button', { name: 'Next step', exact: true }).click();
-      if (!await s.p.getByRole('button', { name: 'Next step', exact: true }).isDisabled()) throw Error('Visual guide went past its final step');
-      await s.p.getByRole('button', { name: 'Previous step', exact: true }).click();
-      if (!await s.p.locator('.discovery-flow-tree li').nth(1).locator('button').getAttribute('aria-current')) throw Error('Step navigation did not update');
-      if (label.endsWith('Lessons')) {
-        await axe(s.p, 'Feature discovery visual flow', A11Y_FOUND);
-        for (const width of [320, 390, 1280]) {
-          await s.p.setViewportSize({ width, height: 844 });
-          if (await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Visual guide overflow at ' + width);
-        }
-      }
-      await s.p.getByRole('button', { name: 'Back', exact: true }).click();
-    }
-    if (await s.p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs') || '{}')).some(k => k.startsWith('featureDiscovery/')))) throw Error('Browsing a visual guide enabled tracking or wrote recommendation history');
-    await s.p.getByRole('button', { name: 'For you', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Turn on tips', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Show me how', exact: true }).click();
-    await see(s.p, '.discovery-steps', 'verified feature walkthrough');
-    await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
-    const lessons = s.p.locator('.discovery-feature').filter({ has: s.p.getByText('Lessons', { exact: true }) });
-    if (!(await lessons.innerText()).includes('Not explored yet')) throw Error('Reading a guide fabricated feature adoption');
-    await axe(s.p, 'Feature discovery usage', A11Y_FOUND);
-    await s.p.getByRole('button', { name: 'Preferences', exact: true }).click();
-    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Suggestion frequency', exact: true }), '3');
-    await s.p.getByRole('button', { name: 'Pause for 30 days', exact: true }).click();
-    await see(s.p, 'text=Resume suggestions', 'suggestion pause');
-    await axe(s.p, 'Feature discovery preferences', A11Y_FOUND);
+    await openAssistant(s.p, 'discovery');
+    // The tips are a plain list in Help: what each part does and its three steps, one open at a time.
+    const tips = s.p.locator('#elt-help-panel .tips > details');
+    await tips.first().waitFor();
+    if (await tips.count() < 5) throw Error('Feature tips lost some of its parts.');
+    if (!await tips.first().evaluate(d => d.open)) throw Error('The first tip should be open, to show what is inside.');
+    await tips.nth(1).locator('summary').click();
+    if (await s.p.locator('#elt-help-panel .tips > details[open]').count() !== 1) throw Error('One tip should be open at a time.');
+    if (await tips.nth(1).locator('li').count() !== 3) throw Error('A tip should have its three steps.');
+    if (await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Tips are off, so nothing should be counted or shown as not tried.');
+    if (await usage()) throw Error('Reading the tips turned counting on.');
+    await axe(s.p, 'Feature tips', A11Y_FOUND);
     for (const width of [320, 390, 1280]) {
       await s.p.setViewportSize({ width, height: 800 });
-      const fits = await s.p.locator('#discovery-panel').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
-      if (!fits) throw Error('Discovery panel overflows at ' + width);
-      if (width === 390) {
-        const frequency = s.p.getByRole('button', { name: 'Suggestion frequency', exact: true });
-        await frequency.click();
-        const menu = s.p.locator('.sel-list:visible').last();
-        const visible = await menu.evaluate(el => { const r = el.getBoundingClientRect(); const target = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 && !!target && el.contains(target); });
-        if (!visible) throw Error('Discovery dropdown is clipped or covered on a phone');
-        await frequency.press('Escape');
-      }
+      const fits = await s.p.locator('#elt-help-panel').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
+      if (!fits) throw Error('Feature tips go off the screen at ' + width);
     }
-    await s.p.getByRole('button', { name: 'Close feature tips', exact: true }).click();
+    // One switch in Settings turns them on; only then is what you use counted.
+    await s.p.goto(BASE + '/settings');
+    const on = s.p.getByRole('switch', { name: 'Tips about features' });
+    if (await on.getAttribute('aria-checked') !== 'false') throw Error('Tips should be off until they are turned on.');
+    await on.click();
+    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'true');
+    await s.p.goto(BASE + '/');
     const d = await newFile(s, 'Collab document');
     await see(d, '.ProseMirror', 'created Collab document');
     await d.close();
-    await launch.click();
-    await s.p.getByRole('button', { name: 'Your features', exact: true }).click();
-    await see(s.p, '.discovery-feature:has-text("Collab"):has-text("Tried once")', 'successful workflow activation');
-    await s.p.reload();
-    await launch.click();
-    await s.p.getByRole('button', { name: 'Preferences', exact: true }).click();
-    if (!(await s.p.getByLabel('Suggestion frequency', { exact: true }).textContent())?.includes('One every 3 days')) throw Error('Frequency preference was not saved');
-    await see(s.p, 'text=Resume suggestions', 'pause survives reload');
-    await s.p.getByLabel('Personalise suggestions', { exact: false }).uncheck();
-    if (await s.p.getByLabel('Quiet suggestions', { exact: false }).isChecked()) throw Error('Opting out left proactive suggestions enabled');
+    await openAssistant(s.p, 'discovery');
+    await tips.first().waitFor();
+    if (await tips.filter({ hasText: 'Collab' }).first().getByText('Not tried yet').count()) throw Error('Making a Collab document should count as trying it.');
+    if (!await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Parts not used yet should say so.');
+    await s.p.goto(BASE + '/settings');
+    await on.waitFor();
+    if (await on.getAttribute('aria-checked') !== 'true') throw Error('The choice was not kept.');
+    await s.p.getByRole('button', { name: 'Delete the counts', exact: true }).click();
+    await s.p.getByRole('dialog').getByRole('button', { name: /^Delete/ }).click();
+    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'false');
+    if (Object.keys((await saved())?.usage ?? {}).length) throw Error('What was counted should be gone.');
     return s;
   },
   'Help assistant: verified answers, browsing, fallback and phone layout': async (b) => {
@@ -3977,7 +3960,7 @@ const J = {
     await send.click();
     await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
     if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
-    await panel.getByRole('button', { name: 'Clear chat' }).click();
+    await panel.getByRole('button', { name: 'Start again' }).click();
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
     await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
@@ -3996,13 +3979,13 @@ const J = {
     await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('Who won the football?');
     await panel.getByRole('button', { name: 'Send', exact: true }).click();
     await panel.getByRole('heading', { name: 'We don’t have an answer to that yet' }).waitFor();
-    await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
+    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
     await panel.getByRole('searchbox').fill('files');
     await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
     await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
-    await panel.getByRole('button', { name: 'Ask a question', exact: true }).click();
-    await panel.getByRole('button', { name: 'Clear chat' }).click();
-    await panel.getByRole('heading', { name: 'How can I help?' }).waitFor();
+    await panel.getByRole('button', { name: 'Ask', exact: true }).click();
+    await panel.getByRole('button', { name: 'Start again' }).click();
+    await panel.getByRole('heading', { name: 'What would you like to do?' }).waitFor();
     await axe(s.p, 'Help assistant desktop', A11Y_FOUND);
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.waitForTimeout(200);
@@ -4010,7 +3993,7 @@ const J = {
     const box = await panel.boundingBox();
     if (!box || box.x < 0 || box.width > 391 || box.height > 845) throw Error('Phone help overflows the viewport.');
     await axe(s.p, 'Help assistant phone', A11Y_FOUND);
-    await panel.getByRole('button', { name: 'Browse topics', exact: true }).click();
+    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
     const category = panel.getByRole('button', { name: 'Category', exact: true });
     await category.click();
     const categoryMenu = s.p.locator('.sel-list:visible').last();
@@ -4026,10 +4009,10 @@ const J = {
     await s.p.getByRole('button', { name: 'Help', exact: true }).waitFor();
     await s.p.setViewportSize({ width: 1280, height: 900 });
     await openAssistant(s.p, 'discovery');
-    await s.p.locator('#discovery-panel').waitFor();
+    await panel.locator('.tips').waitFor();
     await openAssistant(s.p);
-    await s.p.locator('#discovery-panel').waitFor({ state: 'hidden' });
-    await panel.waitFor();
+    await panel.locator('.tips').waitFor({ state: 'hidden' });
+    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).waitFor();
     return s;
   },
 
@@ -4504,7 +4487,7 @@ const J = {
     if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
     // Its name is the page's heading, and there is nothing to search or filter yet.
     await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
-    if(await p.locator('.hb-tools, .hb-search').count())throw Error('An empty collection still has search and filters');
+    if(await p.locator('.hb-tools, main input[type=search]').count())throw Error('An empty collection still has search and filters');
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -5018,10 +5001,10 @@ const J = {
     await p.goto(`${BASE}/learn/${s.demo.itemId}`);
     await p.waitForURL(BASE + '/join');
     const mia = s.demo.pins.find((x) => x.name.startsWith('Mia'));
-    await p.getByLabel('Class code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
+    await p.getByLabel('Your code').fill(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId));
     await p.getByLabel('Your name').fill(mia.name);
     await p.getByLabel('PIN digit 1').fill(mia.pin);
-    await p.getByRole('button', { name: 'Join class' }).click();
+    await p.getByRole('button', { name: 'Join', exact: true }).click();
     await p.waitForURL(`${BASE}/learn/${s.demo.itemId}`);
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
@@ -5055,7 +5038,7 @@ const J = {
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
     await s.p.getByRole('button',{name:'Mute Classroom song · Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Classroom song · Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');
-    await s.p.getByRole('button',{name:'Save',exact:true}).click();await s.p.getByRole('dialog',{name:'Save the recording'}).getByRole('button',{name:'Save',exact:true}).click();
+    await s.p.getByRole('button',{name:'Save',exact:true}).click();const naming=s.p.getByRole('dialog').filter({hasText:'What should it be called?'});await naming.getByRole('textbox').fill('Classroom song');await naming.getByRole('button',{name:'Save',exact:true}).click();
     await reopened();
     const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');
     await s.p.reload();await reopened();await axe(s.p,'Saved separate song tracks reopened',A11Y_FOUND);
@@ -5258,7 +5241,7 @@ const J = {
     await see(s.p,'text=Target language','teacher-training language analysis');
     await blankTask(s.p);
     await s.p.locator('.task-editor .editor-host .ProseMirror').first().click();await s.p.keyboard.press('ControlOrMeta+End');await slash(s.p,'AI conversation');
-    await see(s.p,'.speak-setup','speaking practice in teacher training').catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-5000)+' '+s.errors.join(';'));});
+    await see(s.p,'.speak-class','speaking practice in teacher training').catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-5000)+' '+s.errors.join(';'));});
     return s;
   },
   'Speech: teacher setup, script writing, preview and speaker tracks': async (b) => {
@@ -5267,20 +5250,23 @@ const J = {
     await see(s.p,'.ProseMirror','the lesson editor');
     await blankTask(s.p);
     await s.p.locator('.ProseMirror').nth(1).fill('At the airport, ask the airline representative to replace your damaged suitcase.');await s.p.keyboard.press('ControlOrMeta+End');await s.p.keyboard.press('Enter');await slash(s.p,'AI conversation');
-    await see(s.p,'.speak-setup','the speaking task editor');
-    // The words are typed in the card editor (with their marks); the plain words are what the AI partner reads.
+    await see(s.p,'.speak-class','the settings of the AI conversation');
+    // The words are typed at the right (with their marks); the plain words are what the AI partner reads.
     if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'attached'});
     const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
+    if(!await focusSource.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
     await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
-    if(!(await focusSource.innerText()).includes('Let the learner choose'))throw Error('Feedback focus choice was not applied');
-    await s.p.getByRole('button',{name:'+ Feedback option',exact:true}).click();
-    await s.p.getByRole('textbox',{name:'Feedback option 3',exact:true}).click();
-    await s.p.waitForFunction(()=>document.activeElement?.closest('.cf.speak-in')?.querySelector('[aria-label="Feedback option 3"]')===document.activeElement||document.activeElement?.getAttribute('aria-label')==='Feedback option 3');
-    await s.p.keyboard.type('Giving reasons');
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback option 3"]')?.textContent?.trim()==='Giving reasons');
-    await s.p.getByRole('button',{name:'Save AI conversation',exact:true}).click();
-    await see(s.p,'text=AI conversation saved and ready for learners.','saved speaking configuration');
+    if(!(await focusSource.innerText()).includes('Each learner'))throw Error('Feedback focus choice was not applied');
+    await s.p.getByRole('button',{name:/Add a choice$/}).click();
+    const third=s.p.getByRole('textbox',{name:'Feedback choice 3',exact:true});
+    await third.click();await s.p.keyboard.type('Giving reasons');
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback choice 3"]')?.textContent?.trim()==='Giving reasons');
+    // Learners can start only when the teacher says so, and the teacher can pause it again.
+    for(const [name,words] of [['The learner is','A passenger'],['The AI partner is','An airline representative'],['Title','Damaged suitcase']]){const box=s.p.getByRole('textbox',{name,exact:true});if(!(await box.textContent()).trim()){await box.click();await s.p.keyboard.type(words);}}
+    await s.p.getByRole('button',{name:'Let learners start',exact:true}).click();
+    await s.p.locator('.speak-class').getByText('Learners can start',{exact:true}).waitFor();
+    await s.p.locator('.speak-class').getByRole('button',{name:'See learners',exact:true}).waitFor();
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
     await openRecordingComposer(s.p, 'Make speech');
@@ -6021,11 +6007,12 @@ const J = {
     await p.locator('.sx-tools').waitFor();
     const video = await zones();
     check(video, 'Video editor');
-    if (!/^Video · Media Editor( · Test preview)? · Not saved yet$/.test(video.app) || video.icon !== 28 || video.list.map((t) => t.name).join('|') !== 'Shortcuts|Record a voice-over|Finish|Save|More: save as, discard changes' || !video.list[3].primary || video.list[3].menu) throw Error('Video editor tools: ' + JSON.stringify(video));
+    if (video.app !== 'My Files' || video.icon !== 32 || video.list.map((t) => t.name).join('|') !== 'Save|Finish' || !video.list[1].primary) throw Error('Video editor tools: ' + JSON.stringify(video));
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
-    await p.getByRole('button', { name: 'Shortcuts', exact: true }).click();
+    if ((await p.locator('.sx-menus [role=menuitem]').allInnerTexts()).map((t) => t.trim()).join('|') !== 'File|Edit|Add|Help') throw Error('The video’s menus: ' + (await p.locator('.sx-menus').innerText()));
+    await p.keyboard.press('?');
     await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
@@ -6033,17 +6020,11 @@ const J = {
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (!/^Recording · (?!.*Saved).+$/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Shortcuts|Script|Record|Make with AI|Save|More: download, save as, save the script, discard') throw Error('Recording editor tools: ' + JSON.stringify(sound.list));
-    // Record ▾ opens under its button, its chevron turns, and nothing in it is lost.
-    const record = p.locator('.sx-tools').getByRole('button', { name: 'Record', exact: true });
-    await record.click();
-    await p.getByRole('menuitem', { name: 'Record with others' }).waitFor();
-    if (!await record.locator('.ui-chevron.is-open').count() || await record.getAttribute('aria-expanded') !== 'true') throw Error('The Record chevron does not turn while its menu is open');
-    await p.keyboard.press('Escape');
-    await p.waitForFunction(() => document.querySelector('.sx-tools [aria-label="Record"]')?.getAttribute('aria-expanded') === 'false');
-    await p.locator('.sx-tools').getByRole('button', { name: /^More/ }).click();
-    for (const name of ['Save as a new recording', 'Save script', 'Discard']) await p.getByRole('menuitem', { name }).waitFor();
-    await p.keyboard.press('Escape');
+    if (/Saved/.test(sound.app) || sound.icon !== 32 || sound.list.map((t) => t.name).join('|') !== 'Save') throw Error('Recording editor tools: ' + JSON.stringify(sound));
+    // The rest is in its menus, in the same place as a document’s, and nothing in them is lost.
+    const inMenu = async (menu, names) => { await p.locator('.sx-menus').getByRole('menuitem', { name: menu, exact: true }).click(); for (const name of names) await p.getByRole('menuitem', { name }).first().waitFor(); await p.keyboard.press('Escape'); };
+    await inMenu('File', ['Save as a new recording…', 'Download', 'Discard changes']);
+    await inMenu('Add', ['Speech…', 'Song…', 'Recording on a new track', 'Recording with others…', 'Marker']);
     await axe(p, 'Recording editor top bar', A11Y_FOUND);
     // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.
     const fits = async (what) => {
@@ -6555,17 +6536,22 @@ const J = {
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();
     const history = d.getByRole('dialog', { name: 'Version history', exact: true });
-    await history.getByRole('textbox', { name: 'Version name', exact: true }).fill('Before edits');
     await history.getByRole('button', { name: 'Save version', exact: true }).click();
-    await see(d, '.document-version-list:has-text("Before edits")', 'the saved version');
+    const naming = d.getByRole('dialog').filter({ hasText: 'What do you want to call the document as it is now?' });
+    await naming.getByRole('textbox').fill('Before edits');
+    await naming.getByRole('button', { name: 'Save version', exact: true }).click();
+    await see(d, '.dh-list:has-text("Before edits")', 'the saved version');
     await history.getByRole('button', { name: 'Close version history', exact: true }).click();
     await text.fill('Changed notes');
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Version history…', exact: true }).click();
-    await history.getByRole('button', { name: 'Restore this version', exact: true }).first().click();
-    await d.getByRole('button', { name: 'Restore', exact: true }).click();
+    // Pressing a version puts it on the page to read; the document changes only on Restore.
+    await history.locator('.dh-pick', { hasText: 'Before edits' }).click();
+    await see(d, '.cd-view:has-text("Original notes")', 'the earlier version on the page');
+    await d.getByRole('region', { name: 'The version on the page', exact: true }).getByRole('button', { name: 'Restore this version', exact: true }).click();
+    await d.getByRole('dialog').filter({ hasText: 'What it says now is kept in this list.' }).getByRole('button', { name: 'Restore', exact: true }).click();
     await see(d, '.ProseMirror:has-text("Original notes")', 'restored document content');
-    await see(d, '.document-version-list:has-text("Before restoring")', 'the recovery version saved before restore');
+    await see(d, '.dh-list:has-text("Before you restored")', 'the recovery version saved before restore');
     await history.getByRole('button', { name: 'Close version history', exact: true }).click();
     await d.waitForTimeout(300);
     await d.reload();
@@ -6802,7 +6788,7 @@ const J = {
     if (!toc.includes('Reading notes') || toc.includes('Adapted')) throw new Error('The contents do not list the headings: ' + toc);
     await d.getByRole('menuitem', { name: 'File', exact: true }).click();
     await d.locator('.document-menu-popup').last().getByRole('menuitem', { name: 'Download', exact: true }).click();
-    await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF, searchable', exact: true }).waitFor();
+    await d.locator('.document-submenu').getByRole('menuitem', { name: 'PDF', exact: true }).waitFor();
     await d.keyboard.press('Escape'); await d.keyboard.press('Escape');
     await d.locator('.ProseMirror p').last().click({ button: 'right' });
     await d.locator('.editor-ctx').waitFor();
@@ -7038,13 +7024,13 @@ const J = {
     await learnerTab.close();
     await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
     await s.p.goto(joinLink);
-    await see(s.p, 'h1:has-text("Join your class")', 'learner joining from the copied link');
-    if (await s.p.getByLabel('Class code').inputValue() !== classCode) throw Error('The class code was not filled in for the learner.');
+    await see(s.p, 'h1:has-text("Hello. Who are you?")', 'learner joining from the copied link');
+    if (!(await s.p.locator('.jn-step').innerText()).includes(classCode)) throw Error('The class code was not filled in for the learner.');
     await s.p.getByRole('textbox', { name: 'Your name' }).fill('Mia Chan');
     const mia = s.demo.pins.find((entry) => entry.name === 'Mia Chan');
     if (!mia?.pin) throw Error('The demo learner PIN was not available.');
     await s.p.getByLabel('PIN digit 1').fill(mia.pin);
-    await s.p.getByRole('button', { name: 'Join class' }).click();
+    await s.p.getByRole('button', { name: 'Join', exact: true }).click();
     await see(s.p, 'text=Demo class', 'the class after the learner joins');
     return s;
   },
@@ -7092,19 +7078,25 @@ const J = {
     await s.p.evaluate(() => { sessionStorage.removeItem('mockuid'); localStorage.removeItem('mockuid'); });
     await s.p.setViewportSize({ width: 390, height: 844 });
     await s.p.goto(`${BASE}/join`);
-    const join = s.p.getByRole('button', { name: 'Join class' });
-    await join.waitFor({ timeout: 30000 });
-    for (const label of ['Class code', 'Your name', 'PIN digit 1', 'PIN digit 4']) if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`);
+    // The code first, then who you are: each step says what is missing.
+    const join = s.p.getByRole('button', { name: 'Join', exact: true }), codeBox = s.p.getByLabel('Your code');
+    await codeBox.waitFor({ timeout: 30000 });
+    if (!await codeBox.evaluate((el) => el === document.activeElement)) throw Error('The code should be ready to type in.');
+    await s.p.getByRole('button', { name: 'Next', exact: true }).click();
+    await s.p.getByText('Type the code first.', { exact: true }).waitFor();
+    await axe(s.p, 'Joining, the code', A11Y_FOUND);
+    await codeBox.fill('ZZZ-999');
+    for (const label of ['Your name', 'PIN digit 1', 'PIN digit 4']) { await s.p.getByLabel(label).waitFor(); if (!await s.p.getByLabel(label).isVisible()) throw Error(`The join form hides “${label}” at the start.`); }
     await join.click();
-    for (const words of ['Type your class code.', 'Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
-    if (!await s.p.getByLabel('Class code').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
+    for (const words of ['Type your name.', 'Type the 4 numbers of your PIN.']) await s.p.getByText(words, { exact: true }).waitFor();
+    if (!await s.p.getByLabel('Your name').evaluate((el) => el === document.activeElement)) throw Error('The first missing box should be ready to type in.');
     await axe(s.p, 'Join form, missing boxes', A11Y_FOUND);
     // A wrong code, a wrong name and a wrong PIN all get the same words.
     const code = await s.p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${id}`].classCode, s.demo.classId);
     const said = [];
     for (const [c, name, pin] of [['ZZZ-999', 'Mia Chan', '1234'], [code, 'Nobody Here', '1234'], [code, 'Mia Chan', '0000']]) {
       await s.p.goto(`${BASE}/join`);
-      await s.p.getByLabel('Class code').fill(c);
+      await codeBox.fill(c);
       await s.p.getByLabel('Your name').fill(name);
       await s.p.getByLabel('PIN digit 1').fill(pin);
       await join.click();
@@ -7461,10 +7453,14 @@ const J = {
     // a card is known when it is answered right twice).
     const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
     await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
-    if (!(await mia.innerText()).includes('0 of 4') || (await mia.locator('td[data-k="Said they know"]').innerText()).trim() !== '2' || !(await mia.locator('.deck-ways').innerText()).includes('Flashcards')) throw Error('Mia’s row does not show 0 of 4 known, 2 she said she knows and Flashcards: ' + await mia.innerText());
-    await see(s.p, '.deck-sum:has-text("have opened it")', 'how many have opened the set');
-    await see(s.p, '.deck-not:has-text("opened the set yet")', 'who hasn’t started');
-    if (await s.p.locator('.deck-not').innerText().then((t) => t.includes('Mia'))) throw Error('Mia is listed as not started');
+    if (!(await mia.first().innerText()).includes('0 of 4')) throw Error('Mia’s row does not show 0 of 4 known: ' + await mia.first().innerText());
+    // A press on her row shows the rest: what she said she knows, and the ways she used.
+    await mia.first().getByRole('button', { name: /^More about Mia/ }).click();
+    const facts = s.p.locator('.deck-facts'), fact = async (k) => (await facts.locator('div', { has: s.p.locator(`dt:text-is("${k}")`) }).locator('dd').innerText()).trim();
+    if (await fact('Said they know') !== '2 cards' || !(await fact('Ways used')).includes('Flashcards')) throw Error('Mia’s details do not show 2 cards she said she knows and Flashcards: ' + await facts.innerText());
+    await see(s.p, '.deck-bar-t:has-text("has opened it")', 'how many have opened the set');
+    await see(s.p, '.deck-row-none:has-text("Not opened yet")', 'who hasn’t started');
+    if (await s.p.locator('.deck-row-none', { hasText: 'Mia' }).count()) throw Error('Mia is listed as not started');
     await axe(s.p, 'Flashcard progress, teacher', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/progress.png' });
     // A lesson: the same set as an element, with the same choices.
@@ -7594,21 +7590,21 @@ const J = {
     if (await f.locator('.fl-way').count() !== 6) throw Error('The set should offer six ways to practise');
     await f.locator('.fl-way:has-text("Write")').click();
     for (let n = 0; n < 4; n++) {
-      const meaning = (await f.locator('.st-prompt-t').innerText()).trim();
+      const meaning = (await f.locator('.fl-hint-m').innerText()).trim();
       const word = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[meaning];
       if (!word) throw Error('Write should show a meaning, got: ' + meaning);
       await f.getByLabel('Your answer').fill(n === 0 ? 'wrong word' : word.toUpperCase());
       await f.getByRole('button', { name: 'Check', exact: true }).click();
       await f.getByRole('button', { name: 'Continue', exact: true }).click();
     }
-    const again = (await f.locator('.st-prompt-t').innerText()).trim();
+    const again = (await f.locator('.fl-hint-m').innerText()).trim();
     const againWord = { 'leave the ground': 'take off', 'take care of': 'look after', 'make something happen later': 'put off', 'stop trying': 'give up' }[again];
     if (!againWord) throw Error('The word written wrong should come back at the end');
     await f.getByLabel('Your answer').fill(againWord);
     await f.getByRole('button', { name: 'Check', exact: true }).click();
     await f.getByRole('button', { name: 'Continue', exact: true }).click();
     await see(f, 'text=3 of 4 right first time', 'the end of Write');
-    await f.getByRole('button', { name: 'All ways to study' }).click();
+    await f.locator('.fl-sum-a').getByRole('button', { name: 'Finish', exact: true }).click();
     await see(f, '.st-mode:has(strong:text-is("Learn"))', 'the ways to study');
     await axe(f, 'Study', A11Y_FOUND);
     // Flashcards: sort every card into know and still learning.
@@ -7629,8 +7625,8 @@ const J = {
     await f.locator('.st-mode:has(strong:text-is("Learn"))').click();
     await see(f, '.st-opt', 'a multiple-choice question');
     await f.locator('.st-opt').first().click();
-    await see(f, '.st-fb', 'feedback after choosing');
-    await f.getByRole('button', { name: 'All ways to study' }).click();
+    await see(f, '.fl-said', 'feedback after choosing');
+    await f.getByRole('dialog', { name: 'Learn', exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
     // Test: set up and check.
     await f.locator('.st-mode:has(strong:text-is("Test"))').click();
     await f.getByRole('button', { name: 'Start the test', exact: true }).click();
@@ -8260,7 +8256,8 @@ const J = {
     await s.p.goto(`${BASE}/admin`);
     await s.p.click('.hq-nav-i:has-text("Teachers")');
     await s.p.click('.hq-table tbody tr >> nth=0');
-    await s.p.getByRole('button',{name:'Delete account…',exact:true}).click();
+    await s.p.locator('.hq-foot-more button').click();
+    await s.p.getByRole('menuitem',{name:'Delete the account…',exact:true}).click();
     const dialog=s.p.getByRole('dialog',{name:'Delete account',exact:true});
     await dialog.getByText('Type DELETE to confirm').waitFor();
     await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -8272,10 +8269,10 @@ const J = {
     await s.p.goto(`${BASE}/admin`);
     const jump = s.p.getByRole('textbox', { name: 'Jump to a page in Super Admin' });
     await jump.fill('models');
-    await see(s.p, '.hq-nav-i:has-text("AI routing lab")', 'a page found by what it does');
+    await see(s.p, '.hq-nav-i:has-text("AI models")', 'a page found by what it does');
     if (await s.p.locator('.hq-nav-i').count() !== 1) throw new Error('Jump to should list only the matching pages.');
     await jump.press('Enter');
-    await see(s.p, 'h1:has-text("AI routing lab")', 'the page, opened with Enter');
+    await see(s.p, 'h1:has-text("AI models")', 'the page, opened with Enter');
     await see(s.p, '.hq-kicker:has-text("AI")', 'where the page belongs, above its title');
     if (await s.p.locator('.hq-nav-i').count() < 10) throw new Error('The whole menu should come back after jumping.');
     return s;
@@ -8321,20 +8318,20 @@ const J = {
   'Settings': async (b) => {
     const s = await session(b);
     await s.p.goto(`${BASE}/settings`);
-    await see(s.p, 'text=Profile', 'Settings').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
+    await see(s.p, 'nav[aria-label="Settings"] .stg-place', 'Settings').catch(async e => { throw Error(e.message + ' at ' + s.p.url() + ' · ' + (await s.p.locator('body').innerText()).slice(0, 900)); });
     await axe(s.p, 'Settings', A11Y_FOUND);
     return s;
   },
   'Settings: messages, notifications and read receipts are together, text size has its own part, and the chosen group can be read': async (b) => {
     const s = await session(b, { as: 'Mia' }); const p = s.p;
-    const reads = () => p.locator('.set-group.on .set-group-t b').evaluate((el) => {
+    const reads = () => p.locator('.stg-place.on:not(.is-you) span, .stg-place.is-you.on b').first().evaluate((el) => {
       const lum = (c) => { const [r, g, bl] = c.map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * bl; };
       const px = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
       const a = lum(px(getComputedStyle(el).color)), c = lum(px(getComputedStyle(el.closest('a')).backgroundColor)); return (Math.max(a, c) + 0.05) / (Math.min(a, c) + 0.05);
     });
-    await p.goto(BASE + '/settings'); await p.locator('.set-group.on').waitFor();
+    await p.goto(BASE + '/settings'); await p.locator('.stg-place.on').waitFor();
     if (await reads() < 4.5) throw Error('A learner can’t read the group they chose in Settings.');
-    for (const name of ['Writing', 'Messages']) await p.locator('.set-group-h', { hasText: name }).waitFor();
+    for (const name of ['Writing', 'Messages']) await p.locator('.set-sec', { hasText: name }).waitFor();
     await p.goto(`${BASE}/dev.html?as=teacher`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1');
     await p.goto(BASE + '/settings#set-messages'); const part = p.locator('#set-messages'); await part.getByText('Notifications on this device', { exact: true }).waitFor();
     await part.getByRole('switch', { name: 'Read receipts' }).click();
@@ -8477,14 +8474,14 @@ const J = {
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message');
     // Deleting takes one press, and the usual notice brings the message back.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.hover(); await sent.getByRole('button', { name: 'Delete for everyone', exact: true }).click();
+    await sent.hover(); await sent.getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
     await sent.getByText('Message deleted', { exact: true }).waitFor();
     await s.p.getByText('Message deleted.', { exact: true }).waitFor();
     await s.p.getByRole('button', { name: 'Undo', exact: true }).click();
     await see(s.p, '.bub.mine .bub-doc:has-text("I’ll read it tonight.")', 'the message again');
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
-    for (const name of ['Share material…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
-    await s.p.getByRole('menuitemradio', { name: 'Formatting and questions' }).click();
+    for (const name of ['File from My Files…', 'Record together…']) await s.p.getByRole('menuitem', { name }).waitFor();
+    await s.p.locator('[role^=menuitem]', { hasText: 'Show formatting' }).click();
     await see(s.p, '.chat-editor:not(.plain) .toolbar', 'the formatting tools');
     // Narrower: the person opens from a button, and Escape closes it and gives focus back.
     await s.p.setViewportSize({ width: 1024, height: 768 });
@@ -8499,20 +8496,22 @@ const J = {
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
     const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
-    const settings = async () => { await s.p.locator('.chat-head').getByRole('button', { name: 'More', exact: true }).click(); await s.p.locator('[role^=menuitem]', { hasText: 'Group settings' }).click(); };
+    const more = async () => { await s.p.locator('.chat-head').getByRole('button', { name: 'More', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Leave the group…' }).waitFor(); };
     await write({ members: ['teacher1', 't-tomas', 't-amira'] }); // Kofi has left, and is still among the names
     await s.p.goto(`${BASE}/people?c=g-team`);
-    await settings();
-    await s.p.getByRole('button', { name: '+ Add people' }).click();
-    await s.p.locator('.chat-settings .wpp-opt', { hasText: 'Lena Park' }).first().click();
-    await s.p.getByRole('button', { name: 'Add 1 person' }).click();
+    await more(); await s.p.getByRole('menuitem', { name: 'Add people…' }).click();
+    const add = s.p.getByRole('dialog', { name: 'Add people' });
+    await add.getByRole('option', { name: /Lena Park/ }).or(add.locator('button, label', { hasText: 'Lena Park' })).first().click();
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
     const group = () => s.p.evaluate(() => JSON.parse(localStorage.mockfs)['chats/g-team']);
     await s.p.waitForFunction(() => JSON.parse(localStorage.mockfs)['chats/g-team'].members.includes('t-lena'));
     const g = await group(), in_ = [...g.members].sort().join();
     if (Object.keys(g.names).sort().join() !== in_ || Object.keys(g.roles).sort().join() !== in_) throw Error(`The group’s names and roles must be of the people in it: ${JSON.stringify(g)}.`);
     // Somebody else’s group: they say who is in it, so Add people isn’t offered.
     await write({ createdBy: 't-tomas' });
-    await s.p.getByRole('button', { name: '+ Add people' }).waitFor({ state: 'hidden' });
+    await add.waitFor({ state: 'detached' });
+    await more();
+    if (await s.p.getByRole('menuitem', { name: 'Add people…' }).count()) throw Error('Add people should be only for the teacher who started the group.');
     return s;
   },
   'People: a learner’s chat': async (b) => {
@@ -8909,7 +8908,7 @@ const J = {
       localStorage.mockfs = JSON.stringify(fs);
     });
     await p.goto(`${BASE}/admin?tab=teachers&t=teacher2`);
-    await p.locator('.hq-drawer summary', { hasText: 'Apps available to this teacher' }).click();
+    await p.locator('.hq-drawer summary', { hasText: /^Apps/ }).click();
     const row = (name) => p.locator('.hq-drawer .hq-set').filter({ has: p.getByRole('switch', { name: `${name} for Sofia Rossi`, exact: true }) });
     const is = async (name, on, why) => { await row(name).filter({ hasText: why }).waitFor({ timeout: 5000 }).catch(async () => { throw Error(`${name} should say “${why}”: ${await row(name).innerText()}`); }); if (await row(name).getByRole('switch').getAttribute('aria-checked') !== String(on)) throw Error(`${name} should show ${on ? 'on' : 'off'}`); };
     await is('Classes', false, 'Off for everyone');
@@ -8945,6 +8944,9 @@ const J = {
       await trigger.press('Escape');
       return values;
     };
+    // Nothing to save means no bar at all.
+    const saving = p.locator('.routing-savebar').getByRole('button', { name: 'Save', exact: true }), blocked = async () => !await saving.count() || await saving.isDisabled();
+    const kindOfJob = (v) => chooseSelect(p, p.locator('.routing-models-head button.sel'), v);
     const showsModel = async (trigger, id) => (await trigger.innerText()).includes(ALL_MODELS[id].label);
     const inlineCheck = async (id, heading, message) => {
       const result = p.locator('.routing-check-result[data-check-id="' + id + '"]:visible').first();
@@ -8962,7 +8964,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await p.goto(`${BASE}/admin`);
-    await p.locator('.hq-nav-i:has-text("AI routing lab")').click();
+    await p.locator('.hq-nav-i:has-text("AI models")').click();
     await see(p, '#routing-model-outline', 'the live model selectors');
     await see(p, '.hq-nav-i:has-text("Super admins")', 'the preserved Super Admin navigation');
     if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.length || await p.locator('.routing-provider-field button.sel').count() !== AI_ACTIONS.length) throw Error('Every live action needs provider and model selectors');
@@ -9032,36 +9034,36 @@ const J = {
     await see(p, '#routing-model-outline', 'valid check metadata restored');
     await see(p, '#routing-model-lesson_image', 'image generation routing');
     await see(p, '#routing-model-recording_speech', 'voice generation routing');
-    await p.getByRole('button', { name: 'Music and songs' }).click();
+    await kindOfJob('music');
     await see(p, '#routing-model-song_lyrics', 'song lyric text routing');
     await see(p, '#routing-model-song_music_clip', 'short song generation routing');
     await see(p, '#routing-model-song_music_full', 'full song generation routing');
-    await p.getByRole('button', { name: 'All actions' }).click();
+    await kindOfJob('all');
     if (await p.locator('#routing-key-elevenlabs').count()) throw Error('A saved key must not show a textbox');
     if (await p.locator('#routing-key-deepseek').inputValue()) throw Error('New key fields must be blank');
     const outline = p.locator('#routing-model-outline');
     const outlineProvider = p.locator('#routing-provider-select-outline');
     if (!(await routingOptions(outlineProvider)).includes('Google Cloud')) throw Error('Compatible cloud providers must be visible before checks');
     await chooseSelect(p, outlineProvider, 'Google Cloud');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled() || await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a provider must not create a route change');
-    await see(p, '#routing-state-outline:has-text("Live: GPT 6.1 Sol")', 'the unchanged live route while browsing');
+    if (!await blocked() || await p.getByRole('button', { name: 'Discard', exact: true }).count()) throw Error('Browsing a provider must not create a route change');
+    await see(p, '#routing-state-outline:has-text("Now: GPT 6.1 Sol")', 'the unchanged live route while browsing');
     const cloudModels = AI_ACTIONS.find(action => action.id === 'outline').models.filter(id => ALL_MODELS[id].provider === 'Google Cloud');
     const visibleCloudModels = await routingOptions(outline);
     if (cloudModels.some(id => !visibleCloudModels.includes(id))) throw Error('Unchecked compatible models must remain visible');
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Unchecked model draft must not be saved');
-    await see(p, '#routing-state-outline:has-text("Check model first")', 'the model check requirement');
+    if (!await blocked()) throw Error('Unchecked model draft must not be saved');
+    await see(p, '#routing-state-outline:has-text("needs a check first")', 'the model check requirement');
     const saveChecks = p.getByRole('region', { name: 'Before you can save' });
     await saveChecks.getByText(ALL_MODELS['gemini-3-flash-preview'].label, { exact: true }).waitFor();
     await saveChecks.getByText('Lesson outline', { exact: true }).waitFor();
     await p.evaluate(() => localStorage.setItem('mockModelCheckFailure', 'gemini-3-flash-preview'));
     await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
     await inlineCheck('model:gemini-3-flash-preview', 'Check failed');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A failed selected-model check must keep saving blocked');
+    if (!await blocked()) throw Error('A failed selected-model check must keep saving blocked');
     await p.evaluate(() => localStorage.removeItem('mockModelCheckFailure'));
     await saveChecks.getByRole('button', { name: 'Check selected ' + ALL_MODELS['gemini-3-flash-preview'].label, exact: true }).click();
     await inlineCheck('model:gemini-3-flash-preview', 'Check passed');
-    if (!await showsModel(outline, 'gemini-3-flash-preview') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Checking from the save area must preserve the draft and enable saving');
+    if (!await showsModel(outline, 'gemini-3-flash-preview') || await blocked()) throw Error('Checking from the save area must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard after provider browsing must retain the live model');
     await chooseSelect(p, outlineProvider, 'Anthropic');
@@ -9069,35 +9071,35 @@ const J = {
     const visibleClaudeModels = await routingOptions(outline);
     if (!claudeModels.length || claudeModels.some(id => !visibleClaudeModels.includes(id))) throw Error('A provider without a key must still show its compatible models');
     await chooseSelect(p, outline, claudeModels[0]);
-    await see(p, '#routing-state-outline:has-text("Add key first")', 'the key requirement on an unavailable draft');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A model without a key must not be saved');
+    await see(p, '#routing-state-outline:has-text("needs a key first")', 'the key requirement on an unavailable draft');
+    if (!await blocked()) throw Error('A model without a key must not be saved');
     await saveChecks.getByRole('button', { name: 'Add Claude / Anthropic key', exact: true }).click();
     if (!await p.locator('#routing-key-anthropic').evaluate(node => node === document.activeElement)) throw Error('The missing-key shortcut must focus the correct provider field');
     if (!await showsModel(outline, claudeModels[0])) throw Error('Adding a key must not discard a draft route');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await see(p, 'h3:has-text("Claude / Anthropic")', 'the direct Anthropic key connection');
     if (await p.locator('#routing-key-anthropic').inputValue()) throw Error('An unsaved Anthropic key must not be prefilled');
-    await p.getByRole('button', { name: 'Lesson tools' }).click();
+    await kindOfJob('tools');
     if (await p.locator('button[id^="routing-model-"]').count() !== AI_ACTIONS.filter(action => action.group === 'tools').length) throw Error('Category filters must show their actions');
-    await p.getByRole('button', { name: 'All actions' }).click();
+    await kindOfJob('all');
     if ((await p.locator('.routing-search').boundingBox()).height > 40) throw Error('Action search must stay compact');
     for (const query of ['ElevenLabs', 'Gemini']) {
-      await p.getByRole('searchbox', { name: 'Search AI actions' }).fill(query);
+      await p.getByRole('searchbox', { name: 'Search AI jobs' }).fill(query);
       const expected = AI_ACTIONS.filter(action => action.models.some(id => [id, ALL_MODELS[id].label, ALL_MODELS[id].provider === 'Google AI Studio' ? 'Google AI Studio / Gemini API' : ALL_MODELS[id].provider].join(' ').toLowerCase().includes(query.toLowerCase())));
       if (await p.locator('button[id^="routing-model-"]').count() !== expected.length) throw Error('Search must find every action compatible with ' + query);
       for (const action of expected) if (!await p.locator('#routing-model-' + action.id).count()) throw Error('Search omitted compatible action ' + action.id);
     }
-    await p.getByRole('searchbox', { name: 'Search AI actions' }).fill('Lesson outline');
+    await p.getByRole('searchbox', { name: 'Search AI jobs' }).fill('Lesson outline');
     if (await p.locator('button[id^="routing-model-"]').count() !== 1) throw Error('Search did not narrow the actions');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
-    await see(p, '.routing-savebar:has-text("1 unsaved change")', 'the pending choice');
+    await see(p, '.routing-savebar:has-text("1 job changed")', 'the pending choice');
     await p.locator('.hq-nav-i:has-text("Overview")').click();
     await p.getByRole('dialog').filter({ hasText: 'Leave AI routing?' }).getByRole('button', { name: 'Keep editing', exact: true }).click();
     await see(p, '#routing-model-outline', 'unsaved choices protected when leaving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     if (!await showsModel(outline, 'gpt-6.1-sol')) throw Error('Discard did not restore the saved route');
     await chooseSelect(p, outline, 'gpt-6.1-terra');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved route confirmation');
     await see(p, '.routing-notice:has-text("next new request")', 'when saved settings take effect');
     await p.reload();
@@ -9105,8 +9107,8 @@ const J = {
     if (!await showsModel(outline, 'gpt-6.1-terra')) throw Error('The saved model did not persist');
     if (!await showsModel(p.locator('#routing-model-plan'), 'gpt-6.1-sol')) throw Error('Partial saves lost unchanged defaults');
     await chooseSelect(p, p.locator('#routing-thinking-outline'), 'high');
-    await see(p, '.routing-savebar:has-text("1 unsaved change")', 'an effort-only change');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await see(p, '.routing-savebar:has-text("1 job changed")', 'an effort-only change');
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'the saved thinking effort');
     await p.reload();
     await see(p, '#routing-thinking-outline', 'thinking effort after reload');
@@ -9121,7 +9123,7 @@ const J = {
     await chooseSelect(p, outlineProvider, 'Google Cloud');
     if ((await routingOptions(outline)).filter(id => id.endsWith('-maas')).length < 2) throw Error('Google Cloud should expose multiple DeepSeek versions');
     await chooseSelect(p, outline, 'gemini-3-flash-preview');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'saved Google model route');
     await inlineCheck('google', 'Check passed');
     // A later failed cloud check must not block an unrelated OpenAI change.
@@ -9129,17 +9131,17 @@ const J = {
     await p.reload();
     await see(p, '#routing-model-plan', 'settings after cloud readiness changes');
     await chooseSelect(p, p.locator('#routing-model-plan'), 'gpt-6.1-terra');
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-notice:has-text("Model choices saved")', 'an unrelated route saved independently');
     // Concurrent changes must prompt a reload rather than silently overwrite.
     await chooseSelect(p, p.locator('#routing-model-plan'), 'gpt-6.1-sol');
     await p.evaluate(() => { const state = JSON.parse(localStorage.getItem('mockAiRouting')); state.version++; localStorage.setItem('mockAiRouting', JSON.stringify(state)); });
-    await p.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await saving.click();
     await see(p, '.routing-error:has-text("another session")', 'conflicting settings detected');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('Conflicted choices must not be saved');
+    if (!await blocked()) throw Error('Conflicted choices must not be saved');
     await p.getByRole('button', { name: 'Reload latest settings', exact: true }).click();
     await p.getByRole('dialog').filter({ hasText: 'Reload the latest settings?' }).getByRole('button', { name: 'Reload settings', exact: true }).click();
-    await see(p, '.routing-savebar:has-text("Nothing to change")', 'conflict resolved from latest settings');
+    await p.locator('.routing-savebar').waitFor({ state: 'detached' });
     const eleven = p.locator('.routing-key-card').filter({ has: p.getByRole('heading', { name: 'ElevenLabs', exact: true }) });
     await eleven.getByRole('button', { name: 'Check connection' }).click();
     await see(p, '.routing-provider-error:has-text("permission to access voices")', 'precise ElevenLabs permission error');
@@ -9170,12 +9172,12 @@ const J = {
     const availableVoices = await routingOptions(voiceModel);
     if (voiceAction.models.filter(id => ALL_MODELS[id].provider === 'ElevenLabs').some(id => !availableVoices.includes(id))) throw Error('Unchecked ElevenLabs versions must remain visible');
     await chooseSelect(p, voiceModel, 'eleven_multilingual_v2');
-    if (!await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('An unchecked voice draft must not be saved');
+    if (!await blocked()) throw Error('An unchecked voice draft must not be saved');
     await eleven.locator('.routing-provider-models summary').click();
     await eleven.getByRole('button', { name: 'Check Eleven Multilingual v2', exact: true }).click();
     await see(p, '.routing-notice:has-text("ready to save")', 'the audio model check');
     await inlineCheck('model:eleven_multilingual_v2', 'Check passed');
-    if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await p.getByRole('button', { name: 'Save changes', exact: true }).isDisabled()) throw Error('A successful check must preserve the draft and enable saving');
+    if (!await showsModel(voiceModel, 'eleven_multilingual_v2') || await blocked()) throw Error('A successful check must preserve the draft and enable saving');
     await p.getByRole('button', { name: 'Discard', exact: true }).click();
     await eleven.getByRole('button', { name: 'Delete', exact: true }).click();
     await eleven.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -9208,7 +9210,7 @@ const J = {
       if (await card.locator('input[type="password"]').count()) throw Error(name + ' must hide the key after saving');
     }
     if (await p.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes('fixture-provider-'))) throw Error('An API key was persisted in browser storage');
-    await p.getByRole('button', { name: 'Lesson tools' }).click();
+    await kindOfJob('tools');
     await p.evaluate(() => window.scrollTo(0, 0));
     mkdirSync('outputs/ai-routing-lab', { recursive: true });
     await p.screenshot({ path: 'outputs/ai-routing-lab/desktop.png', fullPage: true });
@@ -9426,13 +9428,17 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.goto(`${BASE}/admin?tab=codes`);
-    await see(s.p, 'h1:has-text("Invitation codes")', 'the invitation codes page');
-    await s.p.click('button:has-text("Make code")');
-    await see(s.p, '.ic-code.big', 'the new code');
-    await see(s.p, '.ic-list .ic-row', 'the code in the list');
-    // A row like the other lists: no bullet, the code, what it is and its buttons side by side with space between them.
-    const drawn = await s.p.locator('.ic-list .ic-row').first().evaluate((li) => { const box = (q) => li.querySelector(q).getBoundingClientRect(), links = [...li.querySelectorAll('.btn.link')].map((x) => x.getBoundingClientRect()); return { list: getComputedStyle(li).listStyleType, order: box('.ic-main').right <= box('.ic-about').left && box('.ic-about').right <= box('.hq-reg-acts').left, gap: links[1].left - links[0].right }; });
-    if (drawn.list !== 'none' || !drawn.order || drawn.gap < 8) throw Error('An invitation code is not drawn as a row: ' + JSON.stringify(drawn));
+    await see(s.p, 'h1:has-text("Invitations")', 'the invitation codes page');
+    await s.p.getByRole('button', { name: 'Make a code', exact: true }).first().click();
+    const win = s.p.getByRole('dialog', { name: 'Make a code', exact: true });
+    await win.getByRole('button', { name: 'Make the code', exact: true }).click();
+    const ready = s.p.getByRole('dialog', { name: 'Your code is ready', exact: true }), code = (await ready.locator('.ic-new code').innerText()).trim();
+    await ready.getByRole('button', { name: 'Copy the link', exact: true }).waitFor();
+    await s.p.keyboard.press('Escape'); await ready.waitFor({ state: 'detached' });
+    // A row like the other lists: the code, who it’s for, and its link one press away.
+    const row = s.p.locator('.ic-table tbody tr', { hasText: code });
+    await row.getByText('Anyone with the code').waitFor(); await row.getByText('0 of 1').waitFor();
+    await row.getByRole('button', { name: 'Copy link', exact: true }).waitFor();
     await axe(s.p, 'Super Admin: invitation codes', A11Y_FOUND);
     return s;
   },
@@ -9444,10 +9450,10 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     });
     await s.p.goto(`${BASE}/admin?tab=codes`);
-    const sw = s.p.getByRole('switch', { name: 'Open sign-up', exact: true });
+    const sw = s.p.getByRole('switch', { name: 'Let anyone sign up', exact: true });
     await sw.waitFor();
     if (await sw.getAttribute('aria-checked') !== 'false') throw Error('Open sign-up should start off');
-    await see(s.p, 'text=Off. New teachers need an invitation code', 'the switch says sign-up is by invitation');
+    await see(s.p, 'text=Off. New teachers need an invitation.', 'the switch says sign-up is by invitation');
     await sw.click();
     await s.p.getByRole('button', { name: 'Open sign-up', exact: true }).click();
     await see(s.p, 'text=Sign-up is open', 'the note that sign-up is open');
@@ -10417,15 +10423,16 @@ const J = {
     await sheets(2);
     const task = (words) => p.locator('.sh-hit').filter({ hasText: words }).first();
     await p.locator('.task-row').filter({ hasText: 'Weekend talk' }).first().click();
-    const place = p.locator('.sh-right .sh-pb-place');
-    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    const place = p.locator('.sh-right [data-setting="paper"]'), where = place.getByRole('button', { name: /^Where the activity prints:/ });
+    const prints = async (name) => { await where.click(); await place.page().getByRole('listbox', { name: 'Where the activity prints' }).getByRole('option', { name: new RegExp('^' + name) }).click(); };
+    await prints('In the lesson');
     await until('lesson');
     // One step back with Undo, and again.
     await p.locator('.undo-toast').getByRole('button', { name: /^Undo/ }).click();
     await until('sheet');
-    await place.getByRole('button', { name: 'Move back to the lesson', exact: true }).click();
+    await prints('In the lesson');
     await until('lesson');
-    await place.getByText('This board has more room on a worksheet.').waitFor();
+    await where.click(); await p.getByText('This board has more room on a worksheet.').waitFor(); await p.keyboard.press('Escape');
     await sheets(1);
     await axe(p, 'Where an activity prints', A11Y_FOUND);
     await task('Play in groups of three or four').click({ button: 'right' });
@@ -10434,11 +10441,11 @@ const J = {
     await sheets(2);
     // What is cut out has no choice, and says why.
     await p.locator('.task-row').filter({ hasText: 'The late train' }).first().click();
-    await place.getByText('This one is cut out, so it prints on its own worksheet.').waitFor();
-    if (await place.getByRole('button').count()) throw Error('Strips to cut out should not offer to print in the lesson');
+    await place.getByText('It is cut out, so it has a page of its own.').waitFor();
+    if (await where.count()) throw Error('Strips to cut out should not offer to print in the lesson');
     // A task with no activity says nothing about it.
     await p.locator('.task-row').filter({ hasText: 'What did they do?' }).first().click();
-    await place.waitFor({ state: 'hidden' });
+    await where.waitFor({ state: 'hidden' });
     if (s.errors.length) throw Error(s.errors.join('; '));
     return s;
   },
