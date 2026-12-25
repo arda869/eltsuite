@@ -556,6 +556,22 @@ function common(a, b) {
   }
   return [...out, ...tail];
 }
+var POINT = /^-?[\d.]+,-?[\d.]+$/;
+function alike(a, b) {
+  if (POINT.test(a) && POINT.test(b)) return true;
+  const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  const pairs = (s) => Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2)), left = pairs(x), right = pairs(y), all = left.length + right.length;
+  let both = 0;
+  for (const p of left) {
+    const at = right.indexOf(p);
+    if (at >= 0) {
+      both++;
+      right.splice(at, 1);
+    }
+  }
+  return both * 4 >= all;
+}
 function settle(before, was, now, sort) {
   const old = places(before, was), words2 = sort === "text" ? was : inOrder(before, was), gone = { ...before?.gone };
   let n = Math.max(before?.n ?? 0, was.length);
@@ -584,14 +600,14 @@ function settle(before, was, now, sort) {
   });
   if (sort === "mixed") {
     const left = now.flatMap((_, i) => at[i] < 0 ? [i] : []);
-    if (left.length === 1 && free.size === 1) take(left[0], [...free][0]);
+    if (left.length === 1 && free.size === 1 && alike(words2[[...free][0]], now[left[0]])) take(left[0], [...free][0]);
   } else if (free.size) for (let i = 0; i < now.length; i++) {
     if (at[i] >= 0) continue;
     let end = i;
     while (end + 1 < now.length && at[end + 1] < 0) end++;
     const a = i ? from[i - 1] : -1, b = end + 1 < now.length ? from[end + 1] : words2.length, size = end - i + 1;
     const whole = i === 0 && end === now.length - 1;
-    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free.has(a + 1 + k) && !!now[i + k].trim() && !!words2[a + 1 + k].trim()).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
+    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free.has(a + 1 + k) && !!now[i + k].trim() && !!words2[a + 1 + k].trim() && alike(words2[a + 1 + k], now[i + k])).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
     i = end;
   }
   now.forEach((_, i) => {

@@ -2285,6 +2285,22 @@ function common(a, b) {
   }
   return [...out, ...tail];
 }
+var POINT = /^-?[\d.]+,-?[\d.]+$/;
+function alike(a, b) {
+  if (POINT.test(a) && POINT.test(b)) return true;
+  const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  const pairs = (s) => Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2)), left = pairs(x), right = pairs(y), all = left.length + right.length;
+  let both2 = 0;
+  for (const p of left) {
+    const at = right.indexOf(p);
+    if (at >= 0) {
+      both2++;
+      right.splice(at, 1);
+    }
+  }
+  return both2 * 4 >= all;
+}
 function settle(before, was, now, sort) {
   const old = places(before, was), words3 = sort === "text" ? was : inOrder(before, was), gone = { ...before?.gone };
   let n = Math.max(before?.n ?? 0, was.length);
@@ -2313,14 +2329,14 @@ function settle(before, was, now, sort) {
   });
   if (sort === "mixed") {
     const left = now.flatMap((_, i) => at[i] < 0 ? [i] : []);
-    if (left.length === 1 && free2.size === 1) take(left[0], [...free2][0]);
+    if (left.length === 1 && free2.size === 1 && alike(words3[[...free2][0]], now[left[0]])) take(left[0], [...free2][0]);
   } else if (free2.size) for (let i = 0; i < now.length; i++) {
     if (at[i] >= 0) continue;
     let end = i;
     while (end + 1 < now.length && at[end + 1] < 0) end++;
     const a = i ? from[i - 1] : -1, b = end + 1 < now.length ? from[end + 1] : words3.length, size = end - i + 1;
     const whole = i === 0 && end === now.length - 1;
-    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free2.has(a + 1 + k) && !!now[i + k].trim() && !!words3[a + 1 + k].trim()).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
+    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free2.has(a + 1 + k) && !!now[i + k].trim() && !!words3[a + 1 + k].trim() && alike(words3[a + 1 + k], now[i + k])).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
     i = end;
   }
   now.forEach((_, i) => {
@@ -3351,7 +3367,7 @@ function apart(a, b) {
   }
   return row[b.length];
 }
-function alike(a, b) {
+function alike2(a, b) {
   const x = stem(a), y = stem(b);
   if (x === y) return 1;
   const long = Math.max(x.length, y.length);
@@ -3363,9 +3379,9 @@ function heardPart(said, part) {
   const all = spokenWords(part), wanted = all.filter((w) => !SMALL.has(w)), list2 = wanted.length ? wanted : all;
   if (!list2.length) return 0;
   const pairs = said.slice(1).map((w, n) => said[n] + w);
-  const word = (w) => Math.max(0, ...said.map((h) => alike(h, w)), ...pairs.map((h) => alike(h, w)));
+  const word = (w) => Math.max(0, ...said.map((h) => alike2(h, w)), ...pairs.map((h) => alike2(h, w)));
   const each = list2.reduce((sum, w) => sum + word(w), 0) / list2.length;
-  const joined = list2.length > 1 ? Math.max(0, ...said.map((h) => alike(h, list2.join("")))) : 0;
+  const joined = list2.length > 1 ? Math.max(0, ...said.map((h) => alike2(h, list2.join("")))) : 0;
   return Math.max(each, joined);
 }
 var names = (part) => Array.isArray(part) ? part : [part];
@@ -3436,8 +3452,8 @@ function pair(h, w, s) {
   if (h === w || OTHER_FORMS[w] === h || SAME.some((x) => x.includes(h) && x.includes(w))) return "same";
   if (s.verb.has(h) && s.verb.has(w)) return "ending";
   if (GRAMMAR.has(h) || GRAMMAR.has(w)) return "other";
-  if (s.names.has(w)) return h.length > 1 && (h[0] === w[0] || alike(h, w) > 0) ? "same" : "other";
-  const near = alike(h, w);
+  if (s.names.has(w)) return h.length > 1 && (h[0] === w[0] || alike2(h, w) > 0) ? "same" : "other";
+  const near = alike2(h, w);
   if (near === 1) return s.verb.has(w) || w.replace(/e?s$/, "") === h || h.replace(/e?s$/, "") === w ? "ending" : "same";
   return near >= 0.7 ? "same" : "other";
 }

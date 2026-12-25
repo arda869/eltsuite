@@ -57,6 +57,16 @@ test('an option put another way keeps its answers; one cleared and written again
   t.save(choice(['since', 'yet', 'ago'], 0));
   assert.equal(read(t, 1).answered, false);
   assert.equal(read(t, 2).a.options[read(t, 2).said], 'ago');
+  // Another word typed over an option, or one taken out and another added, between two saves.
+  t.save(choice(['since', 'yet', 'now'], 0));
+  assert.deepEqual([read(t, 2).answered, read(t, 0).score.got], [false, 1]);
+  const sorted = (a, b) => pq('categorise', { cats: [{ name: 'Animals', items: a }, { name: 'Food', items: b }] });
+  const c = taskOf(sorted(['cat', 'dog'], ['egg'])), right = c.key.q1.k.map;
+  c.save(sorted(['dog', 'owl'], ['egg']));
+  assert.deepEqual(read(c, right).score, { got: 2, max: 3 }, 'nobody has sorted the owl yet');
+  const l = taskOf(pq('label', { image: 'x', points: [{ x: 1, y: 2, label: 'arm' }, { x: 3, y: 4, label: 'leg' }], extras: [] })), named = l.key.q1.k.map;
+  l.save(pq('label', { image: 'x', points: [{ x: 70, y: 80, label: 'arm' }, { x: 3, y: 4, label: 'leg' }], extras: [] }));
+  assert.equal(read(l, named).score.got, 2, 'a point that was dragged');
 });
 
 test('true or false with “Not given” added, several answers, feedback for each option and formatted words', () => {

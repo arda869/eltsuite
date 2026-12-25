@@ -71,13 +71,26 @@ function common(a: string[], b: string[]): [number, number][] {
   return [...out, ...tail];
 }
 
+const POINT = /^-?[\d.]+,-?[\d.]+$/;
+/** The same part with a word put right or added, not another one written in its place. A point that was dragged is the
+ *  same point. */
+function alike(a: string, b: string): boolean {
+  if (POINT.test(a) && POINT.test(b)) return true;
+  const [x, y] = [a, b].map((s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  const pairs = (s: string) => Array.from({ length: s.length - 1 }, (_, i) => s.slice(i, i + 2)), left = pairs(x), right = pairs(y), all = left.length + right.length;
+  let both = 0;
+  for (const p of left) { const at = right.indexOf(p); if (at >= 0) { both++; right.splice(at, 1); } }
+  return both * 4 >= all;
+}
+
 /**
  * Where each part of a list goes, given the list as it was saved before.
  * sort: 'list' the teacher's own order, 'mixed' a list mixed for the learner, 'text' the words of a text, which are
  * saved as they are read (with empty places an older page couldn't show the text), only their places are kept.
  * A part with the same words keeps its place, wherever it moved to. A part written again where it stood (its
- * neighbours still there) is the same part with new words. One with its words cleared is taken out, and anything
- * else is new and gets a place of its own.
+ * neighbours still there) in much the same words is the same part. One with its words cleared is taken out, and
+ * anything else, also another word typed over it, is new and gets a place of its own.
  */
 function settle(before: Places | null | undefined, was: string[], now: string[], sort: 'list' | 'mixed' | 'text'): Places | undefined {
   const old = places(before, was), words = sort === 'text' ? was : inOrder(before, was), gone = { ...before?.gone };
@@ -94,14 +107,14 @@ function settle(before: Places | null | undefined, was: string[], now: string[],
   });
   if (sort === 'mixed') {
     const left = now.flatMap((_, i) => (at[i] < 0 ? [i] : []));
-    if (left.length === 1 && free.size === 1) take(left[0], [...free][0]);
+    if (left.length === 1 && free.size === 1 && alike(words[[...free][0]], now[left[0]])) take(left[0], [...free][0]);
   } else if (free.size) for (let i = 0; i < now.length; i++) {
     if (at[i] >= 0) continue;
     let end = i;
     while (end + 1 < now.length && at[end + 1] < 0) end++;
     const a = i ? from[i - 1] : -1, b = end + 1 < now.length ? from[end + 1] : words.length, size = end - i + 1;
-    const whole = i === 0 && end === now.length - 1; // nothing the same at all: another list, not the same one put another way
-    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free.has(a + 1 + k) && !!now[i + k].trim() && !!words[a + 1 + k].trim()).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
+    const whole = i === 0 && end === now.length - 1; // nothing the same at all: another list
+    if ((i === 0 || a >= 0) && (end + 1 === now.length || b >= 0) && b - a - 1 === size && (!whole || size === 1) && Array.from({ length: size }, (_, k) => free.has(a + 1 + k) && !!now[i + k].trim() && !!words[a + 1 + k].trim() && alike(words[a + 1 + k], now[i + k])).every(Boolean)) for (let k = 0; k < size; k++) take(i + k, a + 1 + k);
     i = end;
   }
   // A part with no words yet stands in any place that has never had some.
@@ -161,8 +174,8 @@ function lists(n: JSONContent, k: Kept, to: 'shown' | 'stored'): JSONContent {
   if (about?.cols) d[about.cols] = move(k.cols, d[about.cols], '');
   if (a.kind === 'pairs') {
     // The choices of a word go with the word: `each` is in the order shown.
-    if (to === 'shown') d.items = inOrder(k.rows, d.items ?? []).map((x: Data, i: number) => ({ ...x, options: inOrder(k.each?.[i], x?.options ?? []) }));
-    else d.items = spread(k.rows, ((d.items ?? []) as Data[]).map((x, i) => ({ ...x, options: spread(k.each?.[i], x.options ?? [], '') })), { say: '', options: [] });
+    if (to === 'shown') d.items = inOrder(k.rows, (d.items ?? []) as Data[]).map((x, i) => ({ ...x, options: inOrder(k.each?.[i], x?.options ?? []) }));
+    else d.items = spread<Data>(k.rows, ((d.items ?? []) as Data[]).map((x, i) => ({ ...x, options: spread(k.each?.[i], x.options ?? [], '') })), { say: '', options: [] });
   } else if (a.kind === 'gapped') {
     d.text = gapsAt(String(d.text ?? ''), index(k.rows));
     d.gaps = k.rows ? (to === 'shown' ? k.rows.at.length : k.rows.n) : d.gaps;
