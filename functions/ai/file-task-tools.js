@@ -257,8 +257,10 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
         appliedId = current[0]?.id ?? 'lesson';
       } else if (record.mode === 'edit') {
         const row = current[0];
-        tx.update(file.collection('tasks').doc(row.id), { title: result.title, instructions: result.instructions, content: mergeKey(result.content, result.key) });
-        tx.set(file.collection('taskNotes').doc(row.id), { text: result.notes });
+        tx.update(file.collection('tasks').doc(row.id), { title: result.title, instructions: result.instructions, content: mergeKey(result.content, result.key),
+          // The formatted instruction and notes stay while their words do; new words come without the old ones beside them.
+          ...(result.instructions === row.instructions ? {} : { instrDoc: null }) });
+        if (result.notes !== row.notes) tx.set(file.collection('taskNotes').doc(row.id), { text: result.notes });
         appliedId = row.id;
       } else {
         tx.create(target, { kind: 'task', order: (query.docs.at(-1)?.get('order') ?? -1) + 1, title: record.mode === 'differentiate' ? `${record.variantLabel} · ${current[0].title}` : result.title, instructions: result.instructions, content: mergeKey(result.content, result.key), createdAt: Timestamp.now() });
