@@ -1,5 +1,6 @@
 import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { newFeedback } from '../../functions/ai/feedback-choice.js';
 import { newId } from '../lib/tasks';
 import { registerElement } from './elementKinds';
 import { SpeakingSettings, useSpeakingStart } from './SpeakingEditor';
@@ -11,13 +12,13 @@ function SpeakingView({ node, updateAttributes }: NodeViewProps) {
 const Resting = withRest(SpeakingView, 'AI conversation', { ownPanel: true });
 function SpeakingItem(p: NodeViewProps) { useSpeakingStart(p); return <Resting {...p} />; }
 export const SpeakingBlock=Node.create({name:'speakingPractice',group:'block',atom:true,draggable:true,
-  addAttributes:()=>({id:{default:''},contextSeeded:{default:false},contextApplied:{default:false},feedbackMode:{default:'task'},focusOptions:{default:['Asking for clarification','Using the target vocabulary']},lessonId:{default:''},title:{default:'Make a plan together'},scenario:{default:'You and a friend are planning an afternoon out. Agree on where to go, when to meet, and what to bring.'},focus:{default:'Ask for clarification and check that you have understood your partner.'},learnerRole:{default:'A friend making plans'},partnerRole:{default:'A friend with a few different ideas'},level:{default:'B1'},seconds:{default:120}}),
+  addAttributes:()=>({id:{default:''},contextSeeded:{default:false},contextApplied:{default:false},feedback:{default:null},feedbackMode:{default:'task'},focusOptions:{default:['Asking for clarification','Using the target vocabulary']},lessonId:{default:''},title:{default:'Make a plan together'},scenario:{default:'You and a friend are planning an afternoon out. Agree on where to go, when to meet, and what to bring.'},focus:{default:'Ask for clarification and check that you have understood your partner.'},learnerRole:{default:'A friend making plans'},partnerRole:{default:'A friend with a few different ideas'},level:{default:'B1'},seconds:{default:120}}),
   parseHTML:()=>[{tag:'div[data-speaking-practice]'}],renderHTML:({HTMLAttributes})=>['div',mergeAttributes(HTMLAttributes,{'data-speaking-practice':''})],addNodeView:()=>ReactNodeViewRenderer(SpeakingItem),
 });
 export const newSpeaking=(editor?:Editor)=>{
   // Take surrounding learner material, never private keys or teacher notes.
   const text=editor?.state.doc.textBetween(0,editor.state.doc.content.size,'\n','').trim().slice(0,1400)||'';
-  return {type:'speakingPractice',attrs:{id:newId(),contextSeeded:true,feedbackMode:'task',title:'AI conversation',scenario:text,focus:'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.',learnerRole:'The learner taking part in this activity',partnerRole:'The other person in this activity'}};
+  return {type:'speakingPractice',attrs:{id:newId(),contextSeeded:true,feedback:newFeedback(),feedbackMode:'task',title:'AI conversation',scenario:text,focus:'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.',learnerRole:'The learner taking part in this activity',partnerRole:'The other person in this activity'}};
 };
 
 // It shows as learners see it; its settings hold everything else.

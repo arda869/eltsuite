@@ -8,7 +8,10 @@ import { collection, doc, onSnapshot, query, where, limit, orderBy } from 'fireb
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { speakingCall, speakingFeedback } from './api';
-import type { SpeakingConfig, SpeakingFeedback, SpeakingSession, SpeakingTurn } from './types';
+import { FeedbackBand, CriteriaList, SaidList, TryNext, shortMark, type Said } from '../feedback/Given';
+import { CriteriaMarks } from '../feedback/CriteriaMarks';
+import type { ChoiceFeedback, OldFeedback, SpeakingConfig, SpeakingFeedback, SpeakingSession, SpeakingTurn } from './types';
+import { cleanFeedback, feedbackLine } from '../../functions/ai/feedback-choice.js';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import './speaking.css';
 import { AttrWords } from '../communicative/richText';
@@ -28,7 +31,7 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher: isTe
   const [previewReply,setPreviewReply]=useState(''),[partnerTalking,setPartnerTalking]=useState(false);
   const [published,setPublished]=useState<SpeakingConfig|null>(null);
   const config=isTeacher?initialConfig:published||initialConfig;
-  const own=initialConfig as unknown as Record<string,unknown>;
+  const own=initialConfig as unknown as Record<string,unknown>,choice=cleanFeedback(config.feedback);
   const [focusChoice,setFocusChoice]=useState<number|null>(null),[chosenFocus,setChosenFocus]=useState(''),[lessonFocus,setLessonFocus]=useState(config.focus);
   const [sessions,setSessions]=useState<SpeakingSession[]>([]),[enabled,setEnabled]=useState(false);
   const [status,setStatus]=useState('ready'),[error,setError]=useState(''),[remaining,setRemaining]=useState(config.seconds),[help,setHelp]=useState(false),[muted,setMuted]=useState(false);
@@ -142,13 +145,13 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher: isTe
       <dl className="speak-facts">
         <div><dt>You are</dt><dd><Marked attrs={own} f="learnerRole" t={config.learnerRole}/></dd></div>
         <div><dt>Your AI partner is</dt><dd><Marked attrs={own} f="partnerRole" t={config.partnerRole}/></dd></div>
-        {(config.feedbackMode!=='learner'||chosenFocus||focusChoice!==null)&&<div><dt>{config.feedbackMode==='learner'?'Your feedback is about':'Today’s focus'}</dt><dd>{chosenFocus||(config.feedbackMode==='learner'?<Marked attrs={own} f={`focusOptions.${focusChoice}`} t={config.focusOptions?.[focusChoice??0]??''}/>:config.feedbackMode==='lesson'?lessonFocus:<Marked attrs={own} f="focus" t={config.focus}/>)}</dd></div>}
+        {choice?choice.kind!=='general'&&<div><dt>{choice.kind==='areas'?'You’re practising':'Marked with'}</dt><dd>{choice.kind==='areas'?choice.areas.join(', '):choice.guide?.name}</dd></div>:(config.feedbackMode!=='learner'||chosenFocus||focusChoice!==null)&&<div><dt>{config.feedbackMode==='learner'?'Your feedback is about':'Today’s focus'}</dt><dd>{chosenFocus||(config.feedbackMode==='learner'?<Marked attrs={own} f={`focusOptions.${focusChoice}`} t={config.focusOptions?.[focusChoice??0]??''}/>:config.feedbackMode==='lesson'?lessonFocus:<Marked attrs={own} f="focus" t={config.focus}/>)}</dd></div>}
       </dl>
     </>}
     {config.feedbackMode==='learner'&&!teacher&&!active&&status!=='feedback'&&<fieldset className="speak-choices"><legend>What would you like feedback on?</legend>{config.focusOptions?.map((option,i)=><label key={i} className={focusChoice===i?'selected':''}><input type="radio" name={'speaking-focus-'+config.id} checked={focusChoice===i} onChange={()=>{setFocusChoice(i);setChosenFocus('');}}/><span><Marked attrs={own} f={`focusOptions.${i}`} t={option}/></span></label>)}</fieldset>}
     {teacher ? <div className="speak-monitor">
       {!latestByUser.length?<p className="speak-note">No conversations yet. Learners appear here when they start. Only you and that learner can read what they say.</p>:<><p className="speak-note">{latestByUser.length}{classmates.length?` of ${classmates.length}`:''} started, {latestByUser.filter(s=>s.status==='complete').length} finished.</p><div className="speak-roster">{latestByUser.map(s=><button type="button" key={s.id} className={'speak-learner'+(s.help?' help':'')} onClick={()=>setSelected(s.id)}><span className="speak-avatar">{s.name.slice(0,1)}</span><span><strong>{s.name}</strong><small>{s.help?'Needs help':s.status==='complete'?'Feedback ready':Date.now()>s.deadline+15000?'Finished':s.status.replaceAll('-',' ')}</small></span><span>{s.turns.filter(t=>t.role==='learner').length} turns</span></button>)}</div></>}
-      {selectedSession&&<div className="speak-review"><h4>{selectedSession.name}’s conversation</h4><p className="speak-note">Feedback is about: {selectedSession.config?.focus||config.focus}</p><Transcript turns={selectedSession.turns}/>{selectedSession.feedback?<Feedback value={selectedSession.feedback}/>:<button type="button" className="btn" onClick={()=>void speakingCall({...base,action:'finish',sessionId:selectedSession.id}).catch(e=>setError(e.message))}>End attempt and get feedback</button>}</div>}
+      {selectedSession&&<div className="speak-review"><h4>{selectedSession.name}’s conversation</h4><p className="speak-note">{selectedSession.config?.feedback?`Learners get back: ${feedbackLine(selectedSession.config.feedback)}`:<>Feedback is about: {selectedSession.config?.focus||config.focus}</>}</p><Transcript turns={selectedSession.turns}/>{selectedSession.feedback?<><Feedback value={selectedSession.feedback} teacherCrit={selectedSession.teacherCrit} teacher/>{'kind' in selectedSession.feedback&&selectedSession.feedback.kind==='mark'&&selectedSession.feedback.guide&&<CriteriaMarks key={selectedSession.id} guide={selectedSession.feedback.guide} first={selectedSession.feedback.crit??{}} given={selectedSession.teacherCrit??{}} why={selectedSession.feedback.why} onGive={async crit=>{await speakingCall({...base,action:'mark',sessionId:selectedSession.id,crit});}}/>}</>:<button type="button" className="btn" onClick={()=>void speakingCall({...base,action:'finish',sessionId:selectedSession.id}).catch(e=>setError(e.message))}>End attempt and get feedback</button>}</div>}
     </div> : <>
       {active?<div className={'speak-live'+(wrapping.current?' wrapping':'')}><div className="speak-orb" aria-hidden="true"><span/><span/><span/><span/><span/></div><div><strong>{status==='connecting'?'Connecting your microphone…':status==='wrapping-up'?'Bringing the conversation to a close':status==='speaking'?'Your turn. I’m listening':'Talk naturally with your partner'}</strong><p>{status==='connecting'?'A moment to get ready.':'A short pause lets your partner respond.'}</p></div><output aria-label="Time remaining">{remaining>0?clock(remaining):'Closing…'}</output></div>:null}
       <div className="speak-controls">{!active&&status!=='feedback'?<AiButton type="button" className="speak-start" disabled={!looking&&(disabled||!enabled||(config.feedbackMode==='learner'&&focusChoice===null))} onClick={()=>void start()}>{sessions.length?'Practise again':'Start speaking'}</AiButton>:status==='feedback'?<AiLive live={live} {...suiteWork.feedback} stoppable={false}/>:<>{!preview&&<button type="button" className="btn" disabled={status==='connecting'||closing.current} onClick={()=>{const next=!muted;stream.current?.getAudioTracks().forEach(t=>t.enabled=!next);setMuted(next);}}>{muted?'Unmute microphone':'Mute microphone'}</button>}<button type="button" className="btn" disabled={!sessionId.current} onClick={()=>{helpRef.current=!helpRef.current;setHelp(helpRef.current);progress();}}>{help?'Help requested':'Ask teacher for help'}</button><button type="button" className="btn" disabled={!sessionId.current} onClick={()=>void finish()}>Finish</button></>}
@@ -158,13 +161,28 @@ export function SpeakingActivity({ config: initialConfig, classId, teacher: isTe
       {error.includes('Play partner audio')&&<button type="button" className="btn" onClick={()=>void audio.current?.play().then(()=>setError(''))}>Play partner audio</button>}
       {!enabled&&!active&&!looking&&<p className="speak-note">You can start when your teacher opens this task.</p>}
       <p className="speak-note">{preview?'You hear the AI partner and type what a learner might say. Your microphone stays off, and this isn’t counted with your learners.':'You talk to an AI voice, so use headphones in class. Your voice goes to our AI service. Your teacher can read what you said and your feedback. Other learners can’t.'}</p>
-      {feedback&&<Feedback value={feedback}/>}
+      {feedback&&<Feedback value={feedback} teacherCrit={sessions.find(s=>s.id===sessionId.current)?.teacherCrit}/>}
       {!!turns.length&&<details className="speak-transcript"><summary>Your conversation · {turns.filter(t=>t.role==='learner').length} speaking turns</summary><Transcript turns={turns}/></details>}
       {!active&&sessions[0]&&!sessions[0].feedback&&sessions[0].status==='ended'&&<AiButton type="button" className="btn" onClick={()=>{sessionId.current=sessions[0].id;turnRef.current=sessions[0].turns;void finish();}}>Get feedback for last attempt</AiButton>}
-      {!active&&sessions[0]?.feedback&&!feedback&&<details><summary>Feedback from your last attempt</summary><Feedback value={sessions[0].feedback}/><Transcript turns={sessions[0].turns}/></details>}
+      {!active&&sessions[0]?.feedback&&!feedback&&<details><summary>Feedback from your last attempt</summary><Feedback value={sessions[0].feedback} teacherCrit={sessions[0].teacherCrit}/><Transcript turns={sessions[0].turns}/></details>}
     </>}
     {error&&<p className="speak-error" role="alert">{error}</p>}
   </section>;
 }
 function Transcript({turns}:{turns:SpeakingTurn[]}){return <ol className="speak-turns">{turns.map((t,i)=><li key={i} className={t.role}><span>{t.role==='learner'?'Learner':'AI partner'} · {clock(Math.floor(t.at))}</span><p>{t.text}</p></li>)}</ol>;}
-function Feedback({value}:{value:SpeakingFeedback}){return <div className="speak-feedback"><h4>Your feedback</h4><p>{value.focusFeedback}</p>{value.evidence.length>0&&<ul>{value.evidence.map((e,i)=><li key={i}>{e}</li>)}</ul>}<p>{value.communication}</p><div className="speak-next"><strong>Try this next</strong><p>{value.nextStep}</p><blockquote>{value.retryPrompt}</blockquote></div><small>AI feedback is a practice aid. Your teacher can help you review it.</small></div>;}
+/** What a learner gets back when their teacher chose it. The whole mark is there only when every criterion has one, and
+ *  only a teacher can say how someone sounds. */
+export function TalkFeedback({value,teacherCrit,teacher=false,example=false}:{value:ChoiceFeedback;teacherCrit?:Record<string,number|null>;teacher?:boolean;example?:boolean}){
+  const crit={...value.crit,...teacherCrit},mark=value.kind==='mark'?shortMark(value.guide,crit):'',said:Said[]=[...value.quotes.map(quote=>({quote})),...(value.fix?[{quote:value.fix.said,better:value.fix.better,why:value.fix.why}]:[])];
+  const estimate=value.kind==='mark'&&(value.guide?.criteria??[]).some(c=>typeof value.crit?.[c.name]==='number'&&typeof teacherCrit?.[c.name]!=='number');
+  return <div className="gfb">
+    {example&&<p className="xt-eg">An example, not a real learner’s feedback.</p>}
+    <FeedbackBand areas={value.kind==='areas'?value.areas:[]} mark={mark}>{value.well}</FeedbackBand>
+    {value.kind==='mark'&&value.guide&&!teacher&&<CriteriaList guide={value.guide} crit={crit}/>}
+    <SaidList said={said}/>
+    <TryNext>{value.next}</TryNext>
+    {!example&&<small className="speak-note">{value.kind==='mark'&&estimate?'These marks are an estimate from AI. Your teacher can change them.':value.kind==='mark'?'Your teacher has given these marks.':'This feedback is from AI. Your teacher can read it too.'}</small>}
+  </div>;
+}
+function Feedback({value,...more}:{value:SpeakingFeedback;teacherCrit?:Record<string,number|null>;teacher?:boolean}){return 'kind' in value?<div className="speak-given"><h4>{more.teacher?'What they got back':'Your feedback'}</h4><TalkFeedback value={value} {...more}/></div>:<OlderFeedback value={value}/>;}
+function OlderFeedback({value}:{value:OldFeedback}){return <div className="speak-feedback"><h4>Your feedback</h4><p>{value.focusFeedback}</p>{value.evidence.length>0&&<ul>{value.evidence.map((e,i)=><li key={i}>{e}</li>)}</ul>}<p>{value.communication}</p><div className="speak-next"><strong>Try this next</strong><p>{value.nextStep}</p><blockquote>{value.retryPrompt}</blockquote></div><small>AI feedback is a practice aid. Your teacher can help you review it.</small></div>;}
