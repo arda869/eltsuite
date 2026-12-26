@@ -85,7 +85,7 @@ export async function addLearners(c: ClassDoc, names: string[], from: Record<str
         // while this secondary sign-in is still available to us.
         try { await cred.user.delete(); }
         catch (rollbackError) { console.error('Could not undo learner sign-in creation', learnerId, rollbackError); }
-        if (closed && (error as { code?: string }).code === 'permission-denied') throw new LimitError(`This class’s organisation has a limit of learners, so only its own teachers can add them. Ask ${c.teacherName || 'the class’s teacher'} to add them.`);
+        if (closed && (error as { code?: string }).code === 'permission-denied') throw new LimitError(`This class’s organisation has a limit of learners, so only its own teachers can add them. Ask the class’s teacher to add them.`);
         throw error;
       }
     });

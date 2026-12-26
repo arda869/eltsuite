@@ -25,7 +25,7 @@ import { NOT_IN_CLASS } from '../lib/joining';
 import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
-import { useMyNotes, useNotebook } from '../lib/notebook';
+import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presence';
@@ -68,7 +68,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     try { sessionStorage.setItem(`ll.pictureLater:${user?.uid ?? ''}`, '1'); } catch { /* keep the choice for this screen */ }
     setAskPicture(false);
   };
-  const [live, setLiveState] = useState<LiveState | null>(null);
+  const [live, setLiveState] = useState<LiveState | null | undefined>(undefined);
+  // Not over a live lesson: it waits until the lesson is over. Once open it stays, whatever starts behind it.
+  const [pictureTime, setPictureTime] = useState(false);
+  const inLesson = live === undefined || isLive(live);
+  useEffect(() => { if (!inLesson) setPictureTime(true); }, [inLesson]);
 
   useEffect(() => {
     setC(undefined);
@@ -80,7 +84,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       onSnapshot(query(collection(db, 'classes', classId, 'topics'), where('hidden', '==', false)), (s) => setTopics(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Topic)), () => setLoadError(true)),
       onSnapshot(query(collection(db, 'classes', classId, 'items'), where('hidden', '==', false)), (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Item)), () => setLoadError(true)),
     ];
-    unsubs.push(onSnapshot(liveRef(classId), (s) => setLiveState(s.exists() ? (s.data() as LiveState) : null), () => {}));
+    unsubs.push(onSnapshot(liveRef(classId), (s) => setLiveState(s.exists() ? (s.data() as LiveState) : null), () => setLiveState((was) => was ?? null)));
     return () => unsubs.forEach((u) => u());
   }, [classId]);
 
@@ -91,6 +95,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const onPaper = (i: Item) => !learnersOpenIt(modeOfItem(i)) && !answers.some((a) => a.itemId === i.id) && !(isLive(live) && live!.itemId === i.id);
   const lockedItem = (i: Item) => i.locked || !!topics.find((tp) => tp.id === i.topicId)?.locked;
   const [section, setSection] = useState<Group>('lesson');
+  const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
@@ -148,10 +153,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <AnnouncementCards classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
+      <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title="Home" on="home" />
-      {profile && !profile.avatar && askPicture && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
+      {profile && !profile.avatar && askPicture && pictureTime && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr(NOT_IN_CLASS)}</p>
@@ -252,7 +257,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
 
 
           {practising && user && profile?.role === 'learner' && (
-            <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} onClose={() => setPractising(null)} />
+            <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} tagged={tagged} onClose={() => setPractising(null)} />
           )}
 
           {carryOn && !liveNow && (
@@ -358,7 +363,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           </section>
           </div>
           <aside className="lh-side">
-            {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
+            {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
             <section className="lh-card lh-progress">
               <h2>My progress</h2>
               <div className="lh-bar" role="img" aria-label={`${lessonsDone} of ${lessons.length} lessons`}>
@@ -433,14 +438,29 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   );
 }
 
+// Words tagged “New word” on the notebook's pages, as cards beside the older notebook's.
+function useTaggedWords(classId: string, uid: string): Entry[] {
+  const [list, setList] = useState<Entry[]>([]);
+  useEffect(() => {
+    if (!classId || !uid) return setList([]);
+    let on = true;
+    void import('../notebook/words').then(async ({ newWords, wordKey }) => {
+      const words = await newWords(classId, uid);
+      if (on) setList(words.map((w) => ({ id: `nb-${wordKey(w.word)}`, type: 'vocab', status: 'published', addedBy: '', addedByName: '', data: { word: w.word, def: { meaning: w.meaning } } }) as Entry));
+    }).catch((e) => console.error('new words', e));
+    return () => { on = false; };
+  }, [classId, uid]);
+  return list;
+}
+
 type Who = { classId: string; uid: string; name: string; learnerId: string };
 
 // My words: the class flashcard sets and the notebook words due today.
-function MyWords({ classId, uid, name, learnerId, sets, open, onOpen, onMistakes }: Who & { sets: Item[]; open: boolean; onOpen: () => void; onMistakes: () => void }) {
+function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, onMistakes }: Who & { tagged: Entry[]; sets: Item[]; open: boolean; onOpen: () => void; onMistakes: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
-  const { total, due } = dueWordCount(entries, mine, map);
+  const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
   const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
   return (
     <section className="lh-card lh-words" aria-label="My words">
@@ -454,7 +474,7 @@ function MyWords({ classId, uid, name, learnerId, sets, open, onOpen, onMistakes
           </button>
         </span>
       ) : (
-        <span className="hint">Words from the class notebook and your own notebook will be here.</span>
+        <span className="hint">Your new words will be here. In your class notebook, write a word and tag it “New word”.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">
@@ -481,7 +501,7 @@ function MyWords({ classId, uid, name, learnerId, sets, open, onOpen, onMistakes
   );
 }
 
-function PractiseWords({ classId, uid, name, learnerId, start, onClose }: Who & { start: 'cards' | 'review'; onClose: () => void }) {
+function PractiseWords({ classId, uid, name, learnerId, start, tagged, onClose }: Who & { tagged: Entry[]; start: 'cards' | 'review'; onClose: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   return (
@@ -492,7 +512,7 @@ function PractiseWords({ classId, uid, name, learnerId, start, onClose }: Who & 
           Close
         </button>
       </span>
-      <Practise classId={classId} uid={uid} entries={entries} mine={mine} start={start} />
+      <Practise classId={classId} uid={uid} entries={[...entries, ...tagged]} mine={mine} start={start} />
     </section>
   );
 }

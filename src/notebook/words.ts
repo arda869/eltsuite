@@ -1,14 +1,15 @@
+import { collection, getDocs, query as only, where } from 'firebase/firestore';
 import { get, limitToLast, query, ref } from 'firebase/database';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app, rtdb } from '../lib/firebase';
+import { app, db, rtdb } from '../lib/firebase';
 import { collabRef } from '../collab/provider';
 import { kvGet, kvSet } from '../search/kv';
 import { pageKey } from './data';
-import { readPage, wordsOf } from './read';
+import { newWordsOf, readPage, wordsOf, type NewWord } from './read';
 
 // The words on the notebook's pages, for finding them in the notebook and from Search (Ctrl+K). They are kept in
 // this browser, and a page is read again only when something on it has changed: its last change says so.
-export type PageWords = { notes: string; pictures: string };
+export type PageWords = { notes: string; pictures: string; words: NewWord[] };
 type Cached = PageWords & { v: string };
 
 /** Someone who hasn't opened this notebook yet is let in to it first, the way opening it does. */
@@ -23,11 +24,12 @@ async function version(classId: string, pid: string) {
 }
 export async function pageWords(classId: string, pid: string): Promise<PageWords> {
   const key = `n:${classId}:${pid}`, [v, was] = await Promise.all([version(classId, pid), kvGet<Cached>(key)]);
-  if (was?.v === v) return was;
+  if (was?.v === v && was.words) return was; // kept before the new words were
   const { items, notes } = await readPage(classId, pid);
   const down = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
   const now: Cached = {
     v, notes: down.map((i) => (i.k === 'note' ? wordsOf(notes[i.id]) : '')).filter(Boolean).join('\n').slice(0, 60_000),
+    words: down.flatMap((i) => (i.k === 'note' ? newWordsOf(notes[i.id]) : [])).slice(0, 500),
     pictures: down.map((i) => (i.k === 'pic' ? i.alt ?? '' : i.k === 'file' ? i.name : '')).filter(Boolean).join('\n').slice(0, 4000),
   };
   void kvSet(key, now);
@@ -41,3 +43,17 @@ export function placesOf(text: string, q: string) {
   for (let i = t.indexOf(q); q && i >= 0; i = t.indexOf(q, i + q.length)) out.push(i);
   return out;
 }
+
+/** Every line tagged “New word” on the pages a learner can open, once each: My words on their Home. */
+export async function newWords(classId: string, uid: string): Promise<NewWord[]> {
+  const pages = (await getDocs(only(collection(db, 'classes', classId, 'nbPages'), where('shown', '==', true)))).docs.filter((p) => !p.get('deletedAt'));
+  if (!pages.length) return [];
+  await letIn(classId, uid);
+  const all = new Map<string, NewWord>();
+  for (const page of await Promise.all(pages.map((p) => pageWords(classId, p.id).then((w) => w.words, () => [])))) {
+    for (const w of page) { const k = wordKey(w.word), had = all.get(k); if (!had?.meaning) all.set(k, had && !w.meaning ? had : w); }
+  }
+  return [...all.values()];
+}
+/** The same word keeps its place in practice wherever it is written, and when the page changes. */
+export const wordKey = (word: string) => fold(word).trim().replace(/[/\s.]+/g, '_').slice(0, 120);

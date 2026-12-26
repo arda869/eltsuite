@@ -329,7 +329,8 @@ export function LearnerSurvey({ classId, surveyId, questions: saved, anonymous, 
         {anonymous && <span className="hint">Your teacher sees the answers, but not your name.</span>}
       </span>
       {sendError && <p role="alert" className="error">{sendError}</p>}
-      {!sendError && !profiles && answered === 0 && <p className="hint">{questions.length === 1 ? 'Choose or write an answer. Then press Send.' : 'Answer at least one question. Then press Send.'}</p>}
+      {/* Its room stays when it goes, so the answers and Send never move under a tap. */}
+      {!sendError && !profiles && <p className="hint" style={answered ? { visibility: 'hidden' } : undefined}>{questions.length === 1 ? 'Choose or write an answer. Then press Send.' : 'Answer at least one question. Then press Send.'}</p>}
       {!sendError && total && !total.complete && <p className="hint">Answer every question to see your result. There are no right or wrong answers.</p>}
     </div>
   );

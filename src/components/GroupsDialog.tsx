@@ -2,15 +2,17 @@ import { Window } from './Window';
 import { NSelect } from './Select';
 import { UiIcon } from './UiIcon';
 import { ask } from '../lib/ask';
+import { tr } from '../lib/terms';
 import { useEffect, useState } from 'react';
-import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, newGroup, saveGroupSet, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
+import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, hereOr, newGroup, saveGroupSet, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
 
 type Person = { id: string; name: string };
 
 // Group sets for a class: make them at random, by level or by hand, and drag learners between groups.
 // Inside a room, the order gives each learner's role (A, B, C…) for role cards.
+// `here`: the learners in the lesson being taught now. New groups are made from them, unless the teacher includes everyone.
 // `start`: the set to open first, or 'new' to start making one (from a task's Who works together).
-export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
+export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; here?: string[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
   const [sel, setSel] = useState<string | null>((start && start !== 'new' ? start : null) ?? activeId ?? sets[0]?.id ?? null);
   const [making, setMaking] = useState(!sets.length || start === 'new');
   const set = sets.find((s) => s.id === sel);
@@ -41,6 +43,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
               <NewSet
                 classId={classId}
                 roster={roster}
+                here={here}
                 count={sets.length}
                 onMade={(id) => {
                   setSel(id);
@@ -58,7 +61,7 @@ export function GroupsDialog({ classId, roster, sets, activeId, onActivate, onCl
   );
 }
 
-function NewSet({ classId, roster, count, onMade }: { classId: string; roster: Person[]; count: number; onMade: (id: string) => void }) {
+function NewSet({ classId, roster, here, count, onMade }: { classId: string; roster: Person[]; here?: string[]; count: number; onMade: (id: string) => void }) {
   const [typed, setName] = useState<string | null>(null);
   const [how, setHow] = useState<'size' | 'level' | 'empty'>('size');
   const [size, setSize] = useState(2);
@@ -66,7 +69,9 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
   const [busy, setBusy] = useState(false);
   // Named after what is in it, until the teacher types a name.
   const name = typed ?? (count ? `Groups ${count + 1}` : how === 'size' ? `Groups of ${size === 2 ? 'two' : size}` : how === 'level' ? 'Level groups' : 'Groups');
-  const ids = roster.map((r) => r.id);
+  const everyone = roster.map((r) => r.id), present = hereOr(here, everyone), some = present.length < everyone.length;
+  const [all, setAll] = useState(false);
+  const ids = all ? everyone : present;
   async function make() {
     setBusy(true);
     try {
@@ -124,6 +129,10 @@ function NewSet({ classId, roster, count, onMade }: { classId: string; roster: P
           </label>
         ))}
       </div>
+      {some && <label className="check-row">
+        <input type="checkbox" checked={all} disabled={how === 'empty'} onChange={(e) => setAll(e.target.checked)} />
+        <span>{tr('Include learners who aren’t here')}</span>
+      </label>}
       {!roster.length && <span className="hint">Add learners to the class first.</span>}
       <button type="button" className="btn primary" disabled={busy || (!roster.length && how !== 'empty')} onClick={make} style={{ alignSelf: 'flex-start' }}>
         Make the groups

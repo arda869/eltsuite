@@ -19,6 +19,7 @@ import type { ActivityAction, ActivityState } from './state';
 import { PAIR_PERSONAL_COMMANDS, pairShareBlocked } from './pairActivities';
 import { PairRoomsSummary } from './PairStage';
 import { wayOfSettings, type Interaction } from './way';
+import { isOnline, usePresence } from '../lib/presence';
 import { VisitedRoom } from '../lib/teachCopies';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
@@ -64,6 +65,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [asked, setAsked] = useState('');
   const [tries, setTries] = useState(0);
   const sets = useGroupSets(classId ?? '');
+  const here = usePresence(classId ?? '', !!teacher && groupsOpen).filter(p => isOnline(p) && p.itemId === itemId).map(p => p.learnerId);
   const activityId = String(node.attrs?.id ?? ''), base = { classId, itemId, taskId, activityId };
   const runId = `${taskId}_${activityId}`, config = configFromNode(node, taskWay.interaction), way = wayOfSettings(config.kind, config.settings);
   useEffect(() => {
@@ -195,7 +197,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     };
     return <div className="ca-live-host">
       {error && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
-      {groupsOpen && <GroupsDialog classId={classId} roster={roster} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
+      {groupsOpen && <GroupsDialog classId={classId} roster={roster} here={here} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
       {!meta || !room ? <div className="ca ca-start">{auto === false
         ? <GameBox config={config} note="Starts for everyone in the class."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button></GameBox>
         : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
