@@ -1,4 +1,5 @@
 import { PageFrame } from '../components/PageFrame';
+import { asHandedIn, type Versioned } from '../lib/versions';
 import { isTrainerIn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
@@ -61,7 +62,7 @@ export function useClassWaiting(ids: string[]) {
     const unsubs = ids.map((id) =>
       onSnapshot(
         query(collection(db, 'classes', id, 'answers'), where('waiting', '==', true)),
-        (s) => setWaiting((m) => ({ ...m, [id]: s.docs.map((d) => d.data() as NeedsAnswer) })),
+        (s) => setWaiting((m) => ({ ...m, [id]: s.docs.map((d) => asHandedIn(d.data() as NeedsAnswer & Versioned)) })),
         () => setWaiting((m) => ({ ...m, [id]: [] })),
       ),
     );

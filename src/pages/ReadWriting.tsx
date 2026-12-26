@@ -28,6 +28,7 @@ import { groupKey, isMarked } from '../lib/needs';
 import { bodyRef } from '../lib/privateBodyRef';
 import { textOf } from '../lib/questions';
 import { useClassAnswers } from '../lib/reports';
+import { notesNow, versionOf } from '../lib/versions';
 import { taskRef, type AnswerDoc, type Mark } from '../lib/tasks';
 import { draftWriting } from '../tools/writingApi';
 import { MainNav } from './ColleaguesPage';
@@ -39,7 +40,7 @@ type MyMark = Omit<WritingMark, 'id'> & { id: string; kind?: 'comment' | 'highli
 type Edit = { well?: string; next?: string; tip?: string; marks?: MyMark[]; crit?: Record<string, number | null>; rest?: WritingDraft['rest'] };
 type Check = FeedbackCheck<WritingDraft, Edit>;
 type Asked = { prompt: string; minWords: number; choice: FeedbackChoice };
-type Text = { id: string; uid: string; uids: string[]; name: string; who: string; text: string; answer: AnswerDoc; mark?: Mark; check?: Check };
+type Text = { id: string; uid: string; uids: string[]; name: string; who: string; text: string; answer: AnswerDoc; mark?: Mark; check?: Check; /** Where feedback on this version, not sent yet, is kept. */ own: string };
 const blank = (choice: FeedbackChoice, text: string, min: number): WritingDraft => ({ ...choice, text, well: '', next: '', tip: null, task: { parts: [], tip: '', length: lengthOf(text, min) }, marks: [], rest: [], forTeacher: '', first: {}, crit: {} });
 const refused = (message: string) => Object.assign(new Error(message), { code: 'functions/invalid-argument' });
 const find = (n: JSONContent | null | undefined, id: string): JSONContent | null => (!n ? null : n.attrs?.id === id ? n : n.content?.map((c) => find(c, id)).find(Boolean) ?? null);
@@ -90,7 +91,7 @@ export default function ReadWriting() {
       if (key) seen.add(key);
       const text = textOf(a.responses?.[qid]), check = (checks ?? []).find((x) => x.uid === a.learnerUid);
       // A draft about words the learner has changed since is no use.
-      return [{ id: a.learnerUid, uid: a.learnerUid, uids: group ? group.people.map((p) => p.authUid!) : [a.learnerUid], name: group?.name ?? l.displayName, who: group ? namesOf(group) : l.displayName.split(' ')[0], text, answer: a, mark: a.marks?.[qid], check: check?.draft.text === text ? check : undefined }];
+      return [{ id: a.learnerUid, uid: a.learnerUid, uids: group ? group.people.map((p) => p.authUid!) : [a.learnerUid], name: group?.name ?? l.displayName, who: group ? namesOf(group) : l.displayName.split(' ')[0], text, answer: a, mark: a.marks?.[qid], check: check?.draft.text === text ? check : undefined, own: a.learnerUid + (versionOf(a, qid) || '') }];
     }).sort((a, b) => a.name.localeCompare(b.name));
   }, [answers, learners, checks, taskId, itemId, qid]);
   const open = params.get('of'), now = texts.find((t) => t.id === open), node = task?.node;
@@ -111,7 +112,7 @@ export default function ReadWriting() {
   const send = async (ids: string[]) => {
     await flush();
     const jobs = ids.map((id) => {
-      const t = texts.find((x) => x.id === id)!, d = t.check?.draft ?? blank(node!.choice, t.text, node!.minWords), o = outcome(d, id === now?.id ? (t.check ? edit : own[id] ?? {}) : t.check?.edit ?? {});
+      const t = texts.find((x) => x.id === id)!, d = t.check?.draft ?? blank(node!.choice, t.text, node!.minWords), o = outcome(d, id === now?.id ? (t.check ? edit : own[t.own] ?? {}) : t.check?.edit ?? {});
       if (!o.well.trim() || !o.next.trim()) throw refused('Write what went well and one thing to try next first.');
       if (d.kind === 'mark' && o.mark === null) throw refused('Choose a mark for each criterion first.');
       return { t, d, o };
@@ -120,12 +121,12 @@ export default function ReadWriting() {
       const comment = joinFeedback(o), was = t.answer.marks?.[qid] ?? null;
       const mark: Mark = d.kind === 'mark' ? { score: o.mark, max: markOutOf(d.guide!), crit: o.crit, comment } : { score: null, comment, given: true };
       // Sent before: the marks that came with it make way for these.
-      await Promise.all(notes.filter((n) => n.check && n.qid === qid && t.uids.includes(n.learnerUid ?? '')).map((n) => removeAnnotation(classId, n.id)));
+      await Promise.all(notes.filter((n) => n.check && n.qid === qid && t.uids.includes(n.learnerUid ?? '') && notesNow([n], t.answer, qid).length).map((n) => removeAnnotation(classId, n.id)));
       const me = { by: user!.uid, name: user!.displayName ?? 'Teacher', at: Date.now(), teacher: true };
       for (const uid of t.uids) await Promise.all(o.marks.flatMap((m) => (m.kind ? [{ kind: m.kind, code: undefined }] : m.codes.map((code) => ({ kind: 'code' as const, code }))).map(({ kind, code }, i) => addAnnotation(classId, { taskId, target: 'answer', qid, learnerUid: uid, start: m.start, end: m.end, quote: m.quote, kind, ...(code ? { code } : {}), visibility: 'private', check: true, replies: m.why && !i ? [{ ...me, text: m.why }] : [] }, itemId))));
-      await giveMark(t.uids.map((learnerUid) => ({ classId, itemId, taskId, learnerUid, qid, mark, was: answers.find((a) => a.taskId === taskId && a.learnerUid === learnerUid)?.marks?.[qid] ?? was, about: t.who })));
+      await giveMark(t.uids.map((learnerUid) => ({ classId, itemId, taskId, learnerUid, qid, mark, was: answers.find((a) => a.taskId === taskId && a.learnerUid === learnerUid)?.marks?.[qid] ?? was, about: t.who, version: versionOf(t.answer, qid) })));
       if (t.check) await updateDoc(checkRef(classId, t.check.id), { state: 'given', givenAt: Date.now() });
-      else setOwn(t.id, null);
+      else setOwn(t.own, null);
     }
   };
   if (task && !node) return <Navigate to={`/class/${classId}/lesson/${itemId}?task=${taskId}`} replace />;
@@ -143,8 +144,8 @@ export default function ReadWriting() {
                 {error && <p role="alert">{error}</p>}
               </div>}
               aside={summed.length > 0 ? <ClassMistakes rows={mistakeRows(summed)} many="texts" onOpen={go} /> : undefined}>
-              {now && <OneText key={now.id + (now.check?.at ?? '')} t={now} node={node} title={task?.title ?? ''} codes={codes} classId={classId} edit={now.check ? edit : own[now.id] ?? {}} unsaved={unsaved} busy={!!asking} error={error} onAsk={() => void ask([now])}
-                change={(p) => (now.check ? change(p) : setOwn(now.id, p))} others={notes.filter((n) => !n.check && n.qid === qid && n.learnerUid === now.uid)} />}
+              {now && <OneText key={now.id + (now.check?.at ?? '')} t={now} node={node} title={task?.title ?? ''} codes={codes} classId={classId} edit={now.check ? edit : own[now.own] ?? {}} unsaved={unsaved} busy={!!asking} error={error} onAsk={() => void ask([now])}
+                change={(p) => (now.check ? change(p) : setOwn(now.own, p))} others={notesNow(notes, now.answer, qid).filter((n) => !n.check && n.qid === qid && n.learnerUid === now.uid)} />}
             </CheckQueue>}
       </PageFrame>
     </div>

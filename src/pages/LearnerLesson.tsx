@@ -120,6 +120,7 @@ import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import { shortName } from '../lib/shortNames';
+import { notesNow, versionsOf } from '../lib/versions';
 
 function feedbackFailure(error: unknown) {
   const code = (error as { code?: string })?.code ?? '';
@@ -413,6 +414,7 @@ export function LearnerLesson() {
       const snapshotVersion = ++version;
       const d = s.data() as (AnswerDoc & { flags?: string[] }) | undefined;
       setFlags(d?.flags ?? []);
+      setWork(d ?? null);
       setMarks(d?.marks ?? {});
       setCorrections(d?.corrections ?? {});
       setToMark(d?.toMark ?? []);
@@ -526,7 +528,11 @@ export function LearnerLesson() {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [corrections, setCorrections] = useState<Record<string, Correction>>({});
   const [toMark, setToMark] = useState<string[]>([]);
+  const [work, setWork] = useState<AnswerDoc | null>(null);
   const anns = useAnnotations(classId, current, { teacher: false, uid: user?.uid });
+  // What was handed in before, with its own mark and notes. What is left are the notes on the answer there now.
+  const versions = useMemo(() => (Object.fromEntries([...new Set([...Object.keys(work?.earlier ?? {}), ...(work?.checked ? [] : Object.keys(work?.handedIn?.responses ?? {}))])].map((q) => [q, versionsOf(work, q, anns.filter((n) => n.target === 'answer' && n.qid === q))]))), [work, anns]);
+  const annsNow = useMemo(() => anns.filter((n) => n.target !== 'answer' || !n.qid || notesNow([n], work, n.qid).length > 0), [work, anns]);
   const allThreads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const discussions = allThreads.filter((t) => t.approved && !t.hidden && t.link?.itemId === itemId);
   const resubmit = async (qid: string) => {
@@ -1048,7 +1054,8 @@ export function LearnerLesson() {
                   colScroll={task.colScroll ?? 'separate'}
                   flags={flags}
                   teacherMarks={sealed ? {} : marks}
-                  writingReview={{ anns: sealed ? [] : anns, corrections: sealed ? {} : corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
+                  versions={sealed || copies.shared ? undefined : versions}
+                  writingReview={{ anns: sealed ? [] : annsNow, corrections: sealed ? {} : corrections, codes: c?.codes ?? DEFAULT_CODES, onResubmit: resubmit }}
                   shared={shared}
                   pickTogether={interactionOf(familyOf(tasks, task)[0] ?? task) === 'class'}
                   classmates={classmates}
@@ -1076,7 +1083,7 @@ export function LearnerLesson() {
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
-                  <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
+                  <span className="hint" role="status"><span className="foot-long">{tr('Your teacher has your answers.')}</span><span className="foot-short">Handed in</span></span>
                 ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
                   <span className="hint" role="status">{tr('Your teacher is still marking this part.')}</span>
                 ) : checked && key && showScore ? (
@@ -1086,7 +1093,7 @@ export function LearnerLesson() {
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
                       </>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{qs.some((q) => q.type === 'pronunciation') ? (result.total > 0 ? 'your teacher has your recording' : 'Your teacher has your recording') : result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}<span className="foot-long">{qs.some((q) => q.type === 'pronunciation') ? (result.total > 0 ? 'your teacher has your recording' : 'Your teacher has your recording') : result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span><span className="foot-short">{result.total > 0 ? 'handed in' : 'Handed in'}</span></span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
                 ) : (

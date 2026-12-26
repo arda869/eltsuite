@@ -12,6 +12,7 @@ import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
 import { workDone } from './lessonWork';
 import { answerNeeds } from './needs';
+import { asHandedIn } from './versions';
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -21,7 +22,7 @@ export function useClassAnswers(classId: string, on = true) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   useEffect(() => {
     if (!classId || !on) return;
-    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => d.data() as AnswerDoc)), () => {});
+    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
   }, [classId, on]);
   const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
   return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
@@ -40,13 +41,13 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
     setError(false);
     if (!classId || !uid) return;
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid)), (s) => {
-      setList(s.docs.map((d) => d.data() as AnswerDoc));
+      setList(s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc)));
       setLoaded(true);
     }, () => {
       setError(true);
       setLoaded(true);
     });
-  }, [classId, uid]);
+  }, [classId, uid, teacher]);
   const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
   return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }

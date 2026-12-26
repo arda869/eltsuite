@@ -10,6 +10,7 @@ import { boxesOf } from '../collab/box';
 import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
+import { gapKeys } from '../lib/gapKeys';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -70,6 +71,8 @@ import { Board, type BoardAttrs, type BoardMe } from './Board';
 import { BoardTask, type BoardAttrs2 } from './BoardTask';
 import { MentionTag } from '../editor/Mention';
 import { AnswerMarkup, CodeKey } from './AnswerMarkup';
+import { EarlierVersions } from './EarlierVersions';
+import { filesKept, type ShownVersion } from '../lib/versions';
 import type { Annotation, Code } from '../lib/annotations';
 import type { Correction, Mark } from '../lib/tasks';
 import { RevealBlock } from '../editor/Reveal';
@@ -139,6 +142,7 @@ type Props = {
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
   teacherMarks?: Record<string, Mark>; // teacher's marks on long answers
+  versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
@@ -271,7 +275,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, versions, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -867,8 +871,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   };
 
   // The teacher's mark and comment, under the writing or the files they are for.
-  const markOf = (node: JSONContent) => {
-    const id = node.attrs!.id as string, given = teacherMarks?.[id], said = splitFeedback(given?.comment), guide = guideOf(node.attrs);
+  const markOf = (node: JSONContent, given = teacherMarks?.[node.attrs!.id as string]) => {
+    const id = node.attrs!.id as string, said = splitFeedback(given?.comment), guide = guideOf(node.attrs);
     // Feedback in its parts: what went well, their marks against the guide, and one thing to try next.
     if (given && said) return (
       <div className="t-mark gfb">
@@ -879,35 +883,40 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <TryNext>{said.next}</TryNext>
       </div>
     );
-    return teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
+    return given && (given.score !== null || given.comment) && (
       <div className="t-mark">
         <span className="t-mark-head">
           <span className="eyebrow">Your teacher</span>
-          {!ungraded.has(id) && teacherMarks[id].score !== null && (
+          {!ungraded.has(id) && given.score !== null && (
             <span className="t-mark-score">
-              {teacherMarks[id].score} / {teacherMarks[id].max ?? outOf(node.attrs)}
+              {given.score} / {given.max ?? outOf(node.attrs)}
             </span>
           )}
         </span>
-        {!ungraded.has(id) && criteriaOf(node.attrs) && teacherMarks[id].crit && (
+        {!ungraded.has(id) && criteriaOf(node.attrs) && given.crit && (
           <span className="t-rubric">
             {criteriaOf(node.attrs)!.map((c) => (
               <span key={c.name} className="t-rubric-row">
                 <span>{c.name}</span>
                 <span className="t-rubric-bar" aria-hidden="true">
-                  <span style={{ width: `${((teacherMarks[id].crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
+                  <span style={{ width: `${((given.crit?.[c.name] ?? 0) / c.max) * 100}%` }} />
                 </span>
                 <strong>
-                  {teacherMarks[id].crit?.[c.name] ?? '–'} / {c.max}
+                  {given.crit?.[c.name] ?? '–'} / {c.max}
                 </strong>
               </span>
             ))}
           </span>
         )}
-        {teacherMarks[id].comment && <p>{teacherMarks[id].comment}</p>}
+        {given.comment && <p>{given.comment}</p>}
       </div>
     );
   };
+
+  // While a learner changes what they handed in, the mark and the notes belong to that version, not to the new words.
+  const changing = (id: string) => !!versions?.[id]?.some((v) => v.current);
+  const before = (node: JSONContent, files?: UploadAttrs) => { const id = node.attrs!.id as string; return versions?.[id]?.length ? <EarlierVersions of={id} versions={versions[id]} codes={writingReview?.codes ?? []} classId={classId ?? ''} files={files} mark={(m) => markOf(node, m)} /> : null; };
+  const stillThere = (id: string) => changing(id) && <p className="hint">Your teacher has the version you handed in. Hand in again to send the new one.</p>;
 
   const writing = (node: JSONContent, key: string) => {
     const id = node.attrs!.id as string;
@@ -920,8 +929,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const aim = min && max ? `${min}–${max} words` : min ? `at least ${min} words` : max ? `up to ${max} words` : '';
     const under = !!min && count < min;
     const over = !!max && count > max;
-    const corr = writingReview?.corrections?.[id];
-    const myAnns = (writingReview?.anns ?? []).filter((a) => a.target === 'answer' && a.qid === id);
+    const again = changing(id), corr = again ? undefined : writingReview?.corrections?.[id];
+    const myAnns = (again ? [] : writingReview?.anns ?? []).filter((a) => a.target === 'answer' && a.qid === id);
     const fixing = corr?.status === 'open';
     const wLocked = lockedId(id) && !fixing, handedIn = checkedId(id) && !fixing;
     return (
@@ -933,6 +942,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {!ungraded.has(id) && criteriaOf(node.attrs) && <span className="hint">Marked on {criteriaOf(node.attrs)!.map((c) => c.name.toLowerCase()).join(', ')}</span>}
           </span>
         )}
+        {before(node)}
         {(myAnns.length > 0 || corr) && (
           <div className="wr-review">
             <span className="eyebrow">
@@ -970,7 +980,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             Send my corrections
           </button>
         )}
-        {markOf(node)}
+        {again ? stillThere(id) : markOf(node)}
       </div>
     );
   };
@@ -1359,8 +1369,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const id = String(node.attrs?.id ?? '');
         return (
           <div key={key} data-bk={key} className="task-upload">
-            <UploadBox classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
-            {markOf(node)}
+            {before(node, node.attrs as UploadAttrs)}
+            <UploadBox classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} keep={filesKept(versions?.[id] ?? [])} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
+            {changing(id) ? stillThere(id) : markOf(node)}
           </div>
         );
       }
@@ -1591,18 +1602,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body">{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col">{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col">{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body">{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

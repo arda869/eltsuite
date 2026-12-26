@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { asHandedIn } from '../lib/versions';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { AiButton } from '../components/AiMark';
@@ -47,7 +48,7 @@ export function SayCheck() {
       onSnapshot(doc(db, 'classes', classId), (s) => setC(s.exists() ? ({ id: s.id, ...s.data() } as ClassDoc) : null), no),
       onSnapshot(doc(db, 'classes', classId, 'items', itemId), (s) => setLesson(String(s.data()?.title ?? '')), no),
       onSnapshot(doc(db, 'classes', classId, 'items', itemId, 'tasks', taskId), (s) => setTask(s.exists() ? ({ id: s.id, ...s.data() } as Task) : null), no),
-      onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('taskId', '==', taskId)), (s) => setAnswers(s.docs.map((d) => d.data() as AnswerDoc)), no),
+      onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('taskId', '==', taskId)), (s) => setAnswers(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), no),
     ];
     return () => stops.forEach((x) => x());
   }, [classId, itemId, taskId]);

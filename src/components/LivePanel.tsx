@@ -46,6 +46,8 @@ import { questionNames } from '../lib/questionNames';
 import { isAnswered, isCorrect, questionIds, scoreQuestion, countWords, textOf, type AnswerDoc, type AnswerKey, type Response } from '../lib/tasks';
 import { namesOf, type Group } from '../lib/markWork';
 import { shortName } from '../lib/shortNames';
+import { notesNow, versionOf, versionsOf } from '../lib/versions';
+import { EarlierVersions } from './EarlierVersions';
 
 type Props = {
   classId: string;
@@ -478,13 +480,15 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
 export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(savedKey), [savedKey]);
   const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
+  // While a learner changes writing or files, what they handed in is the version to mark.
+  const changing = !!answer && !answer.checked && !!answer.handedIn, handedIn = (qid: string) => (changing ? answer.handedIn!.responses : answer?.responses)?.[qid];
   const questions = questionIds(content);
   const writing = questions.filter(isMarkedByHand);
   const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];
   const nodes = nodesById(content), names = questionNames(content);
   // Only what this teacher is changing, or gave without a connection. The rest is what is saved, so a colleague's marks show as they come.
   const [draft, setDraft] = useState<Record<string, Mark>>(() => Object.fromEntries(marksKept(localStorage, auth.currentUser?.uid ?? '').filter((g) => g.classId === classId && g.taskId === taskId && g.learnerUid === uids[0]).map((g) => [g.qid, g.mark])));
-  const was = useRef<Record<string, Mark | null>>({});
+  const was = useRef<Record<string, Mark | null>>({}), read = useRef<Record<string, number>>({});
   const allOpen = questions.length > 0 && questions.every(q => ungradedQuestion(q.id, answerKey, nodes));
   const result = answer ? questions.reduce((acc, q) => {
     if (ungradedQuestion(q.id, answerKey, nodes)) return acc;
@@ -494,14 +498,14 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   // Marks still being written are kept when the teacher goes on to the next piece or closes the window.
   const unsaved = useRef(new Set<string>()), saveNow = useRef<(qid: string) => Promise<void>>(async () => {});
   useEffect(() => () => { unsaved.current.forEach((qid) => void saveNow.current(qid).catch((e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); })); }, []);
-  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { if (!unsaved.current.has(qid)) was.current[qid] = answer?.marks?.[qid] ?? null; unsaved.current.add(qid); setDraft(next); };
+  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { if (!unsaved.current.has(qid)) { was.current[qid] = answer?.marks?.[qid] ?? null; read.current[qid] = versionOf(answer, qid); } unsaved.current.add(qid); setDraft(next); };
   async function save(qid: string) {
     if (!answer) return;
     unsaved.current.delete(qid);
     const node = nodes[qid];
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
     const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
-    await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who })));
+    await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
   saveNow.current = save;
   return (
@@ -532,21 +536,23 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
             {writing.map((q) => {
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
-              const count = countWords(textOf(answer.responses?.[q.id])), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
+              const count = countWords(textOf(handedIn(q.id))), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
               if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/pronunciation/check/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <div key={q.id} className="mark-block">
                 <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
-                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={answer.responses?.[q.id] as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
+                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} />}
+                  {(changing || answer.changing) && <p className="hint">{who} is changing this. You have the version that was handed in.</p>}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
-                    {onSpotlight && isAnswered(answer.responses?.[q.id]) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(answer.responses?.[q.id])}`), onClose())}>Show to the class</button>}
+                    {onSpotlight && isAnswered(handedIn(q.id)) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(handedIn(q.id))}`), onClose())}>Show to the class</button>}
                   </div>}
+                  <EarlierVersions of={answer.learnerUid + q.id} versions={versionsOf({ ...answer, handedIn: undefined }, q.id, annotations.filter((n) => n.qid === q.id && n.learnerUid === answer.learnerUid))} codes={codes} classId={classId} files={files ? nodes[q.id].attrs as UploadAttrs : undefined} mark={(x) => x.comment.trim() ? <div className="t-mark"><span className="eyebrow">Comment</span><p>{x.comment}</p></div> : null} />
                 </div>
                 <div className="mk-side">
-                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/writing-feedback/read/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked} /> : <>
+                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/writing-feedback/read/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked || changing ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked || changing} /> : <>
                 {!open && criteriaOf(nodes[q.id]?.attrs) && (
                   <div className="rubric-mark">
                     {criteriaOf(nodes[q.id]?.attrs)!.map((c) => {

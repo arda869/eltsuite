@@ -75,7 +75,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 /* A main button that can't be pressed yet stays readable: a quiet outline, not a faded accent. */
 .btn.primary:disabled { opacity: 1; background: var(--surface); color: var(--muted); border-color: var(--hair-strong); box-shadow: none; }
 .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 600; }
-.btn.primary:hover { background: #1f1d1b; }
+.btn.primary:hover:not(:disabled) { background: #1f1d1b; }
 .btn.tall { height: var(--control-h, 40px); }
 .btn.block { width: 100%; }
 .btn.link { border: 0; background: transparent; padding: 0; height: auto; color: var(--muted); text-decoration: underline; }
@@ -1752,6 +1752,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #d4a23a; animation: rec 1.2s ease-in-out infinite; }
 .conn-banner.ok .conn-dot { background: var(--right); animation: none; }
 @media (max-width: 640px) { .conn-banner { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+/* A small screen with a row of buttons at the foot of a task: a strip along the bottom edge. The row stands on it (--conn-h). */
+@media (max-width: 900px), (max-height: 500px) {
+  body:has(.frame-foot) .conn-banner { inset: auto 0 0; transform: none; width: auto; max-width: none; justify-content: center; padding-bottom: calc(8px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  body:has(.frame-foot):has(.conn-banner) { padding-bottom: var(--conn-h, 0px); }
+}
 .save-dot { color: var(--soft); }
 .save-dot.pending { color: var(--accent-text); }
 .btn.danger { color: #fff; background: var(--wrong); border-color: var(--wrong); }
@@ -1848,6 +1853,13 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .code-key-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--sans); color: var(--muted); }
 .code-key-list strong { color: #c0573f; margin-right: 3px; }
 .wr-review { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--paper-soft); border: 1px solid var(--hair); }
+.ver-old { border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); }
+.writing-q > .ver-old { margin-bottom: 8px; }
+.ver-old-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; color: var(--ink); font: 600 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.ver-old-head .ui-chevron { flex: none; }
+.ver-old-body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
+.ver-old .am-text, .mark-paper .ver-old .am-text { min-height: 0; }
+.am-off { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font: 14px/1.5 var(--sans); }
 .wr-teacher { display: flex; flex-direction: column; gap: 6px; }
 .wr-actions { display: flex; gap: 8px; align-items: center; }
 .codes-edit { display: flex; flex-direction: column; gap: 4px; }
@@ -2049,7 +2061,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
   .task-title { font-size: 17px; }
   .frame-body { padding: calc(14px * var(--dn-space, 1)) 16px calc(20px * var(--dn-space, 1)); }
   /* Moving between tasks: one slim line, the arrows either side of the main button */
-  .frame-foot { flex-wrap: nowrap; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; background: var(--paper); z-index: 5; }
+  .frame-foot { flex-wrap: nowrap; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); position: sticky; bottom: calc(var(--conn-h, 0px) / var(--ts, 1)); background: var(--paper); z-index: 5; }
   .frame-foot > .hint, .frame-foot > .score, .frame-foot > .exam-clock { flex: 0 1 auto; min-width: 0; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .frame-foot > .score .big { font-size: 16px; }
   .frame-foot .foot-long, .frame-foot .save-dot { display: none; }
@@ -2964,7 +2976,7 @@ html, body { background: var(--page); }
 .wordmark { color: var(--ink); }
 
 /* Cards and frames sit on the grey as white surfaces */
-.task-frame, .live-card, .todo, .board, .recaps .recap-list a, .disc-row > a, .disc-row > button, .post, .nb-card, .rp-section, .lessons .topic, .disc-new, .add-item { background: var(--card); }
+.task-frame, .live-card, .board, .recaps .recap-list a, .disc-row > a, .disc-row > button, .post, .nb-card, .rp-section, .lessons .topic, .disc-new, .add-item { background: var(--card); }
 .task-frame { border-color: var(--hair); box-shadow: 0 1px 2px rgba(51, 48, 44, 0.04), 0 8px 24px -12px rgba(51, 48, 44, 0.12); }
 .frame-head { background: linear-gradient(180deg, var(--tint), var(--card)); border-bottom-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 .frame-foot { background: var(--paper-soft); }
@@ -4600,7 +4612,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 :root[data-theme='dark'] .seg, :root[data-theme='dark'] .task-side .seg { background: #2e2c29; }
 :root[data-theme='dark'] .seg button.on { background: #45423d; color: var(--ink); box-shadow: none; }
 :root[data-theme='dark'] .tbox.s-paper { background: #29271f; border-color: #3b382f; box-shadow: 0 1px 0 #3b382f, 0 10px 24px rgba(0, 0, 0, .3); }
-:root[data-theme='dark'] .btn.primary:hover { background: #fff; }
+:root[data-theme='dark'] .btn.primary:hover:not(:disabled) { background: #fff; }
 :root[data-theme='dark'] input[type='checkbox'], :root[data-theme='dark'] input[type='radio'] { accent-color: var(--accent); }
 :root[data-theme='dark'] .box-input::placeholder, :root[data-theme='dark'] ::placeholder { color: var(--faint); }
 :root[data-theme='dark'] img:not([src^='data:image/svg']) { filter: brightness(.92); }
@@ -9175,7 +9187,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .lh-words-due .hint { flex: 1; }
 .lh-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lh-sets a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--hair); text-decoration: none; color: var(--ink); font-size: 13px; }
-.lh-practise { gap: 12px; flex-shrink: 0; min-height: max-content; }
+.lh-practise { gap: 12px; flex-shrink: 0; min-height: max-content; scroll-margin-top: 72px; outline: none; }
 
 /* Phones: menus are action sheets that rise from the bottom (components/ContextMenu). */
 @keyframes ask-fade { from { opacity: 0; } to { opacity: 1; } }

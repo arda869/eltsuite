@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { asHandedIn, type Versioned } from '../lib/versions';
 import { collection, getCountFromServer, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { isMarked, type NeedsAnswer } from '../lib/needs';
@@ -14,7 +15,7 @@ export type WriteCount = { waiting: number; given: number };
 export async function countTexts(use: UsedIn): Promise<WriteCount> {
   const s = await getDocs(query(collection(db, 'classes', use.classId, 'answers'), where('taskId', '==', use.taskId)));
   const out = { waiting: 0, given: 0 };
-  for (const a of s.docs.map((x) => x.data() as NeedsAnswer)) {
+  for (const a of s.docs.map((x) => asHandedIn(x.data() as NeedsAnswer & Versioned))) {
     if (!a.checked || !a.toMark?.includes(use.nodeId)) continue;
     // Sent again after feedback: it waits once more.
     if (isMarked(a.marks?.[use.nodeId]) && a.corrections?.[use.nodeId]?.status !== 'resubmitted') out.given++; else out.waiting++;

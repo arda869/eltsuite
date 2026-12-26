@@ -75,7 +75,7 @@ function FileRow({ classId, f, onRemove }: { classId: string; f: SentFile; onRem
   );
 }
 
-export function UploadBox({ classId, itemId, a, value, onChange, disabled, sample }: { classId: string; itemId?: string; a: UploadAttrs; value?: UploadAnswer; onChange?: (v: UploadAnswer) => void; disabled?: boolean; sample?: boolean }) {
+export function UploadBox({ classId, itemId, a, value, onChange, disabled, sample, keep }: { /** Files a teacher still has in a version handed in before: taking one out here doesn't delete it. */ keep?: Set<string>; classId: string; itemId?: string; a: UploadAttrs; value?: UploadAnswer; onChange?: (v: UploadAnswer) => void; disabled?: boolean; sample?: boolean }) {
   const files = value?.files ?? [];
   const [busy, setBusy] = useState<{ name: string; p: number }[]>([]);
   const [error, setError] = useState('');
@@ -125,7 +125,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
   };
   const remove = (f: SentFile) => {
     onChange?.({ files: files.filter((x) => x.id !== f.id) });
-    removeFile(classId, f).catch(() => {});
+    if (!keep?.has(f.id)) removeFile(classId, f).catch(() => {});
   };
   const pics = kinds.includes('pictures') || kinds.includes('any');
   const what = kinds.includes('any') ? 'Any file' : kinds.map((k) => FILE_KINDS.find((x) => x.k === k)?.label).join(', ');

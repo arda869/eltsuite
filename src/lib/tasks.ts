@@ -1,4 +1,5 @@
 import {rehomeActivityPictures} from '../communicative/privatePictures';
+import { versionOf, type Versioned } from './versions';
 import {
   FieldPath,
   collection,
@@ -216,7 +217,7 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null>; given?: true; /** What came back for each recording (src/pronunciation/model.ts). */ say?: import('../pronunciation/model').SayBack[] }; // crit: score per rubric criterion; given: feedback without a mark has gone to the learner
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
-export type AnswerDoc = { /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; /** A survey with names was sent in this task (src/lib/surveyWork.ts). Never saved. */ survey?: boolean; ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; /** On an exam's hand-in: opened again by a teacher, or handed in again and not released yet. */ examOpenAgain?: number; examHeld?: boolean; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
+export type AnswerDoc = { /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; /** A survey with names was sent in this task (src/lib/surveyWork.ts). Never saved. */ survey?: boolean; ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; /** On an exam's hand-in: opened again by a teacher, or handed in again and not released yet. */ examOpenAgain?: number; examHeld?: boolean; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean } & Versioned;
 
 // The answer's "waiting" flag follows each mark and correction, so the Classes list counts
 // only what still needs the teacher (src/lib/needs.ts).
@@ -229,7 +230,7 @@ const waitingPatch = (a: AnswerDoc | undefined, next: Pick<AnswerDoc, 'marks' | 
 // What a teacher gives by hand on an exam waits beside it (examMarks) until its results are released, where the learner
 // can't read it; anywhere else it is on the learner's answer. The server moves it at the release (exam-given.js). Both
 // places are read, and it is written in the one it belongs in now.
-async function giveHand(classId: string, taskId: string, learnerUid: string, knownItem: string | undefined, change: (now: Required<Given>, ungraded: (qid: string) => boolean) => Given | null) {
+async function giveHand(classId: string, taskId: string, learnerUid: string, knownItem: string | undefined, change: (now: Required<Given>, ungraded: (qid: string) => boolean, answer: AnswerDoc | undefined) => Given | null) {
   const ref = answerRef(classId, taskId, learnerUid);
   await runTransaction(db, async (tx) => {
     const a = (await tx.get(ref)).data() as AnswerDoc | undefined, itemId = a?.itemId ?? knownItem;
@@ -239,7 +240,7 @@ async function giveHand(classId: string, taskId: string, learnerUid: string, kno
     const whole = item?.type === 'exam', exam = whole || !!task?.exam, scope = whole ? 'i_' + itemId : 't_' + taskId;
     const beside = doc(db, 'classes', classId, 'examMarks', `${scope}_${learnerUid}`);
     const record = exam ? (await tx.get(beside)).data() as ExamMarks | undefined : undefined, kept = record?.given?.[taskId];
-    const next = change(joinGiven(kept, a), (qid) => !!key?.[qid]?.ungraded);
+    const next = change(joinGiven(kept, a), (qid) => !!key?.[qid]?.ungraded, a);
     if (!next) return;
     const all = { marks: next.marks ?? {}, corrections: next.corrections ?? {} }, toMark = a?.toMark ?? record?.tasks?.[taskId]?.toMark;
     const waiting = waitingPatch(a && { ...a, toMark }, all);
@@ -271,10 +272,13 @@ export async function setCorrection(classId: string, taskId: string, learnerUid:
 
 // The teacher's mark and comment for a long answer. `was` is what the teacher saw before changing it: what another
 // teacher has changed since stays, and if both changed the same thing nothing is saved and the other mark is given back.
-export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null, itemId?: string): Promise<Mark | null> {
+// `version`: the one the teacher read (versionOf). A mark never goes on words handed in after it: it is refused.
+export const NEWER_VERSION = 'newer-version';
+export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null, itemId?: string, version?: number): Promise<Mark | null> {
   let theirs: Mark | null = null;
-  await giveHand(classId, taskId, learnerUid, itemId, (now, ungraded) => {
+  await giveHand(classId, taskId, learnerUid, itemId, (now, ungraded, answer) => {
     theirs = null;
+    if (version !== undefined && versionOf(answer, qid) !== version) throw Object.assign(new Error('A newer version was handed in.'), { code: NEWER_VERSION });
     const mine: Mark = ungraded(qid) ? { score: null, comment: mark.comment, ...(mark.given && mark.comment.trim() ? { given: true as const } : {}) } : mark, there = now.marks[qid] ?? null;
     const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, there);
     if (both.clash) { theirs = there; return null; }

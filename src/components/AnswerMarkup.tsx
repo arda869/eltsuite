@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { AnswerNotes, type Talking } from '../comments/AnswerNotes';
+import { placed } from '../lib/versions';
 import { addAnnotation, removeAnnotation, type Annotation, type Code } from '../lib/annotations';
 
 // A learner's long answer as text, with the teacher's codes, highlights and comments on it.
@@ -12,7 +13,9 @@ export function segments(text: string, anns: Annotation[]) {
   return pts.slice(0, -1).map((s, i) => ({ s, e: pts[i + 1], text: text.slice(s, pts[i + 1]), anns: anns.filter((a) => a.start <= s && a.end >= pts[i + 1] && a.end > a.start) }));
 }
 
-export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, onPick, talking, of = '' }: { /** Opens a mark to see and change what is behind it. */ onPick?: (id: string) => void; text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void; talking?: Talking; of?: string }) {
+export function AnswerMarkup({ text, anns: all, codes, editable, onAdd, onRemove, onPick, talking, of = '' }: { /** Opens a mark to see and change what is behind it. */ onPick?: (id: string) => void; text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void; talking?: Talking; of?: string }) {
+  // A note made on words that have changed since isn't drawn on the words there now.
+  const { on: anns, off } = placed(text, all);
   const parts = segments(text, anns), endsHere = (e: number) => anns.filter((a) => a.end === e && a.kind !== 'comment' && (a.kind === 'code' || (editable && onRemove)));
   return (
     <div className="am"><AnswerNotes {...{ of: 'answer:' + of, anns, codes, editable, onAdd, onRemove, talking }}>
@@ -35,7 +38,9 @@ export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, onP
         );
       })}
       {!text && <span className="hint">No answer yet.</span>}
-    </AnswerNotes></div>
+    </AnswerNotes>
+      {off.length > 0 && <ul className="am-off" aria-label="Notes on words that have changed">{off.map((a) => <li key={a.id}>“{a.quote}”{a.code && <> <span className={'am-code' + (a.code === '✓' ? ' good' : '')}>{a.code}</span></>}{a.replies[0]?.text && ` ${a.replies[0].text}`} <span className="hint">These words have changed.</span>{editable && onRemove && <button type="button" className="am-x" onClick={() => onRemove(a.id)} aria-label={`Remove the note on “${a.quote}”`}>×</button>}</li>)}</ul>}
+    </div>
   );
 }
 
