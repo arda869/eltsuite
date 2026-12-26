@@ -103,18 +103,18 @@ const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
-  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
-  maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
-  balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number.' },
-  fruit: { touch: 'Tap the fruit with the right word.', keys: 'Or press its number.' },
+  popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number: 1, 2, 3…' },
+  maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys, or W, A, S and D.' },
+  balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number: 1, 2, 3…' },
+  fruit: { touch: 'Tap the fruit with the right word.', keys: 'Or press its number: 1, 2, 3…' },
   // The word is asked, and its group is the answer.
-  sort: { ask: (i) => i.w, answer: (i) => i.c, shown: true, choices: MOST_GROUPS, touch: 'Drag the word to its truck, or tap the truck.', keys: 'Or press the truck’s number.', problem: sortProblem },
+  sort: { ask: (i) => i.w, answer: (i) => i.c, shown: true, choices: MOST_GROUPS, touch: 'Drag the word to its truck, or tap the truck.', keys: 'Or press the truck’s number: 1, 2, 3…', problem: sortProblem },
   // It is over for a word when it has walked past too often, so one word never ends the game.
-  safari: { tall: true, ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press its number.' },
-  drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for small and 2 for big.' },
+  safari: { tall: true, ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press its number: 1, 2, 3…' },
+  drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for the small drum and 2 for the big one.' },
   potato: { tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
   train: { tall: true, ...SENTENCE('train'), ask: (i) => i.c || 'Put the words in order.', rush: { name: 'The train leaves', hint: 'It waits longer for a longer sentence. Turned off, it waits until the sentence is ready.', ends: (i) => trainLeaves(tokensOf(sentenceOf(i.w)).length) }, touch: 'Tap the words in order, or drag them to the train.', keys: 'Or press the first letter of a word.' },
-  bugs: { tall: true, ...SENTENCE('bugs'), ask: (i) => { const n = huntOf(i).bugs.length; return n === 1 ? 'Find the mistake and correct it.' : `Find ${n} mistakes and correct them.`; }, plain: 'mend', steps: (i) => huntOf(i).bugs.map((b) => b.put.join(' ')), touch: 'Tap a word that is wrong, then choose the right one. Some bugs sit on words that are fine.', keys: 'Or use Tab and Enter.' },
+  bugs: { tall: true, ...SENTENCE('bugs'), ask: (i) => { const n = huntOf(i).bugs.length; return n === 1 ? 'Find the mistake and correct it.' : `Find ${n} mistakes and correct them.`; }, plain: 'mend', steps: (i) => huntOf(i).bugs.map((b) => b.put.join(' ')), touch: 'Tap a word that is wrong, then choose the right one. Some bugs sit on words that are fine.', keys: 'Or use the arrow keys and Enter, then press the number of the right words.' },
   echo: { tall: true, ...SENTENCE('echo'), ask: (i) => i.c || 'Listen, then build the sentence.', touch: 'Tap Listen, then tap the bubbles in order.', keys: 'Or press the space bar, then the first letter of each word.' },
   noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK,
 };

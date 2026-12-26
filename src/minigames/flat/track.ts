@@ -96,6 +96,7 @@ export function track(s: Sheet): World {
     },
     steer: (m: MiniSteer | null) => { if (!m || !isSteer3(m.v)) return; const k = `${m.t}:${m.u}`; if (k === key3) return; key3 = k; now3 = m.v; steered = m.t; },
     press: (id) => { const l = Number(id.slice(1)) as Lane; if (calm) go(l); else send(l); },
+    where: () => { const [X, Y] = see(camX, 0.9, 0); return { x: X / s.w, y: Y / s.h }; },
     move: (to) => { if (calm && to === 'up') go(pose(now).lane); else if (!calm || to === 'left' || to === 'right') send(to); },
     key: (k) => { const to = KEYS[k.toLowerCase()], l = Number(k) - 1; if (to) { if (calm && to === 'up') go(pose(now).lane); else send(to); return true; } if (l >= 0 && l < TRACKS) { if (calm) go(l as Lane); else send(l as Lane); return true; } return false; },
     tap: (x) => { const a = see(-WIDE, 0, 1)[0], b = see(WIDE, 0, 1)[0], l = clamp(Math.round(((x * s.w - a) / (b - a)) * 2), 0, 2) as Lane; if (calm) go(l); else send(l); },

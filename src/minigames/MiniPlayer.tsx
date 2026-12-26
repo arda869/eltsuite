@@ -8,7 +8,8 @@ import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
-import { MINI_WHOLE } from './together';
+import { keyed, MINI_WHOLE } from './together';
+import { ARROWS, choiceOf, notForGame, pressesIt, stepTo, WASD } from '../lib/gameKeys';
 import { canDraw } from '../lib/canDraw';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
@@ -53,7 +54,6 @@ const EYE = 'M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12zM12 9a3 3 0 1 0
 const STEERS: [Move, string, string][] = [['left', 'Go left', 'M14.500 5l-7 7 7 7'], ['right', 'Go right', 'M9.500 5l7 7-7 7'], ['up', 'Jump', 'M5 14.500l7-7 7 7'], ['down', 'Slide', 'M5 9.500l7 7 7-7']];
 const HEART = 'M12 21C5 16 2 12.5 2 8.5 2 5.5 4.3 3.5 7 3.500c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2 5 5 0 4-3 7.5-10 12.500z', STAR = 'M12 2l3 6.5 7 .9-5.1 4.9 1.3 7L12 17.900l-6.2 3.4 1.3-7L2 9.400l7-.9z';
 const clockWords = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const ARROWS: Record<string, Move> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 // A … on its own stands for a word that is left out: it shows as a line to fill.
 const withGaps = (t: string) => t.split(/(?<=^|\s)…(?=$|[\s.,?;:])/).flatMap((x, i) => (i ? [<span key={i} className="mini-gap"><b className="mini-said">gap</b></span>, x] : [x]));
 const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -72,6 +72,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const [size, setSize] = useState({ w: 0, h: 0, safe: { top: 0, right: 0, bottom: 0, left: 0 } as Edges });
   const [width, setWidth] = useState(0), [screen, setScreen] = useState(() => (typeof window === 'undefined' ? 800 : window.innerHeight));
   const [spare, setSpare] = useState(0);
+  // The keyboard is in use: the numbers of the answers show.
+  const [byKey, setByKey] = useState(false);
   const outer = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), safe = useRef<HTMLSpanElement>(null), layer = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null), world = useRef<World | null>(null), sounds = useRef<Sounds>(), voice = useRef<MiniVoice | null>(null);
   // For somebody who can't hear, and for a device that has no voice: the word is shown for a moment instead of said.
@@ -119,7 +121,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     return {
       turn,
       right: () => { const c = word(); if (!c) return; commit(answerRight(now.current.game, c.p, c.i, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), true, kindOf(now.current.game.game).answer(c.it)); setSaid(`Right. ${stop(kindOf(now.current.game.game).name(c.it))}`); },
-      wrong: (what: string) => { const c = word(); if (!c) return; commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), false, what); },
+      wrong: (what: string) => { const c = word(); if (!c) return; setSaid(`Not ${stop(what)}`); commit(answerWrong(now.current.game, c.p, c.i, what, g(), now.current.me)); tell(c.i, kindOf(now.current.game.game).name(c.it), false, what); },
       caught: () => { const c = word(); if (c) commit(caught(now.current.game, c.p, c.i, g())); },
       placed: (n: number) => { const c = word(); if (c) commit(lettersPlaced(c.p, c.i, n, g())); },
       mended: (n: number) => { const c = word(); if (c) commit(partMended(c.p, c.i, n, g())); },
@@ -127,6 +129,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         const c = word(); if (!c) return;
         const { game: q, me: by, people: all } = now.current, next = replied(q, c.p, v, g(), by, all), a = markOf(c.p, c.i), b = markOf(next, c.i);
         if (next === c.p) return;
+        if ((b.n ?? 0) > (a.n ?? 0)) setSaid(`Not ${stop(b.w?.[b.w.length - 1] ?? 'that')}`);
         commit(next);
         if (b.r || (b.n ?? 0) > (a.n ?? 0)) tell(c.i, c.it.w, !!b.r, b.r ? (v.startsWith('a:') && v.slice(2)) || kindOf(q.game).answer(c.it) : b.w?.[b.w.length - 1] ?? '');
       },
@@ -207,7 +210,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       const { people: all, me: by, face: own } = now.current, key = id === by ? own : all.find((p) => p.id === id)?.avatar, had = faces.current.get(id + key); if (had) return had;
       const p: { img: HTMLImageElement | null } = { img: null }; faces.current.set(id + key, p); void import('./flat/faces').then((m) => m.faceOf(key, id)).then((i) => { p.img = i; }, () => {}); return p;
     },
-    tally: setExtra, mine: () => { const m = now.current.play?.m; return !m || m.u === now.current.me; }, say: setSaid,
+    tally: setExtra, keyed: (id) => keyed(layer.current?.querySelector(`[data-point="${CSS.escape(id)}"]`)), mine: () => { const m = now.current.play?.m; return !m || m.u === now.current.me; }, say: setSaid,
   }), [act, listen, readOut]);
 
   /** In: this screen starts, joins or goes on with the game, in a picture of its own. */
@@ -300,40 +303,54 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // The result, once for each play that ends here.
   useEffect(() => {
     if (!over || !play || !inside || told.current === play.go) return;
-    told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
+    told.current = play.go; sounds.current!.play('end'); { const r = resultOf(game, play); onDone?.(r); setSaid(['Finished.', ending && stop(ending.title), kind.talk ? stop(many(r.right, kind.noun)) : `${r.right} of ${r.total} right.`].filter(Boolean).join(' ')); } root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A button in the picture goes when its word is over. The keyboard stays in the game.
   const within = useRef(false);
-  useEffect(() => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true }); }, [hits, inside, running]);
+  const stay = useRef(() => { /* Nothing to keep yet. */ });
+  stay.current = () => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true }); };
+  useEffect(() => { stay.current(); });
   const pause = () => { asking.current++; voice.current?.stop(); const p = now.current.play; if (p && !p.d) commit(p.z ? goOn(p, now.current.clock()) : pausePlay(p, now.current.clock())); };
   const hear = () => { const on = !loud; setLoud(on); sounds.current!.on = on; if (on) { sounds.current!.play('tap'); now.current.reading = false; setReading(false); setFlash(''); if (kind.listen) { voiceNow().warm(); if (inside && kind.listen === true) listen(); } } else { asking.current++; voice.current?.stop(); } };
   // Somebody else began the game, and the browser waited for a press here before it would make a sound.
   const wake = () => { if (!waiting) return; setWaiting(false); voice.current?.warm(); if (kind.listen === true) listen(); };
   const read = () => { now.current.reading = true; setReading(true); voice.current?.stop(); listen(); };
+  // Letters are typed into a word, or a word is found by its first one: there they choose nothing. In a game that is steered, W A S D steer.
+  const spells = kind.plain === 'letters' || kind.plain === 'order', steers = !!kind.steers || game.game === 'maze', typed = useRef<((k: string) => boolean) | null>(null);
+  const all = (what: string) => [...(root.current?.querySelectorAll<HTMLButtonElement>(what) ?? [])];
   const key = (e: KeyboardEvent) => {
-    if (!inside || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // On the whole screen the page lies hidden under the game, so Tab goes round in the game.
+    if (e.key === 'Tab' && full) { const b = all('button:not(:disabled), input:not(:disabled)').filter((x) => x.offsetParent), edge = e.shiftKey ? b[0] : b[b.length - 1]; if (b.length && (document.activeElement === edge || (e.shiftKey && document.activeElement === root.current))) { e.preventDefault(); (e.shiftKey ? b[b.length - 1] : b[0]).focus(); } return; }
+    const itself = e.target === e.currentTarget, go = e.key === 'Enter' || e.key === ' ';
+    if ((!inside || over) && go && itself && !still && state !== 'loading') { e.preventDefault(); begin(); return; }
+    if (!inside) return;
     e.stopPropagation();
-    const typing = (e.target as HTMLElement).tagName === 'INPUT';
     if (e.key === 'Escape') { if (!over) pause(); return; }
-    if (!running || over || typing) return;
-    const press = hits.find((h) => h.key === e.key), w = world.current, on = document.activeElement as HTMLElement | null;
-    if (press) { e.preventDefault(); w?.press(press.id); return; }
-    if (e.key in ARROWS) {
+    if (!running || over || notForGame(e) || pressesIt(e)) return;
+    const w = world.current, choose = (b?: HTMLElement) => { e.preventDefault(); if (b && !(b as HTMLButtonElement).disabled) { keyed(b); b.click(); } }, asks = all('.mini-ask .mini-choices button, .mini-ask .mini-row button');
+    const n = choiceOf(e.key, !spells && !steers), way = ARROWS[e.key] ?? (steers ? WASD[e.key.toLowerCase()] : undefined);
+    if (n >= 0 && asks[n]) { choose(asks[n]); return; }
+    const press = hits.find((h) => h.key === e.key) ?? (n >= 0 ? hits.find((h) => h.key === String(n + 1)) : undefined);
+    if (press) { choose(all('.mini-hit').find((b) => b.dataset.point === press.id)); return; }
+    if (way) {
       e.preventDefault();
-      if (w?.move) { w.move(ARROWS[e.key]); return; }
-      const all = [...root.current!.querySelectorAll<HTMLElement>('.mini-hit, .mini-plain button:not(:disabled), .mini-ask button:not(:disabled)')], step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1, at = on ? all.indexOf(on) : -1;
-      all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus();
+      if (w?.move && !asks.length) { w.move(way); const at = w.where?.(), r = layer.current?.getBoundingClientRect(); if (r) keyed(root.current!.querySelector('.mini-pad'), { moved: true, ...(at && { x: r.left + at.x * r.width, y: r.top + at.y * r.height }) }); return; }
+      stepTo((asks.length ? asks : all('.mini-hit, .mini-plain button')).filter((b) => !b.disabled), document.activeElement, way)?.focus({ preventScroll: true });
       return;
     }
+    if (e.key === ' ') { e.preventDefault(); if (!w) choose(all('.mini-plain .mini-listen, .mini-plain .is-one button')[0]); return; }
+    // No word is typed and no answer is M: it turns the sound off and on.
+    if (e.key.toLowerCase() === 'm' && !spells) { hear(); setSaid(loud ? 'Sound off.' : 'Sound on.'); return; }
     if (!w) {
-      // The plain version takes the same keys: a letter of the word, or an answer's number.
-      const all = [...root.current!.querySelectorAll<HTMLButtonElement>('.mini-plain .mini-choices button')], letters = !!root.current!.querySelector('.mini-plain .is-letters');
-      const hit = letters ? all.find((b) => !b.disabled && b.textContent?.toLowerCase() === e.key.toLowerCase()) : /^[1-9]$/.test(e.key) ? all[+e.key - 1] : undefined;
-      if (hit && !hit.disabled) { e.preventDefault(); hit.click(); }
+      // The plain version takes the same keys: a letter of the word, the first letter of a word, or an answer's number.
+      if (kind.plain === 'order') { if (typed.current?.(e.key)) e.preventDefault(); return; }
+      const plain = all('.mini-plain .mini-choices button, .mini-plain .mini-grid button'), hit = kind.plain === 'letters' ? plain.find((b) => !b.disabled && b.textContent?.toLowerCase() === e.key.toLowerCase()) : plain[n];
+      if (hit) choose(hit);
       return;
     }
-    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Tab' && w.key?.(e.key)) e.preventDefault();
+    if (e.key !== 'Enter' && w.key?.(e.key)) e.preventDefault();
   };
 
   // Pressing and dragging what is in the picture, and swiping or tapping the picture itself.
@@ -361,7 +378,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // What the plate says and offers, in a game that is listened to.
   const muted = !!kind.listen && !loud && !reading, hearing = kind.listen === true || (kind.listen === 'after' && (!!mark?.n || !!moment?.ended));
   const plate = !asked ? '' : kind.plate ? kind.plate(ctx!) : kind.listen !== true ? kind.ask(asked) : flash || (moment?.ended ? kind.answer(asked) : reading ? 'Find the word you saw.' : muted ? 'This game needs sound.' : waiting ? 'Tap to hear the word.' : kind.ask(asked));
-  useEffect(() => { if (playing && kind.plate && plate) setSaid(plate); }, [playing, plate]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (playing && kind.plate && plate) setSaid((mark?.r && moment?.ended && game.game !== 'noughts' && !/right/.test(plate) ? 'Right. ' : '') + plate); }, [playing, plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const panel = playing && ctx ? kind.panel?.(ctx) ?? null : null, note = playing && ctx && !panel ? kind.note?.(ctx) ?? '' : '', facts = playing && ctx ? kind.facts?.(ctx) ?? [] : [], signs = facts.some((f) => f.icon);
   useEffect(() => { if (mark?.x && asked && !kind.plate) setSaid(`The answer is ${stop(kind.answer(asked))}`); }, [mark?.x]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -387,7 +404,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
     <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare, wants) }}>
-      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { within.current = e.currentTarget.contains(e.relatedTarget); }} role="group" aria-label={title}
+      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} data-keys={byKey || undefined} tabIndex={-1} onPointerUpCapture={wake} onPointerDownCapture={() => setByKey(false)} onKeyDownCapture={(e) => { if (!notForGame(e) && e.key !== 'Shift') setByKey(true); }} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { const t = e.target as Element, gone = !e.relatedTarget && (!t.isConnected || t.matches(':disabled')); within.current = gone || e.currentTarget.contains(e.relatedTarget); if (gone) requestAnimationFrame(() => stay.current()); }} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : '')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
@@ -395,12 +412,12 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
           <div ref={layer} className="mini-hits">{running && hits.map((h) => (
-            <button key={h.id} type="button" className="mini-hit" data-point={h.id} aria-label={h.label} style={placeOf(h)} onPointerDown={down(h.id)} onPointerMove={moving(!!h.drag)} onPointerUp={up}
+            <button key={h.id} type="button" className="mini-hit" data-point={h.id} data-key={h.key?.trim() || undefined} aria-keyshortcuts={!h.key ? undefined : h.key === ' ' ? 'Space' : spells || steers ? h.key : `${h.key} ${'ABCDEFGHI'[Number(h.key) - 1]}`} aria-label={h.label} style={placeOf(h)} onPointerDown={down(h.id)} onPointerMove={moving(!!h.drag)} onPointerUp={up}
               onPointerCancel={() => { const q = grip.current; grip.current = null; if (q?.moved) world.current?.drag?.(h.id, -1, 2, true); }}
               onClick={(e) => { if (e.detail === 0) world.current?.press(h.id); }}>{h.votes?.length ? <span className="mini-votes">{h.votes.map((n, k) => <i key={k}>{n}</i>)}</span> : null}</button>
           ))}</div>
         </div>}
-        {playing && state === 'plain' && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} picture={(src) => src.startsWith('media:') ? (load ?? (space ? loadFrom(space) : async () => ''))(src.slice(6)) : Promise.resolve(src)} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
+        {playing && state === 'plain' && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} picture={(src) => src.startsWith('media:') ? (load ?? (space ? loadFrom(space) : async () => ''))(src.slice(6)) : Promise.resolve(src)} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} typed={typed} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
         {playing && running && state === 'world' && kind.steers && <div className="mini-frame mini-steer" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           {STEERS.map(([to, name, d]) => <button key={to} type="button" className={'mini-pill mini-round is-' + to} aria-label={name} title={name} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); world.current?.move?.(to); }} onClick={(e) => { if (e.detail === 0) world.current?.move?.(to); }}><Icon d={d} /></button>)}
         </div>}

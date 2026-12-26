@@ -219,7 +219,7 @@ export function bridgeWorld(stage: Stage): World {
     key: (key) => {
       if ([...key].length !== 1 || over || !/[\p{L}\p{N}]/u.test(key)) return false;
       const s = nextSlot(slots, placed), used = new Set(tiles.map((t, i) => (t.used ? i : -1)).filter((i) => i >= 0)), i = s < 0 ? -1 : tileForKey(tiles.map((t) => t.ch), used, slots[s].ch, key);
-      if (i >= 0) press(tiles[i].hit.id); else if (s >= 0) api.sound('tap');
+      if (i >= 0) { api.keyed(tiles[i].hit.id); press(tiles[i].hit.id); } else if (s >= 0) api.sound('tap');
       return true;
     },
     tick: (dt, g) => {

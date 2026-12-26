@@ -107,6 +107,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       key3 = k; now3 = m.v; steered = m.t;
     },
     press: (id) => { const l = Number(id.slice(1)) as Lane; if (calm) go(l); else send(l); },
+    where: () => stage.place(dress.runner.g.position.clone().setY(0.9)),
     move: (to) => { if (calm && to === 'up') go(pose(now).lane); else if (!calm || to === 'left' || to === 'right') send(to); },
     key: (k) => { const to = KEYS[k.toLowerCase()]; const l = Number(k) - 1; if (to) { if (calm && to === 'up') go(pose(now).lane); else send(to); return true; } if (l >= 0 && l < TRACKS) { if (calm) go(l as Lane); else send(l as Lane); return true; } return false; },
     tap: (x) => { const p = stage.point(x, 0.7, { y: 0 }), l = Math.max(0, Math.min(2, Math.round(p.x / WIDE) + 1)) as Lane; if (calm) go(l); else send(l); },

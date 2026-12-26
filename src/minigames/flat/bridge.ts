@@ -107,7 +107,7 @@ export function bridge(s: Sheet): World {
     key: (key) => {
       if ([...key].length !== 1 || over || !/[\p{L}\p{N}]/u.test(key)) return false;
       const i = nextSlot(slots, placed), used = new Set(tiles.flatMap((t, k) => (t.used ? [k] : []))), k = i < 0 ? -1 : tileForKey(tiles.map((t) => t.ch), used, slots[i].ch, key);
-      if (k >= 0) press(tiles[k].hit.id); else if (i >= 0) api.sound('tap');
+      if (k >= 0) { api.keyed(tiles[k].hit.id); press(tiles[k].hit.id); } else if (i >= 0) api.sound('tap');
       return true;
     },
     tick: (dt, g) => {

@@ -74,7 +74,7 @@ export function echo(s: Sheet): World {
       // Somebody who comes back later finds the words, not the call.
       if (now - from < 1.5) { const i = index; void api.read(sentenceOf(words[index].w)).then((ok) => { if (!ok && i === index && back() < 0) silent = true; }); } say();
     },
-    key: (k) => { if ([...k].length !== 1 || over || !heard || back() < 0) return false; const like = bubbles.filter((b) => b.order < 0 && startsWith(b.word, k)), b = like.find((q) => couple(sentence, done, q.id) !== null) ?? like[0]; if (b) press(b.hit.id); return !!b; },
+    key: (k) => { if ([...k].length !== 1 || over || !heard || back() < 0) return false; const like = bubbles.filter((b) => b.order < 0 && startsWith(b.word, k)), b = like.find((q) => couple(sentence, done, q.id) !== null) ?? like[0]; if (b) { api.keyed(b.hit.id); press(b.hit.id); } return !!b; },
     tick: (dt, g) => {
       now = g; if (!ready) return; const P = plan(), t = from < 0 ? -1 : g - from, n = sentence.cars.length, b0 = back(), calling = t >= 0 && b0 < 0 && !over, cx = P.hear.x * s.w, foot = P.seat.y * s.h, k = s.tall ? 1.06 : 1; let clear = 0; party += dt;
       s.scene('cave:' + s.tall, cave);

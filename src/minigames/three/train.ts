@@ -235,7 +235,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
       // The first letter of a word finds its carriage: the one that comes next, if it can be that one.
       if ([...k].length !== 1 || over) return false;
       const like = cars.filter((c) => c.inTrain < 0 && sentence.cars[c.id].toLocaleLowerCase('en').startsWith(k.toLocaleLowerCase('en'))), c = like.find((q) => couple(sentence, place0, q.id) !== null) ?? like[0];
-      if (c) press(c.hit.id); return !!c;
+      if (c) { api.keyed(c.hit.id); press(c.hit.id); } return !!c;
     },
     tick: (dt, g) => {
       now = g;

@@ -107,6 +107,7 @@ export function mazeWorld(stage: Stage): World {
     },
     press: (id) => { const d = Number(id.slice(1)) - 1; if (DOORS[d]) send(runTo(run, now - sent, DOORS[d], shut)); },
     move: (to) => send(runWay(run, now - sent, to, shut)),
+    where: () => stage.place(fox.position),
     tap: (x, y) => {
       const p = stage.point(x, y, { y: 0 }), all: Cell[] = MAZE.flatMap((row, j) => [...row].flatMap((c, i) => (c === '.' ? [{ x: i, y: j }] : [])));
       const near = all.map((c) => ({ c, d: Math.hypot(c.x - 5 - p.x, c.y - 3 - p.z) })).sort((a, b) => a.d - b.d)[0];

@@ -1,3 +1,4 @@
+import type { MutableRefObject } from 'react';
 import { kindOf, type Ctx } from './kinds';
 import { PlainClassic } from './PlainClassic';
 import type { MiniGame } from './model';
@@ -8,10 +9,11 @@ import { PlainDrums, PlainPotato } from './PlainSound';
 
 // The same words and the same rules with nothing drawn in 3D: for a device that can't show the worlds. Every game has
 // it: its letters are put in order, or its answers are chosen (kinds.ts). `hurry`: seconds a word may take.
-export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, read, me, people, now, ctx, picture }: {
+export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen, read, me, people, now, ctx, picture, typed }: {
   game: MiniGame; play: MiniPlay; moment: { i: number; from: number; ended: boolean }; ready: boolean; hurry: number | null; sound: (n: Sound) => void;
   act: { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; steer: (v: unknown) => void; reply: (v: string) => void; mended: (n: number) => void };
-  ctx: Ctx; picture: (src: string) => Promise<string>;
+  /** What a letter does where words are found by their first one. */
+  typed: MutableRefObject<((k: string) => boolean) | null>; ctx: Ctx; picture: (src: string) => Promise<string>;
   /** Says the word again. */
   listen: () => void; read: (text: string) => Promise<boolean>; me: string; people: { id: string; name: string }[]; now: () => number;
 }) {
@@ -36,7 +38,7 @@ export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen
     </>;
   }
   if (kind.plain === 'drums' || kind.plain === 'potato') { const Plain = kind.plain === 'drums' ? PlainDrums : PlainPotato; return <Plain it={it} play={play} moment={moment} off={off} me={me} people={people} now={now} sound={sound} listen={listen} act={act} />; }
-  if (kind.plain === 'order') return <>{rush}<PlainOrder key={moment.i} game={game} play={play} moment={moment} off={off} act={act} sound={sound} read={read} now={now} /></>;
+  if (kind.plain === 'order') return <>{rush}<PlainOrder key={moment.i} game={game} play={play} moment={moment} off={off} act={act} sound={sound} read={read} now={now} typed={typed} /></>;
   if (kind.plain === 'mend') return <PlainMend key={moment.i} it={it} play={play} moment={moment} off={off} act={act} sound={sound} read={read} />;
   const right = kind.answer(it);
   return <>{rush}<div className="mini-choices" role="group" aria-label="Words">{choicesFor(game, moment.i, kind.choices, seed).map((w) => {

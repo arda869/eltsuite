@@ -71,6 +71,8 @@ export type WorldApi = {
   listen: () => void;
   /** Points gathered since the last answer, shown with the score until they are in it. */
   tally: (n: number) => void;
+  /** A key is about to press this hit, chosen by a letter: the others in the copy see it as they see a click. Before the press. */
+  keyed: (id: string) => void;
   /** Read out by a screen reader. */
   say: (words: string) => void;
 };
@@ -96,6 +98,8 @@ export type World = {
   key?: (key: string) => boolean;
   /** An arrow key, or a swipe. */
   move?: (to: Move) => void;
+  /** Where the thing that is steered stands now, as fractions of the frame: where somebody is who steers it with the keys. */
+  where?: () => { x: number; y: number } | undefined;
   /** A tap in the frame, on no hit. */
   tap?: (x: number, y: number) => void;
   /** Anything the kit did not make (what it made is given back for you). */

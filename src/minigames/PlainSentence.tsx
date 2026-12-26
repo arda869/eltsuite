@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { keyed } from './together';
 import type { MiniGame, MiniItem } from './model';
 import { markOf, wordsOf, type MiniPlay } from './rules';
 import { bare, bugOn, chose, complete, couple, crawlers, endOf, huntOf, lineIn, looseOf, mends, PLAYS, sentenceOf, textOf, timesHeard, trainOf, tried, wordsNow } from './sentences';
@@ -10,7 +11,7 @@ import type { Sound } from './sound';
 type Act = { right: () => void; wrong: (said: string) => void; placed: (n: number) => void; mended: (n: number) => void; steer: (v: unknown) => void };
 type Common = { play: MiniPlay; moment: { i: number; from: number; ended: boolean }; off: boolean; act: Act; sound: (n: Sound) => void; read: (text: string) => Promise<boolean> };
 
-export function PlainOrder({ game, play, moment, off, act, sound, read, now }: Common & { game: MiniGame; now: () => number }) {
+export function PlainOrder({ game, play, moment, off, act, sound, read, now, typed }: Common & { game: MiniGame; now: () => number; typed: MutableRefObject<((k: string) => boolean) | null> }) {
   const { i } = moment, words = wordsOf(game), mark = markOf(play, i), line = lineIn(game, words, i), p = mark.p ?? 0, used = trainOf(line, p), whole = sentenceOf(words[i].w);
   const echo = game.game === 'echo', most = Math.max(1, Math.round(game.settings.plays ?? PLAYS)), m = play.m && play.m.t >= moment.from ? play.m : null, heard = echo ? timesHeard(m?.v) : 0;
   const [shown, setShown] = useState(false), timer = useRef(0), done = useRef(0);
@@ -22,16 +23,24 @@ export function PlainOrder({ game, play, moment, off, act, sound, read, now }: C
     void read(whole).then((ok) => { if (ok) return; setShown(true); timer.current = window.setTimeout(() => setShown(false), 1200 + words[i].w.split(' ').length * 420); });
   }, [heard]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const ended = moment.ended;
+  const ended = moment.ended, box = useRef<HTMLDivElement>(null);
+  const take = (c: number) => {
+    const next = couple(line, p, c);
+    if (next === null) { sound('wrong'); act.wrong(tried(line, p, c)); return; }
+    sound('place'); act.placed(next); if (complete(line, next)) act.right();
+  };
+  // The first letter of a word finds it, as in the worlds: the one that comes next, if it can be that one.
+  typed.current = (k) => {
+    if ([...k].length !== 1 || off || !box.current) return false;
+    const like = line.cars.flatMap((x, c) => (!used.includes(c) && x.toLocaleLowerCase('en').startsWith(k.toLocaleLowerCase('en')) ? [c] : [])), c = like.find((x) => couple(line, p, x) !== null) ?? like[0];
+    if (c === undefined) return false;
+    keyed(box.current.querySelector(`[data-point="${echo ? 'b' : 'c'}${c}"]`)); take(c); return true;
+  };
   useEffect(() => { if (mark.r) { sound('word'); void read(whole); } }, [mark.r]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     <p className="mini-line" aria-live="polite">{shown || ended ? whole : <>{textOf(line, p)} {!complete(line, p) && <i aria-label="next word" role="img" />}{endOf(line)}</>}</p>
     {echo && !ended && <button type="button" className="mini-listen" data-point="listen" disabled={off || heard >= most} onClick={() => act.steer({ heard: heard + 1 })}>{!heard ? 'Listen' : heard < most ? `Listen again (${most - heard} left)` : 'You have listened'}</button>}
-    {(!echo || heard > 0) && !shown && <div className="mini-choices is-words" role="group" aria-label="Words">{looseOf(line, `${play.k}:${play.go}:${i}`).map((c) => <button key={c} type="button" data-point={(echo ? 'b' : 'c') + c} disabled={off || used.includes(c)} onClick={() => {
-      const next = couple(line, p, c);
-      if (next === null) { sound('wrong'); act.wrong(tried(line, p, c)); return; }
-      sound('place'); act.placed(next); if (complete(line, next)) act.right();
-    }}>{line.cars[c]}</button>)}</div>}
+    {(!echo || heard > 0) && !shown && <div ref={box} className="mini-choices is-words" role="group" aria-label="Words">{looseOf(line, `${play.k}:${play.go}:${i}`).map((c) => <button key={c} type="button" data-point={(echo ? 'b' : 'c') + c} disabled={off || used.includes(c)} onClick={() => take(c)}>{line.cars[c]}</button>)}</div>}
   </>;
 }
 

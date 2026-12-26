@@ -68,6 +68,7 @@ export function maze(s: Sheet): World {
     },
     press: (id) => { const d = Number(id.slice(1)) - 1; if (DOORS[d]) send(runTo(run, now - sent, DOORS[d], shut)); },
     move: (to) => send(runWay(run, now - sent, to, shut)),
+    where: () => { const [X, Y] = AT(runner(run, now - sent)); return { x: X / 1000, y: Y / 750 }; },
     tap: (x, y) => {
       const X = x * s.w, Y = y * s.h, all: Cell[] = MAZE.flatMap((row, j) => [...row].flatMap((c, i) => (c === '.' ? [{ x: i, y: j }] : [])));
       const near = all.map((c) => ({ c, d: Math.hypot((AT(c)[0] - X) / W, (AT(c)[1] - Y) / H) })).sort((a, b) => a.d - b.d)[0];

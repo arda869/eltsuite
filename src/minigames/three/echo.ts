@@ -190,7 +190,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
     key: (k) => {
       if ([...k].length !== 1 || over || !heard || back() < 0) return false;
       const like = bubbles.filter((b) => b.order < 0 && sentence.cars[b.id].toLocaleLowerCase('en').startsWith(k.toLocaleLowerCase('en'))), b = like.find((q) => couple(sentence, done, q.id) !== null) ?? like[0];
-      if (b) press(b.hit.id); return !!b;
+      if (b) { api.keyed(b.hit.id); press(b.hit.id); } return !!b;
     },
   };
 }

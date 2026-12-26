@@ -9,7 +9,7 @@ import { answerRight, askedLater, markOf, noted, seedOf } from './rules';
 const tenth = (n: number) => Math.round(n * 10) / 10;
 export const TRACK: Partial<KindRules> = {
   noun: ['question', 'questions'], later: true, steers: true, plain: 'classic', choices: 3,
-  touch: 'Swipe left or right to change track, up to jump, down to slide.', keys: 'Or use the arrow keys.',
+  touch: 'Swipe left or right to change track, up to jump, down to slide.', keys: 'Or use the arrow keys, or W, A, S and D.',
   ask: (i) => i.c || i.w, answer: (i) => i.w,
   list: (g, play) => linesIn(g, play && seedOf(play)).map((i): MiniItem => { const q = questionOf(i); return { w: q.right, c: i.c.trim() || q.ask }; }),
   hold: () => -0.4,

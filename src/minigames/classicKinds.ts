@@ -122,7 +122,7 @@ const judge = (c: Ctx, v: string): MiniPlay => {
 export const ODD: Partial<KindRules> = {
   noun: ['set', 'sets'], plain: 'classic', hide: ['time'], ask: () => 'Which is the odd one out?', answer: (i) => i.w,
   rush: { name: 'It gets faster', hint: 'Each set has a little less time than the one before.', always: true, ends: (_, placed, n, s) => setTime(s, n, placed > 0) },
-  touch: 'Tap the one that doesn’t belong.', keys: 'Or press its number.',
+  touch: 'Tap the one that doesn’t belong.', keys: 'Or press its number: 1, 2, 3…',
   list: (g) => things(g).map((i) => { const odd = setOf(i).filter((x) => x.odd); return { w: odd.map((x) => x.w).join(' or '), c: odd.map((x) => x.why).filter(Boolean).join(' ') || setOf(i).map((x) => x.w).join(', ') }; }),
   hold: (i) => Math.min(2, i.c.length / 40),
   letters: (g) => Math.max(40, ...things(g).map((i) => i.c.length + 14)),
@@ -167,7 +167,7 @@ export const trayNow = (g: MiniGame, seed: string, i: number): Tray => trayAt(th
 const whole = (g: MiniGame, all: MiniItem[], t: Tray, k: number) => sentenceFor(g.settings.frame ?? '', all[t.answers[k]].w, besideOf(all, t, k));
 export const MISSING: Partial<KindRules> = {
   noun: ['round', 'rounds'], plain: 'classic', fixed: true, perWord: true, hide: ['time', 'shuffle'], ask: () => 'What’s missing?', answer: (i) => i.c,
-  touch: 'Look at everything. Then choose what has gone.', keys: 'Tab to an answer, then Enter.',
+  touch: 'Look at everything. Then choose what has gone.', keys: 'Or press the number of the answer.',
   list: (g, play) => {
     const all = things(g), n = roundsOf(g.settings);
     return Array.from({ length: n }, (_, r) => {

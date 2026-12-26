@@ -84,7 +84,7 @@ export function train(s: Sheet): World {
       say();
     },
     drag: (id, x, y, done) => { const c = cars.find((q) => q.hit.id === id); if (!c || over || c.inTrain >= 0) return; if (done) { c.held = null; if (y < plan().track + 0.04 && y > 0) press(id); return; } c.held = [x * s.w, y * s.h + high() / 2]; },
-    key: (k) => { if ([...k].length !== 1 || over) return false; const like = cars.filter((c) => c.inTrain < 0 && startsWith(c.word, k)), c = like.find((q) => couple(sentence, place, q.id) !== null) ?? like[0]; if (c) press(c.hit.id); return !!c; },
+    key: (k) => { if ([...k].length !== 1 || over) return false; const like = cars.filter((c) => c.inTrain < 0 && startsWith(c.word, k)), c = like.find((q) => couple(sentence, place, q.id) !== null) ?? like[0]; if (c) { api.keyed(c.hit.id); press(c.hit.id); } return !!c; },
     tick: (dt, g) => {
       now = g; if (!ready) return; const waits = trainLeaves(sentence.cars.length), left = 1 - (g - from) / waits, H = high(), line = plan().track * s.h;
       if (RUSH && !over && left < 0.2 && !warned && left > 0) { warned = true; api.sound('go'); api.say('The train leaves soon.'); }
