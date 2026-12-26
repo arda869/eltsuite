@@ -448,7 +448,7 @@ export async function startSessionWith(me: Person, guests: Person[], title: stri
   const c = inChat ?? ({ id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat);
   const text = `Join me in the recording studio${title ? `: ${title}` : ''}. Open the link, put on headphones, and we’ll meet in a call and record together.`;
   await sendMsg(c, me, {
-    text: `${text} ${link}`,
+    text: `${text} Join the recording`, // as the message reads: the list and Home show it
     content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: text + ' ' }, { type: 'text', text: 'Join the recording', marks: [{ type: 'link', attrs: { href: link } }] }] }] },
     blocks: 0,
     mentions: guests.map((g) => g.key),
