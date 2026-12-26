@@ -32,7 +32,9 @@ export function publishedTasks(activity: HubActivity, selected: Set<string>): Im
     const notes = task && selected.has(task) && sections.some(item => item.id === task && item.audience === 'learner') ? teacherSectionNotes(section) : null;
     if (notes) own.set(task, notes);
   }
-  const standaloneNotes = sections.filter(section => section.audience === 'teacher' && !own.has(section.id.slice(0, -'-notes'.length))).flatMap(section => {
+  // The notes of a task that wasn't chosen stay behind with it.
+  const mains = new Set(sections.filter(section => section.audience === 'learner').map(section => section.id));
+  const standaloneNotes = sections.filter(section => section.audience === 'teacher' && !(section.id.endsWith('-notes') && mains.has(section.id.slice(0, -'-notes'.length)))).flatMap(section => {
     const notes = teacherSectionNotes(section);
     // A generated key belongs beside its learner task, rather than as a duplicate hidden task.
     if (!notes) return [];

@@ -45,4 +45,8 @@ assert.match(imported[1].notes, /Suggested response/);
 assert.equal(imported[2].hidden, false);
 assert.equal(imported[2].notes, undefined, 'generated key lives with its task, not as duplicate notes');
 assert.equal(JSON.stringify(imported[2].content).includes('Tell a short story'), false);
+const part = (id, audience) => ({ id, title: id, audience, kind: audience === 'teacher' ? 'notes' : 'task', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `Words of ${id}` }] }] } });
+const some = publishedTasks({ editorSections: [part('one', 'learner'), part('one-notes', 'teacher'), part('two', 'learner'), part('two-notes', 'teacher'), part('hidden-notes', 'teacher')] }, new Set(['two']));
+assert.deepEqual(some.map(task => task.title).sort(), ['hidden-notes', 'two'], 'the notes of a task left out stay behind');
+assert.match(some.find(task => task.title === 'two').notes, /Words of two-notes/);
 console.log('PASS Resource Hub generated key is idempotent, preserves manual guidance, and Class split hides answers.');

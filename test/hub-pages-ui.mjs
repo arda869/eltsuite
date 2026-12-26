@@ -103,9 +103,10 @@ try {
   }
   pass('the learner pages and PDF hold no teacher’s notes');
 
-  // Two stories are two sheets, each with its own story and its own cards.
+  // Two stories are two sets of cards to cut out, each under its own name, with no page about them (test/hub-learner-sheets.mjs has the lines that name a worksheet).
   const lines = editions[0].learner.split('<div class="unit task"').slice(1).map(unit => [...unit.matchAll(/class="ws-ref"[^>]*><b>(Worksheet \d)/g)].map(match => match[1]).join());
-  assert.deepEqual(lines.filter(Boolean), ['Worksheet 1', 'Worksheet 1']);
+  assert.deepEqual(lines.filter(Boolean), []);
+  for (const story of ['Stranded overnight', 'The wrong house']) assert.match(text(editions[0].learner), new RegExp(story), `${story} has its cards`);
 
   // In the Hub: the cards use the saved pictures; one in an older look is drawn again on the spot.
   const cardPicture = title => page.locator('.hb-pic').filter({ has: page.locator('img') }).and(page.locator(`xpath=//*[contains(., ${JSON.stringify(title)}) and (self::article or self::li or self::button or self::a or contains(@class,"hb-"))]//*[contains(@class,"hb-pic")]`)).first();
