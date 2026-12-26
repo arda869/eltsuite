@@ -27,6 +27,15 @@ export function useClassAnswers(classId: string, on = true) {
   const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
   return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
 }
+/** The answers to one lesson, with the scores of an exam. For teachers. */
+export function useItemAnswers(classId: string, itemId: string, exam: boolean) {
+  const [list, setList] = useState<AnswerDoc[]>([]);
+  useEffect(() => {
+    if (!classId || !itemId) return;
+    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
+  }, [classId, itemId]);
+  return useWithExamMarks(classId, list, exam);
+}
 /** `teacher`: with the scores of exams whose results aren't released, which a learner can't read. */
 export function useMyAnswers(classId: string, uid?: string, teacher = false) {
   return useMyAnswersState(classId, uid, teacher).list;
@@ -103,6 +112,12 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const outOf = total + blank;
   const pct = outOf > 0 && !toMark && !again ? Math.round((score / outOf) * 100) : null;
   return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct, late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+}
+
+/** The class's average on one item: the mean of its learners' own results, whatever the number of their tasks. */
+export function itemAverage(results: Pick<ItemResult, 'pct'>[]): number | null {
+  const given = results.flatMap((r) => (r.pct === null ? [] : [r.pct]));
+  return given.length ? Math.round(given.reduce((s, v) => s + v, 0) / given.length) : null;
 }
 
 // How far the class has got with one item: learners who have handed it in (or finished it)
