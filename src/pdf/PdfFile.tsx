@@ -22,6 +22,7 @@ import { HighlightTool } from '../editor/Highlight';
 import { ProsodyTool } from '../editor/Prosody';
 import { SymbolTool } from '../editor/Symbols';
 import { DefinitionPop } from '../editor/Definition';
+import { drawSafely, safeNodes } from '../editor/drawSafely';
 import { tell } from '../lib/ask';
 import { keyLabel, keyHint } from '../lib/keys';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
@@ -81,7 +82,7 @@ import './screen/screen.css';
 // changes live. The boxes hold anything a lesson can: text, IPA, gaps, choices.
 
 const PdfDocument = Document.extend({ content: 'pdfBlock' });
-const NODES = [...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock];
+const NODES = safeNodes([...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock]);
 
 type Slots = { menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null; toolSlot?: HTMLElement | null };
 type Props = { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** Who has the file, and how somebody named with @ in a comment hears of it. */ known?: FileTalk['known']; onNamed?: FileTalk['onNamed']; /** What File does with the file itself. */ fileRows?: FileRows } & Slots;
@@ -148,6 +149,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         NewerGuard,
       ],
       editable: canEdit,
+      onBeforeCreate: ({ editor: e }) => drawSafely(e),
       editorProps: { attributes: { class: 'pdf-doc', spellcheck: 'true', 'aria-label': 'Notes on the PDF' } },
     },
     [session],

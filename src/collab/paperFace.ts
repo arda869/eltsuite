@@ -30,6 +30,8 @@ const FACE_CSS = `
 `;
 
 function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererProps): ReturnType<NodeViewRenderer> {
+  // Before the page has been put in place, an element has no view yet; it is asked for again a moment later.
+  if (!view.dom) return view;
   const host = document.createElement('div');
   host.className = 'pf-host';
   const paper = document.createElement('div');
