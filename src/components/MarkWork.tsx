@@ -2,6 +2,7 @@
 // same window a teacher has while teaching (AnswerWindow in LivePanel.tsx). It opens from what waits on
 // the class page and from Reports → To mark.
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import type { ClassDoc } from '../lib/classes';
@@ -10,7 +11,7 @@ import { loadKey, openCopy, taskRef, type AnswerDoc, type AnswerKey, type Task }
 import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnswerWindow } from './LivePanel';
-import { EXAM_MARKER } from '../lib/needs';
+import { EXAM_MARKER, onlySay, sayPage } from '../lib/needs';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
 import { Loader } from './Loader';
@@ -18,9 +19,12 @@ import { Window } from './Window';
 
 /** `start`: the piece to open first. `reading`: opened from a result to read the answers, not from what waits to be marked. The list is kept as it was when the window opened, so marking one never moves the others. */
 export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: ClassDoc; pieces: Piece[]; answers: AnswerDoc[]; start?: Piece; reading?: boolean; onClose: () => void }) {
-  const [list] = useState(pieces);
-  const [at, setAt] = useState(() => Math.max(0, start ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
-  const piece = list[at];
+  // A recording has a page of its own, where the teacher listens, writes and sends. The rest goes one after another here.
+  const alone = reading ? null : start && onlySay(start.answer), to = alone ? sayPage(c.id, start!.answer, alone) : '', navigate = useNavigate();
+  useEffect(() => { if (to) navigate(to); }, [to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [list] = useState(() => (reading ? pieces : pieces.filter((p) => !onlySay(p.answer))));
+  const [at, setAt] = useState(() => Math.max(0, start && !alone ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
+  const piece = to ? undefined : list[at];
   const [loaded, setLoaded] = useState<{ id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> } | null>(null);
   const [error, setError] = useState(false), [attempt, setAttempt] = useState(0);
   const notes = useAnnotations(c.id, piece?.taskId ?? '', { teacher: true });

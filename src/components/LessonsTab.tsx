@@ -17,7 +17,7 @@ import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
 import { examsOf, useExamsSettled } from '../lib/examMarks';
-import { classNeeds, itemNeeds } from '../lib/needs';
+import { classNeeds, itemNeeds, onlySay } from '../lib/needs';
 import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
@@ -268,7 +268,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. When the teacher adds them, they appear here.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} items={items} edits={teaches} />
-      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces[0]) : null} />}
+      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
         <>

@@ -9,6 +9,8 @@ import { NewClassDialog } from '../components/NewClassDialog';
 import { isNow, occurrences, saveMyZone, useTeacherSessions, type Occurrence } from '../lib/sessions';
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { useAppOn } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
@@ -25,7 +27,7 @@ import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes
 import { isTaught, nextLesson, time } from '../lib/classList';
 import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
-import { classNeeds, needsLabels, answerNeeds, filesToMark } from '../lib/needs';
+import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { useChats, unreadIn } from '../lib/chat';
@@ -66,6 +68,17 @@ const MAKE: { app: string; label: string; icon: string; make?: DocKind; to?: str
   { app: 'media', label: 'Video', icon: 'video', to: '/media/video/new' },
   { app: 'pdf', label: 'PDF', icon: 'annotate', to: '/pdf' },
 ];
+
+/** The names of these tasks, as they arrive. '' for one that has none, or can't be read. */
+function useTaskNames(paths: string[]) {
+  const [names, setNames] = useState<Record<string, string>>({}), key = [...new Set(paths)].sort().join(' ');
+  useEffect(() => {
+    let on = true;
+    for (const p of key.split(' ').filter(Boolean)) void getDoc(doc(db, p)).then((s) => String(s.data()?.title ?? ''), () => '').then((t) => { if (on) setNames((m) => ({ ...m, [p]: t })); });
+    return () => { on = false; };
+  }, [key]);
+  return names;
+}
 
 type Coming = { key: string; at: number; end: number; title: string; c?: ClassDoc; item?: Item; o?: Occurrence };
 const colours = (c?: ClassDoc) => (c ? { ['--cc' as string]: theme(c.themeColor).accent, ['--accent' as string]: theme(c.themeColor).accent } : {}) as CSSProperties;
@@ -126,16 +139,34 @@ export function HomePage() {
     open(`/doc/${id}`);
   };
 
+  // Files and recordings that wait, one for each piece of work: a group's is one. A file is handed in when its task is, and
+  // waits until it is marked: the same as To mark.
+  const sent = useMemo(() => {
+    const seen = new Set<string>();
+    return (withClasses ? active : []).flatMap((c) => (waiting[c.id] ?? []).flatMap((a) => {
+      const item = (items[c.id] ?? []).find((i) => i.id === a.itemId), need = answerNeeds(a, item), group = groupKey(a);
+      if (!item || (!need.mark && !need.corrections) || (group && seen.has(group))) return [];
+      if (group) seen.add(group);
+      return filesWaiting(a).map((w) => ({ c, item, a, w }));
+    }));
+  }, [active, waiting, items, withClasses]);
+  const taskNames = useTaskNames(sent.map(({ c, a }) => `classes/${c.id}/items/${a.itemId}/tasks/${a.taskId}`));
   // What waits for the teacher: unread chats, work handed in, self-practice due soon. Answers to mark are on each class.
-  // A file is handed in when its task is, and waits until it is marked: the same as To mark.
   const needs = useMemo(() => {
-    const now = Date.now(), files = new Set(active.flatMap((c) => (waiting[c.id] ?? []).flatMap((a) => (answerNeeds(a, (items[c.id] ?? []).find((i) => i.id === a.itemId)).mark ? filesToMark(a) : []))));
+    const now = Date.now(), handed = new Map((hand ?? []).map((h) => [h.id, h]));
+    const work = sent.flatMap(({ c, item, a, w }) => {
+      const h = handed.get(w.files.at(-1)!.id), named = taskNames[`classes/${c.id}/items/${a.itemId}/tasks/${a.taskId}`];
+      // Its name, once we have it: the task’s, or the lesson’s for a task without one.
+      if (!h || (w.say && named === undefined)) return [];
+      const what = w.say ? `“${named || item.title}”` : w.files.length > 1 ? `${w.files.length} files` : h.name;
+      return [{ at: h.at, key: 'h' + c.id + h.id, icon: w.say ? 'mic' : 'upload', title: `${h.learner} ${w.say ? 'recorded' : 'handed in'} ${what}${w.again ? ' again' : ''}`, sub: `${c.name} · ${ago(h.at)}`, to: w.say ? sayPage(c.id, a, w.qid) : `/class/${c.id}` }];
+    });
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
-      ...(withClasses ? (hand ?? []).filter((h) => files.has(h.id)) : []).sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
+      ...work.sort((a, b) => b.at - a.at).slice(0, 4),
       ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
-  }, [chats, hand, waiting, active, items, uid, withClasses]);
+  }, [chats, hand, sent, taskNames, active, items, uid]);
 
   const head = (id: string, title: string, to: string, all: string, link = true) => <header className="hm-h"><h2 id={id}>{title}</h2>{link && <Link to={to}>{all}</Link>}</header>;
   const said = (kick: ReactNode, title: string, sub: ReactNode, acts: ReactNode) => (

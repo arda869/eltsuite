@@ -45,9 +45,28 @@ export function answerNeeds(a: NeedsAnswer, item: NeedsItem | null | undefined):
   return { mark: !!a.checked && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
 }
 
-/** The files in one answer that still wait for a mark. */
-export const filesToMark = (a: NeedsAnswer): string[] => (a.toMark ?? []).filter((id) => !isMarked(a.marks?.[id]))
-  .flatMap((id) => ((a.responses as Record<string, { files?: { id: string }[] } | undefined> | undefined)?.[id]?.files ?? []).map((f) => f.id));
+type Sent = { id: string; name?: string; secs?: number };
+/** One question’s files that wait for the teacher. `say`: they are tries at a pronunciation practice (src/pronunciation). */
+export type FilesWaiting = { qid: string; files: Sent[]; say: boolean; again: boolean };
+/** What was sent as files in one answer and still waits, one for each question. A recording waits until the newest one has been
+ * answered, whatever was sent before it. */
+export function filesWaiting(a: NeedsAnswer): FilesWaiting[] {
+  const ids = new Set([...(a.toMark ?? []), ...Object.keys(a.corrections ?? {}).filter((id) => a.corrections![id]?.status === 'resubmitted')]);
+  return [...ids].flatMap((qid) => {
+    const files = (a.responses as Record<string, { files?: Sent[] } | undefined> | undefined)?.[qid]?.files ?? [], say = typeof files[0]?.secs === 'number';
+    if (!files.length) return [];
+    const back = a.corrections?.[qid]?.status === 'resubmitted';
+    if (say ? a.marks?.[qid]?.say?.some((b) => b.file === files.at(-1)!.id) : isMarked(a.marks?.[qid]) && !back) return [];
+    return !back && isMarked(a.marks?.[qid]) ? [] : [{ qid, files, say, again: say && files.length > 1 }];
+  });
+}
+/** Where a recording is listened to and answered: the page for its practice, open at this learner. */
+export const sayPage = (classId: string, a: Pick<NeedsAnswer, 'itemId' | 'taskId'> & { learnerUid?: string }, qid: string) => `/pronunciation/check/${classId}/${a.itemId}/${a.taskId}/${qid}${a.learnerUid ? `?of=${a.learnerUid}` : ''}`;
+/** The practice in this work, when its recordings are all that waits in it. */
+export function onlySay(a: NeedsAnswer): string | null {
+  const waits = [...(a.toMark ?? []).filter((id) => !isMarked(a.marks?.[id])), ...Object.keys(a.corrections ?? {}).filter((id) => a.corrections![id]?.status === 'resubmitted')], say = filesWaiting(a).filter((x) => x.say).map((x) => x.qid);
+  return waits.length && waits.every((id) => say.includes(id)) ? say[0] : null;
+}
 
 // Whether the stored flag should change: true or false to write, null to leave it.
 export function waitingChange(a: NeedsAnswer, item: NeedsItem | null | undefined): boolean | null {

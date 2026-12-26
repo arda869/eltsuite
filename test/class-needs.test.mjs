@@ -1,7 +1,7 @@
 // What a class shows as waiting for the teacher: work to mark and corrections (SOW-004, 3.08 and 3.09).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerNeeds, classNeeds, itemNeeds, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
+import { answerNeeds, classNeeds, filesWaiting, itemNeeds, onlySay, sayPage, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
 import { cutBy, cutQuestion, joinGiven, nextSettling, withExamMarks } from '../src/lib/examResults.ts';
 import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
 import { joinGiven as onServer } from '../functions/learning/exam-given.js';
@@ -157,4 +157,21 @@ test('the teacher’s page writes the flag only when it is out of step', () => {
   assert.equal(waitingChange(answer({ waiting: true, marks: { w1: { score: 1, comment: '' } } }), lesson), false);
   assert.equal(waitingChange({ itemId: 'ex', taskId: '__exam__', learnerId: 'one', checked: false, examSubmittedMs: 5, waiting: true }, { ...exam, examReleased: true }), false);
   assert.equal(waitingChange(answer({ waiting: true }), null), null, 'leave answers to a removed lesson alone');
+});
+
+test('each piece of work with files waits once, until the newest one has been answered', () => {
+  const say = (...files) => ({ s1: { files: files.map((id) => ({ id, secs: 4 })) } }), again = { s1: { status: 'resubmitted' } };
+  const one = answer({ toMark: ['s1'], responses: say('a'), learnerUid: 'mia' });
+  assert.deepEqual(filesWaiting(one).map((x) => [x.qid, x.say, x.again]), [['s1', true, false]]);
+  assert.equal(onlySay(one), 's1');
+  assert.equal(sayPage('c1', one, 's1'), '/pronunciation/check/c1/i1/t1/s1?of=mia');
+  // Two tries are one piece of work, and an answered one is none.
+  const two = answer({ toMark: ['s1'], responses: say('a', 'b'), marks: { s1: { score: null, given: true, say: [{ file: 'a' }] } }, corrections: again });
+  assert.deepEqual(filesWaiting(two).map((x) => [x.files.length, x.again]), [[2, true]]);
+  assert.deepEqual(filesWaiting({ ...two, marks: { s1: { score: null, given: true, say: [{ file: 'a' }, { file: 'b' }] } } }), []);
+  const file = answer({ toMark: ['u1'], responses: { u1: { files: [{ id: 'f' }, { id: 'g' }] } } });
+  assert.deepEqual(filesWaiting(file).map((x) => [x.qid, x.say, x.files.length]), [['u1', false, 2]]);
+  assert.equal(onlySay(file), null);
+  assert.deepEqual(filesWaiting({ ...file, marks: { u1: { score: 4 } } }), []);
+  assert.equal(onlySay(answer({ toMark: ['s1', 'w1'], responses: say('a') })), null, 'writing beside it is marked in the marking window');
 });
