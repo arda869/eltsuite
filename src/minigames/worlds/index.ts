@@ -51,16 +51,16 @@ import trackSimple from './track-simple.webp';
 // A picture of each game's world, 4:3 (960 by 720) like the game's own frame, without its score and clue: on the start page, in My Files and
 // behind a game that isn't ready to play yet. Each game has one for each look; a new game needs all three.
 export const WORLDS: Record<MiniKind, string> = {
-  bridge, popup, maze, balloon, fruit, sort, safari, drums, potato, train, bugs, echo, noughts, odd, missing, track,
+  bridge, popup, maze, balloon, fruit, sort, safari, drums, potato, train, bugs, echo, noughts, odd, missing, track, ladder: popup, double: popup,
 };
 const ADULT: Record<MiniKind, string> = {
   bridge: bridgeAdult, popup: popupAdult, maze: mazeAdult, balloon: balloonAdult, fruit: fruitAdult, sort: sortAdult,
-  noughts: noughtsAdult, odd: oddAdult, missing: missingAdult, track: trackAdult,
+  noughts: noughtsAdult, odd: oddAdult, missing: missingAdult, track: trackAdult, ladder: popupAdult, double: popupAdult,
   train: trainAdult, bugs: bugsAdult, echo: echoAdult, safari: safariAdult, drums: drumsAdult, potato: potatoAdult,
 };
 const SIMPLE: Record<MiniKind, string> = {
   bridge: bridgeSimple, popup: popupSimple, maze: mazeSimple, balloon: balloonSimple, fruit: fruitSimple, sort: sortSimple,
-  noughts: noughtsSimple, odd: oddSimple, missing: missingSimple, track: trackSimple,
+  noughts: noughtsSimple, odd: oddSimple, missing: missingSimple, track: trackSimple, ladder: popupSimple, double: popupSimple,
   train: trainSimple, bugs: bugsSimple, echo: echoSimple, safari: safariSimple, drums: drumsSimple, potato: potatoSimple,
 };
 /** The game in this look: its grown-up world, or the one in cut paper. */

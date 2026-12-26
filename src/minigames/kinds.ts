@@ -103,6 +103,8 @@ const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
+  ladder: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
+  double: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
   balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number.' },
