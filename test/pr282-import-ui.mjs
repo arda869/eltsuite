@@ -121,7 +121,7 @@ try {
   assert.ok(taskPath, 'reviewed task is saved in the lesson');
   // The window says the new task is hidden from learners: it is, and its row says so.
   assert.equal(fs[taskPath].hidden, true, 'an imported task waits, hidden, until the teacher shows it');
-  assert.match(await page.locator('.task-list .task-row').filter({ hasText: 'Read the invitation' }).innerText(), /hidden/i);
+  await page.locator('.task-list .task-row').filter({ hasText: 'Read the invitation' }).locator('.state-mark[title="Hidden from learners"]').waitFor();
   assert.ok(Object.values(fs[`${taskPath}/private/key`] ?? {}).some(entry => JSON.stringify(entry).includes('Saturday')), 'mocked private key is saved separately');
   const walk = node => [node, ...(node.content ?? []).flatMap(walk)];
   const publicGap = walk(fs[taskPath].content).find(node => node.type === 'gap');

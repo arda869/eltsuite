@@ -3,7 +3,7 @@ import type { AiDraft } from '../lessons/FileLessonAi';
 import './draft-line.css';
 
 const SAYS: Record<AiDraft['state'], string> = {
-  making: 'Your task is being made. It takes a few minutes.',
+  making: 'Your task is being made.',
   ready: 'Your task is ready to check.',
   failed: 'We couldn’t finish your task. Your lesson hasn’t changed.',
 };

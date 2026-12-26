@@ -2462,7 +2462,7 @@ const J = {
     const text=s.p.locator('.frame-body .task-editor .ProseMirror').first(),title=s.p.getByRole('textbox',{name:'Task title',exact:true});
     await text.getByText('First words.').click();await s.p.keyboard.press('End');await s.p.keyboard.type(' Typed by me.');
     await s.p.waitForFunction(c=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/undo-ai/tasks/one`]).includes('Typed by me'),s.demo.classId,{timeout:15000});
-    await openPlanning(s.p);await aiJob(s.p,'Change with AI').click();
+    await openPlanning(s.p);await aiJob(s.p,'Edit with AI').click();
     const dialog=s.p.getByRole('dialog').last();
     await dialog.getByRole('textbox').first().fill('Make it better');
     await dialog.getByRole('button',{name:'Change the task',exact:true}).click();
@@ -2470,7 +2470,7 @@ const J = {
     const is=async(words,name,what)=>{const ok=await s.p.waitForFunction(([w,n])=>document.querySelector('.frame-body .task-editor .ProseMirror')?.innerText.trim()===w&&document.querySelector('input[aria-label="Task title"]')?.value===n,[words,name],{timeout:8000}).then(()=>true,()=>false);if(!ok)throw Error(`${what}: “${await text.innerText()}”, “${await title.inputValue()}”`);};
     await is('Changed by AI.','A better task','The AI change did not arrive');
     // The notice goes; the change can still be taken back in the words themselves.
-    const toast=s.p.locator('.toast').filter({hasText:'Your task is changed.'});await toast.waitFor();await toast.waitFor({state:'detached',timeout:30000});
+    const toast=s.p.locator('.undo-toast').filter({hasText:'Your task is changed.'});await toast.waitFor();await toast.waitFor({state:'detached',timeout:30000});
     await text.click();await s.p.keyboard.press('Control+z');
     await is('First words. Typed by me.','My task','Undo did not take the AI change back');
     if(await s.p.getByText('Read it twice.').count())throw Error('Undo left the AI instruction.');
@@ -2479,6 +2479,19 @@ const J = {
     await s.p.keyboard.press('Control+z');await is('First words. Typed by me.','My task','Undo after Redo');
     // What is saved is what is on the page.
     await s.p.waitForFunction(c=>{const fs=JSON.parse(localStorage.getItem('mockfs')),t=fs[`classes/${c}/items/undo-ai/tasks/one`];return t.title==='My task'&&t.instructions==='Read it.'&&JSON.stringify(t.content).includes('Typed by me')&&!JSON.stringify(fs[`classes/${c}/items/undo-ai/tasks/one/private/notes`]??{}).includes('Ask why');},s.demo.classId,{timeout:15000});
+    return s;
+  },
+  'Copy to another class: with one other class, it is chosen already':async b=>{
+    const s=await session(b);
+    await s.p.evaluate(c=>{const fs=JSON.parse(localStorage.getItem('mockfs'));for(const k of Object.keys(fs))if(/^classes\/[^/]+$/.test(k)&&k!=='classes/'+c)delete fs[k];
+      fs['classes/only-other']={...fs['classes/'+c],name:'Tuesday group',code:'ONLY01'};localStorage.setItem('mockfs',JSON.stringify(fs));},s.demo.classId);
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await s.p.locator('.task-editor').first().waitFor();
+    await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();
+    await s.p.getByRole('menuitem',{name:'Copy to another class…'}).click();
+    const copy=s.p.getByRole('dialog',{name:'Copy to'});
+    await copy.getByText('Copy to Tuesday group').waitFor({timeout:8000}).catch(()=>{throw Error('The only class it can go to is not chosen.');});
+    if(await copy.getByRole('button',{name:'Copy',exact:true}).isDisabled())throw Error('Copy cannot be pressed.');
     return s;
   },
   'New task: blank and import choices remain available before AI starts':async b=>{
@@ -2491,7 +2504,7 @@ const J = {
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
     // The arrow keys only move along the list. Pressing Import a task opens its window at once.
-    await addTask.getByRole('tab',{name:'New task'}).press('ArrowDown');
+    await addTask.getByRole('tab',{name:'Start blank'}).press('ArrowDown');
     for(let i=0;i<6&&!await addTask.getByRole('tab',{name:'Import a task'}).getAttribute('aria-selected').then(v=>v==='true');i++)await s.p.keyboard.press('ArrowDown');
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
     await addTask.getByRole('tab',{name:'Import a task'}).click();
