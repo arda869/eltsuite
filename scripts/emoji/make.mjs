@@ -9,14 +9,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '../../public/emoji');
 export const GROUPS = [
   ['faces', 'Faces'], ['hands', 'Hands'], ['people', 'People'], ['animals', 'Animals'], ['food', 'Food and drink'],
-  ['objects', 'Classroom and objects'], ['travel', 'Travel, places and weather'], ['symbols', 'Hearts and symbols'], ['flags', 'Flags'],
+  ['activities', 'Activities'], ['objects', 'Classroom and objects'], ['travel', 'Travel, places and weather'], ['symbols', 'Hearts and symbols'], ['flags', 'Flags'],
 ];
 const LIMIT = 1200;
 
 /** Every emoji as { code, name, group, svg }. A drawing that takes a skin tone is made in each tone it is asked for. */
 export async function all() {
   const list = [];
+  // ONLY=food,animals: just those files, to look at a group while others are still being drawn.
+  const only = process.env.ONLY?.split(',');
   for (const [file, title] of GROUPS) {
+    if (only && !only.includes(file)) continue;
     const at = path.join(here, 'draw', file + '.mjs');
     if (!fs.existsSync(at)) continue;
     const drawings = (await import(at)).default;
@@ -45,6 +48,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (svg.length > LIMIT) console.log(`Large: ${code} ${name}, ${svg.length} bytes`);
     fs.writeFileSync(path.join(out, code + '.svg'), svg);
   }
-  for (const f of fs.readdirSync(out)) if (f.endsWith('.svg') && !seen.has(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
+  if (!process.env.ONLY) for (const f of fs.readdirSync(out)) if (f.endsWith('.svg') && !seen.has(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
   console.log(`${list.length} emoji, ${Math.round(bytes / list.length)} bytes on average`);
 }
