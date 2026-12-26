@@ -9,6 +9,7 @@ import { useWithExamMarks } from './examMarks';
 import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
 import { workDone } from './lessonWork';
+import { answerNeeds } from './needs';
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -70,14 +71,21 @@ export const restoreAttendance = (classId: string, { id, ...a }: Attendance) => 
 export type Status = 'not-started' | 'in-progress' | 'submitted' | 'marked';
 export const STATUS_LABEL: Record<Status, string> = { 'not-started': 'Not started', 'in-progress': 'In progress', submitted: 'Handed in', marked: 'Marked' };
 
+/** A result in words, for teachers. An exam with writing or files still to mark isn't “Marked” and has no total yet. */
+export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>) => (r.again ? 'Opened again' : r.toMark ? `Marking not finished · ${r.toMark} to mark` : STATUS_LABEL[r.status]);
+/** The same for the learner. Before the results are shared they only know it is handed in. */
+export const learnerStatusText = (i: Pick<Item, 'type' | 'examReleased'>, r: Pick<ItemResult, 'status' | 'toMark' | 'again' | 'held'>) =>
+  r.again ? 'Open again' : i.type !== 'exam' || !isIn(r.status) ? STATUS_LABEL[r.status] : !i.examReleased || r.held ? STATUS_LABEL.submitted : r.toMark ? 'Part of it is still being marked' : 'Results ready';
+
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
-export type ItemResult = { status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
+/** `toMark`: in a handed-in exam, how many pieces of writing or files wait for the teacher. Until none do, there is no total. */
+export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
 export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);
   // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
   const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
-  const examSubmittedAt = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__')?.examSubmittedMs : undefined;
+  const handIn = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__') : undefined, examSubmittedAt = handIn?.examSubmittedMs, again = !!handIn?.examOpenAgain;
   const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
   const score = checked.reduce((s, a) => s + (a.score ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score ?? 0), 0), 0);
   const total = checked.reduce((s, a) => s + (a.total ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score === null ? 0 : x.max ?? Math.max(5, x.score ?? 0)), 0), 0);
@@ -86,11 +94,12 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || Object.keys(a.responses ?? {}).length > 0);
   const allIn = work?.of ? work.done >= work.of : checked.length > 0 && checked.length >= tasksTotal;
-  const marked = allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
-  const status: Status = examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
+  const toMark = examSubmittedAt ? checked.filter((a) => answerNeeds(a, item).mark).length : 0;
+  const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null));
+  const status: Status = again ? 'in-progress' : examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
-  const pct = outOf > 0 ? Math.round((score / outOf) * 100) : null;
-  return { status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  const pct = outOf > 0 && !toMark && !again ? Math.round((score / outOf) * 100) : null;
+  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 // How far the class has got with one item: learners who have handed it in (or finished it)

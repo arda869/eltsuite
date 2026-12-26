@@ -5,12 +5,9 @@ import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } fro
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
+import { joinGiven, keptGiven, placeGiven, placeNotes, sharedWith, waitingFor } from './exam-given.js';
 
-// True while the teacher has long answers to read or corrections to look at. The Classes
-// list asks for these answers only (src/lib/needs.ts keeps the same rule).
-export const waitingFor = (toMark, marks, corrections) =>
-  (toMark ?? []).some(id => marks?.[id]?.score == null)
-  || Object.values(corrections ?? {}).some(c => c?.status === 'resubmitted');
+export { waitingFor };
 
 const validId = value => typeof value === 'string' && value.length > 0 && value.length < 150 && !value.includes('/');
 const denied = () => new HttpsError('permission-denied', 'This assessment is not available to you.');
@@ -68,6 +65,14 @@ export const checkedFields = (answer, result, at, due) => ({
   attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: !!due && at > due,
 });
 
+// An exam's answer when its results are shared: its scores, with what the teacher gave by hand.
+// An exam opened again is late only when it was late the first time.
+function sharedFields(answer, kept, result, run, due) {
+  const given = kept ? joinGiven(kept.given, answer) : null;
+  const hand = given ? { marks: given.marks, ...(Object.keys(given.corrections).length ? { corrections: given.corrections } : {}) } : {};
+  return { ...hand, ...checkedFields({ ...answer, ...hand }, result, run.submittedMs, due), late: !!due && (run.reopened?.[0]?.handedInMs ?? run.submittedMs) > due };
+}
+
 export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -88,11 +93,10 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
   if (!await topicLetsIn(root, item, now)) throw denied();
   const scope = i.type === 'exam' ? `i_${itemId}` : t.exam ? `t_${taskId}` : null;
-  let handedIn = null;
+  let run = null;
   if (scope) {
-    const run = await root.collection('examRuns').doc(`${scope}_${uid}`).get();
-    handedIn = run.get('submittedMs') ?? null;
-    if (!run.exists || !run.get('submittedMs') || !(i.type === 'exam' ? i.examReleased : t.examReleased)) throw denied();
+    run = (await root.collection('examRuns').doc(`${scope}_${uid}`).get()).data();
+    if (!run || !sharedWith(i.type === 'exam' ? i.examReleased : t.examReleased, run)) throw denied();
   }
   const { content, key, sharedPicks } = await readTask(root, taskRef, t);
   const agreed = await agreedPairResponses(root, taskId, uid, key);
@@ -103,10 +107,13 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   // operation. A concurrent save retries this calculation against the final saved answers.
   return db.runTransaction(async tx => {
     const answer = await tx.get(answerRef);
+    if (scope && (await tx.get(root.collection('examRuns').doc(`${scope}_${uid}`))).get('submittedMs') !== run.submittedMs) throw denied();
+    const kept = scope && action === 'check' ? await keptGiven(tx, root, scope, taskId, uid) : null;
     // A part of a handed-in exam that was left empty has nothing saved. Its results are shared too.
     if (!answer.exists && scope && action === 'check') {
       tx.set(answerRef, { learnerUid: uid, learnerId: member.get('learnerId'), itemId, taskId, responses: {},
-        ...checkedFields(null, resultOf({ content, key, sharedPicks }, {}, agreed, true), handedIn, i.due) });
+        ...sharedFields(null, kept, resultOf({ content, key, sharedPicks }, {}, agreed, true), run, i.due) });
+      kept?.clear();
       return { key, checked: true };
     }
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('itemId') !== itemId
@@ -138,7 +145,9 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
-      tx.update(answerRef, checkedFields(answer.data(), resultOf({ content, key, sharedPicks }, responses, agreed, !!scope), handedIn ?? now, i.due));
+      const result = resultOf({ content, key, sharedPicks }, responses, agreed, !!scope);
+      tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : checkedFields(answer.data(), result, now, i.due));
+      kept?.clear();
     }
     return { key, checked: true };
   });
@@ -248,14 +257,16 @@ function closeRun(tx, root, exam, run, at) {
   // when no question has been checked and without releasing the exam's answer key.
   tx.set(root.collection('answers').doc(`__exam_${exam.item.id}_${run.uid}`), {
     learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: '__exam__',
-    responses: {}, checked: false, examSubmittedMs: at, waiting: true, updatedAt: FieldValue.serverTimestamp(),
+    responses: {}, checked: false, examSubmittedMs: at, ...(run.held ? { examHeld: true } : {}), waiting: true, updatedAt: FieldValue.serverTimestamp(),
   });
 }
 
 // Marks what one learner handed in. Until the results are released the scores are kept where only the class's
-// teachers can read them (examMarks); then they are written on the learner's answers, as Check does.
+// teachers can read them (examMarks), beside what a teacher gave by hand; then both go on the learner's answers.
 async function markRun(db, root, exam, tasks, run) {
-  const marks = {}, answerOf = id => root.collection('answers').doc(`${id}_${run.uid}`);
+  const marks = {}, answerOf = id => root.collection('answers').doc(`${id}_${run.uid}`), released = sharedWith(exam.released, run);
+  // Opened again meanwhile, there is nothing to mark until it is handed in again.
+  const runRef = root.collection('examRuns').doc(`${exam.scope}_${run.uid}`), same = async tx => { const now = (await tx.get(runRef)).data(); return now?.submittedMs === run.submittedMs && !!now.held === !!run.held; };
   const theirs = tasks.filter(({ data: t }) => !t.restricted || (t.allowed ?? []).includes(run.learnerId));
   const saved = new Map(await Promise.all(theirs.map(async task => {
     const answer = await answerOf(task.id).get();
@@ -272,34 +283,61 @@ async function markRun(db, root, exam, tasks, run) {
     const result = resultOf(task, mine?.responses ?? {}, agreed, true);
     if (!questionIds(task.content, { ...(mine?.responses ?? {}), ...task.sharedPicks }).length) continue;
     marks[task.id] = result;
-    if (exam.released) await db.runTransaction(async tx => {
+    if (released) await db.runTransaction(async tx => {
       const now = await tx.get(answerRef);
-      if (now.exists && now.get('checked')) return;
-      const fields = checkedFields(now.exists ? now.data() : null, result, run.submittedMs, exam.item.get('due'));
+      if (!await same(tx) || now.exists && now.get('checked')) return;
+      const kept = await keptGiven(tx, root, exam.scope, task.id, run.uid);
+      const fields = sharedFields(now.exists ? now.data() : null, kept, result, run, exam.item.get('due'));
       if (now.exists) tx.update(answerRef, fields);
       else tx.set(answerRef, { learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: task.id, responses: {}, ...fields });
+      kept?.clear();
     });
   }
-  await root.collection('examMarks').doc(`${exam.scope}_${run.uid}`).set({
-    scope: exam.scope, learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, submittedMs: run.submittedMs,
-    released: exam.released, tasks: marks, markedAt: FieldValue.serverTimestamp(),
+  await placeRun(db, root, tasks, run);
+  const record = root.collection('examMarks').doc(`${exam.scope}_${run.uid}`);
+  await db.runTransaction(async tx => {
+    const old = await tx.get(record);
+    if (!await same(tx)) return;
+    // Everything but `given`, which is the teachers'.
+    const fields = {
+      scope: exam.scope, learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, submittedMs: run.submittedMs,
+      released, apart: true, tasks: marks, markedAt: FieldValue.serverTimestamp(),
+    };
+    if (old.exists) tx.update(record, fields); else tx.set(record, fields);
   });
+}
+// What the teachers gave by hand on one learner's exam, where it belongs now.
+// One at a time: they are all in one record.
+async function placeRun(db, root, tasks, run) {
+  for (const task of tasks) await placeGiven(db, root, root.collection('answers').doc(`${task.id}_${run.uid}`));
+}
+
+// The class's owner or a co-teacher, and the exam they chose. Someone who may only look can't manage an exam.
+async function teacherOfExam(db, auth, data) {
+  const uid = auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  if (auth.token?.proxyBy) throw denied();
+  const { classId, scope, itemId } = data ?? {};
+  if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
+    throw new HttpsError('invalid-argument', 'Choose an exam.');
+  const root = db.doc(`classes/${classId}`), cls = await root.get();
+  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw denied();
+  if ((await db.doc(`accounts/${uid}`).get()).get('suspended') === true) throw denied();
+  return { uid, root, scope, exam: await readExam(root, scope, itemId) };
 }
 
 // For the class's teachers: hands in every exam whose time is over, and marks what isn't marked yet. `again` marks
 // all of it again, for when the results are released: the teacher may have put an answer right since.
 export async function settleExam(db, auth, data, now = Date.now()) {
-  const uid = auth?.uid;
-  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
-  if (auth.token?.proxyBy) throw denied();
-  const { classId, scope, itemId, again = false } = data ?? {};
-  if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
-    throw new HttpsError('invalid-argument', 'Choose an exam.');
-  const root = db.doc(`classes/${classId}`), cls = await root.get();
-  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw denied();
-  if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw denied();
-  const exam = await readExam(root, scope, itemId);
-  if (!exam.settings) throw denied();
+  const { root, scope, exam } = await teacherOfExam(db, auth, data), { again = false } = data;
+  if (!exam.settings) {
+    // A task that is no exam any more: what was kept for its results goes to the learners.
+    if (exam.whole || !exam.task?.exists) throw denied();
+    const left = await root.collection('examMarks').where('scope', '==', scope).get();
+    for (const m of left.docs) await placeRun(db, root, [exam.task], { uid: m.get('learnerUid') });
+    await placeNotes(db, root, [exam.task.id]);
+    return { closed: 0, marked: 0 };
+  }
   const [runs, marked] = await Promise.all(['examRuns', 'examMarks'].map(c => root.collection(c).where('scope', '==', scope).get()));
   const have = new Map(marked.docs.map(d => [d.get('learnerUid'), d.data()]));
   const todo = [];
@@ -317,14 +355,68 @@ export async function settleExam(db, auth, data, now = Date.now()) {
       if (!at) continue;
       run.submittedMs = at; closed++;
     }
+    // Released once more: also the exams that were opened again after the first time.
+    if (again && exam.released && run.held) await db.runTransaction(async tx => {
+      const ref = root.collection('examRuns').doc(`${scope}_${run.uid}`), hand = root.collection('answers').doc(`__exam_${exam.item.id}_${run.uid}`);
+      const [fresh, marker] = [await tx.get(ref), exam.whole ? await tx.get(hand) : null];
+      if (fresh.get('submittedMs') !== run.submittedMs) return;
+      tx.update(ref, { held: false }); run.held = false;
+      if (marker?.exists) tx.update(hand, { examHeld: FieldValue.delete() });
+    });
     const old = have.get(run.uid);
-    if (again || !old || old.submittedMs !== run.submittedMs || (exam.released && !old.released)) todo.push(run);
+    if (again || !old || old.submittedMs !== run.submittedMs || sharedWith(exam.released, run) !== !!old.released || (!old.released && !old.apart)) todo.push(run);
   }
   if (todo.length) {
     const tasks = await examTasks(root, exam);
     for (let n = 0; n < todo.length; n += 5) await Promise.all(todo.slice(n, n + 5).map(run => markRun(db, root, exam, tasks, run)));
+    await placeNotes(db, root, tasks.map(t => t.id));
   }
   return { closed, marked: todo.length };
+}
+
+// For the class's teachers: opens one learner's handed-in exam again, however it was handed in. Their answers can be
+// changed, and they have `minutes` from now by the server's clock: the start is moved, so everything that counts the time
+// goes on as before. What teachers gave by hand stays beside the exam. If the results were released, this learner's
+// wait until they are released once more. `submittedMs` is the hand-in the teacher saw: two teachers open it once.
+const MAX_MINUTES = 600;
+export async function reopenExam(db, auth, data, now = Date.now()) {
+  const { uid, root, scope, exam } = await teacherOfExam(db, auth, data), { learnerUid, submittedMs, minutes = null } = data;
+  if (!exam.settings) throw denied();
+  const why = String(data.why ?? '').trim().slice(0, 300), limit = exam.settings.minutes || null;
+  if (!validId(learnerUid)) throw new HttpsError('invalid-argument', 'Choose a learner.');
+  if (limit && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_MINUTES)) throw new HttpsError('invalid-argument', 'Choose how many minutes they get.');
+  const by = (await db.doc(`users/${uid}`).get()).get('displayName') ?? '';
+  const taskIds = exam.whole ? (await exam.itemRef.collection('tasks').get()).docs.map(t => t.id) : [exam.task.id];
+  const at = name => root.collection('answers').doc(`${name}_${learnerUid}`), record = root.collection('examMarks').doc(`${scope}_${learnerUid}`);
+  const runRef = root.collection('examRuns').doc(`${scope}_${learnerUid}`);
+  const result = await db.runTransaction(async tx => {
+    const run = await tx.get(runRef);
+    if (!run.exists) throw denied();
+    if (!run.get('submittedMs')) return { alreadyOpen: true };
+    if (run.get('submittedMs') !== submittedMs) throw new HttpsError('failed-precondition', 'This exam was handed in again since you looked.');
+    const old = await tx.get(record), answers = await Promise.all(taskIds.map(id => tx.get(at(id))));
+    const given = { ...(old.get('given') ?? {}) };
+    for (const [n, answer] of answers.entries()) {
+      if (!answer.exists || answer.get('itemId') !== exam.item.id) continue;
+      const { marks, corrections } = joinGiven(given[taskIds[n]], answer.data());
+      if (Object.keys(marks).length || Object.keys(corrections).length) given[taskIds[n]] = { marks, corrections };
+      const gone = Object.fromEntries(['marks', 'corrections', 'score', 'total', 'toMark', 'ungradedIds', 'blank', 'submittedAt', 'late'].map(k => [k, FieldValue.delete()]));
+      tx.update(answer.ref, { ...gone, checked: false, waiting: false });
+    }
+    const who = { scope, learnerUid, learnerId: run.get('learnerId') ?? '', itemId: exam.item.id };
+    if (old.exists) tx.update(record, { given, released: false, apart: true, tasks: FieldValue.delete(), submittedMs: FieldValue.delete() });
+    else if (Object.keys(given).length) tx.set(record, { ...who, given });
+    const opened = { at: now, handedInMs: submittedMs, minutes: limit ? minutes : null, by: uid, name: by, why };
+    // Progress screens read this in place of the hand-in.
+    if (exam.whole) tx.set(at(`__exam_${exam.item.id}`), { learnerUid, learnerId: who.learnerId, itemId: exam.item.id, taskId: '__exam__', responses: {}, checked: false, waiting: false, examOpenAgain: now, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(runRef, {
+      submittedMs: null, submittedAt: FieldValue.delete(), held: exam.released || !!run.get('held'), reopened: [...(run.get('reopened') ?? []), opened],
+      firstStartMs: run.get('firstStartMs') ?? run.get('startMs'), ...(limit ? { startMs: now + (minutes - limit) * 60_000 } : {}),
+    });
+    return { opened: true };
+  });
+  if (result.opened) await placeNotes(db, root, taskIds).catch(error => console.error('Could not put the notes on an exam away', error));
+  return result;
 }
 
 export async function runExamForLearner(db, auth, data, now = Date.now()) {
@@ -366,6 +458,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
   return { submittedMs: result.submittedMs };
 }
 
-export const manageExam = onCall({ region: 'us-central1', maxInstances: 10, timeoutSeconds: 120 }, request => request.data?.action === 'settle'
+export const manageExam = onCall({ region: 'us-central1', maxInstances: 10, timeoutSeconds: 120 }, request => request.data?.action === 'reopen'
+  ? reopenExam(getFirestore(), request.auth, request.data) : request.data?.action === 'settle'
   ? settleExam(getFirestore(), request.auth, request.data)
   : runExamForLearner(getFirestore(), request.auth, request.data));

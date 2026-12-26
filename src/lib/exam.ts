@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, getDoc, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
 import type { Item } from './classes';
@@ -11,7 +11,9 @@ import { heardServerTime, serverNow, watchServerTime } from './serverTime';
 // teacher releases the results.
 
 export type ExamSettings = { minutes: number | null; single?: boolean };
-export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null };
+export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null;
+  /** Opened again after the results were released: this learner's wait until they are released once more. */ held?: boolean;
+  /** Each time a teacher opened it again. The learner reads the last one. */ reopened?: { at: number; handedInMs: number; minutes: number | null; by: string; name: string; why: string }[] };
 export type ExamScope = { id: string; kind: 'item' | 'task'; minutes: number | null; released: boolean; title: string };
 
 // The exam a task belongs to, if any.
@@ -31,7 +33,11 @@ export const startExam = (classId: string, scope: string, _uid: string, _learner
 export const submitExam = (classId: string, scope: string, _uid: string, itemId = '', ifOver = false) => manage(classId, scope, itemId, 'submit', ifOver ? { ifOver } : {}).then((r) => { heardServerTime(r.data.now); return r.data.submittedMs ?? null; });
 /** For the class's teachers: hands in exams whose time is over and marks what was handed in. */
 export const settleExam = (classId: string, scope: string, itemId: string, again = false) => manage(classId, scope, itemId, 'settle', { again });
-export const resetExam = (classId: string, scope: string, uid: string) => deleteDoc(runRef(classId, scope, uid));
+/** What a learner had left of their time when their exam was handed in. */
+export const minutesLeftOf = (run: Pick<ExamRun, 'startMs' | 'submittedMs'>, minutes: number) => Math.max(0, Math.min(minutes, Math.floor((run.startMs + minutes * 60_000 - (run.submittedMs ?? 0)) / 60_000)));
+/** For the class's teachers: opens one learner's handed-in exam again. `submittedMs`: the hand-in the teacher saw. */
+export const reopenExam = (classId: string, scope: string, itemId: string, more: { learnerUid: string; submittedMs: number; minutes: number | null; why: string }) =>
+  httpsCallable<Record<string, unknown>, { opened?: boolean; alreadyOpen?: boolean }>(getFunctions(app, 'us-central1'), 'manageExam')({ classId, scope, itemId, action: 'reopen', ...more }).then((r) => r.data);
 
 export const loadMyRun = async (classId: string, scope: string, uid: string) => (await getDoc(runRef(classId, scope, uid))).data() as ExamRun | undefined;
 
@@ -48,6 +54,8 @@ export function useMyRun(classId: string, scope: string | undefined, uid: string
   }, [classId, scope, uid, asked]);
   return [run, () => setAsked((n) => n + 1)] as const;
 }
+/** Everyone who has started an exam, as it is now. */
+export const loadRuns = async (classId: string, scope: string) => (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('scope', '==', scope)))).docs.map((d) => d.data() as ExamRun);
 export function useRuns(classId: string, scope: string | undefined) {
   const [list, setList] = useState<ExamRun[]>([]);
   useEffect(() => {

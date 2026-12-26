@@ -17,6 +17,9 @@ import { TaskRenderer } from './TaskRenderer';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { isMarkedByHand } from '../lib/questions';
 import { tell } from '../lib/ask';
+import { useWithGiven } from '../lib/examMarks';
+import type { ExamScope } from '../lib/exam';
+import { ReopenExam } from './ReopenExam';
 import { giveMark } from '../lib/giveMarks';
 import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
@@ -47,7 +50,8 @@ type Props = {
   answerKey: AnswerKey;
   presence: Presence[];
   /** In an exam: who has handed it in, and whether they can see the results. */
-  exam?: { released: boolean; handedIn: string[] };
+  /** `reopen`: the exam a teacher can open again for one learner. Not for those who may only look. */
+  exam?: { released: boolean; handedIn: string[]; reopen?: { scope: ExamScope; itemId: string } };
   showMarker?: boolean;
   onShowMarker?: (v: boolean) => void;
   seeLearners: boolean;
@@ -171,7 +175,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
     ...allRoster.filter((l) => !grouped.has(l.id) && (!only || only.includes(l.id)) && (!roomNow || roomNow.members.includes(l.id))),
   ];
   const groupOf = (id: string): Copy | undefined => groupRows.find((g) => g.id === id);
-  const [allAnswers, setAnswers] = useState<AnswerDoc[] | null>(null);
+  const [savedAnswers, setAnswers] = useState<AnswerDoc[] | null>(null), allAnswers = useWithGiven(classId, savedAnswers, !!exam);
   useLayoutEffect(() => {
     const element = panel.current;
     const view = element?.ownerDocument.defaultView;
@@ -284,6 +288,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
       {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
         about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={<>
           {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {shortName(detail.displayName, everyone)}’s copy</button>}
+          {exam?.reopen && exam.handedIn.includes(detail.id) && detail.authUid && <ReopenExam classId={classId} {...exam.reopen} uid={detail.authUid} name={shortName(detail.displayName, everyone)} />}
           <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
         </>}
         note={qs.some(isMarkedByHand) && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
@@ -492,7 +497,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const node = nodes[qid];
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
     const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
-    await giveMark(uids.map((learnerUid) => ({ classId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who })));
+    await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who })));
   }
   saveNow.current = save;
   return (
@@ -529,7 +534,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                 <div key={q.id} className="mark-block">
                 <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
-                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={answer.responses?.[q.id] as unknown as UploadAnswer | undefined} disabled /> : open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
+                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={answer.responses?.[q.id] as unknown as UploadAnswer | undefined} disabled /> : open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
                     {onSpotlight && isAnswered(answer.responses?.[q.id]) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(answer.responses?.[q.id])}`), onClose())}>Show to the class</button>}
@@ -587,7 +592,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
 }
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
-function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
+function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; itemId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
   const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = mine.filter((a) => a.learnerUid === learnerUid);
   // A group has one set of codes, kept for each learner.
   const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code) : []; };
@@ -607,7 +612,7 @@ function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr
       ...(a.kind === 'highlight' ? { color: 'yellow' as const } : {}),
       visibility: 'private',
       replies: a.comment ? [{ by: 'teacher', name: 'Teacher', text: a.comment, at: Date.now(), teacher: true }] : [],
-    }));
+    }, itemId));
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}

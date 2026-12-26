@@ -4,7 +4,9 @@ import type { ClassDoc, Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
-import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { examScope } from '../lib/exam';
+import { ReopenExam } from './ReopenExam';
+import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -34,10 +36,11 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { d
 // Work still in progress has a last answer, never a day it was handed in.
 const handedIn = (r: ItemResult) => (isIn(r.status) && when(r.submittedAt)) || '–';
 
-function StatusTag({ s, late }: { s: Status; late?: boolean }) {
+function StatusTag({ r }: { r: ItemResult }) {
+  const { status: s, late } = r;
   return (
     <span className={'rp-status s-' + s}>
-      {STATUS_LABEL[s]}
+      {statusText(r)}
       {late ? ' · late' : ''}
     </span>
   );
@@ -47,8 +50,8 @@ function Pct({ v }: { v: number | null }) {
 }
 
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
-function Cell({ v, late, status }: { v: number | null; late?: boolean; status: Status }) {
-  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : STATUS_LABEL[status]}</span>;
+function Cell({ v, late, status, toMark }: { v: number | null; late?: boolean; status: Status; toMark?: number }) {
+  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : STATUS_LABEL[status]}</span>;
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
 }
 
@@ -84,7 +87,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
   const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode) => {
     const pieces = answersIn(item, learner);
-    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
+    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? statusText(r) : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
   const inClass = (uid: string) => timeInClass(attendance, uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
@@ -108,7 +111,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid), l.id));
       const att = inClass(l.authUid);
       const a = avg(l.authUid);
-      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
+      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? statusText(r) : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
     }),
     note: 'Scores are percentages, so versions and tasks of different lengths compare.',
   });
@@ -128,7 +131,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
         const r = itemResult(i, byLearner(uid));
-        return [i.title, typeName(i), STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
+        return [i.title, typeName(i), statusText(r) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
       }),
     };
   };
@@ -145,7 +148,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
       columns: [tr('Learner'), 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
-      rows: rs.map(({ l, r }) => [l.displayName, STATUS_LABEL[r.status] + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
+      rows: rs.map(({ l, r }) => [l.displayName, statusText(r) + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
     };
   };
   const attendanceReport = (): Report => ({
@@ -262,7 +265,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                       <td><Pct v={avg(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
-                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} />)}</td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} toMark={r.toMark} />)}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>
@@ -336,7 +339,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                           <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => openItem(i.id)}>{i.title}</button>
                         </td>
                         <td>
-                          {result(i, learners.find((l) => l.authUid === learnerId)!, r, <StatusTag s={r.status} late={r.late} />)}
+                          {result(i, learners.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} />)}
                         </td>
                         <td>{r.pct === null ? <span className="hint">–</span> : result(i, learners.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
                         <td className="hint">{handedIn(r)}</td>
@@ -390,13 +393,13 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                         <tr key={l.id}>
                           <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button></td>
                           <td>
-                            {result(item, l, r, <StatusTag s={r.status} late={r.late} />)}
+                            {result(item, l, r, <StatusTag r={r} />)}
                           </td>
                           <td className="hint">
                             {r.tasksDone} of {r.tasksTotal}
                           </td>
                           <td>{r.pct === null ? <span className="hint">–</span> : result(item, l, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
-                          <td className="hint">{handedIn(r)}</td>
+                          <td className="hint">{handedIn(r)}{item.type === 'exam' && canMark && isIn(r.status) && l.authUid && <> <ReopenExam small classId={c.id} scope={examScope(item, undefined)!} itemId={item.id} uid={l.authUid} name={l.displayName.split(' ')[0]} /></>}</td>
                         </tr>
                       ))}
                     </tbody>

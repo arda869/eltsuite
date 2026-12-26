@@ -453,7 +453,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };
-    const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
+    const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'reopen' ? A.reopenExam : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
     try { return { data: await run(adminDb as never, auth as never, d as never, serverTime()) }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }

@@ -35,7 +35,7 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
-import { itemResult, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
+import { itemResult, learnerStatusText, STATUS_LABEL, useMyAnswersState } from '../lib/reports';
 
 function whenText(at: number) {
   const d = new Date(at), days = dayDiff(serverNow(), at);
@@ -261,7 +261,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="hint">
                 {(() => {
                   const r = itemResult(carryOn, answers, learnerId);
-                  return r.status === 'submitted' || r.status === 'marked' ? STATUS_LABEL[r.status] : r.tasksTotal > 1 ? `${r.tasksDone} of ${r.tasksTotal} tasks checked` : STATUS_LABEL[r.status];
+                  return r.again || r.status === 'submitted' || r.status === 'marked' ? learnerStatusText(carryOn, r) : r.tasksTotal > 1 ? `${r.tasksDone} of ${r.tasksTotal} tasks checked` : STATUS_LABEL[r.status];
                 })()}
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
@@ -286,7 +286,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                       {i.due && <span className={'todo-due' + (i.due < serverNow() && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due, serverNow())}</span>}
                       {i.type === 'exam' && i.exam?.minutes && !i.due ? <span className="hint">{i.exam.minutes} min</span> : null}
                       <span className={'rp-status s-' + r.status}>
-                        {i.type === 'exam' && i.examReleased && (r.status === 'submitted' || r.status === 'marked') ? 'Results ready' : STATUS_LABEL[r.status]}
+                        {learnerStatusText(i, r)}
                         {r.late ? ' · late' : ''}
                       </span>
                       {r.status === 'in-progress' && r.tasksTotal > 1 && <span className="hint">{r.tasksDone} of {r.tasksTotal} tasks</span>}
@@ -344,7 +344,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                           )}
                           <span className="status">
                             {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
-                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? STATUS_LABEL[r.status] : ''}
+                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
                         </li>
@@ -372,7 +372,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
                     <li key={i.id}>
                       <Link to={`/learn/${i.id}`}>{i.title}</Link>
-                      <span className="hint">{i.type === 'exam' && i.examReleased ? 'Results ready' : STATUS_LABEL[r.status]}</span>
+                      <span className="hint">{learnerStatusText(i, r)}</span>
                     </li>
                   ))}
                 </ul>

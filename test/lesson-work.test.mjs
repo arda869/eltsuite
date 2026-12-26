@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, parentLinkSays, lessonWork, sameWork } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -49,4 +49,16 @@ test('a learner’s time in class is the same in every report, with a lesson del
 });
 test('a parent’s link says when it opens', () => {
   assert.match(parentLinkSays(false, 'Ana'), /once you share this recap with Ana/); assert.match(parentLinkSays(true, 'Ana'), /Anyone who has it can read/);
+});
+test('an exam with writing left to mark has no result yet, and one opened again is being written', () => {
+  const exam = (examReleased) => ({ id: 'i', type: 'exam', taskCount: 2, examReleased });
+  const inHand = (o = { examSubmittedMs: 5 }) => ({ learnerUid: 'mia', learnerId: 'M', itemId: 'i', taskId: '__exam__', responses: {}, checked: false, ...o });
+  const w = (marks) => mia('b', { score: 0, total: 0, toMark: ['w'], marks }), given = { w: { score: 8, max: 10, comment: '' } };
+  const said = (item, answers) => { const r = itemResult(item, answers, 'M'); return [r.status, r.pct, statusText(r), learnerStatusText(item, r)]; };
+  assert.deepEqual(said(exam(false), [inHand(), mia('a'), w()]), ['submitted', null, 'Marking not finished · 1 to mark', 'Handed in']);
+  assert.deepEqual(said(exam(true), [inHand(), mia('a'), w()]), ['submitted', null, 'Marking not finished · 1 to mark', 'Part of it is still being marked']);
+  assert.deepEqual(said(exam(true), [inHand(), mia('a'), w(given)]), ['marked', 82, 'Marked', 'Results ready']);
+  assert.deepEqual(said(exam(false), [inHand(), mia('a'), w(given)]), ['marked', 82, 'Marked', 'Handed in'], 'the learner isn’t told it is marked before the results');
+  assert.deepEqual(said(exam(true), [inHand({ examSubmittedMs: 9, examHeld: true }), mia('a', { checked: false }), w()].slice(0, 2)), ['submitted', null, 'Handed in', 'Handed in'], 'handed in again, and not released yet');
+  assert.deepEqual(said(exam(true), [inHand({ examOpenAgain: 7 }), mia('a', { checked: false })]), ['in-progress', null, 'Opened again', 'Open again']);
 });

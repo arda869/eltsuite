@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, arrayUnion, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
-import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
+import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, reopenExam, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
+import { placeGiven } from '../functions/learning/exam-given.js';
+import { examAnswerGiven } from '../functions/learning/exam-given-triggers.js';
+import { moveExamMarks } from '../scripts/exam-marks-apart.mjs';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
 import { syncClassAccess } from '../functions/learning/class-access.js';
 import { keepSharedAnswers } from '../functions/learning/shared-copy.js';
@@ -18,7 +21,7 @@ import { quizService } from '../functions/quiz/service.js';
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const { initializeApp: initializeAdmin } = require('firebase-admin/app');
-const { getFirestore: adminFirestore } = require('firebase-admin/firestore');
+const { getFirestore: adminFirestore, FieldValue } = require('firebase-admin/firestore');
 const projectId = 'demo-phase2-security';
 initializeAdmin({ projectId });
 const admin = adminFirestore();
@@ -380,6 +383,111 @@ try {
     const theirs = async id => (await getDoc(learnerAnswer(id))).data();
     assert.deepEqual([(await theirs('xa')).score, (await theirs('xb')).total, (await theirs('xb')).checked, (await theirs('xw')).waiting], [1, 3, true, true]);
     assert.equal((await assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'timed', taskId: 'xb' })).checked, true, 'a part left empty opens with its answers');
+    // What a teacher gives by hand on an exam waits where the learner can't read it, and comes with the results.
+    {
+      const R = 'classes/c1/examMarks/i_timed_learner', mark = (score, comment) => ({ w: { score, max: 20, comment } });
+      const teacherMark = async (id, fields) => updateDoc(doc(teacher, R), { [`given.${id}`]: fields });
+      const settle = (again) => settleExam(admin, { uid: 'teacher' }, { classId: 'c1', scope: 'i_timed', again });
+      const kept = async () => (await admin.doc(R).get()).data();
+      await denied('learner cannot write marks beside an exam', () => updateDoc(doc(learner, R), { given: { xw: { marks: mark(20, '') } } }));
+      await denied('a teacher who may only look gives no marks', () => updateDoc(doc(viewer, R), { given: { xw: { marks: mark(20, '') } } }));
+      await denied('teacher cannot change the scores the server gave', () => updateDoc(doc(teacher, R), { 'tasks.xa.score': 2 }));
+      await denied('teacher cannot say the results are out', () => updateDoc(doc(teacher, R), { released: false, given: {} }));
+      await denied('a record is one learner’s and one exam’s', () => setDoc(doc(teacher, 'classes/c1/examMarks/i_timed_other'), { scope: 'i_timed', learnerUid: 'learner', learnerId: 'one', itemId: 'timed', given: {} }));
+      await denied('teacher cannot make scores of their own', () => setDoc(doc(teacher, 'classes/c1/examMarks/i_timed_other'), { scope: 'i_timed', learnerUid: 'other', learnerId: 'two', itemId: 'timed', given: {}, tasks: {} }));
+      await setDoc(doc(teacher, 'classes/c1/examMarks/i_timed_other'), { scope: 'i_timed', learnerUid: 'other', learnerId: 'two', itemId: 'timed', given: { xw: { marks: mark(3, 'Early') } } });
+      await admin.doc('classes/c1/examMarks/i_timed_other').delete();
+      // Marked after the release, then taken back: the marks leave the learner's answer and are kept.
+      await updateDoc(doc(teacher, 'classes/c1/answers/xw_learner'), { marks: mark(12, 'Good start') });
+      await admin.doc('classes/c1/annotations/n1').set({ taskId: 'xw', target: 'answer', learnerUid: 'learner', visibility: 'private', code: 'sp', replies: [] });
+      assert.equal(await placeGiven(admin, admin.doc('classes/c1'), admin.doc('classes/c1/answers/xw_learner')), false, 'released: they stay where the learner reads them');
+      await admin.doc(E).update({ examReleased: false }); await settle(false);
+      assert.deepEqual([(await theirs('xw')).marks, (await theirs('xw')).corrections, (await kept()).given.xw.marks.w.score, (await kept()).released], [undefined, undefined, 12, false]);
+      await denied('learner cannot read a note on their exam before the results', () => getDoc(doc(learner, 'classes/c1/annotations/n1')));
+      assert.equal((await getDoc(doc(teacher, 'classes/c1/annotations/n1'))).data().heldFor, 'learner');
+      assert.deepEqual(await settle(false), { closed: 0, marked: 0 }, 'and it is settled once');
+      // Changed while they wait, and one more from a page opened before: both arrive with the results.
+      await teacherMark('xw', { marks: mark(14, 'Better'), corrections: {} });
+      const old = admin.doc('classes/c1/answers/xw_learner'), before = await old.get();
+      await updateDoc(doc(teacher, 'classes/c1/answers/xw_learner'), { marks: mark(null, 'Look at the ending') });
+      assert.equal(await examAnswerGiven(admin, { params: { classId: 'c1' }, data: { before, after: await old.get() } }), true);
+      assert.deepEqual([(await theirs('xw')).marks, (await kept()).given.xw.marks.w], [undefined, { score: 14, max: 20, comment: 'Look at the ending' }]);
+      await admin.doc(E).update({ examReleased: true }); await settle(true);
+      assert.deepEqual([(await theirs('xw')).marks.w.score, (await theirs('xw')).waiting, (await kept()).given.xw], [14, false, undefined]);
+      assert.equal((await getDoc(doc(learner, 'classes/c1/annotations/n1'))).data().visibility, 'private');
+      await settle(true); assert.equal((await theirs('xw')).marks.w.score, 14, 'releasing twice changes nothing');
+      // A part nobody wrote in, marked by hand, and the learner opening the results before the server put them there.
+      await admin.doc(E).update({ examReleased: false }); await settle(false);
+      await admin.doc('classes/c1/answers/xw_learner').delete(); await admin.doc(E).update({ examReleased: true });
+      await assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'timed', taskId: 'xw' });
+      assert.deepEqual([(await theirs('xw')).marks.w.score, (await kept()).given.xw], [14, undefined]);
+      // Marks saved before this was so: the release moves them once, and leaves lessons and shared results alone.
+      await admin.doc(E).update({ examReleased: false });
+      await admin.doc('classes/c1/answers/t1_learner').update({ marks: { q1: { score: 1, comment: 'Kept' } } });
+      assert.equal((await moveExamMarks(admin)).answers, 1); assert.equal((await theirs('xw')).marks.w.score, 14, 'looking writes nothing');
+      await moveExamMarks(admin, { write: true });
+      assert.deepEqual([(await theirs('xw')).marks, (await kept()).given.xw.marks.w.score, (await moveExamMarks(admin)).answers], [undefined, 14, 0]);
+      assert.equal((await theirs('t1')).marks.q1.comment, 'Kept', 'a lesson’s marks are read as before');
+      await admin.doc('classes/c1/answers/t1_learner').update({ marks: FieldValue.delete() });
+      // Handed in again: the marks given stay with the exam until its results are out.
+      await admin.doc(R).update({ submittedMs: 1 }); await settle(false);
+      assert.equal((await kept()).given.xw.marks.w.score, 14);
+      // A task that is no exam any more gives its learners what was kept.
+      await admin.doc('classes/c1/items/plain').set({ type: 'lesson' }); await admin.doc('classes/c1/items/plain/tasks/xt').set({ kind: 'task', content: gapDoc('q'), exam: { minutes: 5 } });
+      await admin.doc('classes/c1/answers/xt_learner').set({ ...me, itemId: 'plain', taskId: 'xt', responses: {}, checked: false, marks: { q: { score: 2, comment: 'Fine' } } });
+      const alone = admin.doc('classes/c1/answers/xt_learner'), side = admin.doc('classes/c1/examMarks/t_xt_learner');
+      assert.equal(await placeGiven(admin, admin.doc('classes/c1'), alone), true); assert.equal((await alone.get()).get('marks'), undefined);
+      await admin.doc('classes/c1/items/plain/tasks/xt').update({ exam: null });
+      await settleExam(admin, { uid: 'teacher' }, { classId: 'c1', scope: 't_xt', itemId: 'plain' });
+      assert.deepEqual([(await alone.get()).get('marks').q.score, (await side.get()).get('given')], [2, {}]);
+      await alone.delete(); await side.delete();
+      // One learner's exam opened again, after its results were released: the answers come back, the rest waits.
+      await admin.doc(E).update({ examReleased: true }); await settle(true);
+      const again = (who, more) => reopenExam(admin, { uid: who }, { classId: 'c1', scope: 'i_timed', learnerUid: 'learner', minutes: 12, why: 'Fire alarm', ...more });
+      const runNow = async () => (await runDoc.get()).data(), handed = (await runNow()).submittedMs, keyOf = () => getDoc(doc(learner, `${E}/tasks/xw/private/key`));
+      assert.ok((await keyOf()).exists(), 'the answers are there with the results');
+      for (const who of ['learner', 'viewer', 'outsider']) await assert.rejects(() => again(who, { submittedMs: handed }), { code: 'permission-denied' }, who);
+      await assert.rejects(() => again('teacher', { submittedMs: handed, minutes: 0 }), { code: 'invalid-argument' });
+      await assert.rejects(() => again('teacher', { submittedMs: handed - 1 }), { code: 'failed-precondition' }, 'handed in again since the teacher looked');
+      const [one, two] = await Promise.all([again('teacher', { submittedMs: handed }), again('teacher', { submittedMs: handed })]);
+      assert.deepEqual([one, two].map(x => !!x.opened).sort(), [false, true], 'two teachers open it once');
+      let open = await runNow();
+      assert.deepEqual([open.submittedMs, open.held, open.reopened.length, open.reopened[0].handedInMs, open.reopened[0].why, open.reopened[0].name], [null, true, 1, handed, 'Fire alarm', 'Teacher']);
+      assert.ok(Math.abs(open.startMs + 5 * MIN - Date.now() - 12 * MIN) < MIN, 'twelve minutes from now by the server’s clock');
+      assert.deepEqual([(await theirs('xw')).marks, (await theirs('xw')).checked, (await theirs('xw')).score, (await kept()).given.xw.marks.w.score, (await kept()).tasks], [undefined, false, undefined, 14, undefined]);
+      assert.deepEqual([(await theirs('__exam_timed')).examSubmittedMs, !!(await theirs('__exam_timed')).examOpenAgain], [undefined, true]);
+      await denied('the right answers while an exam is open again', keyOf);
+      await denied('a note on an exam that is open again', () => getDoc(doc(learner, 'classes/c1/annotations/n1')));
+      await denied('learner cannot give themselves more time', () => updateDoc(doc(learner, 'classes/c1/examRuns/i_timed_learner'), { startMs: Date.now() }));
+      await say('xa', { a1: 'one', a2: 'two' });
+      assert.equal((await settle(true)).marked, 0, 'releasing meanwhile leaves the open one alone');
+      await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit' });
+      assert.deepEqual([(await kept()).tasks.xa.score, (await kept()).released, (await theirs('xa')).checked, (await theirs('__exam_timed')).examHeld], [2, false, false, true], 'marked again, and not shared by itself');
+      await assert.rejects(() => assessTaskForLearner(admin, { uid: 'learner' }, { classId: 'c1', itemId: 'timed', taskId: 'xa' }), { code: 'permission-denied' });
+      await denied('the right answers before the second release', keyOf);
+      await settle(false); assert.equal((await theirs('xa')).checked, false, 'opening the class doesn’t release it');
+      await settle(true);
+      assert.deepEqual([(await theirs('xa')).score, (await theirs('xw')).marks.w.score, (await runNow()).held, (await theirs('__exam_timed')).examHeld], [2, 14, false, undefined]);
+      assert.ok((await keyOf()).exists());
+      // The most a key asks about: a task for some learners only, in a hidden topic whose lesson was just taught.
+      await admin.doc('classes/c1/topics/shut').set({ hidden: true }); await admin.doc(E).update({ topicId: 'shut' });
+      const live = await admin.doc('classes/c1/live/state').get(); await admin.doc('classes/c1/live/state').set({ itemId: 'timed', updatedAt: FieldValue.serverTimestamp() });
+      await admin.doc(`${E}/tasks/xw`).update({ restricted: true, allowed: ['one'] });
+      assert.ok((await keyOf()).exists(), 'within what one rule may look at');
+      await admin.doc(`${E}/tasks/xw`).update({ restricted: FieldValue.delete(), allowed: FieldValue.delete() }); await admin.doc(E).update({ topicId: FieldValue.delete() });
+      if (live.exists) await admin.doc('classes/c1/live/state').set(live.data()); else await admin.doc('classes/c1/live/state').delete();
+      await admin.doc('classes/c1/topics/shut').delete();
+      // Time ran out: it is closed at its end as any exam, and can be opened once more.
+      await again('teacher', { submittedMs: (await runNow()).submittedMs });
+      await runDoc.update({ startMs: Date.now() - 7 * MIN });
+      assert.equal((await settle(false)).closed, 1);
+      open = await runNow(); assert.equal(open.submittedMs, open.startMs + 5 * MIN);
+      await again('teacher', { submittedMs: open.submittedMs }); assert.equal((await runNow()).reopened.length, 3);
+      await admin.doc('classes/c1/annotations/n1').delete();
+      console.log('One learner’s exam can be opened again.');
+      await admin.doc(E).update({ examReleased: true });
+      console.log('Marks given by hand on an exam wait for its results.');
+    }
     for (const id of ['xa', 'xb', 'xw', '__exam_timed']) await admin.doc(`classes/c1/answers/${id}_learner`).delete();
     // Self-practice can be done again whatever the task's Checking says; a lesson's task only when the teacher chose it.
     const tryIt = async (type, afterCheck) => {

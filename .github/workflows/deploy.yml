@@ -414,6 +414,14 @@ jobs:
           node functions/notifications/check-binding.mjs
           node scripts/check-learning-binding.mjs
 
+      # Marks given on exams whose results aren't released are kept with the exam until they are.
+      - name: Exam marks kept with the exam until its results are released
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/exam-marks-apart.mjs --write
+
       # People who can only suggest had a grant to write until the server checked their suggestions. This only says
       # what working their access out again would change; it writes nothing. The step that writes comes in a release
       # of its own, once these numbers have been looked at.

@@ -86,12 +86,12 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
     .slice(0, 5)
     .map((i) => ({ id: i.id, title: i.title, due: i.due ?? null }));
   // Learners read a recap, so an exam's scores wait for its results.
-  const shut = inp.item.type === 'exam' && !inp.item.examReleased;
+  const shutAll = inp.item.type === 'exam' && !inp.item.examReleased;
   return inp.roster.map((l) => {
     const prev = existing[recapId(inp.item.id, l.uid)];
     const mine = inp.answers.filter((a) => a.itemId === inp.item.id && a.learnerUid === l.uid);
     const tasks: RecapTask[] = visibleTasks.map((t) => {
-      const a = mine.find((x) => x.taskId === t.id);
+      const a = mine.find((x) => x.taskId === t.id), shut = shutAll || (!!t.exam && !t.examReleased) || mine.some((x) => (x === a || x.taskId === '__exam__') && (x.examHeld || x.examOpenAgain));
       const marks = Object.entries(a?.marks ?? {}).filter(([id]) => !a?.ungradedIds?.includes(id)).map(([, mark]) => mark);
       const extra = marks.reduce((s, m) => s + (m.score ?? 0), 0);
       const named = t.restricted ? [] : namedSurveys(t.content);
