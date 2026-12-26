@@ -15,8 +15,6 @@ export const envelope = (x, y, w, h, c = 'cream', d = 'grey') => {
   const m = x + w / 2;
   return R(x, y, w, h, 6, d) + R(x + 2.4, y + 2.4, w - 4.8, h - 5.4, 3.8, c) + S(`M${x + 4.5} ${y + h - 6}l${w * 0.3} ${-h * 0.34}M${x + w - 4.5} ${y + h - 6}l${-w * 0.3} ${-h * 0.34}`, d, 2.6) + PS(`M${x + 3.5} ${y + 4}L${m - 3} ${y + h * 0.56}q3 2.4 6 0L${x + w - 3.5} ${y + 4}`, c, 3) + S(`M${x + 3.5} ${y + 5}L${m - 3} ${y + h * 0.58}q3 2.4 6 0L${x + w - 3.5} ${y + 5}`, d, 2.8);
 };
-/** A fat arrow pointing down, its tip at x, y and h long; deg turns it about its middle. */
-export const arrow = (x, y, h, c, d = 0, s = 6) => S(`M${x} ${y - h}V${y - 2}M${x - s * 1.5} ${y - s * 1.6}L${x} ${y - 1}L${x + s * 1.5} ${y - s * 1.6}`, c, s);
 /** A square of writing with a coil along its top. */
 export const coils = (y = 9) => S([14, 23, 32, 41, 50].map((x) => `M${x} ${y - 5}v9`).join(''), 'coal', 3.8);
 /** A chart's paper with its two axes. */
