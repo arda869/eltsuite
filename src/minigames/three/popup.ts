@@ -2,7 +2,7 @@ import * as T from 'three';
 import { kindOf } from '../kinds';
 import { choicesFor, mix, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
-import { litBy, stageLamp, theatre } from './grown';
+import { machine, mole } from './arcade';
 import { at, clamp, ease, group, mesh, type Pal, type PalLook, type Sign } from './kit';
 import type { Stage } from './stage';
 
@@ -59,13 +59,12 @@ export function popupWorld(stage: Stage): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', high = grown ? () => 0 : hill;
   // Seen from far off, so the words at the back are nearly as large as those in front.
   stage.cam.fov = 17;
-  stage.frame([[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.025, right: 0.975, top: 0.03, bottom: 0.975 });
+  stage.frame(grown ? [[-3.42, 1.9, -2.05], [3.42, 1.9, -2.05], [-3.5, -0.1, 3.05], [3.5, -0.1, 3.05]] : [[-3.3, 1.75, -2.05], [3.3, 1.75, -2.05], [-3.35, -0.1, 3], [3.35, -0.1, 3]], [0, 0.74, 1], { left: 0.025, right: 0.975, top: 0.03, bottom: 0.975 });
 
-  const flies = grown ? (theatre(stage, HOLES), []) : garden(stage);
+  const hammer = grown ? machine(stage, HOLES, api.calm) : null, flies = grown ? [] : garden(stage);
 
   const dens: Den[] = HOLES.map(([x, z], i) => {
-    const pal = grown ? stageLamp(kit, i) : kit.pal(LOOKS[i]), sign = kit.sign(grown ? { w: 2.5, h: 0.8, wood: '#eee2cb', edge: '#b98a3e', ink: '#241f1c' } : { w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
-    if (grown) sign.add(litBy(kit, 2.5, 0.8));
+    const pal = grown ? mole(kit, i) : kit.pal(LOOKS[i]), sign = kit.sign(grown ? { w: 2.5, h: 0.8, wood: '#f3e7cd', edge: '#b98a3e', ink: '#241f1c' } : { w: 2.5, h: 0.8 }), y = high(x, z) - 0.08, g = group(pal, sign);
     pal.scale.setScalar(1.36); pal.arms('hold'); pal.look(x > 0.1 ? -0.6 : x < -0.1 ? 0.6 : 0, 0);
     sign.position.set(0, 0.7, 0.86); sign.rotation.x = -0.3;
     g.position.set(x, y - 3.2, z + 0.05); g.rotation.x = -0.14; g.rotation.y = -x * 0.04; g.visible = false; scene.add(g);
@@ -73,6 +72,9 @@ export function popupWorld(stage: Stage): World {
   });
   const confetti = kit.confetti(api.calm ? 0 : 34); scene.add(confetti);
 
+  // The hammer on the mole that was tapped, and which one is under it.
+  let under: Den | null = null;
+  const knock = (d: Den) => { if (d.up < 0.4) return; under = d; hammer?.hit(d.g.position.x, d.y + 2.05, d.g.position.z + 0.1); };
   let index = 0, from = 0, wave = -1, now = 0, answer = '', others: string[] = [], over = false, told = '';
   const hits = () => {
     const list = over ? [] : dens.map((d, i) => ({ d, i })).filter(({ d }) => !d.gone && d.up > 0.45);
@@ -106,12 +108,12 @@ export function popupWorld(stage: Stage): World {
       tried = mark.w ?? [];
       if ((mark.n ?? 0) > (before.n ?? 0)) {
         const said = tried[tried.length - 1]; api.sound('wrong'); api.say(`Not ${said}.`);
-        const d = dens.find((x) => !x.gone && x.word === said); if (d) { d.shake = 0; d.gone = true; }
+        const d = dens.find((x) => !x.gone && x.word === said); if (d) { d.shake = 0; d.gone = true; knock(d); }
       }
       if (mark.r && !before.r) {
         over = true; api.sound('word');
         let d = dens.find((x) => !x.gone && x.word === answer); if (!d) { d = dens[2]; d.word = answer; d.sign.say(answer); }
-        dens.forEach((x) => { x.gone = x !== d; }); d.gone = false; d.joy = 1; d.pal.arms('up');
+        dens.forEach((x) => { x.gone = x !== d; }); d.gone = false; d.joy = 1; d.pal.arms('up'); knock(d);
         confetti.at(d.g.position.x, d.y + 1.6, d.g.position.z + 0.6, 1);
       } else if (mark.x && !before.x) {
         over = true; api.sound('lost'); dens.forEach((x) => { x.gone = true; });
@@ -121,7 +123,7 @@ export function popupWorld(stage: Stage): World {
     },
     press,
     tick: (dt, g) => {
-      now = g;
+      now = g; const down = hammer?.tick(dt) ?? 0;
       const t = Math.max(0, g - from - 0.35), n = Math.floor(t / WAVE), into = t - n * WAVE;
       if (!over && g - from > 0.35 && n !== wave) { wave = n; send(tried); }
       dens.forEach((d, i) => {
@@ -132,6 +134,7 @@ export function popupWorld(stage: Stage): World {
         d.g.position.y = d.y - (1 - e) * 2.75 + (api.calm ? 0 : Math.sin(now * 2.2 + i) * 0.035 * d.up + (d.joy ? Math.abs(Math.sin(now * 7)) * 0.28 : 0));
         d.g.position.x = HOLES[i][0] + shake; d.g.rotation.z = (api.calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.03) + shake * 0.4;
         d.sign.position.y = d.joy ? 0.55 : 0.7;
+        if (hammer) { const k = d === under ? down : 0; d.pal.scale.set(1.36 * (1 + k * 0.12), 1.36 * (1 - k * 0.24), 1.36 * (1 + k * 0.12)); }
         d.pal.blink(!api.calm && (now + i * 1.1) % 3.9 > 3.78 ? 0.1 : 1);
       });
       if (!api.calm) flies.forEach(({ g: f, y }, i) => { const a = 0.5 + Math.sin(now * 9 + i) * 0.6; f.children[0].rotation.z = a; f.children[1].rotation.z = -a; f.position.y = y + Math.sin(now * 1.5 + i) * 0.2; });

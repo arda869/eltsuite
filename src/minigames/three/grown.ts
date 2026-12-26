@@ -2,8 +2,8 @@ import * as T from 'three';
 import { at, group, mesh, type Kit, type Pal, type V3 } from './kit';
 import type { Stage } from './stage';
 
-// The grown-up look of the word games: a river in a city at night (Word bridge), a theatre's stage (Pop-ups) and the
-// streets from above (Maze run). Only what is seen: where things stand, what they do and when is in each game's own
+// The grown-up look of the word games: a river in a city at night (Word bridge), the streets
+// from above (Maze run); Pop-ups' machine is in arcade.ts. Only what is seen: where things stand, what they do and when is in each game's own
 // file, the same for both looks.
 
 /** Muted colours that cream letters are easy to read on. */
@@ -99,57 +99,6 @@ export function river(stage: Stage) {
     g.position.z = -0.52; return g;
   };
   return { near, far, gate, star, low, high, base: undefined, rack, cable };
-}
-
-/** Pop-ups: a stage with a curtain, and brass-ringed traps where the other look has burrows. */
-export function theatre(stage: Stage, holes: [number, number][]) {
-  const { scene, kit } = stage;
-  scene.background = new T.Color('#120b10'); scene.fog = new T.Fog('#160d12', 60, 110);
-  stage.light('#ffdcae', 1.7, [-5, 12, 8], '#9a86b0', '#3b2418', 0.8, 12);
-  const still = new T.Group(), boards = ['#4a2d1d', '#533422', '#412718'].map((c) => kit.mat(c, { rough: 0.7, coat: 0.15 })), brass = kit.keep(new T.MeshPhysicalMaterial({ color: '#e0ab57', metalness: 1, roughness: 0.28, envMapIntensity: 4.5 })), pit = kit.mat('#0b0709', { rough: 1, coat: 0 });
-  for (let i = -46; i < 46; i++) { const b = mesh(plain(kit, 0.53, 0.1, 30), boards[(i * 7 + 700) % 3], i * 0.54 + 0.27, -0.05, 3); b.castShadow = false; still.add(b); }
-  holes.forEach(([x, z], i) => {
-    const rim = mesh(kit.ring(1.06, 0.1), brass, x, 0.03, z); rim.rotation.x = Math.PI / 2; still.add(rim);
-    const dark = mesh(kit.cyl(1.04, 1.04, 0.03, 48), pit, x, 0.012, z); dark.castShadow = false; still.add(dark);
-    // Its number, for the keyboard.
-    still.add(mesh(kit.box(0.46, 0.09, 0.4, 0.04), brass, x + 1.08, 0.05, z + 0.72)); const n = kit.words(String(i + 1), 1, '#2a1a10'); n.scale.setScalar(0.34); n.position.set(x + 1.08, 0.105, z + 0.72); n.rotation.x = -Math.PI / 2; scene.add(n);
-  });
-  // The curtain, in deep folds, and one at each side.
-  const cloth = kit.mat('#7d1f2c', { rough: 0.85, coat: 0, sheen: '#ff9a8a', double: true }), fold = (w: number, h: number) => { const g = kit.keep(new T.PlaneGeometry(w, h, Math.round(w * 9), 1)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.1) * 0.34 + Math.sin(x * 1.3 + 1) * 0.16); } g.computeVertexNormals(); return g; };
-  scene.add(mesh(fold(56, 13), cloth, 0, 6.4, -7.4));
-  for (const s of [-1, 1]) { const side = mesh(fold(9, 13), cloth, s * 13.5, 6.4, -3.2); side.rotation.y = -s * 0.5; scene.add(side); }
-  // Footlights along the front of the stage, and small lights along its back.
-  for (let i = -8; i <= 8; i++) { still.add(mesh(kit.box(0.5, 0.2, 0.34, 0.06), kit.mat('#1a1418', { rough: 0.5 }), i * 1.5, 0.1, 6.4)); const b = mesh(kit.sph, glow(kit, '#ffdba0', 1.5), i * 1.5, 0.2, 6.26, [0.17, 0.1, 0.1]); b.castShadow = false; still.add(b); }
-  scene.add(kit.bake(still));
-  // A pool of light round each trap.
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x2 = c.getContext('2d')!, r = x2.createRadialGradient(64, 64, 6, 64, 64, 64); r.addColorStop(0, 'rgba(255,170,84,.8)'); r.addColorStop(0.55, 'rgba(255,140,60,.3)'); r.addColorStop(1, 'rgba(255,130,50,0)'); x2.fillStyle = r; x2.fillRect(0, 0, 128, 128);
-  const pool = kit.keep(new T.MeshBasicMaterial({ map: kit.keep(new T.CanvasTexture(c)), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.4, fog: false })), flat = kit.keep(new T.PlaneGeometry(4.6, 4.6));
-  holes.forEach(([x, z]) => { const p = new T.Mesh(flat, pool); p.rotation.x = -Math.PI / 2; p.position.set(x, 0.022, z + 0.1); scene.add(p); });
-  lamp(stage, '#ffb070', 34, [-8, 5, -4.4], 13); lamp(stage, '#ffb070', 34, [8, 5, -4.4], 13);
-}
-/** What comes up through a trap: a stage lamp. A clear bulb with its wire glowing in it, a brass collar with its
- * screw and a cap, on a stem. Each bulb's glass has a tint of its own. */
-export function stageLamp(kit: Kit, i: number): Pal {
-  const tint = ['#ffe9c4', '#ffd7a0', '#f6e3ff', '#d9f2ff', '#ffe08f'][i % 5], brass = kit.keep(new T.MeshPhysicalMaterial({ color: '#e0ab57', metalness: 1, roughness: 0.26, envMapIntensity: 4.5 })), wire = glow(kit, '#ffb14a', 3.2), stem = kit.mat('#4a3a2a', { rough: 0.4, coat: 0.6 });
-  const glass = kit.keep(new T.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: 0.24, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3, depthWrite: false, side: T.DoubleSide }));
-  // The bulb: round above, narrow where it goes into its collar.
-  const pear = kit.keep(new T.LatheGeometry([[0.14, 0], [0.15, 0.06], [0.2, 0.15], [0.3, 0.27], [0.355, 0.42], [0.345, 0.55], [0.28, 0.67], [0.17, 0.745], [0.07, 0.775], [0, 0.78]].map(([x, y]) => new T.Vector2(x, y)), 40));
-  const g = group(mesh(kit.cyl(0.06, 0.08, 0.7, 16), brass, 0, 0.28, 0), mesh(kit.cyl(0.21, 0.24, 0.06, 28), brass, 0, 0.6, 0), mesh(kit.cyl(0.16, 0.19, 0.17, 28), brass, 0, 0.72, 0));
-  for (const y of [0.67, 0.72, 0.77]) { const r = mesh(kit.ring(0.178, 0.018), brass, 0, y, 0); r.rotation.x = Math.PI / 2; g.add(r); }
-  g.add(mesh(kit.cyl(0.035, 0.06, 0.2, 12), stem, 0, 0.88, 0));
-  // Two posts, and the wire up and down between them.
-  const zig = Array.from({ length: 9 }, (_, k) => new T.Vector3(-0.17 + (k / 8) * 0.34, k % 2 ? 1.31 : 1.1, 0));
-  g.add(mesh(kit.keep(new T.TubeGeometry(new T.CatmullRomCurve3(zig, false, 'catmullrom', 0.35), 80, 0.017, 8)), wire));
-  for (const s of [-1, 1]) { const p = mesh(kit.cap(0.011, 0.24, 6), stem, s * 0.105, 0.99, 0); p.rotation.z = -s * 0.5; g.add(p); }
-  const bulb = mesh(pear, glass, 0, 0.79, 0); bulb.castShadow = false; bulb.renderOrder = 1;
-  g.add(bulb, mesh(kit.cyl(0.03, 0.05, 0.05, 12), brass, 0, 1.585, 0)); g.position.z = -0.05;
-  return asPal(group(g));
-}
-/** The lamp's light on the board below it: brightest at the top, in the middle. */
-export function litBy(kit: Kit, w: number, h: number) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d')!; x.scale(1, 0.55); const r = x.createRadialGradient(128, 0, 4, 128, 0, 150); r.addColorStop(0, 'rgba(255,214,140,.62)'); r.addColorStop(0.5, 'rgba(255,196,110,.24)'); r.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = r; x.fillRect(0, 0, 256, 176);
-  const o = new T.Mesh(kit.keep(new T.PlaneGeometry(w, h)), kit.keep(new T.MeshBasicMaterial({ map: kit.keep(new T.CanvasTexture(c)), transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, toneMapped: false })));
-  o.position.z = 0.106; o.renderOrder = 1; return o;
 }
 
 /** Maze run: the streets from above, at night. */
