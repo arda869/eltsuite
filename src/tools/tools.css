@@ -1,5 +1,8 @@
 /* The extra tools: Writing feedback, Map maker, Chart maker and AI conversation (src/tools). Their start pages are AppFiles. */
 
+/* The file's name above its settings, as wide as the other boxes */
+.field input.tool-name { width: 100%; }
+
 /* Add to a lesson */
 .xt-add { display: flex; flex-direction: column; gap: 16px; }
 .xt-add .field { margin: 0; }

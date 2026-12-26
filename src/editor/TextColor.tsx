@@ -3,14 +3,17 @@ import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
 import { useEffect, useRef, useState } from 'react';
 import { Glyph } from '../components/CommandIcons';
-import { TEXT_COLORS, textColor } from '../lib/textColours';
+import { COLLAB_TEXT_COLORS, TEXT_COLORS, textColor } from '../lib/textColours';
 
 // Text colour, from a short palette that sits well with the rest of the page (src/lib/textColours.ts).
 export { TEXT_COLORS, textColor };
-const QUICK_COLORS = ['accent', 'blue', 'green', 'red', 'grey'];
+const QUICK_COLORS = ['accent', COLLAB_TEXT_COLORS[1].key, 'blue', 'green', 'red', 'grey'];
+/** The swatches this editor offers: in a Collab document each is the same colour for everybody. */
+export const textColorsOf = (editor: Editor) => (editor.extensionManager.extensions.find((x) => x.name === 'textColor')?.options.collab ? COLLAB_TEXT_COLORS : TEXT_COLORS);
 
-export const TextColor = Mark.create({
+export const TextColor = Mark.create<{ collab: boolean }>({
   name: 'textColor',
+  addOptions: () => ({ collab: false }),
   addAttributes: () => ({
     color: {
       default: 'grey',
@@ -26,7 +29,7 @@ export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Edit
   const cur = !mixed && editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return (
     <span className="hl-swatches" role="radiogroup" aria-label="Text colour">
-      {(compact ? TEXT_COLORS.filter((t) => QUICK_COLORS.includes(t.key)) : TEXT_COLORS).map((t) => (
+      {(compact ? textColorsOf(editor).filter((t) => QUICK_COLORS.includes(t.key)) : textColorsOf(editor)).map((t) => (
         <button
           key={t.key}
           type="button"

@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
+import { FloatBy } from '../components/FloatBy';
 import { Emoji } from '../emoji/Emoji';
 import { EmojiWindow } from '../emoji/EmojiPicker';
 import { tell } from '../lib/ask';
@@ -88,15 +89,15 @@ function React({ s, place, note, show }: { s: Said; place: Place; note: string; 
 }
 function ReactButton({ s, place, note }: { s: Said; place: Place; note: string }) {
   const [open, setOpen] = useState(false), [more, setMore] = useState(false), at = useRef<HTMLButtonElement>(null), row = useRef<HTMLSpanElement>(null), mine = s.re?.[place.me.id];
-  useEffect(() => { if (!open) return; row.current?.querySelector('button')?.focus({ preventScroll: true }); const f = (e: Event) => { if (!row.current?.parentElement?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [open]);
+  useEffect(() => { if (!open) return; row.current?.querySelector('button')?.focus({ preventScroll: true }); const f = (e: Event) => { if (!at.current?.parentElement?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [open]);
   const pick = (e: string) => { place.react?.(note, s.key, mine === e ? null : e); setOpen(false); at.current?.focus({ preventScroll: true }); };
   return (
     <span className="cx-reb" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (open && e.key === 'Escape') { e.stopPropagation(); setOpen(false); at.current?.focus({ preventScroll: true }); } }}>
       <button type="button" ref={at} className="cx-ib" aria-label="React" aria-haspopup="true" aria-expanded={open} data-tip={open ? undefined : 'React'} onClick={() => setOpen((v) => !v)}><Smile /></button>
-      {open && <span className="cx-faces" ref={row} role="group" aria-label="Reactions" onKeyDown={(e) => { const b = [...(row.current?.querySelectorAll('button') ?? [])], i = b.indexOf(document.activeElement as HTMLButtonElement); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); b[(i + (e.key === 'ArrowRight' ? 1 : b.length - 1)) % b.length]?.focus(); } }}>
+      {open && <FloatBy className="cx-faces" role="group" label="Reactions"><span ref={row} onKeyDown={(e) => { const b = [...(row.current?.querySelectorAll('button') ?? [])], i = b.indexOf(document.activeElement as HTMLButtonElement); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); b[(i + (e.key === 'ArrowRight' ? 1 : b.length - 1)) % b.length]?.focus(); } }}>
         {FACES.map(([c, l]) => <button key={c} type="button" className={mine === c ? 'on' : ''} aria-label={l} data-tip={l} onClick={() => pick(c)}><Emoji char={c} size="20" /></button>)}
         <button type="button" aria-label="More emoji" data-tip="More" onClick={() => { setOpen(false); setMore(true); }}><UiIcon name="plus" size={16} /></button>
-      </span>}
+      </span></FloatBy>}
       {more && <EmojiWindow anchor={at} onPick={(c) => place.react?.(note, s.key, c)} onClose={() => setMore(false)} />}
     </span>
   );

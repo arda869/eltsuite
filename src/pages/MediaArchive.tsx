@@ -46,6 +46,7 @@ import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { nameFailed } from '../lib/fileNames';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
@@ -474,9 +475,9 @@ export function MediaArchive() {
     }
     const e = entries.find((x) => x.key === key);
     if (!e || n === e.name || fixed(e)) return;
-    if (e.item) await archiveUpdate(uid, e.item, { name: n }).catch((e) => void tell(e.message));
+    if (e.item) await archiveUpdate(uid, e.item, { name: n }).catch((e) => void tell(nameFailed(e)));
     else if (e.task) await renameLibTask(uid, e.task.id, n).catch(() => void tell('We couldn’t rename this task. Try again.'));
-    else if (e.doc) await renameDoc(e.doc.id, n).catch((e) => void tell(e.message));
+    else if (e.doc) await renameDoc(e.doc.id, n).catch((e) => void tell(nameFailed(e)));
   };
   // Deleting works like a drive: files and documents go to the recycle bin (a folder's
   // contents too, keeping their place, so a restore brings the folder back); library
@@ -1515,7 +1516,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
       <div className="ma-preview">{item.kind === 'image' ? <BigPicture item={item} /> : item.home ? <MediaPlayer classId={item.home.classId} mediaId={item.home.mediaId} title={item.name} teacher /> : null}</div>
       <label className="field">
         <span>Name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== item.name && save({ name: name.trim() })} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() && name.trim() !== item.name) void archiveUpdate(uid, item, { name: name.trim() }).catch((e) => { setName(item.name); void tell(nameFailed(e)); }); else setName(item.name); }} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
       </label>
       <label className="field">
         <span>Folder</span>

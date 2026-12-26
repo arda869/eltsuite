@@ -42,6 +42,7 @@ import '../lessons/lessonFileHeader.css';
 
 import { loadStart } from '../lib/fileStore';
 import { copyFile } from '../lib/copyFile';
+import { nameFailed } from '../lib/fileNames';
 import { useFileRows } from './fileRows';
 const ToolFile = lazy(() => import('../tools/ToolFile').then((m) => ({ default: m.ToolFile })));
 const MiniFile = lazy(() => import('../minigames/MiniFile').then((m) => ({ default: m.MiniFile })));
@@ -106,7 +107,9 @@ export function DocPage() {
   // Leaving with the title half typed (the browser’s Back): it is saved, as leaving its box would.
   const typed = useRef({ id: '', was: '', title: '' });
   typed.current = { id: d?.id ?? '', was: d?.title ?? '', title: title.trim() };
-  useEffect(() => () => { const t = typed.current; if (t.id && t.title && t.title !== t.was) void renameDoc(t.id, t.title).catch(() => {}); }, []);
+  const sent = useRef('');
+  const rename = (name: string) => { sent.current = name; return renameDoc(d!.id, name).finally(() => { sent.current = ''; }); };
+  useEffect(() => () => { const t = typed.current; if (t.id && t.title && t.title !== t.was && t.title !== sent.current) void renameDoc(t.id, t.title).catch((e) => void tell(nameFailed(e))); }, []);
   // A lesson's shared document, opened in its own tab.
   const lesson = !!key;
   const kind = (lesson ? (qs.get('kind') === 'slides' ? 'slides' : 'doc') : d?.kind ?? 'doc') as DocKind;
@@ -200,7 +203,7 @@ export function DocPage() {
     <div className={'dp k-' + kind + (tool ? ' k-tool' : '')}>
       {kind === 'lesson' ? (
         <TopBar file short={phone && profile?.role === 'teacher'} app={home.k} path={lesson ? [] : [{ label: home.name, to: home.to }]} note={note} menus={role === 'edit' && !phone ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={role === 'edit' ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
-            <FileName label="Title" next=".frame-head input.task-title" value={title} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
+            <FileName label="Title" next=".frame-head input.task-title" value={title} onType={setTitle} onSave={rename} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )}>
@@ -216,7 +219,7 @@ export function DocPage() {
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
         <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
-            <FileName label="Title" next={'.editor-host .ProseMirror[contenteditable="true"]'} value={title} suggest={kind === 'doc' && /^Untitled (collab )?document\b/.test(title) ? firstHeading : undefined} onType={setTitle} onSave={(name) => renameDoc(d!.id, name)} />
+            <FileName label="Title" next={'.editor-host .ProseMirror[contenteditable="true"]'} value={title} suggest={kind === 'doc' && /^Untitled (collab )?document\b/.test(title) ? firstHeading : undefined} onType={setTitle} onSave={rename} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
           )} />
@@ -243,7 +246,7 @@ export function DocPage() {
       </header>
       )}
       <CiteStyleContext.Provider value={cite}>
-        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg"><h1>This is a game from before</h1><p>It can’t be opened any more. You can delete it in My Files, or make a minigame.</p><Link className="btn primary" to="/minigames">Make a minigame</Link></div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : tool && d ? <Suspense fallback={<div className="dp-msg" role="status">One moment…</div>}><ToolFile key={d.id} d={d} title={title} canEdit={role === 'edit'} mine={teacher} slot={slot} onTitle={setTitle} onRename={canRename ? (t) => renameDoc(d.id, t) : undefined} /></Suspense> : kind === 'minigame' && d ? <Suspense fallback={<div className="dp-msg">Opening…</div>}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} offlineAsked={offlineAsked} onTitle={setTitle} onRename={canRename ? (t) => renameDoc(d.id, t) : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile key={d.id} d={d} fileRows={file.rows} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} known={known} onNamed={onNamed} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc key={docKey} quiet={closedOnce.current} {...props} fileRows={file.rows} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page citation={d ? { style: cite, set: role === 'edit' ? (v) => void updateDoc(fsDoc(db, 'sharedDocs', d.id), { citeStyle: v }).catch((e) => void tell(e.message)) : undefined } : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
+        <main className="dp-main">{/* The name shows in the bar, never on the page: this is for screen readers. */}{kind === 'doc' && <h1 className="sr-only">{title || 'Untitled'}</h1>}{kind === 'game' && d ? <div className="dp-msg"><h1>This is a game from before</h1><p>It can’t be opened any more. You can delete it in My Files, or make a minigame.</p><Link className="btn primary" to="/minigames">Make a minigame</Link></div> : kind === 'flash' && d ? <FlashSet d={d} canEdit={role === 'edit'} menuSlot={menuSlot} toolSlot={slot} sharing={classShare} setSharing={setClassShare} onSharePeople={teacher ? () => setSharing(true) : undefined} /> : tool && d ? <Suspense fallback={<div className="dp-msg" role="status">One moment…</div>}><ToolFile key={d.id} d={d} title={title} canEdit={role === 'edit'} mine={teacher} slot={slot} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'minigame' && d ? <Suspense fallback={<div className="dp-msg">Opening…</div>}><MiniFile key={d.id} d={d} title={title} canEdit={role === 'edit'} uid={uid} linkAsked={linkAsked} offlineAsked={offlineAsked} onTitle={setTitle} onRename={canRename ? rename : undefined} /></Suspense> : kind === 'pd' && d ? <PdReading d={d} canEdit={role === 'edit'} /> : kind === 'lesson' && d ? <LessonFile d={d} canEdit={role === 'edit'} headerSlot={lessonSlot} viewSlot={lessonViewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /> : kind === 'pdf' && d ? <PdfFile key={d.id} d={d} fileRows={file.rows} canEdit={role === 'edit'} canComment={role === 'edit' || role === 'comment' || role === 'suggest'} me={{ uid, name }} known={known} onNamed={onNamed} menuSlot={menuSlot} besideSlot={besideSlot} toolSlot={slot} /> : kind === 'file' && d ? <AnyFile d={d} /> : !lesson && !KIND_LABEL[kind] ? <div className="dp-msg">This kind of file is no longer part of ELT Suite.</div> : <CollabDoc key={docKey} quiet={closedOnce.current} {...props} fileRows={file.rows} template={start ?? null} textSize={lesson ? Number(qs.get('s')) || undefined : d?.textSize} page citation={d ? { style: cite, set: role === 'edit' ? (v) => void updateDoc(fsDoc(db, 'sharedDocs', d.id), { citeStyle: v }).catch((e) => void tell(e.message)) : undefined } : undefined} besideSlot={besideSlot} toolSlot={slot} menuSlot={menuSlot} />}</main>
       </CiteStyleContext.Provider>
 
       {canTake && d && (taking || qs.has('copy')) && <TakeCopy d={d} me={{ uid, name: user?.displayName || 'Teacher' }} onClose={() => { setTaking(false); if (qs.has('copy')) { const next = new URLSearchParams(qs); next.delete('copy'); setQs(next, { replace: true }); } }} />}
@@ -394,7 +397,7 @@ export function SharePeople({ title: _title, itemName, ownerId, ownerName, membe
       <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>{busy ? (copying ? 'Sending…' : 'Sharing…') : copying ? 'Send a copy' : tell ? 'Send' : 'Share'}</button>
     </> : undefined}>
       <AddPeople
-        placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues, learners and classes'}
+        placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues and learners'}
         options={options}
         loading={!!dir?.loading}
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}

@@ -8,6 +8,8 @@ import * as Y from 'yjs';
 
 export type DocTab = { id: string; title: string };
 export const FIRST_TAB: DocTab = { id: 'default', title: 'Tab 1' };
+/** A tab nobody has named yet: “Tab 2”. */
+export const unnamedTab = (title: string) => /^Tab \d+$/.test(title.trim());
 export const fieldOf = (id: string) => (id === 'default' ? 'default' : `tab-${id}`);
 const listOf = (doc: Y.Doc) => doc.getArray<DocTab>('tabList');
 
@@ -18,7 +20,7 @@ export function readTabs(doc: Y.Doc): DocTab[] {
   for (const t of listOf(doc).toArray()) {
     if (!t || typeof t.id !== 'string') continue;
     const was = list.get(t.id);
-    if (!was || (/^Tab \d+$/.test(was.title) && !/^Tab \d+$/.test(t.title))) list.set(t.id, t);
+    if (!was || (unnamedTab(was.title) && !unnamedTab(t.title))) list.set(t.id, t);
   }
   return list.size ? [...list.values()] : [FIRST_TAB];
 }
@@ -111,15 +113,16 @@ export function removeTab(doc: Y.Doc, id: string) {
 // Every tab's fragment, in order: for exports, word counts and contributions.
 export const tabFragments = (doc: Y.Doc) => readTabs(doc).map((t) => ({ tab: t, fragment: doc.getXmlFragment(fieldOf(t.id)) }));
 
-// The whole document for downloads and printing: each tab in order. With more than one tab, each
-// starts on a new page under its name as a heading.
+// The whole document for downloads and printing: each tab in order, on a new page. When several tabs have been
+// given names, each of those starts with its name as a heading. “Tab 1” is never on the page, and neither is the
+// only name there is.
 export function allTabsJSON(doc: Y.Doc, toJSON: (f: Y.XmlFragment) => { type?: string; content?: unknown[] }): { type: 'doc'; content: unknown[] } {
   const parts = tabFragments(doc);
   if (parts.length === 1) return { type: 'doc', content: toJSON(parts[0].fragment).content ?? [] };
-  const content: unknown[] = [];
+  const content: unknown[] = [], named = parts.filter(({ tab }) => !unnamedTab(tab.title)).length > 1;
   parts.forEach(({ tab, fragment }, i) => {
-    if (i > 0) content.push({ type: 'docPageBreak' });
-    content.push({ type: 'heading', attrs: { level: 1, tabTitle: true }, content: [{ type: 'text', text: tab.title }] });
+    if (i > 0) content.push({ type: 'docPageBreak', attrs: { tabStart: true } });
+    if (named && !unnamedTab(tab.title)) content.push({ type: 'heading', attrs: { level: 1, tabTitle: true }, content: [{ type: 'text', text: tab.title }] });
     content.push(...(toJSON(fragment).content ?? []));
   });
   return { type: 'doc', content };

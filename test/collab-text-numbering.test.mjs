@@ -32,6 +32,8 @@ test('headings: the highest level used is the first; restart, leave out, and eac
   assert.deepEqual(heads(DOC(H(1), H(2), H(1, { headNum: 'off' }), H(1, { headNum: '5' }), H(2)), 'unit'), ['Unit 1', '1.1', 'Unit 5', '5.1']);
   assert.deepEqual(heads(DOC(H(1), H(2), H(3)), 'outline'), ['I.', 'A.', '1.']);
   assert.deepEqual(heads(DOC(H(1, { tabTitle: true }), H(1), H(1, { tabTitle: true }), H(1)), 'legal'), ['1', '1']);
+  assert.deepEqual(heads(DOC(H(1), { type: 'docPageBreak', attrs: { tabStart: true } }, H(1)), 'legal'), ['1', '1'], 'also without its name as a heading');
+  assert.deepEqual(heads(DOC(H(1), { type: 'docPageBreak' }, H(1)), 'legal'), ['1', '2'], 'a page break in the text changes nothing');
   assert.deepEqual(heads(DOC(H(1)), null), [], 'none unless the document asks'); assert.deepEqual(heads(DOC(H(1)), 'nonsense'), []);
 });
 test('an older list prints with the tag it always had', () => {

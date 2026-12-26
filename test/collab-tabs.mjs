@@ -25,8 +25,15 @@ assert.equal(T.readTabs(doc)[0].id, c);
 T.removeTab(doc, b);
 assert.equal(doc.getXmlFragment(T.fieldOf(b)).length, 0);
 assert.equal(T.readTabs(doc).length, 2);
-const whole = T.allTabsJSON(doc, (f) => ({ content: f.toArray().map((n) => ({ type: 'p', text: textOf({ toArray: () => [n] }) })) }));
-assert.deepEqual(whole.content.filter((n) => n.type === 'heading').map((n) => n.content[0].text), ['Learner B (copy)', 'Tab 1']);
+// On paper and in downloads: only tabs somebody has named have a heading, and only when there are several of those.
+const whole = () => T.allTabsJSON(doc, (f) => ({ content: f.toArray().map((n) => ({ type: 'p', text: textOf({ toArray: () => [n] }) })) })).content, headings = () => whole().filter((n) => n.type === 'heading').map((n) => n.content[0].text);
+assert.deepEqual(headings(), [], 'one named tab and a “Tab 1”: no headings');
+assert.deepEqual(whole().map((n) => n.type), ['p', 'docPageBreak', 'p'], 'every tab is there, each on its own page');
+assert.equal(whole()[1].attrs.tabStart, true, 'its numbers start again, as on screen');
+const plain = T.addTab(doc); T.renameTab(doc, 'default', 'Answer key');
+assert.deepEqual(headings(), ['Learner B (copy)', 'Answer key'], 'several named tabs keep their names; “Tab 3” is never on the page');
+T.removeTab(doc, plain); T.renameTab(doc, c, 'Tab 2'); T.renameTab(doc, 'default', 'Tab 1');
+assert.deepEqual(headings(), [], 'only the names tabs are given when they are made: no headings');
 T.removeTab(doc, c); assert.throws(() => assert.notEqual(T.readTabs(doc).length, 1));
 T.removeTab(doc, 'default'); assert.equal(T.readTabs(doc).length, 1, 'the last tab stays');
 

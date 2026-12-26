@@ -13,4 +13,7 @@ export const TEXT_COLORS = [
   { key: 'navy', label: 'Navy', c: '#253a72' },
   { key: 'rose', label: 'Rose', c: '#ac386a' },
 ];
+// A Collab document has no class of its own, and the class colour is another colour for each person and on paper. There the
+// second swatch is Collab's dark blue, kept as the colour itself. Words coloured before keep the class colour they were given.
+export const COLLAB_TEXT_COLORS = TEXT_COLORS.map((t) => (t.key === 'accent' ? { key: '#365590', label: 'Dark blue', c: '#365590' } : t));
 export const textColor = (k?: string) => k && /^#[0-9a-f]{6}$/i.test(k) ? k : TEXT_COLORS.find((t) => t.key === k)?.c;

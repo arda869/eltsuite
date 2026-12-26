@@ -94,7 +94,7 @@ export const DOC_NODES = [
   RefListNode,
   Underline,
   Highlight,
-  TextColor,
+  TextColor.configure({ collab: true }),
   FormatKeys,
   Definition,
   Ipa,
