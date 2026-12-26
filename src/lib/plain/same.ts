@@ -19,7 +19,7 @@ const DEFAULTS: Record<string, Attrs> = {
   speakingPractice: { feedbackMode: 'task', focusOptions: ['Asking for clarification', 'Using the target vocabulary'], title: 'Make a plan together', scenario: 'You and a friend are planning an afternoon out. Agree on where to go, when to meet, and what to bring.', focus: 'Ask for clarification and check that you have understood your partner.', learnerRole: 'A friend making plans', partnerRole: 'A friend with a few different ideas', level: 'B1', seconds: 120 },
   upload: { kinds: ['documents', 'pictures'], maxMB: 5, maxFiles: 1, shrink: true }, collab: { kind: 'doc', scope: 'group', modes: ['edit', 'suggest', 'comment'], display: 'expand', download: true },
   investigation: { schemaVersion: 1 }, gameBlock: { title: 'Game' }, stress: { stressed: 0, style: 'box' }, plink: { k: 'link', s: 'under' }, subst: { lines: 'both' }, phonChart: { accent: 'RP', part: 'all' }, phonCard: { accent: 'RP', kind: 'sound' },
-  tt: { kind: 'analysis', mode: 'model' }, ipa: { accent: 'RP', listen: 'off' }, activityRef: { kind: 'activity' }, storyboard: { cols: 2 }, bankLink: { bank: 'grammar' }, pdfBlock: { first: 0, rev: 0 },
+  miniGame: { final: true }, tt: { kind: 'analysis', mode: 'model' }, ipa: { accent: 'RP', listen: 'off' }, activityRef: { kind: 'activity' }, storyboard: { cols: 2 }, bankLink: { bank: 'grammar' }, pdfBlock: { first: 0, rev: 0 },
 };
 const MARK_DEFAULTS: Record<string, Attrs> = {
   link: { target: '_blank', rel: 'noopener noreferrer' }, highlight: { color: 'yellow' }, textColor: { color: 'grey' }, inton: { t: 'fall', s: 'arrow' },

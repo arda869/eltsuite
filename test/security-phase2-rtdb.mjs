@@ -105,6 +105,14 @@ try {
   await assertSucceeds(set(ref(leo, `${at}/c/l-leo/r/t1/q1`), said('leo')));
   await assertFails(get(ref(mia, `${at}/c/l-leo`)));
   await assertSucceeds(set(ref(owner, `${at}/c/l-leo/r/t1/q1`), said('teacher')));
+  // The final scores of a minigame: the class's teachers put them in each copy, a learner reads them in their own and writes them nowhere.
+  const scores = { up: 1, t: 1, r: 1, l: [{ n: 'Leo', s: 40, me: 1 }, { n: 'Mia', s: 20 }] };
+  for (const teacher of [owner, co]) await assertSucceeds(update(ref(teacher, `${at}/c`), { 'l-leo/final/m1': scores, 'g-1/final/m1': scores }));
+  await assertSucceeds(get(ref(leo, `${at}/c/l-leo`)));
+  await assertFails(get(ref(leo, `${at}/c/g-1/final`)));
+  await assertFails(set(ref(leo, `${at}/c/l-leo/final/m1`), scores));
+  await assertFails(set(ref(leo, `${at}/c/l-leo/final/m1/l/0/s`), 900));
+  await assertFails(set(ref(attacker, `${at}/c/l-leo/final/m1`), scores));
   // The lesson closed: no copy of the task takes a learner's answer until it opens again. What is there can still be read.
   const shut = (v) => env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), `${at}/shut`), v); });
   await assertFails(set(ref(mia, `${at}/shut`), null));

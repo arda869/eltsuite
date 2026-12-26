@@ -6,7 +6,7 @@ import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from 
 import { PlainGame } from './PlainGame';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, goOn, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, steered, tidy, timeLeft, wordsOf, type MiniAnswer, type MiniPlay } from './rules';
 import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
-import { Sounds } from './sound';
+import { Sounds, type Sound } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
 import { MINI_WHOLE } from './together';
@@ -47,6 +47,8 @@ export type MiniPlayerProps = {
   still?: boolean;
   /** Stands with the result (the class's leaderboard), and where this learner is in it now (“2nd”). */
   aside?: ReactNode; place?: string;
+  /** The class's final scores, over everything here while they are shown (FinalScores.tsx). The game waits under them. */
+  finals?: ((sound: (s: Sound) => void, whole: { on: boolean; set: (on: boolean) => void }) => ReactNode) | null;
 };
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={fill ? 0 : 2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -63,7 +65,7 @@ const NOBODY: MiniPerson[] = [];
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
 const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
-export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '' }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
   const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   // Its words with formatting and its pictures. The words themselves stay plain everywhere else (dress.ts).
@@ -311,6 +313,14 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const covering = !!finals, waits = useRef(false), lent = useRef(false);
+  useEffect(() => { if (!covering && lent.current) { lent.current = false; setWhole(false); } }, [covering, setWhole]);
+  useEffect(() => {
+    const p = now.current.play; if (!p || p.d) return;
+    if (covering && inside && !p.z) { waits.current = true; asking.current++; voice.current?.stop(); commit(pausePlay(p, now.current.clock())); }
+    if (!covering && waits.current) { waits.current = false; commit(goOn(p, now.current.clock())); root.current?.focus({ preventScroll: true }); }
+  }, [covering, inside, commit]);
+
   // A button in the picture goes when its word is over. The keyboard stays in the game.
   const within = useRef(false);
   useEffect(() => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true }); }, [hits, inside, running]);
@@ -470,6 +480,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         </div></div>}
         {large && playing && <button type="button" className="mini-large" autoFocus aria-label={`${large.alt || 'The picture'}. Close it`} title="Close" onClick={() => setLarge(null)}><img src={large.url} alt="" /></button>}
         <p className="mini-said" role="status" aria-live="polite">{said}</p>
+        {finals?.((n) => { if (navigator.userActivation?.hasBeenActive !== false) sounds.current!.play(n); }, { on: full, set: (on) => { lent.current = on; setWhole(on); } })}
       </div>
     </div></MiniCloset.Provider>
   );

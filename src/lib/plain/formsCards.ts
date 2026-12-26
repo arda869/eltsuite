@@ -262,7 +262,7 @@ const miniSettings: Setting[] = [
   M('level', 'level', { easy: 0, fair: 1, hard: 2 }), M('squares across', 'size', 'number'), M('in a row to win', 'row', 'number'), M('a wrong answer gives the square away', 'give', 'flag'), M('games', 'best', 'number'),
   M('seconds for each', 'each', 'number'), M('reason', 'why', { 'not asked': 0, choose: 1, say: 2 }), M('the computer plays too', 'computer', 'flag'), M('rounds', 'rounds', 'number'), M('answer by', 'by', { choosing: 0, typing: 1, saying: 2 }),
   M('frame', 'frame', 'text'), M('pace', 'pace', { calm: 0, normal: 1, fast: 2 }), M('things on the tracks', 'blocks', { none: 0, some: 1, many: 2 }), M('keep capitals', 'capitals', 'flag'), M('plays', 'plays', 'number'), M('things on the tray', 'things', 'number'), M('seconds to look', 'see', 'number'), M('what happens', 'change', 'number'),
-  { n: 'look', p: 'mini.look', t: { 'young learners': 'young', 'older learners': 'adult' } }, { n: 'done as an example', p: 'example', t: 'flag' },
+  { n: 'look', p: 'mini.look', t: { 'young learners': 'young', 'older learners': 'adult' } }, { n: 'final scores', p: 'final', t: 'flag' }, { n: 'done as an example', p: 'example', t: 'flag' },
 ];
 // Two games keep several words in one: they are written with “/”, as everywhere else.
 const MINI_SIGN: Partial<Record<MiniKind, string>> = { track: ' | ', odd: ', ' };

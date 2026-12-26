@@ -44,8 +44,8 @@ export const MiniGameNode = Node.create({
   group: 'block',
   atom: true,
   draggable: true,
-  // board: the class leaderboard, while learners play on their own (MiniTeach.tsx).
-  addAttributes: () => ({ id: { default: null }, mini: { default: null }, board: { default: false } }),
+  // board: the class leaderboard, while learners play on their own. final: the final scores at the end (MiniTeach.tsx).
+  addAttributes: () => ({ id: { default: null }, mini: { default: null }, board: { default: false }, final: { default: true } }),
   parseHTML: () => [{ tag: 'div[data-mini-game]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-mini-game': '' })],
   addNodeView: () => ReactNodeViewRenderer(withRest(MiniGameView, 'Minigame', { ownPanel: true })),
