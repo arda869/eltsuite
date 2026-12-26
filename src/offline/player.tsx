@@ -49,7 +49,7 @@ import { MiniStyle } from '../minigames/together';
 import { knowClassKind } from '../training/Training';
 import { OfflineAnswers } from './answers';
 import { openLesson } from './opening';
-import { ASSET, type OfflinePackage, type OfflineTask } from './package';
+import { type OfflinePackage, type OfflineTask } from './package';
 
 // The lesson in a downloaded file: the same bar, task list, task and answers as when the teacher teaches live,
 // from the same parts. Only what works without the internet is here.

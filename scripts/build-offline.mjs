@@ -72,8 +72,14 @@ const DRAWS={
   simple:PICTURES_3D,
 };
 const NEEDED_GAME=/\/src\/(minigames\/.*|communicative\/(FishTable|(fish3d|paper|gridgame)\/.*)|offline\/.*)\.tsx?$/;
-/** The 3D letters are the ones the file already has for its pages, so they are in it once. */
-const ownLetters={name:'offline-letters',transform(code,id){return /\/src\/minigames\/three\/open\.ts$/.test(id)?code.replace("'/fonts/lilita/LilitaOne-Regular.ttf'",()=>'globalThis.__eltLetters()'):null;}};
+/** What the app fetches by an address is in the file: recordings and pictures by their id, and the 3D letters, which are the
+ * ones the file already has for its page. A build stops when either is no longer where it was. */
+const swap=(code,from,to)=>{if(!code.includes(from))throw new Error(`The offline game can’t find “${from}”.`);return code.replace(from,()=>to);};
+const ownFiles={name:'offline-files',enforce:'pre',transform(code,id){
+  if(/\/src\/minigames\/three\/open\.ts$/.test(id))return swap(code,"'/fonts/lilita/LilitaOne-Regular.ttf'",'(globalThis as any).__eltLetters()');
+  if(/\/src\/lib\/media\.ts$/.test(id))return swap(code,'export function audioUrl(classId: string, id: string) {','export function audioUrl(classId: string, id: string): Promise<string> { return Promise.resolve((globalThis as any).__eltFile(id));');
+  return null;
+}};
 /** Only the styles of what the player can show, in a file of its own name: a rule goes when a class in it is named nowhere in the player. */
 const ownStyles=name=>({name:'offline-styles',enforce:'post',generateBundle(_,bundle){
   if(process.env.OFFLINE_SIZES)for(const f of Object.values(bundle))if(f.type==='chunk')console.log(Object.entries(f.modules).map(([k,v])=>[v.renderedLength,k.replace(/.*\/(src|node_modules)\//,'')]).sort((a,b)=>b[0]-a[0]).slice(0,60).map(x=>x.join(' ')).join('\n'));
@@ -92,6 +98,6 @@ const ownStyles=name=>({name:'offline-styles',enforce:'post',generateBundle(_,bu
 }});
 const ONLY=process.env.OFFLINE_ONLY;
 for(const [entry,draws] of [['minigame','3d'],['minigame','simple'],['table','3d'],['table','simple']])
-  if(!ONLY||ONLY===`${entry}-${draws}`)await build({...offlineBuild,plugins:[slim(DRAWS[draws],NEEDED_GAME),ownLetters,react(),ownStyles(`${entry}-${draws}`)],build:{...offlineBuild.build,emptyOutDir:false,
+  if(!ONLY||ONLY===`${entry}-${draws}`)await build({...offlineBuild,plugins:[slim(DRAWS[draws],NEEDED_GAME),ownFiles,react(),ownStyles(`${entry}-${draws}`)],build:{...offlineBuild.build,emptyOutDir:false,
     lib:{entry:`src/offline/game/${entry}.tsx`,name:'ELTOffline',formats:['iife'],fileName:()=>`${entry}-${draws}.js`}}});
 if(process.env.OFFLINE_LEFT_OUT)writeFileSync(process.env.OFFLINE_LEFT_OUT,[...leftOut].sort().join('\n'));

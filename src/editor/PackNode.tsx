@@ -1,10 +1,9 @@
-import { useImageSrc } from '../lib/imageSrc';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { newId } from '../lib/tasks';
 import { newPackData, PACK_LABELS, type PackKind } from '../lib/pack';
-import { audioUrl as mediaUrl, saveImage } from '../lib/media';
+import { saveImage } from '../lib/media';
 import { auth } from '../lib/firebase';
 import { archiveAdd, resourceFolderForClass } from '../lib/archive';
 import { PIC_SIZES, PictureDialog, type PicSize } from './Picture';

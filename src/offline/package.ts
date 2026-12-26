@@ -65,8 +65,8 @@ export type GamePackage = {
   made: string;
   look: MiniLook;
   credit: { by: string; note: string };
-  /** Its picture, by game and look, for the screen it starts from. */
-  games: Record<string, string>;
+  /** Which picture its cover has, by game and look: the screen it starts from has the same. */
+  art: string;
   /** A minigame, as a link to play gives it (forGuest). Its pictures and recordings are named by their place in the file. */
   mini?: MiniGame;
   /** Or a game with cards or boards: the element of the lesson, played against the computer. */

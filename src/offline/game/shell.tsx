@@ -13,11 +13,13 @@ import { ASSET, type GamePackage } from '../package';
 // The page of a game downloaded on its own: the game on the whole screen, behind the cover every downloaded file has
 // (cover.ts). Nothing here can reach the network, and nothing a player does or says leaves the device.
 
-declare global { interface Window { __eltGames?: Record<string, string>; __eltLetters?: () => string } }
+declare global { interface Window { __eltGames?: Record<string, string>; __eltLetters?: () => string; __eltFile?: (id: string) => string } }
 
 export const data = JSON.parse(document.getElementById('offline-data')!.textContent!) as GamePackage;
-// The picture stands in the file once, for the cover and for the screen the game starts from.
-window.__eltGames = Object.fromEntries(Object.entries(data.games).map(([k, v]) => [k, v.startsWith(ASSET) ? fileAt(v) : v]));
+// Its picture stands in the file once: the screen the game starts from has the cover’s.
+window.__eltGames = { [data.art]: document.querySelector<HTMLImageElement>('#offline-loading .cv-art img')?.src ?? '' };
+// Its recordings and pictures, wherever the app asks for one by its id (scripts/build-offline.mjs puts this in media.ts).
+window.__eltFile = (id) => fileAt(ASSET + id);
 // The letters of the 3D signs are the page's own: their file is read from its styles.
 window.__eltLetters = () => { for (const s of document.styleSheets) for (const r of s.cssRules) if (r instanceof CSSFontFaceRule && r.style.getPropertyValue('font-family').includes('Lilita')) return /url\("?([^")]+)/.exec(r.style.getPropertyValue('src'))?.[1] ?? ''; return ''; };
 
