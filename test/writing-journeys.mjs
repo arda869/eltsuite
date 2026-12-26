@@ -48,6 +48,9 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       await letters(s, 'g', 'h');
       want(path(s) === '/classes', 'Typing with a chat open went to ' + path(s));
       want((await box.innerText()).trim() === 'go classgh', 'The message box has: ' + await box.innerText());
+      // Sent, the cursor is still in the message box.
+      await box.click(); await p.keyboard.press('Enter'); await p.waitForTimeout(700); await p.keyboard.type('next');
+      want((await box.innerText()).trim() === 'next', 'After sending, the message box has: ' + await box.innerText());
       // The page is in use again: its shortcuts work.
       await p.locator('.dock-win').getByRole('button', { name: 'Close', exact: true }).click(); await p.waitForTimeout(400);
       await p.evaluate(() => document.activeElement?.blur());
