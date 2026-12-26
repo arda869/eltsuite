@@ -124,7 +124,7 @@ export default {
   '1f51d top arrow': says('TOP', 'M32 28v-15M23.5 20l8.5-8.5l8.5 8.5'),
 
   // Beliefs
-  '1f6d0 place of worship': tile('teal', line('M12 27l20-14.5l20 14.5', 5), O(35.5, 27.5, 4, c), PS('M32 36l-7 11.5h14c-1-4-1-8-3-10.5z', c, 4), line('M34 36.5l7-3', 3.6)),
+  '1f6d0 place of worship': tile('teal', line('M11.5 25.5l20.5-13.5l20.5 13.5', 4.6), O(27.5, 28, 4.3, c), PS('M25.5 36c3-1.5 6 0 6.5 2.5l1 5.5l9.5 1.5v3h-21c-1-5 .5-10 4-12.5z', c, 2.6), line('M29.5 38.5l8 .5l5-7', 3.4)),
   '269b atom': tile('teal', [0, 60, 120].map((a) => about(a, line(oval(32, 30.5, 20, 8), 3))), O(32, 30.5, 4, c)),
   '1f549 om': tile('teal', line('M14 23c2-7 14-8 14.5 0c0 5-4 7-7.5 7c5 0 9 2.5 9 8c0 10.5-14.5 11.5-17.5 1.5M30 34c5 1 6-6.5 11-7c5-.5 9 3.5 8 10c-1 6-7 7-9 3', 4.3), line('M33 16.5c3 5.5 11 5.5 14-1', 3.6), O(40, 12, 2.7, c)),
   '2721 Star of David': tile('teal', line('M32 11.5l16.5 28.5h-33zM32 49.5l-16.5-28.5h33z', 4)),
@@ -136,7 +136,7 @@ export default {
   '262e peace': tile('teal', ring(32, 30.5, 17.5, c, 4.5), line('M32 13v35M32 30.5l-12.5 12.5M32 30.5l12.5 12.5', 4.5)),
   '1f54e menorah': tile('teal', line('M32 17v30M23 48.5h18' + [5, 10, 15, 20].map((r) => `M${32 - r} 20v1.5a${r} ${r} 0 0 0 ${2 * r} 0v-1.5`).join(''), 2.5), [-20, -15, -10, -5, 5, 10, 15, 20].map((x) => O(32 + x, 15.5, 1.9, 'honey')), O(32, 11.5, 2.2, 'honey')),
   '1f52f dotted six-pointed star': tile('purple', line('M32 11.5l16.5 28.5h-33zM32 49.5l-16.5-28.5h33z', 3.6), O(32, 30.5, 3.6, c)),
-  '1faaf khanda': tile('teal', ring(32, 29, 9.5, c, 3), PS('M32 10l2.5 5l-1.2 26h-2.6l-1.2-26z', c, 1.2), line('M32 42v8M28 43.5h8', 3), S('M20.5 14c-9 11-6 24 7 31.5M43.5 14c9 11 6 24-7 31.5', c, 4), line('M25 49l5-5M39 49l-5-5', 3)),
+  '1faaf khanda': tile('teal', ring(32, 27.5, 8.6, c, 3), PS('M32 9l2.8 4.5l-1.3 25h-3l-1.3-25z', c, 1), P('M19.5 12c-9 11-8 24.5 3 31.5c4 2.5 8.5 3 12.5 7.5l2.5-2.5c-4-6-9.5-6.5-13-9.5c-7-6-8.5-15.5-5-27zM44.5 12c9 11 8 24.5-3 31.5c-4 2.5-8.5 3-12.5 7.5l-2.5-2.5c4-6 9.5-6.5 13-9.5c7-6 8.5-15.5 5-27z', c), line('M32 38v5', 2.6)),
 
   // The zodiac
   '2648 Aries': zodiac('M32 48v-19c0-10-4-15-9.5-15c-6.5 0-8.5 7-4.5 11.5M32 29c0-10 4-15 9.5-15c6.5 0 8.5 7 4.5 11.5'),
@@ -200,7 +200,7 @@ export default {
   '27bf double curly loop': lifted((k) => S('M6.5 42c9 1 21-8 21-17c0-4.5-2-7-5-7s-5 2.5-5 7c0 9 9 16 14.5 16s14.5-7 14.5-16c0-4.5-2-7-5-7s-5 2.5-5 7c0 9 12 18 21 17', k, 5.5), ['purple', 'purple.d']),
   '1f4b1 currency exchange': tile('green', word('$', 20, 21, 17, c, 3.7), word('¥', 44.5, 41, 16, c, 3.7), line('M33 14h9c4 0 6 2 6 6v5M43 21l5 5l5-5M31 47h-9c-4 0-6-2-6-6v-5M11 40l5-5l5 5', 3.6)),
   '1f4b2 dollar sign': lifted((k) => word('$', 32, 31, 44, k, 8.5), ['green', 'green.d']),
-  '2695 medical symbol': tile('blue', S('M32 12v38', 'brown.l', 5), S('M41 14.5c-7-2.5-17-1-17 4.5c0 7 17 5 17 12c0 6.5-14.5 5-14.5 11c0 3 5 4 9.5 3.5', c, 4.6), O(41.5, 15.5, 3.8, c)),
+  '2695 medical symbol': tile('blue', S('M32 11v41', 'brown.l', 5), S('M41 15.5c-5-4-17-2.5-17 4c0 7 16 5.5 16 12.5c0 6.5-13 5-13 10.5c0 3.5 4 4.5 8.5 3', c, 4.4), O(41.5, 16, 3.9, c), O(42.5, 15.3, 1, 'ink')),
   '267b recycling': [0, 120, 240].map((a) => turnAt(a, 32, 36, PS('M18.5 24l7.5-13q6-7 12 0l3.5 6l3.7-2.2l-2 14.5l-13.5-5.5l3.6-2.1l-1.3-2.7l-7 12z', 'green', 1.8))).join(''),
   '269c fleur-de-lis': lifted((k) => { const side = P('M30 43c-1.5-9-1-15-5-19c-4.5-4.5-12.5-4-15.5 2.5c-2.5 6 1 12.5 7.5 13.5c-2-3-1.5-7 1.5-8c4-1 5.5 4 6 11z', k); return P('M32 4c5 6.5 8.5 12 8.5 18.5c0 8-4 12-4.5 20.5h-8c-.5-8.5-4.5-12.5-4.5-20.5c0-6.5 3.5-12 8.5-18.5z', k) + side + flip(side) + R(19, 41, 26, 6, 3, k) + P('M28 47h8c.5 5 3 8 7 8.5c-4 3-8 1.5-11 4.5c-3-3-7-1.5-11-4.5c4-.5 6.5-3.5 7-8.5z', k); }, ['honey', 'honey.d'], 2),
   '1f531 trident': lifted((k) => S('M32 13v43M12.5 15v9c0 10 8 15 19.5 15s19.5-5 19.5-15v-9M24.5 47.5h15', k, 6) + PS('M32 6l5 8h-10zM12.5 8l5 8h-10zM51.5 8l5 8h-10z', k, 3), ['honey', 'honey.d']),
@@ -223,13 +223,13 @@ export default {
   ...Object.fromEntries([...'#*0123456789'].map((k) => [`${k.charCodeAt(0).toString(16)}-20e3 keycap ${k}`, key(word(k, 32, 29, k === '*' ? 30 : 26, 'coal', k === '#' ? 5 : 6.5))])),
 
   // Japanese signs
-  '1f201 Japanese “here”': tile('blue', line('M14 19h15v23M14 42h15M35 19h15v23M35 42h15', 5)),
+  '1f201 Japanese “here”': tile('blue', line('M13 20h13.5v21.5h-13.5M37 20h13.5v21.5h-13.5', 4.6)),
   '1f202 Japanese “service charge”': tile('blue', line('M14 22.5h36M24 13v18M41 13v11c0 13-5 19-15 23.5', 5)),
   '1f237 Japanese “monthly amount”': kana('orange', 'M12 4v18c0 7-2 11-6 14M12 4h20v29c0 3-1.5 4-5 4M12 14h20M12 24h20', 4),
   '1f236 Japanese “not free of charge”': kana('orange', 'M4 9h32M19 3c-3 10-8 17-15 23M14 19v18M14 18h18v15c0 3-1 4-4 4M14 24.5h18M14 31h18', 3.5),
   '1f22f Japanese “reserved”': kana('green', 'M2 11h13M9.5 3v30c0 3-1.5 4-4.5 4M2 26l13-5M21 3v9c0 3.5 1 4.5 4 4.5h8c3 0 4-1 4-4.5M35.5 5l-14 6M21 22.5h15v14.5h-15zM21 29.5h15', 3.2),
   '1f250 Japanese “bargain”': seal('orange', 'M9.5 3l-7 8M10.5 12l-8.5 9M7 18v20M18 3.5h17v12h-17zM18 9.5h17M15 21h23M14 27.5h24M31 22v12c0 3-1 4-4 4M19 31l3.5 3.5'),
-  '1f239 Japanese “discount”': kana('red', 'M14 2v4M3 11v-5h22v5M5 13h18M6 18h16M2 23h24M14 11v16M7 28.5h14v8.5h-14zM30 8v18M37 3v30c0 3-1 4-4 4', 2.7),
+  '1f239 Japanese “discount”': kana('red', 'M14 2v14M3 9.5v-4h22v4M7 11.5h14M7 16.8h14M2 23h24M14 11v12M7 28.5h14v8.5h-14zM30 8v18M37 3v30c0 3-1 4-4 4', 2.7),
   '1f21a Japanese “free of charge”': kana('purple', 'M10 2l-6 8M8 7.5h28M2 17h36M4 26.5h32M11 8v18M17.5 8v18M24 8v18M30.5 8v18M7 32l-2 5M15 32l1 4.5M24 32l1.5 4.5M32 32l3 5'),
   '1f232 Japanese “prohibited”': kana('red', 'M3 7.5h15M10.5 2v15.5M10 9l-7.5 7.5M11 9.5l6 5.5M22 7.5h15M29.5 2v15.5M29 9l-6.5 7M30 9.5l7.5 7M10 22h20M3 28h34M20 28v6c0 3-1 4-4 4M12 32l-5 5M28 32l5 5'),
   '1f251 Japanese “acceptable”': seal('orange', 'M3 6h34M30 6v27c0 3-1.5 4-6 4M8 14h13.5v13h-13.5z', 4),
@@ -238,7 +238,7 @@ export default {
   '1f233 Japanese “vacancy”': kana('blue', 'M20 2v5M4 13v-6h32v6M15 11c0 6-4 9-11 11M25 11v5c0 3 1 4 4 4h7M9 26h22M20 26v11M4 37h32', 3.4),
   '3297 Japanese “congratulations”': seal('red', 'M10 2v5M3 9h13c-3 7-8 12-13 15M10 19v19M11 20l5 5M21 5h15v13h-15zM25 18.5c0 9-3 14.5-8 18.5M32 18.5v14.5c0 3 1 4 3 4c2.5 0 3.5-1 3.5-5', 3.1),
   '3299 Japanese “secret”': seal('red', 'M15 4c-3 2-7 3-12 3M2 14h15M9.5 6v32M9 15c-2 6-4 10-7.5 13M10.5 18l5 6M26 3l5 4M36 9c-3 12-9 21-18 28M25 14v18c0 4 1 5 5 5c5 0 6-2 6-6M20 19l-1.5 8M35.5 19l3 7', 3.1),
-  '1f23a Japanese “open for business”': kana('orange', 'M9 2l2 5M20 2v5M31 2l-2 5M4 16v-6h32v6M12 15.5h16v7.5h-16zM8 28.5h24v9h-24zM20 23l-2 5'),
+  '1f23a Japanese “open for business”': kana('orange', 'M8.5 2l2.5 5M18.5 2l2 5M31.5 2l-3 5M4 16v-6h32v6M12 15.5h16v7.5h-16zM8 28.5h24v9h-24zM20 23l-2 5'),
   '1f235 Japanese “no vacancy”': kana('red', 'M4 4l5 4M3 14l5 4M3 37l6-12M14 7.5h24M21 2.5v11h10v-11M13 18.5h25M15 37v-12h21v9c0 2.5-1 3.5-3.5 3.5M25.5 18.5v13M20 28.5v4h11v-4', 2.7),
 
   // Circles, squares and other plain shapes

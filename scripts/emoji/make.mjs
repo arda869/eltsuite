@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '../../public/emoji');
 export const GROUPS = [
   ['faces', 'Faces'], ['hands', 'Hands'], ['people', 'People'], ['animals', 'Animals'], ['food', 'Food and drink'],
-  ['activities', 'Activities'], ['objects', 'Classroom and objects'], ['travel', 'Travel, places and weather'], ['symbols', 'Hearts and symbols'], ['flags', 'Flags'],
+  ['activities', 'Activities'], ['objects', 'Classroom and objects'], ['travel', 'Travel, places and weather'], ['symbols', 'Hearts and symbols'],
 ];
 const LIMIT = 1200;
 
