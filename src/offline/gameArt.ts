@@ -31,7 +31,7 @@ async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => P
   const canvas = canvasOf(), play = newPlay('cover', 0), room = { w: W, h: H, frame: { x: 0, y: 0, w: W, h: H } }, off = () => {};
   let at = 0;
   const api: WorldApi = {
-    game, seed: 'cover:1', calm: true, me: '', people: () => [{ id: '', name: '' }], hits: off, sound: off, right: off, wrong: off, placed: off, mended: off, caught: off, steer: off, reply: off, listen: off, tally: off, say: off,
+    game, seed: 'cover:1', calm: true, me: '', people: () => [{ id: '', name: '' }], hits: off, sound: off, right: off, wrong: off, placed: off, mended: off, keyed: off, caught: off, steer: off, reply: off, listen: off, tally: off, say: off,
     read: async () => false, now: () => ctxOf(game, play, at, '', [], true), picture, dress, face: () => ({ img: null }), mine: () => true, turn: () => null,
   };
   const made = simple ? await simple.startFlat(canvas, game.game, api, room, () => at) : await world!.startEngine(canvas, game.game, look, api, room, () => at, off);
