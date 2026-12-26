@@ -4608,7 +4608,8 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'A class a colleague invited you to: its own address shows the invitation, Accept opens it and Decline takes you to Classes': async (s) => {
+  'A class a colleague invited you to: its own address shows the invitation, Accept opens it and Decline takes you to Classes': async (b) => {
+    const s = await session(b);
     for (const yes of [true, false]) {
       await s.p.evaluate(() => {
         const fs = JSON.parse(localStorage.getItem('mockfs')), id = JSON.parse(localStorage.getItem('mockdemo')).classId;
@@ -4626,6 +4627,7 @@ const J = {
       if (yes) { await card.waitFor({ state: 'detached' }); await s.p.locator('.cw-cover').waitFor(); }
       else { await s.p.waitForURL(/\/classes$/); await s.p.getByText('Asked class').waitFor({ state: 'detached' }); }
     }
+    return s;
   },
   'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
     const s=await session(b);const p=s.p;
