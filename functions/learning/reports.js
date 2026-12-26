@@ -8,6 +8,7 @@ import {getDatabaseWithUrl} from 'firebase-admin/database';
 import {getAuth} from 'firebase-admin/auth';
 import {HttpsError} from 'firebase-functions/v2/https';
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {collectLearningEvidence} from './collect.js';
 import {keepSharedAnswers} from './shared-copy.js';
 import {generate} from '../ai/provider.js';
@@ -37,6 +38,9 @@ export async function queueProgress(db,classId,live,endedAt) {
  const key='live_'+createHash('sha256').update(live.itemId+':'+start).digest('hex').slice(0,32);
  await db.runTransaction(async tx=>{const ref=cls.collection('learningReports').doc(key);if((await tx.get(ref)).exists)return;tx.create(ref,{kind:'progress',itemId:live.itemId,teacherUid:c.get('teacherId'),sessionStart:start,sessionEnd:endedAt,status:'queued',createdAt:Timestamp.now()});});
 }
+// One record holds 1 MiB. The report of a large class, or of a long lesson, is kept packed (src/ai/reportRows.ts opens it).
+const WHOLE=700000;
+export const packReport=reports=>{const json=JSON.stringify(reports);return Buffer.byteLength(json)<=WHOLE?{reportsJson:json}:{reportsJson:'',reportsZip:gzipSync(json)};};
 export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid=>getAuth().getUser(uid),generateImpl=generate}) {
  const snapshot=await ref.get(),job=snapshot.data();if(!job||job.status!=='queued')return;
  const watch=db.collection('learningReportJobs').doc(createHash('sha256').update(ref.path).digest('hex'));
@@ -45,7 +49,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
   const classId=ref.parent.parent.id,cls=await ref.parent.parent.get();
   const data=await collectLearningEvidence(db,classId,{itemId:job.itemId,taskId:job.taskId,sessionStart:job.sessionStart,sessionEnd:job.sessionEnd});
   const reports=data.learners.map(l=>({learnerId:l.id,name:l.name,code:l.code,summary:l.summary,records:l.records,observation:job.kind==='readiness'&&!l.summary.sufficientHistory?'Not enough recorded history for a useful estimate.':l.records.length?'Recorded work is available below.':'No submitted work was recorded for this session.',likelyExperience:'',suggestions:[],evidenceIds:[]}));
-  await ref.update({reportsJson:JSON.stringify(reports),sampleLimit:data.sampleLimit});
+  await ref.update({...packReport(reports),sampleLimit:data.sampleLimit});
   const eligible=data.learners.filter(l=>job.kind==='readiness'?l.summary.sufficientHistory:l.summary.checkedTasks>0);
   const pilot=await db.doc('aiPilot/'+job.teacherUid).get();
   let aiStatus=eligible.length?'unavailable':'not-needed';
@@ -60,7 +64,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
     const generated=await generateImpl({apiKey,model,schema,name:'learningReport',input,instructions});
     const seen=new Set();for(const result of generated.value.learners){const learner=batch.find(l=>l.code===result.code);if(!learner||seen.has(result.code))throw Error('Invalid learner reference');seen.add(result.code);const allowed=new Set(learner.records.map(r=>r.id));for(const r of [...result.evidenceIds,...result.suggestions.flatMap(s=>s.evidenceIds)])if(!allowed.has(r))throw Error('Unsupported evidence reference');if(!result.evidenceIds.length||result.suggestions.some(s=>!s.evidenceIds.length))throw Error('Missing evidence reference');Object.assign(reports.find(r=>r.code===result.code),result);}
     if(seen.size!==batch.length)throw Error('Incomplete learner report');
-    await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.update(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reserved,[generated.usage]).balance});tx.update(ref,{reportsJson:JSON.stringify(reports)});});aiStatus=aiStatus==='partial'?'partial':'ready';
+    await db.runTransaction(async tx=>{const b=await tx.get(budget);tx.update(budget,{committedMicroUsd:settleBudget(b.get('committedMicroUsd'),reserved,[generated.usage]).balance});tx.update(ref,packReport(reports));});aiStatus=aiStatus==='partial'?'partial':'ready';
    }
   }
   await ref.update({status:'completed',aiStatus,completedAt:Timestamp.now()});await watch.delete();

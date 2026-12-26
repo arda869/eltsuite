@@ -27,7 +27,11 @@ class MemoryDB {
       listCollections: async () => [...new Set([...this.rows.keys()].filter(key => key.startsWith(path + '/')).map(key => key.slice(path.length + 1).split('/')[0]))].map(name => this.collection(`${path}/${name}`)),
     };
   }
-  write(path, value, options) { check(value); this.rows.set(path, options?.merge ? { ...(this.rows.get(path) ?? {}), ...settle(value) } : settle(value)); }
+  write(path, value, options) {
+    check(value);
+    const was = this.rows.get(path) ?? {}, added = Object.fromEntries(Object.entries(value).filter(([, v]) => v?.constructor?.name === 'NumericIncrementTransform').map(([k, v]) => [k, (was[k] ?? 0) + v.operand]));
+    this.rows.set(path, options?.merge ? { ...was, ...settle(value), ...added } : settle(value));
+  }
   patch(path, value) {
     check(value);
     const row = copy(this.rows.get(path));
@@ -239,6 +243,25 @@ test('one address can’t try codes for ever, and a full lesson says so', async 
   identities.createUser = async user => { await make(user); db.rows.get(`classes/${classId}`).learnerCount = MAX_SEATS; };
   await refuses(call(null, 'join', { code, name: 'Zoe' }), 'resource-exhausted');
   assert.equal(identities.users.size, had);
+});
+
+test('a full lesson joins in the same second: everyone gets a seat, one name each, in a few writes', async () => {
+  const { db, identities, call } = world();
+  const { classId, code } = await call(anna, 'start', { fileId: 'file-1' });
+  let writes = 0;
+  const run = db.runTransaction.bind(db);
+  // As the database does it: one at a time for the same records, each taking a while.
+  let turn = Promise.resolve();
+  db.runTransaction = work => (turn = turn.then(async () => { writes++; await new Promise(r => setTimeout(r, 5)); return run(work); }));
+  const seats = await Promise.allSettled(Array.from({ length: MAX_SEATS + 3 }, (_, i) => call(null, 'join', { code, name: `Mia ${i % 40}` }, T0, { ip: '192.0.2.7' })));
+  assert.equal(seats.filter(seat => seat.status === 'fulfilled').length, MAX_SEATS);
+  assert.deepEqual(seats.filter(seat => seat.reason).map(seat => seat.reason.message), Array(3).fill('This lesson is full. Tell your teacher.'));
+  const cls = db.rows.get(`classes/${classId}`), roster = db.rows.get(`classCodes/${cls.classCode}`).roster;
+  assert.equal(cls.learnerCount, MAX_SEATS);
+  assert.equal(new Set(roster.map(one => one.name)).size, MAX_SEATS, 'nobody lost, and no two the same');
+  assert.equal(db.under(`classes/${classId}/members`).length, MAX_SEATS);
+  assert.equal(identities.users.size, MAX_SEATS, 'the accounts of those who found it full have gone again');
+  assert.ok(writes <= 5, `${writes} writes to the class`);
 });
 
 test('ending closes the code; changes made while teaching can go back into the lesson', async () => {

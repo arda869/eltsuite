@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, increment, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, where, type QuerySnapshot } from 'firebase/firestore';
 import { useRef } from 'react';
 import { localDay } from './days';
 import { db } from './firebase';
@@ -43,16 +43,46 @@ export function usePresenceBeat(classId: string, uid: string | undefined, info: 
   }, [classId, uid, name, learnerId, itemId, taskId, avatar, live, video]);
 }
 
-export const isOnline = (p: Presence) => { const now = serverNow(); return now - (p.at?.toMillis?.() ?? now) < 75000; };
+const ONLINE = 75000;
+export const isOnline = (p: Presence) => { const now = serverNow(); return now - (p.at?.toMillis?.() ?? now) < ONLINE; };
+
+// How many are in a lesson now, for a learner's screen, and some of them if it shows faces. It asks every few seconds:
+// with everyone listening to everyone, a class of 200 would read 200 people 200 times over, twice a minute.
+export function useSomeHere(classId: string, itemId: string, faces = 0) {
+  const [found, setFound] = useState<{ n: number; some: Presence[] }>({ n: 0, some: [] });
+  useEffect(() => {
+    setFound({ n: 0, some: [] });
+    if (!classId || !itemId) return;
+    let on = true, times = 0, timer = 0;
+    const look = async () => {
+      if (document.visibilityState === 'visible') {
+        const here = query(collection(db, 'classes', classId, 'presence'), where('itemId', '==', itemId), where('at', '>', Timestamp.fromMillis(serverNow() - ONLINE)));
+        // A small class is read whole, so its number is there already.
+        await (async () => {
+          const some = faces ? (await getDocs(query(here, limit(faces)))).docs.map((d) => ({ id: d.id, ...d.data() }) as Presence) : [];
+          const n = faces && some.length < faces ? some.length : (await getCountFromServer(here)).data().count;
+          if (on) setFound({ n, some });
+        })().catch(() => {});
+      }
+      if (on) timer = window.setTimeout(() => void look(), times++ < 2 ? 3000 : 15000);
+    };
+    void look();
+    return () => { on = false; window.clearTimeout(timer); };
+  }, [classId, itemId, faces]);
+  return found;
+}
 
 export function usePresence(classId: string, enabled = true) {
   const [list, setList] = useState<Presence[]>([]);
   const [, tick] = useState(0);
   useEffect(() => {
     if (!classId || !enabled) return;
-    const u = onSnapshot(collection(db, 'classes', classId, 'presence'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Presence, 'id'>) }))), () => {});
+    // A large class sends news of somebody several times a second. The first is shown at once, the rest twice a second.
+    let last: QuerySnapshot | null = null, timer = 0, shown = 0;
+    const show = () => { timer = 0; shown = Date.now(); if (last) setList(last.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Presence, 'id'>) }))); };
+    const u = onSnapshot(collection(db, 'classes', classId, 'presence'), (s) => { last = s; if (!timer) timer = window.setTimeout(show, Math.max(0, shown + 500 - Date.now())); }, () => {});
     const t = window.setInterval(() => tick((x) => x + 1), 20000);
-    return () => (u(), window.clearInterval(t));
+    return () => (u(), window.clearInterval(t), window.clearTimeout(timer));
   }, [classId, enabled]);
   return list;
 }

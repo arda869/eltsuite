@@ -41,3 +41,16 @@ const briefEvidence = await collectEvidence(db,briefClass.id);
 assert.deepEqual(briefEvidence.recent[0].questionEvidence[0].questions,[{format:'mcq',attempts:1,correct:1}]);
 assert.doesNotMatch(JSON.stringify(briefEvidence),/Teacher-only image instructions|"format":"brief"/);
 console.log('PASS private briefs stay out of AI evidence and leave room for scored questions.');
+
+// A long lesson of a large class is more than one record holds: its report is kept packed, and opens the same.
+const {reportJson} = await import('../../src/ai/reportRows.ts');
+const large = db.collection('classes').doc('large-report'), sat = Timestamp.now(), questions = Array.from({length:16},(_,i)=>'q'+i), save = db.bulkWriter();
+save.set(large,{teacherId:'large-teacher'}); save.set(large.collection('items').doc('lesson'),{title:'A long lesson',type:'lesson'});
+for (let t=0;t<8;t++) { const ref=large.collection('items').doc('lesson').collection('tasks').doc('t'+t); save.set(ref,{title:'Task '+t,instructions:'Write one word in each gap.',order:t,content:{type:'doc',content:[{type:'paragraph',content:questions.map(id=>({type:'gap',attrs:{id}}))}]}}); save.set(ref.collection('private').doc('key'),Object.fromEntries(questions.map(id=>[id,{kind:'gap',answers:['went']}]))); }
+for (let l=0;l<90;l++) { save.set(large.collection('learners').doc('l'+l),{displayName:'Learner '+l,authUid:'u'+l}); for (let t=0;t<8;t++) save.set(large.collection('answers').doc(`t${t}_u${l}`),{learnerUid:'u'+l,learnerId:'l'+l,itemId:'lesson',taskId:'t'+t,checked:true,responses:Object.fromEntries(questions.map(id=>[id,'went'])),updatedAt:sat}); }
+await save.close();
+const largeReport = large.collection('learningReports').doc('ended'); await largeReport.set({kind:'progress',itemId:'lesson',teacherUid:'large-teacher',status:'queued',sessionStart:sat.toMillis()-1000,sessionEnd:Date.now()+1000});
+await prepareLearningReport(db,largeReport,{model:'mock'});
+const largeSaved = (await largeReport.get()).data(), opened = JSON.parse(await reportJson({...largeSaved,reportsZip:largeSaved.reportsZip&&{toUint8Array:()=>largeSaved.reportsZip}}));
+assert.equal(largeSaved.error,undefined); assert.ok(JSON.stringify(opened).length>1048576,'larger than a record'); assert.equal(opened.length,90); assert.equal(opened[89].records.length,8); assert.equal(opened[89].records[0].score,16);
+console.log('PASS the report of a large class and a long lesson is kept and opens whole.');

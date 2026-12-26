@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "presence",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "itemId", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "resourceLessonRuns",
       "queryScope": "COLLECTION",
       "fields": [
@@ -32,6 +40,12 @@
     {
       "collectionGroup": "resourceLessonCodes",
       "fieldPath": "deleteAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "joinLookupLimits",
+      "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []
     },

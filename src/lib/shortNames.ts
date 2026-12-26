@@ -1,12 +1,23 @@
-const first = (name: string) => name.trim().split(/\s+/)[0] || name;
-const same = (a: string, b: string) => a.toLocaleLowerCase('en') === b.toLocaleLowerCase('en');
+type Name = { full: string; words: string[]; all: string; first: string; letter: string };
+// A screen with 200 names asks for each of them among all the others, many times a minute: each name is read once.
+const read = new Map<string, Name>();
+const low = (t: string) => t.toLocaleLowerCase('en');
+function nameOf(name: string): Name {
+  let n = read.get(name);
+  if (!n) {
+    const full = name.trim().replace(/\s+/g, ' '), words = full.split(' ');
+    n = { full, words, all: low(full), first: low(words[0] || full), letter: words.length > 1 ? low([...words[words.length - 1]][0]) : '' };
+    if (read.size > 5000) read.clear();
+    read.set(name, n);
+  }
+  return n;
+}
 
 /** The short name for one person in a list: their first name, with the letter of their surname when somebody else in
  *  the list has the same first name (Mia K.), and their whole name when that isn't enough. */
 export function shortName(name: string, everyone: Iterable<string>): string {
-  const full = name.trim().replace(/\s+/g, ' '), alike = [...everyone].map((n) => n.trim().replace(/\s+/g, ' ')).filter((n) => !same(n, full) && same(first(n), first(full)));
-  const words = full.split(' ');
-  if (!alike.length || words.length < 2) return first(full);
-  const letter = (n: string) => { const w = n.split(' '); return w.length > 1 ? [...w[w.length - 1]][0] : ''; };
-  return alike.some((n) => same(letter(n), letter(full))) ? full : `${words[0]} ${letter(full)}.`;
+  const me = nameOf(name), alike: Name[] = [];
+  for (const other of everyone) { const n = nameOf(other); if (n.first === me.first && n.all !== me.all) alike.push(n); }
+  if (!alike.length || me.words.length < 2) return me.words[0] || me.full;
+  return alike.some((n) => n.letter === me.letter) ? me.full : `${me.words[0]} ${[...me.words[me.words.length - 1]][0]}.`;
 }
