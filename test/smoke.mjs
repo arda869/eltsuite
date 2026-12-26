@@ -15,14 +15,14 @@ import {writingJourneys} from './writing-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { minigamesHome, minigameFile, minigameLink } from './minigames.mjs';
-import { filesSelect } from './files-select.mjs';
+import { filesSelect, filesTold } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
-import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
+import {neverLost,controlsInReach,replacing,wav} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -5917,6 +5917,7 @@ const J = {
     await p.setViewportSize({ width: 768, height: 1024 }); await p.waitForTimeout(300);
     return s;
   },
+  'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);

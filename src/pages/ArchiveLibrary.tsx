@@ -16,7 +16,7 @@ import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
 import { learnersGet, lostNames, movedMembers, movedWords } from '../lib/folderAccess';
 import { KIND_LABEL, rolesFor, moveBack, moveToFolder, newDocInFolder, setFolderRole, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { SharePeople } from './DocPage';
+import { ShareDialog as DocShareDialog, SharePeople } from './DocPage';
 import { useDirectory } from '../lib/directory';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -371,6 +371,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
   const openId = qs.get('folder') ?? '';
   const go = useOpenFile('Shared');
   const [managing, setManaging] = useState<Share | null>(null);
+  const [sharing, setSharing] = useState<SharedDoc | null>(null);
   // The organisation's folders live in the Organisation library app, not here.
   const real = (l?: SharedFolder[] | null) => (l ?? []).filter((f) => !(f as { org?: string }).org);
   const open = [...real(folders.mine), ...real(folders.withMe)].find((f) => f.id === openId);
@@ -403,6 +404,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) go(`/doc/${d.id}`); } },
         { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') },
         { label: 'Copy the link', icon: 'link', onClick: () => void copyText(`${location.origin}/doc/${d.id}`).catch(() => {}) },
+        ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setSharing(d) } as MenuItem] : []),
       ],
     })),
     ...shares.map((x) => {
@@ -448,6 +450,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
           {items.length > 0 && <section className="ma-group" aria-label="Files"><TileGrid from="Shared" heading={<h2 className="fh-kick">Files</h2>} items={items} /></section>}
         </>)}
       </div>
+      {sharing && <DocShareDialog d={sharing} onClose={() => setSharing(null)} />}
       {managing && <ShareDialog what={{ kind: managing.kind, title: managing.title, src: managing.src, item: managing.item, archive: managing.archive }} onClose={() => setManaging(null)} />}
     </section>
   );

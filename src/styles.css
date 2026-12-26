@@ -5847,6 +5847,8 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .co-warn { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, var(--hair)); width: 100%; }
 .co-warn-acts { display: flex; gap: 8px; justify-content: flex-end; }
 .ma-bar .k-docs, .ma-legend i.k-docs { background: color-mix(in srgb, var(--accent) 35%, #3a3733); }
+.ma-bar .k-pdf, .ma-legend i.k-pdf { background: #2f7f86; }
+.ma-bar .k-file, .ma-legend i.k-file { background: #a9a49d; }
 
 /* Writing tools in documents */
 .cd-words { font: 12px var(--sans); color: var(--muted); white-space: nowrap; }

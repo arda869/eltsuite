@@ -111,7 +111,8 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           classId={classId}
           folder={folder}
           backLabel="Cancel"
-          onBack={() => (source.blank && startedBlank.current ? onClose() : setSource(null))}
+          /* Opened straight on this sound: leaving it goes back to where the teacher was, not to a window they never opened. */
+          onBack={() => ((source.blank && startedBlank.current) || (dropped && source.file === dropped) ? onClose() : setSource(null))}
           onSaved={(s) => onPick({ mediaId: s.mediaId, archiveId: s.archiveId, kind: 'audio', title: s.title })}
         />
       </div>,

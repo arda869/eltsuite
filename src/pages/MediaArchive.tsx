@@ -47,6 +47,7 @@ import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc 
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { nameFailed } from '../lib/fileNames';
+import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
@@ -93,8 +94,6 @@ const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 const kindName = (k: string) => ({ game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
 const ORDER: Record<Kind, number> = { game: 4.5, minigame: 4.6, write: 4.7, map: 4.8, chart: 4.85, talk: 4.9, say: 4.95, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
 
-// The space an item takes: its size in each class that has a copy.
-const spaceOf = (i: ArchiveItem) => (i.size || 0) * (1 + Object.keys(i.copies ?? {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length ?? 0);
 
 // One thing in the library, whatever it is.
 type Entry = { key: string; kind: Kind; name: string; folder: string; at: number; size: number; item?: ArchiveItem; task?: LibTask; doc?: SharedDoc; cls?: ClassLesson; hand?: HandIn; project?: SavedProject; foreign?: boolean };
@@ -370,10 +369,9 @@ export function MediaArchive() {
   }, [back, entries, folder, kinds, tag, q, sort, filtering, view, recent, starredView, starred, person, changed, clsF]);
   const subFolders = filtering || view === 'time' || recent || starredView ? [] : back && sort === 'name' ? kidsOf(folder).reverse() : kidsOf(folder);
   const groups: [string, Entry[]][] = group === 'type' ? ALL_KINDS.map((k) => [k.label, shown.filter((e) => e.kind === k.k)] as [string, Entry[]]).filter(([, l]) => l.length) : [['', shown]];
-  const docBytes = (allDocs ?? []).reduce((s, d) => s + (d.size ?? 0), 0);
   // Lessons are measured a few times an hour (scripts/space.mjs) and count too.
   const lessonBytes = acct?.lessonBytes ?? 0;
-  const total = (allItems || []).reduce((s, i) => s + spaceOf(i), 0) + docBytes + lessonBytes;
+  const uses = useMemo(() => spaceParts(allItems ?? [], allDocs ?? [], lessonBytes), [allItems, allDocs, lessonBytes]), total = uses.total;
   useEffect(() => void (uid && allItems !== null && allDocs !== null && noteSpace(uid, total - lessonBytes)), [uid, allItems, allDocs, total, lessonBytes]);
 
   // ---------------------------------------------------------------- selecting
@@ -964,7 +962,7 @@ export function MediaArchive() {
     if (e.doc) {
       const made = e.doc.createdAt?.toMillis?.() ?? 0;
       const withOthers = Object.entries(e.doc.members ?? {}).some(([k, m]) => k !== uid && m.role === 'edit');
-      if (made && e.at - made < 6e4) return { reason: dated(`You made it`, made), at: e.at, soon: false };
+      if (made && e.at - made < 6e4) return { reason: dated(e.doc.kind === 'pdf' || e.doc.kind === 'file' ? 'You added it' : 'You made it', made), at: e.at, soon: false };
       return { reason: dated(`${withOthers ? 'Changed' : 'You changed it'}`, e.at), at: e.at, soon: false };
     }
     if (e.item) return { reason: dated(`${e.item.updatedAt ? 'You changed it' : 'You added it'}`, e.at), at: e.at, soon: false };
@@ -1038,13 +1036,12 @@ export function MediaArchive() {
     { k: 'bin', label: 'Recycle bin', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
   ];
   // The short space summary: lessons, recordings, pictures and other files; the full breakdown is in Settings.
-  const docBytesOf = (f: (d: SharedDoc) => boolean) => (allDocs ?? []).filter(f).reduce((n, d) => n + (d.size ?? 0), 0);
-  const itemBytesOf = (f: (i: ArchiveItem) => boolean) => (allItems ?? []).filter(f).reduce((n, i) => n + spaceOf(i), 0);
-  const spaceParts = [
-    { label: 'Lessons', bytes: lessonBytes + docBytesOf((d) => d.kind === 'lesson'), colour: '#c8764a' },
-    { label: 'Recordings', bytes: itemBytesOf((i) => i.kind === 'audio' || i.kind === 'video'), colour: '#3f7a50' },
-    { label: 'Pictures', bytes: itemBytesOf((i) => i.kind === 'image'), colour: '#6d5bd0' },
-    { label: 'Other files', bytes: docBytesOf((d) => d.kind !== 'lesson'), colour: '#a9a49d' },
+  const spaceShown = [
+    { label: 'Lessons', bytes: uses.lessons, colour: '#c8764a' },
+    { label: 'Recordings', bytes: uses.recordings + uses.videos, colour: '#3f7a50' },
+    { label: 'Pictures', bytes: uses.pictures, colour: '#6d5bd0' },
+    { label: 'Other files', bytes: uses.documents + uses.pdfs + uses.others, colour: '#a9a49d' },
+    { label: 'Recycle bin', bytes: uses.bin, colour: 'var(--muted)' },
   ];
 
   const cutOff = (key: string) => cutIds.includes(key);
@@ -1178,7 +1175,7 @@ export function MediaArchive() {
               </div>
             )}
           </div>
-          <SpaceBox ready={libraryReady} total={total} gb={quota.gb} bytes={quota.bytes} parts={spaceParts} />
+          <SpaceBox ready={libraryReady} total={total} gb={quota.gb} bytes={quota.bytes} parts={spaceShown} />
         </aside>
 
         {section === 'home' && (

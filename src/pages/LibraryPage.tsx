@@ -10,28 +10,18 @@ import { FilePreview, ago } from './FilesHome';
 import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { Loader } from '../components/Loader';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { ask, askText } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
 import { currentOrg, libName, type DriveFolder } from '../lib/admin';
-import { TOOL, TOOL_KINDS } from '../tools/model';
 import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { CopyToClass } from '../lessons/LessonFile';
-import { MODE_ABOUT, MODE_ICON, MODE_LABEL, MODES, modeOfItem, type LessonMode } from '../lib/lessonMode';
-import { KIND_ICON, kindLabel, NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
+import { modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { kindLabel } from '../lib/itemKind';
+import { newFileRows } from '../lib/newFileMenu';
 import { copyFile } from '../lib/copyFile';
+import { nameFailed } from '../lib/fileNames';
 
 // The organisation library: the organisation's own lessons and materials, kept by its admins and
 // the teachers they let edit. Teachers copy a lesson into one of their classes in one step.
-
-type LType = NonNullable<SharedDoc['ltype']>;
-const NEW: { label: string; kind: DocKind; ltype?: LType; mode?: LessonMode; icon: string; hint: string }[] = [
-  ...MODES.map((m) => ({ label: MODE_LABEL[m], kind: 'lesson' as DocKind, ltype: 'lesson' as LType, mode: m, icon: MODE_ICON[m], hint: MODE_ABOUT[m] })),
-  { label: SELF_PRACTICE, kind: 'lesson', ltype: NEW_SELF_PRACTICE, icon: KIND_ICON.self, hint: 'Learners do it in their own time' },
-  { label: 'Collab document', kind: 'doc', icon: 'discuss', hint: 'Written together, live' },
-  { label: 'Flashcards', kind: 'flash', icon: 'pick', hint: 'A set of cards to study' },
-  { label: 'Minigame', kind: 'minigame', icon: 'minigames', hint: 'A short game from words and clues' },
-  ...TOOL_KINDS.map((k) => ({ label: KIND_LABEL[k], kind: k as DocKind, icon: TOOL[k].app, hint: { write: 'Learners write, you give feedback', map: 'A map or a plan', chart: 'A chart or a table', talk: 'Learners talk to an AI partner', say: 'Learners say words and record a sentence' }[k] })),
-  { label: 'Reading Journal', kind: 'pd', icon: 'notebook', hint: 'Sources and notes for teachers' },
-];
 
 export function LibraryPage() {
   const [qs] = useSearchParams();
@@ -54,10 +44,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       .filter((d) => (!kind || (kind === 'lesson' ? d.kind === 'lesson' : d.kind !== 'lesson')) && (!s || d.title.toLowerCase().includes(s)))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
   }, [docs, q, kind]);
-  const make = async (n: (typeof NEW)[number]) => {
-    const id = await newDocInFolder(sf, me, n.kind, { ltype: n.ltype, mode: n.mode, title: n.ltype ? n.ltype === 'lesson' ? 'Untitled lesson' : 'Untitled self-practice' : undefined });
-    open(`/doc/${id}`);
-  };
+  const make = (k: DocKind, mode?: LessonMode) => void newDocInFolder(sf, me, k, { mode }).then((id) => open(`/doc/${id}`), () => void tell('We couldn’t make the file just now. Check your connection and try again.'));
   const open = useOpenFile(f.name);
   const openDoc = (d: SharedDoc, e?: Click) => { if (!openDocPicture(d, shown, e)) open(`/doc/${d.id}`, e); };
   const [note, setNote] = useState('');
@@ -76,7 +63,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     { label: 'Open', icon: 'fullscreen', onClick: () => openDoc(d) },
     { label: 'Copy to My Files', icon: 'copyall', onClick: () => void toMine([d]) },
     ...(d.kind === 'lesson' ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(d) }] : []),
-    ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => { void import('../lib/ask').then(({ tell }) => tell(e.message)); })) } as MenuItem] : []),
+    ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
     ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];
   const picks = usePicks(shown.map((d) => d.id), (k, e) => { const d = shown.find((x) => x.id === k); if (d) openDoc(d, e); });
@@ -100,7 +87,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, NEW.flatMap((n, i): MenuItem[] => [...(i === MODES.length + 1 ? (['sep'] as MenuItem[]) : []), { label: n.label, hint: n.hint, icon: n.icon, onClick: () => void make(n) }]))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make))}>
               + New
             </button>
           </span>
@@ -147,7 +134,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
           </div>
         ) : (
           <div className="ma-empty">
-            <span className="hint">{q || kind ? 'Nothing matches.' : canAdd ? 'Nothing here yet. Use + New to add a lesson.' : 'Nothing here yet.'}</span>
+            <span className="hint">{q || kind ? 'Nothing matches.' : canAdd ? 'Nothing here yet. Use + New to add a lesson or another file.' : 'Nothing here yet.'}</span>
           </div>
         )}
       </div>
