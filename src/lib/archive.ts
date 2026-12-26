@@ -130,7 +130,7 @@ async function saveClassScript(classId: string, id: string, script: ScriptLine[]
 }
 export type SongStemIds = {vocals:string;instrumental:string;vocalsOff?:boolean};
 export type SongStemBlobs = {vocals:Blob;instrumental:Blob};
-export type StemSource = {classId:string;stems:SongStemIds};
+export type StemSource = {classId:string;stems:SongStemIds;/** Together, for the space the song takes. */bytes?:number};
 // Where the learner’s player stops in a lesson: seconds, a name, a question, how long it waits (none: until they
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
@@ -267,17 +267,24 @@ export function soundUrl(classId: string, id: string, m: Manifest) {
   return blobCache.get(k)!;
 }
 
-// Each stem is a normal reusable resource, and the full recording links to both.
-export async function saveStemResources(uid:string,classId:string,name:string,folder:string,blobs:SongStemBlobs,script:ScriptLine[],duration:number,vocalsOff=false):Promise<StemSource>{
-  folder=await resourceFolderForClass(uid,classId,folder);
+// A song’s vocals and backing are parts of it: their sounds are kept and the song points at both, but they are not
+// files of their own in My Files. The song’s size there counts them. (Songs saved earlier have a file for each.)
+export async function saveStems(classId:string,name:string,blobs:SongStemBlobs,script:ScriptLine[],duration:number,vocalsOff=false):Promise<StemSource>{
+  let bytes=0;
   const stems:SongStemIds={vocals:'',instrumental:'',...(vocalsOff?{vocalsOff:true}:{})};
-  for(const key of ['vocals','instrumental'] as const){
-    const title=name+(key==='vocals'?' · Vocals':' · Sing-along backing');
-    const saved=await saveSound(classId,blobs[key],{title,script,duration});
-    await archiveAdd(uid,{kind:'audio',name:title,folder,tags:[],size:Math.round(saved.bytes*4/3),home:{classId,mediaId:saved.mediaId},script,duration});
-    stems[key]=saved.mediaId;
-  }
-  return {classId,stems};
+  try{
+    for(const key of ['vocals','instrumental'] as const){
+      const title=name+(key==='vocals'?' · Vocals':' · Sing-along backing');
+      const saved=await saveSound(classId,blobs[key],{title,script,duration});
+      bytes+=saved.bytes;
+      stems[key]=saved.mediaId;
+    }
+  }catch(e){await dropStems({classId,stems});throw e;}
+  return {classId,stems,bytes};
+}
+// For a save that didn’t finish: no song points at these parts, so they don’t stay and take up space.
+export async function dropStems({classId,stems}:StemSource):Promise<void>{
+  for(const id of [stems.vocals,stems.instrumental])if(id)await loadManifest(classId,id).then(m=>Promise.all([...(m?pieceIds(id,{...m,parts:m.parts??1}):[]),id].map(p=>deleteDoc(mediaRef(classId,p))))).catch(()=>{});
 }
 export async function copySoundStems(source:StemSource,classId:string):Promise<SongStemIds>{
  if(source.classId===classId)return source.stems;
@@ -467,7 +474,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob, m
     for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
     throw e;
   }
-  const row = { size: Math.round((bytes.length * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
+  const row = { size: Math.round(((bytes.length + (meta.stemSource?.bytes ?? 0)) * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
   if (!item.id) return meta.title || item.name;
   // A new name, with a number after it when the folder has that name already. The recording is saved either way.
   if (meta.title && meta.title !== item.name) {

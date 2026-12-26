@@ -22,12 +22,12 @@ import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journ
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
-import {neverLost,controlsInReach,replacing,wav} from './recording-editor.mjs';
+import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
 import { speedPlayed, togetherKept, undoWhileRecording, voiceOverKept } from './kept-voices.mjs';
-import {saving,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
+import {saving,stretches,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
@@ -2345,6 +2345,8 @@ const J = {
   'Tuesday wishlist: Resources columns, full width and cut move':async b=>{const s=await session(b,{owner:true});await resourcesLayout(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: an uploaded sound is asked about before it is left':async b=>{const s=await session(b);await uploadKept(s,BASE);return s;},
+  'Record together: the invitation has a link in the chat, and no raw address on Home':async b=>{const s=await session(b);await invitation(s,BASE);return s;},
   'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: the whole of an edit from the keyboard':async b=>{const s=await session(b);await keyboardOnly(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: Shift Delete, zoom that keeps its place, and effects to search':async b=>{const s=await session(b);await quickEdits(s,BASE,axe,A11Y_FOUND);return s;},
@@ -2359,6 +2361,7 @@ const J = {
   'Recording editor: replacing a recording that lessons use':async b=>{const s=await session(b);await replacing(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor: one list of recordings and videos, with a filter, search, stars, rename and delete':async b=>{const s=await session(b);await oneList(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: Save, Save as a new video, leaving asks, and Discard changes':async b=>{const s=await session(b);await saving(s,BASE);return s;},
+  'Media Editor, video: a stretch on the ruler is cut, and new captions are ready to type':async b=>{const s=await session(b);await stretches(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: a voice-over that can’t be sent is kept, and leaving asks':async b=>{const s=await session(b);await voiceOverKept(s,BASE);return s;},
   'Media Editor, record together: a voice that can’t be sent is kept and sent again, and leaving asks':async b=>{const s=await session(b);await togetherKept(s,BASE);return s;},
@@ -5338,7 +5341,7 @@ const J = {
   'Songs: separate tracks preview, mute, save and reopen': async (b) => {
     const s=await session(b);await s.ctx.tracing.start({screenshots:true,snapshots:true,sources:true});try{s.p.setDefaultTimeout(60000);
     const pendingRequests=new Set();s.p.on('request',r=>pendingRequests.add(r.url()));s.p.on('requestfinished',r=>pendingRequests.delete(r.url()));s.p.on('requestfailed',r=>pendingRequests.delete(r.url()));
-    const reopened=async()=>{await s.p.getByLabel('Classroom song · Backing volume',{exact:true}).waitFor({timeout:60000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};
+    const reopened=async()=>{await s.p.getByLabel('Backing volume',{exact:true}).waitFor({timeout:60000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};
     // Set before the page starts, so the first tracks are already slow.
     await s.p.addInitScript(()=>sessionStorage.setItem('mockStemDelayMs','1800'));await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&savedStudio');
     await openRecordingComposer(s.p, 'Make song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
@@ -5350,12 +5353,12 @@ const J = {
     await s.p.setViewportSize({width:390,height:844});if(await d.evaluate(el=>el.scrollWidth>el.clientWidth+2))throw Error('Sing-along controls overflow on mobile');await axe(s.p,'Song stems phone preview',A11Y_FOUND);await s.p.setViewportSize({width:1300,height:900});
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
-    await s.p.getByRole('button',{name:'Mute Classroom song · Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Classroom song · Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');
+    await s.p.getByRole('button',{name:'Mute Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');if(await s.p.locator('.sx-tname',{hasText:'Speaker 1'}).count())throw Error('The empty track a recording starts with stayed beside the song');
     await s.p.getByRole('button',{name:'Save',exact:true}).click();const naming=s.p.getByRole('dialog').filter({hasText:'What should it be called?'});await naming.getByRole('textbox').fill('Classroom song');await naming.getByRole('button',{name:'Save',exact:true}).click();
     await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.includes('/media/')&&v.stems));
     // Saving goes on to the recording's own address; the page left behind shows the same tracks for a moment.
     await s.p.waitForURL(/\/media\/recording\//);await reopened();
-    const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');
+    const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');const listed=await s.p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^users\/teacher1\/archive\//.test(k)).map(([,v])=>v.name).filter(n=>/song/i.test(n)));if(listed.join()!=='Classroom song')throw Error('A song’s parts are listed as files: '+listed.join());const left=await s.p.evaluate(async()=>{const {saveStems,dropStems}=await import('/src/lib/archive.ts'),n=()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>/\/media\//.test(k)).length,was=n(),b=new Blob([new Uint8Array(500)]);const made=await saveStems('user:teacher1','Half saved',{vocals:b,instrumental:b},[],1),between=n();await dropStems(made);return [between>was,n()-was];});if(!left[0]||left[1])throw Error('A save that didn’t finish left parts behind: '+left);
     await s.p.reload();await reopened();await axe(s.p,'Saved separate song tracks reopened',A11Y_FOUND);
     const copied=await s.p.evaluate(async({classId})=>{const fs=JSON.parse(localStorage.getItem('mockfs')),entry=Object.entries(fs).find(([k,v])=>k.startsWith('users/teacher1/archive/')&&v.name==='Classroom song');if(!entry)throw Error('Saved archive entry missing');const item={id:entry[0].split('/').at(-1),...entry[1]},api=await import('/src/lib/archive.ts');return api.mediaIn('teacher1',item,classId);},s.demo);
     await s.p.evaluate(async({classId,itemId,mediaId})=>{
