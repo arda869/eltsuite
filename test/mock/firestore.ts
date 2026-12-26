@@ -186,7 +186,16 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 }
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
-  mutate(KEY, (s) => ops.forEach((o) => o(s as Record<string, Data>)));
+  const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
+  let changed: string[] = [];
+  mutate(KEY, (s) => {
+    const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
+    ops.forEach((o) => o(all));
+    changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
+  });
+  // The server hears that an answer key has changed (functions/learning/remark.js).
+  const remark = '/test/mock/remark.ts'; // by address, so that unit tests that bundle this file leave the server's code out
+  if (changed.length) void import(/* @vite-ignore */ remark).then((m) => changed.forEach(m.keyWritten), () => {});
 }
 /** The real database turns down the whole save when any part of it is undefined. Checked for learners' answers. */
 const refuseUndefined = (v: unknown, at: string): void => {
@@ -243,12 +252,19 @@ export function writeBatch() {
 }
 export async function runTransaction<T>(_db: unknown, fn: (t: unknown) => Promise<T>) {
   await beforeOperation('transaction', '');
-  const ops: ((s: Record<string, Data>) => void)[] = [], sets: string[] = [];
-  const t = { get: getDoc, set: (r: DocRef, d: Data, o?: SetOptions) => (sets.push(r.path), ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (ops.push(updOp(r, d)), t), delete: (r: DocRef) => (ops.push(delOp(r)), t) };
-  const out = await fn(t);
-  for (const path of sets) await beforeOperation('set', path);
-  write(ops);
-  return out;
+  for (let turn = 1; ; turn++) {
+    const ops: ((s: Record<string, Data>) => void)[] = [], sets: string[] = [], paths: string[] = [], read = new Map<string, string>();
+    const get = async (r: DocRef) => { const s = await getDoc(r); read.set(r.path, JSON.stringify(all()[r.path] ?? null)); return s; };
+    const t = { get, set: (r: DocRef, d: Data, o?: SetOptions) => (sets.push(r.path), paths.push(r.path), ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (paths.push(r.path), ops.push(updOp(r, d)), t), delete: (r: DocRef) => (paths.push(r.path), ops.push(delOp(r)), t) };
+    const out = await fn(t);
+    for (const path of sets) await beforeOperation('set', path);
+    if (paths.length) await beforeOperation('batch', paths[0]);
+    // As in the real database: what was read has changed since, so it is done again from the start.
+    const stale = () => [...read].some(([path, was]) => JSON.stringify(all()[path] ?? null) !== was);
+    if (paths.length && turn < 5 && stale()) continue;
+    write(ops);
+    return out;
+  }
 }
 export const initializeFirestore = () => ({});
 export const getFirestore = () => ({});

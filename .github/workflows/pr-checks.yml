@@ -253,6 +253,8 @@ jobs:
         run: node test/learner-answers-return-ui.mjs
       - name: Learners go on writing while the teacher changes the task (Firebase simulated)
         run: node test/edit-while-answering-ui.mjs
+      - name: Two teachers change one task, and a right answer put right marks saved scores again (Firebase simulated)
+        run: node test/edit-together-ui.mjs
       - name: Learners print lessons when the class allows it (Firebase simulated)
         run: node --test test/learner-print.test.mjs && node test/learner-print-ui.mjs
       - name: Task insertion and spelling journey (Firebase simulated)

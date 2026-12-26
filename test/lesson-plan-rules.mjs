@@ -20,17 +20,20 @@ try {
   });
   const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
   const nobody = env.unauthenticatedContext().firestore();
-  for (const path of [CLASS, FILE]) {
+  // Beside the plan: who is changing which task, and what was marked again (src/lib/editingNow.ts, remarked.ts).
+  const beside = (path) => ['editing', 'remarked'].map((k) => path.replace(/plan$/, k));
+  await env.withSecurityRulesDisabled(async (context) => { for (const p of [CLASS, FILE].flatMap(beside)) await setDoc(doc(context.firestore(), p), { tab: { uid: 'owner', name: 'Ada', taskId: 't1' } }); });
+  for (const path of [CLASS, FILE].flatMap((p) => [p, ...beside(p)])) {
     for (const u of ['owner', 'co']) { await assertSucceeds(getDoc(doc(as(u), path))); await assertSucceeds(setDoc(doc(as(u), path), { aim: u }, { merge: true })); }
     await assertSucceeds(getDoc(doc(as('viewer'), path)));
     await assertFails(setDoc(doc(as('viewer'), path), { aim: 'no' }, { merge: true }));
     for (const db of [as('learner'), as('other'), nobody]) {
       await assertFails(getDoc(doc(db, path)));
-      await assertFails(getDocs(collection(db, path.replace(/\/plan$/, ''))));
+      await assertFails(getDocs(collection(db, path.replace(/\/\w+$/, ''))));
       await assertFails(setDoc(doc(db, path), { aim: 'no' }));
     }
   }
-  console.log('PASS lesson plan: its teachers read and write it, a viewer reads it, learners, other teachers and guests cannot.');
+  console.log('PASS lesson plan, and who is changing the lesson: its teachers read and write it, a viewer reads it, learners, other teachers and guests cannot.');
 } finally {
   await env.cleanup();
 }

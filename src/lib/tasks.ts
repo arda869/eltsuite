@@ -36,6 +36,7 @@ export type Task = {
   content: JSONContent | null;
   order: number;
   updatedAt?: { toMillis: () => number } | null; // its words or its right answers were last changed
+  save?: string; // the last save of those (newSave)
   hidden: boolean;
   locked: boolean;
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all
@@ -83,6 +84,8 @@ export const keyRef = (classId: string, itemId: string, taskId: string) =>
   doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'key');
 export const activityContentRef = (classId: string, itemId: string, taskId: string) =>
   doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'activities');
+export const bodyRef = (classId: string, itemId: string, taskId: string) =>
+  doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body');
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -118,8 +121,12 @@ export async function addTask(classId: string, itemId: string, order: number, ki
 // listening to the task, so the browser has it; a question taken out and brought back is remembered here.
 const takenOut = new Map<string, Map<string, JSONContent>>();
 async function learnersCopy(classId: string, itemId: string, taskId: string, restricted?: boolean): Promise<JSONContent> {
-  const ref = restricted ? doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body') : taskRef(classId, itemId, taskId);
+  const ref = restricted ? bodyRef(classId, itemId, taskId) : taskRef(classId, itemId, taskId);
   const content = (await getDocFromCache(ref).then((s) => (s.exists() ? s : getDoc(ref))).catch(() => getDoc(ref))).data()?.content as JSONContent | undefined;
+  return withTakenOut(classId, itemId, taskId, content);
+}
+/** The learners' copy, with the questions taken out of it since the lesson was opened. */
+export function withTakenOut(classId: string, itemId: string, taskId: string, content?: JSONContent): JSONContent {
   const id = cacheId(classId, itemId, taskId), seen = takenOut.get(id) ?? new Map<string, JSONContent>();
   const note = (n: JSONContent) => { if (n.attrs?.id && turner(n)) seen.set(String(n.attrs.id), n); n.content?.forEach(note); };
   if (content) note(content);
@@ -127,12 +134,14 @@ async function learnersCopy(classId: string, itemId: string, taskId: string, res
   return { type: 'doc', content: [...(content ? [content] : []), ...seen.values()] };
 }
 
+/** Which save of a task this is. A page that listens to the task can tell its own saves from a colleague's. */
+export const newSave = () => newId() + newId();
 export async function saveTask(classId: string, itemId: string, taskId: string, patch: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; restricted?: boolean }) {
   if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
   const file = !!fileLessonOf(classId);
   if(patch.content && !file) patch={...patch,content:await rehomeActivityPictures(patch.content,classId)};
   const batch = writeBatch(db);
-  const data: { [k: string]: any } = { updatedAt: serverTimestamp() }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const data: { [k: string]: any } = { updatedAt: serverTimestamp(), save: newSave() }; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (patch.title !== undefined) data.title = patch.title;
   if (patch.instructions !== undefined) data.instructions = patch.instructions;
   if (patch.instrDoc !== undefined) data.instrDoc = patch.instrDoc;
@@ -141,14 +150,14 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   else if (patch.content) {
     split = splitKey(patch.content, false, await learnersCopy(classId, itemId, taskId, patch.restricted));
     const { content, key, activities } = split;
-    if (patch.restricted) batch.set(doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body'), { content });
+    if (patch.restricted) batch.set(bodyRef(classId, itemId, taskId), { content });
     else data.content = content;
     batch.set(keyRef(classId, itemId, taskId), key);
     batch.set(activityContentRef(classId, itemId, taskId), { nodes: activities });
   }
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
-  if (split) keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...split.key }, split.activities));
+  if (split) rememberKey(classId, itemId, taskId, split.key, split.activities);
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
@@ -173,7 +182,9 @@ export async function deleteTask(classId: string, itemId: string, taskId: string
 const keyCache = new Map<string, AnswerKey>();
 const cacheId = (classId: string, itemId: string, taskId: string) => `${classId}/${itemId}/${taskId}`;
 export const cachedKey = (classId: string, itemId: string, taskId: string): AnswerKey | undefined => fileLessonOf(classId) ? {} : keyCache.get(cacheId(classId, itemId, taskId));
-const withActivities = (key: AnswerKey, nodes: Record<string, unknown>) => {
+export const rememberKey = (classId: string, itemId: string, taskId: string, key: AnswerKey, nodes: Record<string, unknown>) =>
+  void keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...key }, nodes));
+export const withActivities = (key: AnswerKey, nodes: Record<string, unknown>) => {
   for (const [id, node] of Object.entries(nodes)) key[id] = { kind: 'activity', node: node as JSONContent };
   return key;
 };
