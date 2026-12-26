@@ -1,4 +1,4 @@
-export type AreaId = 'vowels' | 'start' | 'bv' | 'groups' | 'main' | 'stress';
+export type AreaId = 'vowels' | 'start' | 'bv' | 'ends' | 'groups' | 'main' | 'stress';
 export type Area = { id: AreaId; name: string; eg: string };
 export type Practice = { pairs: [string, string][]; text: string; main: string; stress: Record<string, number>; say: Record<string, string>; talk: string; questions: string[]; language: string; level: string };
 export type SayCard = Omit<Practice, 'language'> & { id: AreaId; name: string; about: string; title: string };
@@ -18,3 +18,5 @@ export function wordsOf(text: string): { shown: string; word: string }[];
 export function cleanPractice(p: unknown): Practice;
 export function partnerOf(pairs: [string, string][], word: string): string;
 export function chosenWords(p: Pick<Practice, 'pairs' | 'text' | 'main' | 'stress'>): string[];
+export function kindOf(feedback?: { kind?: string } | null): 'general' | 'areas' | 'mark';
+export function lengthPair(a: string, b: string): { short: string; long: string; sound: 'iy' | 'uw' } | null;

@@ -7,7 +7,8 @@ export const AREAS = [
   { id: 'vowels', name: 'Long and short vowels', eg: 'live, leave' },
   { id: 'start', name: 'p, t and k at the start', eg: 'pear, bear' },
   { id: 'bv', name: 'b and v', eg: 'boat, vote' },
-  { id: 'groups', name: 'Sounds in a group', eg: 'asked, months' },
+  { id: 'ends', name: 'Sounds at the end of words', eg: 'asked, months' },
+  { id: 'groups', name: 'Sounds in a group', eg: 'plan, bread' },
   { id: 'main', name: 'The word that matters', eg: 'I said TWO tickets' },
   { id: 'stress', name: 'Stress in long words', eg: 'phoTOgraphy' },
 ];
@@ -28,9 +29,12 @@ export const CARDS = [
   { id: 'bv', name: 'b and v', about: 'boat or vote, best or vest', level: 'A2', title: 'Boat or vote?',
     pairs: [['boat', 'vote'], ['best', 'vest'], ['berry', 'very'], ['ban', 'van']], text: 'The best boat is very big.', main: '', stress: {}, say: {},
     talk: 'Talk about places you visit', questions: ['Which place is the best to visit?', 'Have you travelled by boat?', 'Where is it very busy?'] },
-  { id: 'groups', name: 'Sounds in a group', about: 'Keep every sound that matters', level: 'B1', title: 'Every sound that matters',
-    pairs: [['asked', 'ask'], ['months', 'month'], ['cold', 'coal'], ['plan', 'pan']], text: 'She asked for help three months ago.', main: '', stress: {}, say: {},
-    talk: 'Talk about the last few months', questions: ['What have you asked for help with?', 'Which months do you like best?', 'Do you like cold weather?'] },
+  { id: 'ends', name: 'Sounds at the end of words', about: 'asked or ask, months or month', level: 'A2–B1', title: 'To the end of the word',
+    pairs: [['ask', 'asked'], ['month', 'months'], ['seat', 'seats'], ['lie', 'life']], text: 'We asked about our seats three months ago.', main: '', stress: {}, say: {},
+    talk: 'Talk about the last few months', questions: ['What have you asked about this week?', 'Which months do you like best?', 'What has changed in your life?'] },
+  { id: 'groups', name: 'Sounds in a group', about: 'plan or pan, bread or bed', level: 'A2–B1', title: 'Every sound that matters',
+    pairs: [['pan', 'plan'], ['bed', 'bread'], ['soon', 'spoon'], ['pay', 'play']], text: 'The plan is to bring bread and a spoon.', main: '', stress: {}, say: {},
+    talk: 'Plan a picnic with your partner', questions: ['Who will bring bread?', 'What else do you need?', 'What will you play there?'] },
   { id: 'main', name: 'The word that matters', about: 'Make one word stand out', level: 'B1', title: 'Two tickets, please',
     pairs: [], text: 'No, I said two tickets, not three.', main: 'two', stress: {}, say: {},
     talk: 'Put your partner right', questions: ['Your partner says something about you that isn’t true. Put it right.', 'Make the word that matters strong.'] },
@@ -43,24 +47,25 @@ export const CARDS = [
 // language and on the list above. A language we aren't sure about isn't here: then the usual order stays.
 export const FIRST_LANGUAGES = {
   Arabic: ['start', 'groups'],
-  Chinese: ['groups', 'vowels'],
+  Chinese: ['ends', 'vowels', 'groups'],
   Czech: ['start', 'stress'],
   Filipino: ['start', 'vowels', 'bv'],
   French: ['stress', 'vowels', 'start'],
   Greek: ['vowels', 'start'],
   Hindi: ['start'],
   Hungarian: ['start', 'stress'],
-  Indonesian: ['vowels', 'start'],
+  Indonesian: ['vowels', 'ends', 'start'],
   Italian: ['vowels', 'start'],
-  Japanese: ['bv'],
-  Korean: ['vowels', 'bv'],
+  Japanese: ['bv', 'groups'],
+  Korean: ['vowels', 'ends', 'bv'],
   Polish: ['vowels', 'start'],
   Portuguese: ['vowels', 'start'],
   Russian: ['vowels', 'start'],
-  Spanish: ['vowels', 'start', 'bv'],
+  Spanish: ['vowels', 'start', 'bv', 'ends'],
+  Thai: ['ends', 'groups', 'vowels'],
   Turkish: ['vowels', 'stress'],
   Ukrainian: ['vowels', 'start'],
-  Vietnamese: ['groups'],
+  Vietnamese: ['ends', 'groups', 'vowels'],
 };
 export const SEVERAL = 'Several languages';
 /** The areas in the order that suits a first language: its own first, then the rest as they are. */
@@ -75,6 +80,17 @@ export const cardsFor = language => areasFor(language).map(a => CARDS.find(c => 
 // before a teacher has kept it. Add one only when it is right in at least 9 of 10 cases and wrongly corrects fewer
 // than 1 in 50: { bv: { on: '2027-02-01', recordings: 200, agrees: 0.94, wrong: 0.01 } }.
 export const PROVEN_AREAS = {};
+
+/** What learners get back: general feedback, feedback on certain areas, or a mark for the chosen words. */
+export const kindOf = feedback => (['areas', 'mark'].includes(feedback?.kind) ? feedback.kind : 'general');
+
+// Pairs that differ in a long and a short vowel, for the tip when a partner heard the other word: [short, long], and the long sound.
+const BY_LENGTH = { iy: ['live leave', 'sit seat', 'fill feel', 'ship sheep', 'bit beat', 'hit heat', 'it eat', 'chip cheap', 'slip sleep', 'rich reach', 'lick leak', 'still steal', 'will wheel', 'bin bean', 'list least', 'pick peak', 'grin green', 'fit feet'], uw: ['full fool', 'pull pool', 'look luke'] };
+export function lengthPair(a, b) {
+  const x = plainWord(a), y = plainWord(b);
+  for (const [sound, list] of Object.entries(BY_LENGTH)) for (const p of list) { const [short, long] = p.split(' '); if (x === short && y === long || x === long && y === short) return { short, long, sound }; }
+  return null;
+}
 
 const line = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 export const plainWord = w => String(w ?? '').toLowerCase().replace(/[‘’]/g, '\'').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');

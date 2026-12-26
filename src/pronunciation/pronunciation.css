@@ -161,3 +161,41 @@
 .sy-pic b { font: 600 24px/32px var(--serif); }
 .sy-pic b > span { display: block; }
 .sy-pic u { text-decoration-color: var(--app, var(--accent)); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.sy-page { display: flex; flex-direction: column; min-height: 0; }
+.sy-together { margin: 0; padding: 0; list-style: none; }
+.sy-together li { margin: 0; padding: 12px 0; border-top: 1px solid var(--hair); }
+.sy-together li::before { content: none; }
+.sy-together label { display: flex; align-items: center; gap: 8px; font: 600 15px/24px var(--sans); }
+.sy-together p { margin: 4px 0 0 24px; font: 400 15px/24px var(--serif); }
+
+/* The recording in IPA, for the teacher */
+.sy-ipa { margin: 8px 0 16px; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; }
+.sy-ipa > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sy-check .sy-ipa h3, .sy-ipa h3 { margin: 0; font: 600 14px/20px var(--sans); }
+.sy-ipa header small { flex: 1; color: var(--muted); font: 400 13px/20px var(--sans); }
+.sy-ipa ul { margin: 0; padding: 0; list-style: none; }
+.sy-ipa li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.sy-ipa li::before { content: none; }
+.sy-ipa .sy-play { width: 36px; height: 36px; }
+.sy-ipa-words { display: flex; flex-wrap: wrap; margin: 0 0 4px -4px; }
+.sy-ipa-words button { padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 400 16px/28px var(--serif); cursor: pointer; }
+.sy-ipa-words button:hover { background: var(--surface); }
+.sy-ipa-words button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.sy-ipa dl { margin: 0; }
+.sy-ipa dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; }
+.sy-ipa dt { color: var(--muted); font: 400 13px/28px var(--sans); }
+.sy-ipa dd { margin: 0; }
+.sy-ipa-line { font: 400 17px/28px var(--ipa-font); overflow-wrap: anywhere; }
+.sy-ipa-line .on { padding: 2px 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.sy-ipa-line .main { font-weight: 600; }
+.sy-ipa-line em { font-style: normal; color: var(--muted); }
+.sy-ipa-line .sy-diff { color: #9a4f1c; font-weight: 700; text-decoration: underline 2px; text-underline-offset: 4px; }
+.sy-ipa .sy-hint { margin: 12px 0 0; }
+.sy-ipa-edit { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.sy-ipa-edit label { display: flex; flex-direction: column; gap: 4px; font: 500 14px/20px var(--sans); }
+.sy-ipa-edit input { font: 400 17px/28px var(--ipa-font); }
+.sy-ipa-edit footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.sy-only .sy-ipa-small { display: block; margin: 4px 0; color: var(--muted); font: 400 13px/20px var(--sans); }
+.sy-ipa-small > span { display: block; }
+.sy-ipa-small .sy-ipa-line { color: var(--ink); font-size: 14px; line-height: 24px; }
+@media (max-width: 560px) { .sy-ipa dl > div { grid-template-columns: 1fr; } .sy-ipa dt { line-height: 20px; } }

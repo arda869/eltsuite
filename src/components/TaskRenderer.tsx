@@ -69,12 +69,14 @@ import { BoardTask, type BoardAttrs2 } from './BoardTask';
 import { MentionTag } from '../editor/Mention';
 import { AnswerMarkup, CodeKey } from './AnswerMarkup';
 import type { Annotation, Code } from '../lib/annotations';
-import type { Correction } from '../lib/tasks';
+import type { Correction, Mark } from '../lib/tasks';
 import { RevealBlock } from '../editor/Reveal';
 import { NextSub, subLetter, subShown, subTasksOf, useOpenSubs } from '../editor/SubTask';
 import type { CoverMode, CoverProps } from '../editor/PicEdit';
 import { MediaPlayer } from '../media/Player';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
+import { SayActivity } from '../pronunciation/SayActivity';
+import type { SayAnswer } from '../pronunciation/model';
 import { CollabTask, type CollabAttrs } from '../collab/CollabTask';
 import { LinkCardView } from '../editor/LinkCard';
 import { IpaText } from '../editor/Ipa';
@@ -134,7 +136,7 @@ type Props = {
   itemId?: string; // saved lesson, used to enforce a recording's script setting
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
-  teacherMarks?: Record<string, { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }>; // teacher's marks on long answers
+  teacherMarks?: Record<string, Mark>; // teacher's marks on long answers
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
   asExample?: boolean; // an example question, shown answered and numbered 0
@@ -1345,6 +1347,15 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           <div key={key} data-bk={key} className="task-upload">
             <UploadBox classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
             {markOf(node)}
+          </div>
+        );
+      }
+      case 'pronunciation': {
+        const id = String(node.attrs?.id ?? '');
+        return (
+          <div key={key} data-bk={key} data-qid={id}>
+            <SayActivity attrs={node.attrs ?? {}} classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} taskId={boardMe?.taskId ?? taskId} value={responses[id] as unknown as SayAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined}
+              disabled={lockedId(id)} checked={!!results || checkedId(id)} mark={teacherMarks?.[id]} correction={writingReview?.corrections?.[id]} teacher={!!teacher} />
           </div>
         );
       }

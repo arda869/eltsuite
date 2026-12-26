@@ -43,6 +43,7 @@ import { textColor } from '../editor/TextColor';
 import { intonRuns, prosodyAttrs } from '../editor/Prosody';
 import { glabelAttrs } from '../editor/Symbols';
 import { translationsFor } from './langs';
+import { sayOf } from '../pronunciation/model';
 
 // Printable worksheets. A task becomes a list of blocks: paragraphs made of runs (text or a
 // blank), word boxes, two-column matching, ruled lines, and the answer key.
@@ -178,7 +179,7 @@ function withIds(content: JSONContent): JSONContent {
 }
 // Elements that only work on a screen, by name, for the note in the worksheet view.
 /** What a slide draws in its own way, not as paper does (src/slides/live.ts). */
-const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'pronunciation', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
+const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
 const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChart: 'Phonemic chart', phonCard: 'Sound card', lessonLink: 'Link to another task', refList: 'Reference list', stress: 'Word stress', poll: 'Poll' };
 
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {
@@ -568,6 +569,19 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         for (const [field,lead] of [['scenario',''],['focus',''],['learnerRole','Your role: '],['partnerRole','Partner: ']] as const) {
           if(a[field])cur.push({kind:'p',runs:[...(lead ? [{t:lead}] : []),...richOr(a,field,String(a[field]))]});
         }
+        return;
+      }
+      // Word pairs to say to a partner, the sentence, and what to talk about. It needs no answer space.
+      case 'pronunciation': {
+        const s = sayOf(a), pairs = s.pairs.filter((p) => p.a && p.b);
+        if (s.title) cur.push({ kind: 'p', heading: true, runs: [{ t: s.title }] });
+        if (pairs.length) {
+          cur.push({ kind: 'p', runs: [{ t: 'Say one word from each pair. Your partner points to the word they hear. Then change.' }] });
+          cur.push({ kind: 'box', words: pairs.map((p) => `${p.a} / ${p.b}`), label: 'Words' });
+        }
+        if (s.text) cur.push({ kind: 'p', runs: [{ t: 'Say this sentence, or record it in ELT Suite.' }] }, { kind: 'p', runs: [{ t: s.text, bold: true }] });
+        if (s.talk || s.questions.length) cur.push({ kind: 'p', runs: [{ t: s.talk || 'Talk with your partner.' }] });
+        s.questions.forEach((q) => cur.push({ kind: 'p', runs: [{ t: q }], list: 'bullet' }));
         return;
       }
       case 'classroomGame': {

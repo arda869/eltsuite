@@ -907,6 +907,12 @@ service cloud.firestore {
 
       // Files learners hand in ("File upload" questions): a record and the file in parts.
       // Only the learner who sent it and the class's teachers can open it.
+      // Suggested feedback on a learner's recording. The server writes it; the class's teachers read it and learners don't:
+      // they get what their teacher sends.
+      match /sayChecks/{id} {
+        allow read: if viewsClass(classId);
+        allow write: if false;
+      }
       match /files/{fileId} {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.owner == request.auth.uid);
         allow create: if (teachesClass(classId) || (memberOf(classId) && lessonTakes(classId, request.resource.data.get('itemId', null))))

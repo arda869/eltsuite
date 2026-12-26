@@ -26,6 +26,11 @@ const KINDS: Record<string, (a: Record<string, any>) => OfflineNoteAttrs | null>
     lines: [text(a.scenario), a.learnerRole ? `Learner A: ${text(a.learnerRole)}` : '', a.partnerRole ? `Learner B: ${text(a.partnerRole)}` : ''].filter(Boolean),
     say: 'The AI partner needs the internet. Here, two learners can take the parts.',
   }),
+  pronunciation: (a) => ({
+    name: 'Pronunciation', title: text(a.title),
+    lines: [(Array.isArray(a.pairs) ? a.pairs : []).map((p: any) => [text(p?.a), text(p?.b)].filter(Boolean).join(' / ')).filter(Boolean).join('  ·  '), text(a.text), ...(Array.isArray(a.questions) ? a.questions : []).map(text)].filter(Boolean),
+    say: 'The examples and recording need the internet. Here, learners can say the words and the sentence to a partner.',
+  }),
   // A reflection works as it is; feedback for a classmate needs the class list.
   reflect: (a) => (a.about !== 'peer' ? null : {
     name: 'Feedback for a classmate', title: words(a.title), lines: (Array.isArray(a.items) ? a.items : []).map((q: any) => words(q?.prompt)).filter(Boolean),

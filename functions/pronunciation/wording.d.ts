@@ -8,3 +8,5 @@ export const wordingSchema: object;
 export const wordingInstructions: string;
 export function wordingInput(level: string, points: Any[]): { level: string; points: { id: string; text: string }[] };
 export function checkWording(value: unknown, points: Any[], text?: string): { id: string; text: string; own: boolean }[];
+export const LIPS: Record<string, string>;
+export function partnerTips(pair: { short: string; long: string; sound: 'iy' | 'uw' }): [string, string];

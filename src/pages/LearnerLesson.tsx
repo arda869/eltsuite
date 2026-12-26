@@ -108,6 +108,7 @@ import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { chooseLevel, familyOf, isVariant, roomOf, useGroupSets, useMyLevels, useTaskBodies } from '../lib/groups';
 import { TaskRenderer } from '../components/TaskRenderer';
+import { SayLesson } from '../pronunciation/SayActivity';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
 import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
@@ -801,6 +802,9 @@ export function LearnerLesson() {
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
   const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect')));
+  // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).
+  const sayAlone = !scope && !copies.shared && !checked && task?.afterCheck !== 'none' && qs.length === 1 && qs[0].type === 'pronunciation';
+  const sayLesson = { exam: !!scope && examState !== 'released', ...(sayAlone ? { handIn: () => void check() } : {}) };
   const finishNext = checked || qs.length === 0 || savesItself || examState === 'submitted' || examState === 'released';
 
   // The task's number in the lesson, sections not counted: the same number on screen and on paper.
@@ -1027,7 +1031,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><SayLesson.Provider value={sayLesson}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1060,7 +1064,7 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
+                /></SayLesson.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
                 )}
               </div>
               <div className="frame-foot">

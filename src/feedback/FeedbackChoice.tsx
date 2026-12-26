@@ -23,8 +23,8 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   value: Choice;
   onChange: (next: Choice) => void;
   disabled?: boolean;
-  /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. */
-  marking?: { about: string; note: string };
+  /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. False: there is no mark to choose. */
+  marking?: { about: string; note: string } | false;
 }) {
   const id = useId();
   const [other, setOther] = useState('');
@@ -39,7 +39,7 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   return (
     <div className="fc">
       <div className="fc-part"><span id={id + 'k'}>What learners get back</span>
-        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
+        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.filter(([k]) => k !== 'mark' || marking !== false).map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
         {value.kind === 'mark' && marking && <p>{marking.note}</p>}
       </div>
       {value.kind === 'areas' && <div className="fc-part"><span id={id + 'a'}>What to comment on, up to three</span>

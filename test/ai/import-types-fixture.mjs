@@ -31,6 +31,7 @@ const data={
  minigame:{game:'bridge',title:'',items:[{word:'airport',clue:'A place where planes land.'},{word:'ticket',clue:'You need it to travel.'}]},
  flashdeck:{cards:[{front:'take off',back:'leave the ground'},{front:'look after',back:'take care of'}]},
  drawcard:{repeat:false,cards:[{title:'A',text:'Describe a favourite place.'},{title:'B',text:'Describe a favourite meal.'}]},wheel:{repeat:false,cards:[{title:'A',text:'Talk about travel.'},{title:'B',text:'Talk about food.'}]},boxes:{repeat:false,cards:[{title:'A',text:'Describe a friend.'},{title:'B',text:'Describe a pet.'}]},
+ pronunciation:{title:'Live or leave?',pairs:[{a:'live',b:'leave'}],text:'They live near the station.',main:'live',talk:'Talk about your week.',questions:['When do you leave home?']},
  speaking:{title:'Make a plan',scenario:'You and a friend choose an afternoon activity.',focus:'Ask for clarification.',learnerRole:'A friend making plans',partnerRole:'A friend with another idea',level:'A2',seconds:120},
  heading:{text:'Part A'},list:{ordered:true,start:1,items:['Read the text.','Answer the questions.']},quote:{text:'A short quotation.'},reveal:{label:'Hint',text:'Read the first sentence again.'},
  table:{headers:['Question','Answer'],rows:[['Where?','___']],answers:['At school']},

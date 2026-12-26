@@ -2,6 +2,7 @@ import { IMAGE_SIZES, IMAGE_STYLES, SFX_KEYS, briefNode, briefOf, sfxKey, styleK
 import { DEVELOPMENT_FORMS, type TTKind } from '../../training/developmentForms';
 import { distance, field, halvesOf, nameKey, optionsOf, signs, split, unbullet } from './syntax';
 import { linesOf } from './formsQuestions';
+import { newSay, sayNode } from '../../pronunciation/model';
 import type { Attrs, Form, Item, Node, Reader, Setting, Writer } from './types';
 
 // Pictures and sound, charts, maps, times and dates, tables, places to write and hand in work, questionnaires
@@ -307,6 +308,15 @@ export const shownForms: Form[] = [
     write: (node, w) => ({ main: w.field(node.attrs?.title), lines: node.attrs?.start?.content?.length ? w.blocks(node.attrs.start.content).split('\n') : undefined }), eg: '{shared document: A guide to our town; pairs or groups\nWrite about three places. Say why you like them.\n}', tell: 'its title, then the text it starts with',
   },
   { n: 'file upload', also: ['upload', 'hand in a file', 'upload a file'], type: 'upload', base: () => ({ type: 'upload', attrs: {} }), main: { n: 'note', p: 'note', t: 'text' }, settings: [{ n: 'kinds', also: ['files', 'types'], p: 'kinds', t: 'list', read: (t) => { const all = optionsOf(t).map((x) => ({ documents: 'documents', pictures: 'pictures', photos: 'pictures', sound: 'sound', audio: 'sound', recordings: 'sound', video: 'video', videos: 'video', 'any file': 'any', any: 'any' } as Attrs)[nameKey(x)]).filter(Boolean); return all.length ? all : undefined; }, write: (v: string[]) => v.map((k) => (k === 'any' ? 'any file' : k)).join(' / ') }, { n: 'how many', also: ['files at most'], p: 'maxFiles', t: 'number' }, { n: 'largest size', p: 'maxMB', t: 'number', write: (v) => `${v} MB` }], eg: '{file upload: Send a photo of your poster.; kinds: pictures}' },
+  {
+    n: 'pronunciation', also: ['pronunciation practice', 'say it'], type: 'pronunciation', main: { n: 'title', p: 'title', t: 'text' },
+    base: () => sayNode({ ...newSay(), title: 'Pronunciation' }, ''),
+    settings: [{ n: 'learners record', also: ['sentence', 'record', 'text'], p: 'text', t: 'text' }, { n: 'the word that matters', also: ['main word', 'strongest word'], p: 'main', t: 'text' }, { n: 'then talk about', also: ['talk about', 'talk'], p: 'talk', t: 'text' }, { n: 'questions', p: 'questions', t: 'list' }, { n: 'first language', also: ['language'], p: 'language', t: 'text' }, { n: 'level', p: 'level', t: 'text' },
+      { n: 'feedback', p: 'feedback', t: 'list', read: (t) => { const all = optionsOf(t); return /^(a )?mark$/i.test(all[0] ?? '') ? { kind: 'mark', areas: [], guide: null } : /^general/i.test(all[0] ?? '') ? undefined : { kind: 'areas', areas: all.slice(0, 3), guide: null }; }, write: (v) => (v?.kind === 'mark' ? 'a mark' : v?.kind === 'areas' && v.areas?.length ? v.areas.join(' / ') : null) }],
+    read: (it, node) => { if (some(it)) node.attrs!.pairs = it.body!.map((l) => { const [a, b] = split(unbullet(l), /\//); return { a: field(a ?? ''), b: field(b ?? '') }; }).filter((p) => p.a); },
+    write: (node, w) => ({ lines: node.attrs?.pairs?.length ? node.attrs.pairs.map((p: Attrs) => `${w.field(p.a)} / ${w.field(p.b)}`) : undefined }),
+    eg: '{pronunciation: Live or leave?; learners record: They live near the station, but they leave early.; the word that matters: leave; then talk about: Tell your partner about your week; questions: When do you leave home? / Where do you live?\nlive / leave\nfill / feel\n}', tell: 'words to tell apart on each line, then learners record the sentence',
+  },
   {
     n: 'AI conversation', also: ['conversation with ai', 'ai speaking', 'talk to ai', 'speaking practice'], type: 'speakingPractice', main: { n: 'title', p: 'title', t: 'text' },
     base: () => ({ type: 'speakingPractice', attrs: { contextSeeded: true, title: 'AI conversation', scenario: '', focus: 'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.', learnerRole: 'The learner taking part in this activity', partnerRole: 'The other person in this activity' } }),

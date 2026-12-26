@@ -63,6 +63,13 @@ export async function noteFor(text: string): Promise<Note> {
   return noteFrom(text, (w) => (Object.hasOwn(got[w[0]] ?? {}, w) ? got[w[0]][w] : undefined));
 }
 
+/** How each word is said, for the ones we know. */
+export async function ipaFor(words: string[]): Promise<Record<string, string>> {
+  const want = [...new Set(words.map((w) => w.toLowerCase().replace(/[’‘]/g, "'")))].filter((w) => /^[a-z]/.test(w));
+  const got = Object.fromEntries(await Promise.all([...new Set(want.map((w) => w[0]))].map(async (l) => [l, await fileFor(l)] as const)));
+  return Object.fromEntries(want.flatMap((w) => { const ipa = Object.hasOwn(got[w[0]] ?? {}, w) ? got[w[0]][w].split(' ')[0] : ''; return ipa ? [[w, ipa]] : []; }));
+}
+
 /** The note for the word being typed, a moment after the typing stops. */
 export function useNote(text: string, on = true): Note {
   const [note, setNote] = useState<{ text: string; note: Note }>({ text: '', note: {} });

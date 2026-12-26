@@ -12,6 +12,7 @@ import { GameNode } from '../quiz/LegacyGameNode';
 import { GameBlock } from '../quiz/GameBlockNode';
 import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { SpeakingBlock, newSpeaking } from './SpeakingNode';
+import { PronunciationBlock, newPronunciation } from './PronunciationNode';
 import { auth } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import type { SuiteScriptTypes } from '../lib/suiteScript';
@@ -289,6 +290,7 @@ const ALL_COMMANDS: Cmd[] = [
     } },
   { key: 'reveal', label: 'Reveal box', hint: 'Hidden until a learner opens it: hints, answers', group: 'Text', run: (e) => e.chain().focus().insertContent([newReveal(), { type: 'paragraph' }]).run() },
   { key: 'speaking', label: 'AI conversation', hint: 'A private AI conversation for each learner, with lesson-focused feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newSpeaking(e), { type: 'paragraph' }]).run() },
+  { key: 'pronunciation', label: 'Pronunciation', hint: 'Learners listen, record and record again after your feedback', group: 'Text', run: (e) => e.chain().focus().insertContent([newPronunciation(), { type: 'paragraph' }]).run() },
   { key: 'inline-video', label: 'Video in line', hint: 'Embed a video within text, tables, dialogues or any rich element', group: 'Text', run: e => e.chain().focus().insertContent(newInlineMedia()).run() },
   { key: 'media', label: 'Sound or video', hint: 'Record, upload or link, with a karaoke script', group: 'Text', run: (e) => { if (!askForMedia(e)) e.chain().focus().insertContent([newMedia(), { type: 'paragraph' }]).run(); } },
   { key: 'pdf', label: 'PDF', hint: 'Pages of a PDF with text boxes, gaps and highlights on them', group: 'Text', run: (e) => void window.dispatchEvent(new CustomEvent('ll:add-pdf', { detail: e })) },
@@ -552,7 +554,7 @@ function blockedHere(editor: Editor, key: string): string | null {
 // A block from "+ Add…" goes after the bullet list (or, for big blocks, after the box) the cursor is in,
 // rather than inside a bullet point.
 const INLINE_KEYS = ['subst', 'phonchart', 'phoncard', 'phonhow', 'dialogue', 'gap', 'lettergap', 'wordform', 'dropdown', 'drop', 'stress', 'ipa', 'heading', 'list', 'numbered', 'quote'];
-const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
+const TOP_ONLY = ['pdf', 'chart', 'map', 'calendar', 'clock', 'clock-show', 'cuecards', 'panels', 'panels-bubbles', 'calendar-q', 'calendar-pair', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'tt-org', 'column', 'dictcut', 'drawcard', 'wheel', 'boxes', 'board', 'postits', 'reveal', 'linkcard', 'drawboard', 'media', 'upload', 'pronunciation', 'collab', 'timeline', 'storyboard', ...DG_KINDS.map((k) => 'dg-' + k), ...MINI_GAMES.map((g) => 'mini-' + g.k)];
 export function placeForBlock(e: Editor, c: { key: string; group: string }) {
   leaveSelectedNode(e);
   if (INLINE_KEYS.includes(c.key) || (canUseWords(c.key) && selectedWords(e))) return;
@@ -869,6 +871,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       MediaBlock,
       InlineMedia,
       SpeakingBlock,
+      PronunciationBlock,
       UploadBlock,
       CollabBlock,
       InvestigationNode,

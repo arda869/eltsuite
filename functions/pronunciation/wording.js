@@ -10,8 +10,10 @@ const LETTERS = { sh: 'sh', zh: 's in “usually”', ch: 'ch', jh: 'j', ng: 'ng
 const letter = s => LETTERS[s] ?? s;
 /** The word with its first vowel held: “leeeave”. */
 export const held = w => w.replace(/[aeiou]/i, v => v + v + v);
-const HOW = {
-  iy: 'Start in the same way, smile a little, and hold the sound', uw: 'Make your lips round and hold the sound', aa: 'Open your mouth wide and hold the sound', ao: 'Make your lips round and hold the sound',
+/** What the mouth does for a vowel, before anything about how long it is. */
+export const LIPS = {
+  iy: 'Pull your lips wide, like a small smile', uw: 'Push your lips into a small circle', aa: 'Open your mouth wide', ao: 'Make your lips round',
+  ih: 'Relax your lips and open your mouth a little', uh: 'Relax your lips', ah: 'Relax your mouth', ae: 'Open your mouth wide',
 };
 const MOUTH = {
   v: 'Put your top teeth on your bottom lip and let the air out', b: 'Close your lips, then open them', w: 'Make your lips round, with no teeth on them', f: 'Put your top teeth on your bottom lip and blow',
@@ -28,8 +30,8 @@ export function templateFor(point) {
   const like = point.partner ? `${q(w, true)} sounded like ${q(point.partner)}. ` : '';
   const alsoIn = all.length > 1 ? ` Do the same in ${list(all.slice(1))}.` : '';
   switch (point.kind) {
-    case 'too-short': return `${like || `The vowel in ${q(w)} was short. `}${HOW[point.sound] ?? 'Hold the sound for longer'}: ${held(w)}.${alsoIn}`;
-    case 'too-long': return `${like || `The vowel in ${q(w)} was long. `}Say it quickly, and stop the sound early.${alsoIn}`;
+    case 'too-short': return `${like || `The vowel in ${q(w)} was short. `}${LIPS[point.sound] ?? 'Keep your mouth still'}, and hold the sound for longer: ${held(w)}.${alsoIn}`;
+    case 'too-long': return `${like || `The vowel in ${q(w)} was long. `}${LIPS[point.sound] ?? 'Relax your mouth'}, and make the sound shorter.${alsoIn}`;
     case 'no-puff': return `${like || `The start of ${q(w)} was soft. `}Let some air out when you say the ${letter(point.sound)}. Hold your hand in front of your mouth: you should feel it.${alsoIn}`;
     case 'missing-start': return `The ${letter(point.sound)} near the start of ${q(w)} wasn’t there. Say it slowly with every sound, then a little faster.${alsoIn}`;
     case 'missing-end': return `The end of ${q(w)} wasn’t there. Say the ${letter(point.sound)} at the end, so listeners know which word it is.${alsoIn}`;
@@ -41,6 +43,12 @@ export function templateFor(point) {
     case 'other-part': return `The strong part of ${q(w)} is the ${ORDINAL[point.part] ?? 'other'} part. Say that part louder and longer.${alsoIn}`;
     default: return `Listen to ${q(w)} in the example, then say it again.${alsoIn}`;
   }
+}
+/** For two learners together, when one heard the other word of the pair: both ways round. */
+export function partnerTips(pair) {
+  const short = pair.sound === 'uw' ? 'uh' : 'ih';
+  return [`You said ${q(pair.long)}, but they heard ${q(pair.short)}? ${LIPS[pair.sound]}, and make the sound longer: ${held(pair.long)}.`,
+    `You said ${q(pair.short)}, but they heard ${q(pair.long)}? ${LIPS[short]}, and make the sound shorter.`];
 }
 /** What a listener may hear, when a word sounded like the other word of its pair. */
 export function heardAs(text, work) {

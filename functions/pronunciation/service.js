@@ -2,6 +2,7 @@
 // `audio` is a WAV file (one channel, 16,000 samples a second, thirty seconds at most). It gives back
 //   { service, seconds, words: [{ word, start, end, confidence, missing?, sounds: [{ expected, heard, confidence, start, end }], syllables? }] }
 // in the form rules.js reads, so another service can take its place without the rest changing.
+import { NotSetUp } from './not-set-up.js';
 import { beginAttempt, settleAttempt } from '../costs/ledger.js';
 import { readSecret } from '../secrets/secret-manager.js';
 import { SOUNDS } from './rules.js';
@@ -11,19 +12,24 @@ export const KEY = 'ELT_AZURE_SPEECH_KEY', REGION = 'ELT_AZURE_SPEECH_REGION';
 export const SERVICE_MODEL = 'azure-pronunciation';
 export const LOCALE = 'en-US'; // the only English with every sound named
 
-export class NotSetUp extends Error { constructor() { super('Suggestions aren’t set up yet.'); this.code = 'not-set-up'; } }
+export { NotSetUp };
 
 const SAME = { hh: 'h', axr: 'ax', ix: 'ax', ux: 'uw', dx: 't', nx: 'n', el: 'l', em: 'm', en: 'n', dg: 'jh' };
 export const soundName = s => { const x = String(s ?? '').toLowerCase().replace(/[0-9]/g, ''), y = SAME[x] ?? x; return SOUNDS.has(y) ? y : ''; };
 const secs = v => Number(v ?? 0) / 1e7;
 const part = (x, k) => x?.PronunciationAssessment?.[k] ?? x?.[k];
+/** Two sounds this near each other: we don't guess between them. */
+const CLOSE = 0.1;
 const round = n => Math.round(n * 1000) / 1000;
 
 /** The service's reply in our own form. */
 export function fromAzure(body) {
   const best = body?.NBest?.[0];
   if (body?.RecognitionStatus !== 'Success' || !Array.isArray(best?.Words)) return null;
-  const words = best.Words.filter(w => part(w, 'ErrorType') !== 'Insertion').map(w => {
+  // A word started again (“b… boat”, “the the”) comes back as an extra word before it. It is never a mistake.
+  const extra = w => part(w, 'ErrorType') === 'Insertion', start = w => String(w?.Word ?? '').toLowerCase();
+  const again = new Set(best.Words.flatMap((w, i) => (extra(w) ? [best.Words.slice(i + 1).find(x => !extra(x)), best.Words.slice(0, i).findLast(x => !extra(x))].filter(x => x && start(w)[0] === start(x)[0]) : [])));
+  const words = best.Words.filter(w => !extra(w)).map(w => {
     const missing = part(w, 'ErrorType') === 'Omission', score = Number(part(w, 'AccuracyScore') ?? 0) / 100;
     if (missing) return { word: String(w.Word ?? ''), confidence: 0.85, missing: true, sounds: [] };
     const start = secs(w.Offset), end = start + secs(w.Duration);
@@ -34,10 +40,10 @@ export function fromAzure(body) {
       const top = all[0], own = all.find(x => x.sound === expected)?.score ?? accuracy, time = { start: round(from), end: round(from + long) };
       if (accuracy >= 0.8 || !top && accuracy >= 0.3 || top?.sound === expected) return [{ expected, heard: expected, confidence: round(Math.max(accuracy, 0.5)), ...time }];
       if (!top || (accuracy < 0.1 && long <= 0.02)) return [{ expected, heard: '', confidence: long <= 0.02 ? 0.82 : 0.6, ...time }];
-      return [{ expected, heard: top.sound, confidence: round(Math.min(0.99, top.score * (0.5 + Math.max(0, top.score - own) / 2))), ...time }];
+      return [{ expected, heard: top.sound, confidence: round(Math.min(0.99, top.score * (0.5 + Math.max(0, top.score - own) / 2))), ...(top.score - (all[1]?.score ?? 0) < CLOSE ? { close: true } : {}), ...time }];
     });
     const syllables = (w.Syllables ?? []).map(s => ({ start: round(secs(s.Offset)), end: round(secs(s.Offset) + secs(s.Duration)) }));
-    return { word: String(w.Word ?? ''), start: round(start), end: round(end), confidence: round(Math.max(score, 0)), sounds, ...(syllables.length > 1 ? { syllables } : {}) };
+    return { word: String(w.Word ?? ''), start: round(start), end: round(end), confidence: round(Math.max(score, 0)), sounds, ...(syllables.length > 1 ? { syllables } : {}), ...(again.has(w) ? { repeated: true } : {}) };
   });
   return { service: 'azure', words };
 }

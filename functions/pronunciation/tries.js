@@ -1,4 +1,5 @@
-// A learner's new recording, after their teacher asked for one. Nothing here uses AI.
+// A learner's next recording, once the first is handed in. They needn't wait for their teacher: they can listen, compare and
+// record again straight away. After feedback, the teacher says whether another one is wanted. Nothing here uses AI.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { onCall } from '../costs/callable.js';
@@ -9,7 +10,7 @@ export const no = message => new HttpsError('permission-denied', message);
 export const filesOf = (answer, id) => { const f = answer.get('responses')?.[id]?.files; return Array.isArray(f) ? f : []; };
 export const MOST_TRIES = 20;
 
-/** A learner’s new recording, after their teacher asked for one. It joins the answer it belongs to. */
+/** It joins the answer it belongs to, so every try stays. */
 export async function addTryForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid || auth.token?.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own account.');
@@ -27,9 +28,12 @@ export async function addTryForLearner(db, auth, data, now = Date.now()) {
     if (!await lessonTakes(cls, item, task, now)) throw new HttpsError('failed-precondition', 'This lesson is closed for now. Your teacher can open it again.');
     const correction = answer.get('corrections')?.[nodeId], files = filesOf(answer, nodeId);
     if (files.some(f => f.id === fileId)) return { saved: true };
-    if (correction?.status !== 'open' || files.length >= MOST_TRIES) throw new HttpsError('failed-precondition', 'Your teacher hasn’t asked for a new recording.');
+    if (item.get('type') === 'exam' || task.get('exam') || !files.length) throw new HttpsError('failed-precondition', 'You can’t send another recording here.');
+    if (files.length >= MOST_TRIES) throw new HttpsError('failed-precondition', 'You’ve sent as many recordings as we can keep. Your teacher will listen to the last one.');
+    const heard = (answer.get('marks')?.[nodeId]?.say ?? []).some(b => b.file === files.at(-1).id);
+    if (heard && correction?.status !== 'open') throw new HttpsError('failed-precondition', 'Your teacher hasn’t asked for a new recording.');
     const sent = { id: fileId, name: String(file.get('name') ?? ''), type: file.get('type'), size: file.get('size'), parts: file.get('parts'), at: now };
-    tx.update(ref, { [`responses.${nodeId}`]: { files: [...files, sent] }, [`corrections.${nodeId}`]: { ...correction, status: 'resubmitted', at: now }, waiting: true, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, { [`responses.${nodeId}`]: { files: [...files, sent] }, ...(correction ? { [`corrections.${nodeId}`]: { ...correction, status: 'resubmitted', at: now } } : {}), waiting: true, updatedAt: FieldValue.serverTimestamp() });
     return { saved: true, file: sent };
   });
 }

@@ -473,6 +473,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (d.action === 'keep') return { data: await keepForTeacher(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
     return { data: await assessCopyForLearner(adminDb as never, { ref: at } as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) };
   }
+  // Pronunciation: the server's own code. The speech service is a stand-in (mock/say.ts), and says it isn't set up unless a test asks.
+  if (name === 'pronunciationTry' || name === 'pronunciationSuggest') {
+    const [{ addTryForLearner }, { suggestForTeacher }, { mockSpeech }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/pronunciation/tries.js'), import('../../functions/pronunciation/suggest.js'), import('./say'), import('./quiz-admin'), import('./auth')]);
+    const auth = { uid: getAuth().currentUser?.uid, token: {} } as never;
+    try { return { data: name === 'pronunciationTry' ? await addTryForLearner(adminDb as never, auth, d, serverTime()) : await suggestForTeacher(adminDb as never, auth, d, { service: mockSpeech, charge: async () => {}, context: async () => ({}), now: serverTime } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   if (name === 'resubmitCorrection') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;

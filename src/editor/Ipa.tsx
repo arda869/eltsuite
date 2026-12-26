@@ -159,7 +159,7 @@ function Recorder({ classId, audioId, onSaved, accent }: { classId: string; audi
   );
 }
 
-export function Chart({ accent, onPick }: { accent: Accent; onPick: (s: string) => void }) {
+export function Chart({ accent, onPick, marks = [] }: { accent: Accent; onPick: (sym: string) => void; /** More marks than the usual ones. */ marks?: Sym[] }) {
   const set = accent === 'GA' ? GA : RP;
   const btn = ([s, ex]: Sym, cls = '') => (
     <button key={s} type="button" className={'ipa-key ' + cls} title={`${s} as in “${ex}”`} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(s)}>
@@ -197,7 +197,7 @@ export function Chart({ accent, onPick }: { accent: Accent; onPick: (s: string) 
         {accent === 'GA' && <div className="ipa-row">{GA_EXTRA.map((s) => btn(s, 'c'))}</div>}
       </div>
       <div className="ipa-row ipa-marks">
-        {MARKS.map((s) => btn(s, 'm'))}
+        {[...MARKS, ...marks].map((s) => btn(s, 'm'))}
       </div>
     </div>
   );

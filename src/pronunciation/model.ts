@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import { cleanFeedback, newFeedback, type FeedbackChoice } from '../../functions/ai/feedback-choice.js';
-import { CARDS, chosenWords, cleanPractice, type Practice } from '../../functions/pronunciation/areas.js';
+import { CARDS, chosenWords, cleanPractice, kindOf, type Practice } from '../../functions/pronunciation/areas.js';
+import type { KeptSounds } from '../../functions/pronunciation/ipa.js';
 import type { SentFile } from '../lib/uploads';
 
 // A pronunciation practice as it is kept in a lesson (the `pronunciation` item) and in a file of its own, and what goes to
@@ -17,20 +18,21 @@ export type SentTry = SentFile & { at?: number; secs?: number };
 export type SayAnswer = { files: SentTry[] };
 export type SayTime = { w: string; s: number; e: number };
 /** What the teacher sent back for one recording. */
-export type SayBack = { file: string; at: number; clear: string; work: { text: string; words: string[] }[]; heard?: string; /** For a mark: each chosen word, clear or not yet. */ words?: { word: string; ok: boolean }[]; times?: SayTime[]; /** The teacher asked for a new recording. */ again?: boolean };
+export type SayBack = { file: string; at: number; clear: string; work: { text: string; words: string[]; area?: string }[]; heard?: string; /** For a mark: each chosen word, clear or not yet. */ words?: { word: string; ok: boolean }[]; times?: SayTime[]; /** The teacher asked for a new recording. */ again?: boolean };
 
 /** A suggestion as the server keeps it for the teacher (functions/pronunciation/index.js). */
 export type Suggested = {
-  status: 'pending' | 'failed' | 'ready'; at: number; clear?: { id: string; words: string[]; text: string } | null;
+  status: 'pending' | 'failed' | 'ready'; at: number; /** It couldn't be heard well, so nothing is suggested. */ poor?: string; clear?: { id: string; words: string[]; text: string; unproven?: boolean } | null;
   work?: { id: string; area: string; words: string[]; unsure: boolean; text: string }[]; alone?: { kind: string; word: string; what: string; why: string }[];
-  words?: { word: string; ok: boolean | null }[]; heard?: string; times?: SayTime[];
+  words?: { word: string; ok: boolean | null }[]; heard?: string; times?: SayTime[]; /** For IPA, for the teacher (functions/pronunciation/ipa.js). */ sounds?: KeptSounds;
 };
 
 const words = (v: unknown): SaySound[] => (Array.isArray(v) ? v : []).filter((s): s is SaySound => !!s && typeof s.media === 'string' && !!s.media && typeof s.word === 'string').map((s) => ({ word: s.word, media: s.media, voice: String(s.voice ?? ''), ...(s.from ? { from: String(s.from) } : {}), ...(s.own ? { own: true } : {}) }));
+const feedbackOf = (v: unknown): FeedbackChoice => { const f = cleanFeedback(v) ?? newFeedback(); return { ...f, kind: kindOf(f) }; };
 /** Whatever was kept, made whole. */
 export function sayOf(a: Partial<SayAttrs> | Record<string, unknown> | null | undefined): SayAttrs {
   const p = cleanPractice(a), v = (a ?? {}) as Partial<SayAttrs>;
-  return { ...p, id: String(v.id ?? ''), title: String(v.title ?? '').slice(0, 120), pairs: p.pairs.map(([x, y]) => ({ a: x, b: y })), sounds: words(v.sounds), feedback: cleanFeedback(v.feedback) ?? newFeedback() };
+  return { ...p, id: String(v.id ?? ''), title: String(v.title ?? '').slice(0, 120), pairs: p.pairs.map(([x, y]) => ({ a: x, b: y })), sounds: words(v.sounds), feedback: feedbackOf(v.feedback) };
 }
 export const practiceOf = (a: SayAttrs): Practice => cleanPractice(a);
 /** A practice from one of the starting cards, or an empty one. */
@@ -67,3 +69,10 @@ export function stepsOf(a: SayAttrs, exam = false): StepId[] {
 /** The feedback in one piece, for reports and anywhere that shows a comment. */
 export const backText = (b: SayBack) => [b.clear, ...b.work.map((w) => w.text)].filter((t) => t.trim()).join('\n');
 export const lengthOf = (secs?: number) => { const n = Math.max(1, Math.round(secs ?? 0)); return `${n} ${n === 1 ? 'second' : 'seconds'}`; };
+/** One practice in a task, wherever it stands. */
+export function nodeOf(content: JSONContent | null | undefined, id: string): JSONContent | undefined {
+  if (!content) return undefined;
+  if (content.type === 'pronunciation' && content.attrs?.id === id) return content;
+  for (const n of content.content ?? []) { const got = nodeOf(n, id); if (got) return got; }
+  return undefined;
+}

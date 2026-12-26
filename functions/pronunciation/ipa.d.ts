@@ -1,0 +1,14 @@
+export type Seg = { t: string; stress?: boolean; diff?: boolean; ask?: boolean };
+export type LineWord = { i: number; segs: Seg[]; join: string; main?: boolean; missing?: boolean; unclear?: boolean; spelled?: string };
+export type Phrase = { from: number; to: number; start?: number; end?: number; words: string[]; usual: LineWord[]; heard: LineWord[] | null };
+export type KeptSounds = { words: { missing?: boolean; bad?: boolean; part?: number; start?: number; end?: number; sounds?: { expected: string; heard: string; ask?: boolean }[] }[]; pauses: number[]; strong?: number };
+export const SYMBOL: Record<string, string>;
+export const SOUND_SYMBOLS: string[];
+export const STRESS: string, JOIN: string, PAUSE: string;
+export function soundsIn(ipa: string): Seg[];
+export function phrasesOf(p: { text: string; dict?: Record<string, string>; main?: string; heard?: KeptSounds | null }): Phrase[];
+export const lineText: (line: LineWord[]) => string;
+export type Piece = { gap?: string; segs?: Seg[]; bar?: boolean };
+export function typedLines(phrases: Phrase[], written: string): { phrases: Phrase[]; usual: LineWord[]; heard: Piece[] }[];
+export function soundsOf(analysis: unknown, options?: { smooth?: (w: never) => boolean; parts?: Record<string, number> }): KeptSounds;
+export const cleanWritten: (v: unknown) => string;
