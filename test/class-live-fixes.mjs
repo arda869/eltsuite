@@ -1,5 +1,6 @@
 // Classes and live lessons, on screen: journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(200)) if (await f().catch(() => false)) return; assert.fail(what); };
 const store = (p, start) => p.evaluate((k) => Object.fromEntries(Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k))), start);
@@ -101,7 +102,62 @@ async function groupsOfThoseHere(s, BASE) {
   for (const p of [M, L]) await p.close(); calm(s);
 }
 
+// A block chosen with a click has the keyboard: Delete takes it away, as its menu says, and never asks about the whole task.
+async function deleteChosen(s, BASE) {
+  const { p: T, demo: d } = s, ADD = JSON.parse(await readFile(new URL('./fixtures/add-contents.json', import.meta.url), 'utf8'));
+  const cards = [['luggage', 'bags you take'], ['fare', 'money you pay'], ['delay', 'when it is late']].map(([word, meaning], order) => ({ id: `c${order}`, order, f: { word, meaning } }));
+  const deck = { setId: 'x', title: 'Travel', copiedAt: 1, cards, cfg: { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'meaning', name: 'Back', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' } } };
+  const kinds = ['flashdeck', 'mini-bridge', 'survey', 'pq-fix', 'match', 'upload'], line = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const tasks = kinds.map((k) => { const n = structuredClone(ADD[k].content[0]); if (k === 'flashdeck') n.attrs.deck = deck; return { type: 'doc', content: [line('Before'), n, line('After')] }; });
+  await T.evaluate(({ d, kinds, tasks }) => {
+    const fs = JSON.parse(localStorage.mockfs), R = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+    for (const k of Object.keys(fs)) if (k.startsWith(R)) delete fs[k];
+    kinds.forEach((k, order) => { fs[`${R}t${order}`] = { kind: 'task', title: `Kind ${k}`, instructions: '', order, hidden: false, locked: false, content: tasks[order] }; });
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { d, kinds, tasks });
+  await T.setViewportSize({ width: 1440, height: 900 }); await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`);
+  const edit = T.getByRole('button', { name: 'Edit task' }), page = T.locator('.lesson-task-surface .ProseMirror').first();
+  await edit.or(page).first().waitFor({ timeout: 30000 }); await T.waitForTimeout(800); if (await edit.count()) await edit.click();
+  for (const k of kinds) {
+    await T.locator('.task-pick', { hasText: `Kind ${k}` }).first().click(); await until(T, `${k} is not open`, async () => (await T.locator('.lesson-task-surface .ProseMirror > .react-renderer').first().getAttribute('class')).includes(`node-${tasks[kinds.indexOf(k)].content[1].type}`));
+    const parts = T.locator('.lesson-task-surface .ProseMirror').first().locator('> *'), block = T.locator('.lesson-task-surface .ProseMirror > .react-renderer').first();
+    await block.locator('.ar-rest').first().waitFor(); assert.equal(await parts.count(), 3);
+    await block.click({ position: { x: 60, y: 20 } }); await T.keyboard.press('Delete');
+    await until(T, `${k}: Delete did not remove the block`, async () => await parts.count() === 2, 5000);
+    assert.equal(await T.getByRole('dialog').count(), 0, `${k}: Delete asked about something else`);
+  }
+  calm(s);
+}
+
+// Printing says what it prints. The lesson plan lists the worksheets that Print makes, the key has no Name box, the words under
+// Teacher's notes are true, and larger text makes the cards larger with every card whole on its page.
+async function printing(s, BASE) {
+  const { p: T, demo: d } = s, R = `classes/${d.classId}/items/${d.itemId}/tasks/`;
+  // Practice has a Version B.
+  await T.evaluate((R) => { const fs = JSON.parse(localStorage.mockfs), id = Object.keys(fs).find((k) => k.startsWith(R) && !k.slice(R.length).includes('/') && fs[k].title === 'Practice'), base = id.slice(R.length); fs[`${id}b`] = { ...structuredClone(fs[id]), family: base, variant: 'Version B', order: fs[id].order + 0.5 }; Object.assign(fs[id], { family: base, variant: 'Version A', variants: [`${base}b`] }); localStorage.mockfs = JSON.stringify(fs); }, R);
+  await T.setViewportSize({ width: 1440, height: 900 }); await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await T.locator('.task-pick').first().waitFor({ timeout: 30000 });
+  const open = async (name) => { await T.getByRole('menuitem', { name: 'File', exact: true }).first().click(); for (const r of ['Print', name]) await T.locator('[role=menuitem]').filter({ hasText: r }).last().click(); };
+  const sheet = async (what, f) => { let got; await until(T, what, async () => { for (const fr of T.frames().slice(1)) if (await fr.evaluate(() => window.__laidOut === true).catch(() => false)) { got = await fr.evaluate(f); if (got) return true; } return false; }, 30000); return got; };
+  await open('Worksheet…');
+  const win = T.getByRole('dialog', { name: 'Worksheet' }), key = win.getByRole('checkbox', { name: /^Answer key/ }), notes = win.getByRole('checkbox', { name: /^Teacher’s notes/ });
+  await key.check(); await notes.uncheck(); await win.getByText('With the answers, and how to play each activity.').waitFor();
+  const boxes = await sheet('the answer key is not shown', () => { const k = document.querySelector('.key-page .band'); return k && { key: !!k.querySelector('.namebox:not(.empty)'), page: !!document.querySelector('.page:not(.key-page) .namebox:not(.empty)') }; });
+  assert.deepEqual(boxes, { key: false, page: true });
+  const printed = await sheet('no worksheets', () => [...new Set([...document.querySelectorAll('.ws-sheet .wsh-no')].map((e) => e.firstChild.textContent))]);
+  const cards = () => { const page = document.querySelector('.cut-page'); if (!page) return null; const all = [...document.querySelectorAll('.cut-page .cut-card')]; return { size: document.querySelector('.cut-card .cut-body').getBoundingClientRect().height, title: [...document.querySelectorAll('.cut-title')].map((t) => { const r = document.createRange(); r.selectNodeContents(t); return r.getBoundingClientRect().height; })[0], whole: all.every((c) => c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1 && c.getBoundingClientRect().bottom <= c.closest('.page').querySelector('.foot').getBoundingClientRect().top + 1) }; };
+  const small = await sheet('no cards', cards); await win.getByRole('button', { name: 'Extra large' }).or(win.getByRole('radio', { name: 'Extra large' })).first().click();
+  let large; await until(T, 'the cards’ words did not grow with Extra large', async () => { large = await sheet('no cards', cards); return large.title > small.title * 1.3; }, 30000); assert.ok(small.whole && large.whole, 'a card is cut or runs off its page');
+  await key.uncheck(); await win.getByText('Your notes, and how to play each activity.').waitFor(); assert.equal(await win.getByText('With the answers').count(), 0);
+  await key.check(); await T.keyboard.press('Escape');
+  await open('Lesson plan…');
+  const planned = await sheet('the lesson plan is not shown', () => { const m = document.body.innerText.match(/Worksheet \d+[^\n]*/g); return m && [...new Set(m)]; });
+  assert.deepEqual([...new Set(planned.map((x) => /^Worksheet \d+/.exec(x)[0]))], printed, `the plan lists ${planned.join('; ')}`);
+  calm(s);
+}
+
 export const classLiveJourneys = {
+  'Printing: the words, the cards, the answer key and the lesson plan’s worksheets are true': printing,
+  'Lesson editor: Delete removes the block that is chosen': deleteChosen,
   'Classes: a co-teacher adds a learner to a class shared with them': coTeacherAdds,
   'Join: another class’s link says which class you are in, and how to change': otherClass,
   'Teach live: messages and the poll go when the lesson ends, the poll holds still, and a picture is asked for afterwards': lessonLeavesNothing,

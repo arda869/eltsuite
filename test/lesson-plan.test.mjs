@@ -89,4 +89,5 @@ test('materials come from the lesson, each once', () => {
   const media = (kind, title) => ({ type: 'media', attrs: { kind, title, media: 'm1' } });
   const m = P.materialsIn([task('a', { content: { type: 'doc', content: [media('audio', 'At the airport'), media('audio', 'At the airport')] } })], [{ no: 1, taskId: 'a', title: 'Role cards', each: 'One set for each group' }]);
   assert.deepEqual(m, ['Worksheet 1: Role cards (one set for each group)', 'Recording: At the airport']);
+  assert.deepEqual(P.materialsIn([task('a')], [{ no: 2, taskId: 'a', title: 'Roles', each: '', letter: 'B' }]), ['Worksheet 2 (Version B): Roles'], 'one that only Version B prints says so');
 });

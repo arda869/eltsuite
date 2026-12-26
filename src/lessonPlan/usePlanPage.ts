@@ -6,7 +6,7 @@ import type { ClassDoc, Item } from '../lib/classes';
 import type { ExportTask } from '../lib/textformat';
 import type { LessonStyle } from '../lib/lessonStyle';
 import { occurrences, useClassSessions, zoneOf } from '../lib/sessions';
-import { flattenWithSections } from '../lib/worksheet';
+import { flattenWithSections, printedVersions } from '../lib/worksheet';
 import { useLessonPlan, useTaskNotes, type Note } from '../lib/lessonPlanStore';
 import { factsOf, materialsIn, minutesOf, stagesOf, type Facts, type LessonPlan, type PlanSheet, type PlanStage } from '../lib/lessonPlan';
 
@@ -38,8 +38,15 @@ function useSheets(tasks: Task[], style: LessonStyle): PlanSheet[] {
   useEffect(() => {
     let off = false;
     const t = window.setTimeout(() => void import('../lib/worksheetHtml').then(({ worksheetsOf }) => {
-      const items = flattenWithSections(tasks.filter((x) => x.kind === 'section' || x.content) as unknown as ExportTask[], undefined, style);
-      if (!off) setSheets(worksheetsOf(items).map(({ no, taskId, title, each }) => ({ no, taskId, title, each })));
+      // The same worksheets as in Print › Worksheet: each version is a lesson of its own there. One that every version has is
+      // said once; one that only a later version has says whose it is.
+      const all = tasks.filter((x) => x.kind === 'section' || x.content) as unknown as ExportTask[], seen = new Set<string>();
+      const list = printedVersions(all).flatMap(({ letter, ids }) => worksheetsOf(flattenWithSections(all, ids, style)).flatMap(({ no, key, taskId, title, each }) => {
+        const again = seen.has(`${no}:${key}`), first = !letter || letter === 'A';
+        seen.add(`${no}:${key}`);
+        return again ? [] : [{ no, taskId, title, each, ...(first ? {} : { letter }) }];
+      }));
+      if (!off) setSheets(list);
     }).catch(() => {}), 200);
     return () => { off = true; window.clearTimeout(t); };
   }, [tasks, style]);

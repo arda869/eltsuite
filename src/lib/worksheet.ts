@@ -1,7 +1,7 @@
 import { officeWords } from './officeWords';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
-import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
+import { refreshRefs, refTargets, refText, resolveRef, versionLetter, type RefAttrs } from './identity';
 import { strongAccent } from './lessonStyle';
 import { subTaskPaperInstruction, taskInstructionOnPaper } from './paperInstruction';
 import { configFromNode, type ActivityConfig } from '../communicative/model';
@@ -1074,6 +1074,16 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
 
 // The lesson as printed: section headings followed by their tasks. A section is kept only
 // when at least one of its tasks is printed.
+/** What a lesson prints: its tasks, or one whole lesson for each version (A, B…) when some tasks have versions. A task with
+ *  no version for a letter prints its A version. Hidden tasks and tasks for the screen only aren't printed. `ids` are places in the list. */
+export function printedVersions(tasks: Pick<ExportTask, 'id' | 'kind' | 'hidden' | 'print' | 'family' | 'variant'>[]): { letter?: string; ids: Set<number> }[] {
+  const isVar = (t: (typeof tasks)[number]) => !!t.family && t.family !== t.id;
+  const visible = tasks.map((t, i) => ({ t, i })).filter(({ t }) => t.kind !== 'section' && !t.hidden && t.print?.show !== 'screen');
+  const letters = [...new Set(tasks.filter(isVar).map((t) => versionLetter(t.variant)).filter(Boolean).concat('A'))].sort();
+  if (letters.length < 2) return [{ ids: new Set(visible.filter(({ t }) => !isVar(t)).map((x) => x.i)) }];
+  return letters.map((letter) => ({ letter, ids: new Set(visible.filter(({ t }) => (isVar(t) ? versionLetter(t.variant) === letter : letter === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === letter))).map((x) => x.i)) }));
+}
+
 export function flattenWithSections(tasksIn: ExportTask[], ids?: Set<number>, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsItem[] {
   const tasks = withFreshRefs(tasksIn);
   const out: WsItem[] = [];

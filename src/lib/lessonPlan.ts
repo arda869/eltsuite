@@ -182,14 +182,14 @@ export const factsOf = (plan: LessonPlan, known: Partial<Facts>): Facts => ({ te
 // ------------------------------------------------------------------ what the lesson already uses
 
 /** A worksheet or set of cards the lesson prints (worksheetsOf in lib/worksheetHtml.ts). */
-export type PlanSheet = { no: number; taskId: string; title: string; each: string };
+export type PlanSheet = { no: number; taskId: string; title: string; each: string; /** Whose version it is, when only that version has it. */ letter?: string };
 /** The things a lesson's tasks hold that a teacher brings or opens: worksheets and cards, recordings, videos, files. */
 export function materialsIn(tasks: PlanTask[], sheets: PlanSheet[] = []): string[] {
   const seen = new Map<string, string>();
   const say = (words: string, id: string) => { if (!seen.has(id)) seen.set(id, words); };
   const named = (what: string, name: unknown) => { const n = str(name).trim(); return n && n.toLowerCase() !== what.toLowerCase() ? `${what}: ${n}` : what; };
   const printed = new Set(sheets.map((s) => s.taskId));
-  for (const s of sheets) say(`Worksheet ${s.no}: ${s.title}${s.each ? ` (${s.each.charAt(0).toLowerCase()}${s.each.slice(1)})` : ''}`, `w:${s.no}`);
+  for (const s of sheets) say(`Worksheet ${s.no}${s.letter ? ` (Version ${s.letter})` : ''}: ${s.title}${s.each ? ` (${s.each.charAt(0).toLowerCase()}${s.each.slice(1)})` : ''}`, `w:${s.no}${s.letter ?? ''}`);
   let no = 0;
   for (const t of tasks) {
     if (t.kind === 'section' || (t.family && t.family !== t.id)) continue;
