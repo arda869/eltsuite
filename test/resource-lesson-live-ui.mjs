@@ -99,6 +99,23 @@ try {
   assert.equal(classSpacing.strip, 0, 'and nothing about it stands over the task');
   assert.ok(classSpacing.left <= 20, `Class learner controls stay at bottom left: ${JSON.stringify(classSpacing)}`);
   if (screenshots) await learner.screenshot({ path: `${screenshots}/live-class-learner-task.png` });
+  // A large class: the number is counted, and nobody listens to everybody. The names are read when asked for.
+  const crowd = await teacher.evaluate(async itemId => {
+    const fixture = JSON.parse(localStorage.getItem('mockdemo'));
+    const { db } = await import('/src/lib/firebase.ts');
+    const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    for (let i = 0; i < 40; i++) await setDoc(doc(db, 'classes', fixture.classId, 'presence', `crowd-${i}`), { name: `Learner ${i}`, learnerId: `crowd-${i}`, itemId, taskId: '', avatar: '', at: serverTimestamp() });
+    return `classes/${fixture.classId}/presence`;
+  }, classLesson);
+  await learner.reload();
+  const line = learner.locator('header .live-line');
+  await line.getByText(/4[01] here/).waitFor();
+  const listening = () => learner.evaluate(path => globalThis.__listens.filter(one => one === path).length, crowd);
+  assert.equal(await listening(), 0, 'a learner does not listen to the whole class');
+  await line.getByRole('button').click();
+  await line.getByRole('group', { name: 'Who is here' }).getByText('Learner 39', { exact: false }).waitFor();
+  assert.equal(await listening(), 1, 'until they ask who is here');
+  await line.getByRole('button').click();
   await learner.setViewportSize({ width: 390, height: 844 });
   assert.ok((await learner.locator('.live-float').boundingBox()).x <= 20, 'Class learner signals stay bottom left on phones');
   await learner.setViewportSize({ width: 1280, height: 850 });

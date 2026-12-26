@@ -157,12 +157,15 @@ async function beforeOperation(op: string, path: string) {
 }
 export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); return snapDoc(r.path, all()[r.path]); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); return runQuery(q); }
+export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
 export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];
   const onError = fns[1];
+  // What a page listens to, for tests of what a large class costs.
+  ((globalThis as { __listens?: string[] }).__listens ??= []).push(target.path);
   let last = '';
   let ready = false;
   let active = true;
