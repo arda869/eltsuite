@@ -268,6 +268,9 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
       const pos = p.getPos();
       if (typeof pos !== 'number' || !p.editor.isEditable) return;
       p.editor.view.dispatch(p.editor.state.tr.setSelection(NodeSelection.create(p.editor.state.doc, pos)));
+      // The press was kept from the browser, so the keyboard is given to the page here: Delete, Ctrl+C and the arrows act on
+      // what is chosen, not on whatever was used last (the list of tasks, whose Delete is for the whole task).
+      p.editor.view.focus();
     };
     const nothing = lesson && ownPanel ? empty?.(p.node) : '';
     return (
