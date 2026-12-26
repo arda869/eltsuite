@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { resolveTable, documentTableCss, tableHtml, type ResolvedCell, type TableLike } from '../lib/tableModel';
 import { cellWords, docxTable } from '../lib/tableDocx';
@@ -326,7 +327,7 @@ async function writePages(w: Window, json: JSONContent, title: string, o: Export
   const paper = o.layout ? await runPaper(o.layout, { title, author: o.author, space: o.space }) : null, heads = !!paper && Object.keys(paper.running).length > 0;
   // Laid out here first when it has headers or the text gives page numbers (word/paper).
   const textHtml = emojiHtml(`${blockHtml(json, o, json, live)}${endsHtml()}${keyHtml(json, o)}${notesHtml(json)}`), laid = heads || (!!paper && (things || needsPages(textHtml) || hasExtras(o.layout)));
-  w.document.write(`<!doctype html><html${langOf(o.layout) ? ` lang="${langOf(o.layout)}"` : ''}><head><meta charset="utf-8"><title>${esc(title || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
+  w.document.write(`<!doctype html><html${langOf(o.layout) ? ` lang="${langOf(o.layout)}"` : ''}><head><meta charset="utf-8"><title>${esc(inWords(title) || 'Document')}</title>${needsApp ? `<base href="${location.origin}/">${appStyles()}` : ''}
 <style>
 html, body { background: ${o.layout?.pageColour && /^#[0-9a-f]{6}$/i.test(o.layout.pageColour) ? o.layout.pageColour : '#fff'} !important; min-height: 0 !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .live { margin: 0 0 3mm; } .live .ProseMirror { min-height: 0 !important; font: inherit; } .live * { break-inside: avoid; }

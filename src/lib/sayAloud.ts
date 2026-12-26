@@ -9,6 +9,7 @@
 // spokenLines.ts). Nothing here ever makes a recording: a learner playing costs nothing. Where a line has no
 // recording, or it can't be fetched, the device's own voice says it, a different one for each player where it can.
 // The words are always on the screen too, so a silent device loses nothing.
+import { spoken } from '../../functions/emoji/teaching.js';
 import { audioUrl } from './media';
 import { lineOf, sayOf, type SpokenLine } from './spokenLines';
 
@@ -74,7 +75,7 @@ export class SayAloud {
   private async device(text: string, n: number) {
     const s = synth(), found = deviceVoice(n);
     if (!s || !found) return false;
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(spoken(text));
     u.lang = found.voice.lang; u.rate = 0.92;
     // Only one English voice on this device: the players are told apart by a slightly higher or lower one.
     if (found.shared) u.pitch = [1, 1.18, 0.86][n % 3];

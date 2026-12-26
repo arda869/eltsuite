@@ -1,3 +1,5 @@
+import { ownOut } from '../emoji/copy';
+import { inWords } from '../../functions/emoji/teaching.js';
 import { DOMSerializer } from '@tiptap/pm/model';
 import type { Editor } from '@tiptap/react';
 import { pasteFromClipboard } from '../editor/clipboard';
@@ -13,7 +15,7 @@ export async function documentClipboard(editor: Editor, action: 'copy' | 'cut' |
       const text = editor.state.doc.textBetween(from, to, '\n', ' ');
       const div = document.createElement('div');
       div.append(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.selection.content().content));
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([div.innerHTML], { type: 'text/html' }) })]);
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([inWords(text)], { type: 'text/plain' }), 'text/html': new Blob([ownOut(div.innerHTML)], { type: 'text/html' }) })]);
       else await navigator.clipboard.writeText(text);
       if (action === 'cut'&&editor.state.doc.eq(original)&&editor.isEditable) editor.view.dispatch(editor.state.tr.delete(from,to));
     } else {

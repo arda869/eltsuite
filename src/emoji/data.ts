@@ -1,8 +1,9 @@
+import { TEACHING } from '../../functions/emoji/teaching.js';
 import list from './list.json';
 
 // The list itself, its short names and its search. Loaded only when someone opens the picker or types a colon: ask for
 // it with emojiBook() in book.ts.
-export type Emoji = { char: string; name: string; short: string[]; words: string[]; tones: boolean; version: number; group: number; n: number };
+export type Emoji = { char: string; name: string; short: string[]; words: string[]; tones: boolean; version: number; group: number; n: number; staff?: boolean };
 export type Book = { all: Emoji[]; groups: string[]; short: Map<string, Emoji>; char: Map<string, Emoji> };
 type List = { groups: { name: string; of: string[] }[] };
 export const LIST: List = list;
@@ -11,9 +12,11 @@ export const rowsOf = (l: List): Emoji[] => l.groups.flatMap((g, group) => g.of.
   return { char, name: name[0].toUpperCase() + name.slice(1), short: short ? short.split(' ') : [], words: words ? words.split(',') : [], tones: !!tones, version: Number(version) || 0, group, n: 0 };
 })).map((e, n) => ({ ...e, n }));
 export function bookOf(l: List): Book {
-  const all = rowsOf(l), short = new Map<string, Emoji>(), char = new Map<string, Emoji>();
-  for (const e of all) { char.set(e.char, e); for (const s of e.short) short.set(s, e); }
-  return { all, groups: l.groups.map((g) => g.name), short, char };
+  // Our own come first. No device has them, so each is offered only with its picture (a version past Unicode's).
+  const own = TEACHING.map((e, n): Emoji => ({ char: e.char, name: e.name, short: e.short, words: e.words, tones: false, version: 99, group: 0, n: n - TEACHING.length, staff: e.staff }));
+  const all = [...own, ...rowsOf(l).map((e) => ({ ...e, group: e.group + 1 }))], short = new Map<string, Emoji>(), char = new Map<string, Emoji>();
+  for (const e of all) { char.set(e.char, e); for (const s of e.short) if (!short.has(s)) short.set(s, e); }
+  return { all, groups: ['Teaching', ...l.groups.map((g) => g.name)], short, char };
 }
 export const byName = (b: Book, name: string) => b.short.get(name.toLowerCase());
 

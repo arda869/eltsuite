@@ -12,11 +12,12 @@ const ONE = [
   `${BASE}\\uFE0F?${TONE}`,
   `${NOT_ALONE}[\\p{Emoji}]\\uFE0F`, // a sign that is asked to be an emoji
   `${NOT_ALONE}[\\p{Emoji_Presentation}${NEW}](?!\\uFE0E)`,
+  '[\\uee10-\\ueeff]', // our own (functions/emoji/teaching.js)
   '\\u2764(?!\\uFE0E)', // a heart copied without its “as an emoji” mark; ✓ ☺ ★ and the other plain signs stay text
 ].join('|');
 const ALL = new RegExp(ONE, 'gu'), ANY = new RegExp(ONE, 'u'), WHOLE = new RegExp(`^(?:${ONE})$`, 'u');
 // Almost no text has one, and this is asked of every piece of text the app draws.
-const MAYBE = /[\u00a9\u00ae\u203c-\u3299\ud83c-\ud83e]/;
+const MAYBE = /[\u00a9\u00ae\u203c-\u3299\ud83c-\ud83e\uee10-\ueeff]/;
 
 export type Piece = { t: string; code?: string };
 export const hasEmoji = (s: string) => MAYBE.test(s) && ANY.test(s);
@@ -57,7 +58,7 @@ export function smileyBefore(before: string, enter = false): Typed | null {
 }
 // A colon that may start a name: the first thing on the line, or after a space, an opening bracket or quote, or another
 // emoji. So 10:30, 3:2, “Anna: hello”, https: and C: are left alone.
-const START = `(?:^|[\\s(\\[“‘"'\\uFFFC\\uFE0F]|${TONE}|[\\p{Emoji_Presentation}${NEW}])`;
+const START = `(?:^|[\\s(\\[“‘"'\\uFFFC\\uFE0F]|${TONE}|[\\p{Emoji_Presentation}${NEW}\\uee10-\\ueeff])`;
 const OPEN = new RegExp(`${START}(:([+-]1?|\\p{L}[\\p{L}\\p{N}_+'’-]*))$`, 'u'), SHUT = new RegExp(`${START}(:([\\p{L}\\p{N}+-][\\p{L}\\p{N}_+'’-]{0,40}):)$`, 'u');
 /** The name being typed after a colon: two letters or more (or +1, -1). */
 export function nameBefore(before: string): { from: number; name: string } | null {

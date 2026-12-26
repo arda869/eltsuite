@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import type { PictureFile } from '../lib/pictures';
 import type { FileKind } from '../components/FileIcon';
 // Finding things: every word typed must be found (at the start of a word, or anywhere in a longer
@@ -11,7 +12,7 @@ export type Hit = { e: Indexed; score: number; snippet?: { before: string; match
 
 export const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[“”]/g, '"');
 // The words searched: the name, then the text, then where it is (so “pdf” or a class name finds it).
-export const indexed = (e: Entry): Indexed => ({ ...e, nt: norm(e.title), nx: norm([e.text ?? '', e.sub ?? '', e.keys ?? ''].join('\n')) });
+export const indexed = (was: Entry): Indexed => { const e = { ...was, text: inWords(was.text), sub: inWords(was.sub) }; return { ...e, nt: norm(inWords(e.title)), nx: norm([e.text ?? '', e.sub ?? '', e.keys ?? ''].join('\n')) }; };
 export const tokens = (q: string) => norm(q).split(/[^\p{L}\p{N}'@.#-]+/u).map((t) => t.replace(/^[.'-]+|[.'-]+$/g, '')).filter(Boolean);
 
 const wordStart = (hay: string, t: string) => { let i = hay.indexOf(t); while (i >= 0) { if (i === 0 || !/[\p{L}\p{N}]/u.test(hay[i - 1])) return i; i = hay.indexOf(t, i + 1); } return -1; };

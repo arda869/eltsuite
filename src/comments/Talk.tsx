@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
@@ -36,7 +37,7 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
   const n = who.length || usual.length, at = Math.min(on, n - 1);
   const put = (text: string, to = text.length) => { onChange(text); setCaret(to); setOn(0); requestAnimationFrame(() => { box.current?.focus({ preventScroll: true }); box.current?.setSelectionRange(to, to); }); };
   const name = (p: Who) => { const from = caret - naming![1].length; put(value.slice(0, from) + p.name + ' ' + value.slice(caret), from + p.name.length + 1); };
-  const insert = (x: string) => { const b = box.current, i = b?.selectionStart ?? value.length, j = b?.selectionEnd ?? i; put(value.slice(0, i) + x + value.slice(j), i + x.length); };
+  const insert = (emoji: string) => { const x = inWords(emoji); const b = box.current, i = b?.selectionStart ?? value.length, j = b?.selectionEnd ?? i; put(value.slice(0, i) + x + value.slice(j), i + x.length); };
   const take = (i: number) => (who.length ? name(who[i]) : put(usual[i]));
   const send = () => { const t = value.trim(); if (!t) return; wrote(place.me.id, t); place.setTyping(null); onSend(t); };
   return (

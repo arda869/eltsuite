@@ -1,3 +1,4 @@
+import { inWords } from '../functions/emoji/teaching.js';
 import { frame, pad, h1, small } from './email-layout.mjs';
 // Emails teachers and learners with an address a short summary of new messages that have
 // waited unread longer than their selected delay. Runs every 15 minutes from GitHub Actions.
@@ -20,7 +21,7 @@ const FROM = process.env.MAIL_FROM || 'ELT Suite <hello@eltsuite.com>';
 const SITE = 'https://eltsuite.com';
 // The learners' own address, once it answers (set up in Firebase Hosting); until then eltsuite.com.
 const LEARN = await fetch('https://learn.eltsuite.com/version.json', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? 'https://learn.eltsuite.com' : SITE), () => SITE);
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const now = Date.now();
 
 const users = await db.collection('users').where('msgPrefs.email', '==', true).get();

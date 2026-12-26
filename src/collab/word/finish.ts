@@ -1,3 +1,4 @@
+import { inWords } from '../../../functions/emoji/teaching.js';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 // The last step of a Word download (src/collab/export.ts): what the writer we use has no way to say. Comments with
@@ -28,7 +29,8 @@ export async function finishWord(blob: Blob, f: Finish): Promise<Blob> {
   // in some programs, which cuts pictures off.
   for (const p of Object.keys(zip)) {
     if (p.endsWith('/')) delete zip[p];
-    else if (/^word\/[a-z]+\d*\.xml$/.test(p)) write(p, read(p).replace(/<w:spacing [^>]*w:line="[^>]*>/g, (t) => (t.includes('w:lineRule') ? t : t.replace(/(w:line="[^"]*")/, '$1 w:lineRule="auto"'))));
+    else if (p === 'docProps/core.xml') write(p, inWords(read(p))); // the title
+    else if (/^word\/[a-z]+\d*\.xml$/.test(p)) write(p, inWords(read(p)).replace(/<w:spacing [^>]*w:line="[^>]*>/g, (t) => (t.includes('w:lineRule') ? t : t.replace(/(w:line="[^"]*")/, '$1 w:lineRule="auto"'))));
   }
   const relate = (type: string, target: string) => { const p = 'word/_rels/document.xml.rels', x = read(p); if (!x.includes(`Target="${target}"`)) write(p, x.replace('</Relationships>', `<Relationship Id="rIdElt${target.replace(/\W/g, '')}" Type="${type}" Target="${target}"/></Relationships>`)); };
   const declare = (part: string, type: string) => { const p = '[Content_Types].xml', x = read(p); if (!x.includes(`PartName="${part}"`)) write(p, x.replace('</Types>', `<Override PartName="${part}" ContentType="${type}"/></Types>`)); };
@@ -68,7 +70,7 @@ export async function finishWord(blob: Blob, f: Finish): Promise<Blob> {
       n = 0;
       doc = doc.replace(end, () => (++n < all ? '' : own.map((k) => `<w:commentRangeEnd w:id="${k}"/><w:r><w:commentReference w:id="${k}"/></w:r>`).join('')));
     });
-    const paras = (o: (typeof order)[number]) => o.said.text.split('\n').map((t, i, a) => `<w:p${i === a.length - 1 ? ` w14:paraId="${o.para}"` : ''}><w:r><w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p>`).join('');
+    const paras = (o: (typeof order)[number]) => o.said.text.split('\n').map((t, i, a) => `<w:p${i === a.length - 1 ? ` w14:paraId="${o.para}"` : ''}><w:r><w:t xml:space="preserve">${esc(inWords(t))}</w:t></w:r></w:p>`).join('');
     const initials = (name: string) => esc(name.split(/\s+/).map((x) => x[0] ?? '').join('').slice(0, 3));
     write('word/comments.xml', `${HEAD}<w:comments ${W} ${MC} ${W14} mc:Ignorable="w14">${order.map((o) => `<w:comment w:id="${o.id}" w:author="${esc(o.said.name)}" w:date="${new Date(o.said.at).toISOString().slice(0, 19)}Z" w:initials="${initials(o.said.name)}">${paras(o)}</w:comment>`).join('')}</w:comments>`);
     write('word/commentsExtended.xml', `${HEAD}<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" ${MC} mc:Ignorable="w15">${order.map((o) => `<w15:commentEx w15:paraId="${o.para}"${o.up ? ` w15:paraIdParent="${o.up}"` : ''} w15:done="0"/>`).join('')}</w15:commentsEx>`);
@@ -80,7 +82,7 @@ export async function finishWord(blob: Blob, f: Finish): Promise<Blob> {
 
   if (f.endnotes.length) {
     const line = (id: number, type: string, mark: string) => `<w:endnote w:type="${type}" w:id="${id}"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:${mark}/></w:r></w:p></w:endnote>`;
-    write('word/endnotes.xml', `${HEAD}<w:endnotes ${W}>${line(-1, 'separator', 'separator')}${line(0, 'continuationSeparator', 'continuationSeparator')}${f.endnotes.map((t, i) => `<w:endnote w:id="${i + 1}">${t.split('\n').map((x, k) => `<w:p>${k ? '' : '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:endnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>'}<w:r><w:t xml:space="preserve">${esc(x)}</w:t></w:r></w:p>`).join('')}</w:endnote>`).join('')}</w:endnotes>`);
+    write('word/endnotes.xml', `${HEAD}<w:endnotes ${W}>${line(-1, 'separator', 'separator')}${line(0, 'continuationSeparator', 'continuationSeparator')}${f.endnotes.map((t, i) => `<w:endnote w:id="${i + 1}">${t.split('\n').map((x, k) => `<w:p>${k ? '' : '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:endnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>'}<w:r><w:t xml:space="preserve">${esc(inWords(x))}</w:t></w:r></w:p>`).join('')}</w:endnote>`).join('')}</w:endnotes>`);
     declare('/word/endnotes.xml', 'application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml');
     relate('http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes', 'endnotes.xml');
   }

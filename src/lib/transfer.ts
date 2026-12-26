@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { densityOf } from './density';
 import type { Density } from './worksheet';
 import {ownClassIds} from './clip';
@@ -41,7 +42,7 @@ export async function classText(classId: string, className: string, withNotes: b
 }
 
 export function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([inWords(text)], { type: 'text/markdown;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.md';

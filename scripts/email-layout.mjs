@@ -1,10 +1,11 @@
 // The look of every ELT Suite email. One frame, and small pieces to build an email from.
 // Emails can't run scripts, so "interactive" here means links, buttons and a few touches that only
 // some apps show (hover, a reveal, a gentle pulse). Every email still reads well without them.
+import { inWords } from '../functions/emoji/teaching.js';
 export const SITE = 'https://eltsuite.com';
 const ASSETS = `${SITE}/email`;
 
-export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const C = { ink: '#33302c', muted: '#696969', hair: '#e7e5e1', bg: '#f4f3f1', paper: '#ffffff', soft: '#faf5f1', accent: '#d98f63', accentText: '#975f40' };
 const SERIF = "'Fraunces',Georgia,'Times New Roman',serif";

@@ -1,6 +1,7 @@
 // Results of one game: who played, their points and place, each question right or wrong, and the
 // questions the room found hardest. Kept for as long as the teacher wants it, with a spreadsheet download.
 // In a class, each learner's answers are also in the class's answers, like any other task.
+import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
@@ -59,7 +60,7 @@ export function ResultsPage() {
     const rows = [['Place', 'Name', 'Points', 'Right', 'Out of', ...labels.map((l, i) => `Q${i + 1}: ${l}`)], ...players.map((p, k) => [String(k + 1), p.name, String(p.score || 0), String(p.got || 0), String(p.max || 0), ...labels.map((_, i) => word[cell(p, i) as keyof typeof word])])];
     const text = rows.map((r) => r.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(',')).join('\n');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv;charset=utf-8' }));
     a.download = `${run.title.replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80)} results.csv`;
     a.click();
   };

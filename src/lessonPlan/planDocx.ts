@@ -1,5 +1,6 @@
 // The lesson plan as a Word file: the same parts, words and order as the printed plan (planHtml.ts), with our fonts
 // inside the file. The procedure is a landscape page, and a stage's name and aim span all its tasks.
+import { officeWords } from '../lib/officeWords';
 import { AlignmentType, BorderStyle, Document, Footer, Packer, PageNumber, PageOrientation, Paragraph, SectionType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlign, VerticalMergeType, WidthType } from 'docx';
 import { noteParts } from '../lib/teacherNotes';
 import { aimOf, hasWords, itemWritten, PATTERNS, rowMinutes, rowName, runningClock, SIDES, totalMinutes, wayOf, type PlanRow } from '../lib/lessonPlan';
@@ -96,7 +97,7 @@ export async function planDocx(p: PlanPage, o: Pick<PlanLook, 'accent' | 'mono' 
   }));
   const total = totalMinutes(plan, stages), used = PATTERNS.filter((x) => stages.some((s) => s.rows.some((r) => wayOf(plan, r).includes(x.v))));
   const footer = () => new Footer({ children: [new Paragraph({ tabStops: [{ type: 'right', position: PORTRAIT }], children: [t([p.facts.klass, p.title, 'Lesson plan'].filter(Boolean).join(' · ') + '    ', { sans: true, size: 14, color: muted }), ...[PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES].map((x) => new TextRun({ children: [x], font: SANS, size: S(14), bold: true, color: ACC }))] })] });
-  return Packer.toBlob(new Document({
+  return officeWords(await Packer.toBlob(new Document({
     title: `${p.title} · Lesson plan`, creator: p.facts.teacher || 'ELT Suite', fonts,
     styles: { default: { document: { run: { font: SERIF, size: S(20), color: ink } } } },
     sections: [
@@ -110,5 +111,5 @@ export async function planDocx(p: PlanPage, o: Pick<PlanLook, 'accent' | 'mono' 
         ],
       }] : []),
     ],
-  }));
+  })));
 }

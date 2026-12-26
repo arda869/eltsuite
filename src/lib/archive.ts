@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { mediaExt } from './mediaExt';
 import { markStep } from '../start/steps';
 import { writeNamedFile } from './fileNames';
@@ -495,7 +496,7 @@ export function transcriptOf(item: ArchiveItem): string | null {
   return `${item.name}\n\n` + lines.map((l) => { const body = l.who ? `${l.who}: ${l.text}` : l.text; return l.t === null || l.t === undefined ? body : `[${t(l.t)}] ${body}`; }).join('\n') + '\n';
 }
 const saveText = (text: string, name: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([inWords(text)], { type: 'text/plain;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -525,7 +526,7 @@ export async function downloadZip(items: ArchiveItem[], zipName: string, base = 
     const rel = base && it.folder.startsWith(base) ? it.folder.slice(base.length).replace(/^\//, '') : base ? '' : it.folder;
     const dir = rel ? rel.split('/').map(safeName).join('/') + '/' : '';
     const tr = transcriptOf(it);
-    if (tr) files[`${dir}${safeName(it.name) || 'media'} transcript.txt`] = strToU8(tr);
+    if (tr) files[`${dir}${safeName(it.name) || 'media'} transcript.txt`] = strToU8(inWords(tr));
     if (it.link) links.push(`${dir}${it.name}: ${it.link}`);
     else {
       const f = await itemFile(it).catch(() => null);
@@ -546,7 +547,7 @@ export async function downloadZip(items: ArchiveItem[], zipName: string, base = 
     const dir = rel ? rel.split('/').map(safeName).join('/') + '/' : '';
     let p = `${dir}${safeName(x.name) || 'Task'}.md`;
     for (let k = 2; files[p]; k++) p = `${dir}${safeName(x.name) || 'Task'} (${k}).md`;
-    files[p] = strToU8(x.text);
+    files[p] = strToU8(inWords(x.text));
   }
   for (const x of made) {
     const rel = base && x.folder.startsWith(base) ? x.folder.slice(base.length).replace(/^\//, '') : base ? '' : x.folder;

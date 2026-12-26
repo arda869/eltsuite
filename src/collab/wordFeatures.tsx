@@ -1,3 +1,4 @@
+import { inWords, spoken } from '../../functions/emoji/teaching.js';
 import { useEffect, useRef, useState } from 'react';
 import { listOf } from './refs';
 import { headList, listNodes, ListView } from './word/ListView';
@@ -180,7 +181,7 @@ export function readAloud(editor: Editor): boolean {
   const { from, to, empty } = editor.state.selection;
   const text = editor.state.doc.textBetween(empty ? from : from, empty ? editor.state.doc.content.size : to, '\n', ' ').trim();
   if (!text) return false;
-  const say = new SpeechSynthesisUtterance(text);
+  const say = new SpeechSynthesisUtterance(spoken(text));
   say.lang = 'en-GB';
   synth.speak(say);
   return true;
@@ -189,7 +190,7 @@ export const isReading = () => !!window.speechSynthesis?.speaking;
 
 // The document's words as a .txt file.
 export function downloadText(text: string, title: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([inWords(text)], { type: 'text/plain;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: `${(title || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}.txt` });
   document.body.append(a); a.click(); a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);

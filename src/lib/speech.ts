@@ -1,3 +1,4 @@
+import { spoken } from '../../functions/emoji/teaching.js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 import { liveCallable } from '../ai/live/run';
@@ -12,7 +13,7 @@ export async function recordingVoiceOptions(): Promise<SpeechVoiceOptions> {
   return result;
 }
 export async function createSpeech(request: SpeechRequest): Promise<SpeechTake> {
-  const result = await httpsCallable<SpeechRequest, { pcm: string; rate: number; transcript: string }>(getFunctions(app, 'us-central1'), 'recordingSpeech', { timeout: 110000 })(request);
+  const result = await httpsCallable<SpeechRequest, { pcm: string; rate: number; transcript: string }>(getFunctions(app, 'us-central1'), 'recordingSpeech', { timeout: 110000 })({ ...request, text: spoken(request.text) });
   const { pcm, rate, transcript } = result.data;
   if (rate !== 24000 || typeof pcm !== 'string') throw Error('The voice service returned an invalid take.');
   const bytes = Uint8Array.from(atob(pcm), c => c.charCodeAt(0));

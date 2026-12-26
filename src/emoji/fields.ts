@@ -1,9 +1,11 @@
 import { composing } from '../lib/keys';
+import { inWords } from '../../functions/emoji/teaching.js';
+import { startCopy } from './copy';
 import { leave, look, placeOf, typed, type Place } from './ask';
 import { loadHave } from './pictures';
 
 // Plain boxes of several lines (comments, notes, replies). A box like that can't show a picture, so an emoji in it is
-// the device's own until the words are shown on the page; typing one is the same as in rich text. One-line boxes
+// the device's own until the words are shown on the page (one of our own is its words, and stays so); typing one is the same as in rich text. One-line boxes
 // (titles, names, answers, search) are left as they are. A box that holds something other than ordinary words says
 // data-emoji="off", for itself or for all inside it.
 
@@ -17,7 +19,8 @@ function placeIn(box: HTMLTextAreaElement): Place {
     field: box,
     before: () => (box.selectionStart === box.selectionEnd ? box.value.slice(line(), box.selectionStart) : null),
     at: (n) => spot(box, line() + n),
-    put: (from, to, text) => {
+    put: (from, to, emoji) => {
+      const text = inWords(emoji);
       const s = line(), caret = box.selectionStart + text.length - (to - from);
       box.focus();
       box.setSelectionRange(s + from, s + to);
@@ -48,6 +51,7 @@ let started = false;
 export function startEmoji() {
   if (started) return;
   started = true;
+  startCopy();
   document.addEventListener('input', (e) => {
     const box = boxOf(e.target), how = (e as InputEvent).inputType;
     if (!box) return;
