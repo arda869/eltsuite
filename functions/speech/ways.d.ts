@@ -3,6 +3,7 @@ export type Turn = { who: string; text: string; seconds?: number };
 export const WAYS: Way[];
 export const DEFAULT_WAY: Way;
 export const WAY_NAMES: Record<Way, string>;
+export const ROOM: 'room';
 export const ROOM_LEVEL: number;
 export function isWay(way: unknown): way is Way;
 export function scriptRules(way?: Way): string;

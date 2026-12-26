@@ -2,6 +2,8 @@
 // volume, fades and voice effect), a lane of sound effects that may overlap freely, and script
 // lines with a start and an end. Everything is mono; the mix is worked out in the browser.
 
+import type { Way } from '../../functions/speech/ways.js';
+
 export type VoiceFx = '' | 'phone' | 'radio' | 'far' | 'hall' | 'robot';
 export const VOICE_FX: { k: VoiceFx; label: string; about: string }[] = [
   { k: '', label: 'None', about: 'As recorded' },
@@ -16,12 +18,18 @@ export type Clip = { caption?: string; id: string; src: string; a: number; b: nu
 export type Track = { songRole?:'vocals'|'instrumental'; id: string; name: string; kind: 'voice' | 'sfx'; clips: Clip[]; gain: number; mute: boolean; solo: boolean; noise: number; echo: 0 | 1 | 2;
   /** Even out this voice: brought to one loudness. level is what does it, worked out by the editor and never saved. */ even?: boolean; level?: number;
   /** This is music. */ music?: boolean;
-  /** Quieter under speech, by this many dB. */ under?: boolean; dip?: number };
-export type Line = { id: string; text: string; who?: string; a: number; b: number; track?: string }; // track: the recording it is the script of
+  /** Quieter under speech, by this many dB. */ under?: boolean; dip?: number;
+  /** The quiet room behind a Fast and messy listening. */ room?: boolean };
+/** How much AI voices talk over each other in Fast and messy. */
+export type Overlap = 'full' | 'less' | 'off';
+// How an AI voice said a line, so it can be said again another way: src is its sound, words the line before any
+// hesitation was added, said the text in the script when it was made.
+export type Spoken = { src: string; voice: string; accent: string; direction: string; way: Way; words: string; said: string };
+export type Line = { id: string; text: string; who?: string; a: number; b: number; track?: string; ai?: Spoken }; // track: the recording it is the script of
 // A named moment. A pause point (pause) also stops the learner’s player: ask is its question, wait the seconds it
 // waits (none: until they press Play on), answer whether learners write one.
 export type Marker = { id: string; t: number; name: string; pause?: boolean; ask?: string; wait?: number; answer?: boolean };
-export type Project = { tracks: Track[]; lines: Line[]; gain: number; loud: boolean; markers?: Marker[] };
+export type Project = { /** Turned down by the teacher; none is as it was made. */ over?: Overlap; tracks: Track[]; lines: Line[]; gain: number; loud: boolean; markers?: Marker[] };
 
 export const clipLen = (c: Clip) => Math.max(0, c.b - c.a);
 export const clipEnd = (c: Clip) => c.at + clipLen(c);

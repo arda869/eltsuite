@@ -19,7 +19,7 @@ import { resourceHubImportDraft, resourceHubImportStatus } from './resource-impo
 import { generateChecked } from './recovery.js';
 import { taskMediaContext, taskMediaGuidance, checkTaskMediaPlan, prepareActivityAssets } from './task-media.js';
 import { mediaRequests, mediaInstructions } from './media-contract.js';
-import { checkedWay } from '../speech/way-access.js';
+import { listeningAgain, listeningFacts } from './listening-again.js';
 import { scriptRules } from '../speech/ways.js';
 import { collectMemories, selectedMemories } from './memories.js';
 import { contentReviewStandard } from './pedagogy.js';
@@ -89,14 +89,16 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if(j.get('classId')!==d.classId||j.get('action')!=='activities'||j.get('status')!=='completed')fail('Prepare activities first.');
     if(d.action==='retryMedia'){
       if(!id(d.assetId))fail('Choose an asset.');
-      await db.runTransaction(async tx=>{const ref=job.collection('media').doc(d.assetId),asset=await tx.get(ref);
+      if(d.listeningWay!==undefined&&j.get('createdItemId'))fail('This lesson is made already. Open the recording in Media Editor.');
+      if(d.listeningWay!==undefined)await listeningAgain(db,job.collection('media').doc(d.assetId),d.listeningWay,fail);
+      else       await db.runTransaction(async tx=>{const ref=job.collection('media').doc(d.assetId),asset=await tx.get(ref);
         const stale=['running','queued'].includes(asset.get('status'))&&Date.now()-((asset.get('startedAt')??asset.get('createdAt'))?.toMillis()??Date.now())>600000;
         if(asset.get('status')!=='failed'&&!stale)fail('This asset is already prepared or still running.');
         tx.update(ref,{status:'queued',error:''});
       });
     }
     const media=await job.collection('media').get();
-    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'Preparation was interrupted. Retry this asset.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??''}))};
+    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'Preparation was interrupted. Retry this asset.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??'',...listeningFacts(m.data())}))};
   }
   if (d.action === 'create') {
     if (!id(d.sourceRequestId)) fail('Prepare activities first.');
@@ -163,7 +165,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (!['outline', 'plan', 'activities'].includes(d.action) || !id(d.requestId)) fail('Choose a generation action.');
   if (!model.value()) throw new HttpsError('failed-precondition', 'Choose a model on the server before enabling generation.');
   try { checkModel(model.value()); } catch (e) { throw new HttpsError('failed-precondition', e.message); }
-  const way=await checkedWay(db,req.auth,brief.listeningWay),wayRules=way?'\n'+scriptRules(way):'';
+  const way=brief.listeningWay,wayRules=way?'\n'+scriptRules(way):'';
   let revision;try{revision=revisionInput(d,brief,cls.get('kind')==='training');}catch(e){fail(e.message);}
   if(revision&&d.action==='plan'){d.outline=outlineFromPlan(revision.current);d.approved=true;}
   if (d.action === 'plan') {

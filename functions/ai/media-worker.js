@@ -14,7 +14,8 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { MEDIA_ACTIONS } from './models.js';
 import { generateSpeech } from '../speech/provider.js';
-import { mixTurns, turnStarts } from '../speech/way-mix.js';
+import { putTogether, tracksOf } from '../speech/way-mix.js';
+import { takeId } from './listening-again.js';
 import { sameFillers } from '../speech/ways.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
@@ -44,9 +45,20 @@ export async function savePrepared(db,classId,mediaId,bytes,meta){
   // cannot appear without its script.
   const batch=db.batch();
   batch.set(db.doc(`classes/${classId}/mediaScripts/${mediaId}`),{script:meta.script??preparedScript(meta.lines),aiGenerated:true,updatedAt:Timestamp.now()});
-  batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true,...(meta.way?{way:meta.way}:{})});
+  batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true,...(meta.way?{way:meta.way}:{}),...(meta.v?{v:meta.v}:{})});
   await batch.commit();
  }
+}
+// Each line's own sound, and the project that puts them together. The project has the words, so it stays where only
+// teachers can read; it is used only with the version of the sound it was made for (v).
+export async function saveTakes(db,classId,mediaId,takes,meta){
+ const col=db.collection(`classes/${classId}/media`),refs=meta.tracks.sources;
+ for(const [i,pcm] of takes.entries()){
+  const bytes=wav(pcm),id=refs[i].mediaId;
+  for(let k=0;k<Math.ceil(bytes.length/PART);k++)await col.doc(`${id}_p${k}`).set({part:k,data:bytes.subarray(k*PART,(k+1)*PART).toString('base64'),size:Math.min(PART,bytes.length-k*PART),public:false});
+  await col.doc(id).set({kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:refs[i].name+' (track)',duration:pcm.length/48000,public:false,aiGenerated:true,...(meta.v?{v:meta.v}:{})});
+ }
+ await db.doc(`classes/${classId}/mediaScripts/${mediaId}_tracks`).set({script:[],project:JSON.stringify(meta.tracks),v:meta.v??0,aiGenerated:true,updatedAt:Timestamp.now()});
 }
 export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',secrets:[],timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
  if(event.data?.after.get('status')!=='queued')return;
@@ -70,7 +82,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
   });
   if(!asset)return;
   const mediaId='ai_media_'+createHash('sha256').update(uid+jobId+assetId).digest('hex').slice(0,32);
-  let bytes;
+  let bytes,takesOf=[];
   if(asset.kind==='image'){
    if(asset.source==='commons') {
    const photo=await prepareCommonsImage(asset,{generate,apiKey:undefined,model:PILOT_MODEL});
@@ -92,7 +104,7 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    const chunks=[],durations=[];
    // A line is checkpointed before the next provider call, so a retry retains completed takes.
    for(const [i,line] of asset.lines.entries()){
-    const take=ref.collection('takes').doc(String(i)),old=await take.get();let pcm;
+    const take=ref.collection('takes').doc(takeId(asset.round,i)),old=await take.get();let pcm;
     if(!old.exists){
      pcm=await generateLessonSpeechTake(line,speech,voices[speakers.indexOf(line.speaker)%voices.length],{way:asset.way});
      // Store large PCM in bounded documents; avoid a Firestore size failure after a paid take.
@@ -103,12 +115,20 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
     if(old.exists){const parts=await Promise.all(Array.from({length:old.get('parts')},(_,k)=>take.collection('parts').doc(String(k)).get()));pcm=Buffer.concat(parts.map(p=>Buffer.from(p.get('data'),'base64')));}
     durations.push(pcm.length/48000);chunks.push(pcm);await ref.update({completedLines:i+1});
    }
+   takesOf=chunks;
    // An asset with no way (made before the choice) is put together as it always was.
-   if(asset.way){const starts=turnStarts(durations,asset.lines,asset.way);bytes=wav(mixTurns(chunks,starts,asset.way));asset.script=preparedScript(asset.lines,durations,starts);}
+   if(asset.way){
+    const mixed=putTogether(chunks,asset.lines,asset.way);
+    bytes=wav(mixed.pcm);asset.script=preparedScript(asset.lines,durations,mixed.starts);asset.plain=mixed.plain;
+    // Kept apart, so the teacher can turn the overlaps and the room sound down or off in Media Editor.
+    if(asset.way==='messy'&&!mixed.plain)asset.tracks=tracksOf({lines:asset.lines,durations,starts:mixed.starts,voices:asset.lines.map(line=>voices[speakers.indexOf(line.speaker)%voices.length]),way:asset.way,classId:asset.classId,mediaId});
+   }
    else {bytes=wav(Buffer.concat(chunks.flatMap(pcm=>[pcm,Buffer.alloc(12000)])));asset.script=preparedScript(asset.lines,durations);}
   }
+  asset.v=asset.round?Date.now():0;
+  if(asset.tracks)await saveTakes(db,asset.classId,mediaId,takesOf,asset).catch(error=>console.warn('The separate tracks were not kept',error));
   await savePrepared(db,asset.classId,mediaId,bytes,asset);
-  await ref.update({status:'ready',mediaId,completedAt:Timestamp.now(),error:''});
+  await ref.update({status:'ready',mediaId,completedAt:Timestamp.now(),error:'',...(asset.plain!==undefined?{plain:asset.plain}:{})});
  }catch(error){
   markCostFailure();
   await ref.update({status:'failed',error:mediaFailureMessage(error),failedAt:Timestamp.now()});

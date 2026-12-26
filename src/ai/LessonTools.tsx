@@ -10,6 +10,9 @@ import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
 import { AiLive } from './live/AiLive';
 import { taskWork } from './live/words';
+import { allHeard, hearKey, ListeningCheck, toHear, type Listening } from './ListeningCheck';
+import { WayChoice } from '../media/WayChoice';
+import { DEFAULT_WAY, type Way } from '../lib/listeningWays';
 import { liveCallable, useLiveAi, wasStopped } from './live/run';
 import type { JSONContent } from '@tiptap/react';
 import { splitKey, type AnswerKey } from '../lib/questions';
@@ -27,9 +30,9 @@ import './LessonTools.css';
 type Mode='answers'|'differentiate'|'next'|'edit';
 type Idea={title:string;reason:string;direction:string;kind:'support'|'challenge'|'next'};
 type Result={ideas?:Idea[];entries?:{taskId:string;questionId:string;reason:string;key:Record<string,unknown>}[];issues?:string[];activity?:{title:string;instructions:string};native?:{content:JSONContent;key:AnswerKey;notes:string}};
-type Media={id:string;title:string;status:string;error?:string};
+type Media={id:string;title:string;status:string;error?:string}&Omit<Listening,'id'|'title'|'status'>;
 type Reply={status?:string;result?:Result;media?:Media[];error?:string;applied?:boolean;undone?:boolean;taskId?:string;requestId?:string};
-type Pending={id:string;mode:Mode;step:'ideas'|'generate';scope:string;direction?:string;minutes?:number;selected?:Idea|null;includeImage?:boolean};
+type Pending={id:string;mode:Mode;step:'ideas'|'generate';scope:string;direction?:string;minutes?:number;selected?:Idea|null;includeImage?:boolean;way?:Way};
 // The questions that have an answer to write down, as functions/ai/task-tools.js counts them.
 const KEYED=['gap','choice','mcq','match','dropgap','order','writing','pq'];
 // What is sent, and what teachers read: the same words as a task’s Interaction.
@@ -46,6 +49,8 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
  const [pending,setPending]=useState<Pending|null>(()=>{try{return JSON.parse(localStorage.getItem(storageKey)??'null');}catch{return null;}});
  const [direction,setDirection]=useState(pending?.direction??''),[scope,setScope]=useState(pending?.scope??(mode==='answers'?'lesson':'activity')),[minutes,setMinutes]=useState(pending?.minutes??10);
  const [includeImage,setIncludeImage]=useState(pending?.includeImage??false);
+ const [heard,setHeard]=useState<string[]>([]);
+ const [way,setWay]=useState<Way>(pending?.way??DEFAULT_WAY);
  const [made,setResult]=useState<Result|null>(null),[media,setMedia]=useState<Media[]>([]),[working,setBusy]=useState(false),[error,setError]=useState('');
  const [selected,setSelected]=useState<Idea|null>(pending?.selected??(mode==='differentiate'?{title:'Supported version',reason:'',direction:'Provide more support for this activity while keeping its learning aim.',kind:'support'}:null));
  const [originals,setOriginals]=useState<(TaskBody&{id:string;key:AnswerKey})[]>([]),[sourceError,setSourceError]=useState('');
@@ -72,12 +77,12 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
   if(step==='generate'&&mode!=='answers'&&!selected&&!direction.trim()){setError('Choose an idea, or say what you would like.');return;}
   setBusy(true);setError('');setResult(null);setMedia([]);setAnswerReviews({});
   if(mode==='next'&&step==='ideas'){
-   try{const r=(await live.run(call,{action:'taskToolsIdeas',classId,itemId,minutes,direction:[direction,`Grouping: ${grouping}`,evidence?`Recorded learner evidence (source data): ${evidence}`:'No saved learner report is available.'].filter(Boolean).join('\n').slice(0,2500)})).data;if(r.status==='running'&&r.requestId)remember({id:r.requestId,mode,step,scope,direction,minutes,selected,includeImage});accept(r);}
+   try{const r=(await live.run(call,{action:'taskToolsIdeas',classId,itemId,minutes,direction:[direction,`Grouping: ${grouping}`,evidence?`Recorded learner evidence (source data): ${evidence}`:'No saved learner report is available.'].filter(Boolean).join('\n').slice(0,2500)})).data;if(r.status==='running'&&r.requestId)remember({id:r.requestId,mode,step,scope,direction,minutes,selected,includeImage,way});accept(r);}
    catch(e){if(!wasStopped(e))setError(e instanceof Error?e.message:'We couldn’t think of ideas just now. Try again.');}
    finally{setBusy(false);}return;
   }
-  const p:Pending={id:crypto.randomUUID(),mode,step,scope,direction,minutes,selected,includeImage};remember(p);
-  try{accept((await live.run(call,{action:'taskTools',classId,itemId,taskId:taskId??'',requestId:p.id,mode,step,scope,minutes,includeImage:mode==='next'&&includeImage,direction:[selected?.direction,direction,mode==='differentiate'?`Keep unchanged: ${unchanged}`:'',mode==='next'?`Grouping: ${grouping}`:'',mode==='next'&&evidence?`Recorded learner evidence (source data): ${evidence}`:''].filter(Boolean).join('\n').slice(0,2500),variantLabel:selected?.kind==='challenge'?'Challenge':'Supported'})).data);}catch(e){if(wasStopped(e)){remember(null);return;}try{const saved=(await call({action:'taskToolsStatus',classId,itemId,requestId:p.id})).data;accept(saved);if(saved.status==='running')setError('It’s still being made. Press Check progress to look again.');}catch{setError('We don’t know yet whether the draft is finished. Your lesson hasn’t changed. Press Check progress before you start again.');}}finally{setBusy(false);}
+  const p:Pending={id:crypto.randomUUID(),mode,step,scope,direction,minutes,selected,includeImage,way};remember(p);
+  try{accept((await live.run(call,{action:'taskTools',classId,itemId,taskId:taskId??'',requestId:p.id,mode,step,scope,minutes,includeImage:mode==='next'&&includeImage,...(mode==='next'||mode==='differentiate'?{listeningWay:way}:{}),direction:[selected?.direction,direction,mode==='differentiate'?`Keep unchanged: ${unchanged}`:'',mode==='next'?`Grouping: ${grouping}`:'',mode==='next'&&evidence?`Recorded learner evidence (source data): ${evidence}`:''].filter(Boolean).join('\n').slice(0,2500),variantLabel:selected?.kind==='challenge'?'Challenge':'Supported'})).data);}catch(e){if(wasStopped(e)){remember(null);return;}try{const saved=(await call({action:'taskToolsStatus',classId,itemId,requestId:p.id})).data;accept(saved);if(saved.status==='running')setError('It’s still being made. Press Check progress to look again.');}catch{setError('We don’t know yet whether the draft is finished. Your lesson hasn’t changed. Press Check progress before you start again.');}}finally{setBusy(false);}
  };
  // Nothing is sent to the AI until the teacher presses a button: opening a tool only shows its form.
  const original=originals.find(task=>task.id===taskId)??originals[0];
@@ -90,7 +95,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
  const missing=inScope.map(task=>({task,ids:([...taskQuestions(task.content)] as [string,{type:string}][]).filter(([id,node])=>KEYED.includes(node.type)&&!hasAnswer(task.key[id])).map(([id])=>id)})).filter(row=>row.ids.length);
  const missingCount=missing.reduce((n,row)=>n+row.ids.length,0);
  const nothingMissing=mode==='answers'&&!busy&&!error&&(result?.entries?!result.entries.length:!pending&&asked.length>0&&asked.every(key=>hasAnswer(key)));
- const applyReady=!!pending&&!busy&&!media.some(asset=>asset.status!=='ready')&&(mode==='answers'?acceptedEntries.length>0&&!invalidAnswers:!!result?.native&&(['edit','differentiate'].includes(mode)?!!original:true));
+ const applyReady=!!pending&&!busy&&!media.some(asset=>asset.status!=='ready')&&allHeard(media,heard)&&(mode==='answers'?acceptedEntries.length>0&&!invalidAnswers:!!result?.native&&(['edit','differentiate'].includes(mode)?!!original:true));
  const ready=!!(result?.native||result?.entries?.length);
  const examples=mode==='edit'?['Make the instructions clearer and shorter','Make the discussion questions more personal','Rewrite the text with a more interesting beginning']:mode==='differentiate'?['Add a word bank and one worked example','Take the help away and ask for full sentences','A shorter text with the same questions']:mode==='next'?['A pair task where learners use the language to make a decision','A short writing task that uses today’s words again','A quick game to go over the key language']:['Accept both British and American spelling','Keep model answers under 20 words'];
  const retry=()=>{setError('');if(lastAction.current==='apply'&&ready)void apply();else if(pending)void recover();else void start(lastAction.current==='ideas'?'ideas':'generate');};
@@ -133,6 +138,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
      <AiFact label="How long"><NSelect aria-label="How long" value={String(minutes)} onChange={event=>setMinutes(Number(event.target.value))}>{[...new Set([5,10,15,20,30,45,60,minutes])].sort((a,b)=>a-b).map(n=><option key={n} value={String(n)}>{n} minutes</option>)}</NSelect></AiFact>
      <AiFact label="Interaction"><NSelect aria-label="Interaction" value={grouping} onChange={event=>setGrouping(event.target.value)}>{GROUPS.map(([value,name])=><option key={value} value={value}>{name}</option>)}</NSelect></AiFact>
      <label className="ai-ask-tick"><input type="checkbox" checked={includeImage} onChange={e=>setIncludeImage(e.target.checked)}/><span>With a picture for learners to use</span></label>
+     <WayChoice label="How people speak in a listening" value={way} onChange={setWay} disabled={busy}/>
     </>:null}
    </AiAsk>}
   work={<>
@@ -150,6 +156,7 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
     :<AiTaskCard title={result.activity?.title} instructions={result.activity?.instructions}><TaskRenderer classId={classId} content={result.native.content} responses={{}} disabled teacher revealed={result.native.key}/></AiTaskCard>)}
    {result?.native?.notes&&<details className="ai-task-notes"><summary><Chevron side/>Notes for you</summary><p>{result.native.notes}</p></details>}
    {!!media.length&&<ul className="lesson-tool-media" aria-label="Sound and pictures">{media.map(a=><li key={a.id}><span className={'lesson-tool-media-dot '+a.status} aria-hidden="true"/><span className="lesson-tool-media-title">{a.title}</span><small>{a.status==='ready'?'Ready':a.status==='failed'?'Didn’t finish':'Preparing…'}</small>{a.status==='failed'&&a.error&&<span className="lesson-tool-media-error" role="alert">{a.error}</span>}{a.status==='failed'&&<button className={'btn small-btn'+(a.error?.startsWith('The voice service has run out of credit.')?' lesson-tool-media-retry-later':'')} onClick={()=>{if(pending)void call({action:'taskToolsRetryMedia',classId,itemId,requestId:pending.id,assetId:a.id}).then(()=>recover()).catch(()=>setError('We couldn’t try that again just now. Try once more.'));}}>{a.error?.startsWith('The voice service has run out of credit.')?'Retry after credit is restored':'Retry'}</button>}</li>)}</ul>}
+   {media.filter(toHear).map(a=><ListeningCheck key={hearKey(a)} asset={a} classId={classId} heard={heard.includes(hearKey(a))} disabled={busy} onHeard={key=>setHeard(all=>all.includes(key)?all:[...all,key])} onAgain={as=>{if(pending)void call({action:'taskToolsRetryMedia',classId,itemId,requestId:pending.id,assetId:a.id,listeningWay:as}).then(()=>recover()).catch(e=>setError((e as Error).message||'We couldn’t make that again just now. Try once more.'));}}/>)}
   </>}/></LocalActivityMode.Provider>;
 }
 

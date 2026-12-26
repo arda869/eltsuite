@@ -2,6 +2,8 @@
 // what the voices are told and how the turns are mixed. The learners' level is a separate choice.
 export const WAYS = ['careful', 'natural', 'messy'];
 export const DEFAULT_WAY = 'natural';
+/** The room's sound is made where it is needed, never stored: a clip with this source is it. */
+export const ROOM = 'room';
 export const WAY_NAMES = { careful: 'Careful', natural: 'Natural', messy: 'Fast and messy' };
 export const isWay = way => WAYS.includes(way);
 
