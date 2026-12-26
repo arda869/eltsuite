@@ -1,12 +1,12 @@
 import { WAY_NAMES } from '../../functions/speech/ways.js';
 import { keyHint } from '../lib/keys';
 import { FileFacts } from './FileFacts';
-import { newFileRows } from '../lib/newFileMenu';
+import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { worldOf } from '../minigames/worlds';
 import { WordPassword } from '../collab/word/Password';
 import { DestinationPicker } from '../components/WorkWindows';
 import { MoveDialog } from '../components/MoveDialog';
-import { Window } from '../components/Window';
+import { showToast, Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
 import { createPortal } from 'react-dom';
@@ -682,6 +682,14 @@ export function MediaArchive() {
     if (en) openE(en, e, section === 'home' ? homeOrder.current.flatMap((k) => pool.find((x) => x.key === k) ?? []) : undefined);
   };
   const makeCopy = (d: SharedDoc) => copyBeside(d, { uid: uid!, name: user?.displayName || 'Teacher' }).catch(() => void tell(`We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is unchanged.`));
+  // A file in the organisation's library: its copy goes to the top of My Files, as from the library's folder.
+  const copyToMine = async (d: SharedDoc) => {
+    setBusy(`Copying ${d.title}…`);
+    const made = await copyFile(d, { uid: uid!, name: user?.displayName || 'Teacher' }, null).then(() => true, (e) => (console.error(e), false));
+    setBusy('');
+    if (made) showToast(`${d.title} is in My Files now.`);
+    else void tell('We couldn’t make the copy. Check how much space you have left, then try again.');
+  };
   const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
   const starRow = (keys: string[]): MenuItem => {
     const on = keys.every((k) => starred.includes(k));
@@ -710,7 +718,10 @@ export function MediaArchive() {
   };
   const entryMenuBase = (en: Entry): MenuItem[] => {
     if (en.hand || en.project || en.foreign)
-      return [{ label: 'Open', icon: 'fullscreen', onClick: () => openE(en) }];
+      return [
+        { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
+        ...(en.foreign && en.doc && libraries.some((f) => f.id === en.doc!.folder) ? libraryCopyRows(en.doc, () => void copyToMine(en.doc!), withClasses ? () => setAddingTo(en.doc!) : undefined) : []),
+      ];
     if (en.cls)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },

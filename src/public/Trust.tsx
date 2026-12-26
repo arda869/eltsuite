@@ -29,7 +29,7 @@ export const TRUST: TrustDoc[] = [
       'We don’t sell information, show adverts or use tracking cookies.',
       'Learners’ work belongs to their teacher’s class. We look after it for the teacher or the organisation.',
       'AI tools send only what a task needs to the service that does it.',
-      'You can download your lessons, documents and files, and delete your account in Settings.',
+      'You can download your lessons, documents and files from My Files. You can delete your account in Settings.',
     ],
     review: true,
     sections: [
@@ -96,7 +96,7 @@ export const TRUST: TrustDoc[] = [
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
       </ul> },
       { id: 'rights', h: 'Your rights', body: <>
-        <p>You can ask us for a copy of your information, ask us to correct it, delete it or limit how we use it, and object to how we use it. You can download your lessons, documents and files yourself, and delete your account in Settings.</p>
+        <p>You can ask us for a copy of your information, ask us to correct it, delete it or limit how we use it, and object to how we use it. You can download your lessons, documents and files yourself from My Files, one at a time or a folder at a time. You can delete your account in Settings.</p>
         <p>If you’re a learner, or a learner’s parent or carer, ask the teacher or school first, as they decide about the class. We’ll help them answer.</p>
         <p>To ask about your rights, email <Mail subject="Privacy request" />. We’ll reply within one month.</p>
       </> },

@@ -16,7 +16,7 @@ import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, 
 import { CopyToClass } from '../lessons/LessonFile';
 import { modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { kindLabel } from '../lib/itemKind';
-import { newFileRows } from '../lib/newFileMenu';
+import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 
@@ -61,8 +61,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   };
   const menuFor = (d: SharedDoc): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openDoc(d) },
-    { label: 'Copy to My Files', icon: 'copyall', onClick: () => void toMine([d]) },
-    ...(d.kind === 'lesson' ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: () => setCopying(d) }] : []),
+    ...libraryCopyRows(d, () => void toMine([d]), () => setCopying(d)),
     ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
     ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];

@@ -63,6 +63,17 @@ try {
   await yes('adding a learner: a co-teacher, in an organisation with no limit', () => addTo('bob', 'free'));
   await yes('adding a learner: a co-teacher of the organisation, counted', () => addTo('bob', 'kept', 'small', 2));
   await yes('adding a learner: its own teacher', () => addTo('ann', 'kept', 'small', 3));
+  // The organisation's admin, who teaches nothing here: also in an older class, with no count of its learners yet, and in
+  // an organisation that has never been counted, or is gone.
+  await seed({
+    ...teacher('boss'), ...taught('adm', 'run'), ...taught('new', 'fresh'), ...taught('left', 'gone'),
+    'orgs/run': { name: 'Run', adminEmails: [mail('boss')], teachers: team }, 'orgs/fresh': { name: 'Fresh', adminEmails: [mail('boss')], teachers: team, limits: { learners: 5 } },
+  });
+  await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'classes/adm'), { learnerCount: deleteField() }));
+  await yes('adding a learner: an admin of the organisation, in a class with no count yet', () => addTo('boss', 'adm'));
+  await yes('adding a learner: an admin, the first one counted', () => addTo('boss', 'new', 'fresh', 1));
+  await yes('adding a learner: a co-teacher, the next one', () => addTo('bob', 'new', 'fresh', 2));
+  await yes('adding a learner: a co-teacher, when the organisation is gone', () => addTo('bob', 'left'));
   await no('adding a learner: someone who only looks at the class', () => addTo('cem', 'kept', 'small', 4));
   await no('adding a learner: not counted where there is a limit', () => addTo('bob', 'kept'));
   await no('adding a learner: past the organisation’s limit', () => addTo('bob', 'full', 'packed', 3));

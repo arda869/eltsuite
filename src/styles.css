@@ -3298,6 +3298,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 /* Rich-text instruction: the editor looks like the old line, with a floating toolbar while you edit it */
 .instr-wrap { position: relative; }
 .instr-wrap .instr-editor { outline: none; min-height: 1.5em; }
+.frame-head .instr-wrap[data-tabbed] .instr-editor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
 /* Grey words that need two lines take two lines, so the heading grows with them. */

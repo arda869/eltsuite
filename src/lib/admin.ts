@@ -596,15 +596,20 @@ export async function acceptInvite(inv: OrgInvite, me: { uid: string; name: stri
 export const declineInvite = (inv: OrgInvite, uid: string) => updateDoc(doc(db, 'orgInvites', inv.id), { status: 'declined', uid, answeredAt: Date.now() });
 
 // ------------------------------------------------------------------ for the admin pages
-// Every app a switch can turn on or off, as the apps menu shows them. APP_KEYS above is the older list.
+// Every app a switch can turn on or off. People has two switches: its chats, and its colleagues. APP_KEYS above is the older list.
 export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'classes', name: 'Classes', about: 'Classes, lessons, self-practice and live teaching' },
   { k: 'lessons', name: 'Lessons', about: 'Every lesson a teacher makes, in one list' },
   { k: 'timetable', name: 'Calendar', about: 'Classes and meetings, video rooms and calls' },
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
-  { k: 'messages', name: 'Messages', about: 'In People: chats with learners and other teachers' },
-  { k: 'colleagues', name: 'Colleagues', about: 'In People: the teachers they work with, and what they share' },
+  { k: 'messages', name: 'Chats in People', about: 'Messages with learners and other teachers' },
+  { k: 'colleagues', name: 'Colleagues in People', about: 'The teachers they work with, and what they share' },
 ];
+// A list of apps in words, as teachers see them: chats and colleagues are one app, People, while both are there.
+export const appNames = (list: { k: string; name: string }[]) => {
+  const both = ['messages', 'colleagues'].every((k) => list.some((a) => a.k === k));
+  return list.filter((a) => !both || a.k !== 'colleagues').map((a) => (both && a.k === 'messages' ? 'People' : a.name)).join(', ');
+};
 
 export type OrgClass = ClassDocLike & { id: string };
 type ClassDocLike = { teacherId: string; name: string; level: string; classCode: string; status: 'active' | 'archived' | 'deleted' | 'session'; learnerCount?: number; kind?: 'language' | 'training'; org?: string | null; dates?: { start?: string | null; end?: string | null }; coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; createdAt?: { toMillis?: () => number } };

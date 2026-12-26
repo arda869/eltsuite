@@ -343,6 +343,9 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     watch.observe(wrap);
     return () => watch.disconnect();
   }, [wrapHost]);
+  // Reached with Tab, the field shows it (styles.css). A browser calls every writing field :focus-visible, clicked or not.
+  const tabbedIn = (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Tab' && (e.target as HTMLElement).closest('.instr-editor')) e.currentTarget.dataset.tabbed = ''; };
+  const notTabbed = (e: React.SyntheticEvent<HTMLElement>) => { delete e.currentTarget.dataset.tabbed; };
   const openFieldMenu = (event: React.MouseEvent) => {
     const field = (event.target as HTMLElement).closest('.instr-editor') as HTMLElement | null;
     if (!onTasks || !teacherRef.current || !field) return;
@@ -359,7 +362,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     ], spellingAt(event.nativeEvent));
   };
   return (
-    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openFieldMenu}>
+    <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onKeyUp={tabbedIn} onPointerDown={notTabbed} onBlur={notTabbed} onContextMenu={openFieldMenu}>
       <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} />
       {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} ref={barRef} data-own-escape role="toolbar" aria-label={`${label} formatting`} onKeyDown={(e) => barKeys(e, () => editor.commands.focus())}>
         <ToolButton label="Bold" tip={commandTip('bold')} on={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Glyph icon="bold" /></ToolButton>

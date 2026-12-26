@@ -231,7 +231,7 @@ export function SettingsPage() {
     <div className="shell">
       <TopBar>{teacher && <MainNav on="" />}</TopBar>
       <PageFrame as="div" kind="read">
-      <div className={'stg' + (asked || q.trim() ? ' is-open' : '')}>
+      <div className={'stg' + (asked || q.trim() ? ' is-open' : '') + (q ? ' is-finding' : '')}>
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
         <>
           <span className="stg-me-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>

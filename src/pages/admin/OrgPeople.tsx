@@ -36,7 +36,7 @@ import {
 } from '../../lib/admin';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Sheet, Switch, TextInput, Who, ago, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { AskEltSuite } from './AskEltSuite';
-import { askTakeOut } from './askTakeOut';
+import { askTakeOut, takeOutFacts } from './askTakeOut';
 import { fromText, type InviteRow } from './inviteList';
 import { WAIT_DAYS, orgGbOf, teachesIn } from './attention';
 import { saveOrgWorkbook } from './sheets';
@@ -310,7 +310,7 @@ function TeacherDrawer({ d, uid, onClose, go }: { d: OrgData; uid: string; onClo
         ) : (
           <span className="hq-asks">
             <span className="hint">For now, only ELT Suite can take a teacher out of {org.name}.</span>
-            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll take them out. We’ve started the email for you.`} say={[`Please take this teacher out of ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
+            <AskEltSuite org={org.name} subject={`take ${name} out`} about={`Tell us ${name} has left ${org.name}, and we’ll take them out. We’ve started the email for you. ${takeOutFacts(org, [{ uid, name, email: t.email }], d.classes, d.accounts)}`} say={[`Please take this teacher out of ${org.name}: ${t.name ? `${t.name} (${t.email})` : t.email}.`]} />
           </span>
         )
       }
@@ -647,7 +647,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
     setText((t) => (t.trim() ? t.trim() + '\n' : '') + got);
   };
   const send = async () => {
-    if (!user || !ready.length || overLimit) return;
+    if (!user || busy || !ready.length || overLimit) return;
     setBusy(true);
     try {
       const n = await inviteTeachers(org, ready, { uid: user.uid, name: d.me.name });
@@ -675,7 +675,7 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
         ))}
       </span>
       {mode === 'one' ? (
-        <div className="hq-inv-rows">
+        <div className="hq-inv-rows" onKeyDown={(e) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing || (e.target as HTMLInputElement).type === 'checkbox') return; e.preventDefault(); void send(); }}>
           {rows.map((r, i) => (
             <div key={i} className={'hq-inv-row' + (owner ? ' admin' : '')}>
               <input className="hq-in" value={r.name} onChange={(e) => set(i, 'name', e.target.value)} placeholder="Name" aria-label={`Name ${i + 1}`} />

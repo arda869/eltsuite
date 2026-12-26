@@ -25,7 +25,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
 import { ComputerOnly } from './components/ComputerOnly';
 import { ConnectionBanner } from './components/ConnectionBanner';
-import { AuthProvider, useAuth } from './lib/auth';
+import { AuthProvider, leftDone, leftHere, useAuth } from './lib/auth';
 import { SignIn } from './pages/SignIn';
 import { ProxyGate } from './components/ProxyGate';
 import { isProxyTab } from './lib/proxy';
@@ -295,11 +295,19 @@ function useKeepAddress(signedIn: boolean, ready: boolean) {
   }, [ready, signedIn, pathname, search, hash]);
 }
 
+// After signing out: the start page, instead of a page that now asks for a sign-in.
+function ToStart() {
+  const navigate = useNavigate();
+  useEffect(() => { leftDone(); navigate('/', { replace: true }); }, [navigate]);
+  return <Boot />;
+}
+
 function TeacherOnly({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
+  const { pathname } = useLocation();
   useKeepAddress(!!user, ready);
   if (!ready) return <Boot />;
-  return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : user && profile?.role === 'learner' ? <ForTeachers /> : <PublicError restricted />;
+  return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : user && profile?.role === 'learner' ? <ForTeachers /> : !user && leftHere(pathname) ? <ToStart /> : <PublicError restricted />;
 }
 
 function SignedIn({ children }: { children: JSX.Element }) {
@@ -308,6 +316,7 @@ function SignedIn({ children }: { children: JSX.Element }) {
   useKeepAddress(!!user, ready);
   if (!ready || (user && !profile)) return <Boot />;
   if (!user && onLearnSite() && !location.pathname.startsWith('/doc/')) return <Navigate to="/join" replace />;
+  if (!user && leftHere(location.pathname)) return <ToStart />;
   if (!user && /^\/doc\/[A-Za-z0-9_-]{1,120}$/.test(location.pathname) && new URLSearchParams(location.search).has('share')) return <main className="dp-msg"><h1>Sign in to open this document</h1><p>People with this link can view the document after signing in to ELT Suite.</p><Link to="/signin" className="btn primary" onClick={() => { try { sessionStorage.setItem(AFTER_SIGN_IN, location.pathname + location.search); } catch { /* Sign-in still works without storage. */ } }}>Sign in</Link></main>;
   return user ? children : <PublicError restricted />;
 }

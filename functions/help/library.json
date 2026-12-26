@@ -3667,7 +3667,7 @@
       "steps": [
         "Describe the app/page, what you tried, the expected result and what actually happened.",
         "Include the visible error, device/browser and whether the problem survives saving and reopening. A redacted screenshot can help.",
-        "Do not include learner PINs, passwords, API keys or private learner work. Use the help panel’s Email support link; the assistant does not make changes on your behalf."
+        "Do not include learner PINs, passwords, API keys or private learner work. Choose Contact us below, then Tell us about a problem. The assistant doesn’t make changes on your behalf."
       ],
       "source": "src/help/HelpAssistant.tsx; functions/help/core.js",
       "href": "/contact",

@@ -8,6 +8,7 @@ import { Chevron } from '../../components/Chevron';
 import { UiIcon } from '../../components/UiIcon';
 import { Wordmark } from '../../components/Wordmark';
 import { ask } from '../../lib/ask';
+import { showUndo } from '../../components/UndoToast';
 import {
   APP_LIST,
   EARLY_APPS,
@@ -16,6 +17,7 @@ import {
   NAME_CHOICES,
   PLANS,
   appDefault,
+  appNames,
   emailChoicesOf,
   logoToData,
   nameChoicesOf,
@@ -256,7 +258,16 @@ export function OrgBrand({ d }: { d: OrgData }) {
   const src = b.wide || b.logo;
   const [busy, setBusy] = useState<'' | 'logo' | 'wide'>('');
   const [err, setErr] = useState('');
-  const save = (x: Partial<typeof b>, what: string) => void saveBrand(org, { ...b, ...x }).then(() => d.note('Changed the branding', what));
+  // One press takes it off every teacher's pages, so it can come back with one press too.
+  const now = useRef(b);
+  now.current = b;
+  const takeOff = async (k: 'logo' | 'wide') => {
+    const was = b[k], which = k === 'wide' ? 'long' : 'square';
+    setErr('');
+    try { await saveBrand(org, { ...b, [k]: '' }); } catch { return setErr('We couldn’t remove that logo just now. Check your connection and try again.'); }
+    d.note('Changed the branding', `Removed the ${which} logo`);
+    showUndo(`Removed the ${which} logo.`, async () => { await saveBrand(org, { ...now.current, [k]: was }); d.note('Changed the branding', `Put the ${which} logo back`); });
+  };
   const pick = (k: 'logo' | 'wide') => {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -290,7 +301,7 @@ export function OrgBrand({ d }: { d: OrgData }) {
             {busy === k ? 'Adding…' : b[k] ? 'Change' : 'Upload'}
           </button>
           {b[k] && (
-            <button type="button" className="btn link small" onClick={() => save({ [k]: '' }, k === 'wide' ? 'Removed the long logo' : 'Removed the square logo')}>
+            <button type="button" className="btn link small" onClick={() => void takeOff(k)}>
               Remove
             </button>
           )}
@@ -371,7 +382,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
   return (
     <div className="hq-page">
       <PageHead title="Plan and limits" lede={`What ${org.name} has from ELT Suite, what it uses, and how its space is shared out.`} />
-      <OrgLimitsPanel org={org} owner={owner} note={d.note} />
+      <OrgLimitsPanel org={org} classes={d.classes} owner={owner} note={d.note} />
       <Panel title="Space">
         <p className="hq-spaceline">
           <b>{fmtBytes(used)}</b> used of {fmtGb(bought)}
@@ -429,7 +440,7 @@ export function OrgSpace({ d, go }: { d: OrgData; go: Go }) {
           </div>
         </dl>
         <p className="hint">
-          Apps included: {allowed.map((a) => a.name).join(', ')}.{allowed.length < APP_LIST.length ? ` Not included: ${APP_LIST.filter((a) => !allowed.includes(a)).map((a) => a.name).join(', ')}.` : ''}
+          Apps included: {appNames(allowed)}.{allowed.length < APP_LIST.length ? ` Not included: ${appNames(APP_LIST.filter((a) => !allowed.includes(a)))}.` : ''}
         </p>
         {!owner && (
           <div className="hq-asks">

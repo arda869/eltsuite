@@ -211,6 +211,7 @@ export function TeacherHome() {
             <div>
               <h1 className="page-title">Classes</h1>
               {classes && active.length > 0 && <p>{active.length} {active.length === 1 ? 'class' : 'classes'} · {learners} {learners === 1 ? 'learner' : 'learners'}</p>}
+              {classes && active.length > 0 && !canCreate && <p>{myOrg?.name} makes the classes for its teachers. Ask one of its admins when you need a new one.</p>}
             </div>
             <div className="ch-acts">
               {further.length > 0 && <MoreButton label="More for Classes" items={() => further} />}

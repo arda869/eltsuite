@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { LIMITS, orgLimit, orgUsed, saveOrgLimits, type LimitKey, type Org, type OrgLimits } from '../../lib/admin';
+import { LIMITS, orgLimit, orgUsed, saveOrgLimits, type LimitKey, type Org, type OrgClass, type OrgLimits } from '../../lib/admin';
 import { AskEltSuite } from './AskEltSuite';
 import { Meter, Panel, useNote } from './ui';
 
 // An organisation's limits, set by a super admin: teachers, classes, learners, call minutes a
 // month (space is on its own below them). Its admins see them here with what is used; the app and the database rules stop
 // anyone going past them (see firestore.rules, orgHasRoom and countedIn).
-export function OrgLimitsPanel({ org, owner, note }: { org: Org; owner: boolean; note: (what: string, detail?: string) => void }) {
+export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** Its classes, as they are now. */ classes: OrgClass[]; owner: boolean; note: (what: string, detail?: string) => void }) {
   const [edit, setEdit] = useState(false);
   const saved = () => Object.fromEntries(LIMITS.map(({ k }) => [k, orgLimit(org, k)?.toString() ?? ''])) as Record<LimitKey, string>;
   const [draft, setDraft] = useState(saved);
@@ -44,8 +44,10 @@ export function OrgLimitsPanel({ org, owner, note }: { org: Org; owner: boolean;
       <p className="hint lim-lede">{owner ? `What ${org.name} can have. Leave one empty for no limit. Its admins see these, and nobody in ${org.name} can go past them.` : `What ${org.name} can have in ELT Suite. ELT Suite sets these limits.`}</p>
       <ul className="lim-list">
         {LIMITS.map(({ k, label, unit, about }) => {
-          const used = orgUsed(org, k);
           const limit = orgLimit(org, k);
+          // With a limit, the count it is held to. Without one nothing is counted as it is added, only every 15 minutes
+          // (scripts/space.mjs), so the figure comes from the classes themselves.
+          const used = limit === null && k === 'classes' ? classes.length : limit === null && k === 'learners' ? classes.reduce((n, c) => n + (c.learnerCount ?? 0), 0) : orgUsed(org, k);
           return (
             <li key={k} className="lim-row">
               <span className="lim-t">
