@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AnswerNotes, type Talking } from '../comments/AnswerNotes';
 import { addAnnotation, removeAnnotation, type Annotation, type Code } from '../lib/annotations';
 
@@ -12,7 +12,7 @@ export function segments(text: string, anns: Annotation[]) {
   return pts.slice(0, -1).map((s, i) => ({ s, e: pts[i + 1], text: text.slice(s, pts[i + 1]), anns: anns.filter((a) => a.start <= s && a.end >= pts[i + 1] && a.end > a.start) }));
 }
 
-export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, talking, of = '' }: { text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void; talking?: Talking; of?: string }) {
+export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, onPick, talking, of = '' }: { /** Opens a mark to see and change what is behind it. */ onPick?: (id: string) => void; text: string; anns: Annotation[]; codes: Code[]; editable?: boolean; onAdd?: (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => void; onRemove?: (id: string) => void; talking?: Talking; of?: string }) {
   const parts = segments(text, anns), endsHere = (e: number) => anns.filter((a) => a.end === e && a.kind !== 'comment' && (a.kind === 'code' || (editable && onRemove)));
   return (
     <div className="am"><AnswerNotes {...{ of: 'answer:' + of, anns, codes, editable, onAdd, onRemove, talking }}>
@@ -22,8 +22,8 @@ export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, tal
           <span key={i}>
             <span className={(code ? 'am-coded' + (code.code === '✓' ? ' good' : '') : '') + (hl ? ' am-hl' : '')}>{p.text}</span>
             {endsHere(p.e).map((a) => (
-              <sup key={a.id} className={'am-code' + (a.code === '✓' ? ' good' : '') + (a.kind === 'highlight' ? ' hl' : '')} title={a.kind === 'code' ? codes.find((c) => c.code === a.code)?.meaning : undefined}>
-                {a.kind === 'code' && a.code}
+              <sup key={a.id} className={'am-code' + (a.code === '✓' ? ' good' : '') + (a.kind === 'highlight' ? ' hl' : '')} title={a.kind === 'code' && editable && onRemove ? codes.find((c) => c.code === a.code)?.meaning : undefined}>
+                {a.kind === 'code' && (onPick ? <button type="button" className="am-pick" onClick={() => onPick(a.id)} aria-label={`${a.code === '✓' ? 'Good' : a.code}: “${a.quote}”`}>{a.code}</button> : editable && onRemove ? a.code : <CodeTip code={a.code ?? ''} says={[a.code === '✓' ? 'Good use of language' : codes.find((c) => c.code === a.code)?.meaning ?? '', a.replies?.[0]?.text ?? ''].filter(Boolean)} />)}
                 {editable && onRemove && (
                   <button type="button" className="am-x" onMouseDown={(e) => e.preventDefault()} onClick={() => onRemove(a.id)} aria-label={a.kind === 'highlight' ? 'Remove the highlight' : `Remove ${a.code}`}>
                     ×
@@ -36,6 +36,20 @@ export function AnswerMarkup({ text, anns, codes, editable, onAdd, onRemove, tal
       })}
       {!text && <span className="hint">No answer yet.</span>}
     </AnswerNotes></div>
+  );
+}
+
+// A code says what it means in plain words: point at it, reach it with the keyboard, or tap it.
+function CodeTip({ code, says }: { code: string; says: string[] }) {
+  const id = useId(), [open, setOpen] = useState(false), at = useRef<HTMLSpanElement>(null);
+  // Near the right edge it opens to the left, so it is never cut off.
+  const show = () => { const r = at.current?.getBoundingClientRect(), box = at.current?.closest('.am-text')?.getBoundingClientRect(); if (r && box && at.current) at.current.dataset.side = r.left - box.left > box.width / 2 ? 'left' : 'right'; setOpen(true); };
+  if (!says.length) return <>{code}</>;
+  return (
+    <span className="am-tip" ref={at} onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
+      <button type="button" aria-describedby={open ? id : undefined} aria-label={code === '✓' ? 'Good' : `Code ${code}`} onFocus={show} onBlur={() => setOpen(false)} onClick={show} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } }}>{code}</button>
+      {open && <span role="tooltip" id={id}>{says.map((x) => <span key={x}>{x}</span>)}</span>}
+    </span>
   );
 }
 

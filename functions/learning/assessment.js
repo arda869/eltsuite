@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
 import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
+import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -41,6 +42,7 @@ export async function readTask(root, taskRef, t) {
 
 // What a long answer is marked out of (src/lib/rubric.ts and AnswerWindow keep the same rule).
 const outOf = a => {
+  if (a?.getsBack?.kind === 'mark' && a.getsBack.guide?.criteria?.length) return markOutOf(a.getsBack.guide);
   const criteria = a?.rubric === 'cambridge' ? 20 : a?.rubric && a.rubric !== 'none'
     ? (a.criteria ?? []).filter(c => c.name?.trim()).reduce((sum, c) => sum + (Number(c.max) || 0), 0) : 0;
   return criteria || Number(a?.points) || 5;

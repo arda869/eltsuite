@@ -586,6 +586,15 @@ service cloud.firestore {
         }
       }
 
+      // Feedback AI wrote waits here until the class's teacher has checked it. A learner never reads it: what the teacher
+      // sends goes to the learner's own record. The server writes each one; the teacher's changes stay beside the draft.
+      match /feedbackChecks/{id} {
+        allow read, delete: if teachesClass(classId);
+        allow update: if teachesClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['edit', 'opened', 'state', 'givenAt'])
+          && request.resource.data.state in ['waiting', 'given'];
+      }
+
       // Evidence and learning reports are server-written and teacher-only.
       match /learningEvidence/{id} { allow read: if teachesClass(classId); }
       match /learningReports/{id} { allow read: if teachesClass(classId); }

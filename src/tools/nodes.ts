@@ -19,7 +19,7 @@ export const writingNode = (w: Pick<WriteContent, 'minWords'> & Partial<Pick<Wri
 /** The choice of feedback, as the writing item keeps it. A guide's criteria are also the item's own marking scale. */
 export function feedbackAttrs(f?: FeedbackChoice | null): Record<string, unknown> {
   if (!f) return {};
-  return f.kind === 'mark' ? { feedback: f, rubric: 'custom', criteria: (f.guide?.criteria ?? []).map((c) => ({ name: c.name, max: c.max })) } : { feedback: f, rubric: 'none', criteria: [] };
+  return f.kind === 'mark' ? { getsBack: f, rubric: 'custom', criteria: (f.guide?.criteria ?? []).map((c) => ({ name: c.name, max: c.max })) } : { getsBack: f, rubric: 'none', criteria: [] };
 }
 /** What the partner makes room for while they talk. */
 export const talkFocus = (f: FeedbackChoice) => (f.kind === 'areas' && f.areas.length ? f.areas.join(', ') : 'Take part in the conversation and say as much as you can.');

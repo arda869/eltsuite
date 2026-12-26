@@ -1837,6 +1837,12 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .am-hl { background: rgba(250, 221, 90, 0.5); border-radius: 3px; }
 .am-code { font: 700 12px var(--sans); color: #c0573f; margin: 0 2px; position: relative; }
 .am-code.good { color: var(--right); }
+.am-tip { position: relative; }
+.am-tip > button { padding: 4px; margin: -4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: help; }
+.am-tip > button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; }
+.am-tip > [role='tooltip'] { position: absolute; z-index: 5; left: 0; top: 100%; display: grid; gap: 4px; width: max-content; max-width: min(240px, 60vw); padding: 8px 12px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 14px/20px var(--sans); text-align: left; white-space: normal; }
+.am-tip[data-side='left'] > [role='tooltip'] { left: auto; right: 0; }
+.rd-clear .am-text { font-family: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; }
 .am-x { border: 0; background: transparent; color: var(--soft); cursor: pointer; font-size: 12px; padding: 0 1px; }
 .code-key { display: flex; flex-direction: column; gap: 4px; }
 .code-key-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--sans); color: var(--muted); }

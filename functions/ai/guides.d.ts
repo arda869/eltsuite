@@ -3,7 +3,7 @@ export type GuideCriterion = { name: string; max: number; looks: string; marks: 
 export type GuideKind = 'write' | 'talk' | 'pronunciation';
 export type Guide = { id: string; kind: GuideKind; name: string; scale: 'bands' | 'points'; criteria: GuideCriterion[] };
 export type TaskGuide = { id: string; name: string; scale: 'bands' | 'points'; criteria: { name: string; max: number; teacher?: true }[] };
-export const READY_GUIDES: (Omit<Guide, 'criteria'> & { about: string; criteria: (Omit<GuideCriterion, 'marks'> & { marks: [number, string][] })[] })[];
+export const READY_GUIDES: (Omit<Guide, 'criteria'> & { about: string; criteria: (Omit<GuideCriterion, 'marks'> & { marks: [number, string][]; task?: true })[] })[];
 export function readyGuide(id: string): (typeof READY_GUIDES)[number] | null;
 export function cleanGuide(g: unknown): Guide;
 export function isHeard(name: unknown): boolean;

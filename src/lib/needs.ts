@@ -27,7 +27,7 @@ export type Needs = { mark: number; corrections: number };
 
 export const EXAM_MARKER = '__exam__';
 
-export const isMarked = (m: Partial<Mark> | null | undefined) => m?.score != null;
+export const isMarked = (m: Partial<Mark> | null | undefined) => m?.score != null || !!m?.given;
 
 const resubmitted = (a: Pick<NeedsAnswer, 'corrections'>) =>
   Object.values(a.corrections ?? {}).filter((c) => c?.status === 'resubmitted').length;

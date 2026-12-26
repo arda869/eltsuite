@@ -6,4 +6,4 @@ export async function speakingCall<T = Record<string, unknown>>(data: Record<str
 }
 
 /** The feedback after a talk: a learner watches the steps, never an unfinished sentence about their English. */
-export const speakingFeedback = liveCallable<Record<string, unknown>, { feedback?: import('./types').SpeakingFeedback }>('speakingTask', { timeout: 240000 });
+export const speakingFeedback = liveCallable<Record<string, unknown>, { feedback?: import('./types').SpeakingFeedback; /** Their teacher checks it first. */ waiting?: boolean }>('speakingTask', { timeout: 240000 });

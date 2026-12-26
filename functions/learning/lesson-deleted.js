@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 // recaps, the notebook's section, the class discussion and the files learners sent, which their portfolio shows.
 
 /** What is kept beside the lesson and says which lesson it is about. */
-const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities'];
+const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities', 'feedbackChecks'];
 
 async function clear(db, query) {
   for (;;) {

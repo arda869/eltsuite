@@ -16,5 +16,5 @@ export async function fullGuide(db, taskGuide, teacherIds) {
     }
   }
   const full = notes ? cleanGuide(notes) : null;
-  return { ...kept, criteria: kept.criteria.map(c => { const n = full?.criteria.find(x => x.name === c.name && x.max === c.max); return { ...c, looks: n?.looks ?? '', marks: n?.marks ?? [] }; }) };
+  return { ...kept, criteria: kept.criteria.map(c => { const n = full?.criteria.find(x => x.name === c.name && x.max === c.max); return { ...c, looks: n?.looks ?? '', marks: n?.marks ?? [], ...(readyGuide(kept.id)?.criteria.find(x => x.name === c.name)?.task ? { task: true } : {}) }; }) };
 }

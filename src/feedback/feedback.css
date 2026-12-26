@@ -63,5 +63,19 @@ html:root .wlb-chips input { width: 168px; height: 36px; min-height: 36px; paddi
 .mkc-rows { align-self: stretch; margin: 0; padding: 0; list-style: none; }
 .mkc-rows li { margin: 0; padding: 12px 0; border-top: 1px solid var(--hair); }
 .mkc-rows label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.mkc-rows label > :last-child { flex: 0 0 128px; }
 .mkc-rows label b { font: 600 14px/20px var(--sans); }
 .mkc-rows p { margin: 4px 0 0; font: 400 13px/20px var(--sans); color: var(--muted); }
+
+/* The task: what it asks for, and one sentence about it for the learner */
+.gfb-task > b { display: block; font: 600 13px/20px var(--sans); }
+.gfb-task ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.gfb-task li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--hair); font: 400 14px/20px var(--sans); }
+.gfb-task li > span { min-width: 0; overflow-wrap: anywhere; }
+.gfb-task q { display: block; font: 400 15px/24px var(--serif); color: var(--muted); }
+.gfb-task em { flex: none; font-style: normal; color: var(--muted); }
+.gfb-task .is-lack em { color: var(--ink); font-weight: 600; }
+.gfb-tip { margin: 0; font: 400 15px/24px var(--sans); }
+.gfb-tip b { display: block; font: 600 13px/20px var(--sans); }
+.mkc-rows q { display: block; font: 400 15px/24px var(--serif); color: var(--ink); }
+.mkc-note { font-weight: 600; }
