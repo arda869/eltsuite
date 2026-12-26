@@ -29,7 +29,7 @@ const overPlate = (letters: number, w: number, most: number, ear: boolean, pic =
 const picOver = (W: number, H: number) => Math.round(clamp(Math.min(W * 0.24, H * 0.15), 56, 130));
 export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0, flat = false, air = 0, pic = false, line = 1.2 }: Wants = {}): Shape {
   if (flat) return paperShape(w, h, letters, safe, { upright, ear, word, air, pic, line });
-  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900;
+  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900 + (pic ? 180 : 0);
   const pt = pic ? picOver(W, H) : 0, tallPlate = overPlate(letters, W, clamp(H * 0.2, 60, 130), ear, pt, line), top = 60 + tallPlate.h + 14, foot = 60;
   const tw = Math.min(W, ((H - top - foot) * 4) / 3), uw = upright ? Math.min(W, ((H - top - foot) * 3) / 4) : 0;
   const col = Math.round(clamp(W * 0.27, 168, 320)), ps = pic ? Math.round(clamp(H * 0.26, 56, col - 40)) : 0, sidePlate = plateFor(letters, col - 16, H - 176 - (ps ? ps + 8 : 0), W < 760 ? 20 : 28, word, line), sw = Math.min(W - col, (H * 4) / 3);

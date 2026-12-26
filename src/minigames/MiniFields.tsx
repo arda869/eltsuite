@@ -1,9 +1,11 @@
-import { useContext, useEffect, useId, useRef, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, type ClipboardEvent, type ReactNode } from 'react';
+import { CardField } from '../editor/RichAttrField';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
-import { ClassicOptions, OddMarks, PictureOf, ReadySets, withPictures } from './ClassicFields';
+import { ClassicOptions, OddMarks, PictureOf, ReadySets } from './ClassicFields';
 import { gatesOf } from './dashRules';
+import { docWords, keptDoc, partsIn, pictureIn, shortDoc, unfair, withWords, type Side } from './dress';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { MINI_GAMES, MINI_LOOKS, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
@@ -29,6 +31,8 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   return kindOf(g.game).problem?.(g.items) ?? '';
 }
 
+// Marks or a picture on one answer only would point at it, so they wait until every answer has some.
+const UNFAIR: Record<string, string> = { '': '', formatting: 'Format every answer here, or the formatting won’t show. On one answer only, it would give the answer away.', pictures: 'Give every answer here a picture, or the pictures won’t show. On one answer only, it would give the answer away.' };
 /** space: where the game's pictures are kept (media.ts). Without it, none can be added. */
 export function MiniWords({ game, onChange, space }: Fields & { space?: string }) {
   const { items } = game;
@@ -44,31 +48,38 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
   const focus = (row: number, part: 'w' | 'c') => list.current?.children[row]?.querySelector<HTMLElement>(`[data-part='${part}']`)?.focus();
   useEffect(() => { if (goTo.current) { focus(...goTo.current); goTo.current = null; } }, [items.length]);
   const put = (next: MiniItem[]) => onChange({ ...now.current, items: next.slice(0, MOST_WORDS) });
-  const set = (i: number, part: 'w' | 'c', v: string) => put(items.map((x, k) => (k === i ? { ...x, [part]: v } : x)));
+  const swap = (i: number, it: MiniItem) => put(now.current.items.map((x, k) => (k === i ? it : x)));
+  // The words of a field stay plain, and its formatting is kept beside them (dress.ts).
+  const set = (i: number, part: Side, doc: Parameters<typeof withWords>[3], text: string) => {
+    const it = now.current.items[i], long = part === 'w' ? most : 160; if (!it) return;
+    const kept = doc && docWords(doc).length > long ? shortDoc(doc, long) : doc;
+    swap(i, withWords(it, part, kept ? docWords(kept) : text.slice(0, long), kept));
+  };
   const add = () => { goTo.current = [items.length, 'w']; put([...items, { w: '', c: '' }]); };
   const remove = (i: number) => {
     const gone = items[i];
     goTo.current = items.length > 1 ? [Math.min(i, items.length - 2), 'w'] : null;
     put(items.filter((_, k) => k !== i));
-    if (gone.w.trim() || gone.c.trim()) showUndo(`Deleted “${gone.w.trim() || gone.c.trim()}”.`, () => put([...now.current.items.slice(0, i), gone, ...now.current.items.slice(i)]));
+    if (gone.w.trim() || gone.c.trim() || gone.p || gone.cp) showUndo(`Deleted “${gone.w.trim() || gone.c.trim() || `${low} ${i + 1}`}”.`, () => put([...now.current.items.slice(0, i), gone, ...now.current.items.slice(i)]));
   };
   // “ticket, platform, luggage” is a list of words, so each one gets its own line. Not where commas are the content.
   const listed = (text: string) => (odd || prompts || track ? [] : text.split(',').map((x) => x.trim()).filter(Boolean));
-  const key = (e: KeyboardEvent, i: number, part: 'w' | 'c') => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+  const key = (e: KeyboardEvent, i: number, part: Side) => {
+    if (e.key !== 'Enter' || e.isComposing) return false;
     e.preventDefault();
     const words = part === 'w' ? listed(items[i].w) : [];
-    if (words.length > 2) return fill(words.map((w) => [w]), i, 'w');
-    if (part === 'w' && !one) focus(i, 'c');
+    if (words.length > 2) fill(words.map((w) => [w]), i, 'w');
+    else if (part === 'w' && !one) focus(i, 'c');
     else if (i < items.length - 1) focus(i + 1, 'w');
     else if (items.length < MOST_WORDS) add();
+    return true;
   };
   // Rows from a spreadsheet, or a list of lines, fill the words from here on.
   const fill = (rows: string[][], i: number, part: 'w' | 'c') => {
     const next = [...items];
     rows.forEach((r, k) => {
       const was = next[i + k] ?? { w: '', c: '' };
-      next[i + k] = r.length > 1 && part === 'w' && !one ? { ...was, w: r[0].slice(0, most), c: r[1].slice(0, 160) } : { ...was, [part]: r[0].slice(0, part === 'w' ? most : 160) };
+      next[i + k] = r.length > 1 && part === 'w' && !one ? withWords(withWords(was, 'w', r[0].slice(0, most)), 'c', r[1].slice(0, 160)) : withWords(was, part, r[0].slice(0, part === 'w' ? most : 160));
     });
     put(next);
   };
@@ -78,6 +89,22 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
     if (rows.length < 2 && (one || (rows[0]?.length ?? 0) < 2)) return;
     e.preventDefault();
     fill(rows, i, part);
+  };
+  // Where each of its parts can have a picture (went | goed | gone), they stand under the field; else the field has one button.
+  const many = (x: MiniItem, part: Side) => { const all = partsIn(game.game, part, x); return all.length > 1 ? all : null; };
+  const nameOf = (x: MiniItem, i: number, part: Side) => (part === 'w' ? x.w.trim() || `${low} ${i + 1}` : `${clue.toLowerCase()} ${i + 1}`);
+  const field = (x: MiniItem, i: number, part: Side) => {
+    const name = part === 'w' ? word : clue;
+    return (
+      <span className="mini-box" data-side={part} onPasteCapture={(e) => paste(e, i, part)}>
+        <CardField tools="marks" lazy label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
+        {space !== undefined && !(odd && part === 'w') && pictureIn(game.game, part) && !many(x, part) && <PictureOf item={x} game={game.game} side={part} k={partsIn(game.game, part, x)[0]?.k ?? 0} name={nameOf(x, i, part)} space={space} onChange={(it) => swap(i, it)} />}
+      </span>
+    );
+  };
+  const parts = (x: MiniItem, i: number, part: Side) => {
+    const all = space !== undefined && !odd && pictureIn(game.game, part) && many(x, part); if (!all) return null;
+    return <span className="mini-marks" role="group" aria-label={`Pictures for ${(part === 'w' ? word : clue).toLowerCase()} ${i + 1}`}>{all.map((y) => <span key={y.k}><PictureOf item={x} game={game.game} side={part} k={y.k} name={y.w} space={space} onChange={(it) => swap(i, it)} /><i>{y.w}</i></span>)}</span>;
   };
   return (
     <div className="mini-words">
@@ -89,14 +116,13 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
             : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : clue === 'Similar words' ? 'words that sound like it, with commas between them' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
       <ol ref={list}>
         {items.map((x, i) => (
-          <li key={i} className={(one || track) && space !== undefined ? 'has-pic' : ''}>
+          <li key={i}>
             <span className="mini-n" aria-hidden="true">{i + 1}</span>
-            {(one || track) && <PictureOf src={x.p?.[0]} name={x.w.trim() || `${low} ${i + 1}`} space={space} onChange={(src) => put(items.map((y, k) => (k === i ? withPictures(y, [src]) : y)))} />}
             <span className="mini-pair">
-              {long ? <textarea data-part="w" rows={1} aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />
-                : <input data-part="w" type="text" aria-label={`${word} ${i + 1}`} placeholder={word} maxLength={most} value={x.w} autoComplete="off" onChange={(e) => set(i, 'w', e.target.value)} onKeyDown={(e) => key(e, i, 'w')} onPaste={(e) => paste(e, i, 'w')} />}
-              {odd && <OddMarks item={x} n={i + 1} space={space} onChange={(it) => put(items.map((y, k) => (k === i ? it : y)))} />}
-              {!one && <textarea data-part="c" rows={1} aria-label={`${clue} ${i + 1}`} placeholder={clue} maxLength={160} value={x.c} onChange={(e) => set(i, 'c', e.target.value)} onKeyDown={(e) => key(e, i, 'c')} onPaste={(e) => paste(e, i, 'c')} />}
+              {field(x, i, 'w')}
+              {odd ? <OddMarks item={x} n={i + 1} space={space} onChange={(it) => swap(i, it)} /> : parts(x, i, 'w')}
+              {!one && <>{field(x, i, 'c')}{parts(x, i, 'c')}</>}
+              {UNFAIR[unfair(game.game, x)] && <span className="mini-unfair" role="status">{UNFAIR[unfair(game.game, x)]}</span>}
             </span>
             <button type="button" className="mini-x" aria-label={`Delete ${low} ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
           </li>

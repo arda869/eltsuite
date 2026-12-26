@@ -10,10 +10,12 @@ import type { MiniGame, MiniItem, MiniKind } from './model';
 // Everything is read through here, so nothing that was saved is ever shown without being checked first. Nothing is drawn here.
 
 export type Side = 'w' | 'c';
-export type About = { alt?: string; words?: boolean };
+export type About = { alt?: string; words?: boolean; /** Whose picture it is, when it came from a library that asks for that. */ credit?: string };
 /** Words with their marks, their picture, or both. given: the game itself says when the picture is seen (Odd one out,
  * What’s missing, Track dash). late: these words are only shown like this once the item is over. */
-export type Dress = { nodes?: JSONContent[]; pic?: string; alt?: string; only?: boolean; given?: boolean; late?: boolean };
+export type Dress = { nodes?: JSONContent[]; pic?: string; alt?: string; only?: boolean; given?: boolean; late?: boolean; /** Late, but its picture gives nothing away, so it is there from the start. */ early?: boolean };
+/** What can be seen of a dress now. over: the item is done. */
+export const seenNow = (d: Dress | undefined, over = false): Dress | undefined => (!d?.late || over ? d : d.early && d.pic ? { pic: d.pic, alt: d.alt, only: d.only } : undefined);
 
 // Reading what was saved ------------------------------------------------------------------------
 
@@ -120,13 +122,33 @@ export function partsIn(k: MiniKind, side: Side, it: MiniItem): { w: string; k: 
 }
 export const picturesOf = (it: MiniItem, side: Side) => (side === 'w' ? it.p : it.cp);
 export const pictureAt = (it: MiniItem, side: Side, k = 0) => goodPicture(picturesOf(it, side)?.[k]);
-export const aboutAt = (it: MiniItem, side: Side, k = 0): About => { const a = it.about?.[side + k]; return { ...(str(a?.alt, 200) ? { alt: str(a!.alt, 200) } : {}), ...(typeof a?.words === 'boolean' ? { words: a.words } : {}) }; };
+export const aboutAt = (it: MiniItem, side: Side, k = 0): About => { const a = it.about?.[side + k]; return { ...(str(a?.alt, 200) ? { alt: str(a!.alt, 200) } : {}), ...(typeof a?.words === 'boolean' ? { words: a.words } : {}), ...(str(a?.credit, 300) ? { credit: str(a!.credit, 300) } : {}) }; };
 /** An item with this picture in this place, or without one ('' or nothing), and what is said about it. */
 export function withPicture(it: MiniItem, side: Side, k: number, src: string, about: About = {}): MiniItem {
   const { p, cp, about: had, ...rest } = it, was = side === 'w' ? p : cp, list = Array.from({ length: Math.max(k + 1, was?.length ?? 0) }, (_, i) => (i === k ? src : was?.[i] ?? '')), all = { ...had };
   delete all[side + k]; if (src && Object.keys(about).length) all[side + k] = about;
   const w = side === 'w' ? list : p, c = side === 'c' ? list : cp;
   return { ...rest, ...(w?.some(Boolean) ? { p: w } : {}), ...(c?.some(Boolean) ? { cp: c } : {}), ...(Object.keys(all).length ? { about: all } : {}) };
+}
+/** A document as short as a field may be, its marks kept. */
+export function shortDoc(doc: JSONContent, most: number): JSONContent {
+  let left = most; const cut = (n: JSONContent): JSONContent[] => { if (left <= 0) return []; if (n.type === 'text') { const text = n.text!.slice(0, left); left -= text.length; return [{ ...n, text }]; } if (n.content) return [{ ...n, content: n.content.flatMap(cut) }]; const long = says({ ...n, attrs: { ...n.attrs, syllables: n.attrs?.syllables ?? [] } }).length; if (long > left) return []; left -= long; return [n]; };
+  return cut(doc)[0] ?? { type: 'doc', content: [{ type: 'paragraph' }] };
+}
+/** An item with these words in a field, and their formatting when they have some. */
+export function withWords(it: MiniItem, side: Side, words: string, doc?: JSONContent | null): MiniItem {
+  const { rich, ...rest } = it, next = { ...rich }; if (doc) next[side] = doc; else delete next[side];
+  return { ...rest, [side]: words, ...(next.w || next.c ? { rich: next } : {}) };
+}
+/** What a field is typed in: the document kept beside its words, or null when the words have changed since. */
+export const keptDoc = (it: MiniItem, side: Side): JSONContent | null => { const doc = it.rich?.[side]; return doc && plainOf(cleanNodes(doc)) === tidy(it[side]) ? doc : null; };
+/** A set with this thing marked as the odd one, or no longer, its formatting kept. */
+export function markOdd(it: MiniItem, k: number): MiniItem {
+  const cut = oddCut(it.w), join = it.w.includes('|') ? ' | ' : ', ', on = (x: string) => x.trim().startsWith('*'), parts = it.w.split(cut), w = parts.map((x, i) => (i === k ? (on(x) ? '' : '*') + x.trim().replace(/^\*\s*/, '') : x.trim())).join(join), line = richLine(it, 'w');
+  if (!line) return withWords(it, 'w', w);
+  const star = (n: JSONContent[], i: number): JSONContent[] => (i !== k ? n : on(parts[i]) ? unstar(n) : [{ type: 'text', text: '*' }, ...n]);
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: cutLine(line, cut).flatMap((n, i) => [...(i ? [{ type: 'text', text: join }] : []), ...star(n, i)]) }] };
+  return withWords(it, 'w', w, plainOf(cleanNodes(doc)) === tidy(w) ? doc : null);
 }
 /** What stands beside an item's words, for a copy of it whose words were tidied. */
 export const besideWords = (it: MiniItem): Partial<MiniItem> => ({ ...(it.p?.some(Boolean) ? { p: it.p } : {}), ...(it.cp?.some(Boolean) ? { cp: it.cp } : {}), ...(it.about && Object.keys(it.about).length ? { about: it.about } : {}), ...(it.rich && (it.rich.w || it.rich.c) ? { rich: it.rich } : {}) });
@@ -180,7 +202,7 @@ export function wardrobeOf(game: Pick<MiniGame, 'game' | 'items'>): Wardrobe | n
     // Answers that stand together are the first to be hung, so what is fair for them is what is found.
     for (const s of choicesIn(k, it)) hang(k === 'noughts' ? 'c' : 'w', s.length > 1 ? fair(s.map((x) => x.d)).map((d, i) => ({ w: s[i].w, d })) : s);
     if (k === 'odd') { hang('c', dressed(k, 'c', it, /\s+\/\s+|\s*;\s*/)); continue; }
-    if (k !== 'track' && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true } : x.d })));
+    if (k !== 'track' && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true, ...(k === 'drums' ? { early: true } : {}) } : x.d })));
     if (!(k === 'noughts' && it.c.includes('|')) && k !== 'safari') hang('c', dressed(k, 'c', it).map((x) => (k === 'bugs' ? { w: x.w, d: { ...x.d, late: true } } : x)));
     // Hot potato reads its topic and its example in one line.
     if (k === 'potato') { const [w] = dressed(k, 'w', it), [c] = dressed(k, 'c', it); if (w && c && (w.d.nodes || c.d.nodes || w.d.pic)) hang('w', [{ w: `${w.w} (${c.w}…)`, d: { ...w.d, nodes: [...(w.d.nodes ?? [{ type: 'text', text: w.w }]), { type: 'text', text: ' (' }, ...(c.d.nodes ?? [{ type: 'text', text: c.w }]), { type: 'text', text: '…)' }] } }]); }
@@ -203,3 +225,5 @@ export function askedOf(game: MiniKind, it: MiniItem, text: string, look: Wardro
 export const raised = (nodes?: JSONContent[]): 0 | 1 | 2 => { let n: 0 | 1 | 2 = 0; for (const x of nodes ?? []) { for (const m of x.marks ?? []) { if (m.type === 'glabel' && m.attrs?.at !== 'inline') return 2; if (m.type === 'inton' || (m.type === 'sstress' && m.attrs?.s === 'dot') || (m.type === 'speechSound' && m.attrs?.k !== 'drop')) n = 1; } if (x.type === 'plink' && /^[jwr]$/.test(x.attrs?.k)) n = 1; } return n; };
 /** What a picture says to somebody who can't see it: its own description, or the words it stands for. */
 export const altOf = (d: Dress, text: string) => (d.only ? d.alt || text : d.alt || '');
+/** Who made the pictures of a game, each one once, when they came from a library that asks for that. */
+export const creditsOf = (game: Pick<MiniGame, 'items'>): string[] => [...new Set((game.items ?? []).flatMap((it) => (it ? (['w', 'c'] as const).flatMap((side) => (picturesOf(it, side) ?? []).map((_, k) => (pictureAt(it, side, k) ? aboutAt(it, side, k).credit ?? '' : ''))) : [])).filter(Boolean))];

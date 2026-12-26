@@ -2,12 +2,12 @@
 
 /** How the words look round here. css: the typeface at this size, for words that are bold, slanted or neither. beside: some of the words
  * next to them are bold, so these are lighter than they usually are here, and the bold ones can be told apart. */
-export type Hand = { css: (size: number, bold: boolean, slant: boolean, beside: boolean) => string; accent: string; /** Its typeface has one weight: bold is drawn round with a line of its own. */ round?: true };
-const quiet = (name: string, usual: number): Hand['css'] => (n, b, i, beside) => `${i ? 'italic ' : ''}${b ? 800 : beside ? 500 : usual} ${n}px ${name}`;
+export type Hand = { css: (size: number, bold: boolean, slant: boolean, beside: boolean) => string; accent: string; /** Bold is drawn round with a line this thick, where the typeface has no weight heavy enough. */ round?: number };
+const quiet = (name: string, usual: number, most: number): Hand['css'] => (n, b, i, beside) => `${i ? 'italic ' : ''}${b ? most : beside ? 400 : usual} ${n}px ${name}`;
 export const HANDS: Record<'young' | 'adult' | 'simple', Hand> = {
-  young: { css: (n, _, i) => `${i ? 'italic ' : ''}${n}px "Lilita One", Karla, sans-serif`, accent: '#c8372f', round: true },
-  adult: { css: quiet('Karla, sans-serif', 700), accent: '#a8481f' },
-  simple: { css: quiet('Fraunces, Georgia, serif', 600), accent: '#c24f33' },
+  young: { css: (n, _, i) => `${i ? 'italic ' : ''}${n}px "Lilita One", Karla, sans-serif`, accent: '#c8372f', round: 0.055 },
+  adult: { css: quiet('Karla, sans-serif', 700, 800), accent: '#a8481f' },
+  simple: { css: quiet('Fraunces, Georgia, serif', 600, 600), accent: '#c24f33', round: 0.022 },
 };
 
 const rgb = (c: string) => { const n = parseInt(c.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };

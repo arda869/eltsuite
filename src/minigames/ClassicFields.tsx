@@ -4,7 +4,8 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { BY, CHANGE, levelOf, roundsOf, SET, TRAY, WHY } from './classicRules';
 import { blocksOf, paceOf } from './dashRules';
-import type { MiniGame, MiniItem, MiniSettings } from './model';
+import { aboutAt, markOdd, partsIn, pictureAt, pictureIn, withPicture, type About, type Side } from './dress';
+import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
 import { MINI_SETS, setGame } from './sets';
 import { loadFrom } from './voice';
 
@@ -19,7 +20,7 @@ export function ReadySets({ game, onChange }: { game: MiniGame; onChange: (g: Mi
   if (!all.length) return null;
   const take = (id: string) => {
     const s = all.find((x) => x.id === id); if (!s) return;
-    const made = setGame(s), was = game, had = game.items.some((i) => i.w.trim() || i.c.trim() || i.p?.some(Boolean));
+    const made = setGame(s), was = game, had = game.items.some((i) => i.w.trim() || i.c.trim() || i.p?.some(Boolean) || i.cp?.some(Boolean));
     onChange({ ...made, settings: { ...made.settings, sound: game.settings.sound }, ...(game.look ? { look: game.look } : {}) });
     if (had) showUndo(`Put in “${s.name}”.`, () => onChange(was));
   };
@@ -33,40 +34,43 @@ export function ReadySets({ game, onChange }: { game: MiniGame; onChange: (g: Mi
   );
 }
 
-/** A set as it is typed, in its parts, each with whether it is the odd one. The parts keep their places, empty ones too. */
-const partsOf = (w: string) => { const by = w.includes('|') ? '|' : ','; return { by, parts: w.split(by) }; };
-const bare = (x: string) => x.trim().replace(/^\*\s*/, '');
-/** Marks or unmarks one thing of a set as the odd one. */
-export function markOdd(w: string, k: number) {
-  const { by, parts } = partsOf(w);
-  return parts.map((x, i) => (i === k ? (x.trim().startsWith('*') ? '' : '*') + bare(x) : x.trim())).join(by === '|' ? ' | ' : ', ');
-}
-
 /** The things of a set, to say which is the odd one and to give each a picture. */
 export function OddMarks({ item, n, onChange, space }: { item: MiniItem; n: number; onChange: (i: MiniItem) => void; space?: string }) {
-  const { parts } = partsOf(item.w), some = parts.map((x, k) => ({ w: bare(x), odd: x.trim().startsWith('*'), k })).filter((x) => x.w).slice(0, SET.most);
+  const some = partsIn('odd', 'w', item).slice(0, SET.most), on = (k: number) => !!item.w.split(item.w.includes('|') ? '|' : ',')[k]?.trim().startsWith('*');
   if (some.length < 2) return null;
-  const setPicture = (k: number, src: string) => { const p = Array.from({ length: Math.max(k + 1, item.p?.length ?? 0) }, (_, i) => (i === k ? src : item.p?.[i] ?? '')); onChange(withPictures(item, p)); };
   return (
     <span className="mini-marks" role="group" aria-label={`The odd one in set ${n}`}>
       {some.map((x) => (
-        <span key={x.k} className={x.odd ? 'on' : ''}>
-          <PictureOf src={item.p?.[x.k]} name={x.w} space={space} onChange={(src) => setPicture(x.k, src)} />
-          <button type="button" aria-pressed={x.odd} aria-label={`${x.w} is the odd one`} onClick={() => onChange({ ...item, w: markOdd(item.w, x.k) })}>{x.w}</button>
+        <span key={x.k} className={on(x.k) ? 'on' : ''}>
+          <PictureOf item={item} game="odd" side="w" k={x.k} name={x.w} space={space} onChange={onChange} />
+          <button type="button" aria-pressed={on(x.k)} aria-label={`${x.w} is the odd one`} onClick={() => onChange(markOdd(item, x.k))}>{x.w}</button>
         </span>
       ))}
     </span>
   );
 }
-export const withPictures = (item: MiniItem, p: string[]): MiniItem => { const { p: _, ...rest } = item; return p.some(Boolean) ? { ...rest, p } : rest; };
 
-/** One thing's picture: a small square that opens the picture window. */
-export function PictureOf({ src, name, space, onChange }: { src?: string; name: string; space?: string; onChange: (src: string) => void }) {
-  const [open, setOpen] = useState(false);
+/** The picture of a field, or of one of its parts: a small square that opens the one picture window. What it shows and whether its words stand
+ * with it are said there too. */
+export function PictureOf({ item, game, side, k = 0, name, space, onChange }: { item: MiniItem; game: MiniKind; side: Side; k?: number; name: string; space?: string; onChange: (i: MiniItem) => void }) {
+  const [open, setOpen] = useState(false), src = pictureAt(item, side, k), about = aboutAt(item, side, k), [next, setNext] = useState<About>({}), id = useId();
   if (space === undefined) return null;
+  const place = pictureIn(game, side), said = { ...about, ...next }, words = said.words ?? !place?.alone, clue = side === 'c' && !place?.cut, late = game === 'drums' || game === 'bugs';
+  // Said about a picture that is there: kept at once. Before one is chosen: kept with it.
+  const say = (a: About) => { const all = { ...said, ...a }; if (!all.alt) delete all.alt; setNext((n) => ({ ...n, ...a })); if (src) onChange(withPicture(item, side, k, src, all)); };
+  const close = () => { setOpen(false); setNext({}); };
   return <>
     <button type="button" className={'mini-pic' + (src ? ' has' : '')} aria-label={src ? `Change the picture of ${name}` : `Add a picture of ${name}`} data-tip={src ? 'Change the picture' : 'Add a picture'} onClick={() => setOpen(true)}>{src ? <Thumb src={src} space={space} /> : <UiIcon name="picture" size={16} />}</button>
-    {open && <Suspense fallback={null}><PictureDialog classId={space} onClose={() => setOpen(false)} pick={{ title: `Picture of ${name}`, open: true, options: src ? <button type="button" className="btn small-btn" onClick={() => { onChange(''); setOpen(false); }}>Remove the picture</button> : null, onPick: (got) => { onChange(got); setOpen(false); } }} /></Suspense>}
+    {open && <Suspense fallback={null}><PictureDialog classId={space} onClose={close} pick={{
+      title: `Picture of ${name}`, open: true,
+      options: <div className="mini-about">
+        {src && <span className="mini-about-now"><Thumb src={src} space={space} /><button type="button" className="btn small-btn" onClick={() => { onChange(withPicture(item, side, k, '')); close(); }}>Remove the picture</button></span>}
+        <label className="field"><span>What it shows</span><input type="text" value={next.alt ?? about.alt ?? ''} maxLength={200} placeholder={clue ? 'An animal asleep on a chair' : name} aria-describedby={id} onChange={(e) => say({ alt: e.target.value })} /></label>
+        <p className="hint" id={id}>{clue ? 'It is read out to learners who can’t see the picture. Leave the answer out.' : 'It is read out to learners who can’t see the picture.'}</p>
+        {!late && <label className="field"><span>Learners see</span><NSelect aria-label="Learners see" value={words ? '1' : '0'} onChange={(e) => say({ words: e.target.value === '1' })}><option value="1">The picture and the words</option><option value="0">The picture only</option></NSelect></label>}
+      </div>,
+      onPick: (got, from) => { const all: About = { ...said, ...next }; delete all.credit; if (from.credit) all.credit = from.credit; if (!all.alt && from.alt && !clue) all.alt = from.alt.slice(0, 200); if (!all.alt) delete all.alt; onChange(withPicture(item, side, k, got, all)); close(); },
+    }} /></Suspense>}
   </>;
 }
 function Thumb({ src, space }: { src: string; space: string }) {

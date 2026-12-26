@@ -838,7 +838,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'miniGame':
       {
-        const game = minigameOnPaper(a, n);
+        const game = minigameOnPaper(a, n, runsOf);
         cur.push(...game.blocks); answers.push(...game.answers);
         n += game.count; onPaper += game.count; marks += game.count;
         return;
