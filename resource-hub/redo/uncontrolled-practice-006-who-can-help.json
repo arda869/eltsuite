@@ -1,0 +1,1074 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Who can help?",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "What can you do?",
+    "instructions": "Your class is having a party. Everyone helps. Tick the things you can do.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-bake-1",
+                "src": "",
+                "alt": "A person takes a cake out of an oven.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ bake a cake"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-guitar-1",
+                "src": "",
+                "alt": "A person plays the guitar.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ play an instrument"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-photo-1",
+                "src": "",
+                "alt": "A person takes a photo with a camera.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ take good photos"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-dance-1",
+                "src": "",
+                "alt": "Two people dance.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ dance"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-cook-1",
+                "src": "",
+                "alt": "A person with a very big pot and many plates.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ cook for ten people"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-languages-1",
+                "src": "",
+                "alt": "A person talks to three people at once.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ speak three languages"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-coffee-1",
+                "src": "",
+                "alt": "A person pours coffee into a cup.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ make good coffee"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             170
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u006-joke-1",
+                "src": "",
+                "alt": "One person tells a joke and two people laugh.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "☐ tell a joke in English"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners walk around and ask what people can do. Then they choose a team for a class party, and change it when two people can’t come."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To find the people who can help, and choose a team for a class party."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Can for ability: Can you bake a cake? Yes, I can. / No, I can’t."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Luis can play the guitar."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Write Can you swim? on the board. Practise the question and both answers, with the weak form of can in the question."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 1: learners tick what they can do. Check the words with the pictures."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Show Task 2 with one learner. When the answer is Yes, I can, ask one more question and write the name."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: learners stand up and ask a different person each time. They write a name only for a yes. Set ten minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that learners ask the second question too. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: groups of four compare their names and choose the team."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: say two people can’t come. Each group crosses out two names and finds new people."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask each group who is on the team now. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Each group adds one more job for the party and finds a person who can do it."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Ask the class",
+    "instructions": "Find a different person for each one. Write the name and ask one more question.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Can you play an instrument?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Yes, I can."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "u6act4",
+        "kind": "findSomeone",
+        "instruction": "",
+        "settings": {
+         "mode": "class",
+         "gridSize": 4,
+         "boardStyle": "snake",
+         "seconds": 60,
+         "scoring": true,
+         "showNames": true,
+         "showCalls": false,
+         "nameOnce": false,
+         "layout": "list",
+         "noCorrectAnswer": true
+        }
+       },
+       "content": [
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can bake a cake.",
+          "question": "Can you bake a cake?",
+          "followUp": "What kind?",
+          "activityItemId": "u6act4c1"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can bake a cake."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can play an instrument.",
+          "question": "Can you play an instrument?",
+          "followUp": "Which one?",
+          "activityItemId": "u6act4c2"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can play an instrument."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can take good photos.",
+          "question": "Can you take good photos?",
+          "followUp": "With a phone or a camera?",
+          "activityItemId": "u6act4c3"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can take good photos."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can dance.",
+          "question": "Can you dance?",
+          "followUp": "What kind of dance?",
+          "activityItemId": "u6act4c4"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can dance."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can cook for ten people.",
+          "question": "Can you cook for ten people?",
+          "followUp": "What can you cook?",
+          "activityItemId": "u6act4c7"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can cook for ten people."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can speak three languages.",
+          "question": "Can you speak three languages?",
+          "followUp": "Which languages?",
+          "activityItemId": "u6act4c8"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can speak three languages."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can make good coffee.",
+          "question": "Can you make good coffee?",
+          "followUp": "How do you make it?",
+          "activityItemId": "u6act4c9"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can make good coffee."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "can tell a joke in English.",
+          "question": "Can you tell a joke in English?",
+          "followUp": "Can you tell it now?",
+          "activityItemId": "u6act4c10"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "can tell a joke in English."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your party team",
+    "instructions": "Work in groups of four. Choose one person for each job.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Who can take the photos?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Luis can. He has a good camera."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 10,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Food"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Music"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Photos"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Drinks"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Two people can’t come",
+    "instructions": "Two people on your team can’t come. Cross out their names. Who can do their jobs now?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "006",
+  "title": "Who can help?",
+  "summary": "Learners find out what their classmates can do and choose a team to organise a class party.",
+  "focus": "Can for ability: Can you…? Yes, I can. No, I can’t.",
+  "level": "A1",
+  "minutes": 25,
+  "interaction": "Mingle, Small groups",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 3,
+  "description": "Learners walk around and ask ten questions with can. They write the names of people who say yes, then use the names to choose who does the food, music, photos and games.",
+  "leadIn": "Tell the class one thing you can do well and one thing you can’t do. Ask two or three learners the same."
+ }
+}

@@ -1,0 +1,811 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Morning twins",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your morning",
+    "instructions": "What do you do first? Number the pictures 1 to 6. Leave out the things you don’t do.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 3,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-get-up-1",
+                "src": "",
+                "alt": "A person sits up in bed and stretches.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ get up"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-shower-1",
+                "src": "",
+                "alt": "A person in the shower.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ have a shower"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-drink-1",
+                "src": "",
+                "alt": "A person drinks from a mug.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ drink something"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-breakfast-1",
+                "src": "",
+                "alt": "A person eats breakfast at a table.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ have breakfast"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-phone-1",
+                "src": "",
+                "alt": "A person looks at a phone.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ look at your phone"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             113
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "picture",
+               "attrs": {
+                "id": "u007-leave-1",
+                "src": "",
+                "alt": "A person closes the front door behind them.",
+                "placement": {
+                 "widthMm": 27,
+                 "heightMm": 24,
+                 "fit": "contain",
+                 "lockAspect": true,
+                 "clearanceMm": 1
+                },
+                "w": 170
+               }
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            },
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "____ leave home"
+              }
+             ],
+             "attrs": {
+              "textAlign": "center"
+             }
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners answer four questions about their mornings and ask four classmates. They look for the person whose morning is most like theirs."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To find the classmate whose mornings are most like your own."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Present simple questions: What time do you get up? What do you drink first?"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "I have a shower first. Then I drink coffee."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Tell the class three things you do every morning, in order. Practise the verbs with the pictures."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 1: learners number the pictures. They don’t show anyone."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Practise the four questions in task 2. Show how to write names, and that number 1 is always you."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: learners tick their own answers, then stand up and ask four people. Set ten minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that learners ask the questions and don’t show their sheets. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: learners count the answers that match theirs and write about their twin."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 4: learners sit with their twin and compare the order of their mornings. If two people choose the same twin, make a group of three."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask a few pairs what they both do. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners write three sentences about their twin: We both drink tea. Ana gets up before six, but I get up after eight."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Ask the class",
+    "instructions": "You are person 1. Tick your answers. Then ask four people and tick theirs.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "What do you drink first?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Tea. And you?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "u7act2",
+        "kind": "survey",
+        "instruction": "",
+        "settings": {
+         "mode": "class",
+         "gridSize": 4,
+         "boardStyle": "snake",
+         "seconds": 60,
+         "scoring": true,
+         "showNames": true,
+         "showCalls": false,
+         "nameOnce": false,
+         "layout": "list",
+         "noCorrectAnswer": true
+        }
+       },
+       "content": [
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "What time do you get up?",
+          "options": [
+           "Before 6",
+           "Between 6 and 7",
+           "Between 7 and 8",
+           "After 8"
+          ],
+          "activityItemId": "u7act2c1"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "What time do you get up?"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "What do you drink first?",
+          "options": [
+           "Coffee",
+           "Tea",
+           "Water",
+           "Nothing"
+          ],
+          "activityItemId": "u7act2c2"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "What do you drink first?"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Do you have breakfast?",
+          "options": [
+           "Always",
+           "Sometimes",
+           "Never"
+          ],
+          "activityItemId": "u7act2c3"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Do you have breakfast?"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "When do you first look at your phone?",
+          "options": [
+           "In bed",
+           "At breakfast",
+           "On the way",
+           "Later"
+          ],
+          "activityItemId": "u7act2c5"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "When do you first look at your phone?"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your morning twin",
+    "instructions": "Who has the most answers the same as you? Write about your morning twin.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "My morning twin is ________________ ."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "We both ____________________________ and ____________________________ ."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Same order?",
+    "instructions": "Sit with your twin. Look at the pictures in task 1. Do you do things in the same order?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "I have a shower first. Then I drink coffee."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Oh! I drink coffee first."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "007",
+  "title": "Morning twins",
+  "summary": "Learners ask about each other’s mornings and find the classmate whose morning is most like theirs.",
+  "focus": "Present simple questions: What time do you…? How do you…?",
+  "level": "A1",
+  "minutes": 20,
+  "interaction": "Mingle",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "Five questions about the start of the day, each with three or four answers to choose from. Learners answer for themselves, ask around the class and find their morning twin.",
+  "leadIn": "Ask the class: are you a morning person? Put your hand up for yes. Say what you do first every morning."
+ }
+}

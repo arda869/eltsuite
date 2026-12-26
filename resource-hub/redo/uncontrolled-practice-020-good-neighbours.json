@@ -1,0 +1,648 @@
+{
+ "format": "elt-suite-prepared-lesson",
+ "version": 1,
+ "lesson": {
+  "title": "Good neighbours",
+  "mode": "printouts",
+  "tasks": [
+   {
+    "title": "Your street",
+    "instructions": "You and your partner are neighbours. Look at the picture. What four problems can you see?",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "picture",
+         "attrs": {
+          "id": "u020-street-1",
+          "src": "",
+          "alt": "Two houses side by side, with a barking dog, a car across a gate, a balcony full of plants and party lights.",
+          "placement": {
+           "widthMm": 140,
+           "heightMm": 46,
+           "fit": "contain",
+           "lockAspect": true,
+           "clearanceMm": 1
+          },
+          "w": 882
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "notes": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Learners are neighbours with four small problems. They ask, explain and find an answer that works for both of them."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Communicative purpose: To solve four problems between neighbours in a way both people accept."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Preparation"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Print one sheet for each learner: A for one partner and B for the other."
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Language"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Requests: Could you park on the other side, please?"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Reasons with have to: I’m sorry, I can’t. I have to leave at five."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "A new idea: What about the next street?"
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Procedure"
+        }
+       ]
+      },
+      {
+       "type": "orderedList",
+       "attrs": {
+        "start": 1
+       },
+       "content": [
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Tell the class about a small problem with a neighbour. Ask what you can say to them."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 1: pairs look at the picture and find the dog, the car, the plants and the party."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 2: learners read their own cards. All the As, then all the Bs, can prepare together. Check that they know who goes to the door each time."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Show one conversation with a strong learner. Use a problem that isn’t on the cards: a loud TV at night."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Task 3: pairs do the four conversations and write what they agreed after each one. Set fifteen minutes."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Monitor. Check that the second speaker gives a reason and that both look for an answer. Note any common problems."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Learners change partners and talk about a real neighbour, good or bad. Tell them about yours first."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "listItem",
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Ask a few pairs what they agreed about the party, and who had the best neighbour. Then go through any problems you noted."
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Extra idea"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Pairs write a short, polite note to put through a neighbour’s door."
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "title": "Your side",
+    "instructions": "Read your cards. What are you going to say? Don’t show your partner.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u20cue2",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u20k3",
+          "kicker": "Go to your neighbour",
+          "title": "The dog",
+          "text": "You work at home. Your neighbour’s dog is alone all day and it never stops barking.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k4",
+          "kicker": "Your neighbour comes to you",
+          "title": "The car",
+          "text": "You park in front of your neighbour’s gate. You have to: there are no other places on the street after 6 p.m. You leave for work at nine.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k5",
+          "kicker": "Go to your neighbour",
+          "title": "The plants",
+          "text": "You’re going away for two weeks. You have twelve plants and you need someone to water them.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k6",
+          "kicker": "Your neighbour comes to you",
+          "title": "The party",
+          "text": "You have to get up at five on Sunday morning for work. You go to bed at ten on Saturdays.",
+          "points": [],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "A"
+   },
+   {
+    "title": "Your side",
+    "instructions": "Read your cards. What are you going to say? Don’t show your partner.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "cueCards",
+       "attrs": {
+        "id": "u20cue8",
+        "layout": "cards",
+        "print": "inline",
+        "cards": [
+         {
+          "id": "u20k9",
+          "kicker": "Your neighbour comes to you",
+          "title": "The dog",
+          "text": "You have to work in an office all day. You can’t take your dog with you. Your sister lives near and she loves dogs.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k10",
+          "kicker": "Go to your neighbour",
+          "title": "The car",
+          "text": "Your neighbour’s car is in front of your gate every morning. You have to leave for work at seven.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k11",
+          "kicker": "Your neighbour comes to you",
+          "title": "The plants",
+          "text": "You’re happy to help, but you’re away for the second weekend. You don’t know much about plants.",
+          "points": [],
+          "close": "",
+          "note": ""
+         },
+         {
+          "id": "u20k12",
+          "kicker": "Go to your neighbour",
+          "title": "The party",
+          "text": "It’s your birthday on Saturday. Twenty friends are coming and you want music until midnight.",
+          "points": [],
+          "close": "",
+          "note": ""
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "versionGroup": "step2",
+    "version": "B"
+   },
+   {
+    "title": "At the door",
+    "instructions": "Act out the four conversations. Find an answer you’re both happy with.",
+    "content": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "left",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "Could you park somewhere else, please?"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "textBox",
+       "attrs": {
+        "style": "speech",
+        "tone": "grey",
+        "label": "",
+        "meta": "",
+        "side": "right",
+        "symbol": "",
+        "numbering": "none",
+        "width": "full"
+       },
+       "content": [
+        {
+         "type": "paragraph",
+         "content": [
+          {
+           "type": "text",
+           "text": "I’m sorry, I can’t. There’s no space after six."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "table",
+       "attrs": {
+        "look": "grid",
+        "padY": 7,
+        "fit": "page"
+       },
+       "content": [
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableHeader",
+           "attrs": {
+            "colwidth": [
+             150
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Problem"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableHeader",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "What we agreed"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "The dog",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "The car",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "The plants",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "The party",
+               "marks": [
+                {
+                 "type": "bold"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {},
+           "content": [
+            {
+             "type": "paragraph"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "hub": {
+  "collectionId": "upr",
+  "resourceType": "activity",
+  "number": "020",
+  "title": "Good neighbours",
+  "summary": "Learners are neighbours who talk through four small problems and agree what to do about each one.",
+  "focus": "Requests and reasons: Could you…? I’m sorry, I can’t. I have to…",
+  "level": "A2/B1",
+  "minutes": 30,
+  "interaction": "Pairs",
+  "prep": "Print",
+  "mode": "Face-to-face and online",
+  "energy": 2,
+  "description": "Four short conversations between neighbours: a dog, a car, some plants and a party. Each learner asks twice and answers twice, with a reason the other doesn’t know, and they write what they agree.",
+  "leadIn": "Ask learners: do you know your neighbours? What makes a good neighbour?"
+ }
+}

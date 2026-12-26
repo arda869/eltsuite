@@ -277,6 +277,325 @@
    ]
   },
   {
+   "file": "006/bake.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person takes a cake out of an oven.",
+   "draw": "A person in an apron and oven gloves takes a round cake out of an open oven.",
+   "ids": [
+    "u006-bake-1"
+   ]
+  },
+  {
+   "file": "006/guitar.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person plays the guitar.",
+   "draw": "One person sitting on a stool and playing an acoustic guitar.",
+   "ids": [
+    "u006-guitar-1"
+   ]
+  },
+  {
+   "file": "006/photo.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person takes a photo with a camera.",
+   "draw": "One person holding a camera up to one eye and taking a photo, seen from the front.",
+   "ids": [
+    "u006-photo-1"
+   ]
+  },
+  {
+   "file": "006/dance.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "Two people dance.",
+   "draw": "Two adults dancing at a party, mid-step, happy.",
+   "ids": [
+    "u006-dance-1"
+   ]
+  },
+  {
+   "file": "006/cook.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person with a very big pot and many plates.",
+   "draw": "A person stirring a very large pot, with a tall pile of plates beside it.",
+   "ids": [
+    "u006-cook-1"
+   ]
+  },
+  {
+   "file": "006/languages.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person talks to three people at once.",
+   "draw": "One person in the middle talking to three different people. Each has an empty speech bubble. No words.",
+   "ids": [
+    "u006-languages-1"
+   ]
+  },
+  {
+   "file": "006/coffee.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person pours coffee into a cup.",
+   "draw": "A person pouring coffee from a pot into a cup, steam rising.",
+   "ids": [
+    "u006-coffee-1"
+   ]
+  },
+  {
+   "file": "006/joke.png",
+   "worksheet": "006",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "One person tells a joke and two people laugh.",
+   "draw": "One person telling a story with wide hands, two people laughing hard.",
+   "ids": [
+    "u006-joke-1"
+   ]
+  },
+  {
+   "file": "007/get-up.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person sits up in bed and stretches.",
+   "draw": "A person sitting up in bed, arms stretched, hair untidy.",
+   "ids": [
+    "u007-get-up-1"
+   ]
+  },
+  {
+   "file": "007/shower.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person in the shower.",
+   "draw": "Head and shoulders of a person in the shower, washing their hair, water falling.",
+   "ids": [
+    "u007-shower-1"
+   ]
+  },
+  {
+   "file": "007/drink.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person drinks from a mug.",
+   "draw": "A person holding a mug with both hands, sleepy face.",
+   "ids": [
+    "u007-drink-1"
+   ]
+  },
+  {
+   "file": "007/breakfast.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person eats breakfast at a table.",
+   "draw": "A person at a small table eating toast, a bowl beside them.",
+   "ids": [
+    "u007-breakfast-1"
+   ]
+  },
+  {
+   "file": "007/phone.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person looks at a phone.",
+   "draw": "A person standing and looking down at a phone.",
+   "ids": [
+    "u007-phone-1"
+   ]
+  },
+  {
+   "file": "007/leave.png",
+   "worksheet": "007",
+   "widthMm": 27,
+   "heightMm": 24,
+   "shows": "A person closes the front door behind them.",
+   "draw": "A person with a bag closing the front door from outside.",
+   "ids": [
+    "u007-leave-1"
+   ]
+  },
+  {
+   "file": "013/bowling.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "going bowling",
+   "draw": "A person has just rolled a bowling ball down the lane towards the pins, seen from behind and to the side.",
+   "ids": [
+    "u013-bowling-1"
+   ]
+  },
+  {
+   "file": "013/karaoke.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "singing karaoke",
+   "draw": "Two friends singing into one microphone in front of a screen. The screen is empty.",
+   "ids": [
+    "u013-karaoke-1"
+   ]
+  },
+  {
+   "file": "013/picnic.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "having a picnic",
+   "draw": "Four friends sitting on a blanket under a tree with a picnic basket and food.",
+   "ids": [
+    "u013-picnic-1"
+   ]
+  },
+  {
+   "file": "013/board-games.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "playing board games",
+   "draw": "Two friends at a table moving pieces on a board game. No words or numbers on the board.",
+   "ids": [
+    "u013-board-games-1"
+   ]
+  },
+  {
+   "file": "013/film.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "watching a film",
+   "draw": "Two people in cinema seats with popcorn, seen from the front, lit by the screen.",
+   "ids": [
+    "u013-film-1"
+   ]
+  },
+  {
+   "file": "013/dancing.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "dancing",
+   "draw": "Three people dancing under a mirror ball.",
+   "ids": [
+    "u013-dancing-1"
+   ]
+  },
+  {
+   "file": "013/concert.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "going to a concert",
+   "draw": "A singer on a stage, seen over the raised hands of the crowd.",
+   "ids": [
+    "u013-concert-1"
+   ]
+  },
+  {
+   "file": "013/river-walk.png",
+   "worksheet": "013",
+   "widthMm": 30,
+   "heightMm": 23,
+   "shows": "walking by the river",
+   "draw": "Two people walking by a river in the evening, a bridge with lamps behind them.",
+   "ids": [
+    "u013-river-walk-1"
+   ]
+  },
+  {
+   "file": "016/bike-4.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "a small folding bike",
+   "draw": "A folding bike with very small wheels, a tall seat post, tall handlebars and a front light. Unfolded. Side view, facing right.",
+   "ids": [
+    "u016-bike-4-1"
+   ]
+  },
+  {
+   "file": "016/bike-5.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "a new bike with a box on the back",
+   "draw": "A smart, new city bike with a front light, a square box on the back rack and a big bell with two music notes above it. Side view, facing right.",
+   "ids": [
+    "u016-bike-5-1"
+   ]
+  },
+  {
+   "file": "016/bike-6.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "a bike for two people",
+   "draw": "A tandem: a long bike with two seats, two sets of handlebars and two sets of pedals. A front light. Side view, facing right.",
+   "ids": [
+    "u016-bike-6-1"
+   ]
+  },
+  {
+   "file": "016/bike-1.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "an old town bike with a basket",
+   "draw": "An old, heavy town bike with a low frame, a big front basket, a front light and a wide comfortable seat. Side view, facing right.",
+   "ids": [
+    "u016-bike-1-1"
+   ]
+  },
+  {
+   "file": "016/bike-2.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "a racing bike",
+   "draw": "A light racing bike with drop handlebars and very thin tyres. No lights, no basket, no rack. Side view, facing right.",
+   "ids": [
+    "u016-bike-2-1"
+   ]
+  },
+  {
+   "file": "016/bike-3.png",
+   "worksheet": "016",
+   "widthMm": 38,
+   "heightMm": 25,
+   "shows": "a dirty mountain bike",
+   "draw": "A mountain bike with straight handlebars and fat tyres, with a few spots of mud. No lights. Side view, facing right.",
+   "ids": [
+    "u016-bike-3-1"
+   ]
+  },
+  {
+   "file": "020/street.png",
+   "worksheet": "020",
+   "widthMm": 140,
+   "heightMm": 46,
+   "shows": "Two houses side by side, with a barking dog, a car across a gate, a balcony full of plants and party lights.",
+   "draw": "Two neighbouring houses on a quiet street, seen from the front. In the left house, a dog barks at the window. A small car is parked right across the gate of the right house. The left balcony has twelve potted plants. In the right garden a person hangs up party lights and there is a big loudspeaker. Lively, funny, easy to read. No people arguing.",
+   "ids": [
+    "u020-street-1"
+   ]
+  },
+  {
    "file": "052/umbrella-duck.png",
    "worksheet": "052",
    "widthMm": 18,
@@ -634,72 +953,6 @@
    "draw": "The same rucksack as rucksack-moon, with a black flash of lightning in place of the moon.",
    "ids": [
     "u052-rucksack-lightning-1"
-   ]
-  },
-  {
-   "file": "016/bike-4.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "a small folding bike",
-   "draw": "A folding bike with very small wheels, a tall seat post, tall handlebars and a front light. Unfolded. Side view, facing right.",
-   "ids": [
-    "u016-bike-4-1"
-   ]
-  },
-  {
-   "file": "016/bike-5.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "a new bike with a box on the back",
-   "draw": "A smart, new city bike with a front light, a square box on the back rack and a big bell with two music notes above it. Side view, facing right.",
-   "ids": [
-    "u016-bike-5-1"
-   ]
-  },
-  {
-   "file": "016/bike-6.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "a bike for two people",
-   "draw": "A tandem: a long bike with two seats, two sets of handlebars and two sets of pedals. A front light. Side view, facing right.",
-   "ids": [
-    "u016-bike-6-1"
-   ]
-  },
-  {
-   "file": "016/bike-1.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "an old town bike with a basket",
-   "draw": "An old, heavy town bike with a low frame, a big front basket, a front light and a wide comfortable seat. Side view, facing right.",
-   "ids": [
-    "u016-bike-1-1"
-   ]
-  },
-  {
-   "file": "016/bike-2.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "a racing bike",
-   "draw": "A light racing bike with drop handlebars and very thin tyres. No lights, no basket, no rack. Side view, facing right.",
-   "ids": [
-    "u016-bike-2-1"
-   ]
-  },
-  {
-   "file": "016/bike-3.png",
-   "worksheet": "016",
-   "widthMm": 38,
-   "heightMm": 25,
-   "shows": "a dirty mountain bike",
-   "draw": "A mountain bike with straight handlebars and fat tyres, with a few spots of mud. No lights. Side view, facing right.",
-   "ids": [
-    "u016-bike-3-1"
    ]
   },
   {
