@@ -5776,6 +5776,8 @@ const J = {
     // Writing, then a comment in a sheet at the foot of the screen.
     await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
     await p.locator('.cd-pagebar').getByRole('button', { name: 'Comment on the selection' }).click(); await p.keyboard.type('Say when');
+    // It slides up: measured once it has stopped.
+    await p.locator('.cx-foot').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const sheet = await p.locator('.cx-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
     if (sheet.join() !== '0,0,0,fixed') throw Error('Comments aren’t a sheet: ' + sheet);
     await p.locator('.cx-foot').getByRole('button', { name: 'Send', exact: true }).click(); await p.locator('.cd-host .cx-dot, .cx-layer .cx-dot').first().waitFor();
