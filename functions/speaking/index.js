@@ -8,6 +8,9 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, validateTurns } from './contract.js';
+import { checkChoice, choiceInstructions, choiceSchema, teacherCrit } from './feedback.js';
+import { cleanFeedback } from '../ai/feedback-choice.js';
+import { fullGuide } from '../ai/guide-read.js';
 import { topicLetsIn } from '../learning/assessment.js';
 import { liveStage } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
@@ -25,7 +28,7 @@ async function context(req) {
   if (!c.exists || (!teacher && !member.exists)) throw new HttpsError('permission-denied','This speaking task belongs to another class.');
   const account=await db.doc(`accounts/${c.get('teacherId')}`).get();
   if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class cannot start AI speaking tasks right now.');
-  return {db,uid,d,teacher,owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
+  return {db,uid,d,teacher,teacherIds:[c.get('teacherId'),...Object.keys(c.get('coTeachers')??{})],owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
 }
 export async function hangupSpeakingCall(callId, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
   if (!callId) return;
@@ -55,6 +58,18 @@ export async function prepareSpeakingSession(config, { db } = {}) {
     type: 'realtime', model, instructions: roleplayInstructions(config), output_modalities: ['audio'], max_output_tokens: 250,
     audio: { input: { transcription: { model: transcriptionModel, language: 'en' }, turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true } }, output: { voice: 'marin' } },
   } };
+}
+// Feedback as the teacher chose it. What comes back is checked against what was said; one reply that doesn't hold is asked
+// for again, and a second is not shown.
+export async function choiceFeedback(db,config,choice,turns,teacherIds,ask=generate) {
+  const full=choice.kind==='mark'?await fullGuide(db,choice.guide,teacherIds):null;
+  const {title,scenario,learnerRole,partnerRole,level}=config;
+  let last;
+  for(let n=0;n<2;n++)try {
+    const {value}=await ask({apiKey:undefined,model:'gpt-6.1-sol',schema:choiceSchema(choice),name:choice.kind==='mark'?'speaking_marks':'speaking_feedback',instructions:choiceInstructions(choice,full),input:{task:{title,scenario,learnerRole,partnerRole,level},turns}});
+    return checkChoice(value,turns,choice);
+  } catch(e){last=e;}
+  throw last;
 }
 export const speakingTask = onCall(options,async req=>{
   const c=await context(req), {db,uid,d,teacher,activity}=c;
@@ -114,6 +129,15 @@ export const speakingTask = onCall(options,async req=>{
     if(turns.length < (session.get('turns')?.length??0))return {saved:false};
     await ref.update({turns,status:['listening','speaking','wrapping-up','disconnected'].includes(d.status)?d.status:'listening',help:d.help===true,updatedAt:Date.now()});return {saved:true};
   }
+  // What a teacher hears, and any mark they change: only they can say how someone sounds.
+  if(d.action==='mark') {
+    if(!teacher)throw new HttpsError('permission-denied','Only the class teacher can give a mark.');
+    const given=session.get('feedback');
+    if(given?.kind!=='mark')throw new HttpsError('failed-precondition','This conversation has no marks yet.');
+    let crit;try{crit=teacherCrit(given.guide,d.crit);}catch(e){throw new HttpsError('invalid-argument',e.message);}
+    const teacherMarks={...(session.get('teacherCrit')??{}),...crit};
+    await ref.update({teacherCrit:teacherMarks,markedBy:uid,updatedAt:Date.now()});return {crit:teacherMarks};
+  }
   if(d.action==='finish') {
     const callRef=db.doc(`speakingCalls/${d.sessionId}`),call=await callRef.get();
     // Leave the watchdog armed if a transient failure prevents closing the call.
@@ -126,7 +150,8 @@ export const speakingTask = onCall(options,async req=>{
     if(!reserved)return {pending:true};
     try {
       liveStage('read');liveStage('write');
-      const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:session.get('config'),turns}});
+      const config=session.get('config'), choice=cleanFeedback(config?.feedback);
+      const value=choice?await choiceFeedback(db,config,choice,turns,c.teacherIds):(await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:config,turns}})).value;
       await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};
     } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','Your conversation is saved. Feedback is temporarily unavailable; try again.');}
   }

@@ -1358,7 +1358,7 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['density'])
           || request.resource.data.get('density', 'cozy') in ['cozy', 'dense'])
         && (resource.data.owner == request.auth.uid
-        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
+        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'tool', 'used', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
         // in an organisation's shared drive, its admins decide who has the files
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string
@@ -1652,6 +1652,20 @@ service cloud.firestore {
     function adminOfOrg(orgId) {
       return signedIn() && orgId is string && exists(/databases/$(database)/documents/orgs/$(orgId))
         && request.auth.token.get('email', '').lower() in get(/databases/$(database)/documents/orgs/$(orgId)).data.adminEmails;
+    }
+    // How teachers mark: a teacher's own guide, or a school's, which its admins keep and all its teachers read. Learners never do.
+    match /guides/{id} {
+      function inSchool(orgId) { return orgId is string && exists(/databases/$(database)/documents/orgs/$(orgId)) && (request.auth.uid in orgDoc(orgId).get('teachers', {}) || adminOfOrg(orgId)); }
+      function keeps(d) { return d.owner is string ? d.owner == request.auth.uid && d.org == null : d.owner == null && adminOfOrg(d.org); }
+      function fits(d) {
+        return d.keys().hasOnly(['owner', 'org', 'kind', 'name', 'scale', 'criteria', 'updatedAt']) && d.kind in ['write', 'talk', 'pronunciation']
+          && d.scale in ['points', 'bands'] && d.name is string && d.name.size() > 0 && d.name.size() <= 80 && d.criteria is list && d.criteria.size() > 0 && d.criteria.size() <= 8;
+      }
+      allow read: if active() && isTeacher() && (resource.data.owner == request.auth.uid || inSchool(resource.data.org));
+      allow create: if active() && isTeacher() && keeps(request.resource.data) && fits(request.resource.data);
+      allow update: if active() && isTeacher() && keeps(resource.data) && keeps(request.resource.data) && fits(request.resource.data)
+        && request.resource.data.owner == resource.data.owner && request.resource.data.org == resource.data.org;
+      allow delete: if signedIn() && isTeacher() && keeps(resource.data);
     }
     // Invitations to join an organisation. The link carries the id, so anyone with it can read it.
     match /orgInvites/{id} {

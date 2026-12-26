@@ -1,0 +1,62 @@
+import { useId, useState } from 'react';
+import { UiIcon } from '../components/UiIcon';
+import { cleanAreas, MAX_AREAS, type FeedbackChoice as Choice, type FeedbackKind } from '../../functions/ai/feedback-choice.js';
+import { guideForTask, type GuideKind } from '../../functions/ai/guides.js';
+import { GuideWindow } from './GuideWindow';
+import { useGuides, type KeptGuide } from './guides';
+import './feedback.css';
+
+// “What learners get back”: the one control for it, in Writing feedback, AI conversation and Pronunciation, on their own
+// pages and in a lesson. The choice itself is functions/ai/feedback-choice.js, which the functions read too.
+
+const KINDS: [FeedbackKind, string, string][] = [
+  ['general', 'General feedback', 'What went well and what to try next.'],
+  ['areas', 'Feedback on certain areas', 'You choose what to comment on.'],
+  ['mark', 'A mark or a level', 'Against all the criteria, like an exam.'],
+];
+
+export function FeedbackChoice({ kind, areas, value, onChange, disabled }: {
+  /** Which guides to offer. */
+  kind: GuideKind;
+  /** The areas offered first; the teacher can type their own. */
+  areas: string[];
+  value: Choice;
+  onChange: (next: Choice) => void;
+  disabled?: boolean;
+}) {
+  const id = useId();
+  const [other, setOther] = useState('');
+  const [guiding, setGuiding] = useState<{ guide?: KeptGuide } | null>(null);
+  const { rows, admin, org, error } = useGuides(kind);
+  const chosen = cleanAreas(value.areas), has = (a: string) => chosen.some((x) => x.toLowerCase() === a.toLowerCase());
+  const chips = [...areas, ...chosen.filter((a) => !areas.some((x) => x.toLowerCase() === a.toLowerCase()))], full = chosen.length >= MAX_AREAS;
+  // Each kind keeps what was chosen in it, so looking at another loses nothing.
+  const set = (p: Partial<Choice>) => onChange({ ...value, ...p });
+  const add = () => { const a = other.trim(); if (!a || full) return; set({ areas: cleanAreas([...chosen, a]) }); setOther(''); };
+  const now = value.guide, there = rows.find((r) => r.guide.id === now?.id);
+  return (
+    <div className="fc">
+      <div className="fc-part"><span id={id + 'k'}>What learners get back</span>
+        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{about}</small></button>)}</div>
+      </div>
+      {value.kind === 'areas' && <div className="fc-part"><span id={id + 'a'}>What to comment on, up to three</span>
+        <div className="fc-chips" role="group" aria-labelledby={id + 'a'}>
+          {chips.map((a) => <button key={a} type="button" aria-pressed={has(a)} disabled={disabled || (full && !has(a))} onClick={() => set({ areas: has(a) ? chosen.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...chosen, a] })}>{has(a) && <UiIcon name="check" size={14} />}{a}</button>)}
+          {!full && <input value={other} maxLength={60} disabled={disabled} aria-label="Something else to comment on" placeholder="Something else…" onChange={(e) => setOther(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />}
+        </div>
+      </div>}
+      {value.kind === 'mark' && <div className="fc-part"><span id={id + 'g'}>How you mark</span>
+        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'g'}>
+          {rows.map((r) => <button key={r.guide.id} type="button" role="radio" aria-checked={now?.id === r.guide.id} disabled={disabled} onClick={() => set({ guide: guideForTask(r.guide) })}><b>{r.guide.name}</b><small>{r.about}</small></button>)}
+          {/* A guide that is a colleague's, or was deleted: the task keeps its criteria. */}
+          {now && !there && <button type="button" role="radio" aria-checked disabled={disabled}><b>{now.name}</b><small>Kept with this task</small></button>}
+          <button type="button" className="fc-own" disabled={disabled} onClick={() => setGuiding({})}><b><UiIcon name="plus" size={16} /> Your own</b><small>Add the criteria you use</small></button>
+        </div>
+        {there?.mine && <button type="button" className="btn small-btn fc-edit" disabled={disabled} onClick={() => setGuiding({ guide: there.mine })}>Change this guide</button>}
+        {error && <p role="alert">We couldn’t open your own guides just now. Check your connection.</p>}
+      </div>}
+      {guiding && <GuideWindow kind={kind} guide={guiding.guide} org={org} admin={admin} onClose={() => setGuiding(null)}
+        onSaved={(g) => { setGuiding(null); set({ guide: guideForTask(g) }); }} onDeleted={(gone) => { setGuiding(null); if (now?.id === gone) set({ guide: null }); }} />}
+    </div>
+  );
+}
