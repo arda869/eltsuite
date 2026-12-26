@@ -130,7 +130,8 @@ export class ResponseSaveQueue {
         this.notify(entry, 'saving');
         try {
           const newer = Object.keys(edits).length ? await this.save(entry.base, responses, { edits, known: entry.known, held: !!entry.held }) : undefined;
-          for (const id of Object.keys(edits)) if (entry.edits[id] === edits[id]) delete entry.edits[id];
+          // The time alone can't tell: two changes can come within a thousandth of a second.
+          for (const id of Object.keys(edits)) if (entry.edits[id] === edits[id] && sameAnswer(entry.responses[id], responses[id])) delete entry.edits[id];
           const now: Responses = { ...responses, ...(newer || {}) };
           entry.known = { ...entry.known, ...now };
           for (const id of Object.keys(newer ?? {})) if (!(id in entry.edits)) entry.responses = { ...entry.responses, [id]: now[id] };
