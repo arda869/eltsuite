@@ -16,9 +16,10 @@ try {
     for (let n = 0; n < (id === 'one' ? 230 : 2); n++) await put(`answers/${id}t_${n}`, { itemId: id });
     await put(`mistakes/${id}m`, { itemId: id }); await put(`surveyResponses/${id}s`, { itemId: id }); await put(`activities/${id}a`, { itemId: id }); await put(`activities/${id}a/views/x`);
     await put(`deckProgress/i_${id}_x`, { deckKey: `i_${id}` }); await put(`examRuns/t_${id}t_x`, { scope: `t_${id}t` }); await put(`examMarks/i_${id}_x`, { scope: `i_${id}` });
+    await put(`sayChecks/${id}c`, { itemId: id }); await put(`files/${id}v`, { itemId: id, use: 'say' }); await put(`files/${id}v_p0`, { itemId: id, use: 'say' }); await put(`files/${id}f`, { itemId: id });
     await put(`attendance/${id}_x`, { itemId: id }); await put(`recaps/${id}_x`, { itemId: id });
   };
-  const goes = (id) => [`items/${id}/tasks/${id}t`, `items/${id}/tasks/${id}t/private/key`, `items/${id}/private/plan`, `answers/${id}t_0`, `mistakes/${id}m`, `surveyResponses/${id}s`, `activities/${id}a`, `activities/${id}a/views/x`, `deckProgress/i_${id}_x`, `examRuns/t_${id}t_x`, `examMarks/i_${id}_x`];
+  const goes = (id) => [`items/${id}/tasks/${id}t`, `items/${id}/tasks/${id}t/private/key`, `items/${id}/private/plan`, `answers/${id}t_0`, `mistakes/${id}m`, `surveyResponses/${id}s`, `activities/${id}a`, `activities/${id}a/views/x`, `sayChecks/${id}c`, `files/${id}v`, `files/${id}v_p0`, `deckProgress/i_${id}_x`, `examRuns/t_${id}t_x`, `examMarks/i_${id}_x`];
   for (const id of ['one', 'kept', 'before']) await seed(id);
   await put('items/one', { title: 'One' }); await put('items/kept', { title: 'Kept' }); // “before” was deleted long ago
   assert.equal(await clearDeletedLesson(db, 'c', 'one'), false, 'never while the lesson is there');
@@ -28,7 +29,7 @@ try {
   for (const p of goes('one')) assert.equal(await there(p), false, p);
   assert.equal((await db.collection('classes/c/answers').where('itemId', '==', 'one').get()).size, 0);
   for (const id of ['kept', 'before']) for (const p of goes(id)) assert.equal(await there(p), true, p);
-  for (const p of ['attendance/one_x', 'recaps/one_x', 'items/kept']) assert.equal(await there(p), true, p);
+  for (const p of ['attendance/one_x', 'recaps/one_x', 'files/onef', 'items/kept']) assert.equal(await there(p), true, p);
   assert.equal(await clearDeletedLesson(db, 'c', 'one'), true, 'again does no harm');
   console.log('PASS deleting a lesson takes its tasks, keys and answers, and nothing else.');
 } finally { await deleteApp(app); }

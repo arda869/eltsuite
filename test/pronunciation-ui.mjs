@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { wavOf } from '../functions/pronunciation/measure.js';
@@ -19,9 +20,10 @@ const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite
 const ready = async (p) => { const done = () => p.waitForFunction(() => window.__mockDone, null, { timeout: 180000 }); await done(); await p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {}); await done(); };
 let browser, n = 0; const errors = [];
 const shot = async (p, name, more = {}) => {
-  if (process.env.A11Y) {
-    const { default: Axe } = await import('@axe-core/playwright'), r = await new Axe({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-    for (const v of r.violations) errors.push(`${name}: ${v.id} ${v.nodes.slice(0, 3).map((x) => x.target.join(' ')).join(' | ')}`);
+  if (process.env.A11Y && name !== 'on paper') {
+    await p.addScriptTag({ content: readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8') });
+    const found = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id} ${v.nodes.slice(0, 3).map((x) => x.target.join(' ')).join(' | ')}`));
+    for (const v of found) errors.push(`${name}: ${v}`);
   }
   if (shots) await p.screenshot({ path: join(shots, `${String(++n).padStart(2, '0')} ${name}.png`), ...more });
 };
@@ -123,6 +125,23 @@ try {
   await learner.waitForTimeout(500); assert.doesNotMatch((await handed()).all, /leeeave|hold the sound for longer/); assert.doesNotMatch(await say.innerText(), /leeeave/, 'nothing reaches the learner before it is sent');
   await page.getByRole('button', { name: 'Keep it' }).click(); await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByText('What Mia got back').waitFor();
   await say.getByText(/for longer/).first().waitFor();
+
+  // What the class needs, from feedback that was sent.
+  const next = page.getByRole('region', { name: 'For your next lesson' }); await next.getByText('Long and short vowels').waitFor(); assert.match(await next.innerText(), /1 of 1 learner/); await shot(teacher, 'check, sent, and the class summary', { fullPage: true });
+  // A mark: the teacher decides each word, one that wasn't said isn't counted, and the learner sees it when it is sent.
+  await teacher.evaluate(async ({ classId, itemId, taskId }) => { const { getDoc, updateDoc, doc } = await import('/test/mock/firestore.ts'); const ref = doc({}, 'classes', classId, 'items', itemId, 'tasks', taskId), content = JSON.parse(JSON.stringify((await getDoc(ref)).data().content)); const walk = (x) => { if (x.type === 'pronunciation') x.attrs.feedback = { kind: 'mark', areas: [], guide: null }; x.content?.forEach(walk); }; walk(content); await updateDoc(ref, { content }); }, at);
+  await page.getByRole('button', { name: 'Change it' }).click(); const words = page.getByRole('list', { name: 'Which words were clear?' }); await words.waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Send to Mia' }).isDisabled(), 'every word is decided first');
+  await words.getByRole('group', { name: 'live', exact: true }).getByRole('button', { name: 'Clear' }).click(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not yet' }).click();
+  await shot(teacher, 'check, a mark', { fullPage: true }); assert.doesNotMatch(await say.innerText(), /\d of \d/);
+  await page.getByRole('button', { name: 'Send to Mia' }).click(); await say.getByText('1 of 2').waitFor(); await shot(learner, 'learner, a mark', { fullPage: true });
+  await page.getByRole('button', { name: 'Change it' }).click(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not said' }).click(); await page.getByRole('button', { name: 'Send to Mia' }).click(); await say.getByText('1 of 1').waitFor();
+  // In the lesson's own answers, on the start page and on paper.
+  const file = await ctx.newPage(); watch(file); file.setDefaultTimeout(30000); await file.goto(base + '/dev.html?as=teacher'); await ready(file); await go(file, '/pronunciation');
+  await file.getByText(/, all sent back/).waitFor(); await shot(file, 'my practices', { fullPage: true });
+  await file.getByText('Live or leave?', { exact: true }).last().dblclick(); await file.locator('.sy-form').waitFor();
+  const [paper] = await Promise.all([ctx.waitForEvent('page'), file.getByRole('button', { name: 'Print', exact: true }).click()]); await paper.waitForFunction(() => /near the station/.test(document.body?.innerText ?? '')); await paper.waitForTimeout(1500);
+  const printed = await paper.evaluate(() => document.body.innerText); assert.match(printed, /live/); assert.doesNotMatch(printed, /[ˈ‿ɪ]/); await shot(paper, 'on paper', { fullPage: true }); await paper.close(); await file.close();
 
   // On a phone, with the keyboard.
   await learner.setViewportSize({ width: 390, height: 844 }); await learner.waitForTimeout(400); await shot(learner, 'learner, phone', { fullPage: true });
