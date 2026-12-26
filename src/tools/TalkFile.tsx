@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FileName } from '../components/FileName';
 import { NSelect } from '../components/Select';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { FeedbackChoice } from '../feedback/FeedbackChoice';
@@ -14,7 +15,7 @@ import { TwoHalves } from './TwoHalves';
 export type HalfProps = { d: SharedDoc; title: string; tool: ToolContent; canEdit: boolean; mine: boolean; onChange: (t: ToolContent) => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> };
 /** The name, as in the bar. */
 export function NameField({ title, onTitle, onRename }: Pick<HalfProps, 'title' | 'onTitle' | 'onRename'>) {
-  return <label className="field"><span>Name</span><input value={title} maxLength={120} disabled={!onRename} onChange={(e) => onTitle(e.target.value)} onBlur={() => { if (title.trim()) void onRename?.(title.trim()); }} /></label>;
+  return <div className="field"><span>Name</span><FileName className="tool-name" label="Name" value={title} maxLength={120} disabled={!onRename} onType={onTitle} onSave={(name) => onRename?.(name)} /></div>;
 }
 
 /** An example of what comes back, for this choice: words that fit most situations, and the area when it is one of ours. */

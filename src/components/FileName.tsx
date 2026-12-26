@@ -3,6 +3,7 @@
 // leaving keeps the new name, Escape brings the old one back, and an empty name becomes the old one again.
 import { useEffect, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
+import { nameFailed } from '../lib/fileNames';
 import './file-name.css';
 
 export function FileName({ value, label, onSave, onType, suggest, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
@@ -34,7 +35,7 @@ export function FileName({ value, label, onSave, onType, suggest, className = 'd
   useEffect(() => () => {
     const { draft: d, onSave: save, onType: hears } = now.current;
     const name = tidy(d ?? '');
-    if (editing.current && !hears && name && name !== was.current) void Promise.resolve(save?.(name)).catch(() => {});
+    if (editing.current && !hears && name && name !== was.current) void Promise.resolve(save?.(name)).catch((e) => void tell(nameFailed(e)));
   }, []);
 
   // A page that hears every letter has it all in `value`, also when it gives the file another name itself.
@@ -48,10 +49,10 @@ export function FileName({ value, label, onSave, onType, suggest, className = 'd
     if (name !== typed) onType?.(name);
     if (name === was.current || !onSave) return setDraft(null);
     setDraft(name);
-    Promise.resolve(onSave(name)).catch(() => {
+    Promise.resolve(onSave(name)).catch((e) => {
       if (!editing.current) setDraft(null);
       onType?.(was.current);
-      void tell('We couldn’t change the name just now. Check your connection and try again. Your work is still here.');
+      void tell(nameFailed(e));
     });
   };
   return (

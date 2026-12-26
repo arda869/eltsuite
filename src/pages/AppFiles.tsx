@@ -19,6 +19,7 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
+import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
@@ -274,7 +275,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const remove = (d: SharedDoc) => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), say(`delete “${d.title}”`));
   const rename = async (d: SharedDoc) => {
     const name = (await askText('What should it be called?', d.title))?.trim();
-    if (name && name !== d.title) await renameDoc(d.id, name).catch(say('rename that'));
+    if (name && name !== d.title) await renameDoc(d.id, name).catch((e) => void tell(nameFailed(e)));
   };
   const copy = async (d: SharedDoc) => {
     setBusy(`Copying “${d.title}”…`);
@@ -288,7 +289,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     try {
       if (item) await archiveUpdate(uid, item, { name });
       else if (project) await saveProject(uid, project.id, { ...project.project, title: name.slice(0, 160) });
-    } catch { void tell('We couldn’t rename that just now. Check your connection and try again.'); }
+    } catch (e) { void tell(nameFailed(e)); }
   };
   // Deleting: a recording or a finished video goes to My Files' recycle bin, with Undo. When lessons use
   // it, they are named first. A video being made has no bin, so it always asks.

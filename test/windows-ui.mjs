@@ -145,7 +145,7 @@ try {
   // The title says it all, so there is no small line above it.
   await share.getByRole('heading', { name: /^Share “/ }).waitFor();
   assert.equal(await share.locator('.win-kicker').count(), 0);
-  const add = share.getByRole('combobox', { name: 'Add colleagues, learners and classes' });
+  const add = share.getByRole('combobox', { name: 'Add colleagues and learners' });
   await add.click();
   await share.getByRole('listbox').waitFor();
   await shot(p, '5.03-share-search');
