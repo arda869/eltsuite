@@ -4807,7 +4807,7 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Learner versions: the page shows the version you select, its mark starts the instruction line, the versions ticked make one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
+  'Learner versions: the page shows the version you select with its letter in the heading, the versions ticked make one PDF, and Refer to offers Learner B in any task once one task has it': async (b) => {
     const s=await session(b);const p=s.p;
     await p.setViewportSize({width:1500,height:950});
     const demo=await p.evaluate(async()=>(await import('/test/public-shots-seed.ts')).seedPublicShots());
