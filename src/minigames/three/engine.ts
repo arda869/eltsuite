@@ -11,5 +11,5 @@ export type Engine = Opened<World>;
 export async function startEngine(canvas: HTMLCanvasElement, kind: MiniKind, look: MiniLook, api: WorldApi, room: Room, now: () => number, onLost: () => void): Promise<Engine> {
   const adult = look === 'adult' ? WORLDS[kind]?.adult : undefined, file = adult ?? WORLDS[kind];
   if (!file) throw new Error('No world for this game');
-  return openWorld(canvas, { ...file, look: adult ? 'adult' : 'young' }, api, room, now, onLost);
+  return openWorld(canvas, { ...file, make: (stage) => { stage.kit.dress = api.dress; return file.make(stage); }, look: adult ? 'adult' : 'young' }, api, room, now, onLost);
 }

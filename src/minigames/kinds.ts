@@ -96,7 +96,7 @@ export type KindRules = {
   /** The teacher's one line about it. */
   progress?: (game: MiniGame, play: MiniPlay) => string;
 };
-const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, card: true, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
+const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
 // A sentence is read aloud when it is right, so its end stays a little longer. One hard one never ends the game.
 const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
   perWord: true, answer: (i) => sentenceOf(i.w), name: (i) => sentenceOf(i.w), noun: ['sentence', 'sentences'], plain: 'order', steps: (i) => tokensOf(sentenceOf(i.w)), hold: (i) => 0.6 + tokensOf(sentenceOf(i.w)).length * 0.35,

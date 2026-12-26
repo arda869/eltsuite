@@ -18,7 +18,7 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   const game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const saved = useMemo(() => playFrom(value), [value]);
   useEffect(() => { if (together) watchServerTime(); }, [together]);
-  if (locked && hasPlayed(value)) return <section className="mini-kept" aria-label={game.title.trim() || miniName(game.game)}><h3>{game.title.trim() || miniName(game.game)}</h3><MiniAnswers game={game} play={saved} who={(uid) => together?.people.find((p) => p.id === uid)?.name ?? ''} /></section>;
+  if (locked && hasPlayed(value)) return <section className="mini-kept" aria-label={game.title.trim() || miniName(game.game)}><h3>{game.title.trim() || miniName(game.game)}</h3><MiniAnswers game={game} play={saved} space={space} who={(uid) => together?.people.find((p) => p.id === uid)?.name ?? ''} /></section>;
   const board = !together?.shared ? together?.boards?.[id] : undefined, place = board?.some((x) => x.me) ? placeOf(board, board.find((x) => x.me)!) : 0;
   return (
     <Suspense fallback={<div className="mini-soon" />}>

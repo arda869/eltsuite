@@ -1,3 +1,4 @@
+import { picturedClue } from './dress';
 import { chance } from './soundRules';
 import { mix } from './spell';
 import { playable, type MiniGame, type MiniItem, type MiniSettings } from './model';
@@ -24,7 +25,7 @@ export const blocksOf = (s: MiniSettings): 0 | 1 | 2 => (s.blocks === 0 || s.blo
 /** What a line of the game says: its right answer, the wrong ones given with it, and the question. */
 export function questionOf(it: MiniItem): { right: string; wrong: string[]; ask: string } {
   const [right, ...wrong] = it.w.split('|').map((x) => x.trim()).filter(Boolean);
-  return { right: right ?? '', wrong: wrong.filter((w) => w !== right).slice(0, TRACKS - 1), ask: it.c.trim() || (right ?? '') };
+  return { right: right ?? '', wrong: wrong.filter((w) => w !== right).slice(0, TRACKS - 1), ask: it.c.trim() || (picturedClue(it) ? '' : right ?? '') };
 }
 /** The lines that are asked in this play, always in the same order. */
 export function linesIn(game: MiniGame, seed: string | null): MiniItem[] {
