@@ -105,12 +105,13 @@ try {
       await l.evaluate(() => sessionStorage.setItem('mockSuggest', 'refuse'));
       await choose(l, 'cat', 0); await l.keyboard.type('lost words ');
       const box = l.locator('.cd-not-saved'); await box.waitFor();
-      assert.match(await box.innerText(), /We couldn’t save your last suggestions/); assert.equal(await box.locator('textarea').inputValue(), 'lost words ');
+      const words = box.getByRole('textbox', { name: 'Your words that weren’t saved' });
+      assert.match(await box.innerText(), /We couldn’t save these words/); assert.equal(await words.textContent(), 'lost words ');
       await ready(l); await until(() => lines(l).then((x) => x[0]), 'The cat sat down on the red mat.', 'the shared text again');
       await box.getByRole('button', { name: 'Copy your words' }).click(); await box.getByRole('button', { name: 'Copied' }).waitFor();
       assert.equal(await l.evaluate(() => navigator.clipboard.readText()), 'lost words ');
       await l.evaluate(() => sessionStorage.removeItem('mockSuggest'));
-      await open(l, id); await box.waitFor(); assert.equal(await box.locator('textarea').inputValue(), 'lost words ', 'there until they are done with them');
+      await open(l, id); await box.waitFor(); assert.equal(await words.textContent(), 'lost words ', 'there until they are done with them');
       await box.getByRole('button', { name: 'Remove from here' }).click(); await l.getByRole('button', { name: 'Remove words' }).click(); await box.waitFor({ state: 'detached' });
       await choose(l, 'cat', 0); await l.keyboard.type('new '); await until(() => lines(t).then((x) => x[0]), 'The {+new +}cat sat down on the red mat.', 'and they can go on');
 

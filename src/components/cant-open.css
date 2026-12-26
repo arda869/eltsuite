@@ -7,3 +7,4 @@
 .cant-open p { max-width: 440px; margin: 0 auto; font-size: 17px; line-height: 1.5; color: var(--ink-2, var(--ink)); text-wrap: pretty; }
 .cant-open-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 24px; }
 .cant-open .cant-open-me { margin: 24px auto 0; font-size: 14px; color: var(--soft); }
+.cant-open-with { display: grid; gap: 24px; width: min(560px, 100% - 32px); }

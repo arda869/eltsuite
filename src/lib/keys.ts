@@ -55,6 +55,27 @@ export function installImeGuard() {
     },
     true,
   );
+  installTypingGuard();
+}
+
+// When the page somebody is typing in closes (a file is no longer shared with them, a window goes), the rest of their
+// sentence goes nowhere: it runs no shortcut and presses no button. It ends when they use the mouse or a finger, press
+// a key that isn't writing, or stop for five seconds. Closing something with Enter, Esc or a shortcut doesn't start it.
+let typedIn: HTMLElement | null = null, typedAt = 0;
+const writes = (e: KeyboardEvent) => !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete');
+const canType = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0 && typingIn(el) && !(el as HTMLInputElement).disabled && !(el as HTMLInputElement).readOnly;
+export function installTypingGuard() {
+  window.addEventListener('pointerdown', () => { typedIn = null; }, true);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift' || e.key === 'CapsLock') return;
+    const at = e.target as HTMLElement | null, plain = writes(e);
+    if (at && at.nodeType === 1 && canType(at)) { typedIn = plain ? at : null; typedAt = Date.now(); return; }
+    if (!typedIn) return;
+    if (canType(typedIn) || Date.now() - typedAt > 5000 || !(plain || (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey))) { typedIn = null; return; }
+    typedAt = Date.now();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 }
 
 // Typing in a field of its own (a question's answer box, a title): editor-wide shortcuts leave it alone.
