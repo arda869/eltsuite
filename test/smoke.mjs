@@ -4599,16 +4599,16 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
-  'Resource Hub: Unstressed is a collection with its own artwork, coming soon until its first activity': async (b) => {
+  'Resource Hub: Decoding the Blur is a collection with its own artwork, coming soon until its first activity': async (b) => {
     const s=await session(b);const p=s.p;
     await p.goto(`${BASE}/resource-hub`);
-    const item=p.locator('.hb-side button.is-coll',{hasText:'Unstressed'});
+    const item=p.locator('.hb-side button.is-coll',{hasText:'Decoding the Blur'});
     await item.locator('em',{hasText:'Soon'}).waitFor({timeout:15000});
     await item.click();
     await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
-    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('<rect x="141.4"'))throw Error('Unstressed does not show its own artwork');
+    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('<rect x="141.4"'))throw Error('Decoding the Blur does not show its own artwork');
     // Its name is the page's heading, and there is nothing to search or filter yet.
-    await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
+    await p.getByRole('heading',{level:1,name:'Decoding the Blur',exact:true}).waitFor();
     if(await p.locator('.hb-tools, main input[type=search]').count())throw Error('An empty collection still has search and filters');
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;

@@ -23,10 +23,10 @@ export function openFloorSvg(level = 'B1'): string {
 /* Published packs (board 21 D): no class name, the pack's name, “by ELT Suite” and the level on a white
  * chip, with the pack's own artwork in the level colour. Uncontrolled Practice: Tangle (three lines run
  * evenly, then break free and knot). Outside the gap: Breakout (the answer climbs out of its gap and
- * becomes talk). Unstressed: Dissolve (a sound wave
+ * becomes talk). Decoding the Blur: Dissolve (a sound wave
  * that breaks up into the level colour, as words do in fast speech). Black and white uses one dark grey for the level. */
 export type PackArt = 'tangle' | 'breakout' | 'dissolve';
-export const packArtOf = (name = ''): PackArt | null => /uncontrolled practice/i.test(name) ? 'tangle' : /outside the gap/i.test(name) ? 'breakout' : /^\s*(unstressed\s*$|decoding\b)/i.test(name) ? 'dissolve' : null;
+export const packArtOf = (name = ''): PackArt | null => /uncontrolled practice/i.test(name) ? 'tangle' : /outside the gap/i.test(name) ? 'breakout' : /^\s*decoding\b/i.test(name) ? 'dissolve' : null;
 export const packColour = (level = '', mono = false) => mono ? '#3b3833' : collectionLevelColour(level);
 const G1 = '#ecebe7', G2 = '#dedbd5', G3 = '#c9c5be', G4 = '#a9a49d';
 /** A number from 0 to 1 that is always the same for the same place, so the drawing never changes. */
