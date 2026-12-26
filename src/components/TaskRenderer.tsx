@@ -16,6 +16,7 @@ import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
 import { LiveActivity } from '../communicative/LiveActivity';
+import { ACTIVITY_LABELS, configFromNode } from '../communicative/model';
 import { OfflineAnswers } from '../offline/answers';
 import { OfflineMedia } from '../offline/OfflineMedia';
 import { OfflineNote } from '../offline/OfflineNote';
@@ -142,6 +143,8 @@ type Props = {
   itemId?: string; // saved lesson, used to enforce a recording's script setting
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
+  /** One learner's answers, shown to their teacher. */
+  work?: boolean;
   teacherMarks?: Record<string, Mark>; // teacher's marks on long answers
   notSentUntil?: string; // learners: the button that hands in the files they have added, or 'parts' when each part has its own
   versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
@@ -277,7 +280,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -565,7 +568,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <label key={i + pf(id)} className={'opt ' + optionState(id, i, chosen, correct) + pf(id)}>
           <input type={multi ? 'checkbox' : 'radio'} name={id} checked={chosen.includes(i)} disabled={lockedId(id)} onChange={() => {}} onClick={() => toggle(i)} />
           {display === 'radio' ? (
-            <span className={multi ? 'radio square' : 'radio'} aria-hidden="true" />
+            <span className={multi ? 'radio square' : 'radio'} data-letter={LETTERS[i]} aria-hidden="true" />
           ) : (
             <span className={multi ? 'letter square' : 'letter'} aria-hidden="true">
               {LETTERS[i]}
@@ -1260,6 +1263,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         );
       }
       case 'communicativeActivity':
+        // One learner's answers: an activity keeps none here (its results are with the activity itself), so it is only named,
+        // and a timer isn't there at all.
+        if (work) return node.attrs?.kind === 'speaking' ? null : <div key={key} className="ca"><span className="eyebrow">{ACTIVITY_LABELS[configFromNode(node).kind]}</span>{node.attrs?.instruction && <p>{String(node.attrs.instruction)}</p>}</div>;
         // A timer is a tool: it runs where it is, for whoever starts it, and starts nothing for the class.
         if (node.attrs?.kind === 'speaking' && !node.attrs?.sealed) return <LocalTimer key={key} node={node} classId={classId} teacher={!!teacher} />;
         if (offlineActivity) return <LocalActivity key={key} node={node} classId={classId} renderItem={item => (item.content ?? []).map((child,n) => render(child,key+'.offline.'+item.id+'.'+n))} />;

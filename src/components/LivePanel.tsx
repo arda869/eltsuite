@@ -468,8 +468,9 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
 
 const Tick = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.4 6.4 5 9l4.6-5.6" /></svg>;
 const Cross = () => <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m3 3 6 6M9 3 3 9" /></svg>;
-/** Nothing in the task but writing or files to mark, so its page would only show them a second time. */
-const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => isMarkedByHand({ type: n.type ?? '' }) || (n.type === 'paragraph' && !n.content?.length));
+const isTimer = (n: JSONContent) => n.type === 'communicativeActivity' && n.attrs?.kind === 'speaking';
+/** Nothing in the task but writing or files to mark (a timer beside them has nothing to show), so its page would only show them a second time. */
+const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => isMarkedByHand({ type: n.type ?? '' }) || (n.type === 'paragraph' && !n.content?.length) || isTimer(n));
 
 // The mark keeps the words being typed, so “3.” can become 3.5.
 function MarkInput({ out, score, readOnly, onChange }: { out: number; score: number | null; readOnly: boolean; onChange: (score: number | null) => void }) {
@@ -547,7 +548,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
-          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled teacherMarks={answer?.marks} classId={classId} />
+          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={answer?.marks} classId={classId} />
         </div>}
         {onSpotlight && answer && questions.some(q => !isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">
