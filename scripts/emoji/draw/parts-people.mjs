@@ -1,5 +1,5 @@
 // The shared parts of everybody: heads, hair, busts, whole figures, and the ways to make three people of one job.
-import { P, S, PS, O, E, R, put, flip, move, turnAt, palm, flat, edged, ball, SKINS, HAIR } from '../kit.mjs';
+import { P, S, PS, O, E, put, flip, move, turnAt, palm, flat, edged, ball, SKINS, HAIR } from '../kit.mjs';
 
 export const both = (s) => s + flip(s);
 const TONES = Object.keys(SKINS).slice(1);
