@@ -289,10 +289,10 @@ html:root .dp.k-doc .ne-bar.cd-pagebar.single-toolbar { box-sizing: border-box; 
 html:root .dp.k-doc:has(.suite-mark.has-menus) .ne-bar.cd-pagebar.single-toolbar { top: calc(var(--suite-header-height) + 4px); }
 /* The same buttons in both: 30 px, the same icons, the same hover and pressed tints. */
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { min-width: 30px; height: 30px; min-height: 30px; max-height: 30px; border-radius: 6px; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box, .tb-qs, .tb-more-arrow, .hl-more) { padding: 0 6px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box, .tb-qs, .tb-more-arrow, .hl-more) { padding: 0 5px; }
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .hl-more { min-width: 18px; padding: 0 4px; }
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:disabled { opacity: .38; cursor: default; }
-html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) > svg:not(.ctx-sub-chev, .ui-chevron) { width: 18px; height: 18px; }
+html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) > svg:not(.ctx-sub-chev, .ui-chevron) { width: 20px; height: 20px; }
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:hover:not(:disabled) { background: var(--tools-pill-hover, #e2dfda); }
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool.on { background: var(--tools-pill-on, #d9d5cf); }
 html:root :is(.lesson-tools-row, .dp.k-doc .cd-pagebar.single-toolbar) .tool:not(.tb-box) { color: var(--ink); }

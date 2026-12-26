@@ -1,3 +1,4 @@
+import { BarIcon } from '../../components/barIcons';
 import { useEffect, useState, type ReactNode } from 'react';
 
 // The small parts every PDF tool shares: its icon, its panel on the right, a switch and a choice of a few.
@@ -20,7 +21,9 @@ export const ICON = {
   scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M8 12h8M8 15h5', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', copy: 'M9 9h11v11H9zM15 9V4H4v11h5', save: 'M6 3.5h8l4 4v13H6zM12 10v6M9 13h6', blank: 'M6 3.5h12v17H6z', lined: 'M6 3.5h12v17H6zM9 9h6M9 12h6M9 15h6', photo: 'M4 7h4l1.5-2.5h5L16 7h4v12H4zM12 16a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z', file: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4', unit: 'M5 4h11l3 4-3 4H5zM5 4v17', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2', prepare: 'M5 19l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L9 17.5zM14.5 6l3 3', more: 'M12 5.5v.01M12 12v.01M12 18.5v.01', eye: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', upload: 'M12 15V5M8 8.5l4-4 4 4M4.5 16v3.5h15V16',
 } as const;
 export type IconName = keyof typeof ICON;
-export const Ic = ({ n, size = 18, w = 1.8 }: { n: IconName; size?: number; w?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={n === 'more' ? 3 : w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[n]} /></svg>;
+// The bar's own tools are drawn as in every other bar.
+const BAR: Partial<Record<IconName, string>> = { select: 'select', mark: 'highlight', draw: 'draw', text: 'textBox', comment: 'comment', plus: 'add' };
+export const Ic = ({ n, size = 18, w = 1.8 }: { n: IconName; size?: number; w?: number }) => Object.hasOwn(BAR, n) ? <BarIcon icon={BAR[n]!} size={size} /> : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={n === 'more' ? 3 : w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[n]} /></svg>;
 
 export function Panel({ icon, title, onClose, foot, children, className = '' }: { icon: IconName; title: string; onClose?: () => void; foot?: ReactNode; children: ReactNode; className?: string }) {
   return (
