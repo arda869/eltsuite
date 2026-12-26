@@ -29,6 +29,10 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       want(path(s) === lesson && await files(s) === had && p.context().pages().length === pages, 'Letters typed in a lesson opened ' + path(s));
       const doc = await p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc'));
       await p.goto(`${BASE}/doc/${doc}`); await p.locator('.ProseMirror').first().waitFor(); await p.waitForTimeout(500);
+      // Enter in the document’s name goes on to its page.
+      const name = p.getByRole('textbox', { name: 'Title', exact: true }); await name.click(); await name.fill('Exam tips for Friday'); await p.keyboard.press('Enter');
+      await p.waitForTimeout(100); await p.keyboard.type('Writing to a friend and more'); await p.waitForTimeout(300);
+      want((await p.locator('.editor-host .ProseMirror').first().innerText()).includes('Writing to a friend and more') && path(s) === '/doc/' + doc, 'What was typed after naming the document is not in it.');
       await p.evaluate(() => document.activeElement?.blur());
       await letters(s, 'g', 'c'); want(path(s) === '/doc/' + doc, 'Letters typed in a document opened ' + path(s));
       // On a list, a small chat just opened has the cursor, and what is typed goes in it.
@@ -113,6 +117,8 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       const s = await session(b), p = s.p;
       await seed(s, [{ title: '', content: page(text()) }]); await open(s);
       const title = p.locator('.frame-head input.task-title');
+      await p.getByRole('textbox', { name: 'Lesson title' }).click(); await p.keyboard.press('Enter'); await p.waitForTimeout(100);
+      want(await title.evaluate((el) => document.activeElement === el), 'Enter in the lesson’s name did not go to its first field.');
       await title.click(); await p.keyboard.type('Past simple'); await p.keyboard.press('Enter');
       await p.keyboard.type('Complete the sentences.'); await p.keyboard.press('Shift+Enter'); await p.keyboard.type('Use one word.'); await p.keyboard.press('Enter');
       await p.waitForTimeout(150); await p.keyboard.type('Last night I ');
@@ -141,6 +147,14 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       await p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/topics/empty`] = { name: 'Food', order: 99 }; fs[`classes/${classId}/topics/other`] = { name: 'Travel', order: 100 };
         delete fs['classes/' + classId].video;
         const at = new Date().setHours(12, 0, 0, 0); fs[`classes/${classId}/items/lone`] = { type: 'lesson', title: 'Online on its own', order: 50, mode: 'online', schedule: { at }, taskCount: 1 }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId });
+      // Both topics are empty: + Add takes the later one, and each empty topic adds to itself.
+      const chosen = () => p.getByRole('dialog').getByRole('button', { name: /Topic/ }).or(p.getByRole('dialog').getByRole('combobox', { name: /Topic/ })).first().innerText();
+      const start = async (button, where) => { await button.click(); await p.getByRole('menuitem', { name: /^Online lesson/ }).click(); await p.getByRole('dialog').waitFor(); const now = await chosen(); want(now.includes(where), `Adding to ${where} chose ${now}`); await p.keyboard.press('Escape'); await p.getByRole('dialog').waitFor({ state: 'hidden' }); };
+      await p.goto(`${BASE}/class/${classId}`); const food = p.getByRole('region', { name: 'Food', exact: true }); await food.waitFor();
+      await start(p.locator('.cw-head button').last(), 'Travel');
+      await start(food.getByRole('button', { name: 'Add to this topic', exact: true }), 'Food');
+      await food.getByRole('button', { name: 'Add to this topic', exact: true }).click(); await p.getByRole('menuitem', { name: 'From the Resource Hub' }).click();
+      await p.waitForURL((u) => u.searchParams.get('topicId') === 'empty');
       await p.goto(`${BASE}/resource-hub?activity=upr-003&classId=${classId}&topicId=empty`);
       await p.locator('.hb-pv').getByRole('button', { name: /^Add to/ }).first().click();
       const w = p.getByRole('dialog', { name: /^Add to/ }); await w.waitFor({ timeout: 15000 });

@@ -18,11 +18,9 @@ export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | nu
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   openMenuAt(el, [
     ...kindChoices(null, (what) => start({ what, topicId }), true),
-    ...(inTopic ? [] : [
-      'sep' as const,
-      { label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) },
-      { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
-    ]),
+    'sep' as const,
+    ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
+    { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
   ]);
 }
 

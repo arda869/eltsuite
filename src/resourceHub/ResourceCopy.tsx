@@ -63,7 +63,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
         const list = groups.docs.map(d => ({ id: d.id, ...d.data() } as Topic)).sort((a, b) => a.order - b.order);
         setTopics(list);
         // The same topic as + Add in the class takes.
-        setTopicId(list.find(t => t.id === cameFor)?.id ?? topicForNew(list, t => allTaught(items.filter(i => i.topicId === t.id)) > 0, nextLesson(items)?.topicId) ?? '');
+        setTopicId(list.find(t => t.id === cameFor)?.id ?? topicForNew(list, t => allTaught(items.filter(i => i.topicId === t.id)) > 0, nextLesson(items)?.topicId, t => !items.some(i => i.topicId === t.id)) ?? '');
         setLessons(items.filter(item => item.type === 'lesson'));
       })
       .catch(() => { if (active) { setLessons([]); setError('We couldn’t load this class’s lessons. Try again.'); } });

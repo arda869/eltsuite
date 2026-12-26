@@ -105,4 +105,7 @@ assert.deepEqual(blocks(task(learner)).blocks.find((b) => b.kind === 'match').ri
 const change = (d) => JSON.stringify(blocks(task({ type: 'pq', attrs: { id: 'k', kind: 'transform', data: { first: 'It is my first visit.', keyWord: 'never', before: 'I', after: 'here.', answers: ['have never been'], ...d } } })).blocks);
 assert.match(change({ min: 2, max: 5 }), /2–5 words, using the word in capitals/);
 assert.doesNotMatch(change({ min: null, max: null }), /using the word/);
+// A word box with no words yet doesn't print; one with words does, and any other box is as before.
+const boxed = (label, ...content) => blocks(task({ type: 'textBox', attrs: { style: 'box', label }, content: [{ type: 'paragraph', content }] })).blocks.filter((b) => b.kind === 'callout').length;
+assert.deepEqual([boxed('Word box'), boxed('Word box', w(' ')), boxed('Word box', w('journey')), boxed('Glossary', w('remote'))], [0, 0, 1, 1]);
 console.log('one number a question: ok');

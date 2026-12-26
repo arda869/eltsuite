@@ -233,7 +233,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const [marking, setMarking] = useState<Piece | null>(null);
   const data = useMemo<RowData>(() => ({ ...work, edits: teaches, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId), setAdding, navigate, topicId !== undefined);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {
@@ -281,7 +281,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
                 <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => folds.set(t.id, !shut)} menu={teaches ? topicMenu(t, list) : undefined} />
-                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">{teaches ? 'Nothing in this topic yet. Choose + Add and it goes here.' : 'Nothing in this topic yet.'}</p>)}
+                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );
           })}
