@@ -402,6 +402,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
           <Route path="/lessons" element={<TeacherOnly><AppGate app="lessons"><AppFiles app="lessons" /></AppGate></TeacherOnly>} />
           <Route path="/writing-feedback/read/:classId/:itemId/:taskId/:qid" element={<TeacherOnly><ReadWriting /></TeacherOnly>} />
+          <Route path="/flashcards" element={<TeacherOnly><AppGate app="files"><AppFiles key="flashcards" app="flashcards" /></AppGate></TeacherOnly>} />
           <Route path="/writing-feedback" element={<TeacherOnly><AppGate app="files"><AppFiles key="writing" app="writing" /></AppGate></TeacherOnly>} />
           <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />

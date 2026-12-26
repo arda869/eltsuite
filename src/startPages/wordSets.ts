@@ -1,6 +1,6 @@
 import { miniGroup, type MiniItem, type MiniKind } from '../minigames/model';
 import { MINI_SETS } from '../minigames/sets';
-import type { WordSetTemplate } from './types';
+import type { CardSetTemplate, WordSetTemplate } from './types';
 
 // Ready-made word sets for Minigames. Each is one game's words and clues to change or play as it is. The
 // words are everyday ones and every clue is our own. A clue never holds its word, and each has one answer, so a
@@ -241,3 +241,8 @@ Things people worry about = exams`),
 export const WORD_SETS: WordSetTemplate[] = [...WORDS,
   ...MINI_SETS.map((s): WordSetTemplate => ({ app: 'minigames', id: s.id, name: s.name, level: s.level, group: s.level === 'B2' ? HIGH : s.level === 'B1' ? MIDDLE : EASY, game: s.game, items: s.items, settings: s.settings, about: `${s.about}. ${aboutOf(s.level, s.game, s.items)}` })),
 ];
+
+/** The sets that are a word and its meaning, as flashcards too. */
+const CLUE_GAMES: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit'];
+export const CARD_SETS: CardSetTemplate[] = WORD_SETS.filter((t) => CLUE_GAMES.includes(t.game) && t.items.every((i) => i.w && i.c))
+  .map(({ id, name, level, group, items }) => ({ app: 'flashcards', id, name, level, group, items, about: `${level}, ${items.length} cards` }));

@@ -5564,6 +5564,54 @@ const J = {
     await axe(s.p,'Teacher speaking monitor',A11Y_FOUND);
     return s;
   },
+  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a lesson, for learners too': async (b) => {
+    const s = await session(b), p = s.p, shot = async (n) => { if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } };
+    await p.goto(BASE + '/lessons');
+    await p.locator('.apps-grid-btn').click();
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    await shot('2-apps');
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).click();
+    await p.waitForURL(/\/flashcards/);
+    const set = p.locator('.mk-row, .af').getByRole('button', { name: /In the kitchen/ }).first();
+    await set.waitFor();
+    await shot('1-start');
+    if (await p.evaluate(() => [...document.querySelectorAll('.mk-pile')].some((x) => x.scrollWidth > x.clientWidth + 90))) throw Error('A card runs out of its picture');
+    await axe(p, 'Flashcards start page', A11Y_FOUND);
+    await set.click();
+    await p.waitForURL(/\/doc\//);
+    await see(p, 'text=You cut bread with this.', 'the ready-made cards', 60000);
+    await shot('3-set');
+    // The icon at the top left goes back to Flashcards.
+    await p.goto(BASE + '/flashcards');
+    const row = p.locator('.af-row, .af-card').filter({ hasText: 'In the kitchen' }).first();
+    await row.click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
+    await p.locator('.xt-lessons [role="radio"]').nth(1).click();
+    await see(p, 'text=The lesson gets a copy of the cards.', 'what goes in the lesson');
+    await shot('4-add');
+    await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'Open the lesson' }).click();
+    await p.waitForURL(/\/lesson\//);
+    const itemId = new URL(p.url()).pathname.split('/').pop();
+    const task = await p.evaluate(async ({ classId, itemId }) => {
+      const fs = await import('/test/mock/firestore.ts'), tasks = (await fs.getDocs(fs.collection({}, 'classes', classId, 'items', itemId, 'tasks'))).docs;
+      const t = tasks.find((x) => JSON.stringify(x.data().content ?? {}).includes('flashDeck'));
+      const n = t?.data().content.content[0];
+      return { id: t?.id, cards: n?.attrs.deck?.cards.length };
+    }, { classId: s.demo.classId, itemId });
+    if (task.cards !== 8) throw Error(`The lesson has ${task.cards} cards, not 8`);
+    await p.goto(`${BASE}/learn/${itemId}?as=Mia&task=${task.id}`);
+    await p.waitForTimeout(6000); await shot('5-learner');
+    await see(p, 'text=8 not started', 'the cards for a learner', 15000);
+    await p.goto(BASE + '/flashcards?as=teacher');
+    await see(p, '.af-row:has-text("Demo class"), .af-card:has-text("In the kitchen")', 'where the set is used');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator('.apps-grid-btn').click();
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Flashcards is wider than a phone');
+    await shot('6-phone');
+    return s;
+  },
   'Writing feedback: a task goes to a lesson, and a learner reads feedback only when their teacher has sent it': async (b) => {
     const s = await session(b), p = s.p;
     await p.goto(BASE + '/writing-feedback');
