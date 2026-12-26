@@ -278,7 +278,7 @@ check('lesson', 'Pelmanism', async () => {
     if (!pair) return true; n++;
     // First two that don't match, turned back with Space. Then the pairs, by number, by letter and with the arrows.
     const turn = async (i) => { if (n % 3 === 1 && i < 9) await press(p, String(i + 1)); else if (n % 3 === 2) await press(p, 'abcdefghijklmnop'[i]); else { await arrowTo(p, `card ${i + 1}`); await press(p, 'Enter'); } await until(p, async () => (await p.locator('.ca-mcard').nth(i).getAttribute('class')).includes('up'), `card ${i + 1} to turn`, 4000); await held(p, 'a card turned'); };
-    if (n === 1) { await turn(pair[0]); await turn(pair[1]); await p.getByRole('button', { name: 'Turn back and change turns' }).waitFor(); await press(p, 'Space'); await until(p, () => game(p, (g) => !g.s.faceUp.length), 'the cards to turn back', 4000); await held(p, 'the cards turned back'); return false; }
+    if (n === 1) { await turn(pair[0]); await turn(pair[1]); await p.getByRole('button', { name: 'Turn back and change turns' }).waitFor(); await p.waitForTimeout(250); await held(p, 'two that don’t match'); await press(p, 'Space'); await until(p, () => game(p, (g) => !g.s.faceUp.length), 'the cards to turn back', 4000); await held(p, 'the cards turned back'); return false; }
     await turn(pair[0]); await turn(pair[2] ?? pair[0]); return !(await p.locator('.ca-mcard:enabled').count()) && !(await game(p, (g) => g.s.faceUp.length));
   }, 'every pair', 90000); return p;
 });
@@ -300,7 +300,7 @@ check('lesson', 'snap', async () => { const p = await start('snap'); let snaps =
 check('lesson', 'counters on a board', async () => {
   const p = await start('counters'), was = await count(p); await arrowTo(p, 'You can move here'); await press(p, 'Enter'); await until(p, () => game(p, (g) => !!g.s.counterMove), 'the move to wait', 4000); await held(p, 'a move'); await p.context().close();
   // The teacher says yes with a number.
-  const t = await start('counters', '&me=teacher'); await arrowTo(t, 'You can move here'); await press(t, 'Enter'); await until(t, () => game(t, (g) => !!g.s.counterMove), 'the move to wait', 4000); await press(t, '1'); await said(t, /moved to/); void was; return t;
+  const t = await start('counters', '&me=teacher'); await arrowTo(t, 'You can move here'); await press(t, 'Enter'); await until(t, () => game(t, (g) => !!g.s.counterMove), 'the move to wait', 4000); await t.getByRole('button', { name: 'Accept the move' }).waitFor(); await t.waitForTimeout(150); await press(t, '1'); await said(t, /moved to/); void was; return t;
 });
 check('lesson', 'hangman', async () => { const p = await start('hangman', `&people=1&me=p0&set=${w('{"mode":"individual"}')}`), word = await game(p, (g) => g.c.items.find((i) => i.id === g.s.hangman.item).title.toLowerCase()), bad = [...'zxqjv'].find((l) => !word.includes(l)); await press(p, bad); await until(p, () => game(p, (g) => g.s.hangman.wrong.length === 1), 'a wrong letter', 4000); await held(p, 'a wrong letter'); for (const l of new Set(word.replace(/[^a-z]/g, ''))) { await press(p, l); await p.waitForTimeout(60); await held(p, 'a letter'); } await said(p, 'Well guessed'); await press(p, 'Space'); await until(p, () => game(p, (g) => g.s.hangman.status === 'playing' && g.s.hangman.at === 1), 'the next word', 4000); await held(p, 'the next word'); return p; });
 check('lesson', 'find your partner', async () => { const p = await start('findPartner', '&people=2&me=p0'); await press(p, '1'); await said(p, /You chose/); return p; });
@@ -319,7 +319,7 @@ for (const plain of [false, true]) {
       if (f.step === 'look') { await tabTo(p, 'Deal the cards'); await press(p, 'Enter'); await next(); return false; }
       if (f.step === 'ask') {
         // A card and what goes with it by number, then who (there is only one here), then Space to ask.
-        await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-minis button, .gf-choice, [data-mini]')) > 0, 'what goes with the card', 5000); await held(p, 'a card chosen');
+        await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-minis button, .gf-choice, [data-next]')) > 0, 'what goes with the card', 5000); await held(p, 'a card chosen');
         await press(p, n % 2 ? '1' : 'a'); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await p.waitForTimeout(200); await held(p, 'what to ask for'); await press(p, n % 2 ? 'Enter' : 'Space'); await next();
       } else if (f.step === 'answer') { const has = await game(p, (g) => g.s.fish.hands[g.s.fish.ask.to].includes(g.s.fish.ask.card)); await until(p, async () => (await on('[aria-keyshortcuts^=Y]:enabled')) > 0, 'the answers', 5000); await press(p, has ? (n % 2 ? '1' : 'y') : n % 2 ? '2' : 'n'); await next(); }
       else if (f.step === 'please') { await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the polite question', 5000); await press(p, 'Space'); await next(); }

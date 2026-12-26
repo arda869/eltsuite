@@ -59,7 +59,7 @@ const journeys = {
     if (!(await p.locator('.mini-facts').innerText()).includes('1 / 2')) throw Error('The next sentence came before the train had left.');
     await until(p, async () => (await count(p)).includes('2 / 2'), 'the second sentence'); if (await lives(p) !== 3) throw Error('Every sentence has its own tries.');
     for (const w of ['I', 'like', 'tea']) await press(p, w);
-    await p.getByRole('dialog', { name: 'Your result' }).waitFor(); await p.getByText('2 of 2 right').waitFor(); await axe(p, 'The result of Sentence train');
+    await p.getByRole('dialog', { name: 'Your result' }).waitFor(); await p.locator('.mini-card').getByText('2 of 2 right').waitFor(); await axe(p, 'The result of Sentence train');
     same(await log(p), [['At home she often reads.', 'reads', false], ['At home she often reads.', 'At home she often reads.', true], ['I like tea.', 'I like tea.', true]], 'What the teacher reads');
   },
   'Sentence train: the train leaves without the sentence': async () => {

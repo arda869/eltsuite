@@ -101,7 +101,7 @@ for (const kind of Object.keys(GAMES)) {
       }));
       await until(page, `answer ${i + 1}`, async () => (await log(page)).length > i);
     }
-    await page.getByText(`${list.length} of ${list.length} right`).waitFor({ timeout: 15000 });
+    await page.locator('.mini-card').getByText(`${list.length} of ${list.length} right`).waitFor({ timeout: 15000 });
     assert.deepEqual((await log(page)).slice(0, list.length).map((a) => a.ok), list.map(() => true));
   });
   await check(`${kind}: a quick second tap on the same wrong answer counts once`, {}, async (page) => {
