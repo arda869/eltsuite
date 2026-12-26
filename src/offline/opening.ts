@@ -73,7 +73,7 @@ async function settle(cover: HTMLElement, root: HTMLElement) {
     title.style.visibility = 'hidden';
   }
   // The cover lifts as one sheet, its picture and other words fading as it goes, until only the bar is covered.
-  for (const el of cover.querySelectorAll<HTMLElement>('.cv-k,.cv-by,.cv-n,.cv-foot')) el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  for (const el of cover.querySelectorAll<HTMLElement>('.cv-logo,.cv-k,.cv-by,.cv-n,.cv-foot')) el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
   for (const el of cover.querySelectorAll<HTMLElement>('.cv-art,.cv-plate,.cv-paper')) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' });
   runs.push(cover.animate([{ transform: 'none', opacity: 1 }, { transform: `translateY(${-up}px)`, opacity: 1, offset: 0.76 }, { transform: `translateY(${-up}px)`, ...last }], { duration: 860, easing: SETTLE, fill: 'forwards' }));
   root.querySelector('.task-frame')?.animate([{ transform: 'translateY(96px)' }, { transform: 'none' }], { duration: 760, delay: 60, easing: RISE, fill: 'backwards' });
