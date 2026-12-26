@@ -4,17 +4,13 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { drawCode } from '../lib/lessonCode';
 import { pdfStore, setPdfTool } from './PdfNodes';
 import type { PageSize } from './pdfData';
+import { shortLink } from './shortLink';
 import { toView } from './screen/ui';
 
 // A picture, or a sound or video as a QR code, on a PDF page. Both live in a box (`art` on pdfBox), so they
 // move, copy, undo and download as every other box does.
 export type Art = { kind: 'pic'; src: string; alt: string; credit?: string; ar: number } | { kind: 'qr'; url: string; title: string; video: boolean };
 
-/** The words under a code: the whole address when it is short enough to type, or where it goes. */
-export function shortLink(url: string) {
-  const s = url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
-  return s.length <= 34 ? s : s.split(/[/?#]/)[0];
-}
 export function ArtBody({ a, move, remove }: { a: Art; move?: (dx: number, dy: number) => void; remove?: () => void }) {
   const [svg, setSvg] = useState('');
   const url = a.kind === 'qr' ? a.url : '';

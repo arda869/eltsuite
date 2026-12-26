@@ -1,4 +1,5 @@
-import { shortLink, type Art } from '../Art';
+import type { Art } from '../Art';
+import { shortLink } from '../shortLink';
 import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
