@@ -31,7 +31,7 @@ import { listLabel } from './listLabel';
 import { dropSourceNumbers } from './olNumbers';
 import { NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
 import type { JSONContent } from '@tiptap/react';
-import { boxPhoto, boxWords, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
+import { boxPhoto, boxWords, emptyWordBox, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
 import { resolveTable, type TableLike } from './tableModel';
 import { cellWords, docxTable } from './tableDocx';
 import { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, HeadingLevel, BorderStyle, SectionType, ImageRun, ColumnBreak, PageBreak } from 'docx';
@@ -788,6 +788,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'revealBox': {
         // A reveal box is closed until a learner opens it, so what it hides goes with the answers, not on the
         // learners' page, unless the teacher chose the page (On paper, in its settings). Collab prints it open.
+        if (emptyWordBox(node)) return;
         const closed = node.type !== 'textBox' && !t.openBoxes && a.paper !== 'page';
         // A question in it is still one of the task's questions: it prints where it stands, with its number, and only its
         // answer is in the key. The rest of the box (the hint, the ending) stays closed.

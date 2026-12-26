@@ -9,7 +9,7 @@ import { BoxMedia, ReadingFrame } from './ReadingFrame';
 import { ReadingPanel } from './ReadingPanel';
 import { addPiece, PhotoPlace, piecesIn, setBoxStyle } from './ReadingPart';
 import { numberLines } from '../lib/lineNumbers';
-import { firstWords, INFO_LOOKS, infoLook, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle } from './readingLooks';
+import { emptyWordBox, firstWords, INFO_LOOKS, infoLook, isReading, moreOf, READING, startContent, type BoxMore, type ReadingStyle, WORD_BOX } from './readingLooks';
 
 // A container for reading texts and model answers, shown in one of several styles. The ones that look
 // like a page of a magazine, a menu or a postcard are drawn in ReadingFrame.tsx.
@@ -254,7 +254,7 @@ function TextBoxView({ node, updateAttributes, selected, editor, getPos }: NodeV
   const counts = look ? { items: piecesIn(node).length, results: piecesIn(node, 'result').length } : undefined;
   const live = editor.isEditable;
   return (
-    <NodeViewWrapper ref={wrap} onFocus={room} className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '') + (below ? ' tools-below' : '')}>
+    <NodeViewWrapper ref={wrap} onFocus={room} className={'tbox-node' + (selected ? ' is-selected' : '') + (caret ? ' has-caret' : '') + (below ? ' tools-below' : '') + (String(attrs.label).trim() === WORD_BOX && emptyWordBox(node.toJSON()) ? ' no-words' : '')}>
       <BoxMedia.Provider value={media}>
         <BoxFrame
           attrs={attrs}

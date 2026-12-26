@@ -91,6 +91,7 @@ import { AttrWords, ListWords, RichInline } from '../communicative/richText';
 import { inlineOf } from '../communicative/richFields';
 import { RichAnswer } from './RichAnswer';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
+import { emptyWordBox } from '../editor/readingLooks';
 import { BoxMedia, ReadingContent, countPieces } from '../editor/ReadingFrame';
 import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/keptPlaces';
 import { useSteadyKeys, useKeepWriting } from './steady';
@@ -1129,6 +1130,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         );
       }
       case 'textBox':
+        if (emptyWordBox(node)) return null;
         return (
           <BoxMedia.Provider key={key} value={boxMedia}>
             <BoxFrame attrs={node.attrs as BoxAttrs} counts={countPieces(node.content)}>

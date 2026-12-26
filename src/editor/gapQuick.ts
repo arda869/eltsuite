@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
 import { newId } from '../lib/tasks';
+import { WORD_BOX } from './readingLooks';
 import { boxForLesson, newTextBox } from './TextBox';
 
 // What a gap's small bar offers (and its tab): another gap, and a word box for the task's gaps.
@@ -24,7 +25,6 @@ export function gapToText(editor: Editor, pos: number, node: PMNode) {
   editor.commands.focus(pos + text.length);
 }
 
-const WORD_BOX = 'Word box';
 /** The task's word box: the one that is there is chosen; with none, one is made above the first gap,
  * holding each gap's first answer in alphabetical order. */
 export function wordBoxForGaps(editor: Editor) {

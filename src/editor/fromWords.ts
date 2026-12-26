@@ -3,7 +3,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/stat
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { makePattern } from '../components/LetterGap';
 import { newId } from '../lib/tasks';
-import { leaveSelectedNode } from './insertAfter';
+import { leaveSelectedNode, writeInNew } from './insertAfter';
 import { newChoice, newGap } from './nodes';
 import { newDropGap, newWordBank } from './blocks';
 import { newStress } from './Stress';
@@ -98,7 +98,9 @@ export function leaveSelection(e: Editor, key = '') {
 export function runAdd(e: Editor, key: string, run: (e: Editor) => void) {
   if (questionFromWords(e, key)) return;
   leaveSelection(e, key);
+  const before = e.state.doc;
   run(e);
+  writeInNew(e, before);
 }
 
 // “/” typed over selected words opens the menu beside them and keeps them, still marked, until a
