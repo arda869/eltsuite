@@ -508,6 +508,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const presence = usePresence(cls, teachingHere);
   const online = presence.filter(isOnline).sort((a, b) => a.name.localeCompare(b.name));
   const inLesson = online.filter((p) => p.itemId === itemId);
+  const hereIds = teachingHere ? inLesson.map((p) => p.learnerId) : undefined; // who groups made now are made from
   const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
   // Flashcards race: the sets in this lesson, and the learners in it now.
   const race = useRace(isFile ? '' : classId);
@@ -807,7 +808,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!copy.versions.includes(task.id)) await select(copy.versions[0]);
     copies.open(id);
   };
-  const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
+  const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), here: hereIds, liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save that just now. Check your connection and try again.'));
   // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/followWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
@@ -2263,6 +2264,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <GroupsDialog
           classId={classId}
           roster={classmates}
+          here={hereIds}
           sets={groupSets}
           activeId={teachingHere ? live?.groupSetId ?? null : null}
           onActivate={teachingHere ? (id) => setLive(classId, { groupSetId: id, syncRoom: null, roomTask: null }) : undefined}
@@ -2415,6 +2417,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 instruction={draft.instructions}
                 sets={groupSets}
                 roster={classmates}
+                here={hereIds}
                 onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }}
                 onMakeVersion={() => void newVersion('B')}
                 easier={easier}

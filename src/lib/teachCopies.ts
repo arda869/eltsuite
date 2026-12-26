@@ -4,7 +4,7 @@ import { onSnapshot } from 'firebase/firestore';
 import { CLASS_COPY, copiesOf, isLearnerCopy, placesLeft, placesOf, readAnswers, type Copies, type Copy, type CopyPerson, type Places } from './copies';
 import { savePlaces, useBeHere, useCopies, useCopyAnswers, type Me } from './copyStore';
 import { keepShared } from './assessment';
-import { addGroupSet, autoGroups, familyOf, isVariant, type Dist, type GroupSet } from './groups';
+import { addGroupSet, autoGroups, familyOf, hereOr, pairsForNow, saveGroupSet, isVariant, type Dist, type GroupSet } from './groups';
 import type { MyRoom } from './groupRooms';
 import { interactionPatch, type Interaction } from './interaction';
 import { questionIds } from './questions';
@@ -123,16 +123,22 @@ export const answersNow = (data: TeachCopies['data'], person: CopyPerson, versio
   return c?.p?.[person.uid] && c.r?.[version] && !saved?.checked ? readAnswers(c.r[version]) : saved?.responses ?? {};
 };
 
-/** Changes how a task is done. Groups need pairs or groups to work in, so a class with none gets pairs;
- *  partners get different versions unless the teacher has chosen otherwise. */
-export async function setTaskWay(classId: string, itemId: string, fam: Task[], to: Interaction, o: { file: boolean; sets: GroupSet[]; learners: string[]; liveSet?: string | null }) {
+/** Changes how a task is done. Groups need pairs or groups to work in, so a class with none gets pairs,
+ *  in a live lesson from the learners who are here. Partners get different versions unless the teacher has chosen otherwise. */
+export async function setTaskWay(classId: string, itemId: string, fam: Task[], to: Interaction, o: { file: boolean; sets: GroupSet[]; learners: string[]; /** Taught now: who is here. */ here?: string[]; liveSet?: string | null }) {
   const main = fam[0];
   const patch: Partial<Task> = interactionPatch(main, fam.length, to);
   if (to === 'groups' && !o.file) {
     let set = o.sets.find((s) => s.id === main.grouping) ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
-    if (!set && o.learners.length > 1) {
-      const groups = autoGroups(o.learners, 2, 'Pair');
-      const made = await addGroupSet(classId, { name: 'Pairs', groups });
+    const who = hereOr(o.here, o.learners), live = who.length < o.learners.length || !!o.here?.length;
+    if (set?.auto && live && who.some((id) => !set!.groups.some((g) => g.members.includes(id)))) {
+      const groups = pairsForNow(set.groups, who);
+      await saveGroupSet(classId, set.id, { groups, auto: true });
+      set = { ...set, groups };
+    }
+    if (!set && who.length > 1) {
+      const groups = autoGroups(who, 2, 'Pair');
+      const made = await addGroupSet(classId, { name: 'Pairs', groups, ...(live ? { auto: true } : {}) });
       set = { id: made.id, name: 'Pairs', groups };
       patch.grouping = set.id;
     }

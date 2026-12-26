@@ -99,6 +99,7 @@ const TeacherHome = lazy(() => import('./pages/TeacherHome').then((m) => ({ defa
 const ClassPage = lazy(() => import('./pages/ClassPage').then((m) => ({ default: m.ClassPage })));
 const LessonEditor = lazy(() => import('./pages/LessonEditor').then((m) => ({ default: m.LessonEditor })));
 const LearnerLesson = lazy(() => import('./pages/LearnerLesson').then((m) => ({ default: m.LearnerLesson })));
+const OtherClass = lazy(() => import('./pages/OtherClass').then((m) => ({ default: m.OtherClass })));
 const LearnerJoin = lazy(() => import('./pages/LearnerJoin').then((m) => ({ default: m.LearnerJoin })));
 const LearnerHome = lazy(() => import('./pages/LearnerHome').then((m) => ({ default: m.LearnerHome })));
 const LearnerRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.LearnerRecap })));
@@ -268,6 +269,9 @@ function Join() {
   // A learner in a different class must enter the invited class code first.
   if (user && profile?.role === 'learner' && lesson && classId && profile.classId === classId && /^[A-Za-z0-9_-]{1,120}$/.test(lesson))
     return <Navigate to={`/learn/${encodeURIComponent(lesson)}`} replace />;
+  // Another class's link never opens the old class without a word: it says where they are, and how to join.
+  const code = params.get('code');
+  if (user && profile?.role === 'learner' && code) return <OtherClass classId={profile.classId} code={code} />;
   if (user && profile?.role === 'learner' && classId && profile.classId !== classId) return <LearnerJoin />;
   return user ? <Navigate to="/" replace /> : <LearnerJoin />;
 }

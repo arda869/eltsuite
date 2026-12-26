@@ -29,3 +29,17 @@ export async function readPage(classId: string, pid: string): Promise<ReadPage> 
 const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.type === 'hardBreak' ? ' ' : [n.attrs?.text ?? (n.type === 'media' ? n.attrs?.title : ''), ...(n.content ?? []).map(words)].filter((x) => typeof x === 'string' && x).join(n.content?.some((c) => c.type === 'text') ? '' : ' '));
 export const wordsOf = (note: JSONContent | undefined) => (note ? words(note).replace(/\s+/g, ' ').trim() : '');
 export const hasWords = (note: JSONContent | undefined) => !!wordsOf(note) || !!note?.content?.some((c) => !['paragraph', 'heading'].includes(c.type ?? ''));
+
+/** The lines tagged “New word” (noteText.ts), with what is written after the word as its meaning. */
+export type NewWord = { word: string; meaning: string };
+export function newWordsOf(note: JSONContent | undefined): NewWord[] {
+  const out: NewWord[] = [];
+  const look = (n: JSONContent) => {
+    if (n.attrs?.nbTag === 'word' && (n.type === 'paragraph' || n.type === 'heading')) {
+      const [, word = wordsOf(n), meaning = ''] = /^(.+?)(?:\s+[-–—=]\s*|\s*[:–—=]\s+)(.+)$/.exec(wordsOf(n)) ?? [];
+      if (word) out.push({ word: word.slice(0, 120), meaning: meaning.slice(0, 400) });
+    } else n.content?.forEach(look);
+  };
+  if (note) look(note);
+  return out;
+}

@@ -69,7 +69,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
     try {
       setErr('');
       const mail = byEmail && body ? { email: { subject: subject.trim() || suggestedEmailSubject(text), content: body, byUid: user?.uid ?? '', byName: user?.displayName || 'Your teacher' } } : {};
-      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > serverNow() ? { sendAt: laterAt } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] }, (e) => {
+      const sent = await postAnnouncement(classId, { ...mail, text: text.trim() || plainOf(body).slice(0, 400), ...(link.trim() ? { link: link.trim() } : {}), to: all ? 'all' : picked, chime: withChime, pinned, ...(laterAt > serverNow() ? { sendAt: laterAt } : live ? { inLesson: true } : {}), byName: (user?.displayName || 'Teacher').split(' ')[0] }, (e) => {
         console.error(e);
         void tell('We couldn’t send your announcement. Check your connection, then write it again.');
       });
@@ -154,7 +154,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
             </span>
             {waits ? <button type="button" className="btn" onClick={() => cancelScheduled(classId, a.id)}>Don’t send it</button>
               : <MoreButton label={`More for “${a.text.slice(0, 40)}”`} items={() => [
-                ...(notYet.length ? [{ label: notYet.length === targets.length ? 'Remind everyone' : `Remind ${notYet.length === 1 ? nameOf(notYet[0]) : `the ${notYet.length} who haven’t read it`}`, onClick: () => void remind(classId, a.id) }] : []),
+                ...(notYet.length ? [{ label: notYet.length === targets.length ? 'Remind everyone' : `Remind ${notYet.length === 1 ? nameOf(notYet[0]) : `the ${notYet.length} who haven’t read it`}`, onClick: () => void remind(classId, a.id, live) }] : []),
                 { label: a.pinned ? 'Take it off the top of the class page' : 'Keep it at the top of the class page', onClick: () => void pinAnnouncement(classId, a.id, !a.pinned) },
                 { label: 'Take it back', danger: true, onClick: () => void retract(classId, a.id) },
               ]} />}

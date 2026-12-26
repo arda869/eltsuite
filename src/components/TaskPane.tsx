@@ -4,7 +4,7 @@ import { Chevron } from './Chevron';
 import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { definedFields } from '../lib/definedFields';
-import { addGroupSet, autoGroups, familyOf, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
+import { addGroupSet, autoGroups, familyOf, hereOr, saveGroupSet, type Dist, type GroupSet } from '../lib/groups';
 import { PickWhoDraws } from './PickPlay';
 import { togetherIn, INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
@@ -142,6 +142,8 @@ export type TaskPaneProps = {
   content: JSONContent;
   sets: GroupSet[];
   roster: Person[];
+  /** Taught now: the learners who are here, whom new pairs and groups are made from. */
+  here?: string[];
   onOpenGroups: (start?: string) => void;
   /** Makes Version B of a task that has only one. */
   onMakeVersion?: () => void;
@@ -158,7 +160,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, paper, before, instruction }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, paper, before, instruction }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -231,7 +233,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const everyone = roomVersion(d, fam, { id: '', name: '', members: [] });
 
   const setInteraction = (to: Interaction) => {
-    void setTaskWay(classId, itemId, fam, to, { file, sets, learners: roster.map((r) => r.id), liveSet: liveGrouping }).catch(failed);
+    void setTaskWay(classId, itemId, fam, to, { file, sets, learners: roster.map((r) => r.id), here, liveSet: liveGrouping }).catch(failed);
   };
 
   // The instruction says pairs or groups, and the task is done alone: one line says so. Nothing changes by itself.
@@ -338,7 +340,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                   <>
                     <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code and they’ll appear here as they join.') : tr('No learners to pair yet. Share your class code and they’ll appear here as they join.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
                     <div className="tp-acts">
-                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(roster.map((r) => r.id), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(roster.map((r) => r.id), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
+                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
                     </div>
                   </>
                 ) : (

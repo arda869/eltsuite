@@ -17,7 +17,8 @@ export { bodyRef } from './privateBodyRef';
 // its content in private/body, which the security rules only let those learners read.
 
 export type Group = { id: string; name: string; members: string[] };
-export type GroupSet = { id: string; name: string; groups: Group[]; createdAt?: unknown };
+/** auto: pairs the app made for a live lesson. Once a teacher changes anything in them they are the teacher's own. */
+export type GroupSet = { id: string; name: string; groups: Group[]; auto?: boolean; createdAt?: unknown };
 export type Audience = { mode: 'all' | 'groups' | 'learners'; groupSetId?: string; groupIds?: string[]; learnerIds?: string[] };
 export type DistMode = 'same' | 'room' | 'role' | 'pick' | 'choose' | 'random';
 export type Dist = { mode: DistMode; groupSetId?: string; sameId?: string; roomMap?: Record<string, string>; roleMap?: string[]; picks?: Record<string, string>; sheets?: Record<string, number>; canChange?: boolean }; // picks: the version the teacher gave each learner by name (the first version for anyone not in it). sheets: a place in roleMap given to one learner by name (groups in a live lesson)
@@ -35,7 +36,7 @@ export function useGroupSets(classId: string) {
   return list;
 }
 export const addGroupSet = (classId: string, set: Omit<GroupSet, 'id'>) => addDoc(setsCol(classId), { ...set, createdAt: serverTimestamp() });
-export const saveGroupSet = (classId: string, id: string, patch: Partial<Omit<GroupSet, 'id'>>) => updateDoc(doc(setsCol(classId), id), patch);
+export const saveGroupSet = (classId: string, id: string, patch: Partial<Omit<GroupSet, 'id'>>) => updateDoc(doc(setsCol(classId), id), { auto: false, ...patch });
 export const deleteGroupSet = (classId: string, id: string) => deleteDoc(doc(setsCol(classId), id));
 
 const gid = () => Math.random().toString(36).slice(2, 8);
@@ -58,6 +59,17 @@ export function autoGroups(learnerIds: string[], size: number, prefix = 'Group')
   // An odd number leaves one “pair” with three people in it.
   groups.forEach((g) => { g.name = sizedName(g.name, g.members.length); });
   return groups;
+}
+/** Who to make groups from in a live lesson: the learners who are here. With nobody to work with (or nobody on a
+ *  screen: a lesson taught from the board), everyone. */
+export const hereOr = (here: string[] | undefined, everyone: string[]) => { const ids = everyone.filter((id) => here?.includes(id)); return ids.length > 1 ? ids : everyone; };
+/** The app's own pairs from an earlier lesson, for who is here now: a pair that is all here stays together. */
+export function pairsForNow(was: Group[], here: string[]): Group[] {
+  const kept = was.map((g) => ({ ...g, members: [...g.members] })).filter((g) => g.members.length > 1 && g.members.every((m) => here.includes(m)));
+  const placed = new Set(kept.flatMap((g) => g.members)), left = here.filter((id) => !placed.has(id));
+  if (left.length === 1 && kept.length) kept[kept.length - 1].members.push(left[0]);
+  const groups = [...kept, ...(left.length > 1 || (left.length && !kept.length) ? autoGroups(left, 2, 'Pair') : [])];
+  return groups.map((g, i) => ({ ...g, name: sizedName(`Pair ${i + 1}`, g.members.length) }));
 }
 // Groups of similar level, from the learners' average scores (best first).
 export function groupsByScore(learnerIds: string[], avg: Record<string, number>, count: number): Group[] {

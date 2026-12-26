@@ -5,7 +5,7 @@ import { ActivityStage } from '../communicative/ActivityStage';
 import { IconBtn, UiIcon } from './UiIcon';
 import { useDismiss } from '../lib/useDismiss';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { acknowledge, chime, useAnnouncements } from '../lib/announce';
+import { acknowledge, chime, lessonOver, useAnnouncements } from '../lib/announce';
 import { setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
@@ -291,12 +291,12 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
 }
 
 // Learner: a message from the teacher, on a line under the bar until “Got it”; the newest first. During an exam only
-// those sent with a sound show; the others wait until it is over.
-export function AnnouncementCards({ classId, learnerId, exam }: { classId: string; learnerId: string; exam?: boolean }) {
+// those sent with a sound show; the others wait until it is over. One sent in a live lesson goes when the lesson ends.
+export function AnnouncementCards({ classId, learnerId, exam, live }: { classId: string; learnerId: string; exam?: boolean; live: LiveState | null | undefined }) {
   const list = useAnnouncements(classId, true);
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
-  const mine = list.filter((a) => (a.to === 'all' || (Array.isArray(a.to) && a.to.includes(learnerId))) && (!a.acks?.[learnerId] || (a.remindAt ?? 0) > (a.acks?.[learnerId] ?? 0)));
+  const mine = list.filter((a) => (a.to === 'all' || (Array.isArray(a.to) && a.to.includes(learnerId))) && (!a.acks?.[learnerId] || (a.remindAt ?? 0) > (a.acks?.[learnerId] ?? 0)) && !lessonOver(a, live));
   useEffect(() => {
     const fresh = mine.filter((a) => !seen.current.has(a.id + ':' + (a.remindAt ?? 0)));
     fresh.forEach((a) => seen.current.add(a.id + ':' + (a.remindAt ?? 0)));

@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { onItsWay } from './onItsWay';
+import { isLive, type LiveState } from './live';
 import { serverNow, useServerOffset } from './serverTime';
 
 // Short announcements from the teacher. `to` is 'all' or a list of learnerIds.
 // sendAt: when learners may see it (a scheduled announcement has a sendAt in the future). One sent now is kept
 // with an earlier time than it was sent, see AT_ONCE; useAnnouncements gives back the time it was really sent.
 // pinned: stays at the top of the class home screen until unpinned.
+// inLesson: sent while teaching live, so it leaves learners' screens when that lesson ends (it stays in Announcements).
 // deck: a reminder about a flashcard set (its deck key), so its teacher's view can say when it was sent.
 export type AnnounceEmail = { subject: string; content: unknown; byUid: string; byName: string };
-export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string; deck?: string };
+export type Announcement = { id: string; email?: AnnounceEmail; text: string; link?: string; to: 'all' | string[]; chime: boolean; at?: Timestamp; sendAt: number; pinned?: boolean; remindAt?: number; acks?: Record<string, number>; byName?: string; deck?: string; inLesson?: boolean };
 
 const col = (classId: string) => collection(db, 'classes', classId, 'announcements');
 
@@ -32,9 +34,13 @@ const whenSent = (a: Omit<Announcement, 'id'>) => { const at = a.at?.toMillis?.(
 export function acknowledge(classId: string, id: string, learnerId: string) {
   return updateDoc(doc(col(classId), id), { [`acks.${learnerId}`]: serverNow() });
 }
-export function remind(classId: string, id: string) {
-  return updateDoc(doc(col(classId), id), { remindAt: serverNow() });
+// A reminder sent outside a lesson stays until it is read, also for a message that was sent in one.
+export function remind(classId: string, id: string, inLesson = false) {
+  return updateDoc(doc(col(classId), id), { remindAt: serverNow(), ...(inLesson ? {} : { inLesson: deleteField() }) });
 }
+/** A message sent in a live lesson is for that lesson only: not after it ends, nor in the next one. */
+export const lessonOver = (a: Pick<Announcement, 'inLesson' | 'sendAt' | 'remindAt'>, live: LiveState | null | undefined) =>
+  !!a.inLesson && !(isLive(live) && Math.max(a.sendAt, a.remindAt ?? 0) >= (live?.startedAt?.toMillis?.() ?? 0));
 export function retract(classId: string, id: string) {
   return updateDoc(doc(col(classId), id), { to: [], remindAt: deleteField() });
 }

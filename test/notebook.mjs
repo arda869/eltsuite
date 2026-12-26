@@ -144,6 +144,23 @@ try {
   await menuOf('Show to learners');
   await m.waitForFunction(() => document.querySelectorAll('.cnb-page').length === 2);
 
+  // A line the learner tags “New word” is in My words on their Home, with its meaning, ready to practise.
+  await m.locator('.cnb-page').first().click();
+  { const b = await m.locator('.cnb-sheet').boundingBox(); await m.mouse.click(b.x + 80, b.y + 560); }
+  await m.keyboard.type('achievement - something you did well');
+  await m.getByRole('button', { name: 'New word', exact: true }).click();
+  await m.locator('.cnb-note [data-cnb-tag="word"]', { hasText: 'achievement' }).waitFor();
+  await m.waitForTimeout(900); // it is saved
+  const home = await open(context, '/?as=Mia');
+  await home.goto(`${BASE}/`);
+  const mine = home.getByRole('region', { name: 'My words' });
+  await mine.getByText('word to practise today').waitFor();
+  await home.getByRole('dialog', { name: 'Choose a profile picture' }).getByRole('button', { name: 'Later' }).click();
+  await mine.getByRole('button', { name: 'Practise', exact: true }).click();
+  await home.locator('.fc-word', { hasText: /^achievement$/ }).waitFor();
+  assert.equal((await home.locator('.fc-meaning').textContent()).trim(), 'something you did well');
+  await home.close(); await t.bringToFront();
+
   // By keyboard alone: a note is written, moved, made wider and taken away.
   await t.locator('.cnb-page').first().click();
   await t.locator('.cnb-note', { hasText: 'New words' }).waitFor();

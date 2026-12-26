@@ -74,7 +74,12 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
     grid.style.alignItems = 'start';
     cards.forEach(function (c) { grid.appendChild(c); });
     const avail = col.getBoundingClientRect().bottom - grid.getBoundingClientRect().top - 2;
-    const tallest = Math.max.apply(null, cards.map(function (c) { return c.getBoundingClientRect().height; }));
+    const high = function () { return Math.max.apply(null, cards.map(function (c) { return c.getBoundingClientRect().height; })); };
+    // Larger text makes the cards larger, on more pages. A card that would be taller than its page, or a word wider
+    // than its card, is a little smaller again.
+    const tooBig = function () { return high() > avail || cards.some(function (c) { return c.scrollWidth > c.clientWidth + 1; }); };
+    for (let z = Number(getComputedStyle(grid).getPropertyValue('--cut-z')) || 1; z > 1 && tooBig();) { z = Math.max(1, z - 0.05); cards.forEach(function (c) { c.style.setProperty('--cut-z', z.toFixed(2)); }); }
+    const tallest = high();
     const rows = Math.max(1, Math.min(7, Math.floor(avail / Math.max(tallest, avail / 7 - 0.01)))); // never smaller than a seventh of the page
     grid.removeAttribute('style');
     cards.forEach(function (c, i) {
@@ -166,6 +171,8 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
       const colsOf = function (g: HTMLElement) { return Number(g.style.getPropertyValue('--pa-cols')) || 1; };
       const rowsOf = function (g: HTMLElement) { return Math.ceil(g.children.length / colsOf(g)); };
       const tallest = function (g: HTMLElement) { g.style.gridAutoRows = 'auto'; return Math.max.apply(null, Array.prototype.map.call(g.children, function (c: HTMLElement) { return c.offsetHeight; }) as number[]); };
+      // Larger text is a zoom on the cards, and their own sizes don't count it: the room for them is measured the same way.
+      const zoomed = function (g: HTMLElement, col: HTMLElement) { return g.offsetHeight ? g.getBoundingClientRect().height / g.offsetHeight / scaleOf(col) : 1; };
       const setRows = function (g: HTMLElement, h: number) { g.style.gridAutoRows = Math.floor(h) + 'px'; };
       const mm = function (n: number) { return n * 96 / 25.4; };
       const mostOf = function (g: HTMLElement) { return mm(Number(g.dataset.max) || 0); };
@@ -180,7 +187,7 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
       // What is on one page, its rows as high as the page lets them be.
       const fill = function (at: { col: HTMLElement; body: HTMLElement }, h0: number) {
         const grids = gridsOf(at.body), rows = grids.reduce(function (n, g) { return n + rowsOf(g); }, 0), most = mostOf(grids[0]);
-        const spare = at.col.clientHeight - (at.body.getBoundingClientRect().bottom - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 3;
+        const spare = (at.col.clientHeight - (at.body.getBoundingClientRect().bottom - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 3) / zoomed(grids[0], at.col);
         const h = most ? Math.min(Math.max(h0, most), h0 + Math.max(0, spare) / rows) : h0;
         grids.forEach(function (g) { setRows(g, h); });
         return h;
@@ -199,7 +206,7 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
         const here = d ? place(newPage(' cut-page', letter, null), deck, true) : first;
         const grid = gridsOf(here.body)[0];
         let by = narrow(here.body), h0 = tallest(grid);
-        const top = function (at: { col: HTMLElement }, g: HTMLElement) { return at.col.clientHeight - (g.getBoundingClientRect().top - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 4; };
+        const top = function (at: { col: HTMLElement }, g: HTMLElement) { return (at.col.clientHeight - (g.getBoundingClientRect().top - at.col.getBoundingClientRect().top) / scaleOf(at.col) - 4) / zoomed(g, at.col); };
         let room = top(here, grid);
         if (h0 > room && colsOf(grid) > 1) { grid.style.setProperty('--pa-cols', '1'); by = narrow(here.body); h0 = tallest(grid); room = top(here, grid); }
         setRows(grid, h0);
@@ -212,7 +219,7 @@ export function layoutWorksheets(sources: HTMLElement[], into: HTMLElement, foot
           return;
         }
         // The rows shared out evenly, so the last page is not nearly empty.
-        const cards = Array.prototype.slice.call(grid.children) as HTMLElement[], more = Math.max(one, Math.floor((here.col.clientHeight - 4) / h0));
+        const cards = Array.prototype.slice.call(grid.children) as HTMLElement[], more = Math.max(one, Math.floor((here.col.clientHeight - 4) / zoomed(grid, here.col) / h0));
         const count = 1 + Math.ceil((total - one) / more), at = [here], per = [Math.min(one, Math.floor(total / count))];
         for (let n = 1, left = total - per[0]; n < count; n++) { const k = Math.min(more, Math.ceil(left / (count - n))); per.push(k); left -= k; }
         let from = per[0] * cols;

@@ -1,12 +1,11 @@
 import { canPrint, modeOfItem } from '../lib/lessonMode';
-import { versionLetter } from '../lib/identity';
 import { VersionSign } from './Identity';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { flattenWithSections, lessonDocx, mediaNumbers, saveBlob, type Density, type MediaInfo, type Paper, type WsItem } from '../lib/worksheet';
+import { flattenWithSections, lessonDocx, mediaNumbers, printedVersions, saveBlob, type Density, type MediaInfo, type Paper, type WsItem } from '../lib/worksheet';
 import { densityOf, saveDensity } from '../lib/density';
 import { DensityControl } from './DensityControl';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
@@ -130,21 +129,18 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   // Learner versions: a whole lesson for each version ticked, all of them to begin with. The A lesson holds
   // every task's A version, the B lesson its B version, and so on. A task with no versions, or without that
   // letter, prints its A version. A learner's tasks are already their own versions.
-  const isVar = (t: { family?: string | null; id?: string }) => !learner && !!t.family && t.family !== t.id;
-  const letters = [...new Set((lesson?.tasks ?? []).filter(isVar).map((t) => versionLetter(t.variant)).filter(Boolean).concat('A'))].sort();
-  const versioned = (lesson?.tasks ?? []).some(isVar) && letters.length > 1;
+  const sets = useMemo(() => (learner ? [{ ids: new Set(visible.map((x) => x.i)) } as { letter?: string; ids: Set<number> }] : printedVersions(lesson?.tasks ?? [])), [lesson]); // eslint-disable-line react-hooks/exhaustive-deps
+  const versioned = sets.length > 1, letters = sets.map((s) => s.letter ?? 'A');
   const [left, setLeft] = useState<Set<string>>(new Set()); // the versions not ticked
   const picked = versioned ? letters.filter((L) => !left.has(L)) : [];
   const flip = (L: string) => setLeft((was) => { const n = new Set(was); if (!n.delete(L)) n.add(L); return n; });
-  const idsFor = (L: string) => new Set(visible.filter(({ t }) => isVar(t) ? versionLetter(t.variant) === L : L === 'A' || !visible.some(({ t: v }) => isVar(v) && v.family === t.id && versionLetter(v.variant) === L)).map((x) => x.i));
-  const plain = useMemo(() => new Set(visible.filter(({ t }) => !isVar(t)).map((x) => x.i)), [lesson]); // eslint-disable-line react-hooks/exhaustive-deps
   const inWords = picked.join(', ').replace(/, ([^,]*)$/, ' and $1');
   const wsTitle = lesson ? [lesson.title, inWords].filter(Boolean).join(' · ') : '';
   // A learner prints their answers only when they choose to.
   const source = () => (learner && !mine ? lesson!.tasks.map((t) => ({ ...t, mine: null })) : lesson!.tasks);
   // What prints: one lesson, or one for each version ticked.
   const versionsNow = (): { letter?: string; items: WsItem[] }[] =>
-    (versioned ? picked.map((L) => ({ letter: L, ids: idsFor(L) })) : [{ letter: undefined, ids: plain }])
+    (versioned ? sets.filter((s) => picked.includes(s.letter!)) : sets)
       .map((v) => ({ letter: v.letter, items: flattenWithSections(source(), v.ids, lessonStyleOf(cls)) }))
       .filter((v) => v.items.some((x) => x.kind === 'task'));
   const nothing = !visible.length || (versioned && !picked.length);
@@ -285,7 +281,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
                 {learner && tick('My answers', mine, () => setMine((v) => !v))}
                 {tick('Name box in the header', header, () => setHeader((v) => !v))}
                 {(!learner || learner.key) && tick('Answer key on a separate page', key, () => setKey((v) => !v))}
-                {!learner && tick('Teacher’s notes', notes, () => setNotes((v) => !v), 'With the answers, and how to play each activity.')}
+                {!learner && tick('Teacher’s notes', notes, () => setNotes((v) => !v), key ? 'With the answers, and how to play each activity.' : 'Your notes, and how to play each activity.')}
                 {isExam && tick('Mark boxes and a total', marks, () => setMarks((v) => !v))}
                 {(hasLessonCode(media) ? hasMedia : hasGames) && tick(`QR code for ${!hasGames ? 'sound and video' : hasSound && hasLessonCode(media) ? 'sound, video and games' : 'games'}`, qr, () => setQr(!qr), learner ? 'Play them on a phone.' : 'Learners play them on a phone.')}
                 {hasSound && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
