@@ -4621,7 +4621,7 @@ const J = {
       await card.getByText('Zed invited you as a co-teacher').waitFor();
       if (await s.p.getByText(/couldn’t load/).count()) throw Error('An invited teacher is told the class could not load');
       if (await s.p.getByRole('tab').count()) throw Error('The class opens before the invitation is accepted');
-      await axe(s.p, 'Class invitation');
+      await axe(s.p, 'Class invitation', A11Y_FOUND);
       if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT });
       await card.getByRole('button', { name: yes ? 'Accept' : 'Decline', exact: true }).click();
       if (yes) { await card.waitFor({ state: 'detached' }); await s.p.locator('.cw-cover').waitFor(); }
