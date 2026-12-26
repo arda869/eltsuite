@@ -52,6 +52,7 @@ export class VideoEngine {
   private levels?: Uint8Array;
   // Play goes round this part, or on to the end.
   range: { a: number; b: number } | null = null;
+  private until: number | null = null;
   constructor(
     private canvas: HTMLCanvasElement,
     p: VideoProject,
@@ -192,8 +193,10 @@ export class VideoEngine {
     this.onTime(this.t);
   }
   // quiet: without its sound, while a voice-over is recorded (the microphone would pick the sound up).
-  async play(from = this.t, quiet = false) {
+  // until: where it stops by itself.
+  async play(from = this.t, quiet = false, until: number | null = null) {
     const action = ++this.action;
+    this.until = until;
     await this.prepare();
     if (
       this.disposed ||
@@ -225,6 +228,11 @@ export class VideoEngine {
       duration(this.project),
       this.from + (performance.now() - this.start) / 1000,
     );
+    if (this.until !== null && !this.exporting && this.t >= this.until) {
+      this.seek(this.until);
+      this.pause();
+      return;
+    }
     if (this.range && !this.exporting && this.t >= Math.min(this.range.b, duration(this.project)))
       this.seek(this.range.a);
     this.draw(this.t);

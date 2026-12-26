@@ -1,6 +1,7 @@
 import './editor-pane.css';
 import type { ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
+import { PlayIcon, short } from './Timeline';
 
 // The rows of the pane at the right of a recording and a video: a setting with its value and its slider, a choice of
 // two or three, a switch, and the things to do with what was clicked.
@@ -13,4 +14,16 @@ export const Choice = ({ label, names, value, onPick, off }: { label: string; na
 export const Flip = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => <label className="switch-row"><span>{label}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} /></label>;
 export const Do = ({ children, icon, off, danger, onClick }: { children: ReactNode; icon: ReactNode; off?: boolean; danger?: boolean; onClick: () => void }) => (
   <button type="button" className={'sx-do' + (danger ? ' danger' : '')} disabled={off} onClick={onClick}>{typeof icon === 'string' ? <UiIcon name={icon} size={16} /> : icon}{children}</button>
+);
+// What a stretch chosen on the ruler offers, in a recording and in a video.
+export const StretchActions = ({ a, b, off, onPlay, onKeep, onCut }: { a: number; b: number; off?: boolean; onPlay: () => void; onKeep: () => void; onCut: () => void }) => (
+  <>
+    <h4>{short(a)} to {short(b)}</h4>
+    <div className="sx-dos">
+      <Do icon={<PlayIcon size={16} />} onClick={onPlay}>Play this part</Do>
+      <Do icon="pick" off={off} onClick={onKeep}>Keep only this part</Do>
+      <Do icon="trash" danger off={off} onClick={onCut}>Cut this part</Do>
+    </div>
+    <span className="hint">Cutting takes it out of every track and closes the gap.</span>
+  </>
 );

@@ -24,6 +24,9 @@ export const LONGEST_MP4 = 20 * 60;
 export const pictureBits = (w: number, h: number, smaller = false) => Math.round((w * h >= 1920 * 1080 ? 8_000_000 : w * h > 720 * 720 ? 4_000_000 : 2_500_000) * (smaller ? 0.3 : 1));
 export const sizeOf = (seconds: number, w: number, h: number, smaller = false) => Math.round((seconds * (pictureBits(w, h, smaller) + SOUND_BITS)) / 8);
 
+// Where the last picture or video that shows ends.
+export const pictureEnd = (p: VideoProject) => Math.max(0, ...p.tracks.filter((t) => t.kind === 'video' && !t.hidden).flatMap((t) => t.clips.map(end)));
+
 // The caption clips as a script: each line at its time, from the tracks that show.
 export const captionScript = (p: VideoProject): ScriptLine[] =>
   p.tracks

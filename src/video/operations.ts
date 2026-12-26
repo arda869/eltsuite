@@ -1,4 +1,5 @@
 import {
+  duration,
   end,
   clipFor,
   id,
@@ -31,6 +32,27 @@ export function rippleDelete(p: VideoProject, clipId: string): VideoProject {
     ),
   };
 }
+// A stretch taken out of every track, closing the gap, as cutTime does in a recording.
+export function cutStretch(p: VideoProject, a: number, b: number): VideoProject {
+  return {
+    ...p,
+    tracks: p.tracks.map((t) => ({
+      ...t,
+      clips: t.clips.flatMap((c) => {
+        if (end(c) <= a) return [c];
+        if (c.at >= b) return [{ ...c, at: c.at - (b - a) }];
+        const speed = c.speed || 1, from = c.in + (b - c.at) * speed, to = c.in + (a - c.at) * speed;
+        const out: VideoClip[] = [];
+        // A piece too short to be a clip goes with the stretch.
+        if (to > c.in + 0.021) out.push({ ...c, out: to, fadeIn: Math.min(c.fadeIn, a - c.at), fadeOut: 0 });
+        if (from < c.out - 0.021) out.push({ ...c, id: id(), at: a, in: from, fadeIn: 0, fadeOut: Math.min(c.fadeOut, end(c) - b) });
+        return out;
+      }),
+    })),
+  };
+}
+// Only a stretch is left, from the start of the video.
+export const keepStretch = (p: VideoProject, a: number, b: number): VideoProject => cutStretch(cutStretch(p, b, Math.max(b, duration(p)) + 1), 0, a);
 // A new take goes on the voice-over track. If something is there already at that time, it gets a track of its own under it.
 export function addTake(p: VideoProject, take: VideoClip): VideoProject {
   const sounds = p.tracks.filter((t) => t.kind === "audio"), named = sounds.filter((t) => /^voice-over/i.test(t.name));

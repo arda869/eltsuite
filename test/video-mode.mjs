@@ -52,11 +52,51 @@ export async function saving(s, base) {
   await btn(p, 'Keep editing').click(); assert.equal(await p.getByLabel('Video name').inputValue(), 'Third change');
   await choose(p, 'File', 'Discard changes'); await btn(p, 'Discard changes').click(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Second change'); await clean(p);
   // A new video takes its address at its first Save, and carries on where it was.
-  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await btn(p, 'Upload a video, picture or sound').waitFor(); assert.equal(await p.locator('.sx-tl').count(), 0, 'the timeline comes with the first clip'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await p.keyboard.press('c'); await p.keyboard.press('Control+s'); await clean(p);
+  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await btn(p, 'Upload a video, picture or sound').waitFor(); assert.equal(await p.locator('.sx-tl').count(), 0, 'the timeline comes with the first clip'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Escape'); await p.keyboard.press('Control+s'); await clean(p);
   await p.waitForFunction(() => /video\/[\w-]{8,}$/.test(location.pathname)); assert(await btn(p, 'Undo').isEnabled()); assert.equal(await clips(p).count(), 1); await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 0); await p.keyboard.press('Control+y'); await p.keyboard.press('Control+s'); await clean(p);
   // The list, with Videos chosen, opens another project.
   await choose(p, 'File', 'Open from the list…'); await p.waitForURL('**/media?show=videos'); assert.equal(await p.getByRole('radio', { name: /^Videos/ }).getAttribute('aria-checked'), 'true');
   await p.locator('.af-open', { hasText: 'Market day' }).dblclick(); await p.waitForURL('**/media/video/trip'); await clean(p); assert.equal(await clips(p).count(), 4);
+}
+
+// The words of a caption that was just added are selected, so typing replaces them.
+const typing = (p, words) => p.waitForFunction((w) => { const e = document.activeElement; return e?.tagName === 'TEXTAREA' && e.value.slice(e.selectionStart, e.selectionEnd) === w; }, words, { timeout: 10000 });
+
+// A stretch chosen on the ruler is what the keys and the pane work on, as in a recording; and new words can be typed at once.
+export async function stretches(s, base, axe, out) {
+  const { p } = s;
+  await project(p, await seed(s, base));
+  await open(p, `${base}/media/video/trip`); await clean(p);
+  const spans = () => p.locator('.sx-row[data-vtrack]').evaluateAll((l) => l.map((r) => [...r.querySelectorAll('.sx-clip')].map((c) => c.getAttribute('aria-label'))));
+  const long = () => p.locator('.daw-lcd span').innerText();
+  const before = await spans(), was = await long();
+  const picked = clips(p).filter({ hasText: 'Market' }).first(); await picked.click({ position: { x: 20, y: 20 } });
+  const xOf = (t) => p.evaluate((t) => { const of = (e) => e.textContent.split(':').reduce((m, v) => m * 60 + Number(v), 0), [a, b] = document.querySelectorAll('.sx-tick'), x = (e) => e.getBoundingClientRect().left; return x(a) + ((t - of(a)) / (of(b) - of(a))) * (x(b) - x(a)); }, t);
+  const drag = async (a, b) => { const r = await p.locator('.sx-ruler').boundingBox(); await p.mouse.move(await xOf(a), r.y + 12); await p.mouse.down(); await p.mouse.move(await xOf(b), r.y + 12, { steps: 5 }); await p.mouse.up(); await p.locator('.sx-sel').waitFor(); };
+  await drag(1, 2);
+  assert.equal(await p.locator('.sx-clip.picked').count(), 0, 'the clip is not what is picked any more');
+  await btn(pane(p), 'Cut this part').waitFor(); await axe(p, 'Video mode: a stretch chosen', out);
+  await p.keyboard.press('Shift+Delete'); await p.locator('.sx-sel').waitFor({ state: 'detached' });
+  await p.locator('.ed-note', { hasText: /^Cut 0:0[01]\.\d – 0:0[12]\.\d from every track\./ }).waitFor();
+  const seconds = (x) => parseFloat(x.split(':').at(-1));
+  assert(Math.abs(seconds(was) - seconds(await long()) - 1) < 0.15, `${was} became ${await long()}`);
+  assert((await spans()).flat().some((x) => x.startsWith('Market')), 'only the stretch went, not the clip');
+  await p.keyboard.press('Control+z'); assert.deepEqual(await spans(), before, 'one step to undo'); assert.equal(await long(), was);
+  // The pane’s button does the same. Escape lets the stretch go, and a click on the ruler too.
+  await drag(1, 2); await btn(pane(p), 'Keep only this part').click(); assert(Math.abs(seconds(await long()) - 1) < 0.15, `kept ${await long()}`); await p.keyboard.press('Control+z');
+  await drag(1, 2); await p.keyboard.press('Escape'); await p.locator('.sx-sel').waitFor({ state: 'detached' }); assert.deepEqual(await spans(), before);
+  await drag(1, 2); await btn(pane(p), 'Play this part').click(); await btn(p, 'Pause').waitFor(); await btn(p, 'Play').waitFor({ timeout: 30000 }); assert(Math.abs(seconds(await p.locator('.daw-lcd b').innerText()) - 2) < 0.2, 'it stops at the end of the stretch');
+  await p.mouse.click(await xOf(0.5), (await p.locator('.sx-ruler').boundingBox()).y + 12); await p.locator('.sx-sel').waitFor({ state: 'detached' });
+  // A caption: from the menu, with the pane folded, and with its key.
+  const loop = () => btn(p, 'Loop the clip').or(btn(p, 'Loop the video')).getAttribute('aria-pressed');
+  await choose(p, 'Add', 'Caption'); await typing(p, 'Your caption'); await p.keyboard.type('Look at the clock.');
+  await clips(p).filter({ hasText: 'Look at the clock.' }).waitFor(); assert.equal(await loop(), 'false', 'typing worked the editor’s keys'); await btn(p, 'Play').waitFor();
+  await p.keyboard.press('Escape'); await p.keyboard.press('Control+z'); await clips(p).filter({ hasText: 'Look at the clock.' }).waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: /^Hide the settings/ }).click(); await p.waitForTimeout(500); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Escape');
+  await choose(p, 'Add', 'Pause for a question'); await typing(p, 'What happens next?');
+  // Finish says when the pictures end first.
+  await p.keyboard.press('Escape'); await p.keyboard.press('End'); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Control+e');
+  await p.getByRole('dialog', { name: 'Finish the video' }).getByText(/^The pictures end at 0:\d\d and the video at 0:\d\d\./).waitFor();
 }
 
 export async function features(s, base, axe, out) {
@@ -76,7 +116,7 @@ export async function features(s, base, axe, out) {
   // The menus hold everything, with the mouse and with the keys alone.
   const items = async (m) => { const l = await (await menu(p, m)).getByRole('menuitem').evaluateAll((x) => x.map((e) => e.querySelector('.ctx-l').textContent)); await p.keyboard.press('Escape'); return l; };
   assert.deepEqual(await items('File'), ['New…', 'Open from the list…', 'Save', 'Save as a new video…', 'Video size and background…', 'Finish the video…', 'Discard changes']);
-  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Delete', 'Delete and close the gap']);
+  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Keep only the selection', 'Delete', 'Delete and close the gap']);
   assert.deepEqual(await items('Add'), ['Video, picture or sound…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
   assert.deepEqual(await items('Help'), ['Search the menus', 'Keyboard shortcuts']);
   await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).focus(); await p.keyboard.press('ArrowDown'); await p.locator('.document-menu-popup[aria-label="File"]').waitFor(); await p.keyboard.press('ArrowRight'); await p.locator('.document-menu-popup[aria-label="Edit"]').waitFor(); await p.keyboard.press('Escape');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { findUses, formatBytes, type ArchiveItem } from '../lib/archive';
 import { Window } from '../components/Window';
-import { captionScript, LIBRARY_LIMIT, minutes, mp4Possible, sameShape, sizeName, sizeOf, VIDEO_SIZES, type FinishChoices, type VideoFormat } from './finish';
+import { captionScript, LIBRARY_LIMIT, minutes, mp4Possible, pictureEnd, sameShape, sizeName, sizeOf, VIDEO_SIZES, type FinishChoices, type VideoFormat } from './finish';
 import { duration, type VideoProject } from './model';
 
 // Finish (Ctrl E): one window that makes the finished video, for My Files and lessons, to download, or both.
@@ -18,7 +18,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
     return () => void (on = false);
   }, [before?.id, Object.keys(before?.copies ?? {}).join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const long = duration(p), size = sizeOf(long, c.width, c.height, c.smaller), full = sizeOf(long, c.width, c.height);
-  const words = captionScript(p).length;
+  const words = captionScript(p).length, seen = pictureEnd(p);
   const tooBig = c.library && size > LIBRARY_LIMIT;
   const mp4 = mp4Possible(long, c.width, c.height, c.smaller);
   return (
@@ -61,6 +61,7 @@ export function FinishWindow({ project: p, before, onMake, onClose }: { project:
             </NSelect>
           </label>
         </div>
+        {seen > 0 && long - seen > 0.5 && <p className="vf-warn">The pictures end at {minutes(seen)} and the video at {minutes(long)}. After that there is only the background colour.</p>}
         {!sameShape(p, c.width, c.height) && <p className="vf-warn">This size is another shape. The whole video fits inside it, with the background colour around it.</p>}
         <label className="vf-choice"><input type="checkbox" checked={c.smaller} onChange={(e) => set({ smaller: e.target.checked })} /><b>Smaller file</b><small>For email and phones. About {formatBytes(sizeOf(long, c.width, c.height, true))} instead of {formatBytes(full)}.</small></label>
         {!mp4 && <p className="vf-warn">This video is too long for us to make an MP4 from this browser, so it will be a WebM. {c.smaller ? 'Google Chrome and Edge open it.' : 'A smaller file may fit.'}</p>}
