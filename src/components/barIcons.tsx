@@ -24,7 +24,8 @@ const ICONS: Record<string, ReactNode | ((bar?: string) => ReactNode)> = {
   textColour: (bar) => <><Letter t="A" y={14} s={16.5} />{bar && <Bar c={bar} />}</>,
   highlight: (bar) => (
     <>
-      <g transform="translate(10.9 7) rotate(45)">
+      {/* Without a colour bar it stands in the middle. */}
+      <g transform={`translate(10.9 ${bar ? 7 : 9}) rotate(45)`}>
         <path d="M-2.9-6.6a1 1 0 0 1 1-1h3.8a1 1 0 0 1 1 1V1.4h-5.8zM-2.9 1.4v1.2L-1.6 4.5h3.2l1.3-1.9V1.4" />
         <path d="M-1.6 4.5h3.2v1.3l-3.2 1.7z" fill="currentColor" stroke="none" />
       </g>
