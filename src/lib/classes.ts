@@ -103,7 +103,8 @@ export function makeClassCode(name: string) {
 
 // Creates the class and reserves a unique class code in one transaction.
 export type ClassKind = 'language' | 'training';
-export async function createClass(teacherId: string, input: { name: string; level: string; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown> }) {
+// teacherName: learners see it in Messages.
+export async function createClass(teacherId: string, input: { teacherName?: string | null; name: string; level: string; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown> }) {
   const classRef = doc(collection(db, 'classes'));
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = makeClassCode(input.name);
@@ -125,6 +126,7 @@ export async function createClass(teacherId: string, input: { name: string; leve
       if (orgRef && count !== null) tx.update(orgRef, { 'usage.classes': count });
       tx.set(classRef, {
         teacherId,
+        ...(input.teacherName ? { teacherName: input.teacherName } : {}),
         name: input.name,
         level: input.level,
         themeColor: input.themeColor,

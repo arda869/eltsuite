@@ -4,6 +4,7 @@ import { LessonStylePicker } from './LessonStylePicker';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 import { closeUnlessTyped } from '../lib/ask';
+import { useAuth } from '../lib/auth';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
@@ -19,6 +20,7 @@ import { theme, THEMES, type ThemeKey } from '../lib/themes';
 const COURSES = ['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL'];
 
 export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: string; onClose: () => void; onCreated: (id: string) => void }) {
+  const { user } = useAuth();
   const account = useAccount(teacherId);
   const [more, setMore] = useState(false);
   const [trainingProfile,setTrainingProfile]=useState(defaultTrainingProfile);
@@ -46,7 +48,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     try {
       const org = currentOrg();
       const pol = org?.policy;
-      const id = await createClass(teacherId, { name: name.trim(), level: kind === 'training' ? course.trim() || 'Teacher training' : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
+      const id = await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || 'Teacher training' : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
       onCreated(id);
     } catch (err) {
       console.error(err);

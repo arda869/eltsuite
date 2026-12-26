@@ -94,9 +94,9 @@ ${block('cando')}
 ${raw({ type: 'reflect', attrs: { id: newId(), about: 'peer', title: 'Feedback on your partner’s story', pairing: 'learners', share: true, pairs: {}, items: [{ id: newId(), type: 'stars', prompt: 'How interesting was {name}’s story?' }, { id: newId(), type: 'text', prompt: 'One thing {name} did really well' }] } })}
 `;
 
-export async function createDemoClass(teacherId: string, onStep?: (s: string) => void) {
+export async function createDemoClass(teacherId: string, onStep?: (s: string) => void, teacherName?: string | null) {
   onStep?.('Making the class');
-  const id = await createClass(teacherId, { name: 'Demo class', level: 'B1', themeColor: 'flame' });
+  const id = await createClass(teacherId, { teacherName, name: 'Demo class', level: 'B1', themeColor: 'flame' });
   const c = await getClass(id);
   if (!c) throw new Error('missing');
   onStep?.('Adding 6 learners');

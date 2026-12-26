@@ -176,6 +176,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
     try {
       const cos = co.filter((u) => u !== who);
       const id = await createClass(who, {
+        teacherName: org.teachers[who]?.name,
         name: name.trim(),
         level: kind === 'training' ? course.trim() || 'Teacher training' : level,
         themeColor: 'flame',
