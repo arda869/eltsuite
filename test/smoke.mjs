@@ -11016,6 +11016,8 @@ const J = {
     await ws.getByText('Page 1 of 8', { exact: true }).waitFor({ timeout: 40000 });
     await ws.getByRole('button', { name: 'Next page', exact: true }).click();
     await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
+    // Two quick presses are two pages, there and back.
+    for (const [way, at] of [['Next page', 4], ['Previous page', 2]]) { await ws.getByRole('button', { name: way, exact: true }).evaluate((x) => { x.click(); x.click(); }); await ws.getByText(`Page ${at} of 8`, { exact: true }).waitFor(); await p.waitForTimeout(700); await ws.getByText(`Page ${at} of 8`, { exact: true }).waitFor(); }
     await ws.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
     await ws.getByRole('button', { name: 'Whole page', exact: true }).click();
