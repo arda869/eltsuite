@@ -1,3 +1,4 @@
+import { isLate } from '../../functions/learning/late.js';
 import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
 import { isSelfPractice } from './itemKind';
@@ -17,7 +18,7 @@ export const nextLesson = (items: Item[], now = Date.now()): Item | undefined =>
 export function allTaught(items: Item[], now = Date.now()): number {
   const lessons = items.filter((i) => i.type === 'lesson');
   if (!lessons.length || !lessons.every((i) => isTaught(i, now))) return 0;
-  return items.some((i) => i.type !== 'lesson' && i.due && i.due > now) ? 0 : lessons.length;
+  return items.some((i) => i.type !== 'lesson' && i.due && !isLate(now, i.due)) ? 0 : lessons.length;
 }
 
 // The topic a new thing goes in: the next lesson's, or the open one furthest down the list, or the latest.
@@ -40,7 +41,7 @@ export function dateOnRow(i: Pick<Item, 'type' | 'schedule' | 'due'>, now = Date
   if (i.type === 'lesson') return i.schedule?.at ? day(i.schedule.at, now) : '';
   if (!i.due) return '';
   const days = dayDiff(now, i.due);
-  if (i.due < now) return `Was due ${day(i.due, now)}`;
+  if (isLate(now, i.due)) return `Was due ${day(i.due, now)}`;
   return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? new Date(i.due).toLocaleDateString('en-GB', { weekday: 'long' }) : day(i.due, now));
 }
 

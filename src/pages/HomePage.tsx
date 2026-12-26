@@ -1,3 +1,4 @@
+import { isLate } from '../../functions/learning/late.js';
 import { dayDiff, daysAgo } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
@@ -128,7 +129,7 @@ export function HomePage() {
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
       ...(withClasses ? [...(hand ?? [])] : []).sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
-      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${i.due! < now ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
+      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
   }, [chats, hand, active, items, uid, withClasses]);
 

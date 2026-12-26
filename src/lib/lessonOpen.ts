@@ -1,3 +1,4 @@
+import { isLate } from '../../functions/learning/late.js';
 import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
 
@@ -19,7 +20,7 @@ export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefine
 // The time is always said: 23:59 for the teacher can be the middle of the next morning for a learner.
 export function dueText(ms: number, now = Date.now()) {
   const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = dayDiff(now, ms);
-  if (days === 0) return `${ms < now ? 'Was due' : 'Due'} today ${time}`;
+  if (days === 0) return `${isLate(now, ms) ? 'Was due' : 'Due'} today ${time}`;
   if (days === 1) return `Due tomorrow ${time}`;
   if (days < 0) return `Was due ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
   return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;

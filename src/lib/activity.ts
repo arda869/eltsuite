@@ -1,3 +1,4 @@
+import { stillLate } from '../../functions/learning/late.js';
 import { dayDiff, daysAgo } from './days';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
@@ -44,7 +45,7 @@ export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): 
   const task = await taskTitle(classId, a.itemId, a.taskId);
   const pct = a.checked && a.total ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
   const where = item ? `${item.title} · ${task}` : task;
-  const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: !!a.late };
+  const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: item ? stillLate(a, item.due) : !!a.late };
   if (a.submittedAt) return { ...base, at: Math.max(a.submittedAt, ms(a.updatedAt)), kind: 'submit', title: 'Handed in', pct };
   if (a.checked) return { ...base, at: ms(a.updatedAt), kind: 'check', title: pct === null ? 'Checked their answers' : `Checked: ${a.score ?? 0} of ${a.total}`, pct };
   return { ...base, at: ms(a.updatedAt), kind: 'work', title: 'Worked on' };
@@ -56,7 +57,7 @@ export function useLearnerTimeline(classId: string, uid: string, learnerId: stri
   const [list, setList] = useState<Activity[] | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [turn, setTurn] = useState(0);
-  const itemKey = items.map((i) => i.id + i.title).join();
+  const itemKey = items.map((i) => `${i.id}${i.title}${i.due ?? ''}`).join();
   useEffect(() => {
     if (!classId || !uid) return;
     let dead = false;

@@ -1,3 +1,4 @@
+import { stillLate } from '../../functions/learning/late.js';
 import { localDay } from './days';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -90,7 +91,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const status: Status = examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
   const pct = outOf > 0 ? Math.round((score / outOf) * 100) : null;
-  return { status, score, total: outOf, pct, late: mine.some((a) => a.late), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  return { status, score, total: outOf, pct, late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
 
 // How far the class has got with one item: learners who have handed it in (or finished it)

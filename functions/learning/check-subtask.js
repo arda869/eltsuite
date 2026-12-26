@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
+import { isLate } from './late.js';
 import { topicLetsIn, waitingFor } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -78,7 +79,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
           return { score: sum.score + s.got, total: sum.total + s.max };
         }, { score: 0, total: 0 });
         const toMark = toMarkIds(allQuestions, fullKey, responses);
-        Object.assign(update, totals, { toMark, waiting: waitingFor(toMark, answer.get('marks'), answer.get('corrections')), checked: true, submittedAt: now, attempts: (answer.get('attempts') ?? 0) + 1 });
+        Object.assign(update, totals, { toMark, waiting: waitingFor(toMark, answer.get('marks'), answer.get('corrections')), checked: true, submittedAt: now, late: isLate(now, i.due), attempts: (answer.get('attempts') ?? 0) + 1 });
       }
       tx.update(answerRef, update);
     }

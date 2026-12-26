@@ -6233,6 +6233,41 @@ const J = {
     if ((await wrote.innerText()).trim() !== 'go') throw Error('A learner’s exam answers should show as soon as the results are shared.');
     return s;
   },
+  'Due dates: the whole last minute is on time, and moving the date later takes “late” off everywhere': async (b) => {
+    const s = await session(b); const p = s.p;
+    const { classId, itemId } = s.demo;
+    // Checked by the server's own code, with the page's clock in the last minute and just after it.
+    const due = await p.evaluate(async ({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/`, due = new Date().setHours(12, 0, 0, 0);
+      const gap = { kind: 'task', title: 'Finish the sentence', instructions: 'Write one word.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' } }, { type: 'text', text: ' home.' }] }] } };
+      fs[root + 'due-work'] = { ...fs[root + itemId], title: 'Due work', type: 'practice', hidden: false, locked: false, schedule: null, due, taskCount: 1, mode: undefined };
+      fs[`${root}due-work/tasks/due-t`] = gap; fs[`${root}due-work/tasks/due-t/private/key`] = { g: { kind: 'gap', answers: ['went'] } };
+      localStorage.setItem('mockfs', JSON.stringify(fs)); return due;
+    }, { classId, itemId });
+    const clock = (t) => { const c = Date.now() - t; return `(() => { const R = Date, off = ${-c}; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }; })()`; };
+    const learner = async (name, at) => {
+      const l = await s.ctx.newPage(); await l.addInitScript(clock(at));
+      await l.goto(`${BASE}/dev.html?as=${name}`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+      await l.goto(`${BASE}/learn/due-work`); await l.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+      await l.getByRole('button', { name: /^Check/ }).first().click();
+      const uid = await l.evaluate(() => sessionStorage.getItem('mockuid'));
+      await l.waitForFunction(([c, u]) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/answers/due-t_${u}`]?.checked, [classId, uid]);
+      return { l, answer: () => l.evaluate(([c, u]) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/answers/due-t_${u}`], [classId, uid]) };
+    };
+    const mia = await learner('Mia', due + 20_000), leo = await learner('Leo', due + 5 * 60_000);
+    if ((await mia.answer()).late !== false) throw Error('Work checked in the last minute should be on time.');
+    const was = await leo.answer(); if (was.late !== true) throw Error('Work checked five minutes later should be late.');
+    await p.goto(`${BASE}/class/${classId}`);
+    await p.getByRole('button', { name: 'More for Due work', exact: true }).click({ timeout: 30000 }); await p.getByRole('menuitem', { name: 'Results', exact: true }).click();
+    const late = async (n) => { await p.getByText(new RegExp(`· ${n} late`)).first().waitFor({ timeout: 30000 }); };
+    await late(1);
+    await leo.l.goto(`${BASE}/`); await leo.l.getByText(/ · late/).first().waitFor({ timeout: 30000 });
+    // The teacher moves it later: the report and the learner's Home say so by themselves.
+    await p.evaluate(async ([c, due]) => { const { updateItem } = await import('/src/lib/classes.ts'); await updateItem(c, 'due-work', { due }); }, [classId, due + 3600_000]);
+    await late(0); await leo.l.waitForFunction(() => document.body.innerText.includes('Due work') && !/ · late/.test(document.body.innerText));
+    const now = await leo.answer(); if (now.submittedAt !== was.submittedAt || now.score !== was.score) throw Error('Moving a due date changed when work came in, or its score.');
+    return s;
+  },
   'Recording and Video editors: one top bar in board order, every control 36 px, one filled button, menus with the one chevron (SOW-002, 1.20)': async (b) => {
     const s = await session(b); const p = s.p;
     await p.setViewportSize({ width: 1440, height: 900 });

@@ -1,3 +1,4 @@
+import { isLate } from '../../functions/learning/late.js';
 import { dayDiff } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
@@ -283,7 +284,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                       </Link>
                     )}
                     <span className="todo-meta">
-                      {i.due && <span className={'todo-due' + (i.due < serverNow() && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due, serverNow())}</span>}
+                      {i.due && <span className={'todo-due' + (isLate(serverNow(), i.due) && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due, serverNow())}</span>}
                       {i.type === 'exam' && i.exam?.minutes && !i.due ? <span className="hint">{i.exam.minutes} min</span> : null}
                       <span className={'rp-status s-' + r.status}>
                         {i.type === 'exam' && i.examReleased && (r.status === 'submitted' || r.status === 'marked') ? 'Results ready' : STATUS_LABEL[r.status]}

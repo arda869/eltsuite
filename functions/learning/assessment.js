@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
 import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
+import { isLate } from './late.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
 
@@ -62,10 +63,11 @@ export function resultOf({ content, key, sharedPicks }, responses, agreed, exam 
   return { ...total, ungradedIds: Object.keys(key).filter(id => key[id]?.ungraded), toMark: toMarkIds(questions, key, responses), ...(Object.keys(blank).length ? { blank } : {}) };
 }
 
-// The fields an answer gets when it is checked.
-export const checkedFields = (answer, result, at, due) => ({
+// The fields an answer gets when it is checked. `was`: what was decided when an exam was handed in. One handed in on
+// time stays on time, also when the due date is moved earlier before the results are shared.
+export const checkedFields = (answer, result, at, due, was) => ({
   ...result, waiting: waitingFor(result.toMark, answer?.marks, answer?.corrections), checked: true, submittedAt: at,
-  attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: !!due && at > due,
+  attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: was !== false && isLate(at, due),
 });
 
 export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
@@ -88,10 +90,11 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
   if (!await topicLetsIn(root, item, now)) throw denied();
   const scope = i.type === 'exam' ? `i_${itemId}` : t.exam ? `t_${taskId}` : null;
-  let handedIn = null;
+  let handedIn = null, was;
   if (scope) {
     const run = await root.collection('examRuns').doc(`${scope}_${uid}`).get();
     handedIn = run.get('submittedMs') ?? null;
+    was = run.get('late');
     if (!run.exists || !run.get('submittedMs') || !(i.type === 'exam' ? i.examReleased : t.examReleased)) throw denied();
   }
   const { content, key, sharedPicks } = await readTask(root, taskRef, t);
@@ -106,7 +109,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     // A part of a handed-in exam that was left empty has nothing saved. Its results are shared too.
     if (!answer.exists && scope && action === 'check') {
       tx.set(answerRef, { learnerUid: uid, learnerId: member.get('learnerId'), itemId, taskId, responses: {},
-        ...checkedFields(null, resultOf({ content, key, sharedPicks }, {}, agreed, true), handedIn, i.due) });
+        ...checkedFields(null, resultOf({ content, key, sharedPicks }, {}, agreed, true), handedIn, i.due, was) });
       return { key, checked: true };
     }
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('itemId') !== itemId
@@ -138,7 +141,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
-      tx.update(answerRef, checkedFields(answer.data(), resultOf({ content, key, sharedPicks }, responses, agreed, !!scope), handedIn ?? now, i.due));
+      tx.update(answerRef, checkedFields(answer.data(), resultOf({ content, key, sharedPicks }, responses, agreed, !!scope), handedIn ?? now, i.due, was));
     }
     return { key, checked: true };
   });
@@ -242,7 +245,7 @@ async function examTasks(root, exam) {
 }
 
 function closeRun(tx, root, exam, run, at) {
-  tx.update(root.collection('examRuns').doc(`${exam.scope}_${run.uid}`), { submittedMs: at, submittedAt: FieldValue.serverTimestamp() });
+  tx.update(root.collection('examRuns').doc(`${exam.scope}_${run.uid}`), { submittedMs: at, submittedAt: FieldValue.serverTimestamp(), late: isLate(at, exam.item.get('due')) });
   if (!exam.whole) return;
   // Progress screens read class answers. A server-only marker makes hand-in visible even
   // when no question has been checked and without releasing the exam's answer key.
@@ -275,7 +278,7 @@ async function markRun(db, root, exam, tasks, run) {
     if (exam.released) await db.runTransaction(async tx => {
       const now = await tx.get(answerRef);
       if (now.exists && now.get('checked')) return;
-      const fields = checkedFields(now.exists ? now.data() : null, result, run.submittedMs, exam.item.get('due'));
+      const fields = checkedFields(now.exists ? now.data() : null, result, run.submittedMs, exam.item.get('due'), run.late);
       if (now.exists) tx.update(answerRef, fields);
       else tx.set(answerRef, { learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: task.id, responses: {}, ...fields });
     });
@@ -315,7 +318,7 @@ export async function settleExam(db, auth, data, now = Date.now()) {
         return end;
       });
       if (!at) continue;
-      run.submittedMs = at; closed++;
+      run.submittedMs = at; run.late = isLate(at, exam.item.get('due')); closed++;
     }
     const old = have.get(run.uid);
     if (again || !old || old.submittedMs !== run.submittedMs || (exam.released && !old.released)) todo.push(run);
@@ -357,7 +360,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
     const run = existing.data(), end = endOf(run, exam.settings.minutes);
     if (ifOver && (!end || now < end)) return { submittedMs: null, now };
     closeRun(tx, root, exam, run, now);
-    return { submittedMs: now, run: { ...run, submittedMs: now } };
+    return { submittedMs: now, run: { ...run, submittedMs: now, late: isLate(now, exam.item.get('due')) } };
   });
   if (!result.run) return result;
   // The exam is handed in whatever happens here: what isn't marked now is marked when a teacher opens the class.
