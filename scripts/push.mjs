@@ -4,6 +4,7 @@ import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { sendDevices } from '../functions/push-delivery.js';
+import { groupName } from '../functions/messaging/group-name.js';
 
 initializeApp({ credential: applicationDefault(), projectId: 'lesson-lit' });
 const db = getFirestore();
@@ -40,7 +41,7 @@ for (const c of chats.docs) {
   for (const k of d.members ?? []) {
     const list = byKey.get(k);
     if (!list || d.last.by === k || (d.seen?.[k] ?? 0) >= d.lastAt || (d.pushed?.[k] ?? 0) >= d.lastAt) continue;
-    const title = d.kind === 'group' ? d.title || 'Group' : d.names?.[d.last.by] ?? 'New message';
+    const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
     const who = (d.last.name || '').split(' ')[0];
     const result = await send(list, { title, body: d.kind === 'group' ? `${who}: ${d.last.text}` : d.last.text, link: `/messages?c=${c.id}`, tag: 'chat-' + c.id });
     if (result.complete) { patch[`pushed.${k}`] = d.lastAt; sent++; }

@@ -11,7 +11,7 @@ import { useAuth } from '../lib/auth';
 import { isLearnerEmail } from '../lib/learners';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
-import { acceptColleague, copyLessonInto, copyMediaToArchive, copyTasksInto, readColleagueLink, readShare, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
+import { acceptColleague, copyLessonInto, copyMediaToArchive, copyTasksInto, readColleagueLink, readShare, nameInLink, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
 import { addTask, tasksCol } from '../lib/tasks';
 import { newCollab } from '../editor/CollabNode';
 import { copyState } from '../collab/provider';
@@ -34,9 +34,10 @@ import type { Responses } from '../lib/tasks';
 
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { useSignUpOpen } from '../lib/signup';
+import { AskForInvitation } from '../public/AskInvitation';
 export { AFTER_SIGN_IN };
 
-function SignInFirst({ what }: { what: string }) {
+function SignInFirst({ what, from }: { what: string; /** An invitation from a colleague: their name, or '' when the link doesn’t say. */ from?: string }) {
   const navigate = useNavigate();
   // While sign-up is closed, a colleague without an account needs their invitation.
   const open = useSignUpOpen();
@@ -50,13 +51,15 @@ function SignInFirst({ what }: { what: string }) {
   };
   return (
     <div className="sp-empty">
-      <UiIcon name="lock" size={26} />
-      <h1 className="page-title">Sign in to open {what}</h1>
-      <p className="hint">Sign in, and you come straight back here.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
+      <UiIcon name={from === undefined ? 'lock' : 'groups'} size={26} />
+      <h1 className="page-title">{from === undefined ? `Sign in to open ${what}` : `${from || 'A teacher'} invites you to be colleagues`}</h1>
+      {from !== undefined && <p>Colleagues on ELT Suite can share lessons and files, and write to each other.</p>}
+      <p className="hint">Sign in, and you come straight back here{from === undefined ? '' : ' to accept'}.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
       <span className="sp-ways">
         <button type="button" className="btn primary" onClick={() => go('/signin')}>Sign in</button>
         {!open && <button type="button" className="btn" onClick={() => go('/signin?invite')}>I have an invitation</button>}
       </span>
+      {from !== undefined && !open && <p className="hint">No account yet? This link doesn’t make one. Teacher accounts are by invitation for now. If your organisation uses ELT Suite, ask its admins for an invitation. If not, <AskForInvitation>ask us for one</AskForInvitation>. Then open this link again.</p>}
     </div>
   );
 }
@@ -366,7 +369,7 @@ export function ColleagueJoin() {
     if (teacher) readColleagueLink(token).then(setFrom, () => setFrom(null));
   }, [token, teacher]);
   if (!ready) return <Loader label="Opening" />;
-  if (!teacher) return <Shell title="Invitation">{<SignInFirst what="this invitation" />}</Shell>;
+  if (!teacher) return <Shell title="Invitation">{<SignInFirst what="this invitation" from={nameInLink(window.location.hash)} />}</Shell>;
   if (from === undefined) return <Shell title="Invitation">{<Loader label="Opening the invitation" />}</Shell>;
   if (from === null) return <CantOpen title="This invitation has ended" actions={<Link className="btn primary" to="/people">Go to People</Link>}>Ask your colleague for a new link.</CantOpen>;
   const accept = async () => {

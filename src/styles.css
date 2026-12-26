@@ -8366,9 +8366,10 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .fw-list label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 14px; }
 .fw-list label:hover, .fw-list label.on { background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .fw-g { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); }
-/* Room at the end of the last line for the time (and, on yours, the ticks), so the words never touch it. */
-.bub-doc:not(.has-blocks) .para:last-child > p::after, .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 62px; }
-.bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 84px; }
+/* Room at the end of the last line for the time (and, on yours, the ticks), so the words never touch it. “edited” needs more. */
+.bub-box.is-edited { --edited: 52px; }
+.bub-doc:not(.has-blocks) .para:last-child > p::after, .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(62px + var(--edited, 0px)); }
+.bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(84px + var(--edited, 0px)); }
 .bub-meta .bub-ticks { margin-left: 5px; }
 /* Messages on a phone: the list fits the screen; long names and last messages are cut short with … */
 @media (max-width: 820px) { .msg { grid-template-columns: minmax(0, 1fr); } }

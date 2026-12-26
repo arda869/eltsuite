@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { dockOpen } from '../../components/ChatDock';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
 import { Loader } from '../../components/Loader';
@@ -12,6 +12,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
+import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
 import { chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
@@ -164,6 +165,11 @@ function People() {
   }, []);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => void mainRef.current?.scrollTo?.({ top: 0 }), [inviting, home]);
+
+  // A chat they open themselves, here or from another page, takes the cursor. One that was there as the page loaded, or
+  // that Back brought back, doesn't.
+  const came = useNavigationType();
+  useEffect(() => (cid && came === 'PUSH' ? writeSoon(() => messageBox(mainRef.current)) : undefined), [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openC = (id: string) => goto({ c: id });
   // Someone chosen from the list: their chat, or the page that starts one.

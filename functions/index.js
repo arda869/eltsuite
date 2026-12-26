@@ -43,6 +43,7 @@ import { sendDevices } from './push-delivery.js';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { groupName } from './messaging/group-name.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
@@ -135,7 +136,7 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   const call = d?.call;
   if (call?.at && !call.ended && before?.call?.at !== call.at && Date.now() - call.at < 60e3) {
     const keys = (d.members ?? []).filter((k) => k !== call.by);
-    const title = d.kind === 'group' ? d.title || 'Group call' : call.byName || 'Incoming call';
+    const title = d.kind === 'group' ? groupName(d) : call.byName || 'Incoming call';
     if (keys.length) await sendTo(keys, { title: String(title).slice(0, 80), body: callBody(call.kind, call.byName), link: `/messages?c=${event.params.chatId}`, tag: 'call-' + event.params.chatId, call: '1' }, 60);
   }
   if (!d?.last || !d.lastAt || before?.lastAt === d.lastAt) return;
@@ -148,7 +149,7 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   const quietNow = new Set(quietDocs.filter((q) => q.exists && Number(q.get('until')) > Date.now()).map((q) => q.id));
   const loud = to.filter((k) => !quietNow.has(k));
   if (!loud.length) return;
-  const title = d.kind === 'group' ? d.title || 'Group' : d.names?.[d.last.by] ?? 'New message';
+  const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
   const who = String(d.last.name || '').split(' ')[0];
   const body = d.kind === 'group' ? `${who}: ${d.last.text}` : d.last.text || '';
   const data = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), link: `/messages?c=${event.params.chatId}`, tag: 'chat-' + event.params.chatId };

@@ -8,6 +8,7 @@ import { serverNow } from './serverTime';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
+import { groupName } from '../../functions/messaging/group-name.js';
 import { groupWithout, managesGroup } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
@@ -28,6 +29,7 @@ export type Chat = {
   roles: Record<string, 'teacher' | 'learner'>;
   kind: 'dm' | 'group';
   title?: string;
+  usual?: string; // the name a group was given when nobody typed one (functions/messaging/group-name.js)
   classId?: string | null; // set when learners are in it: their teachers can read it
   createdBy: string;
   at: number;
@@ -37,6 +39,7 @@ export type Chat = {
   seen?: Record<string, number>; // when each person last opened it (for unread counts; private)
   read?: Record<string, number>; // read receipts: as seen, but only from people who share them
   got?: Record<string, number>; // when each person's app last received its messages (delivered)
+  nothingNew?: boolean; // only on this device: its last message was taken back, and nothing before it is unread
   hidden?: Record<string, number>; // deleted from this person's list (and its messages before then); a new message brings it back
 };
 export type Msg = {
@@ -67,7 +70,31 @@ export type ChatAnswer = { by: string; name: string; at: number; responses: Reco
 const col = collection(db, 'chats');
 export const msgsCol = (chatId: string) => collection(db, 'chats', chatId, 'msgs');
 
+// Someone took back their last message. The chat is new only if they wrote something else I haven't read: a chat keeps
+// no more than its last message, so the others are looked up, once.
+const takenBack = (c: Chat, me: string) => !!c.last?.deleted && unreadIn(c, me);
+const backKey = (c: Chat, me: string) => [c.id, c.lastAt, c.searchRev ?? 0, c.seen?.[me] ?? 0].join();
+const stillNew = new Map<string, Promise<boolean>>();
+const anyNew = (c: Chat, me: string) => {
+  const key = backKey(c, me), had = stillNew.get(key);
+  if (had) return had;
+  const from = Math.max(c.seen?.[me] ?? 0, c.hidden?.[me] ?? 0);
+  const p = getDocs(query(msgsCol(c.id), where('at', '>', from), orderBy('at', 'desc'), limit(50))).then((s) => s.docs.some((d) => d.data().by !== me && !d.data().deleted), () => (stillNew.delete(key), true));
+  stillNew.set(key, p);
+  return p;
+};
 export function useChats(me?: string) {
+  const all = useChatList(me);
+  const [news, setNews] = useState<Record<string, boolean>>({});
+  const asked = me && all ? all.filter((c) => takenBack(c, me)) : [], key = asked.map((c) => backKey(c, me!)).join('|');
+  useEffect(() => {
+    let live = true;
+    for (const c of asked) void anyNew(c, me!).then((some) => live && setNews((x) => ({ ...x, [backKey(c, me!)]: some })));
+    return () => void (live = false);
+  }, [key, me]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => (key && me && all ? all.map((c) => (takenBack(c, me) && !news[backKey(c, me)] ? { ...c, nothingNew: true } : c)) : all), [all, key, news, me]);
+}
+function useChatList(me?: string) {
   const [list, setList] = useState<Chat[] | null>(null);
   useEffect(() => {
     setList(null);
@@ -89,7 +116,7 @@ export function withShownNames(list: Chat[] | null, nameFor?: (key: string, name
   if (!list || !nameFor) return list;
   return list.map((c) => ({ ...c, names: Object.fromEntries(Object.entries(c.names).map(([k, v]) => [k, c.roles?.[k] === 'learner' ? nameFor(k, v) : v])) }));
 }
-export const unreadIn = (c: Chat, me: string) => !!c.last && c.last.by !== me && (c.seen?.[me] ?? 0) < c.lastAt;
+export const unreadIn = (c: Chat, me: string) => !c.nothingNew && !!c.last && c.last.by !== me && (c.seen?.[me] ?? 0) < c.lastAt;
 export function useUnread(me?: string) {
   const chats = useChats(me);
   return useMemo(() => (chats ?? []).filter((c) => me && unreadIn(c, me)).length, [chats, me]);
@@ -282,7 +309,7 @@ export function react(c: Chat, m: Msg, r: string, me: string) {
 }
 
 export const isSelf = (c: Chat) => c.kind === 'dm' && c.members.length === 1;
-export const chatTitle = (c: Chat, me: string) => (isSelf(c) ? 'Notes to self' : c.kind === 'group' ? c.title || 'Group' : c.names[c.members.find((k) => k !== me) ?? ''] ?? 'Chat');
+export const chatTitle = (c: Chat, me: string) => (isSelf(c) ? 'Notes to self' : c.kind === 'group' ? groupName(c) : c.names[c.members.find((k) => k !== me) ?? ''] ?? 'Chat');
 
 // Who is typing: a time stamp in the live database while someone writes, cleared on send.
 export function setTyping(chatId: string, me: string, on: boolean) {

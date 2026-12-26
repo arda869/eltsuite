@@ -24,8 +24,8 @@
 .pp .bub .bub-box { padding: 10px 14px; border-radius: 16px; box-shadow: none; }
 .pp .bub .bub-box:has(> .bub-share), .pp .bub .bub-box:has(> .msg-call) { padding: 0; }
 .pp .bub .bub-doc, .pp .bub .bub-doc p, .pp .bub .bub-doc .para p { font-size: 14.5px; line-height: 1.45 !important; }
-:root .pp .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 32px; }
-:root .pp .bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: 54px; }
+:root .pp .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(32px + var(--edited, 0px)); }
+:root .pp .bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, :root .pp .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(54px + var(--edited, 0px)); }
 .pp .bub.theirs.last .bub-box { border-bottom-left-radius: 5px; }
 .pp .bub.mine.last .bub-box { border-bottom-right-radius: 5px; }
 .pp .chat-compose { padding: 8px 16px 16px; border-top: 0; }

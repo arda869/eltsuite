@@ -28,7 +28,7 @@ import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesToMark } from '../lib/needs';
 import { isLive } from '../lib/live';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
-import { useChats, unreadIn } from '../lib/chat';
+import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
 import { LessonPagesPic } from './LessonPagesPic';
@@ -131,7 +131,7 @@ export function HomePage() {
   const needs = useMemo(() => {
     const now = Date.now(), files = new Set(active.flatMap((c) => (waiting[c.id] ?? []).flatMap((a) => (answerNeeds(a, (items[c.id] ?? []).find((i) => i.id === a.itemId)).mark ? filesToMark(a) : []))));
     return [
-      ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
+      ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
       ...(withClasses ? (hand ?? []).filter((h) => files.has(h.id)) : []).sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
       ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);

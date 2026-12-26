@@ -18,9 +18,10 @@ import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
+import { messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
-import { managesGroup, mixesClasses } from '../lib/groupMembers';
+import { leavingMeans, managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
@@ -203,17 +204,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     else write();
   };
   const [edKey, setEdKey] = useState(0);
-  const focusAfterSend = useRef(false);
+  const focusAfterSend = useRef(false); // and as an older message opens to edit: the box is a new one each time
   useEffect(() => {
     if (!focusAfterSend.current) return;
     let timer = 0;
     let tries = 0;
     const focus = () => {
-      const editor = boxRef.current?.querySelector<HTMLElement>('.ProseMirror');
-      if (editor) {
-        editor.focus();
-        focusAfterSend.current = false;
-      } else if (++tries < 20) timer = window.setTimeout(focus, 16);
+      if (writeAtEnd(messageBox(boxRef.current))) focusAfterSend.current = false;
+      else if (++tries < 20) timer = window.setTimeout(focus, 16);
     };
     // A timer, not an animation frame: those stop while the window is out of sight.
     timer = window.setTimeout(focus, 0);
@@ -344,6 +342,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   };
   const startEdit = (m: Msg) => {
     if (!editing) before.current = content;
+    focusAfterSend.current = true;
     setEditing(m);
     setReplyTo(null);
     setContent(m.content ? mergeKey(m.content, m.key ?? {}) : EMPTY);
@@ -638,8 +637,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
-          {m.replyTo && (
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
+          {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
             </button>
@@ -738,7 +737,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {mine && !m.deleted && !isSelf(c) && <Ticks t={tickOf(c, m, me.key, receipts)} />}
           </span>
         </div>
-        {m.reactions && Object.values(m.reactions).some((l) => l.length) && (
+        {!m.deleted && m.reactions && Object.values(m.reactions).some((l) => l.length) && (
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
               <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
@@ -774,11 +773,12 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
 
 // Looking after a group: in its pane on the right in People, or from its menu where there is no pane.
 export async function renameTheGroup(c: Chat) {
-  const name = await askText('Rename the group', c.title ?? '', { ok: 'Rename' });
-  if (name?.trim() && name.trim() !== c.title) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group just now. Check your connection and try again.'));
+  const was = chatTitle(c, '');
+  const name = await askText('Rename the group', was, { ok: 'Rename' });
+  if (name?.trim() && name.trim() !== was) await renameGroup(c, name).catch(() => tell('We couldn’t rename the group just now. Check your connection and try again.'));
 }
 export async function leaveTheGroup(c: Chat, me: string) {
-  if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. Someone in it can add you again.`, { ok: 'Leave the group' }))) return false;
+  if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. ${leavingMeans(c, me)}`, { ok: 'Leave the group' }))) return false;
   await leaveGroup(c, me);
   return true;
 }
@@ -801,7 +801,7 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
     }
   };
   return (
-    <Window title="Add people" sub={c.title || 'Group'} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They see everything written here so far'}
+    <Window title="Add people" sub={chatTitle(c, '')} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They see everything written here so far'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!picked.length || busy || mixed} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>

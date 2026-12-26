@@ -19,7 +19,7 @@ import { useMyRecaps } from '../lib/recap';
 import { LearnerBar } from '../components/LearnerBar';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
-import { isUnread, readSeen, useThreads } from '../lib/discussion';
+import { useThreads, useUnreadThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
@@ -101,10 +101,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
   const threads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
-  const unreadThreads = useMemo(() => {
-    const seen = readSeen(classId);
-    return threads.filter((t) => t.approved && !t.hidden && t.by !== user?.uid && isUnread(t, seen)).length;
-  }, [threads, classId, user?.uid]);
+  const unreadThreads = useUnreadThreads(classId, threads, user?.uid);
   const inSection = visible.filter((i) => groupOf(i.type) === section);
   const groups = [
     ...[...topics].filter((tp) => !tp.hidden).sort((a, b) => a.order - b.order).map((tp) => ({ tp, list: inSection.filter((i) => i.topicId === tp.id).sort((a, b) => a.order - b.order) })),

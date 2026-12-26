@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { usualGroupName } from './group-name.js';
 
 // Who a teacher may write to: the learners of any class they teach or look in on, and their colleagues: the teachers
 // in their list, in their organisation, or in one of their classes. firestore.rules lets a page start a chat with one
@@ -116,13 +117,14 @@ export async function startChatFor(db, auth, data, now = Date.now()) {
   const found = await mayReach(db, uid, auth.token, others);
   refuseMissing(others, found, uid);
   const mine = words(data.me, 120) || profile.get('displayName') || 'Teacher';
+  const names = { [uid]: mine, ...Object.fromEntries(others.map((p) => [p.key, p.name])) }, typed = words(data.title, 200), usual = usualGroupName(members, names);
   const chat = {
     members,
-    names: { [uid]: mine, ...Object.fromEntries(others.map((p) => [p.key, p.name])) },
+    names,
     roles: { [uid]: 'teacher', ...Object.fromEntries(others.map((p) => [p.key, found.get(p.key).role])) },
     classId: others.map((p) => found.get(p.key)).find((x) => x.role === 'learner')?.classId ?? null,
     createdBy: uid, at: now, lastAt: now, seen: { [uid]: now },
-    ...(dm ? { kind: 'dm' } : { kind: 'group', title: words(data.title, 200) || [mine, ...others.map((p) => p.name)].map((n) => n.split(' ')[0]).filter(Boolean).join(', ') }),
+    ...(dm ? { kind: 'dm' } : { kind: 'group', title: typed || usual, ...(typed ? {} : { usual }) }),
   };
   try { await ref.create(chat); } catch (e) { if (e?.code !== 6) throw e; }
   return { id: ref.id };
