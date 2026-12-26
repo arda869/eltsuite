@@ -106,12 +106,28 @@ export function lengthText(mins: number) {
   if (mins < 60) return `${mins} min`;
   return mins % 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins / 60} h`;
 }
-// The next whole hour from now, or 9 in the morning on another day.
-export function niceStart(day: number) {
-  if (isToday(day)) {
-    const d = new Date();
-    d.setMinutes(0, 0, 0);
-    return d.getTime() + 3600e3;
+// The time a class usually starts, in minutes from midnight: what it has most often on this weekday, or on
+// any day when it has none on this one; the latest of two that are as common. Nothing when it has no times
+// yet, or already has that one on the day.
+export function usualMinutes(starts: number[], day: number): number | undefined {
+  const same = starts.filter((t) => new Date(t).getDay() === new Date(day).getDay());
+  const many = new Map<number, { n: number; last: number }>();
+  for (const t of same.length ? same : starts) {
+    const m = minutesOf(t), had = many.get(m);
+    many.set(m, { n: (had?.n ?? 0) + 1, last: Math.max(had?.last ?? 0, t) });
   }
-  return atMinutes(day, 9 * 60);
+  const best = [...many].sort(([, a], [, b]) => b.n - a.n || b.last - a.last)[0]?.[0];
+  return best === undefined || starts.includes(atMinutes(day, best)) ? undefined : best;
+}
+const FIRST_HOUR = 8, LAST_HOUR = 20; // when classes ordinarily start
+// The time a new session is offered: the class's usual one, or 9 in the morning. Today it is still to come: the
+// usual time, or the next whole hour a class could start; with none left, tomorrow.
+export function niceStart(day: number, usual: (day: number) => number | undefined = () => undefined, now = Date.now()) {
+  const own = usual(day);
+  if (!sameDay(day, now)) return atMinutes(day, own ?? 9 * 60);
+  if (own !== undefined && atMinutes(day, own) > now) return atMinutes(day, own);
+  const hour = Math.max(FIRST_HOUR, new Date(now).getHours() + 1);
+  if (own === undefined && hour <= LAST_HOUR) return atMinutes(day, hour * 60);
+  const next = addDays(startOfDay(day), 1);
+  return atMinutes(next, usual(next) ?? 9 * 60);
 }

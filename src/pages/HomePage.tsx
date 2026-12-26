@@ -203,7 +203,7 @@ export function HomePage() {
       const kick = now ? `Now · ${time(next.at)}` : `Next · ${when(next.at)}`;
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
       const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
-      if (next.c) return { c: next.c, text: said(kick, next.title, `${next.c.name}${next.o?.s.online ? ' · online' : ''}${last ? ` · Last time: ${last.title}` : ''}`, <>{next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
+      if (next.c) return { c: next.c, text: said(kick, next.title, `${next.c.name}${next.o?.s.online ? ' · online' : ''}${last ? ` · Last time: ${last.title}` : ''}`, <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
@@ -270,7 +270,7 @@ export function HomePage() {
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
             <ul className="hm-cards">{cards.slice(0, 8).map(({ c, next: n, session, last }) => {
-              const soon = session ?? (n && { title: n.title, at: n.schedule!.at });
+              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : (n && { title: n.title, at: n.schedule!.at });
               return (
                 <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>

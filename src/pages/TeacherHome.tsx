@@ -85,7 +85,7 @@ export function TeacherHome() {
   async function makeDemo() {
     if (!user) return;
     try {
-      const { classId } = await createDemoClass(user.uid, setDemoStep);
+      const { classId } = await createDemoClass(user.uid, setDemoStep, user.displayName);
       navigate(`/class/${classId}`);
     } catch (e) {
       console.error(e);

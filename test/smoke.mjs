@@ -8577,6 +8577,105 @@ const J = {
     await axe(s.p, 'Call history', A11Y_FOUND);
     return s;
   },
+  'Calendar and Home: New never offers the night, a double click adds once, and a lesson is chosen on the card for one date': async (b) => {
+    const s = await session(b), { demo } = s;
+    const saved = () => s.p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /^sessions\/[^/]+$/.test(k)).map(([, v]) => v));
+    // Late in the evening, on the teacher's own clock.
+    const late = await s.p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(23, 5, 0, 0); return d.getTime(); });
+    await s.p.clock.install({ time: late });
+    await s.p.goto(`${BASE}/timetable`); await see(s.p, '.ttb-col', 'the calendar'); await s.p.locator('.ttb-cal', { hasText: 'Demo class' }).waitFor();
+    const day = (n) => s.p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, n);
+    const offers = async (date, time, why) => {
+      const form = s.p.locator('.ttb-dialog'); await s.p.locator('.ttb-new').click(); await form.waitFor();
+      const got = [await form.locator('input[type=date]').inputValue(), await form.locator('input[type=time]').inputValue()].join(' ');
+      if (got !== `${date} ${time}`) throw Error(`New should offer ${why}: ${got}, not ${date} ${time}`);
+      return form;
+    };
+    let form = await offers(await day(1), '09:00', 'tomorrow morning');
+    await form.locator('input[type=time]').fill('17:45');
+    // Two clicks on Add: one session, and nothing opens on the hours behind.
+    await form.getByRole('button', { name: 'Add', exact: true }).dblclick();
+    await form.waitFor({ state: 'detached' }); await s.p.waitForTimeout(300);
+    if (await s.p.locator('.ttb-quick').count()) throw Error('A double click on Add opened a second box.');
+    if ((await saved()).length !== 1) throw Error('A double click should add one session: ' + (await saved()).length);
+    // The quick box, the same.
+    await s.p.keyboard.press('d'); await s.p.waitForTimeout(400);
+    await s.p.locator('.ttb-scroll').evaluate((e) => e.scrollTo({ top: 6 * 48, behavior: 'instant' }));
+    const col = await s.p.locator('.ttb-col').first().boundingBox(), y = await s.p.locator('.ttb-scroll').evaluate((e) => e.getBoundingClientRect().top);
+    await s.p.mouse.click(col.x + 60, y + 60); await see(s.p, '.ttb-quick', 'the quick box');
+    await s.p.locator('.ttb-quick').getByRole('button', { name: 'Save', exact: true }).dblclick();
+    await s.p.locator('.ttb-toast').waitFor(); await s.p.waitForTimeout(300);
+    if (await s.p.locator('.ttb-quick').count()) throw Error('A double click on Save opened a second quick box.');
+    if ((await saved()).length !== 2) throw Error('A double click should add one: ' + (await saved()).length);
+    // From now on the class has a usual time.
+    await s.p.evaluate(async ({ classId }) => {
+      const { getDocs, deleteDoc, collection, doc } = await import('/test/mock/firestore.ts');
+      for (const d of (await getDocs(collection({}, 'sessions'))).docs) await deleteDoc(doc({}, 'sessions', d.id));
+      const { addSession } = await import('/src/lib/sessions.ts'), at = new Date(); at.setDate(at.getDate() + 2); at.setHours(18, 30, 0, 0);
+      await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'class', classId, itemId: null, title: 'Demo class', start: at.getTime(), mins: 60, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null });
+    }, demo);
+    await s.p.keyboard.press('a'); await s.p.locator('.ttb-srow').first().waitFor();
+    form = await offers(await day(1), '18:30', 'the class’s usual time');
+    await s.p.waitForTimeout(400); await s.p.keyboard.press('Escape'); await form.waitFor({ state: 'detached', timeout: 5000 });
+    // The second time: Choose opens the list there, and the pick is for that date only.
+    const rows = s.p.locator('.ttb-srow'), lines = async () => (await rows.allInnerTexts()).map((x) => (x.includes('No lesson yet') ? '-' : 'L')).join('');
+    if (await lines() !== '---') throw Error('Each time should say “No lesson yet”: ' + (await rows.allInnerTexts()).join(' / '));
+    const lesson = await s.p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.mockfs)[`classes/${classId}/items/${itemId}`].title, demo);
+    await rows.nth(1).click();
+    const card = s.p.locator('.ttb-card');
+    const choose = card.getByRole('button', { name: 'Choose a lesson' });
+    await choose.click(); await s.p.getByRole('menu').waitFor();
+    if (await s.p.locator('.ttb-scope, .ttb-dialog').count()) throw Error('Choosing a lesson should ask nothing.');
+    await s.p.keyboard.press('Escape'); await s.p.getByRole('menu').waitFor({ state: 'detached' });
+    await choose.click(); await s.p.waitForTimeout(400); await axe(s.p, 'Choosing a lesson on a card', A11Y_FOUND);
+    await s.p.getByRole('menuitem', { name: lesson, exact: true }).click();
+    await card.getByRole('button', { name: `Open ${lesson}` }).waitFor();
+    await s.p.waitForTimeout(200); if (await lines() !== '-L-') throw Error('Only the second time should have the lesson: ' + await lines());
+    const itemAt = () => s.p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.mockfs)[`classes/${classId}/items/${itemId}`].schedule?.at ?? null, demo);
+    const one = (await saved()).find((x) => x.itemId); if (await itemAt() !== one.start) throw Error('The lesson should show the date it was chosen for.');
+    await s.p.locator('.ttb-toast').getByRole('button', { name: 'Undo' }).click();
+    await s.p.waitForFunction(() => document.querySelectorAll('.ttb-srow').length === 3 && [...document.querySelectorAll('.ttb-srow')].every((x) => x.innerText.includes('No lesson yet')));
+    if (await itemAt() !== null) throw Error('Undo should take the lesson’s date away again.');
+    // Changing the time still asks which.
+    await rows.nth(1).click(); await card.getByRole('button', { name: 'Edit', exact: true }).click(); await s.p.locator('.ttb-scope').waitFor(); await s.p.keyboard.press('Escape');
+    // Home: one button, which says where it goes, and the class's card says it has no lesson.
+    await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('link', { name: 'Open the class' }).waitFor();
+    if (await s.p.locator('.hm-acts').getByRole('button').count()) throw Error('Home has a second button to the same class.');
+    await s.p.locator('.hm-cards').getByText('No lesson yet', { exact: true }).waitFor();
+    return s;
+  },
+  'Search and Messages: a name is given once, dark mode finds Appearance, and a learner sees their teacher’s name': async (b) => {
+    const s = await session(b), { demo } = s;
+    const mia = await s.p.evaluate(({ classId }) => Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.startsWith(`classes/${classId}/learners/`) && JSON.parse(localStorage.mockfs)[k].displayName === 'Mia Chan').split('/')[3], demo);
+    await s.p.evaluate(async ({ classId, mia }) => {
+      const { openChat } = await import('/src/lib/chat.ts'), { addDoc, collection, updateDoc, doc } = await import('/test/mock/firestore.ts');
+      const id = await openChat({ key: 'teacher1', name: 'Arda', role: 'teacher' }, [{ key: mia, name: 'Mia Chan', role: 'learner', classId }]), now = Date.now();
+      await addDoc(collection({}, 'chats', id, 'msgs'), { by: mia, name: 'Mia Chan', text: 'I have a dentist appointment.', at: now });
+      await addDoc(collection({}, 'chats', id, 'msgs'), { by: 'teacher1', name: 'Arda', text: 'The dentist comes first.', at: now + 1 });
+      await updateDoc(doc({}, 'chats', id), { lastAt: now + 1 });
+    }, { ...demo, mia });
+    await s.p.goto(BASE + '/');
+    const found = async (words, want) => {
+      await s.p.keyboard.press('ControlOrMeta+k'); await s.p.locator('.sp-input').fill(words);
+      await s.p.waitForFunction((want) => want.every((t) => [...document.querySelectorAll('.sp-title')].some((x) => x.textContent === t)), want, { timeout: 15000 }).catch(async () => { throw Error(`“${words}” found: ${(await s.p.locator('.sp-title').allInnerTexts()).join(' / ')}`); });
+      await s.p.keyboard.press('Escape');
+    };
+    await s.p.locator('.hm-hello').waitFor();
+    await found('dentist', ['Mia Chan', 'You to Mia Chan']);
+    await found('dark mode', ['Appearance']);
+    await s.p.goto(`${BASE}/dev.html?as=Mia`); await s.p.waitForFunction(() => window.__mockDone);
+    await s.p.goto(BASE + '/messages'); await s.p.getByText('Arda', { exact: true }).first().waitFor();
+    if (await s.p.getByText('Your teacher', { exact: true }).count()) throw Error('A learner sees “Your teacher” for a teacher with a name.');
+    // A first class made from Home, without ever opening Classes, has its teacher's name too.
+    await s.p.goto(`${BASE}/dev.html?as=teacher`); await s.p.waitForFunction(() => window.__mockDone);
+    await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); fs['classes/' + classId].status = 'archived'; localStorage.mockfs = JSON.stringify(fs); }, demo);
+    await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('button', { name: 'Make a class' }).click();
+    const make = s.p.getByRole('dialog'); await make.locator('input').first().fill('Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
+    await s.p.waitForURL('**/class/**');
+    const named = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).find((x) => x?.name === 'Morning group' && x.classCode)?.teacherName);
+    if (named !== 'Arda') throw Error('A class made from Home should have its teacher’s name: ' + named);
+    return s;
+  },
   'Timetable video rooms: who is waiting, Start teaching with video only online, a call with a link, and old Rooms links': async (b) => {
     const s = await session(b);
     const { demo } = s;

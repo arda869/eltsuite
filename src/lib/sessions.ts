@@ -60,7 +60,7 @@ export type Undo = () => Promise<void>;
 // Changes keep that date right: the lesson it was moved from loses it, a time taken out is no longer it.
 // A date the teacher set another way is left alone, and so is everything else about the lesson.
 const lessonKey = (s?: Partial<Session> | null) => (s?.classId && s.itemId ? `${s.classId}/${s.itemId}` : '');
-async function lessonDates(was: New[], now: New[], set: boolean) {
+async function lessonDates(was: New[], now: New[], set: boolean | 'new') {
   const out: { ref: DocumentReference; from: unknown; to: unknown }[] = [];
   for (const key of new Set([...was, ...now].map(lessonKey).filter(Boolean))) {
     const [classId, itemId] = key.split('/');
@@ -72,7 +72,7 @@ async function lessonDates(was: New[], now: New[], set: boolean) {
     const first = (list: New[]) => { const ts = list.map(firstTime).filter((t): t is number => t !== null); return ts.length ? Math.min(...ts) : null; };
     const at = first(after), had = first(before);
     const ours = from?.at != null && (from.at === had || before.some((s) => s.start === from.at));
-    if (at === (from?.at ?? null) || !(ours || (set && at !== null && at !== had))) continue;
+    if (at === (from?.at ?? null) || !(ours || ((set === 'new' ? !before.length : set) && at !== null && at !== had))) continue;
     out.push({ ref, from, to: at === null ? null : { ...from, at } });
   }
   return out;
@@ -93,8 +93,8 @@ function put(batch: WriteBatch, { id, from, to }: Step) {
 }
 // The sessions and their lessons' dates change in one write. A teacher who may change the session but not
 // the lesson still changes the session.
-// set: the teacher gave the session its time, so its lesson takes it whatever date it had.
-async function change(steps: Step[], set = false): Promise<Undo> {
+// set: the teacher gave the session its time, so its lesson takes it whatever date it had; 'new': only a lesson just chosen does.
+async function change(steps: Step[], set: boolean | 'new' = false): Promise<Undo> {
   const some = (k: 'from' | 'to') => steps.flatMap((s) => (s[k] ? [s[k] as Session] : []));
   const dates = await lessonDates(some('from'), some('to'), set);
   const go = async (list: Step[], back: boolean) => {
@@ -137,7 +137,7 @@ export async function replaceOccurrence(series: Session, week: number, replaceme
   const undo = await change([
     { id: ref.id, from: null, to: { tz: localZone(), ...replacement, at: Date.now(), id: ref.id } },
     { id: series.id, from: series, to: without(series, week) },
-  ]);
+  ], 'new');
   noteFeature('timetable', ref.id);
   return { id: ref.id, undo };
 }

@@ -6,7 +6,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
-import { chatTitle, useChats } from '../lib/chat';
+import { chatTitle, isSelf, useChats } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
@@ -52,7 +52,7 @@ const SETTINGS: [string, string, string][] = [
   ['Sign out', '/settings#set-account', 'Log out leave'],
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
   ['Delete my account', '/settings#set-account', 'Remove account close'],
-  ['Appearance', '/settings#set-appearance-and-this-device', 'Light, dark, theme, device'],
+  ['Appearance', '/settings#set-appearance-and-this-device', 'Light mode, dark mode, night mode, theme, device'],
   ['Add ELT Suite to your home screen', '/settings#set-appearance-and-this-device', 'App install device phone'],
   ['Text size and reading', '/settings#set-text-size-and-reading', 'Larger text, clearer font, dyslexia, line focus, high contrast, letter spacing, line spacing, accessibility'],
   ['Keyboard shortcuts', '/settings#set-keyboard-shortcuts', 'Keys, change shortcuts, hotkeys'],
@@ -139,7 +139,9 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     void each(chats, 4, async (c) => {
       const title = chatTitle(c, me);
-      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: r.name ? `${r.name} in ${title}` : title, text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
+      // With one other person, their name says it all; what I wrote says so.
+      const from = (name: string) => isSelf(c) ? 'Notes to self' : c.kind === 'dm' ? (name === c.names[me] ? `You to ${title}` : title) : name ? `${name} in ${title}` : title;
+      for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
     }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
     return () => { live = false; work('messages', false); };
   }, [active, me, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
