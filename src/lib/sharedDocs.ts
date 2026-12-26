@@ -7,7 +7,8 @@ import { app, auth, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
 import { collabRef } from '../collab/provider';
-import { newId } from './tasks';
+import { newId, savable } from './tasks';
+import { TOOL, isTool, type ToolContent, type ToolKind, type UsedIn } from '../tools/model';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
@@ -59,6 +60,8 @@ export type SharedDoc = {
   textSize?: number; // a Collab document made since they start at 10.5 pt (collab/documentLayout.ts); older files have none
   start?: number; // a document made from a Word file: parts of the text it starts with
   mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
+  tool?: ToolContent; // a map, a chart, an AI conversation or a writing task (src/tools)
+  used?: Record<string, UsedIn>; // the lessons it has been added to, by task
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
   createdAt?: Timestamp;
@@ -68,11 +71,11 @@ export type SharedDoc = {
 const col = collection(db, 'sharedDocs');
 export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
-export type DocKind = 'game' | 'minigame' | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
-export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
+export type DocKind = 'game' | 'minigame' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
+export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 // What a file is called until its teacher names it.
-const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame }) {
+const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; tool?: ToolContent }) {
   const r = doc(col);
   await writeNamedFile(r, { owner: owner.uid, path }, title || untitled(kind), {
     path,
@@ -88,6 +91,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
+    ...(isTool(kind) && origin?.tool ? { tool: savable(origin.tool) as ToolContent } : {}),
     docKey: 'f' + newId() + newId(),
     members: {},
     memberIds: [],
@@ -210,7 +214,7 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
   // With `copy` the link asks at once whether to make a copy of their own.
   const link = docLink(d.id) + (copy ? '?copy' : '');
-  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
+  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   for (const p of people) {
     const chatId = await openChat(me, [p]);
@@ -229,7 +233,7 @@ export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], 
 // How much space a document takes: everything stored for it, measured now and then.
 export async function measureDoc(d: SharedDoc, extra = 0) {
   const v = await get(collabRef(d.docKey)).then((s) => s.val()).catch(() => null);
-  const size = (v ? JSON.stringify(v).length : 0) + extra;
+  const size = (v ? JSON.stringify(v).length : 0) + (d.tool ? JSON.stringify(d.tool).length : 0) + extra;
   if (Math.abs(size - (d.size ?? 0)) > 512) await updateDoc(doc(col, d.id), { size }).catch(() => {});
   return size;
 }

@@ -61,7 +61,7 @@ export function TemplateBrowser({ list, makeLabel, menu, busy, onMake, onClose }
         ))}
       </div>
       <div className="mk-look" ref={side} style={tint(on)}>
-        <div className="mk-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : on.app === 'minigames' ? `It opens as ${miniName(on.game)}. Change the words, or the game, after you make it.` : 'Change anything you like after you make it.'}</p></div>
+        <div className="mk-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : on.app === 'minigames' ? `It opens as ${miniName(on.game)}. Change the words, or the game, after you make it.` : on.app === 'maps' || on.app === 'charts' ? 'Everything in it can be moved or changed.' : 'Change anything you like after you make it.'}</p></div>
         <div className="mk-look-p"><TemplatePage key={on.app + on.id} t={on} /></div>
       </div>
     </Window>

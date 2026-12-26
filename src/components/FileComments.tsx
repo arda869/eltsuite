@@ -10,7 +10,7 @@ import { UiIcon } from './UiIcon';
 // of them; in a lesson they are also on the words of its tasks (LessonNotes). Everyone it is shared with reads them;
 // people who can comment or edit write them; anyone who can edit marks one done.
 
-const NAMES: Partial<Record<SharedDoc['kind'], string>> = { lesson: 'lesson', flash: 'set', minigame: 'minigame' };
+const NAMES: Partial<Record<SharedDoc['kind'], string>> = { lesson: 'lesson', flash: 'set', minigame: 'minigame', map: 'map', chart: 'chart', talk: 'conversation', write: 'writing task' };
 export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; role: DocRole; me: { uid: string; name: string }; known?: FileTalk['known']; onNamed?: FileTalk['onNamed'] }) {
   const [panel, setPanel] = useState(false), [open, setOpen] = useState<string | null>(null), list = useFileComments(d.id), phone = usePhone();
   const box = useRef<HTMLDivElement>(null), talk: FileTalk = { d, list, me, ...mayIn(d, role, me.uid), known, onNamed }, name = NAMES[d.kind] ?? 'file';

@@ -1,4 +1,4 @@
-import { Window } from '../components/Window';
+import { FigureFrame } from './FigureFrame';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { Glyph } from '../components/CommandIcons';
@@ -17,7 +17,7 @@ function ChartValueInput({name,value,onChange}:{name:string;value:number;onChang
     onBlur={()=>{setEditing(false);if(draft.trim()==='')onChange(0);else if(!Number.isFinite(Number(draft)))setDraft(String(value));}}/>;
 }
 
-export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose:(kept?:boolean)=>void}){
+export function ChartEditor({figure:f,page,onSave,onClose=()=>{}}:{figure:ChartFigure;/** On a page of its own (Chart maker), not in a window over a lesson. */page?:boolean;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose?:(kept?:boolean)=>void}){
   // Every change goes into the task as it is made, as in the map's window. Undo and Redo take back or bring back one
   // change; what is typed in one go in the same place is one change.
   const was=useRef<{past:ChartFigure[];future:ChartFigure[];at:number;what:string}>({past:[],future:[],at:0,what:''});
@@ -37,7 +37,7 @@ export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave
   const renameSeries=(i:number,name:string)=>patch({series:f.series.map((s,j)=>i===j?{...s,name}:s)});
   const preview=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{const g=preview.current?.getContext('2d');if(g)drawFigure(g,f,800,560);},[f]);
-  return <Window title="Edit chart" steady className="dz-chart-window" bodyClassName="dz-figure-work" contained="keys" outsideCloses={false} onClose={()=>onClose()}
+  return <FigureFrame page={page} title="Edit chart" className="dz-chart-window" bodyClassName="dz-figure-work" onClose={()=>onClose()}
     headActions={<>
       <button type="button" className="win-btn" aria-label="Undo" data-tip="Undo" disabled={!was.current.past.length} onClick={()=>travel('undo')}><Glyph icon="undo"/></button>
       <button type="button" className="win-btn" aria-label="Redo" data-tip="Redo" disabled={!was.current.future.length} onClick={()=>travel('redo')}><Glyph icon="redo"/></button>
@@ -55,6 +55,6 @@ export function ChartEditor({figure:f,onSave,onClose}:{figure:ChartFigure;onSave
       {f.chart!=='pie'&&f.chart!=='table'&&<><h3>Axes</h3><div className="dz-figure-formrow"><NumberField name="Minimum" value={f.min} onChange={min=>patch({min})}/><NumberField name="Maximum" value={f.max} onChange={max=>patch({max})}/><NumberField name="A line every" value={f.step} onChange={step=>patch({step})}/></div><div className="dz-figure-formrow"><Field name="Horizontal axis" value={f.xLabel||''} onChange={xLabel=>patch({xLabel})}/><Field name="Vertical axis" value={f.yLabel||''} onChange={yLabel=>patch({yLabel})}/></div><label className="dz-figure-check"><input type="checkbox" checked={!!f.showValues} onChange={ev=>patch({showValues:ev.target.checked})}/> Show values on chart</label></>}
       <div className="dz-figure-formrow"><Field name="Unit or suffix" value={f.unit||''} onChange={unit=>patch({unit})} placeholder="%, £m, millions…"/><Field name="Footnote" value={f.footnote||''} onChange={footnote=>patch({footnote})}/></div>
     </div><div className="dz-figure-live"><p>Your chart</p><canvas ref={preview} width={800} height={560}/></div>
-  </Window>;
+  </FigureFrame>;
 }
 

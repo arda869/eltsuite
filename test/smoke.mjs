@@ -5501,14 +5501,15 @@ const J = {
     // The words are typed at the right (with their marks); the plain words are what the AI partner reads.
     if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'attached'});
-    const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
-    if(!await focusSource.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
-    await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
-    if(!(await focusSource.innerText()).includes('Each learner'))throw Error('Feedback focus choice was not applied');
-    await s.p.getByRole('button',{name:/Add a choice$/}).click();
-    const third=s.p.getByRole('textbox',{name:'Feedback choice 3',exact:true});
-    await third.click();await s.p.keyboard.type('Giving reasons');
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback choice 3"]')?.textContent?.trim()==='Giving reasons');
+    // What learners get back: general feedback until the teacher says otherwise, and areas only when they ask for them.
+    const general=s.p.getByRole('radio',{name:/^General feedback/});
+    if(!await general.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
+    if(await general.getAttribute('aria-checked')!=='true')throw Error('A new conversation does not start with general feedback');
+    if(await s.p.getByText('What to comment on',{exact:false}).count())throw Error('General feedback asks what to comment on');
+    await s.p.getByRole('radio',{name:/^Feedback on certain areas/}).click();
+    if(!await s.p.getByRole('button',{name:'Let learners start',exact:true}).isDisabled())throw Error('Learners could start before an area was chosen');
+    await s.p.getByRole('textbox',{name:'Something else to comment on',exact:true}).fill('Giving reasons');await s.p.keyboard.press('Enter');
+    if(await s.p.getByRole('button',{name:'Giving reasons',exact:true}).getAttribute('aria-pressed')!=='true')throw Error('The area the teacher typed was not chosen');
     // Learners can start only when the teacher says so, and the teacher can pause it again.
     for(const [name,words] of [['The learner is','A passenger'],['The AI partner is','An airline representative'],['Title','Damaged suitcase']]){const box=s.p.getByRole('textbox',{name,exact:true});if(!(await box.textContent()).trim()){await box.click();await s.p.keyboard.type(words);}}
     await s.p.getByRole('button',{name:'Let learners start',exact:true}).click();

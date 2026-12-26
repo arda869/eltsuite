@@ -1,0 +1,57 @@
+/* The extra tools: Writing feedback, Map maker, Chart maker and AI conversation (src/tools). Their start pages are AppFiles. */
+
+/* Add to a lesson */
+.xt-add { display: flex; flex-direction: column; gap: 16px; }
+.xt-add .field { margin: 0; }
+.xt-lessons { display: flex; flex-direction: column; max-height: 264px; overflow-y: auto; border: 1px solid var(--hair); border-radius: 12px; }
+.xt-lessons > button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.xt-lessons > button + button { border-top: 1px solid var(--hair); }
+.xt-lessons > button:hover:not(:disabled) { background: var(--surface); }
+.xt-lessons > button[aria-checked='true'] { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.xt-lessons > button:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.xt-lessons svg { flex: none; }
+.xt-wait, .xt-lack, .xt-note { margin: 0; font: 400 14px/20px var(--sans); color: var(--muted); }
+.xt-wait { padding: 16px; }
+.xt-note { min-height: 20px; }
+.xt-err { color: var(--wrong); }
+.xt-lessons b { display: block; font: 600 14px/20px var(--sans); }
+.xt-lessons small { display: block; font: 400 13px/20px var(--sans); color: var(--muted); }
+
+/* A tool's file, under the bar */
+html:root .dp.k-tool .dp-main { min-height: 0; overflow: hidden; padding: 16px 32px; }
+.xt-file { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.xt-unsaved.problem { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; background: color-mix(in srgb, var(--wrong) 8%, var(--paper)); color: var(--wrong); font: 500 14px/20px var(--sans); }
+.xt-figure { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px; border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.xt-figure canvas { width: 100%; max-width: 1000px; height: auto; }
+.xt-figure p { margin: 0; color: var(--muted); font: 400 14px/20px var(--sans); }
+@media (max-width: 1024px) { html:root .dp.k-tool .dp-main { padding: 16px; } }
+@media (max-width: 720px) { html:root .dp.k-tool .dp-main { padding: 8px; } .xt-figure { padding: 16px; } }
+
+/* A conversation's and a writing task's page: two halves */
+.xt-two { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.xt-two.is-one { grid-template-columns: minmax(0, 1fr); }
+.xt-two > * { min-width: 0; padding: 24px 32px 32px; box-sizing: border-box; }
+.xt-two > section { display: flex; flex-direction: column; gap: 16px; }
+.xt-two > aside { background: color-mix(in srgb, var(--accent) 9%, var(--paper)); }
+.xt-two > aside > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.xt-two h2 { margin: 0; min-height: 36px; font: 600 20px/36px var(--serif); }
+.xt-two .field { margin: 0; }
+.xt-two textarea { resize: vertical; }
+.xt-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.xt-short { max-width: 216px; }
+.xt-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.xt-task { padding: 24px; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
+.xt-task > h3 { margin: 0 0 8px; font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
+.xt-task > p { margin: 0 0 16px; font: 400 16px/24px var(--serif); }
+
+html:root .xt-eg { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
+.xt-two > aside > .speak-card { margin: 0; border: 0; box-shadow: 0 1px 2px rgba(40, 34, 28, .08), 0 0 0 1px var(--hair); }
+.xt-slot { display: inline-flex; gap: 8px; align-items: center; }
+@media (max-width: 900px) { .xt-two { display: block; } .xt-two > * { padding: 16px; } .xt-two > section { padding-bottom: 24px; } }
+@media (max-width: 480px) { .xt-pair { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .xt-slot .xt-wide { display: none; } }
+.xt-saved { max-height: none; }
+.xt-saved > button > span { flex: 1; min-width: 0; }
+.xt-saved small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xt-saved i { flex: none; width: 72px; height: 48px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--hair); }
+.xt-saved i canvas { width: 100%; height: 100%; object-fit: contain; }

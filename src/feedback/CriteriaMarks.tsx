@@ -9,7 +9,7 @@ import './feedback.css';
 type Crit = Record<string, number | null>;
 /** Every criterion with its mark to choose, the reason for it, and the way back to the estimate. */
 export function CriteriaFields({ guide, first, value, why = {}, onChange, disabled }: { guide: TaskGuide; /** AI's estimates. */ first: Crit; value: Crit; why?: Record<string, string>; onChange: (name: string, mark: number | null) => void; disabled?: boolean }) {
-  return <ul className="cm-rows">{guide.criteria.map((c) => {
+  return <ul className="mkc-rows">{guide.criteria.map((c) => {
     const was = first[c.name], now = value[c.name], changed = typeof was === 'number' && now !== was;
     return <li key={c.name}>
       <label><b>{c.name}</b><NSelect aria-label={`${c.name}, ${guide.scale === 'bands' ? 'band' : `out of ${c.max}`}`} disabled={disabled} value={typeof now === 'number' ? String(now) : ''} onChange={(e) => onChange(c.name, e.target.value === '' ? null : Number(e.target.value))}>
@@ -34,11 +34,11 @@ export function CriteriaMarks({ guide, first, given, why, onGive }: { guide: Tas
   };
   const looked = guide.criteria.every((c) => typeof given[c.name] === 'number'), mark = shortMark(guide, value);
   return (
-    <div className="cm">
-      <p className="cm-head"><b>{mark ? (guide.scale === 'bands' ? `Band ${mark}` : mark) : 'No whole mark yet'}</b><span>{looked && !changed ? 'You have given these marks.' : 'Our estimate, from the words only. You decide.'}</span></p>
+    <div className="mkc">
+      <p className="mkc-head"><b>{mark ? (guide.scale === 'bands' ? `Band ${mark}` : mark) : 'No whole mark yet'}</b><span>{looked && !changed ? 'You have given these marks.' : 'Our estimate, from the words only. You decide.'}</span></p>
       <CriteriaFields {...{ guide, first, value, why }} disabled={busy} onChange={(name, mark) => setDraft((d) => ({ ...d, [name]: mark }))} />
       <button type="button" className="btn primary" disabled={busy || !guide.criteria.some((c) => typeof value[c.name] === 'number') || (looked && !changed)} onClick={() => void save()}>{busy ? 'Saving…' : 'Give these marks'}</button>
-      {error && <p className="fg-err" role="alert">{error}</p>}
+      {error && <p className="gdw-err" role="alert">{error}</p>}
     </div>
   );
 }

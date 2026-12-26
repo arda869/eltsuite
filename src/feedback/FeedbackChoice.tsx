@@ -24,7 +24,7 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   onChange: (next: Choice) => void;
   disabled?: boolean;
   /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. False: there is no mark to choose. */
-  marking?: { about: string; note: string } | false;
+  marking?: { about: string; note: string };
 }) {
   const id = useId();
   const [other, setOther] = useState('');
@@ -37,25 +37,25 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   const add = () => { const a = other.trim(); if (!a || full) return; set({ areas: cleanAreas([...chosen, a]) }); setOther(''); };
   const now = value.guide, there = rows.find((r) => r.guide.id === now?.id);
   return (
-    <div className="fc">
-      <div className="fc-part"><span id={id + 'k'}>What learners get back</span>
-        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.filter(([k]) => k !== 'mark' || marking !== false).map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
+    <div className="wlb">
+      <div className="wlb-part"><span id={id + 'k'}>What learners get back</span>
+        <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
         {value.kind === 'mark' && marking && <p>{marking.note}</p>}
       </div>
-      {value.kind === 'areas' && <div className="fc-part"><span id={id + 'a'}>What to comment on, up to three</span>
-        <div className="fc-chips" role="group" aria-labelledby={id + 'a'}>
+      {value.kind === 'areas' && <div className="wlb-part"><span id={id + 'a'}>What to comment on, up to three</span>
+        <div className="wlb-chips" role="group" aria-labelledby={id + 'a'}>
           {chips.map((a) => <button key={a} type="button" aria-pressed={has(a)} disabled={disabled || (full && !has(a))} onClick={() => set({ areas: has(a) ? chosen.filter((x) => x.toLowerCase() !== a.toLowerCase()) : [...chosen, a] })}>{has(a) && <UiIcon name="check" size={14} />}{a}</button>)}
           {!full && <input value={other} maxLength={60} disabled={disabled} aria-label="Something else to comment on" placeholder="Something else…" onChange={(e) => setOther(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />}
         </div>
       </div>}
-      {value.kind === 'mark' && !marking && <div className="fc-part"><span id={id + 'g'}>How you mark</span>
-        <div className="fc-cards" role="radiogroup" aria-labelledby={id + 'g'}>
+      {value.kind === 'mark' && !marking && <div className="wlb-part"><span id={id + 'g'}>How you mark</span>
+        <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'g'}>
           {rows.map((r) => <button key={r.guide.id} type="button" role="radio" aria-checked={now?.id === r.guide.id} disabled={disabled} onClick={() => set({ guide: guideForTask(r.guide) })}><b>{r.guide.name}</b><small>{r.about}</small></button>)}
           {/* A guide that is a colleague's, or was deleted: the task keeps its criteria. */}
           {now && !there && <button type="button" role="radio" aria-checked disabled={disabled}><b>{now.name}</b><small>Kept with this task</small></button>}
-          <button type="button" className="fc-own" disabled={disabled} onClick={() => setGuiding({})}><b><UiIcon name="plus" size={16} /> Your own</b><small>Add the criteria you use</small></button>
+          <button type="button" className="wlb-own" disabled={disabled} onClick={() => setGuiding({})}><b><UiIcon name="plus" size={16} /> Your own</b><small>Add the criteria you use</small></button>
         </div>
-        {there?.mine && <button type="button" className="btn small-btn fc-edit" disabled={disabled} onClick={() => setGuiding({ guide: there.mine })}>Change this guide</button>}
+        {there?.mine && <button type="button" className="btn small-btn wlb-edit" disabled={disabled} onClick={() => setGuiding({ guide: there.mine })}>Change this guide</button>}
         {error && <p role="alert">We couldn’t open your own guides just now. Check your connection.</p>}
       </div>}
       {guiding && <GuideWindow kind={kind} guide={guiding.guide} org={org} admin={admin} onClose={() => setGuiding(null)}

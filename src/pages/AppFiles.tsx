@@ -43,7 +43,10 @@ import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
 import { miniGroup, miniGroups, miniName, playable, type MiniGroup } from '../minigames/model';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
-import type { MakingApp } from '../startPages/types';
+import type { MakingApp, StartTemplate, ToolApp } from '../startPages/types';
+import { usedLine, type ToolKind } from '../tools/model';
+import { useToolNews } from '../tools/news';
+import { AddToLesson } from '../tools/AddToLesson';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -55,7 +58,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 // kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
 // Lessons, Collab, PDF, Minigames and Media Editor start with a row of things to make (src/startPages): blank, then templates.
 
-export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames';
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames' | ToolApp;
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
 type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; media?: Media };
@@ -68,14 +71,25 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
   minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'The games you make will appear here. Choose New minigame to make your first one.' },
+  writing: { name: 'Writing feedback', kinds: ['write'], color: APP_COLOUR.writing, empty: 'The writing tasks you make will appear here, with how many texts are waiting for you. Choose one above to start.' },
+  maps: { name: 'Map maker', kinds: ['map'], color: APP_COLOUR.maps, empty: 'The maps you make will appear here. Choose one above to start.' },
+  charts: { name: 'Chart maker', kinds: ['chart'], color: APP_COLOUR.charts, empty: 'The charts you make will appear here. Choose one above to start.' },
+  talks: { name: 'AI conversation', kinds: ['talk'], color: APP_COLOUR.talks, empty: 'The conversations you make will appear here. Choose a situation above to start.' },
   media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', media: 'Filter this list' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', media: 'My Files' };
-const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', media: 'Make a recording or a video' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', writing: 'Filter these writing tasks', maps: 'Filter these maps', charts: 'Filter these charts', talks: 'Filter these conversations', media: 'Filter this list' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', writing: 'My writing tasks', maps: 'My maps', charts: 'My charts', talks: 'My conversations', media: 'My Files' };
+const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', writing: 'Make a writing task', maps: 'Make a map', charts: 'Make a chart', talks: 'Make a conversation', media: 'Make a recording or a video' };
 /** Media Editor's ways to start, in the New menu. */
 const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
+/** Extra tools: what is in one file, the blank card, and what the ready-made ones are called. */
+const TOOLS: Record<ToolApp, { kind: ToolKind; make: string; blank: [string, string]; things?: string }> = {
+  writing: { kind: 'write', make: 'New writing task', blank: ['Your own task', 'Write it, or paste it in'], things: 'tasks' },
+  maps: { kind: 'map', make: 'New map', blank: ['Blank map', 'Draw it yourself'] },
+  charts: { kind: 'chart', make: 'New chart', blank: ['Blank chart', 'Type your own figures'] },
+  talks: { kind: 'talk', make: 'New conversation', blank: ['Your own situation', 'You choose what happens'], things: 'situations' },
+};
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Where a file is, when it isn't simply in the teacher's files. */
@@ -88,6 +102,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const { user } = useAuth();
   const uid = user?.uid ?? '';
   const a = APP[app];
+  const tool = app in TOOLS ? TOOLS[app as ToolApp] : null;
   const { mine, withMe, failed, retry } = useMyDocs(uid || undefined);
   const archive = useArchive(app === 'media' ? uid : null, true);
   const projects = useVideoProjects(app === 'media' ? uid : null);
@@ -111,7 +126,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const org = useMyOrg();
   const drives = useDrive(org);
   const stars = useStars(uid);
-  const [tab, setTab] = useState<Tab>('recent');
+  const [tab, setTab] = useState<Tab>(tool ? 'mine' : 'recent');
   const [gameGroup, setGameGroup] = useState<MiniGroup>('words');
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
@@ -121,6 +136,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
   const [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
   const [adding, setAdding] = useState<SharedDoc | null>(null);
+  const [placing, setPlacing] = useState<SharedDoc | null>(null);
+  const toolNews = useToolNews(tool ? mine : null, tool?.kind);
   const starter = useMake();
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const [doing, setBusy] = useState('');
@@ -165,7 +182,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
   const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : found;
-  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? whereOf(e) : e.who);
+  const whereText = (e: Entry) => tool && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id] ?? usedLine(e.doc.used) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
+  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (tool ? whereText(e) : whereOf(e)) : e.who);
   // A missing place or owner goes last, whichever way round.
   const shown = !sort ? listed : [...listed].sort((x, y) => {
     const [a1, b1] = sort.by === 'at' || sort.by === 'length' ? ['', ''] : [cell(x), cell(y)];
@@ -177,7 +195,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   useEffect(() => picks.clear(), [tab, q, view, app]);
   const sortBy = (by: Sort['by']) => setSort((o) => (o?.by === by ? { by, up: !o.up } : { by, up: by !== 'at' }));
   const tabs: [Tab, string][] = [
-    ['recent', 'Recent'],
+    ...(tool ? [] : ([['recent', 'Recent']] as [Tab, string][])),
     ['mine', MINE[app]],
     ['shared', 'Shared with me'],
     ...(org ? ([['library', libName(org)]] as [Tab, string][]) : []),
@@ -215,6 +233,8 @@ export function AppFiles({ app }: { app: AppKey }) {
               // With the ways to start on the page, the button is the same list as a menu. Hidden, it asks what to make.
               folded.media ? { label: 'New', run: () => setMaking('ask') } : { label: 'New', menu: true, run: (el) => openMenuAt(el, cards.map((c): MenuItem => ({ label: c.name, icon: WAY_ICON[c.id], onClick: () => c.onPick(el) }))) },
             ];
+  // An extra tool's blank card is always in its row, so the button is there only when the row is hidden.
+  if (tool) news.splice(0, news.length, ...(folded[app] ? [{ label: tool.make, run: () => starter.blankTool(tool.kind) }] : []));
 
   const makeMedia = (k: NewKind) => {
     if (k === 'together') return setMaking('together');
@@ -223,20 +243,23 @@ export function AppFiles({ app }: { app: AppKey }) {
   };
 
   // The row at the top: blank first, then what is ready to change. Media Editor's are ways to start.
-  const starts = app === 'lessons' || app === 'collab' || app === 'pdf' || app === 'minigames' ? app : null;
+  const starts = app === 'media' || app === 'reading' ? null : app;
   const cards: MakeCard[] = app === 'media' ? [
     { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
     { id: 'speech', name: 'Make speech', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
-  ] : !starts ? [] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
+  ] : !starts ? [] : tool ? [
+    { id: 'new', name: tool.blank[0], about: tool.blank[1], art: <BlankPage />, onPick: () => starter.blankTool(tool.kind) },
+    ...(TEMPLATES[starts] as StartTemplate[]).map((t) => ({ ...starter.card(t), ...(tool.things ? { keep: true } : {}) })),
+  ] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
     ...(miniGroups().find((g) => g.k === gameGroup)?.games ?? []).map((g): MakeCard => ({ id: g.k, name: g.name, about: g.line, keep: true, art: <GameWorld game={g.k} />, onPick: () => starter.blankMini(g.k) })),
     ...TEMPLATES.minigames.filter((t) => miniGroup(t.game) === gameGroup).map((t) => starter.card(t)),
   ] : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
       : { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc },
-    ...TEMPLATES[starts].map((t) => starter.card(t)),
+    ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ];
 
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
@@ -299,6 +322,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
+      ...(own && withClasses && tool ? [{ label: 'Add to a lesson…', icon: 'classes', onClick: () => setPlacing(d) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
@@ -311,7 +335,6 @@ export function AppFiles({ app }: { app: AppKey }) {
   const removeAll = (list: SharedDoc[]) => void Promise.all(list.map((d) => removeSharedDoc(d.id))).then(() => { picks.clear(); showUndo(`Deleted ${list.length} files.`, async () => { for (const d of list) await restoreSharedDoc(d); }); }, say('delete all of those'));
   const allStarred = picked.length > 0 && picked.every((e) => stars[e.star]);
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
-  const whereText = (e: Entry) => whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
   const buttons = news.map((n, i) => (
@@ -337,11 +360,11 @@ export function AppFiles({ app }: { app: AppKey }) {
   const things = FILTER[app].replace('Filter these ', '');
   return (
     <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
-      <TopBar {...(app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
+      <TopBar {...(tool ? { kicker: <span className="suite-k">Extra tools</span> } : app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {starts || app === 'media' ? (
-          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
+          <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(tool?.things ? { things: tool.things } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
             <span className="af-grow" />
@@ -409,7 +432,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </div>
         ) : shown.length ? (
           <div className="af-table">
-            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
+            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', tool ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
                 <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, menuFor(e)))}>
@@ -445,6 +468,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
+      {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}

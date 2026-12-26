@@ -7,6 +7,11 @@ import { speakingCall } from '../speaking/api';
 import { SpeakingActivity } from '../speaking/SpeakingActivity';
 import type { SpeakingConfig } from '../speaking/types';
 import { Window } from '../components/Window';
+import { cleanFeedback, feedbackLine, feedbackMissing, newFeedback } from '../../functions/ai/feedback-choice.js';
+import { FeedbackChoice } from '../feedback/FeedbackChoice';
+import { SavedFiles } from '../tools/SavedFiles';
+import { AREAS, talkOf } from '../tools/model';
+import { talkFocus, talkNode } from '../tools/nodes';
 import { PFold, PHint, PRich, PRow, PRows, PSelect } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
 import { shiftRichList, withRichWords } from './richWords';
@@ -34,7 +39,7 @@ export function useSpeakingStart({ node, selected, updateAttributes }: NodeViewP
       const focus = String(s.data()?.speakingFocus || ''), before = shared.current, at = now.current as SpeakingConfig;
       shared.current = focus;
       // Words the teacher is typing here stay: only the lesson's own words follow the lesson.
-      if (focus && at.focus !== focus && (at.contextSeeded || (at.feedbackMode === 'lesson' && (before === null || at.focus === before)))) updateAttributes({ focus, feedbackMode: 'lesson', richWords: withRichWords(now.current, 'focus', null) });
+      if (focus && !at.feedback && at.focus !== focus && (at.contextSeeded || (at.feedbackMode === 'lesson' && (before === null || at.focus === before)))) updateAttributes({ focus, feedbackMode: 'lesson', richWords: withRichWords(now.current, 'focus', null) });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, classId, lessonId]);
@@ -45,16 +50,17 @@ export function useSpeakingStart({ node, selected, updateAttributes }: NodeViewP
 }
 
 // What learners start with, to tell whether what the class has is what the teacher sees here.
-const same = (a: SpeakingConfig) => JSON.stringify([a.title, a.scenario, a.learnerRole, a.partnerRole, a.level, a.seconds, a.feedbackMode || 'task', a.feedbackMode === 'learner' ? (a.focusOptions ?? []).map((x) => x.trim()) : (a.focus ?? '').trim()]);
+const same = (a: SpeakingConfig) => JSON.stringify([a.title, a.scenario, a.learnerRole, a.partnerRole, a.level, a.seconds, a.feedbackMode || 'task', cleanFeedback(a.feedback) ?? '', a.feedbackMode === 'learner' ? (a.focusOptions ?? []).map((x) => x.trim()) : (a.focus ?? '').trim()]);
 /** What is still to write before learners can start, in words; '' when it is ready. */
 const missing = (a: SpeakingConfig) => (!a.title?.trim() ? 'Write a title first.' : !a.scenario?.trim() ? 'Write the situation first.' : !a.learnerRole?.trim() || !a.partnerRole?.trim() ? 'Say who the two people are first.'
+  : a.feedback ? feedbackMissing(a.feedback)
   : a.feedbackMode === 'learner' ? (!a.focusOptions?.length || a.focusOptions.some((x) => !x.trim()) || new Set(a.focusOptions.map((x) => x.trim().toLowerCase())).size < a.focusOptions.length ? 'Give learners a different choice in each box first.' : '')
   : !a.focus?.trim() ? 'Say what the feedback is about first.' : '');
 
 /** An AI conversation's settings, at the right. They keep themselves: once learners can start, a change reaches them too. */
 export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unknown>; update: (p: Record<string, unknown>) => void }) {
   const { classId, classmates, lessonId } = useEditorClass(), a = attrs as unknown as SpeakingConfig, real = inClass(classId);
-  const [kept, setKept] = useState<SpeakingConfig & { enabled?: boolean } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [open, setOpen] = useState<'try' | 'class' | null>(null);
+  const [kept, setKept] = useState<SpeakingConfig & { enabled?: boolean } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [open, setOpen] = useState<'try' | 'class' | 'saved' | null>(null);
   const change = (patch: Partial<SpeakingConfig> & { richWords?: Record<string, JSONContent> | null }) => update({ ...patch, contextSeeded: false });
   const words = (field: 'title' | 'scenario' | 'learnerRole' | 'partnerRole' | 'focus', label: string, max: number, placeholder: string) =>
     <PRich label={label} field={field} attrs={attrs} update={update} text={String(a[field] ?? '')} placeholder={placeholder} set={(w, richWords) => change({ [field]: w.slice(0, max), richWords })} />;
@@ -79,10 +85,11 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
   }, [behind, mine]);
   useEffect(() => () => later.current?.(), []);
 
-  const mode = a.feedbackMode || 'task', options = a.focusOptions ?? [], on = kept?.enabled === true;
+  const choice = cleanFeedback(a.feedback), mode = a.feedbackMode || 'task', options = a.focusOptions ?? [], on = kept?.enabled === true;
   return (
     <>
       <section className="el-sec"><div className="el-sec-body">
+        <button type="button" className="btn small-btn el-wide" onClick={() => setOpen('saved')}>Use one of my conversations…</button>
         {words('title', 'Title', 120, 'Planning a day out')}
         {words('scenario', 'The situation', 1500, 'You and a friend are planning an afternoon out. Agree where to go and when to meet.')}
         {words('learnerRole', 'The learner is', 200, 'A friend making plans')}
@@ -92,7 +99,8 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
           <PSelect label="Time" aria="Speaking time" value={a.seconds} options={[60, 120, 180, 240, 300].map((n) => [n, n === 60 ? '1 minute' : `${n / 60} minutes`] as const)} set={(seconds) => change({ seconds })} />
         </div>
       </div></section>
-      <PFold title="Feedback" now={mode === 'learner' ? 'Learners choose' : mode === 'lesson' ? 'The lesson’s focus' : 'On this task'}>
+      {choice ? <PFold title="Feedback" now={feedbackLine(choice)}><FeedbackChoice kind="talk" areas={AREAS.talk} value={choice} onChange={(feedback) => change({ feedback, focus: talkFocus(feedback), feedbackMode: 'task', richWords: withRichWords(attrs, 'focus', null) })} /></PFold>
+      : <PFold title="Feedback" now={mode === 'learner' ? 'Learners choose' : mode === 'lesson' ? 'The lesson’s focus' : 'On this task'}>
         <PSelect label="Who chooses what it is about?" aria="Feedback focus source" value={mode} options={[...(lessonId || mode === 'lesson' ? [['lesson', 'The same for the whole lesson']] as const : []), ['task', 'You, for this task'], ['learner', 'Each learner']]} set={(v) => change({ feedbackMode: v as SpeakingConfig['feedbackMode'], lessonId: lessonId || '' })} />
         {mode === 'learner' ? (
           <PRows label="Learners choose one before they start" add="Add a choice" full={options.length >= 4} onAdd={() => change({ focusOptions: [...options, ''] })}>
@@ -104,7 +112,8 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
           </PRows>
         ) : words('focus', 'What it is about', 1000, 'Ask when you don’t understand: “Could you explain…?”')}
         {mode === 'lesson' && <PHint>Every AI conversation in this lesson uses these words.</PHint>}
-      </PFold>
+        <button type="button" className="btn small-btn el-wide" onClick={() => change({ feedback: newFeedback(), focus: talkFocus(newFeedback()), feedbackMode: 'task', richWords: withRichWords(attrs, 'focus', null) })}>Choose what learners get back</button>
+      </PFold>}
       <section className="el-sec speak-class" aria-label="In class"><div className="el-sec-body">
         {!real ? <PHint>Put this lesson in a class, and your learners can talk to the partner.</PHint> : on ? (
           <>
@@ -123,7 +132,8 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
         )}
         {error && <p className="el-hint" role="alert">{error}</p>}
       </div></section>
-      {open && classId && (
+      {open === 'saved' && <SavedFiles kinds={['talk']} title="Your conversations" onClose={() => setOpen(null)} onPick={(d) => { setOpen(null); const { id: _id, ...take } = talkNode(d.title, talkOf(d.tool)).attrs; update({ ...take, richWords: null, contextSeeded: false }); }} />}
+      {open && open !== 'saved' && classId && (
         <Window title={open === 'try' ? 'Try it' : 'Your learners'} label={open === 'try' ? 'Try the AI conversation' : 'Your learners’ conversations'} steady size="lg" className="speak-window" onClose={() => setOpen(null)}>
           <SpeakingActivity config={a} classId={classId} preview={open === 'try'} teacher={open === 'class'} classmates={classmates} />
         </Window>

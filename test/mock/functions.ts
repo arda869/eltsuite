@@ -733,7 +733,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return {data:{sdp:'test-answer',sessionId:'test-session',deadline,seconds:config.seconds,focus}};
     }
     if(d.action==='progress'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{turns:d.turns,status:d.status,help:d.help},{merge:true});return {data:{saved:true}};}
-    if(d.action==='finish'){const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
+    if(d.action==='mark'){const ref=doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),was=(await getDoc(ref)).data();const crit={...was?.teacherCrit,...d.crit};await setDoc(ref,{teacherCrit:crit},{merge:true});return {data:{crit}};}
+    if(d.action==='finish'){
+      // The real check on the reply, with a stand-in for what the model sends.
+      const ref=doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),kept=(await getDoc(ref)).data(),{cleanFeedback}=await import('../../functions/ai/feedback-choice.js'),choice=cleanFeedback(kept?.config?.feedback);
+      if(choice){const {checkChoice,readCriteria}=await import('../../functions/speaking/feedback.js'),said=(d.turns?.length?d.turns:kept?.turns??[]).filter((t:{role:string})=>t.role==='learner').map((t:{text:string})=>t.text),turns=d.turns?.length?d.turns:kept?.turns??[];
+        const feedback=checkChoice({well:'You gave a clear reason for your choice.',quotes:said.slice(0,1),fix:null,next:'Give a second reason next time.',criteria:readCriteria(choice.guide).map((c:{name:string;max:number})=>({name:c.name,mark:Math.round(c.max*.66),why:'You explained your choice.'}))},turns,choice);
+        await setDoc(ref,{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
+      const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
   }
   if (name !== 'lessonAssistant') throw Error('Unsupported test callable');
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action)) {

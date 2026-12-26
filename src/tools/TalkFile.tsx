@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { NSelect } from '../components/Select';
+import { LocalActivityMode } from '../communicative/LocalActivity';
+import { FeedbackChoice } from '../feedback/FeedbackChoice';
+import type { SharedDoc } from '../lib/sharedDocs';
+import { SpeakingActivity, TalkFeedback } from '../speaking/SpeakingActivity';
+import type { ChoiceFeedback } from '../speaking/types';
+import { AREAS, LEVELS, TALK_SECONDS, talkOf, type TalkContent, type ToolContent } from './model';
+import { talkNode } from './nodes';
+import { TwoHalves } from './TwoHalves';
+
+// AI conversation: what happens, who they are, and what learners get back.
+
+export type HalfProps = { d: SharedDoc; title: string; tool: ToolContent; canEdit: boolean; mine: boolean; onChange: (t: ToolContent) => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> };
+/** The name, as in the bar. */
+export function NameField({ title, onTitle, onRename }: Pick<HalfProps, 'title' | 'onTitle' | 'onRename'>) {
+  return <label className="field"><span>Name</span><input value={title} maxLength={120} disabled={!onRename} onChange={(e) => onTitle(e.target.value)} onBlur={() => { if (title.trim()) void onRename?.(title.trim()); }} /></label>;
+}
+
+/** An example of what comes back, for this choice. */
+const sample = (t: TalkContent): ChoiceFeedback => {
+  const f = t.feedback;
+  const crit = Object.fromEntries((f.guide?.criteria ?? []).filter((c) => !c.teacher).map((c) => [c.name, Math.round(c.max * 0.66)]));
+  return {
+    ...f, crit, why: {},
+    well: f.kind === 'areas' ? 'You did this well twice, and it was easy to follow you.' : 'You answer every question, and you give examples.',
+    quotes: ['I’ve worked in a café before.', 'I’ve never worked in a hotel.'],
+    fix: { said: 'I have started last summer.', better: 'I started last summer.', why: 'You say when it was, so use the past simple.' },
+    next: 'Talk again. Ask your partner one question too.',
+  };
+};
+
+export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRename }: HalfProps) {
+  const t = talkOf(tool), set = (p: Partial<TalkContent>) => onChange({ ...tool, talk: { ...t, ...p } });
+  const [back, setBack] = useState(false);
+  const field = (label: string, key: 'learnerRole' | 'partnerRole', placeholder: string) => <label className="field"><span>{label}</span><input value={t[key]} maxLength={200} placeholder={placeholder} onChange={(e) => set({ [key]: e.target.value })} /></label>;
+  const form = !canEdit ? null : <>
+    <NameField {...{ title, onTitle, onRename }} />
+    <label className="field"><span>The situation</span><textarea rows={3} value={t.scenario} maxLength={1500} placeholder="You are in a café. Order something to eat and drink." onChange={(e) => set({ scenario: e.target.value })} /></label>
+    <div className="xt-pair">{field('The learner is', 'learnerRole', 'A customer')}{field('The AI partner is', 'partnerRole', 'The waiter')}</div>
+    <div className="xt-pair">
+      <label className="field"><span>Level</span><NSelect aria-label="Level" value={t.level} onChange={(e) => set({ level: e.target.value })}>{LEVELS.map((x) => <option key={x}>{x}</option>)}</NSelect></label>
+      <label className="field"><span>How long</span><NSelect aria-label="How long" value={String(t.seconds)} onChange={(e) => set({ seconds: Number(e.target.value) })}>{TALK_SECONDS.map((n) => <option key={n} value={n}>{n === 60 ? '1 minute' : `${n / 60} minutes`}</option>)}</NSelect></label>
+    </div>
+    <FeedbackChoice kind="talk" areas={AREAS.talk} value={t.feedback} onChange={(feedback) => { set({ feedback }); setBack(true); }} />
+  </>;
+  return (
+    <TwoHalves title="What happens" form={form} modes={['They talk', 'They get back']} back={back} setBack={setBack}>
+      {back ? <article className="xt-task"><h3>{title}</h3><p>{t.scenario}</p><TalkFeedback value={sample(t)} example /></article>
+        : <LocalActivityMode.Provider value={true}><SpeakingActivity teacher classId="" config={{ ...talkNode(title, t).attrs, id: '' } as never} /></LocalActivityMode.Provider>}
+    </TwoHalves>
+  );
+}
