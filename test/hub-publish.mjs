@@ -181,10 +181,11 @@ try {
 
   await test('a changed file with more tasks has them all, in order, as if it were published for the first time', async () => {
     const shape = async file => { const edition = (await db.doc(`resourceHubPublished/${(await release(file)).resourceId}`).get()).data(); return edition.sections.map(({ audience, title, instructions, version, content }) => ({ audience, title, instructions, version, content: JSON.stringify(content) })); };
-    await run(); const straight = {}; for (const file of FILES) straight[file] = await shape(file);
-    await fresh(); await files(Object.fromEntries(FILES.map(file => [file, changed(file, data => { data.lesson.tasks.splice(2); })]))); await run();
-    await files(original); const { code, out } = await run(); assert.equal(code, 0, out); assert.equal(out.match(/published a new edition/g)?.length, 3, out);
-    for (const file of FILES) assert.deepEqual(await shape(file), straight[file], file);
+    const LONGER = FILES.filter(file => original[file].lesson.tasks.length > 2); assert.ok(LONGER.length);
+    await run(); const straight = {}; for (const file of LONGER) straight[file] = await shape(file);
+    await fresh(); await files({ ...original, ...Object.fromEntries(LONGER.map(file => [file, changed(file, data => { data.lesson.tasks.splice(2); })])) }); await run();
+    await files(original); const { code, out } = await run(); assert.equal(code, 0, out); assert.equal(out.match(/published a new edition/g)?.length, LONGER.length, out);
+    for (const file of LONGER) assert.deepEqual(await shape(file), straight[file], file);
   });
 
   const { doc, updateDoc } = await import('firebase/firestore');
