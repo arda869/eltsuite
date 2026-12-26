@@ -151,3 +151,5 @@ export const pair = (name, { first, second, join, sign }, draw) => {
   for (const t of TONES) for (const u of TONES) add(sign && t === u ? sign.replace(/^[\da-f]+/, (c) => c + '-' + t) : long('-' + t, '-' + u), SKINS[t], SKINS[u]);
   return out;
 };
+/** A drawing that fills the box l, t, r, b, made to keep the clear edge and to stand in the middle, on y 61. */
+export const fit = (s, l, t, r, b) => { const k = Math.min(1, 58.4 / (r - l), 58 / (b - t)); return put(32 - ((l + r) / 2 - 32) * k, 61 - (b - 32) * k, k, 0, s); };
