@@ -16,6 +16,12 @@ type AuthState = { user: User | null; profile: Profile | null; ready: boolean; n
 const Ctx = createContext<AuthState>({ user: null, profile: null, ready: false, notInvited: '', notInvitedWhy: '', signOutNow: async () => {}, setTextSize: () => {}, setReading: () => {}, setOnboardingLocal: () => {}, setAvatarLocal: () => {}, setNameLocal: () => {} });
 export const TEXT_SCALE: Record<TextSize, number> = { S: 0.9, M: 1, L: 1.15, XL: 1.32 };
 
+// The page someone signed out from (or deleted their account from) themselves. It leads to the start page, and never
+// says they need to sign in to see it (main.tsx).
+let leftFrom = '';
+export const leftHere = (pathname: string) => leftFrom !== '' && leftFrom === pathname;
+export const leftDone = () => { leftFrom = ''; };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -35,7 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       import('./status').then((status) => status.clearStatusBeforeSignOut()).catch(() => {}),
       uid && !isProxyTab() ? import('./push').then((push) => push.forgetThisDevice(uid)).catch(() => {}) : null,
     ]);
-    await signOut(auth);
+    leftFrom = window.location.pathname;
+    try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }
   };
 
   useEffect(() => {

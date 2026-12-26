@@ -40,6 +40,7 @@ export function MainButton({ className = '' }: { className?: string }) {
 // about, found: a page whose address isn't in TITLES (a Resource Hub activity) says what it is, and may be found in a search.
 export function PublicLayout({ children, title, about = DESCRIPTION, found = false }: { children: ReactNode; title?: string; about?: string; found?: boolean }) {
   const [menu, setMenu] = useState(false);
+  const { user, profile } = useAuth(), inside = !!user && !!profile;
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
   useAlwaysLight();
@@ -71,14 +72,17 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
         <nav id="public-nav" className={menu ? 'is-open' : ''} aria-label="Main navigation">
           {NAV.map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}
           <div className="pub-nav-phone">
-            <MainButton />
-            <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>
+            {!inside && <MainButton />}
+            {!inside && <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>}
           </div>
         </nav>
         <div className="pub-header-actions">
-          <Link className="pub-signin" to="/signin">Sign in</Link>
-          <MainButton className="pub-header-main" />
-          <a className="pub-learner pub-header-learner" href={LEARN_URL}>Learner? Join a class</a>
+          {/* Someone signed in who opened a public page (Contact us, Privacy): the way back, not a second sign-in. */}
+          {inside ? <Link className="pub-button pub-main-button" to="/">Go to Home</Link> : <>
+            <Link className="pub-signin" to="/signin">Sign in</Link>
+            <MainButton className="pub-header-main" />
+            <a className="pub-learner pub-header-learner" href={LEARN_URL}>Learner? Join a class</a>
+          </>}
           <button ref={toggle} className="pub-menu" aria-expanded={menu} aria-controls="public-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close menu' : 'Menu'}</button>
         </div>
       </header>
