@@ -50,10 +50,13 @@ const harness = (): Plugin => ({
     },
   },
 });
+// With discovery off, Vite still prepares its packages a second time after the first page has loaded, finds
+// nothing new and reloads every open page, sometimes in the middle of a test. Nothing is waiting for that run.
+const noSecondRun = (): Plugin => ({ name: 'no-second-run', configureServer(server) { (server as unknown as { _onCrawlEnd(f: () => void): void })._onCrawlEnd = () => {}; } });
 export default defineConfig({
   cacheDir: process.env.ELT_TEST_CACHE_DIR || path.join(os.tmpdir(), 'eltsuite-vite-tests', String(process.pid)),
   root,
-  plugins: [emojiWords(), react(), harness()],
+  plugins: [emojiWords(), react(), harness(), noSecondRun()],
   define: { __BUILD__: '"dev"', 'import.meta.env.VITE_ELT_AI_PILOT': '"true"' },
   resolve: { alias: { 'firebase-functions/v2/https': m('server-shims.ts'), 'firebase-admin/firestore': m('server-shims.ts'), 'firebase-admin/database': m('server-shims.ts'), 'firebase/functions': m('functions.ts'), 'firebase/app': m('app.ts'), 'firebase/auth': m('auth.ts'), 'firebase/database': m('database.ts'), 'firebase/firestore': m('firestore.ts') } },
   // Freeze dependency optimisation before browser navigation. Late discoveries otherwise reload
