@@ -27,6 +27,7 @@ import type { MenuItem } from '../components/ContextMenu';
 import './classes-home.css';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
+import { countWords } from '../lib/classList';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { useOlderWaitingFlagged } from '../lib/waitingSync';
@@ -297,7 +298,6 @@ export function TeacherHome() {
               {active.map((c) => {
                 const t = theme(c.themeColor);
                 const list = items[c.id];
-                const lessons = list?.filter((i) => i.type === 'lesson').length;
                 const teaching = isLive(live[c.id]);
                 const next = nextLesson(list);
                 const edits = canEdit(c, user?.uid);
@@ -311,7 +311,7 @@ export function TeacherHome() {
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
                       <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' to look at' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
-                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{whenLabel(next.at)}</b> {next.title}</> : lessons === undefined ? 'One moment…' : lessons ? `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}, none planned` : 'No lessons yet'}</p>
+                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{whenLabel(next.at)}</b> {next.title}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
