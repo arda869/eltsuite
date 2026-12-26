@@ -49,7 +49,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, s
       if (off) return; const ask = e.querySelector<HTMLElement>('.mini-quiz-ask')!, all = [...e.querySelectorAll<HTMLElement>('.mini-quiz-word')];
       const fit = (name: string, most: number, least: number, boxes: HTMLElement[]) => {
         let a = least, b = Math.max(least, Math.floor(most)); const ok = (n: number) => { e.style.setProperty(name, n + 'px'); return boxes.every((x) => x.scrollHeight <= x.clientHeight + 1 && x.scrollWidth <= x.clientWidth + 1); };
-        e.classList.remove('is-tight'); while (a < b) { const m = Math.ceil((a + b) / 2); if (ok(m)) a = m; else b = m - 1; } if (!ok(a)) e.classList.add('is-tight');
+        if (name === '--ask') e.classList.remove('is-tight'); while (a < b) { const m = Math.ceil((a + b) / 2); if (ok(m)) a = m; else b = m - 1; } if (!ok(a) && name === '--ask') e.classList.add('is-tight');
         return a;
       };
       const asked = fit('--ask', Math.min(tallness * (tall ? 0.085 : 0.15), card.w * (tall ? 0.095 : 0.075), 76), 15, [ask]);

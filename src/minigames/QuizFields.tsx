@@ -58,7 +58,7 @@ export function QuizFields({ game, onChange, space, most }: Fields) {
           const box = (n: number, label: string) => {
             const name = `${label}${n > 1 ? ` ${n - 1}` : ''}, question ${i + 1}`, side = n ? 'w' : 'c', k = n ? n - 1 : 0, words = n ? parts[k] ?? '' : x.c;
             return <>
-              <CardField tools="marks" lazy label={name} placeholder={label} name={name} fieldAttrs={{ 'data-part': n ? (n === 1 ? 'right' : 'wrong') : 'c' }} doc={n ? placeDoc(x, k) : keptDoc(x, 'c')} text={words} onChange={(doc, text) => type(i, n, doc, text)} onKey={(e) => key(e, i, n)} />
+              <CardField tools="marks" lazy label={name} placeholder={label} name={name} fieldAttrs={{ 'data-part': n ? (n === 1 ? 'right' : 'wrong') : 'c', 'data-one-line': '' }} doc={n ? placeDoc(x, k) : keptDoc(x, 'c')} text={words} onChange={(doc, text) => type(i, n, doc, text)} onKey={(e) => key(e, i, n)} />
               {(!n || words.trim() || pictureAt(x, 'w', k)) && <PictureOf item={x} game={game.game} side={side} k={k} name={n ? words.trim() || label.toLowerCase() : `question ${i + 1}`} space={space} onChange={(it) => swap(i, it)} />}
             </>;
           };

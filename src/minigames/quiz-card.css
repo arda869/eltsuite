@@ -13,8 +13,7 @@
 .mini-quiz .mini-gap { display: inline-block; width: 1.9em; height: 0.85em; margin-inline: 0.1em; border-bottom: 0.09em solid currentColor; }
 .mini-quiz-ask .mini-worn { flex-direction: row; gap: 16px; }
 .is-tall .mini-quiz-ask .mini-worn { flex-direction: column; gap: 6px; }
-.mini-quiz-ask button.mini-pic { flex: none; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; cursor: zoom-in; }
-html:root .mini-quiz-ask .mini-pic img { height: var(--pic); max-height: none; max-width: calc(var(--pic) * 1.7); border-radius: 10px; background: #fff; }
+html:root .mini-quiz-ask .mini-shot img { height: var(--pic); max-height: none; max-width: calc(var(--pic) * 1.7); border-radius: 10px; background: #fff; }
 /* What came of an answer, or what a help says. It always has its place, so nothing moves when it comes. */
 .mini-quiz-note { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 30px; margin: 2px 0 8px; font: 700 17px/1.25 Karla, sans-serif; letter-spacing: 0; text-align: center; color: var(--q-soft); }
 .is-tall .mini-quiz-note { min-height: 38px; margin: 0 0 6px; font-size: 16px; }
@@ -34,7 +33,12 @@ html:root .mini-quiz-ask .mini-pic img { height: var(--pic); max-height: none; m
 .mini-quiz-chip { flex: none; display: grid; place-items: center; width: clamp(30px, calc(var(--row) * 0.56), 56px); aspect-ratio: 1; border-radius: 50%; color: #241326; background: color-mix(in srgb, var(--c, var(--q-1)) 72%, #fff); font: 800 clamp(17px, calc(var(--row) * 0.3), 30px)/1 Karla, sans-serif; }
 .mini-quiz-word { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-width: 0; height: calc(100% - 12px); overflow: hidden; padding: 0 8px; font-size: var(--ans); line-height: 1.12; text-align: center; overflow-wrap: break-word; }
 .mini-quiz-word > span { max-width: 100%; }
-html:root .mini-quiz-word img.mini-pic { max-height: calc(var(--row) * 0.62); border-radius: 6px; }
+.mini-quiz-ask button.mini-shot { flex: none; display: block; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; cursor: zoom-in; }
+.mini-quiz-ask .mini-shot.is-coming { width: var(--pic); height: var(--pic); }
+.mini-quiz-ask button.mini-shot:focus-visible { outline: 4px solid var(--q-ring); outline-offset: 2px; }
+/* The young look's heavy letters run together when they are drawn round as much as on a sign. */
+.mini:not([data-look='adult']):not([data-look='simple']) .mini-quiz .mini-worn .mini-ink strong { -webkit-text-stroke-width: 0.022em; }
+html:root .mini-quiz-word img.mini-shot { max-height: calc(var(--row) * 0.74); border-radius: 6px; }
 .mini-quiz-word .mini-worn { flex-direction: row; gap: 10px; }
 .mini-quiz-answers .is-right { color: var(--q-ink); background: var(--q-goodback); box-shadow: inset 0 0 0 5px var(--q-good), 0 4px 0 color-mix(in srgb, var(--q-good) 72%, #000); }
 .mini-quiz-answers .is-right .mini-quiz-chip { color: #fff; background: var(--q-good); }
