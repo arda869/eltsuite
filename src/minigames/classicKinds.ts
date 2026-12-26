@@ -22,7 +22,7 @@ export const NOUGHTS: Partial<KindRules> = {
   noun: ['prompt', 'prompts'], fixed: true, hide: ['time', 'lives', 'shuffle'], plain: 'classic', ask: (i) => i.w, answer: (i) => i.c,
   touch: 'Choose a square and answer to win it.', keys: 'Or press the number of the square.',
   list: (g, play) => {
-    const all = things(g), told = (i: MiniItem) => ({ w: i.w, c: best(answerOf(i.c).right) });
+    const all = things(g), told = (i: MiniItem): MiniItem => ({ w: i.w, c: best(answerOf(i.c).right), ...(i.p ? { p: i.p, about: i.about } : {}), ...(i.rich?.w ? { rich: { w: i.rich.w } } : {}) });
     if (!play) return all.map(told);
     const m = matchNow(g, play), out = m.turns.map((t) => told(all[t.item]));
     if (m.over) return out;

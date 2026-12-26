@@ -13,9 +13,11 @@ export function face(stage: Stage, w: number, h: number, ink: string): Face {
   let latest = 0;
   g.set = (t, i) => {
     const n = ++latest; pic.visible = false; words.visible = true; words.set(t.w, i ?? ink);
-    if (!t.p) return;
+    if (!t.p) return; const d = kit.dress?.look.any(t.w), both = d && !d.only;
     void api.picture(t.p).then((url) => (url ? load(url) : null)).then((img) => {
       if (!img || n !== latest) return;
+      // The teacher wants its word with it.
+      if (both) { words.set(t.w, i ?? ink, img); return; }
       // As large as fits, all of it.
       const k = Math.min(w / img.width, h / img.height), s = Math.min(1, 512 / Math.max(img.width, img.height)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s)); c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);

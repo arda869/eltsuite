@@ -1,12 +1,15 @@
+import type { JSONContent } from '@tiptap/core';
 import { isSentenceGame, playableLines } from './sentences';
 import { goodSet } from './classicRules';
 import { beatsOf } from './soundRules';
+import { besideWords, picturedClue, type About } from './dress';
 
 // Minigames: short on-screen games made from one list of words and clues, so a teacher types once and can
 // change game. A game stands in a lesson task (its own inline element) or is a file of its own (kind
 // 'minigame', whose content is one MiniGame).
-// p: its pictures, by their place in it (“media:…” or an address), in a game that shows some.
-export type MiniItem = { w: string; c: string; p?: string[] };
+// p: its pictures, by their place in it (“media:…” or an address), and cp: those of the second column. rich: the same words
+// with their formatting. about: what a picture shows, and whether its words stand with it. dress.ts reads all of them.
+export type MiniItem = { w: string; c: string; p?: string[]; cp?: string[]; rich?: { w?: JSONContent; c?: JSONContent }; about?: Record<string, About> };
 export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo' | 'noughts' | 'odd' | 'missing' | 'track';
 /** How a game is dressed: a toy world for young learners, a grown-up one, or simple: cut paper in full colour (flat/). The class's
  * lesson style decides between the first two unless the teacher does; simple is always the teacher's choice. */
@@ -87,7 +90,7 @@ export const playable = (items: MiniItem[], game?: MiniKind) => {
   const optional = MINI_GAMES.find((g) => g.k === game)?.optional;
   // Wrong answers typed with a right one (went | goed) are only for the games that show them.
   const alone = game && WORDS.includes(game);
-  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...(i.p?.some(Boolean) ? { p: i.p } : {}) })).filter((i) => i.w && (i.c || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)));
+  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)));
 };
 /** The look this game is played in: the teacher's choice, or the class's. A game with one world has the young look. */
 export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult'): MiniLook => (MINI_GAMES.find((g) => g.k === game.game)?.looks ? game.look ?? usual : 'young');
