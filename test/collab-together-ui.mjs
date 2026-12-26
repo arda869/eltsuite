@@ -200,6 +200,81 @@ try {
       const keys = await t.evaluate(async () => (await import('/src/collab/docKit.tsx')).docCommands().map((c) => c.key));
       assert.deepEqual(keys.filter((k) => /^(flash|mini-|clock)/.test(k)), [], 'what a document can’t hold isn’t offered');
     },
+    'a name another file has': async () => {
+      await fresh('Exam tips'); await fresh('Exam plan', P('Words.'));
+      const name = t.locator('.dp-bar input.file-name'); await name.click(); await name.fill('Exam tips'); await t.keyboard.press('Enter');
+      const says = t.getByRole('dialog').or(t.getByRole('alertdialog')).filter({ hasText: 'Another file in this folder is already called “Exam tips”' }); await says.waitFor();
+      assert.ok(!/connection/i.test(await says.innerText()), 'the connection isn’t blamed'); await says.getByRole('button').last().click();
+      await until(() => name.inputValue(), 'Exam plan', 'it keeps the name it had');
+      await name.click(); await name.fill('Exam plan 2'); await t.keyboard.press('Enter'); await t.waitForTimeout(500); await t.reload(); await ready(t); assert.equal(await name.inputValue(), 'Exam plan 2');
+      // Leaving with a taken name half typed says so too.
+      await name.click(); await name.fill('Exam tips'); await t.evaluate(() => document.querySelector('.dp-bar .suite-icon, .suite-mark .suite-icon').click()); await says.waitFor(); await says.getByRole('button').last().click();
+    },
+    'the colour chosen is the colour everyone sees': async () => {
+      const id = await fresh('Colours', P('Blue words.'), P('Older words.'));
+      await share(id, 't-lena', 'view', 'Lena Park');
+      await ed(t, (e) => { e.chain().setTextSelection({ from: 14, to: 25 }).setMark('textColor', { color: 'accent' }).run(); });
+      await choose(t, 'Blue words'); const swatch = t.getByRole('radiogroup', { name: 'Text colour' }).getByRole('radio').nth(1), want = await swatch.evaluate((x) => getComputedStyle(x).backgroundColor); await swatch.click();
+      const seen = (p, sel, words) => p.evaluate(([s, w]) => { const x = [...document.querySelectorAll(s + ' span')].filter((y) => y.textContent.trim() === w).at(-1); return x ? getComputedStyle(x).color : 'none'; }, [sel, words]);
+      await until(() => seen(t, '.cd-host', 'Blue words'), want, 'the writer');
+      const l = await as('t-lena'); await l.goto(`${base}/doc/${id}`); await until(() => seen(l, '.dp-main', 'Blue words'), want, 'somebody who can view it');
+      await l.evaluate(() => document.documentElement.style.setProperty('--accent-text', '#975f40')); assert.equal(await seen(l, '.dp-main', 'Blue words'), want, 'whatever the page’s own colour is'); await l.close();
+      const hex = '#' + want.match(/\d+/g).map((n) => Number(n).toString(16).padStart(2, '0')).join('');
+      const paper = await t.evaluate(async () => { const x = await import('/src/collab/export.ts'), json = document.querySelector('.cd-host .ProseMirror').editor.getJSON(); const { default: JSZip } = await import('jszip').catch(() => ({ default: null })); const blob = await x.docxBlob(json, 'Colours'); return { html: x.docBodyHtml(json, 'Colours'), zip: JSZip ? await (await JSZip.loadAsync(blob)).file('word/document.xml').async('string') : [...new Uint8Array(await blob.arrayBuffer())] }; });
+      assert.ok(paper.html.includes(`color:${hex}`), 'Print and PDF');
+      const { default: JSZip } = await import('jszip'), xml = typeof paper.zip === 'string' ? paper.zip : await (await JSZip.loadAsync(Uint8Array.from(paper.zip))).file('word/document.xml').async('string');
+      assert.ok(xml.toLowerCase().includes(`w:val="${hex.slice(1)}"`), 'Word');
+      assert.equal(await ed(t, (e) => e.state.doc.nodeAt(15).marks[0].attrs.color), 'accent', 'older words keep what they were given');
+    },
+    'a page break on an empty line, and a picture alone on a line': async () => {
+      const table = { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [P('a')] }] }] }, types = () => ed(t, (e) => e.getJSON().content.map((n) => n.type + (n.content?.[0]?.text ? ':' + n.content[0].text : '')));
+      await fresh('Breaks', P('Words.'), table, P());
+      const down = async () => { await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection(e.state.doc.content.size - 1); }); await t.keyboard.press('Control+Enter'); await t.keyboard.type('After'); };
+      await down(); await until(types, ['paragraph:Words.', 'table', 'docPageBreak', 'paragraph:After'], 'after a table');
+      await put(t, P()); await down(); await until(types, ['docPageBreak', 'paragraph:After'], 'in a new document');
+      await put(t, P('Words.')); await down(); await until(types, ['paragraph:Words.', 'docPageBreak', 'paragraph:After'], 'at the end of a line of words');
+      await put(t, P('Words.'), P()); await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection(e.state.doc.content.size - 1); }); await pick(t, 'Insert', 'Break', 'Page break'); await t.keyboard.type('After'); await until(types, ['paragraph:Words.', 'docPageBreak', 'paragraph:After'], 'from the menu');
+      const hint = () => t.evaluate(() => [...document.querySelectorAll('.cd-host .ProseMirror > p')].map((p) => getComputedStyle(p, '::before').content).filter((c) => c.includes('Type /')).length);
+      await put(t, P('Words.'), P()); await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection(e.state.doc.content.size - 1); }); await until(hint, 1, 'an empty line says what to do');
+      await ed(t, (e) => e.commands.insertContent({ type: 'paragraph', content: [{ type: 'picture', attrs: { src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', alt: 'x' } }] })); await t.locator('.cd-host .pic').waitFor(); await until(hint, 0, 'a picture has no words over it');
+    },
+    'a cursor between blocks moves nothing': async () => {
+      const id = await fresh('Cursors', { type: 'heading', attrs: { level: 1 }, content: [T('Aims')] }, P('First line.'), { type: 'horizontalRule' }, P('Last line.'));
+      await share(id, 't-lena', 'edit', 'Lena Park');
+      const l = await as('t-lena'), where = () => t.evaluate(() => [...document.querySelector('.cd-host .ProseMirror').children].filter((x) => !x.matches('.collaboration-cursor__caret')).map((x) => Math.round(x.getBoundingClientRect().top)));
+      const before = await where(); await open(l, id); const caret = t.locator('.cd-host .collaboration-cursor__caret');
+      await ed(l, (e) => { e.view.focus(); e.commands.setNodeSelection(e.state.doc.child(0).nodeSize + e.state.doc.child(1).nodeSize); }); await caret.waitFor();
+      assert.deepEqual(await where(), before, 'a line chosen on its own'); assert.equal(await t.locator('.cd-host .ProseMirror > .collaboration-cursor__caret').count(), 0); assert.match(await caret.innerText(), /Lena/);
+      await ed(l, (e) => { e.commands.selectAll(); }); await t.waitForTimeout(500);
+      assert.deepEqual(await where(), before, 'everything chosen');
+      // Before the first line, where a cursor that is left over lands.
+      const drawn = await t.evaluate(async () => { const { cursorsInLines } = await import('/src/collab/cursors.ts'), { Decoration, DecorationSet } = await import('/node_modules/@tiptap/pm/dist/view/index.js').catch(() => ({})), e = document.querySelector('.cd-host .ProseMirror').editor; if (!DecorationSet) return 'no view'; const d = DecorationSet.create(e.state.doc, [Decoration.widget(0, () => document.createElement('i')), Decoration.widget(3, () => document.createElement('i'))]); return cursorsInLines(d, e.state.doc).find().map((x) => x.from).sort((a, b) => a - b); });
+      if (drawn !== 'no view') assert.deepEqual(drawn, [1, 3]);
+      await l.close();
+    },
+    'this tab or all tabs, and a new tab at its top': async () => {
+      await fresh('Handout', ...Array.from({ length: 60 }, (_, i) => P(`Learner line ${i + 1}.`)));
+      const scrolled = () => t.evaluate(() => { let x = document.querySelector('.cd-host'); while (x && !(/auto|scroll/.test(getComputedStyle(x).overflowY) && x !== document.body)) x = x.parentElement; return Math.round((x ?? document.documentElement).scrollTop); });
+      await t.mouse.move(600, 600); await t.mouse.wheel(0, 1500); await until(async () => (await scrolled()) > 300, true, 'the first tab is scrolled down');
+      await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(900); assert.equal(await scrolled(), 0, 'a new tab opens at its top');
+      await t.locator('.cd-host .ProseMirror').click(); await t.keyboard.type('The answers.'); await t.waitForTimeout(400);
+      const paper = async (row) => { const [w] = await Promise.all([ctx.waitForEvent('page'), pick(t, 'File', row)]); await w.waitForFunction(() => window.__printed, null, { timeout: 60000 }); const x = await w.evaluate(() => document.body.innerText); await w.close(); return x; };
+      const all = await paper('Print (all tabs)'); assert.ok(all.includes('Learner line 1.') && all.includes('The answers.')); assert.ok(!/Tab \d/.test(all), 'names nobody chose are not on paper');
+      const one = await paper('Print (this tab)'); assert.ok(one.includes('The answers.') && !one.includes('Learner line')); assert.ok(!/Tab \d/.test(one));
+      await goTab(0); await pick(t, 'File', 'Download', 'PDF (this tab)');
+      const go = t.getByRole('dialog').last().getByRole('button', { name: /Download/ }).first(); await go.waitFor({ timeout: 90000 }); const [f] = await Promise.all([t.waitForEvent('download', { timeout: 90000 }), go.click()]);
+      assert.equal(sheets(readFileSync(await f.path())).length > 0, true); assert.equal(f.suggestedFilename(), 'Handout.pdf'); await t.keyboard.press('Escape');
+    },
+    'the emoji for a reply are whole': async () => {
+      await fresh('Reactions', P('Words of the text.')); await choose(t, 'Words'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter');
+      await t.locator('.cd-host .cm-mark').first().click(); const box = t.locator('.cx-pop textarea'); await box.fill('Yes'); await t.keyboard.press('Enter'); await t.locator('.cx-pop .cx-one').nth(1).waitFor();
+      for (const n of [1, 0]) {
+        await t.locator('.cx-pop').getByRole('button', { name: 'React', exact: true }).nth(n).click(); await t.waitForTimeout(300);
+        const seen = await t.evaluate(() => [...document.querySelectorAll('[aria-label=Reactions] button')].map((b) => { const r = b.getBoundingClientRect(); return [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].every(([x, y]) => b.contains(document.elementFromPoint(x, y))); }));
+        assert.ok(seen.length > 4 && seen.every(Boolean), 'every one can be seen and pressed: ' + seen); await t.keyboard.press('Escape'); await until(() => t.locator('[aria-label=Reactions]').count(), 0, 'Escape closes them only'); assert.equal(await t.locator('.cx-pop').count(), 1);
+      }
+      await t.locator('.cx-pop').getByRole('button', { name: 'React', exact: true }).nth(1).click(); await t.locator('[aria-label=Reactions] button').first().click(); await t.locator('.cx-pop .cx-one').nth(1).locator('.cx-chip').waitFor();
+    },
     'landscape pages on paper': async () => {
       await fresh('Turned', P('Portrait text.'), { type: 'docSection', attrs: { columns: 1, newPage: true, orientation: 'landscape' }, content: [P('A wide table goes here. '.repeat(20))] }, P('After words.'));
       await pick(t, 'View', 'Page layout', 'Pages'); await t.waitForTimeout(800); await pick(t, 'Insert', 'Header and footer', 'Page numbers');

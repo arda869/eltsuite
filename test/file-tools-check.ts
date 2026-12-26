@@ -2,7 +2,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../src/lib/firebase';
 import { archiveAdd, archiveGet, archiveRemove, archiveRestore, archiveUpdate } from '../src/lib/archive';
 import { newSharedDoc, newDocInFolder, renameDoc, removeSharedDoc, restoreSharedDoc, setDocPath, type SharedDoc, type SharedFolder } from '../src/lib/sharedDocs';
-import { normalFileName, uniqueFileName } from '../src/lib/fileNames';
+import { nameFailed, normalFileName, uniqueFileName } from '../src/lib/fileNames';
 const lines: string[] = [];
 const check = (v: unknown, text: string) => { if (!v) throw new Error(text); lines.push('PASS ' + text); };
 const read = async (id: string) => ({ id, ...(await getDoc(doc(db, 'sharedDocs', id))).data() } as SharedDoc);
@@ -15,8 +15,9 @@ try {
   const one = await newSharedDoc(owner, 'doc', prefix);
   const two = await newSharedDoc(owner, 'doc', prefix);
   check((await read(two)).title === prefix + ' (2)', 'duplicate creation keeps both files');
-  let duplicate = false;
-  try { await renameDoc(two, prefix.toUpperCase()); } catch { duplicate = true; }
+  let duplicate = false, said = '';
+  try { await renameDoc(two, prefix.toUpperCase()); } catch (e) { duplicate = true; said = nameFailed(e); }
+  check(said.includes(`already called “${prefix.toUpperCase()}”`) && !/connection/.test(said), 'a name that is taken is explained, not blamed on the connection');
   check(duplicate && (await read(two)).title === prefix + ' (2)', 'duplicate rename rejects without modifying file');
   const image = await archiveAdd(owner.uid, { kind: 'image', name: prefix, folder: '', size: 2048, tags: [] });
   check((await archiveGet(owner.uid, image))?.name === prefix + ' (3)', 'names are unique across documents and media');

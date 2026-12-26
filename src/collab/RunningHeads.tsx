@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import Collaboration from '@tiptap/extension-collaboration';
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import { Cursors } from './cursors';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { Glyph } from '../components/CommandIcons';
@@ -248,7 +248,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
       Placeholder.configure({ placeholder: part === 'header' ? 'Write the header' : 'Write the footer' }),
       Collaboration.configure({ document: hf.session.doc, field: runField(field) }),
       KeepRedo,
-      CollaborationCursor.configure({ provider: hf.session.provider, user: { name: hf.me.name || 'Someone', color: hf.color, uid: hf.me.uid, build: BUILD } }),
+      Cursors.configure({ provider: hf.session.provider, user: { name: hf.me.name || 'Someone', color: hf.color, uid: hf.me.uid, build: BUILD } }),
     ],
     editorProps: {
       attributes: { class: 'cd-text', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'aria-describedby': 'pg-run-help' },

@@ -3,7 +3,7 @@ import { menuSize, placeByButton } from './placeMenu';
 
 // A small menu or panel that belongs to the button beside it, shown over everything (the browser’s top layer), so no
 // scrolling box or heading can cut it off. It opens where there is room and follows its button when the page moves.
-export function FloatBy({ className, role, label, children }: { className: string; role: 'menu' | 'dialog'; label?: string; children: ReactNode }) {
+export function FloatBy({ className, role, label, children }: { className: string; role: 'menu' | 'dialog' | 'group'; label?: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current as (HTMLSpanElement & { showPopover?: () => void }) | null, by = el?.parentElement;

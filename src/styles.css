@@ -8514,7 +8514,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 
 @media(max-width:760px){.ma-list .ma-lrow{grid-template-columns:var(--resource-columns,minmax(160px,1fr) 110px 90px 120px 70px);min-width:var(--resource-row-width,626px);}.ma-list .ma-lrow>:nth-child(n+3){display:block;}}
 
-.ProseMirror-yjs-selection {background:color-mix(in srgb,var(--accent) 18%,var(--paper))!important;color:var(--ink)!important;}
+.ProseMirror-yjs-selection {background:color-mix(in srgb,var(--accent) 18%,var(--paper))!important;}
 
 /* Related teacher actions stay together and out of the learner's material. */
 .lesson-support-tools{margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
