@@ -91,6 +91,21 @@ try {
   assert.deepEqual(inClass, [{ letter: 'A', beside: 0, a: true, b: false }, { letter: 'B', beside: 0, a: false, b: true }]);
   pass('a class it was added to prints the same two sheets');
 
+  // A worksheet that is only cards to cut out: nothing but the cards, unless a task says something or only some of it is printed.
+  const cut = await page.evaluate(async () => {
+    const [{ flattenTask }, { allVersionsHtml, worksheetHtml, worksheetsOf }] = await Promise.all([import('/src/lib/worksheet.ts'), import('/src/lib/worksheetHtml.ts')]);
+    const card = (id) => ({ type: 'pickCard', attrs: { activityItemId: id, title: `Card ${id}`, cardType: 'information' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Stay or go?' }] }] });
+    const task = (v, instructions = '') => ({ kind: 'task', task: { ...flattenTask({ title: `Story ${v}`, instructions, print: { place: 'sheet' }, content: { type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: `cut${v}`, kind: 'cue', settings: {} }, content: [card(`${v}1`), card(`${v}2`)] }] } }), id: `t${v}` } });
+    const opts = { header: true, key: false, paper: 'A4', columns: 1, accent: '#5b8881' };
+    return { both: allVersionsHtml('What now', [{ letter: 'A', items: [task('A')] }, { letter: 'B', items: [task('B')] }], opts), said: worksheetHtml('What now', [task('A', 'Take a card.')], opts), page: worksheetHtml('What now', [task('A')], { ...opts, sheets: [] }), two: worksheetHtml('What now', [task('A'), task('B')], opts), keys: worksheetsOf([task('A')]).length };
+  });
+  assert.equal(cut.keys, 1);
+  const only = await pagesOf(page, cut.both);
+  assert.deepEqual(only.map((p) => [/^Story A/.test(p.heading) || /^Story B/.test(p.heading), p.letter, /Stay or go\?/.test(p.body), /Worksheet \d|One set for your group/.test(p.body)]), [[true, 'A', true, false], [true, 'B', true, false]], JSON.stringify(only));
+  assert.equal((await pagesOf(page, cut.said)).length, 2, 'a task with an instruction keeps its page'); assert.equal((await pagesOf(page, cut.page)).length, 1, 'the page alone still prints when it is chosen');
+  assert.match((await pagesOf(page, cut.two)).map((p) => p.body).join(), /Worksheet 1.*Worksheet 2/, 'two sets of cards keep their numbers');
+  pass('a worksheet that is only cards prints the cards and no page about them');
+
   // Taught live: the teacher only says "In groups", and partners get different sheets, the same letter in every task.
   await page.goto(`${base}/class/${placed.c}/lesson/${placed.i}`);
   await page.locator('.mode-btn').click(); await page.getByRole('menuitemradio', { name: /Teaching/ }).click(); await page.locator('.live-panel').waitFor({ timeout: 20000 });

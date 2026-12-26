@@ -548,6 +548,12 @@ function halvesSource(tasks: WsTask[], numbers: Map<WsTask, number>, band: strin
   const bits = tasks.flatMap((t) => halves(t).map((h) => `<div class="ws-bit" data-half="${esc(h.key)}" data-task="${esc(t.id ?? '')}">${taskUnit({ ...t, blocks: [], activities: [] }, numbers.get(t)!, false, `<p class="ws-ref"><span><b>${learnerHtml(h.letter ?? '')}</b> This is yours. Don’t show it to learner A.</span></p>`, `<div class="pa-piece">${h.html}</div>`)}</div>`));
   return bits.length ? `<section class="ws-src" data-form="end">${band}${bits.join('')}</section>` : '';
 }
+/** A task that is only cards to cut out: no instruction and nothing else in it. */
+const onlyCards = (t: WsTask) => {
+  const said = t.instructions?.trim() || (t.instrRuns ?? []).some((r) => r.t?.trim());
+  const own = (t.activities ?? []).filter((c) => c.kind !== 'speaking'), sets = (t.cutouts ?? []).filter((c) => c.cards.length);
+  return !said && !t.blocks.length && own.length + sets.length > 0 && (t.activities ?? []).every((c) => !isInline(t, c) && kindOf(t, c).form === 'cards');
+};
 /** Whether an activity of this task prints in the lesson itself. */
 export const printsInLesson = (t: WsTask) => (t.activities ?? []).some((c) => isInline(t, c) && c.kind !== 'speaking');
 function wholeTask(t: WsTask, num: number, marks: boolean, sheets: Worksheet[]): string {
@@ -560,9 +566,10 @@ const familyTask = (t: WsTask, num: number, sheets: Worksheet[]) => taskUnit({ .
 // A worksheet's sheets, for layoutWorksheets. The first page of each starts with the lesson's own header band: the
 // activity's title, a chip with the worksheet's number, and its task and how many to print.
 type BandHead = { chip: string; line: string; name: boolean; letter?: string };
-function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: BandHead) => string, o: { alone: boolean; name: boolean; tile: string }): string {
+function worksheetSource(w: Worksheet, band: (title: string, qr: string, head: BandHead) => string, o: { alone: boolean; only?: boolean; name: boolean; tile: string }): string {
   const sheets = w.sheets(), qr = sheets.some((b) => b.html.includes('qr-plain')) ? o.tile : '';
-  const head = (letter = '', name = false) => band(w.title, qr, { letter, chip: `Worksheet${o.alone ? '' : ` ${w.no}`}`, line: [o.alone ? '' : `Task ${w.taskNo}`, w.each].filter(Boolean).join(' · '), name: name && o.name });
+  const bare = o.alone || o.only;
+  const head = (letter = '', name = false) => band(w.title, qr, { letter, chip: `Worksheet${bare ? '' : ` ${w.no}`}`, line: [bare ? '' : `Task ${w.taskNo}`, w.each].filter(Boolean).join(' · '), name: name && o.name });
   // On half a page: whose half it is, and a line for the name.
   const who = (letter: string) => `<div class="ws-who"><b>${learnerHtml(letter)}</b>${o.name ? '<span>Name</span><i></i>' : ''}</div>`;
   return `<section class="ws-src" data-form="${w.form}"${w.repeat ? ' data-repeat="1"' : ''} data-key="${esc(w.key)}" data-task="${esc(w.taskId)}">${w.letters.length ? head() : ''}${sheets.map((b) => `<div class="ws-bit" data-form="${b.form}"${b.letter ? ` data-letter="${esc(b.letter)}"` : ''}${b.own ? ' data-own="1"' : ''}>${head(b.letter, b.form === 'portrait')}${b.letter ? who(b.letter) : ''}${b.html}</div>`).join('')}</section>`;
@@ -1317,6 +1324,8 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const alone = !opts.header && tasks.length === 1 && !tasks[0].title.trim() && !tasks[0].instructions?.trim() && !tasks[0].blocks.length;
   const allSheets = worksheetsOf(items, alone);
   const sheets = opts.sheets ? allSheets.filter((w) => opts.sheets!.includes(w.key)) : allSheets;
+  // Nothing but cards to cut out, and no instruction: the cards are the whole worksheet, so no page only names them.
+  const cardsOnly = !alone && !marks && sheets.length > 0 && sheets.length === allSheets.length && items.every((i) => i.kind === 'task' && !paired.has(i.task) && onlyCards(i.task));
   const first = new Set<string>();
   let secTitle = '';
   let secMarks = 0;
@@ -1350,6 +1359,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     }
   }
   closeSection();
+  if (cardsOnly) units.length = 0;
   for (let i = units.length - 1; i >= 0; i--) if (units[i].includes('unit section') && (i === units.length - 1 || units[i + 1].includes('unit section'))) units.splice(i,1);
   const grand = tasks.reduce((s, t) => s + t.marks, 0);
   if (marks && grand) units.push(`<div class="unit total grand"><span>Total</span>${markBox(grand)}</div>`);
@@ -1380,7 +1390,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const made = opts.fromHub ? { by: 'Made with ELT Suite', note: '' } : credit(hubShare(tasks));
   const foot = `<footer class="foot"><span class="foot-l"><span>${esc([opts.className, title].filter(Boolean).join(' · '))}${letter ? ` ${versionSignHtml(letter)}` : ''} · ${esc(made.by)}</span>${made.note ? `<span class="foot-note">${esc(made.note)}</span>` : ''}</span><span class="pn"></span></footer>`;
   return `<template id="u-main${sfx}">${opts.lesson === false ? '' : units.join('')}</template>
-<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>
+<template id="worksheets${sfx}">${sheets.map((w) => worksheetSource(w, bandOf, { alone, only: cardsOnly && sheets.length === 1, name: !!opts.header, tile: closing ? '' : codeTile })).join('')}${alone || opts.lesson === false ? '' : halvesSource(tasks, numOf, band(title, '', undefined, 'B'))}</template>
 <template id="u-key${sfx}">${keyUnits.join('')}</template>
 <template id="band-main${sfx}">${bandOf(title)}</template>
 <template id="band-key${sfx}">${teacher ? band(title, '', { chip: opts.notes ? 'Teacher’s notes' : 'Answers', line: opts.notes && keyUnits.some((u) => u.includes('tn-answers')) ? 'With the answers' : '', name: false }, letter) + glance(items, opts) : band(title + ' · Answer key', '', undefined, letter)}</template>

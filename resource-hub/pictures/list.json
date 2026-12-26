@@ -3,23 +3,177 @@
   {
    "file": "001/platform-at-night.png",
    "worksheet": "001",
-   "widthMm": 120,
-   "heightMm": 48,
+   "widthMm": 75,
+   "heightMm": 34,
    "shows": "Someone sits alone on a bench at a train station at night.",
    "draw": "Night at a small-town train station. The last train is leaving at the far right, only its tail lights and last window visible. One young traveller, gender unclear, in a hoodie, sits alone on a platform bench holding a phone, with no bag. The station clock shows 11 o’clock. Wide scene, calm and a little lonely, not frightening.",
    "ids": [
-    "u001-platform-at-night-1"
+    "u001-platform-at-night"
+   ]
+  },
+  {
+   "file": "001/where-to-sleep.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A railway worker points one way. A hostel sign shines the other way.",
+   "draw": "Outside a small station at night. A friendly railway worker in a uniform cap points down a long empty street. On the other side, a plain hostel doorway with a lit bed sign. The young traveller in a hoodie stands between them.",
+   "ids": [
+    "u001-where-to-sleep"
+   ]
+  },
+  {
+   "file": "001/sandwich-machine.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A hungry person looks at a sandwich machine and counts some coins.",
+   "draw": "The young traveller in the hoodie, hand on stomach, looks at a sandwich in a vending machine and holds a few coins.",
+   "ids": [
+    "u001-sandwich-machine"
+   ]
+  },
+  {
+   "file": "001/low-battery.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A hand holds a phone with almost no battery.",
+   "draw": "Close-up of a hand holding a phone. The screen shows only a battery symbol with one thin line left. Night station behind, very simple.",
+   "ids": [
+    "u001-low-battery"
+   ]
+  },
+  {
+   "file": "001/two-trains.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "Two trains wait at a station early in the morning.",
+   "draw": "Early morning at a big station. Two trains wait at two platforms, seen from the front. The young traveller stands between them with an old ticket.",
+   "ids": [
+    "u001-two-trains"
+   ]
+  },
+  {
+   "file": "001/wrong-ticket.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A train guard talks to a worried young man who is holding a ticket.",
+   "draw": "Inside a train. A guard with a ticket machine looks at a ticket. A worried young man sits with empty pockets turned out. The young traveller watches from the next seat.",
+   "ids": [
+    "u001-wrong-ticket"
+   ]
+  },
+  {
+   "file": "001/lost-property.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A person stands between a lost property office and a clock.",
+   "draw": "The young traveller stops between two doors on a street: a counter with bags and umbrellas on shelves on the left, a school building on the right. A large clock above.",
+   "ids": [
+    "u001-lost-property"
+   ]
+  },
+  {
+   "file": "001/front-door.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A tired person stands at their own front door.",
+   "draw": "The young traveller, tired and untidy, stands at their own front door and pats empty pockets, looking for keys. Funny, not sad.",
+   "ids": [
+    "u001-front-door"
    ]
   },
   {
    "file": "001/the-wrong-house.png",
    "worksheet": "001",
-   "widthMm": 120,
-   "heightMm": 48,
+   "widthMm": 75,
+   "heightMm": 34,
    "shows": "Two friends look up at an old house with a hole in its roof.",
    "draw": "Two adult friends, seen from behind, stand at the gate of a narrow old seaside terraced house and look up at it. The roof has a hole, one shutter hangs loose, a gull sits on the chimney. One friend holds a set of keys, the other a piece of paper. Funny, not sad. Wide scene.",
    "ids": [
-    "u001-the-wrong-house-1"
+    "u001-the-wrong-house"
+   ]
+  },
+  {
+   "file": "001/caravan.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A small old caravan stands next to the house in the rain.",
+   "draw": "A tiny old caravan with a crooked chimney, in the rain, beside the old seaside house from “the-wrong-house”. A light in its window.",
+   "ids": [
+    "u001-caravan"
+   ]
+  },
+  {
+   "file": "001/roof.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A builder on a ladder looks through a hole in a roof.",
+   "draw": "A builder on a ladder puts their head through the hole in the roof of the same house and looks out, surprised. A gull watches.",
+   "ids": [
+    "u001-roof"
+   ]
+  },
+  {
+   "file": "001/old-furniture.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A room full of old furniture, piled up to the ceiling.",
+   "draw": "A small room packed to the ceiling with old chairs, a piano, lamps, a bath and a stuffed fish. One of the two friends can only just get the door open.",
+   "ids": [
+    "u001-old-furniture"
+   ]
+  },
+  {
+   "file": "001/wood-delivery.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A lorry full of wood stops outside the house.",
+   "draw": "A lorry with a very big load of wood stops outside the same house. The driver holds a paper to sign. The two friends look worried.",
+   "ids": [
+    "u001-wood-delivery"
+   ]
+  },
+  {
+   "file": "001/electrician.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "An electrician looks at a wall full of old wires.",
+   "draw": "An electrician with a toolbox scratches their head in front of a wall with dozens of old tangled wires coming out of it.",
+   "ids": [
+    "u001-electrician"
+   ]
+  },
+  {
+   "file": "001/storm.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "A big storm hits the house by the sea at night.",
+   "draw": "The same house at night in a big storm, waves behind it, rain sideways, a plastic cover on the roof lifting in the wind.",
+   "ids": [
+    "u001-storm"
+   ]
+  },
+  {
+   "file": "001/moving-in.png",
+   "worksheet": "001",
+   "widthMm": 75,
+   "heightMm": 34,
+   "shows": "Two friends stand at the door of the house with boxes.",
+   "draw": "The two friends stand proudly at the door of the same house with two cardboard boxes and a plant. The roof is finished. The gull is still on the chimney.",
+   "ids": [
+    "u001-moving-in"
    ]
   },
   {

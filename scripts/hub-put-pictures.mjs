@@ -59,6 +59,8 @@ export function problemWith(entry, bytes) {
 export function placesIn(node, found = new Map()) {
   if (Array.isArray(node)) node.forEach((n) => placesIn(n, found));
   else if (node && typeof node === 'object') {
+    // The picture on an activity's card is part of the card.
+    if (node.type === 'pickCard' && node.attrs?.picture && 'src' in node.attrs.picture) found.set(node.attrs.activityItemId, { type: 'picture', attrs: node.attrs.picture });
     if (typeof node.attrs?.id === 'string' && (node.type === 'picture' || 'src' in node.attrs)) found.set(node.attrs.id, node);
     Object.values(node).forEach((v) => placesIn(v, found));
   }
@@ -72,8 +74,8 @@ export function finish(sheet, entries, drawingOf) {
       const src = placeDrawing(drawingOf(entry), entry.widthMm, entry.heightMm, perMm);
       for (const id of entry.ids) { const place = places.get(id); if (!place) throw Error(`There is no place called ${id}`); place.attrs.src = src; }
     }
-    const empty = [...places.values()].filter((n) => n.type === 'picture' && !n.attrs.src);
-    if (empty.length) throw Error(`These places have no picture in the list: ${empty.map((n) => n.attrs.id).join(', ')}`);
+    const empty = [...places].filter(([, n]) => n.type === 'picture' && !n.attrs.src);
+    if (empty.length) throw Error(`These places have no picture in the list: ${empty.map(([id]) => id).join(', ')}`);
     const text = JSON.stringify(done, null, 1) + '\n';
     if (Buffer.byteLength(JSON.stringify(done)) <= MAX_BYTES) return text;
   }

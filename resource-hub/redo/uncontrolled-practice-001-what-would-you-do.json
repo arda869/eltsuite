@@ -6,54 +6,548 @@
   "mode": "printouts",
   "tasks": [
    {
-    "title": "Your story",
-    "instructions": "Imagine this happened to you. Read the story with your partner. What are your two biggest problems?",
+    "title": "Stranded overnight",
+    "instructions": "",
     "content": {
      "type": "doc",
      "content": [
       {
-       "type": "paragraph",
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "wwydA",
+        "kind": "cue",
+        "instruction": "",
+        "settings": {
+         "mode": "groups",
+         "gridSize": 4,
+         "seconds": 60,
+         "scoring": false,
+         "showNames": true,
+         "noCorrectAnswer": true
+        }
+       },
        "content": [
         {
-         "type": "picture",
+         "type": "pickCard",
          "attrs": {
-          "id": "u001-platform-at-night-1",
-          "src": "",
-          "alt": "Someone sits alone on a bench at a train station at night.",
-          "placement": {
-           "widthMm": 120,
-           "heightMm": 48,
-           "fit": "contain",
-           "lockAspect": true,
-           "clearanceMm": 1
+          "title": "Your story",
+          "cardType": "information",
+          "picture": {
+           "src": "",
+           "alt": "Someone sits alone on a bench at a train station at night.",
+           "fit": "contain"
           },
-          "w": 756
-         }
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+          "activityItemId": "u001-platform-at-night"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "You fell asleep on the train and missed your stop. It’s 11 p.m. and you’re in a city you don’t know. Your bag is still on the train."
+            }
+           ]
+          },
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "You have "
+            },
+            {
+             "type": "text",
+             "text": "$20",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " and your phone has "
+            },
+            {
+             "type": "text",
+             "text": "10%",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " battery. You have an important class at home at "
+            },
+            {
+             "type": "text",
+             "text": "9:30",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " tomorrow morning."
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "You’re travelling home by train after visiting a friend. You fall asleep and miss your stop. You get off at 11 p.m. in a city you don’t know. Your bag stayed on the train, so it’s going to the station near your home."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+         "type": "pickCard",
+         "attrs": {
+          "title": "Where would you sleep?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A railway worker points one way. A hostel sign shines the other way.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-where-to-sleep"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "A railway worker offers you a free room in their flat. It’s a 40-minute walk away, and you can’t charge your phone there."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "A bed in the hostel next to the station costs "
+                },
+                {
+                 "type": "text",
+                 "text": "$15",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". You can charge your phone there."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "You have $20, and your phone has 10% battery. Tomorrow at 9:30 a.m. you have an important class near the station at home."
+         "type": "pickCard",
+         "attrs": {
+          "title": "Would you eat tonight?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A hungry person looks at a sandwich machine and counts some coins.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-sandwich-machine"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Buy a sandwich from the machine: "
+                },
+                {
+                 "type": "text",
+                 "text": "$4",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": "."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Go to bed hungry."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Would you call home?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A hand holds a phone with almost no battery.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-low-battery"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Call your family now. If you can’t charge your phone, it will be dead after the call."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Send one short message to say you’re safe."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Which train would you take?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "Two trains wait at a station early in the morning.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-two-trains"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "Remember how far you are from the station."
+            }
+           ]
+          },
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "The 7:00 train arrives at 8:45. A ticket costs "
+                },
+                {
+                 "type": "text",
+                 "text": "$10",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". The ticket office opens at 6:30."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "The 9:00 train is free with your old ticket. It arrives at 10:45."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Would you help him?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A train guard talks to a worried young man who is holding a ticket.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-wrong-ticket"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "A young man on your train has the wrong ticket and no money. He has to pay "
+            },
+            {
+             "type": "text",
+             "text": "$5",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": " or get off at the next station."
+            }
+           ]
+          },
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Give him $5, if you have it."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Say you’re sorry, but you can’t help."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "What would you do first?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A person stands between a lost property office and a clock.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-lost-property"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "You’re home. Your bag is at the lost property office, with your house keys in it. The office is open from 10:00 to 11:00. Then it’s closed for the weekend."
+            }
+           ]
+          },
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Get your bag, then go to class."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Go straight to class. Get your bag after the weekend."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "The end",
+          "cardType": "information",
+          "picture": {
+           "src": "",
+           "alt": "A tired person stands at their own front door.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-front-door"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Where did you sleep?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "How much money do you have left?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Did you get to your class?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Do you have your keys?"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
         }
        ]
       }
      ]
     },
     "versionGroup": "step1",
-    "version": "Stranded overnight",
+    "version": "A",
     "notes": {
      "type": "doc",
      "content": [
@@ -62,7 +556,7 @@
        "content": [
         {
          "type": "text",
-         "text": "Pairs imagine they are in a difficult situation and make six decisions together. Then they meet a pair with a different story."
+         "text": "Pairs imagine they are in a difficult situation. They turn over the cards one at a time and make six decisions together. Then they meet a pair with the other story."
         }
        ]
       },
@@ -92,7 +586,7 @@
        "content": [
         {
          "type": "text",
-         "text": "Half the pairs get Stranded overnight and half get The wrong house. Both partners have the same story. Cut out one set of cards for each pair and keep them in order."
+         "text": "Print one set of cards for each pair: half the pairs get Stranded overnight and half get The wrong house. Cut them out and keep them in order, A to H. There is no page to give out, so explain each step yourself."
         }
        ]
       },
@@ -166,7 +660,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Task 1: give out the first page only. Check the facts: How much money do you have? When is your class? When do you want to move in?"
+             "text": "Give each pair card A only. They read it and tell each other the two biggest problems. Check the facts: How much money do you have? When is your class? When do you want to move in?"
             }
            ]
           }
@@ -180,7 +674,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Show how the cards work with the first decision of Stranded overnight. Say that a choice can change a later card, and that money they spend is gone."
+             "text": "Write If we …, we’d … on the board. Show how it works with card B of Stranded overnight. Say that a choice can change a later card, and that money they spend is gone."
             }
            ]
           }
@@ -194,21 +688,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Write If we …, we’d … on the board."
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "listItem",
-         "content": [
-          {
-           "type": "paragraph",
-           "content": [
-            {
-             "type": "text",
-             "text": "Task 2: pairs put the cards face down and turn over one at a time. Both partners say what they would do and why before they decide."
+             "text": "Give out cards B to G, face down and in order. Pairs turn over one card at a time. Both say what they would do and why, then they decide together and write down how much money is left."
             }
            ]
           }
@@ -236,7 +716,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Task 3: pairs write how their story ends."
+             "text": "Give out card H. Pairs answer the questions and say how their story ends."
             }
            ]
           }
@@ -250,7 +730,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Task 4: put each pair with a pair who had the other story. They tell the story decision by decision and ask What would you do? before they say what they chose."
+             "text": "Put each pair with a pair who had the other story. They use their cards to tell it, one decision at a time. Before they say what they chose, they ask What would you do?"
             }
            ]
           }
@@ -264,11 +744,59 @@
            "content": [
             {
              "type": "text",
-             "text": "Tell the class what really happened in each story, or show it on the screen. Then go through any problems you noted."
+             "text": "Tell the class what really happened in each story. Then go through any problems you noted."
             }
            ]
           }
          ]
+        }
+       ]
+      },
+      {
+       "type": "heading",
+       "attrs": {
+        "level": 3
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "Answers"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Stranded overnight:",
+         "marks": [
+          {
+           "type": "bold"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": " the real traveller was 19. She slept through her stop and arrived in Sydney at night with $20. Her luggage had gone on without her. A railway worker phoned her father, gave her somewhere to sleep and put her on the right train the next morning."
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "The wrong house:",
+         "marks": [
+          {
+           "type": "bold"
+          }
+         ]
+        },
+        {
+         "type": "text",
+         "text": " the real buyer went to an auction to buy a flat in the city. He bid on the wrong property and bought part of an old house by the sea. He and his partner decided to keep it. After about four years of work, they got permission to move in."
         }
        ]
       },
@@ -294,669 +822,612 @@
        ]
       }
      ]
+    },
+    "print": {
+     "place": "sheet"
     }
    },
    {
-    "title": "Your story",
-    "instructions": "Imagine this happened to you. Read the story with your partner. What are your two biggest problems?",
+    "title": "The wrong house",
+    "instructions": "",
     "content": {
      "type": "doc",
      "content": [
       {
-       "type": "paragraph",
+       "type": "communicativeActivity",
+       "attrs": {
+        "id": "wwydB",
+        "kind": "cue",
+        "instruction": "",
+        "settings": {
+         "mode": "groups",
+         "gridSize": 4,
+         "seconds": 60,
+         "scoring": false,
+         "showNames": true,
+         "noCorrectAnswer": true
+        }
+       },
        "content": [
         {
-         "type": "picture",
+         "type": "pickCard",
          "attrs": {
-          "id": "u001-the-wrong-house-1",
-          "src": "",
-          "alt": "Two friends look up at an old house with a hole in its roof.",
-          "placement": {
-           "widthMm": 120,
-           "heightMm": 48,
-           "fit": "contain",
-           "lockAspect": true,
-           "clearanceMm": 1
+          "title": "Your story",
+          "cardType": "information",
+          "picture": {
+           "src": "",
+           "alt": "Two friends look up at an old house with a hole in its roof.",
+           "fit": "contain"
           },
-          "w": 756
-         }
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+          "activityItemId": "u001-the-wrong-house"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "You and a friend wanted to buy a small flat at an auction. You made a mistake, and you bought part of an old house two hours away. You decide to keep it."
+            }
+           ]
+          },
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "You have "
+            },
+            {
+             "type": "text",
+             "text": "£20,000",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ". You want to live there in "
+            },
+            {
+             "type": "text",
+             "text": "six months",
+             "marks": [
+              {
+               "type": "bold"
+              }
+             ]
+            },
+            {
+             "type": "text",
+             "text": ". The roof mustn’t leak, the electrics must be safe and one room must be dry."
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "You and a friend go to an auction to buy a small flat. You make a mistake, and you buy part of an old house in a town two hours away. You decide to keep it. You want to live there in six months."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+         "type": "pickCard",
+         "attrs": {
+          "title": "Where would you live for now?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A small old caravan stands next to the house in the rain.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-caravan"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Rent a flat in the town for six months: "
+                },
+                {
+                 "type": "text",
+                 "text": "£5,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": "."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Stay in a friend’s old caravan next to the house. It’s free, but it’s cold and there’s no electricity."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "You have £20,000 for the work and for somewhere to stay. The house is safe to live in when the roof doesn’t leak, the electrics are safe and one room is dry and clean."
+         "type": "pickCard",
+         "attrs": {
+          "title": "What about the roof?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A builder on a ladder looks through a hole in a roof.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-roof"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Fix it properly: "
+                },
+                {
+                 "type": "text",
+                 "text": "£7,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". It takes a month."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Put a plastic cover over it for now: "
+                },
+                {
+                 "type": "text",
+                 "text": "£2,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". It might leak in a big storm."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "What about the furniture?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A room full of old furniture, piled up to the ceiling.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-old-furniture"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "One room is full of old furniture."
+            }
+           ]
+          },
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Pay a company to take it away tomorrow: "
+                },
+                {
+                 "type": "text",
+                 "text": "£2,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": "."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Sell it to a shop. They pay you "
+                },
+                {
+                 "type": "text",
+                 "text": "£500",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ", but they can’t collect it for six weeks."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Would you order the wood now?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A lorry full of wood stops outside the house.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-wood-delivery"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Order it now: "
+                },
+                {
+                 "type": "text",
+                 "text": "£3,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". It needs a dry, empty room, or it will be damaged."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Wait. Next month the price goes up to "
+                },
+                {
+                 "type": "text",
+                 "text": "£3,500",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": "."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "Who would do the electrics?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "An electrician looks at a wall full of old wires.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-electrician"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "A local electrician who can start next month: "
+                },
+                {
+                 "type": "text",
+                 "text": "£5,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": "."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "A cheaper electrician: "
+                },
+                {
+                 "type": "text",
+                 "text": "£3,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": ". They can’t start for five months."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "A storm is coming. What now?",
+          "cardType": "problem",
+          "picture": {
+           "src": "",
+           "alt": "A big storm hits the house by the sea at night.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-storm"
+         },
+         "content": [
+          {
+           "type": "paragraph",
+           "content": [
+            {
+             "type": "text",
+             "text": "If you fixed the roof properly, you’re safe. If it only has a cover, choose."
+            }
+           ]
+          },
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Pay "
+                },
+                {
+                 "type": "text",
+                 "text": "£1,000",
+                 "marks": [
+                  {
+                   "type": "bold"
+                  }
+                 ]
+                },
+                {
+                 "type": "text",
+                 "text": " to make the cover stronger."
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Take the risk. If the roof leaks, everything in the house gets wet."
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "pickCard",
+         "attrs": {
+          "title": "The end",
+          "cardType": "information",
+          "picture": {
+           "src": "",
+           "alt": "Two friends stand at the door of the house with boxes.",
+           "fit": "contain"
+          },
+          "activityItemId": "u001-moving-in"
+         },
+         "content": [
+          {
+           "type": "bulletList",
+           "content": [
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Is the roof dry?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Are the electrics safe?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "How much money do you have left?"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "type": "listItem",
+             "content": [
+              {
+               "type": "paragraph",
+               "content": [
+                {
+                 "type": "text",
+                 "text": "Do you live there after six months?"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
         }
        ]
       }
      ]
     },
     "versionGroup": "step1",
-    "version": "The wrong house"
-   },
-   {
-    "title": "Stranded overnight: six decisions",
-    "instructions": "Turn over one card at a time. What would you do? Decide together.",
-    "content": {
-     "type": "doc",
-     "content": [
-      {
-       "type": "cueCards",
-       "attrs": {
-        "id": "wwyd1",
-        "layout": "deck",
-        "print": "cutout",
-        "cards": [
-         {
-          "id": "wwyd1c2",
-          "kicker": "Card 1",
-          "title": "Where would you sleep tonight?",
-          "text": "",
-          "points": [
-           "A railway worker offers you a free room in their flat. It’s a 40-minute walk from the station, and there’s nowhere to charge your phone.",
-           "There’s a hostel next to the station. A bed costs $15, and you can charge your phone there."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd1c3",
-          "kicker": "Card 2",
-          "title": "Would you eat tonight?",
-          "text": "",
-          "points": [
-           "Buy a sandwich from a machine at the station: $4.",
-           "Go to bed hungry."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd1c4",
-          "kicker": "Card 3",
-          "title": "Would you call home tonight?",
-          "text": "",
-          "points": [
-           "Call your family now. If you can’t charge your phone, it will be dead after the call.",
-           "Send one short message to say you’re safe, and keep the battery for tomorrow."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd1c5",
-          "kicker": "Card 4",
-          "title": "Which train would you take tomorrow?",
-          "text": "",
-          "points": [
-           "The 7:00 a.m. train arrives at 8:45. A ticket costs $10 at the ticket office, which opens at 6:30.",
-           "The 9:00 a.m. train is free with your old ticket. It arrives at 10:45, after your class starts."
-          ],
-          "close": "Remember how far you are from the station.",
-          "note": ""
-         },
-         {
-          "id": "wwyd1c6",
-          "kicker": "Card 5",
-          "title": "What would you do?",
-          "text": "On the train, a young man has the wrong ticket and no money. The guard says he must get off at the next station unless he pays $5.",
-          "points": [
-           "Give him $5, if you have it.",
-           "Say you’re sorry, but you can’t help."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd1c7",
-          "kicker": "Card 6",
-          "title": "What would you do first?",
-          "text": "You arrive at the station near your home. Your bag is at the lost property office. It opens at 10:00 and closes at 11:00, and then it’s closed for the weekend. Your house keys are in the bag.",
-          "points": [
-           "Collect your bag first, then go to class.",
-           "Go straight to class and get your bag after the weekend."
-          ],
-          "close": "",
-          "note": ""
-         }
-        ]
-       }
-      },
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "left",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "If we stayed at the hostel, we’d only have $5 left."
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "right",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "But we could charge the phone."
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    "versionGroup": "step2",
-    "version": "Stranded overnight"
-   },
-   {
-    "title": "The wrong house: six decisions",
-    "instructions": "Turn over one card at a time. What would you do? Decide together.",
-    "content": {
-     "type": "doc",
-     "content": [
-      {
-       "type": "cueCards",
-       "attrs": {
-        "id": "wwyd2",
-        "layout": "deck",
-        "print": "cutout",
-        "cards": [
-         {
-          "id": "wwyd2c2",
-          "kicker": "Card 1",
-          "title": "Where would you live while you work on the house?",
-          "text": "",
-          "points": [
-           "Rent a flat in the town for six months: £5,000.",
-           "Stay in a friend’s old caravan next to the house: free. It’s cold, and it has no electricity."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd2c3",
-          "kicker": "Card 2",
-          "title": "What would you do about the roof?",
-          "text": "",
-          "points": [
-           "Fix it properly: £7,000. It takes a month.",
-           "Put a plastic cover over it for now: £2,000. It might leak in a big storm."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd2c4",
-          "kicker": "Card 3",
-          "title": "One room is full of old furniture. What would you do with it?",
-          "text": "",
-          "points": [
-           "Pay a company to put it in storage: £2,000. The room is empty the next day.",
-           "Sell it to a second-hand shop. They pay you £500, but they can’t collect it for six weeks."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd2c5",
-          "kicker": "Card 4",
-          "title": "Would you order the wood and other materials now?",
-          "text": "",
-          "points": [
-           "Order them now: £3,000. They need a dry, empty room, or they’ll be damaged.",
-           "Wait. Next month the price goes up to £3,500."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd2c6",
-          "kicker": "Card 5",
-          "title": "Who would do the electrics?",
-          "text": "",
-          "points": [
-           "A local electrician who can start next month: £5,000.",
-           "A cheaper electrician: £3,000, but they can’t start for five months."
-          ],
-          "close": "",
-          "note": ""
-         },
-         {
-          "id": "wwyd2c7",
-          "kicker": "Card 6",
-          "title": "A big storm is coming next week. What would you do?",
-          "text": "",
-          "points": [
-           "If you fixed the roof properly, the house is fine. Decide what you’d do with the week.",
-           "If the roof only has a cover, pay £1,000 to make the cover stronger, or take the risk. If the roof leaks, everything in the house gets wet."
-          ],
-          "close": "",
-          "note": ""
-         }
-        ]
-       }
-      },
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "left",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "If we rented a flat, we’d only have £15,000 left."
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "right",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "But the caravan would be so cold."
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    "versionGroup": "step2",
-    "version": "The wrong house"
-   },
-   {
-    "title": "The end",
-    "instructions": "How does your story end? Write your answers.",
-    "content": {
-     "type": "doc",
-     "content": [
-      {
-       "type": "table",
-       "attrs": {
-        "look": "grid",
-        "padY": 10,
-        "fit": "page"
-       },
-       "content": [
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "Where are you at midnight?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "How much money do you have left?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "Do you get to your class?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "type": "reveal",
-       "attrs": {
-        "label": "What really happened"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "The real traveller was 19. She slept through the stop where she should have changed to a bus, and she arrived in Sydney at night with $20. Her luggage had gone on without her. A railway worker phoned her father, gave her somewhere to sleep and put her on the right train the next morning. Which of your decisions was closest to what she did?"
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    "versionGroup": "step3",
-    "version": "Stranded overnight"
-   },
-   {
-    "title": "The end",
-    "instructions": "How does your story end? Write your answers.",
-    "content": {
-     "type": "doc",
-     "content": [
-      {
-       "type": "table",
-       "attrs": {
-        "look": "grid",
-        "padY": 10,
-        "fit": "page"
-       },
-       "content": [
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "Is the house safe to live in?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "How much money do you have left?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "tableRow",
-         "content": [
-          {
-           "type": "tableHeader",
-           "attrs": {
-            "colwidth": [
-             330
-            ]
-           },
-           "content": [
-            {
-             "type": "paragraph",
-             "content": [
-              {
-               "type": "text",
-               "text": "Do you live there after six months?"
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "type": "tableCell",
-           "attrs": {},
-           "content": [
-            {
-             "type": "paragraph"
-            }
-           ]
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "type": "reveal",
-       "attrs": {
-        "label": "What really happened"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "The real buyer went to an auction to buy a flat in the city. He bid on the wrong property and bought part of an old house by the sea. He and his partner decided to keep it. After about four years of work, they got permission to move in. What would have made you stop?"
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    "versionGroup": "step3",
-    "version": "The wrong house"
-   },
-   {
-    "title": "The other story",
-    "instructions": "Find a pair with the other story. Tell them your story, one decision at a time. What would they do?",
-    "content": {
-     "type": "doc",
-     "content": [
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "left",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "Where would you sleep?"
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "type": "textBox",
-       "attrs": {
-        "style": "speech",
-        "tone": "grey",
-        "label": "",
-        "meta": "",
-        "side": "right",
-        "symbol": "",
-        "numbering": "none",
-        "width": "full"
-       },
-       "content": [
-        {
-         "type": "paragraph",
-         "content": [
-          {
-           "type": "text",
-           "text": "I’d call a friend and ask for help."
-          }
-         ]
-        }
-       ]
-      }
-     ]
+    "version": "B",
+    "print": {
+     "place": "sheet"
     }
    }
   ]
