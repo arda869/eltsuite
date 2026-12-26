@@ -66,16 +66,16 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act }: { card: Ca
   useEffect(() => { if (pending.current === undefined) { setLive(plainOf(v)); onLive?.(plainOf(v)); } }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!spot) return;
-    let tries = 0, frame = 0;
+    let tries = 0, wait = 0;
     const go = () => {
       const ed = (box.current?.querySelector('.ProseMirror') as (HTMLElement & { editor?: Editor }) | null)?.editor;
-      if (!ed) { if (tries++ < 20) frame = requestAnimationFrame(go); return; }
+      if (!ed) { if (tries++ < 20) wait = window.setTimeout(go, 16); return; }
       const at = spot.x !== undefined ? ed.view.posAtCoords({ left: spot.x, top: spot.y! })?.pos : undefined;
       ed.commands.focus(at ?? 'end', { scrollIntoView: false });
       box.current?.closest('.fl-row')?.scrollIntoView({ block: 'nearest' });
     };
     go();
-    return () => cancelAnimationFrame(frame);
+    return () => window.clearTimeout(wait);
   }, [spot]);
   return (
     <span ref={box} className={`fl-t is-${part} open`}>

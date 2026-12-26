@@ -316,7 +316,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const { rec, record } = useRecorder((f) => { const c = recFor.current; if (c) void mediaValue('audio', f).then((v) => v && put(c, 'audio', v)); });
   const recFor = useRef<Card | undefined>(undefined);
   const searchBox = useRef<HTMLInputElement>(null);
-  const find = () => { setFinding(true); requestAnimationFrame(() => searchBox.current?.focus()); };
+  const find = () => { setFinding(true); window.setTimeout(() => searchBox.current?.focus(), 0); };
   const showPane = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
   const setWordClass = (label: string) => card && put(card, 'class', label);
 

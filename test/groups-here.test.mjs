@@ -27,3 +27,13 @@ test('a line tagged “New word” is a word and its meaning', () => {
   assert.deepEqual(say('well-known'), { word: 'well-known', meaning: '' });
   assert.deepEqual(newWordsOf({ type: 'doc', content: [{ type: 'bulletList', content: [{ type: 'listItem', content: [line('luggage', 'word')] }] }, line('', 'word')] }), [{ word: 'luggage', meaning: '' }]);
 });
+test('a “New word” with a meaning in the Definition window has that meaning first, then the words after it', () => {
+  const t = (text, data) => ({ type: 'text', text, ...(data ? { marks: [{ type: 'bold' }, { type: 'definition', attrs: { data } }] } : {}) });
+  const say = (...content) => newWordsOf({ type: 'doc', content: [{ type: 'paragraph', attrs: { nbTag: 'word' }, content }] })[0];
+  assert.deepEqual(say(t('commute', { meaning: 'travel to work' })), { word: 'commute', meaning: 'travel to work' });
+  assert.deepEqual(say(t('commute', { meaning: 'travel to work' }), t(' - go to the office')), { word: 'commute', meaning: 'travel to work' }, 'both: the definition');
+  assert.deepEqual(say(t('commute')), { word: 'commute', meaning: '' }, 'neither');
+  assert.deepEqual(say(t('commute', { example: 'I commute by bus.', meaning: ' ' }), t(' - go to the office')), { word: 'commute', meaning: 'go to the office' }, 'a definition with no meaning');
+  assert.deepEqual(say(t('commute - travel to your '), t('office', { meaning: 'a place of work' })), { word: 'commute', meaning: 'travel to your office' }, 'a definition in the meaning is not the word’s');
+  assert.deepEqual(say(t('  give '), t('up', { meaning: 'stop trying' })), { word: 'give up', meaning: 'stop trying' });
+});

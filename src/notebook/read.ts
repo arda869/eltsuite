@@ -30,14 +30,28 @@ const words = (n: JSONContent): string => (n.type === 'text' ? n.text ?? '' : n.
 export const wordsOf = (note: JSONContent | undefined) => (note ? words(note).replace(/\s+/g, ' ').trim() : '');
 export const hasWords = (note: JSONContent | undefined) => !!wordsOf(note) || !!note?.content?.some((c) => !['paragraph', 'heading'].includes(c.type ?? ''));
 
-/** The lines tagged “New word” (noteText.ts), with what is written after the word as its meaning. */
+/** The meaning typed in the Definition window (Definition.tsx) for a word at the start of the line, before `end`. */
+function definedIn(line: JSONContent, end: number): string {
+  let before = '', found = '';
+  const look = (n: JSONContent) => {
+    if (n.type === 'text') {
+      const meaning = n.marks?.find((m) => m.type === 'definition')?.attrs?.data?.meaning;
+      if (!found && typeof meaning === 'string' && before.replace(/\s+/g, ' ').trimStart().length < end) found = meaning.trim();
+      before += n.text ?? '';
+    } else if (n.type === 'hardBreak') before += ' ';
+    else n.content?.forEach(look);
+  };
+  look(line);
+  return found;
+}
+/** The lines tagged “New word” (noteText.ts). The meaning is the word's own definition, or what is written after the word. */
 export type NewWord = { word: string; meaning: string };
 export function newWordsOf(note: JSONContent | undefined): NewWord[] {
   const out: NewWord[] = [];
   const look = (n: JSONContent) => {
     if (n.attrs?.nbTag === 'word' && (n.type === 'paragraph' || n.type === 'heading')) {
       const [, word = wordsOf(n), meaning = ''] = /^(.+?)(?:\s+[-–—=]\s*|\s*[:–—=]\s+)(.+)$/.exec(wordsOf(n)) ?? [];
-      if (word) out.push({ word: word.slice(0, 120), meaning: meaning.slice(0, 400) });
+      if (word) out.push({ word: word.slice(0, 120), meaning: (definedIn(n, word.length) || meaning).slice(0, 400) });
     } else n.content?.forEach(look);
   };
   if (note) look(note);

@@ -20,7 +20,8 @@ export async function letIn(classId: string, uid: string) {
 async function version(classId: string, pid: string) {
   const key = pageKey(classId, pid);
   const [last, folded] = await Promise.all([get(query(collabRef(key, 'u'), limitToLast(1))), get(collabRef(key, 'snap/at'))]);
-  return `${Object.keys((last.val() as object | null) ?? {})[0] ?? ''}:${String(folded.val() ?? '')}`;
+  // The number goes up when what is kept from a page changes, so pages kept before are read again.
+  return `2:${Object.keys((last.val() as object | null) ?? {})[0] ?? ''}:${String(folded.val() ?? '')}`;
 }
 export async function pageWords(classId: string, pid: string): Promise<PageWords> {
   const key = `n:${classId}:${pid}`, [v, was] = await Promise.all([version(classId, pid), kvGet<Cached>(key)]);

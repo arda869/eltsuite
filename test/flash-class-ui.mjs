@@ -174,9 +174,23 @@ const teacherPage = async (s, itemId) => {
   await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
   await s.p.locator('.deck-page').waitFor();
 };
+// One of the lists in “How it's used” (DeckUseSettings): what it says now, and choosing from it.
+const setting = (p, name) => p.getByRole('button', { name, exact: true });
+const choose = async (p, name, option) => { await setting(p, name).click(); await p.getByRole('option', { name: option, exact: true }).click(); };
+const WHEN = 'A learner is done when';
+// A button that is on or off (the ways to practise).
+const pressed = (button) => button.getAttribute('aria-pressed').then((x) => x === 'true');
 const clean = (t) => t.replace(/\s+/g, ' ').trim();
 // A learner's row in the teacher's table, by the start of their name.
 const rowOf = (p, name) => p.locator('.deck-table tbody tr', { has: p.locator('.deck-name-n', { hasText: new RegExp('^' + name) }) });
+// What a press on a learner's row shows under it, by name.
+const factsOf = async (p, name) => {
+  const more = rowOf(p, name).getByRole('button', { name: /^More about / });
+  await more.click();
+  const all = Object.fromEntries((await p.locator('.deck-facts > div').evaluateAll((l) => l.map((x) => [x.querySelector('dt').textContent.trim(), x.querySelector('dd').textContent.trim()]))));
+  await more.click();
+  return all;
+};
 
 const TRAVEL = [['itinerary', 'a plan of a journey'], ['boarding pass', 'the card you show to get on a plane'], ['customs', 'where bags are checked at a border'], ['delay', 'when something is late'], ['aisle seat', 'a seat next to the walkway'], ['luggage', 'the bags you travel with']];
 
@@ -219,19 +233,23 @@ const cases = {
     await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
     await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
     const form = s.p.locator('.add-to-class');
-    const done = form.getByRole('radiogroup', { name: 'Done means' });
     // As sets were before the teacher could choose: every card right twice.
-    assert.equal(await done.getByRole('radio', { name: 'Every card right twice', exact: true }).getAttribute('aria-checked'), 'true');
-    // The first two ways only turn cards over and match them, so no one could finish: the teacher is told.
+    assert.equal(clean(await setting(form, WHEN).innerText()), 'Every card is right twice');
+    // A new set starts with Learn on, so it can be finished. The other two ways only turn cards over and match
+    // them: without Learn no one could finish, and the teacher is told.
+    const learn = form.getByRole('button', { name: 'Learn', exact: true });
+    assert.ok(await pressed(learn), 'Learn is on for a new set');
+    assert.equal(await form.getByText('no one can finish').count(), 0);
+    await learn.click();
     await form.getByText('no one can finish').waitFor();
-    await form.getByRole('checkbox', { name: /^Learn/ }).check();
+    await learn.click();
     assert.equal(await form.getByText('no one can finish').count(), 0, 'the warning goes once a way with answers is on');
     // A Test score: choosing it turns Test on, and the teacher sets the score.
-    await done.getByRole('radio', { name: 'A Test score', exact: true }).click();
-    assert.ok(await form.getByRole('checkbox', { name: /^Test/ }).isChecked(), 'choosing a Test score turns on the test');
-    await form.getByRole('button', { name: 'Score to reach', exact: true }).click();
-  await s.p.getByRole('option', { name: '80%', exact: true }).click();
-    await form.getByText('A learner is done when they get 80% or more').waitFor();
+    assert.equal(await pressed(form.getByRole('button', { name: 'Test', exact: true })), false);
+    await choose(s.p, WHEN, 'A score in Test');
+    assert.ok(await pressed(form.getByRole('button', { name: 'Test', exact: true })), 'choosing a Test score turns on the test');
+    await choose(s.p, 'Score to reach', '80%');
+    assert.equal(clean(await setting(form, 'Score to reach').innerText()), '80%');
     // One sentence, and no more: the box stops at 140 characters.
     const goal = form.getByLabel(/^Goal for learners/);
     assert.equal(await goal.getAttribute('maxlength'), '140');
@@ -243,18 +261,21 @@ const cases = {
     await form.getByRole('button', { name: 'Add self-practice', exact: true }).click();
     await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().waitFor();
     const fs = await fsOf(s.p);
-    const item = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${s.demo.classId}/items/`) && v.type === 'flashcards' && v.title === 'Travel words')[1];
+    const [key, item] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${s.demo.classId}/items/`) && v.type === 'flashcards' && v.title === 'Travel words');
     assert.deepEqual(item.deckUse.done, { k: 'test', pct: 80 });
     assert.equal(item.deckUse.goal, 'Learn these six travel words before Friday’s speaking lesson.');
     assert.deepEqual(item.deckUse.ways, ['flashcards', 'learn', 'match', 'test']);
     // On the item's page the teacher sees the rule, and can change it; turning Test off takes the rule back.
     await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().click();
-    await s.p.getByText('Done means 80% or more in Test.').waitFor();
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('checkbox', { name: /^Test/ }).uncheck();
-    await s.p.getByText('Done means every card right twice.').waitFor();
-    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Opened it', exact: true }).click();
-    await s.p.getByText('Done means opened it.').waitFor();
+    const useNow = async () => (await fsOf(s.p))[key].deckUse;
+    await s.p.locator('.deck-page').waitFor();
+    assert.deepEqual([clean(await setting(s.p, WHEN).innerText()), clean(await setting(s.p, 'Score to reach').innerText())], ['A score in Test', '80%']);
+    await s.p.getByRole('button', { name: 'Test', exact: true }).click();
+    await setting(s.p, WHEN).filter({ hasText: 'Every card is right twice' }).waitFor();
+    assert.deepEqual((await useNow()).done, { k: 'known' });
+    await choose(s.p, WHEN, 'They open the set');
+    await setting(s.p, WHEN).filter({ hasText: 'They open the set' }).waitFor();
+    assert.deepEqual((await useNow()).done, { k: 'opened' });
   },
 
   async '2 A learner sees the goal and what is left, opens the cards behind a count and practises just those'(s) {
@@ -266,7 +287,7 @@ const cases = {
     const mia = await as(s, 'Mia', `/learn/${item}`);
     try {
       await mia.locator('.deck-goal').waitFor();
-      assert.equal(clean(await mia.locator('.deck-goal').innerText()), 'GOAL ' + goal);
+      assert.equal(clean(await mia.locator('.deck-goal').innerText()), goal);
       assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
@@ -281,26 +302,28 @@ const cases = {
       await fitsPhone(mia, 'A learner’s cards behind a count');
       // “Practise these 3” asks about those three and no others.
       await open.getByRole('button', { name: 'Practise these 3', exact: true }).click();
-      assert.equal(clean(await mia.locator('.st-pill').innerText()), 'Still learning: 3 cards');
       const asked = new Set();
       for (let n = 0; n < 12; n++) {
-        if (await mia.locator('.st-done, .st-between').count()) break;
-        const prompt = clean(await mia.locator('.st-prompt-t').first().innerText());
+        if (await mia.locator('.fl-sum').count()) break;
+        const prompt = clean(await mia.locator('.fl-ask, .fl-hint-m').first().innerText());
         asked.add(prompt);
         const answer = TRAVEL.find((c) => c[0] === prompt)[1];
         if (await mia.locator('.st-options').count()) await mia.locator('.st-opt', { hasText: answer }).click();
         else { await mia.getByLabel('Your answer').fill(answer); await mia.getByRole('button', { name: 'Check', exact: true }).click(); }
-        await mia.locator('.st-fb').waitFor();
+        await mia.locator('.fl-said').waitFor();
         await mia.getByRole('button', { name: 'Continue', exact: true }).click();
         await mia.waitForTimeout(150);
       }
       assert.deepEqual([...asked].sort(), ['aisle seat', 'customs', 'delay'], 'only the cards behind the count were asked');
       await shot(mia, '3.05-learner-practise-these-end');
       // Back on the progress page the counts have moved, and the open list is closed.
-      await mia.getByRole('button', { name: 'All ways to study', exact: true }).click();
+      await mia.locator('.fl-sum').getByRole('button', { name: 'Finish', exact: true }).click();
+      await mia.locator('.fl-sum').waitFor({ state: 'detached' });
       await mia.locator('.st-count').first().waitFor();
       assert.equal(await mia.locator('.st-bucket').count(), 0);
-      assert.equal(await mia.locator('.st-pill').count(), 0, 'the next way opens the whole set again');
+      await mia.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
+      assert.equal(clean(await mia.locator('.st-sort .fs-pos').innerText()), '1 / 6', 'the next way opens the whole set again');
+      assert.equal(await mia.locator('.st-pill').count(), 0);
       const rec = await recordOf(mia, s.demo.classId, 'i_' + item, 'Mia');
       assert.ok(rec.cards.c2.ev && rec.cards.c3.ev && rec.cards.c4.ev, 'the practice was saved to Mia’s record');
       assert.ok(!rec.cards.c5, 'the card that was not started was not asked');
@@ -321,10 +344,10 @@ const cases = {
       // Write: three answers, twenty seconds apart, then a ten-minute break, then one more.
       await mia.locator('.st-mode:has(strong:text-is("Write"))').click();
       const answer = async () => {
-        const meaning = clean(await mia.locator('.st-prompt-t').first().innerText());
+        const meaning = clean(await mia.locator('.fl-hint-m').first().innerText());
         await mia.getByLabel('Your answer').fill(TRAVEL.find((c) => c[1] === meaning)?.[0] ?? TRAVEL.find((c) => c[0] === meaning)[1]);
         await mia.getByRole('button', { name: 'Check', exact: true }).click();
-        await mia.locator('.st-fb').waitFor();
+        await mia.locator('.fl-said').waitFor();
         await mia.getByRole('button', { name: 'Continue', exact: true }).click();
       };
       await answer();
@@ -334,7 +357,7 @@ const cases = {
       await answer();
       await mia.clock.fastForward(600_000);
       await answer();
-      await mia.getByRole('button', { name: /All ways to study|Your progress/ }).click();
+      await mia.locator('.fl-sum').getByRole('button', { name: 'Finish', exact: true }).click();
       await mia.locator('.st-mode').first().waitFor();
       let rec = await recordOf(mia, s.demo.classId, 'i_' + item, 'Mia');
       assert.ok(rec.time >= 40_000 && rec.time < 60_000, `about forty seconds of practice, and the ten-minute break is not counted: ${rec.time} ms`);
@@ -364,9 +387,10 @@ const cases = {
     await teacherPage(s, item);
     const row = rowOf(s.p, 'Mia');
     await row.waitFor();
-    assert.equal(clean(await row.locator('.deck-status').innerText()), 'Done');
-    assert.equal(clean(await row.locator('.deck-test').innerText()), 'Best in Test: 100%');
-    assert.equal(clean(await row.locator('td[data-k="Practice time"]').innerText()), '1 min');
+    assert.equal(clean(await row.locator('.deck-done-c').innerText()), 'Done');
+    const facts = await factsOf(s.p, 'Mia');
+    assert.equal(facts['Best in Test'], '100%');
+    assert.equal(facts['Practice time'], '1 min');
   },
 
   async '4 The teacher sees each learner’s status and practice time, and the class average for each word'(s) {
@@ -380,48 +404,48 @@ const cases = {
     await saveRecord(s.p, c, key, 'Mia', [['c0', 'written', 'none', 'wrong'], ['c0', 'written', 'answer', 'right'], ...right2('c2'), ['c1', 'choice', 'choices', 'right']], { time: 4 * 60_000 });
     await teacherPage(s, item);
     await rowOf(s.p, 'Leo').waitFor();
-    // The class at a glance: who has opened it, who is done by the teacher's rule, the average practice.
-    assert.deepEqual((await s.p.locator('.deck-sum li').allInnerTexts()).map(clean), ['3 of 6 have opened it', '1 of 6 are done (every card right twice)', '9 min average practice', '6 cards']);
+    // The class at a glance: who has opened it, and who is done by the teacher's rule.
+    const glance = (text) => s.p.locator('.deck-bar-t', { hasText: text }).waitFor();
+    await glance('3 of 6 learners have opened it, and 1 is done.');
     const row = (name) => rowOf(s.p, name);
-    const status = async (name) => clean(await row(name).locator('.deck-status').innerText());
-    const time = async (name) => clean(await row(name).locator('td[data-k="Practice time"]').innerText());
+    const status = async (name) => (await row(name).locator('.deck-done-c').count() ? 'Done' : /Not opened yet/.test(await row(name).innerText()) ? 'Not started' : 'Started');
+    const time = async (name) => (await factsOf(s.p, name))['Practice time'];
     assert.deepEqual([await status('Leo'), await status('Sara'), await status('Mia'), await status('Ken'), await status('Tom')], ['Done', 'Started', 'Started', 'Not started', 'Not started']);
-    assert.deepEqual([await time('Leo'), await time('Sara'), await time('Mia'), await time('Ken')], ['14 min', '9 min', '4 min', 'None yet']);
+    assert.deepEqual([await time('Leo'), await time('Sara'), await time('Mia')], ['14 min', '9 min', '4 min']);
     assert.equal(await s.p.locator('.deck-table tbody tr').count(), 6, 'every learner in the class has a row');
     await accessible(s.p, 'The teacher’s view of a set, by learner');
     await shot(s.p, '3.05-teacher-status-and-practice-time', true);
     await phoneShot(s.p, '3.05-teacher-status-and-practice-time-phone', true);
     await fitsPhone(s.p, 'The teacher’s view of a set');
-    // The rule changes who is done: with “Opened it”, all three who opened it are.
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Opened it', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.locator('.deck-sum li', { hasText: '3 of 6 are done (opened it)' }).waitFor();
+    // The rule changes who is done: with “They open the set”, all three who opened it are.
+    await choose(s.p, WHEN, 'They open the set');
+    await glance('and 3 are done.');
     assert.equal(await status('Sara'), 'Done');
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used', exact: true }).click();
-    await s.p.getByRole('radiogroup', { name: 'Done means' }).getByRole('radio', { name: 'Every card right twice', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Done', exact: true }).click();
-    await s.p.locator('.deck-sum li', { hasText: '1 of 6 are done' }).waitFor();
+    await choose(s.p, WHEN, 'Every card is right twice');
+    await glance('and 1 is done.');
+    assert.equal(await status('Sara'), 'Started');
     // Words: the class average for each word, over the three learners who have started.
     await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
     const word = (w) => s.p.locator('.deck-words tbody tr', { has: s.p.locator('.deck-word-f', { hasText: new RegExp(`^${w}$`) }) });
-    const average = async (w) => clean(await word(w).locator('td[data-k="Class average"]').innerText());
-    const missed = async (w) => clean(await word(w).locator('td[data-k="Missed"]').innerText());
+    // How many know it is written; the class average is the length of the bar beside it.
+    const average = async (w) => { const bar = await word(w).locator('td[data-k="Know it"] .st-bar i').evaluateAll((l) => l.reduce((n, i) => n + parseFloat(i.style.width), 0)); return `${Math.round(bar)}% ${clean(await word(w).locator('td[data-k="Know it"]').innerText())}`; };
+    const missed = async (w) => clean(await word(w).locator('td[data-k="Missed it"]').innerText());
     assert.equal(await s.p.locator('.deck-words tbody tr').count(), 6, 'one row for each word');
     // itinerary: Leo knows it (1), Sara has never got it right (0.2), Mia has got it right once (0.5).
-    assert.equal(await average('itinerary'), '57% 1 of 3 know it');
-    assert.equal(await average('customs'), '73% 2 of 3 know it');
-    assert.equal(await average('luggage'), '33% 1 of 3 know it');
+    assert.equal(await average('itinerary'), '57% 1 of 3');
+    assert.equal(await average('customs'), '73% 2 of 3');
+    assert.equal(await average('luggage'), '33% 1 of 3');
     // Learners who missed out of learners who tried: Sara's six wrong answers count once.
-    assert.equal(await missed('itinerary'), '2 of 3 learners missed it');
-    assert.equal(await missed('customs'), '1 of 3 learners missed it');
-    assert.equal(await missed('luggage'), '0 of 1 learner missed it');
+    assert.equal(await missed('itinerary'), '2 of 3');
+    assert.equal(await missed('customs'), '1 of 3');
+    assert.equal(await missed('luggage'), '0 of 1');
     await accessible(s.p, 'The teacher’s view of a set, by word');
     await shot(s.p, '3.05-teacher-class-average-for-each-word', true);
     await phoneShot(s.p, '3.05-teacher-class-average-for-each-word-phone', true);
     // The download has each learner's status and practice time, after the columns it had before.
     await s.p.getByRole('tab', { name: 'Learners', exact: true }).click();
-    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('button', { name: 'Download as CSV', exact: true }).click()]);
+    await s.p.getByRole('button', { name: 'More for these results', exact: true }).click();
+    const [dl] = await Promise.all([s.p.waitForEvent('download'), s.p.getByRole('menuitem', { name: 'Download as CSV', exact: true }).click()]);
     const csv = (await readFile(await dl.path(), 'utf8')).replace(/^\uFEFF/, '').split('\n');
     assert.match(csv[0], /^Learner,First opened,Last opened,Cards known,.*,Status,Practice time \(minutes\),Best Test score,Race answers right,Race answers,Game answers right,Game answers$/);
     assert.match(csv.find((l) => l.startsWith('Leo')), /,Done,14,,0,0,0,0$/);
@@ -436,18 +460,20 @@ const cases = {
     await saveRecord(s.p, c, 'i_' + item, 'Leo', right2('c0'));
     await saveRecord(s.p, c, 'i_' + item, 'Mia', [['c0', 'self', 'none', 'know']]);
     await teacherPage(s, item);
-    const card = s.p.locator('.deck-not');
-    await card.waitFor();
+    const remind = s.p.locator('.deck-remind-b');
+    await remind.waitFor();
     const fs0 = await fsOf(s.p);
     const learners = Object.entries(fs0).filter(([k]) => k.startsWith(`classes/${c}/learners/`)).map(([k, v]) => ({ id: k.split('/').pop(), name: v.displayName }));
     const idOf = (first) => learners.find((l) => l.name.startsWith(first)).id;
     const before = Object.keys(fs0).filter((k) => k.startsWith(`classes/${c}/announcements/`)).length;
-    assert.match(clean(await card.innerText()), /haven’t opened the set yet\./);
-    await card.getByText('Only these 4 learners get it, as a class announcement.').waitFor();
+    assert.equal(clean(await remind.innerText()), 'Remind 4 learners');
+    assert.equal(await remind.getAttribute('data-tip'), 'Only the 4 learners who haven’t opened it');
+    assert.equal(await s.p.locator('.deck-row-none', { hasText: 'Not opened yet' }).count(), 4);
     await shot(s.p, '3.05-reminder-before-sending');
-    await card.getByRole('button', { name: 'Send 4 reminders', exact: true }).click();
-    await card.getByText('Reminder sent to 4 learners. It’s on their class page now.').waitFor();
-    assert.ok(await card.getByRole('button', { name: 'Send 4 reminders', exact: true }).isDisabled(), 'one press, one reminder');
+    await remind.click();
+    await s.p.locator('.wn-toast', { hasText: 'Reminder sent to 4 learners.' }).waitFor();
+    assert.equal(clean(await remind.innerText()), 'Reminder sent');
+    assert.ok(await remind.isDisabled(), 'one press, one reminder');
     await accessible(s.p, 'The reminder, sent');
     await shot(s.p, '3.05-reminder-sent');
     const fs = await fsOf(s.p);
@@ -465,7 +491,7 @@ const cases = {
     }, { annKey });
     const tom = await as(s, 'Tom', '/');
     try {
-      await tom.locator('.ann-card', { hasText: 'Your flashcards “Hotel words” are waiting' }).waitFor();
+      await tom.locator('.news', { hasText: 'Your flashcards “Hotel words” are waiting' }).waitFor();
       await shot(tom, '3.05-reminder-as-a-learner');
       await phoneShot(tom, '3.05-reminder-as-a-learner-phone');
     } finally { await tom.close(); }
@@ -477,11 +503,11 @@ const cases = {
     } finally { await mia.close(); }
     // When the teacher comes back, the page says a reminder was sent.
     await teacherPage(s, item);
-    await s.p.locator('.deck-not').getByText(/^You last sent a reminder on /).waitFor();
+    await s.p.locator('.deck-remind-b[data-tip^="You last sent a reminder on "]').waitFor();
     // Hidden cards can't be opened, so no reminder goes out for them.
     await s.p.evaluate(async ({ c, item }) => { const { updateItem } = await import('/src/lib/classes.ts'); await updateItem(c, item, { hidden: true }); }, { c, item });
-    await s.p.locator('.deck-not').getByText('These cards are hidden from learners. Show them first, then send a reminder.').waitFor();
-    assert.ok(await s.p.locator('.deck-not').getByRole('button', { name: 'Send 4 reminders', exact: true }).isDisabled());
+    await s.p.locator('.deck-remind-b[data-tip="These cards are hidden from learners. Show them first, then send a reminder."]').waitFor();
+    assert.ok(await remind.isDisabled());
   },
 
   async '6 The hardest phrases count learners, and chosen phrases become a quiz or a pair task saved as a new lesson draft'(s) {
@@ -493,16 +519,17 @@ const cases = {
     await saveRecord(s.p, c, key, 'Mia', [['c0', 'written', 'none', 'wrong'], ['c2', 'written', 'none', 'wrong'], ['c1', 'written', 'none', 'right'], ['c3', 'written', 'none', 'wrong']]);
     await saveRecord(s.p, c, key, 'Leo', [['c0', 'written', 'none', 'wrong'], ['c0', 'written', 'answer', 'right'], ['c1', 'written', 'none', 'right'], ['c2', 'written', 'none', 'right'], ['c3', 'written', 'none', 'right']]);
     await teacherPage(s, item);
-    const hard = s.p.locator('.deck-hard').first();
+    await s.p.getByRole('tab', { name: 'Words', exact: true }).click();
+    const hard = s.p.getByRole('button', { name: 'Make a task from the 4 hardest words', exact: true });
     await hard.waitFor();
     // Learners who missed / learners who tried. Sara's six wrong answers are one learner.
-    assert.deepEqual((await hard.locator('li').allInnerTexts()).map(clean), ['itinerary 3 of 3 missed', 'delay 1 of 2 missed', 'boarding pass 1 of 3 missed', 'customs 1 of 3 missed']);
+    assert.deepEqual(await s.p.locator('.deck-words tbody tr').evaluateAll((l) => l.slice(0, 4).map((x) => `${x.querySelector('.deck-word-f').textContent} ${x.querySelector('.deck-missed').textContent}`)), ['itinerary 3 of 3', 'delay 1 of 2', 'boarding pass 1 of 3', 'customs 1 of 3'], 'the hardest words come first');
     await shot(s.p, '3.05-hardest-phrases-as-learners');
     // The class's items themselves, not what is kept under them (a lesson's tasks, private content).
     const itemsOf = (fs) => Object.keys(fs).filter((k) => k.startsWith(`classes/${c}/items/`) && !k.slice(`classes/${c}/items/`.length).includes('/'));
     const before = await fsOf(s.p);
     // One action: the hardest words as a quick quiz, shown before anything is saved.
-    await hard.getByRole('button', { name: 'Make a quick quiz from these', exact: true }).click();
+    await hard.click();
     const dlg = s.p.getByRole('dialog', { name: 'Make a task from these phrases' });
     await dlg.waitFor();
     assert.equal(clean(await dlg.locator('.deck-reuse-list legend').innerText()), 'Phrases 4 of 6 chosen');
@@ -520,7 +547,7 @@ const cases = {
     assert.deepEqual(itemsOf(afterCancel), itemsOf(before), 'Cancel made no lesson');
     assert.equal(JSON.stringify(Object.keys(afterCancel).filter((k) => k.includes('/tasks/')).sort()), JSON.stringify(Object.keys(before).filter((k) => k.includes('/tasks/')).sort()), 'Cancel made no task');
     // The teacher chooses the phrases: untick one, and the preview follows.
-    await hard.getByRole('button', { name: 'Make a quick quiz from these', exact: true }).click();
+    await hard.click();
     await dlg.getByRole('checkbox', { name: /^delay/ }).uncheck();
     assert.equal(clean(await dlg.locator('.deck-reuse-list legend').innerText()), 'Phrases 3 of 6 chosen');
     assert.ok(!clean(await dlg.locator('.deck-reuse-task').innerText()).includes('when something is late'));
@@ -568,7 +595,7 @@ const cases = {
     await s.p.getByRole('checkbox', { name: 'Choose “luggage”', exact: true }).check();
     await s.p.getByRole('checkbox', { name: 'Choose “itinerary”', exact: true }).check();
     await shot(s.p, '3.05-words-ticked-for-a-task', true);
-    await s.p.getByRole('button', { name: 'Make a task from these 3', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Make a task from these 3 words', exact: true }).click();
     await dlg.getByRole('radio', { name: 'Pair task', exact: true }).click();
     await dlg.locator('.deck-reuse-task').getByText('Learner A').first().waitFor();
     assert.equal(await dlg.locator('.deck-reuse-task h3').innerText(), 'Pair task: Trip words');

@@ -52,7 +52,7 @@ export function ClassWall({ cfg, cards, title, strength, opts, onClose }: { cfg:
   const flip = (id: string) => setTurned((t) => { const n = new Set(t); if (!n.delete(id)) n.add(id); return n; });
   const allTurned = shown.length > 0 && shown.every((c) => turned.has(c.id));
   const turnAll = () => setTurned((t) => { const n = new Set(t); for (const c of shown) if (allTurned) n.delete(c.id); else n.add(c.id); return n; });
-  const goTo = (p: number, focus?: number) => { setPage(p); if (focus !== undefined) requestAnimationFrame(() => cardsIn()[Math.min(focus, cardsIn().length - 1)]?.focus()); };
+  const goTo = (p: number, focus?: number) => { setPage(p); if (focus !== undefined) window.setTimeout(() => cardsIn()[Math.min(focus, cardsIn().length - 1)]?.focus(), 0); };
   const cardsIn = () => [...(wall.current?.querySelectorAll<HTMLElement>('.fl-wc') ?? [])];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
