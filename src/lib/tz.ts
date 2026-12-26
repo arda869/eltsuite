@@ -78,7 +78,9 @@ export function fromFields(date: string, time: string, tz: string) {
 }
 
 // "London", "New York", "Hong Kong".
-export const cityOf = (tz: string) => (tz.split('/').pop() ?? tz).replace(/_/g, ' ');
+// Chrome still gives some places their old names.
+const NOW_CALLED: Record<string, string> = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Saigon: 'Ho Chi Minh City', Rangoon: 'Yangon', Kiev: 'Kyiv', Godthab: 'Nuuk' };
+export const cityOf = (tz: string) => { const c = (tz.split('/').pop() ?? tz).replace(/_/g, ' '); return NOW_CALLED[c] ?? c; };
 // "GMT+8", "GMT-4:30", "GMT".
 export function offsetText(tz: string, at = Date.now()) {
   const m = Math.round(offsetAt(at, tz) / 60000);

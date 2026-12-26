@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { build } from 'esbuild';
 
-const out = await build({ stdin: { contents: "export * from './src/lib/days.ts'; export { dueText } from './src/lib/lessonOpen.ts';", resolveDir: new URL('..', import.meta.url).pathname }, bundle: true, write: false, format: 'cjs', platform: 'node' });
+const out = await build({ stdin: { contents: "export * from './src/lib/days.ts'; export { dueText } from './src/lib/lessonOpen.ts'; export { cityOf } from './src/lib/tz.ts';", resolveDir: new URL('..', import.meta.url).pathname }, bundle: true, write: false, format: 'cjs', platform: 'node' });
 const code = out.outputFiles[0].text;
 const there = (TZ, body) => { const r = spawnSync(process.execPath, ['-e', `${code}\nconst at = (s) => new Date(s).getTime(); console.log(JSON.stringify((() => { ${body} })()));`], { env: { ...process.env, TZ }, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
 
@@ -24,7 +24,16 @@ test('the days beside a clock change are still yesterday and tomorrow', () => {
       return [-2, -1, 0, 1, 2].map((n) => [dayDiff(now, noon(n)), nearDay(noon(n), now)])`), [[-2, ''], [-1, 'Yesterday'], [0, 'Today'], [1, ''], [2, '']], `${zone} ${day} ${hour}`);
 });
 
+test('two nights ago is two days ago, however few the hours', () => {
+  for (const [now, then, want] of [['2027-06-10T23:30', '2027-06-09T00:30', 'yesterday'], ['2027-06-10T08:00', '2027-06-08T22:00', '2 days ago'], ['2027-10-31T23:30', '2027-10-30T23:30', 'yesterday']])
+    assert.equal(there('Europe/London', `return daysAgo(at('${then}'), at('${now}'))`), want, then);
+});
+
 test('a day is the one on this clock, not the one in Greenwich', () => {
   for (const zone of ['Europe/London', 'America/New_York', 'Asia/Hong_Kong', 'Asia/Kathmandu', 'Pacific/Auckland', 'Pacific/Honolulu'])
     assert.deepEqual(there(zone, `return ['2027-06-01T00:10', '2027-06-01T23:50', '2027-12-31T23:59', '2028-01-01T00:00'].map((x) => localDay(at(x)))`), ['2027-06-01', '2027-06-01', '2027-12-31', '2028-01-01'], zone);
+});
+
+test('a place has the name people there use, though the browser may give its old one', () => {
+  assert.deepEqual(there('UTC', "return ['Asia/Calcutta', 'Asia/Katmandu', 'Asia/Saigon', 'Asia/Hong_Kong', 'UTC'].map(cityOf)"), ['Kolkata', 'Kathmandu', 'Ho Chi Minh City', 'Hong Kong', 'UTC']);
 });

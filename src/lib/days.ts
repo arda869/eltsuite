@@ -11,3 +11,5 @@ export function localDay(t: number = Date.now()) {
 }
 /** “Today”, “Yesterday”, or nothing for another day. */
 export const nearDay = (t: number, now = Date.now()) => ({ 0: 'Today', 1: 'Yesterday' })[dayDiff(t, now)] ?? '';
+/** “yesterday” or “3 days ago”, for a moment at least a day old. 47 hours can be the day before yesterday. */
+export const daysAgo = (t: number, now = Date.now()) => { const d = Math.max(1, dayDiff(t, now)); return d === 1 ? 'yesterday' : `${d} days ago`; };
