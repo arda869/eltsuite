@@ -5,6 +5,7 @@ import { ordinal } from './final';
 import { MiniAnswers } from './MiniAnswers';
 import { lookOf, MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame, type MiniLook } from './model';
 import { asAnswer, hasPlayed, playFrom, type MiniPlay } from './rules';
+import type { Whole } from './FinalScores';
 import type { Sound } from './sound';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniPlace } from './together';
 
@@ -47,7 +48,7 @@ function useFinals(id: string, game: MiniGame, play: MiniPlay | null, look: Mini
   if (!up || !f) return { screen: null, again: null };
   const groups = !!f.l?.some((l) => l.w), leave = done ? 'See your result' : play ? 'Carry on playing' : 'Go to the game';
   return {
-    screen: away ? null : (sound: (s: Sound) => void) => <Suspense fallback={null}><FinalScores key={f.t} game={game} look={look} title={game.title.trim() || miniName(game.game)} final={f} sound={sound} groups={groups} {...(teacher ? { onHide: () => all!.hide!(id) } : { onLeave: () => setLeft(f.t), leave })} /></Suspense>,
+    screen: away ? null : (sound: (s: Sound) => void, whole?: Whole) => <Suspense fallback={null}><FinalScores key={f.t} game={game} look={look} title={game.title.trim() || miniName(game.game)} final={f} sound={sound} groups={groups} {...(teacher ? { onHide: () => all!.hide!(id), whole } : { onLeave: () => setLeft(f.t), leave })} /></Suspense>,
     again: away ? <p className="mf-again"><button type="button" className="mini-other" onClick={() => setLeft(0)}>See the final scores</button></p> : null,
   };
 }

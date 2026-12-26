@@ -46,7 +46,7 @@ export type MiniPlayerProps = {
   /** Stands with the result (the class's leaderboard), and where this learner is in it now (“2nd”). */
   aside?: ReactNode; place?: string;
   /** The class's final scores, over everything here while they are shown (FinalScores.tsx). The game waits under them. */
-  finals?: ((sound: (s: Sound) => void) => ReactNode) | null;
+  finals?: ((sound: (s: Sound) => void, whole: { on: boolean; set: (on: boolean) => void }) => ReactNode) | null;
 };
 
 const Icon = ({ d, fill }: { d: string; fill?: boolean }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={fill ? 0 : 2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -305,7 +305,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const covering = !!finals, waits = useRef(false);
+  const covering = !!finals, waits = useRef(false), lent = useRef(false);
+  useEffect(() => { if (!covering && lent.current) { lent.current = false; setWhole(false); } }, [covering, setWhole]);
   useEffect(() => {
     const p = now.current.play; if (!p || p.d) return;
     if (covering && inside && !p.z) { waits.current = true; asking.current++; voice.current?.stop(); commit(pausePlay(p, now.current.clock())); }
@@ -465,7 +466,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />Play again</button>{full && <button type="button" className="mini-other" onClick={() => setWhole(false)}>Close</button>}</div>}
         </div></div>}
         <p className="mini-said" role="status" aria-live="polite">{said}</p>
-        {finals?.((n) => { if (navigator.userActivation?.hasBeenActive !== false) sounds.current!.play(n); })}
+        {finals?.((n) => { if (navigator.userActivation?.hasBeenActive !== false) sounds.current!.play(n); }, { on: full, set: (on) => { lent.current = on; setWhole(on); } })}
       </div>
     </div>
   );
