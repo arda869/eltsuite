@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, increment, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 import { shownName, type ClassDoc } from './classes';
@@ -102,6 +102,7 @@ export async function reply(classId: string, c: ClassDoc | null | undefined, me:
   const approved = me.teacher || !s.approval;
   const now = Date.now();
   await addDoc(posts(classId, tid), { body: body.trim().slice(0, 4000), by: me.uid, byName: me.name, ...(me.learnerId ? { learnerId: me.learnerId } : {}), teacher: me.teacher, at: now, hidden: false, approved, reactions: {}, mentions, createdAt: serverTimestamp() });
+  markSeen(classId, tid); // what I just wrote is not news to me
   if (approved) await updateDoc(doc(threads(classId), tid), { lastAt: now, replyCount: increment(1) }).catch(() => {});
 }
 /** When the teacher reads learners' posts first, a learner's changed reply waits for them again, like a new one. */
@@ -184,6 +185,7 @@ export function usePosts(classId: string, tid: string, me: Me | null) {
 }
 
 // Unread markers, per device.
+const SEEN = 'll-disc-seen';
 const seenKey = (classId: string) => `disc-seen-${classId}`;
 export function readSeen(classId: string): Record<string, number> {
   try {
@@ -197,11 +199,24 @@ export function markSeen(classId: string, tid: string) {
     const cur = readSeen(classId);
     cur[tid] = Date.now();
     localStorage.setItem(seenKey(classId), JSON.stringify(cur));
+    window.dispatchEvent(new Event(SEEN));
   } catch {
     /* private window */
   }
 }
 export const isUnread = (t: Thread, seen: Record<string, number>) => (seen[t.id] ?? 0) < t.lastAt;
+
+/** How many discussions have something new for this learner: the number in their bar and on their home. */
+export function useUnreadThreads(classId: string, threads: Thread[], uid?: string) {
+  const [seen, setSeen] = useState(() => readSeen(classId));
+  useEffect(() => {
+    const look = () => setSeen(readSeen(classId));
+    look();
+    window.addEventListener(SEEN, look);
+    return () => window.removeEventListener(SEEN, look);
+  }, [classId]);
+  return useMemo(() => threads.filter((t) => t.approved && !t.hidden && t.by !== uid && isUnread(t, seen)).length, [threads, seen, uid]);
+}
 
 // Participation per learner (posts and replies), for reports.
 export async function participation(classId: string) {

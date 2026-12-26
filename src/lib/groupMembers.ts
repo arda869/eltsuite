@@ -18,6 +18,12 @@ export const groupWith = (g: Group, people: Someone[]) => withNames(g, [...new S
 export const groupWithout = (g: Group, key: string) => withNames(g, g.members.filter((k) => k !== key));
 /** Only the teacher who started a group says who is in it. */
 export const managesGroup = (g: { createdBy?: string; roles: Group['roles'] }, me: string) => g.createdBy === me && g.roles[me] === 'teacher';
+/** What leaving means for getting back in, for the question that asks first. */
+export function leavingMeans(g: Group & { createdBy?: string }, me: string): string {
+  if (managesGroup(g, me)) return g.members.length > 1 ? 'Only you can add people to it, so once you leave nobody can add you or anyone else. You can’t undo this.' : 'You’re the last person in it, so nobody can add you again. You can’t undo this.';
+  const by = g.createdBy ?? '';
+  return g.members.includes(by) && managesGroup(g, by) ? `Only ${g.names[by]?.split(' ')[0] || 'the teacher who started it'} can add you again.` : 'The teacher who started it has left, so nobody can add you again. You can’t undo this.';
+}
 /** Learners from one class only in a group, so their teachers can look after it. Teachers can always be added.
  *  classOf: the class a learner already in the group is in. A learner we can’t place counts as another class. */
 export function mixesClasses(picked: { role: 'teacher' | 'learner'; classId?: string }[], group?: { members: string[]; roles: Group['roles']; classId?: string | null }, classOf: (key: string) => string | undefined = () => undefined) {

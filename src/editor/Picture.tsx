@@ -709,6 +709,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
   }, []);
+  // A picture in a message is only the picture: its size, label and caption belong to lessons and documents.
   const look = (
     <>
       <div className="field">
@@ -732,7 +733,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
   ];
   return (
-    <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
+    <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
       {tab === 'new' ? (
         <>
           <div

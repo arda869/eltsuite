@@ -2,11 +2,11 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useTeacherClasses } from '../lib/coteach';
-import { useTags, type Tag } from '../lib/notices';
+import { didWhat, useTags, type Tag } from '../lib/notices';
 import { useMessagesHidden } from './messagesList';
 import { UiIcon } from './UiIcon';
 
-// Small cards in the corner when someone tags you. A card waits until you open or dismiss it.
+// Small cards in the corner when someone tags you or replies in your discussion. A card waits until you open or dismiss it.
 function TagCards({ classIds, to, link }: { classIds: string[]; to: string; link: (n: Tag) => string }) {
   const { user } = useAuth();
   const { tags, markSeen } = useTags(classIds, to, user?.uid);
@@ -29,9 +29,9 @@ function TagCards({ classIds, to, link }: { classIds: string[]; to: string; link
     <div className="toasts" aria-live="polite">
       {shown.map((n) => (
         <div key={n.id} className="toast">
-          <span className="toast-at" aria-hidden="true">{n.itemId === 'check' ? <UiIcon name="check" size={16} /> : '@'}</span>
+          <span className="toast-at" aria-hidden="true">{n.itemId === 'check' ? <UiIcon name="check" size={16} /> : didWhat(n) === 'replied' ? <UiIcon name="reply" size={16} /> : '@'}</span>
           <span className="toast-body">
-            {n.itemId === 'check' ? <><strong>Feedback to check</strong> Learners see it when you send it.</> : <><strong>{n.fromName || 'Someone'}</strong> tagged you {n.what}</>}
+            {n.itemId === 'check' ? <><strong>Feedback to check</strong> Learners see it when you send it.</> : <><strong>{n.fromName || 'Someone'}</strong> {didWhat(n)} {n.what}</>}
             {n.text && <span className="toast-text">“{n.text.length > 90 ? n.text.slice(0, 88) + '…' : n.text}”</span>}
             <span className="toast-actions">
               <button type="button" className="btn small-btn primary" onClick={() => go(n)}>

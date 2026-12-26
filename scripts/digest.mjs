@@ -1,5 +1,6 @@
 import { inWords } from '../functions/emoji/teaching.js';
 import { frame, pad, h1, small } from './email-layout.mjs';
+import { groupName } from '../functions/messaging/group-name.js';
 // Emails teachers and learners with an address a short summary of new messages that have
 // waited unread longer than their selected delay. Runs every 15 minutes from GitHub Actions.
 // Needs: GOOGLE_APPLICATION_CREDENTIALS (the deploy key) and SMTP_URL (an email account),
@@ -46,7 +47,7 @@ for (const u of users.docs) {
     const msgs = await c.ref.collection('msgs').where('at', '>', since).orderBy('at', 'desc').limit(5).get();
     const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted).reverse();
     total += list.length;
-    const title = d.kind === 'group' ? d.title || 'Group' : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
+    const title = d.kind === 'group' ? groupName(d) : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
     parts.push(`<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7f5f2">
       <div style="font:600 15px Georgia,serif;color:#2b2a28;margin-bottom:6px">${esc(title)}</div>
       ${list.map((m) => `<div style="font:14px/1.45 Arial,sans-serif;color:#3d3a36;margin:4px 0"><b>${esc((m.name || '').split(' ')[0])}:</b> ${esc((m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200))}</div>`).join('')}

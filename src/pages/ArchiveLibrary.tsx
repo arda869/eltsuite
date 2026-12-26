@@ -538,7 +538,7 @@ export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { 
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const fresh = links[0];
-  const copy = (t: string) => copyText(colleagueLink(t)).then(() => (setCopied(t), window.setTimeout(() => setCopied(''), 1800)));
+  const copy = (t: string) => copyText(colleagueLink(t, me.name)).then(() => (setCopied(t), window.setTimeout(() => setCopied(''), 1800)));
   const make = async () => {
     setBusy(true);
     try {
@@ -557,7 +557,7 @@ export function ArchiveColleagues({ uid, me, inviteOnly }: { uid: string; me: { 
         </span>
         {fresh ? (
           <span className="sh-link">
-            <input readOnly value={colleagueLink(fresh.id)} onFocus={(e) => e.target.select()} />
+            <input readOnly value={colleagueLink(fresh.id, me.name)} onFocus={(e) => e.target.select()} />
             <button type="button" className="btn small-btn" onClick={() => copy(fresh.id)}>
               {copied === fresh.id ? 'Copied' : 'Copy link'}
             </button>

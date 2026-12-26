@@ -10,7 +10,7 @@ import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { tasksCol } from '../lib/tasks';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
-import { notify } from '../lib/notices';
+import { TAGGED_THERE, notify, repliedIn } from '../lib/notices';
 import {
   approvePost,
   canPost,
@@ -258,7 +258,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
     setBusy(true);
     try {
       const tid = await startThread(c.id, c, me, { title: title.trim() || body.trim().slice(0, 60), body, mentions, link });
-      for (const w of whoToTell(mentions, me, people, c, !me.teacher && s.approval ? 'waits' : 'now')) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: 'in a discussion', text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+      for (const w of whoToTell(mentions, me, people, c, !me.teacher && s.approval ? 'waits' : 'now')) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: TAGGED_THERE, text: body.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
       setTitle('');
       setLink(null);
       setStarting(false);
@@ -375,7 +375,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   // The people mentioned in a reply, and whoever started the discussion.
   const tell = (text: string, mentions: string[], from: Me, when: 'now' | 'waits' | 'later') => {
     const known = people.some((p) => p.uid === t.by) ? people : [...people, { uid: t.by, name: t.byName, learnerId: t.teacher ? undefined : t.learnerId }];
-    for (const w of whoToTell([...mentions, t.by], from, known, c, when)) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: mentions.includes(w.uid) ? 'in a discussion' : `in “${t.title}”`, text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
+    for (const w of whoToTell([...mentions, t.by], from, known, c, when)) notify(c.id, { to: w.to, fromName: w.fromName, fromUid: me.uid, what: mentions.includes(w.uid) ? TAGGED_THERE : repliedIn(t.title), text: text.slice(0, 120), itemId: 'disc', taskId: tid }).catch(() => {});
   };
   const approve = async (p: Post | null) => {
     const x = p ?? t, from: Me = { uid: x.by, name: x.byName, learnerId: x.learnerId, teacher: x.teacher };

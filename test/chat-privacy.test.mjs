@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
-import { mixesClasses } from '../src/lib/groupMembers.ts';
+import { leavingMeans, mixesClasses } from '../src/lib/groupMembers.ts';
+import { groupName, usualGroupName } from '../functions/messaging/group-name.js';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt } from '../src/lib/chatLast.ts';
 
 const L = (key, classId) => ({ key, name: key, role: 'learner', classId });
@@ -22,6 +23,25 @@ test('learners of one class only, in a new group and when people are added', () 
   assert.equal(mixesClasses([L('a1', 'a')], group(['t1', 't2'], null), classOf), false);
   assert.equal(mixesClasses([L('b1', 'b')], group(['t1', 't2', 'a1'], null), classOf), true);
   assert.equal(mixesClasses([T('t3')], group(['t1', 'a1', 'b1'], 'a'), classOf), false, 'a teacher can always be added');
+});
+
+test('a group nobody named is called after who is in it now; a name somebody typed stays', () => {
+  const names = { ana: 'Ana Diaz', tom: 'Tom Lee', lena: 'Lena Park' }, all = ['ana', 'tom', 'lena'], usual = usualGroupName(all, names);
+  assert.equal(usual, 'Ana, Tom, Lena');
+  assert.equal(groupName({ title: usual, usual, members: ['tom', 'lena'], names }), 'Tom, Lena');
+  assert.equal(groupName({ title: usual, usual, members: [...all, 'kofi'], names: { ...names, kofi: 'Kofi Mensah' } }), 'Ana, Tom, Lena, Kofi');
+  assert.equal(groupName({ title: 'Ana, Tom and co', usual, members: ['tom'], names }), 'Ana, Tom and co', 'renamed');
+  // Made before the usual name was kept.
+  assert.equal(groupName({ title: usual, members: ['tom', 'lena'], names }), 'Tom, Lena');
+  for (const title of ['B2 teachers', 'Ana', 'Ana, Tom']) assert.equal(groupName({ title, members: ['tom', 'lena'], names }), title);
+});
+
+test('leaving a group says who can add you again', () => {
+  const g = { createdBy: 'ana', members: ['ana', 'tom', 'lena'], names: { ana: 'Ana Diaz', tom: 'Tom Lee', lena: 'Lena Park' }, roles: { ana: 'teacher', tom: 'teacher', lena: 'teacher' } };
+  assert.match(leavingMeans(g, 'ana'), /^Only you can add people to it, so once you leave nobody can add you/);
+  assert.match(leavingMeans({ ...g, members: ['ana'] }, 'ana'), /^You’re the last person/);
+  assert.equal(leavingMeans(g, 'tom'), 'Only Ana can add you again.');
+  assert.match(leavingMeans({ ...g, members: ['tom', 'lena'] }, 'tom'), /has left, so nobody can add you again/);
 });
 
 const last = { id: 'm1', text: 'The old words', name: 'Ana', by: 'ana', mentions: ['ben'] };

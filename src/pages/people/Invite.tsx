@@ -19,7 +19,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
   const [err, setErr] = useState('');
   const copy = (t: string) =>
     void navigator.clipboard
-      ?.writeText(colleagueLink(t))
+      ?.writeText(colleagueLink(t, me.name))
       .then(() => (setCopied(t), window.setTimeout(() => setCopied(''), 1800)))
       .catch(() => {});
   const end = async (t: string) => {
@@ -64,7 +64,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
       </ol>
       {fresh ? (
         <div className="pp-inv-link">
-          <input readOnly value={colleagueLink(fresh.id)} aria-label="Invitation link" onFocus={(e) => e.target.select()} />
+          <input readOnly value={colleagueLink(fresh.id, me.name)} aria-label="Invitation link" onFocus={(e) => e.target.select()} />
           <button type="button" className="btn primary" onClick={() => copy(fresh.id)}>
             {copied === fresh.id ? 'Copied' : 'Copy link'}
           </button>

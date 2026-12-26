@@ -4,6 +4,7 @@ import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
 import { frame, pad, h1, small, esc } from './email-layout.js';
 import { collectSummaryBatch, digestCursor, mayHaveEligibleMessage } from './digest-logic.js';
+import { groupName } from '../messaging/group-name.js';
 
 const SITE = 'https://eltsuite.com';
 const FALLBACK_FROM = 'ELT Suite <hello@eltsuite.com>';
@@ -75,7 +76,7 @@ export const sendUnreadMessageSummaries = onSchedule({
     let total = 0;
     for (const { chat, data, count, preview } of waiting) {
       total += count;
-      const title = data.kind === 'group' ? data.title || 'Group' : data.names?.[data.members.find((key) => key !== uid)] ?? 'A chat';
+      const title = data.kind === 'group' ? groupName(data) : data.names?.[data.members.find((key) => key !== uid)] ?? 'A chat';
       parts.push(`<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7f5f2">
         <div style="font:600 15px Georgia,serif;color:#2b2a28;margin-bottom:6px">${esc(title)}</div>
         ${preview.map((message) => `<div style="font:14px/1.45 Arial,sans-serif;color:#3d3a36;margin:4px 0"><b>${esc((message.name || '').split(' ')[0])}:</b> ${esc((message.text || (message.share ? 'Shared “' + message.share.title + '”' : 'Sent a task element')).slice(0, 200))}</div>`).join('')}

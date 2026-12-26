@@ -2,8 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 
-// "You were tagged" notifications. `to` is a learnerId, or 'teacher'.
+// “You were tagged” notifications, and replies in a discussion you started. `to` is a learnerId, or 'teacher'.
 export type Notice = { id: string; to: string; fromName: string; fromUid: string; what: string; text: string; itemId: string; taskId: string; /** the comment it is in, opened with the task */ comment?: string; /** Not a tag: work of this kind waits, and this is where it is checked. */ link?: string; at?: Timestamp };
+
+// In a discussion, whoever started it hears of every reply; only the people named with @ are tagged.
+export const TAGGED_THERE = 'in a discussion';
+export const repliedIn = (title: string) => `in “${title}”`;
+/** What happened, before `what`: “Mia replied in “…””, “Mia tagged you in a discussion”. */
+export const didWhat = (n: Pick<Notice, 'itemId' | 'what'>) => (n.itemId === 'disc' && n.what !== TAGGED_THERE ? 'replied' : 'tagged you');
 
 export async function notify(classId: string, n: Omit<Notice, 'id' | 'at'>) {
   await addDoc(collection(db, 'classes', classId, 'notices'), { ...n, at: serverTimestamp() });

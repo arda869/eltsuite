@@ -6,7 +6,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useMyDocs, KIND_LABEL, type SharedDoc } from '../lib/sharedDocs';
 import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
-import { useChats } from '../lib/chat';
+import { chatTitle, useChats } from '../lib/chat';
 import { chatMessages } from './chatWords';
 import { SUITE_APPS, switchOf } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
@@ -138,7 +138,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     work('messages', true);
     const out: Entry[] = [];
     void each(chats, 4, async (c) => {
-      const title = c.title || Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v).join(', ') || 'Chat';
+      const title = chatTitle(c, me);
       for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: r.name ? `${r.name} in ${title}` : title, text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
     }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
     return () => { live = false; work('messages', false); };
@@ -294,7 +294,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     for (const c of has('messages') ? chats ?? [] : []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
-      out.push({ key: 'chat:' + c.id, group: 'Chats', title: c.title || people.join(', ') || 'Chat', sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
+      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: people.join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);

@@ -1,5 +1,5 @@
 import { doc, onSnapshot } from 'firebase/firestore';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
@@ -18,7 +18,7 @@ import { initials } from './TopBar';
 import { IconBtn, UiIcon } from './UiIcon';
 import { Mark } from './Wordmark';
 import { useUnread } from '../lib/chat';
-import { isUnread, readSeen, useThreads } from '../lib/discussion';
+import { useThreads, useUnreadThreads } from '../lib/discussion';
 import { db } from '../lib/firebase';
 import { theme } from '../lib/themes';
 import { openSearch } from '../search/SearchLauncher';
@@ -41,7 +41,7 @@ export function LearnerBar({ classId, c: given, title, on = null, note, notebook
   const me = profile?.role === 'learner' ? profile : null;
   const unread = useUnread(!guest && !isProxyTab() ? me?.learnerId : undefined);
   const threads = useThreads(guest ? '' : classId, !guest && user && me ? { uid: user.uid, name: me.displayName, learnerId: me.learnerId, teacher: false } : null);
-  const fresh = useMemo(() => { const seen = readSeen(classId); return threads.filter((t) => t.approved && !t.hidden && t.by !== user?.uid && isUnread(t, seen)).length; }, [threads, classId, user?.uid]);
+  const fresh = useUnreadThreads(classId, threads, user?.uid);
   const t = theme(c?.themeColor);
   const names = (
     <span className="suite-names">
