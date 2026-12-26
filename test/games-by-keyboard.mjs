@@ -140,7 +140,15 @@ check('move', 'maze', async () => {
   const p = await open(url('maze', W, '&share=maze'), { look: 'simple' }); await begin(p); await axe(p, 'the maze'); await pauses(p);
   // The arrows and W A S D run; a number runs to its door.
   const spot = () => p.evaluate(() => JSON.stringify(window.miniPlay?.()?.m?.v ?? null));
-  for (const k of ['ArrowLeft', 'd', 'ArrowRight', 'a', 's']) { const was = await spot(); await press(p, k); await until(p, async () => (await spot()) !== was, `${k} to steer`, 4000); await p.waitForTimeout(250); } await held(p, 'running');
+  for (const k of ['ArrowLeft', 'd', 'ArrowRight', 'a', 's']) {
+    // Already at the end of that path, there is nowhere to run: step back, then the key has to steer.
+    for (let go = 0; ; go++) {
+      const was = await spot(); await press(p, k);
+      if (await until(p, async () => (await spot()) !== was, `${k} to steer`, 2000).then(() => true, (e) => { if (go > 2) throw e; return false; })) break;
+      await press(p, { ArrowLeft: 'ArrowRight', a: 'ArrowRight', d: 'ArrowLeft', ArrowRight: 'ArrowLeft', s: 'ArrowUp' }[k]); await p.waitForTimeout(200);
+    }
+    await p.waitForTimeout(250);
+  } await held(p, 'running');
   // Caught on the way: back at the start, and off again.
   await until(p, async () => { if (await isOver(p)) return true; const good = WORD[await clue(p)]; const n = (await hits(p)).find((x) => x.name === good)?.key; if (n) await press(p, n); await p.waitForTimeout(700); return false; }, 'the end of the maze', 120000);
   assert.ok((await heard(p)).some((x) => /^Right\. ticket/.test(x)), 'nothing says that a door was right'); await finish(p); return p;

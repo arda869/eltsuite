@@ -206,6 +206,11 @@ function GapView(p: NodeViewProps) {
     const t = window.setTimeout(() => {
       const el = inputRef.current;
       if (!el || document.activeElement === el) return;
+      // A teacher already writing somewhere else keeps the cursor: an empty gap that has just loaded never takes it.
+      if (fresh && !clickedRef.current && p.editor.view.hasFocus()) {
+        const pos = p.getPos(), { $from } = p.editor.state.selection;
+        if (typeof pos === 'number' && $from.parent !== p.editor.state.doc.resolve(pos).parent) { setFresh(false); return; }
+      }
       // A gap selected with the keyboard stays selected; a click or a new gap puts the cursor in it.
       if (fresh || clickedRef.current) {
         el.focus();

@@ -1070,7 +1070,7 @@ const J = {
       const doc = new DOMParser().parseFromString(inlineWorksheetHtml(flattenTask({ title: 'Look', instruction: '', content })), 'text/html');
       return { outer: doc.querySelector('.ws-picture')?.getAttribute('style') || '', inner: doc.querySelector('.ws-picture .pic')?.getAttribute('style') || '', img: doc.querySelector('.ws-picture img')?.getAttribute('style') || '' };
     }, s.demo.classId);
-    if (!/width:min\(100%,60mm\)/.test(paper.outer) || !/height:30mm/.test(paper.inner) || !/object-fit:cover/.test(paper.img)) throw Error('The paper width and height do not print in mm, cropped: ' + JSON.stringify(paper));
+    if (!/^width:60mm;max-width:100%$/.test(paper.outer) || !/height:30mm/.test(paper.inner) || !/object-fit:cover/.test(paper.img)) throw Error('The paper width and height do not print in mm, cropped: ' + JSON.stringify(paper));
     // Back to the same size as on screen.
     await same.check();
     await s.p.waitForFunction((c) => !/"print":\{/.test(JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/pic-paper/tasks/t1`]?.content)), s.demo.classId, { timeout: 15000 });
@@ -2446,9 +2446,9 @@ const J = {
     if(!(await s.p.locator('.task-row .task-pick').first().isVisible()))await s.p.locator('.panel-toggle').first().click();
     // Let the other tasks' keys be read in the background, as they are while a teacher looks at a task.
     await s.p.waitForTimeout(2500);
-    // Click to the paint where the clicked task's title is on screen, three times between two tasks.
+    // Click to the paint where the clicked task's title is on screen, seven times between two tasks.
     const times=[];
-    for(const name of ['Notice the rule','Practice','Notice the rule']){
+    for(const name of ['Notice the rule','Practice','Notice the rule','Practice','Notice the rule','Practice','Notice the rule']){
       const r=await s.p.evaluate(name=>new Promise(done=>{
         const pick=[...document.querySelectorAll('.task-row .task-pick')].find(b=>b.textContent.includes(name));
         const t0=performance.now();let veil=false;pick.click();
@@ -2460,7 +2460,7 @@ const J = {
       if(r.veil)throw Error(`Opening “${name}” showed the loading veil`);
       times.push(Math.round(r.ms));await s.p.waitForTimeout(400);
     }
-    const median=[...times].sort((a,b)=>a-b)[1];
+    const median=[...times].sort((a,b)=>a-b)[3];
     if(median>200)throw Error(`A clicked task took ${median} ms to show its title (${times.join(', ')} ms), not 200 ms or less`);
     // A :has() on no particular element makes the browser restyle the whole page at every change.
     const loose=await s.p.evaluate(()=>{const found=[];const walk=rules=>{for(const r of rules){if(/(^|[\s>+~,])(\*)?:has\(/.test(r.selectorText??''))found.push(r.selectorText);if(r.cssRules?.length)walk(r.cssRules);}};
