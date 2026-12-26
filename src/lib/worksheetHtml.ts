@@ -923,7 +923,7 @@ p:not(.pics):has(> .ws-picture ~ .ws-picture) { display:grid; grid-auto-flow:col
 p:not(.pics):has(> .ws-picture ~ .ws-picture) > .ws-picture { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; grid-row:span 2; min-width:0; }
 p:not(.pics):has(> .ws-picture ~ .ws-picture) .ws-picture-caption { margin-top:0; }
 /* Pictures, with their label in the top-right corner */
-.pic { position: relative; display: inline-block; vertical-align: top; margin: .6mm 2.4mm 1.6mm 0; border-radius: 1.6mm; overflow: hidden; line-height: 0; background: #f1efeb; }
+.pic { position: relative; display: inline-block; vertical-align: top; margin: .6mm 2.4mm 1.6mm 0; border-radius: 1.6mm; overflow: hidden; line-height: 0; }
 .pic img { display: block; width: 100%; height: auto; max-height: calc(var(--ph, 297mm) - 80mm); object-fit: contain; }
 .pic.has-tags { overflow: visible; } .pic.has-tags img { border-radius: 1.6mm; }
 .pic-tag { position: absolute; transform: translate(-50%, -50%); padding: .5mm 2mm; border-radius: 1.2mm; background: #fff; box-shadow: 0 0 0 .5pt rgba(51,48,44,.35); font: 600 8pt/1.3 Karla, sans-serif; color: #262420; white-space: nowrap; }
