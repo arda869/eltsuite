@@ -43,7 +43,8 @@
 :root .stg .set-row:hover { background: none; }
 :root .stg .set-row-t b { font: 600 14.5px/1.4 var(--sans); }
 :root .stg .set-row-t .hint { max-width: 56ch; font-size: 13px; line-height: 1.45; }
-:root .stg .set-card > :not(.set-row):not(hr):not(button):not(.btn) { padding: 12px 0; }
+:root .stg .set-card > :not(.set-row):not(hr):not(button):not(.btn):not(.st-card) { padding: 12px 0; }
+.stg .set-card > .st-card { margin: 12px 0; }
 :root .stg .set-card > .teacher-password { padding: 0; }
 :root .stg .set-card > .set-me { gap: 20px; padding: 4px 0 20px; background: none; }
 :root .stg .set-me .set-av { width: 80px; height: 80px; box-shadow: none; }
@@ -59,7 +60,10 @@
   :root .stg > .stg-side { position: static; padding: 0; border: 0; background: none; }
   :root .stg > .stg-main { display: none; min-height: 0; padding: 0; border: 0; background: none; }
   :root .stg.is-open > .stg-main { display: block; }
-  :root .stg.is-open > .stg-side { display: none; }
+  :root .stg.is-open:not(.is-finding) > .stg-side { display: none; }
+  /* While finding, the box stays above what it found: it has the cursor. */
+  .stg.is-finding.is-open .stg-nav { display: none; }
+  .stg.is-finding.is-open > .stg-main { margin-top: 12px; }
   .stg-search { height: 44px; border-radius: 12px; background: var(--paper); }
   .stg-nav { gap: 0; margin-top: 16px; }
   .stg-place, .stg-place.on { min-height: 52px; padding: 0 16px; border: 1px solid var(--hair); border-width: 0 1px 1px; border-radius: 0; background: var(--paper); color: var(--ink); font: 500 16px var(--sans); }

@@ -13,7 +13,7 @@ export function StorageCard({ uid }: { uid: string }) {
   const { mine } = useMyDocs(uid, true);
   // Lessons are measured a few times an hour (scripts/space.mjs) and count too.
   const acct = useAccount(uid);
-  const lessonBytes = acct?.lessonBytes ?? 0;
+  const lessonBytes = acct?.lessonBytes ?? 0, notYet = !!acct && acct.lessonBytes === undefined;
   const { total, ...of } = spaceParts(items, mine ?? [], lessonBytes);
   const parts: [string, number, string][] = [
     ['Pictures', of.pictures, 'k-image'],
@@ -44,10 +44,11 @@ export function StorageCard({ uid }: { uid: string }) {
           <span key={l}>
             <i className={k} />
             {l}
-            <b>{l === 'Lessons' && acct?.lessonBytes === undefined ? 'Measuring…' : b ? formatBytes(b) : '0'}</b>
+            <b>{l === 'Lessons' && notYet ? 'Not counted yet' : b ? formatBytes(b) : '0'}</b>
           </span>
         ))}
       </span>
+      {notYet && <span className="hint small">We count the space your lessons take a few times an hour. Until then they aren’t in the total.</span>}
       <span className="hint small">{space.org ? `${space.org} gives you ${space.gb} GB.` : `Your plan has ${space.gb} GB for the whole app.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links take no space.</span>
     </div>
   );

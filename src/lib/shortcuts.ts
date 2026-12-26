@@ -85,7 +85,7 @@ export function problemWith(combo: string, id: CmdId, keys: Record<string, strin
   if (TAKEN[combo]) return `${keyLabel(combo)} is already used for ${TAKEN[combo]}.`;
   if (combo.split(' ').length === 1 && !combo.includes('Mod') && !combo.includes('Ctrl') && !combo.includes('Alt') && /^[A-Z0-9?]$|^Shift\+[A-Z]$/.test(combo)) return 'A single letter would get in the way of typing. Add Ctrl (⌘) or use two keys one after the other.';
   const other = COMMANDS.find((c) => c.id !== id && (keys[c.id] ?? c.def) === combo);
-  if (other) return `${label(combo)} is already used for ${other.group === 'Go to' ? 'going to ' + other.label : other.label.toLowerCase()}.`;
+  if (other) return `${label(combo)} is already used for “${other.label}”. Press other keys, or change “${other.label}” first.`;
   const prefix = COMMANDS.find((c) => c.id !== id && (keys[c.id] ?? c.def).split(' ')[0] === combo);
   if (prefix) return `${label(combo)} starts other shortcuts, such as ${label(keys[prefix.id] ?? prefix.def)}.`;
   return '';

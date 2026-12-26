@@ -24,7 +24,9 @@ export function ShortcutSettings() {
   useEffect(() => {
     if (!editing) return;
     let t = 0;
+    let held: string[] = []; // the first of two keys, while the second may still come
     const save = (combo: string) => {
+      held = [];
       const p = problemWith(combo, editing, keys);
       if (p) { setMsg(p); setGot([]); return; }
       void setKey(editing, combo);
@@ -38,13 +40,13 @@ export function ShortcutSettings() {
       const c = comboOf(e);
       if (!c) return;
       window.clearTimeout(t);
-      setGot((g) => {
-        const next = g.length ? [g[0], c] : [c];
-        // With Ctrl, Alt or ⌘ one combination is enough; plain keys wait a moment for a second key.
-        if (next.length === 2 || c.includes('Mod') || c.includes('Alt')) { window.setTimeout(() => save(next.join(' ')), 0); return next; }
-        t = window.setTimeout(() => save(next.join(' ')), 1200);
-        return next;
-      });
+      const next = held.length ? [held[0], c] : [c];
+      setGot(next);
+      // With Ctrl, Alt or ⌘ one combination is enough; plain keys wait a moment for a second key.
+      if (next.length === 2 || c.includes('Mod') || c.includes('Alt')) return save(next.join(' '));
+      held = next;
+      setMsg('');
+      t = window.setTimeout(() => save(next.join(' ')), 1200);
     };
     window.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('keydown', key, true); window.clearTimeout(t); };
