@@ -62,3 +62,15 @@ test('an exam with writing left to mark has no result yet, and one opened again 
   assert.deepEqual(said(exam(true), [inHand({ examSubmittedMs: 9, examHeld: true }), mia('a', { checked: false }), w()].slice(0, 2)), ['submitted', null, 'Handed in', 'Handed in'], 'handed in again, and not released yet');
   assert.deepEqual(said(exam(true), [inHand({ examOpenAgain: 7 }), mia('a', { checked: false })]), ['in-progress', null, 'Opened again', 'Open again']);
 });
+
+test('a game is done when it was played to its end, and never waits for Check', async () => {
+  const b = await build({ stdin: { contents: "export { savesItself, taskEnd, endLabel } from './src/lib/lessonEnd.ts'; export { answeredOf } from './src/lib/questionNames.ts'", resolveDir: '.', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], external: ['react'] });
+  const E = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
+  const game = { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'm', mini: { game: 'popup', items: ['a', 'b', 'c', 'd'].map((w) => ({ w, c: w + '?' })) } } }] }, both = { type: 'doc', content: [...game.content, ...gap('g').content] };
+  const play = (o) => ({ m: { mini: { k: 'x', go: 1, a: { 0: { r: 1 } }, s: 1, e: 1, ...o } } });
+  assert.deepEqual(lesson({ id: 't', content: game }).work.units, [{ t: ['t'], own: 1 }]);
+  const item = lesson({ id: 't', content: game }), is = (o) => itemResult(item, [mia('t', { checked: false, score: 0, total: 0, responses: play(o) })], 'M').status;
+  assert.equal(is({}), 'in-progress', 'begun is not done'); assert.equal(is({ d: 1 }), 'submitted'); assert.equal(is({ bs: 40 }), 'submitted', 'playing it again takes nothing back');
+  assert.equal(lesson({ id: 't', content: both }).work.units[0].own, undefined, 'a gap beside it is still checked');
+  assert.deepEqual([E.answeredOf(both, play({ d: 1 })), E.answeredOf(both, { g: 'a' })], [{ answered: 0, of: 1 }, { answered: 1, of: 1 }], 'the game counts as a question');
+});

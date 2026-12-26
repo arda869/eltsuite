@@ -160,7 +160,7 @@ const LIVES: [number, string][] = [[0, 'As many tries as they like'], [1, '1'], 
 
 /** Which game, and how it is played. `first` goes above it, for a file's title. */
 export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactNode }) {
-  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk, hide, plain } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
+  const s = game.settings, line = useId(), usual = useContext(MiniStyle), { rush, talk, hide, plain, each } = kindOf(game.game), long = miniGroup(game.game) === 'sentences';
   const set = (patch: Partial<MiniGame['settings']>) => onChange({ ...game, settings: { ...s, ...patch } });
   const listed = (all: [number, string][], v: number, say: (n: number) => string) => (all.some(([n]) => n === v) ? all : [...all, [v, say(v)] as [number, string]]);
   return (
@@ -188,14 +188,15 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
         <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option>{MINI_LOOKS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</NSelect>
       </label>}
       {plain === 'classic' && <ClassicOptions game={game} onChange={onChange} />}
-      {!hide?.includes('time') && <label className="field"><span>Time</span>
+      {!hide?.includes('time') && <label className="field"><span>{rush || each ? 'Time for the whole game' : 'Time'}</span>
         <NSelect aria-label="Time" value={s.time} onChange={(e) => set({ time: Number(e.target.value) })}>{listed(TIMES, s.time, (n) => `${n} seconds`).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>}
+      {each && <p className="hint">{each}</p>}
+      {/* The game's own hurry (Word bridge crumbles), where it has one: beside the time, as it goes on with no limit for the whole game. */}
+      {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       {!talk && !hide?.includes('lives') && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>}
-      {/* The game's own hurry (Word bridge crumbles), where it has one. */}
-      {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       <MiniSentenceFields game={game} onChange={onChange} />
       {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>

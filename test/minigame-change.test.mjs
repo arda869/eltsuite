@@ -82,3 +82,9 @@ test('a pasted list is cut where most of its lines are', () => {
   assert.deepEqual(cut('a - b\tc - d', 'e'), [['a - b', 'c - d'], ['e']], 'with a tab, only tabs count');
   assert.deepEqual(cut('Tokyo - Osaka'), [['Tokyo - Osaka']], 'one line is no list');
 });
+test('the report says how far each learner got and which words were hard, and no word that was not reached', async () => {
+  const R = await load("export { gameReport } from './report';"), g = { ...game('popup', ...WORDS.slice(0, 3)) }, play = (a, o) => ({ mini: { k: 's', go: 1, a, s: 0, e: 9, ...o } });
+  const r = R.gameReport(g, [{ id: 'm', name: 'Mia', response: play({ 0: { r: 1 }, 1: { r: 1, n: 2 }, 2: { r: 1 } }, { d: 1 }) }, { id: 'l', name: 'Leo', response: play({ 1: { x: 1, n: 2 } }) }, { id: 'a', name: 'Ada', response: undefined }]);
+  assert.match(r.lines[0].says, /^Finished: 3 of 3 right · 50 points/); assert.match(r.lines[1].says, /^Started: 0 of 3 right/); assert.equal(r.lines[2].says, 'Not played yet');
+  assert.deepEqual(r.lines.map((l) => l.missed), [['platform'], ['platform'], []]); assert.deepEqual(r.hard, [{ word: 'platform', n: 2 }]);
+});

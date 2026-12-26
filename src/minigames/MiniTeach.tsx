@@ -22,7 +22,7 @@ export function minisIn(content: JSONContent | null | undefined): JSONContent[] 
 }
 /** Those with a score to put on a leaderboard: a game where people talk has none. */
 const scored = (n: JSONContent) => !kindOf((n.attrs?.mini as MiniGame | null)?.game ?? 'bridge').talk;
-const gameOf = (n: JSONContent): MiniGame => { const m = (n.attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), ...m, items: wholeItems(m.items), settings: { ...MINI_SETTINGS, ...m.settings } }; };
+export const gameOf = (n: JSONContent): MiniGame => { const m = (n.attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), ...m, items: wholeItems(m.items), settings: { ...MINI_SETTINGS, ...m.settings } }; };
 export const withMini = (n: JSONContent, id: string, attrs: Record<string, unknown>): JSONContent =>
   n.type === 'miniGame' && n.attrs?.id === id ? { ...n, attrs: { ...n.attrs, ...attrs } } : n.content ? { ...n, content: n.content.map((c) => withMini(c, id, attrs)) } : n;
 
@@ -40,6 +40,7 @@ export function MiniTools({ content, way, finals, onChange }: { content: JSONCon
           <section key={id} className="el-sec" aria-label={name}>
             <h4 className="el-sec-title">{name}</h4>
             {way === 'own' && <>
+              <p className="hint">Each learner plays on their own device. To play one game on the board with everyone, choose Whole class under Interaction.</p>
               <label className="switch-row"><span>Class leaderboard</span><input type="checkbox" role="switch" checked={!!n.attrs?.board} onChange={(e) => onChange(withMini(content, id, { board: e.target.checked }))} /></label>
               <p className="hint">While they play, learners see the best scores so far.</p>
             </>}

@@ -81,7 +81,7 @@ function renewed(had: MiniItem, now: MiniItem, from: Column, to: Column): MiniIt
 }
 function turn(it: MiniItem, a: MiniKind, b: MiniKind, groups = false): MiniItem {
   const from = COLUMN[a], to = COLUMN[b]; if (from === to) return it;
-  const now = bare(it), { [to]: had, ...others } = it.kept ?? {}, kept: Kept = { ...others, ...(filled(now) ? { [from]: now } : {}) };
+  const now = bare(it), { [to]: had, ...rest } = it.kept ?? {}, others: Kept = rest, kept: Kept = { ...others, ...(filled(now) ? { [from]: now } : {}) };
   // Words alone, on their way to a game that asks: the clue or question they had before comes along.
   const asked = !had && ASKS.includes(to) && !ASKS.includes(from) ? ASKS.find((k) => others[k]) : undefined;
   const next = had ? renewed(had, now, from, to) : asked ? write(read(renewed(others[asked]!, now, from, asked), asked), to) : WORLD[to] === 'sentences' ? withWords(NEW, 'w', now.w, now.rich?.w) : write(read(now, from), to, groups);
