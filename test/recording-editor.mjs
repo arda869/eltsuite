@@ -226,6 +226,11 @@ export async function controlsInReach(s, base, axe, out) {
   await p.locator('.ask-input').fill('Second one'); await button(p, 'Save').last().click();
   await p.getByText('“Second one” is in My Files.').waitFor({ timeout: 60000 }); await p.waitForURL(/\/media$/);
   await p.locator('.af-row, .af-card', { hasText: 'Second one' }).first().waitFor();
+
+  // An uploaded file has a name already: it is saved under it, with nothing asked.
+  await openNew(p, base, demo, { name: 'Station announcement', seconds: 4 }); await editor(p); await body(p);
+  await p.keyboard.press('Control+s');
+  await p.getByText('“Station announcement” is in My Files.').waitFor({ timeout: 60000 }); await p.waitForURL(/\/media$/);
 }
 
 export async function replacing(s, base, axe, out) {

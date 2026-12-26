@@ -55,6 +55,7 @@ import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
+import { examTeacherJourneys } from './exam-teacher-ui.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
 import { AI_ACTIONS, ALL_MODELS } from '../functions/ai/models.js';
 
@@ -1586,7 +1587,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...classLiveJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...classLiveJourneys, ...examTeacherJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },

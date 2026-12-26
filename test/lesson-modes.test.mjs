@@ -196,3 +196,11 @@ test('the class page: the next lesson, finished topics, dates and this month', (
   assert.equal(list.topicForNew(mixed, () => false, '3'), '2');
   assert.equal(list.topicForNew([{ id: '3', hidden: true }], () => false), '3');
 });
+
+test('a class card says what is in the class: lessons, or self-practice, and is empty only with neither', () => {
+  const of = (...types) => list.countWords(types.map((type) => ({ type })));
+  assert.equal(of(), 'No lessons yet');
+  assert.equal(of('practice'), '1 self-practice', 'a class with self-practice is not empty');
+  assert.equal(of('homework', 'flashcards', 'exam'), '2 self-practice · 1 exam');
+  assert.equal(of('lesson', 'practice'), '1 lesson, none planned');
+});

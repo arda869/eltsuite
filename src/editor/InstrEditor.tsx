@@ -65,6 +65,23 @@ const signature = (doc?: JSONContent | null, text = '') => {
   return 'd:' + JSON.stringify(walk(doc));
 };
 
+// The bar over a field opens with it and stands after it in the page, so Tab went to Bold and what was typed next was
+// lost. Tab passes it by; Alt + F10 goes to it, the arrows along it, and Escape back to the words.
+const barStops = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLElement>('button')].filter((b) => !(b as HTMLButtonElement).disabled && b.getClientRects().length > 0);
+function passBar(bar: HTMLElement) {
+  bar.inert = true; // only while the browser works out where Tab goes
+  window.setTimeout(() => { bar.inert = false; }, 0);
+}
+function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
+  // A list opened from the bar (colours, symbols) has its own keys.
+  if (e.defaultPrevented || !e.currentTarget.contains(e.target as Node) || (e.target as HTMLElement).closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return back(); }
+  const way = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, stops = barStops(e.currentTarget), at = stops.indexOf(e.target as HTMLElement);
+  if (!way || at < 0) return;
+  e.preventDefault();
+  stops[(at + way + stops.length) % stops.length].focus();
+}
+
 // tools: 'marks' keeps only the text and language marks (bold, colour, highlight, IPA, word stress,
 // symbols and the pronunciation marks), for short words such as a flashcard's (src/flash/CardTextInput.tsx).
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
@@ -86,6 +103,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   const wordTools = tools === 'words' || tools === 'card';
   const onKeyRef = useRef(onKey);
   onKeyRef.current = onKey;
+  const barRef = useRef<HTMLDivElement>(null);
   const pasteRef = useRef(onPastePictures);
   pasteRef.current = onPastePictures;
   const onFocusRef = useRef(onFocus);
@@ -174,8 +192,15 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
         event.preventDefault();
         return true;
       },
-      // One paragraph: Enter does nothing, Shift + Enter makes a line break.
-      handleKeyDown: (_view, e) => (!!editorRef.current && !!onKeyRef.current?.(e, editorRef.current)) || (e.key === 'Enter' && !e.shiftKey),
+      // One paragraph: Enter does nothing, Shift + Enter makes a line break. Tab goes on to the next field, and Alt + F10
+      // to this field's own bar.
+      handleKeyDown: (_view, e) => {
+        if (editorRef.current && onKeyRef.current?.(e, editorRef.current)) return true;
+        const bar = barRef.current;
+        if (bar && e.key === 'F10' && e.altKey) { barStops(bar)[0]?.focus(); return true; }
+        if (bar && e.key === 'Tab' && !e.shiftKey && !e.isComposing) passBar(bar);
+        return e.key === 'Enter' && !e.shiftKey;
+      },
     }), [label, attrsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const editor = useEditor({
     extensions,
@@ -336,7 +361,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
   return (
     <EditorClassContext.Provider value={{...ctx,classId:givenClass || ctx.classId,lessonId:givenLesson || ctx.lessonId}}><div className={'instr-wrap' + (inRow ? ' in-row' : '')} ref={setWrap} onFocus={overTaskBar} onContextMenu={openFieldMenu}>
       <EditorContent editor={editor} className={'task-instr input' + (className ? ' ' + className : '')} />
-      {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} role="toolbar" aria-label={`${label} formatting`}>
+      {!inRow && <div className={'ne-bar instr-bar' + (bar === 'above' ? ' instr-bar-above' : '')} ref={barRef} data-own-escape role="toolbar" aria-label={`${label} formatting`} onKeyDown={(e) => barKeys(e, () => editor.commands.focus())}>
         <ToolButton label="Bold" tip={commandTip('bold')} on={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Glyph icon="bold" /></ToolButton>
         <ToolButton label="Italic" tip={commandTip('italic')} on={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Glyph icon="italic" /></ToolButton>
         <ToolButton label="Underline" tip={commandTip('underline')} on={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><Glyph icon="underline" /></ToolButton>
