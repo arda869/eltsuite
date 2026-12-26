@@ -544,8 +544,9 @@ export function MediaArchive() {
   const deleteF = (f: string) => removeAll([], [f]);
   const removeE = (list: Entry[]) => removeAll(list, []);
   const downloadOffline = async (entry: Entry) => {
-    setBusy('Making the offline lesson…');
-    let say = 'We couldn’t download the lesson just now. Refresh the page and try again. Your lesson is still here.';
+    const what = entry.doc?.kind === 'minigame' ? 'game' : 'lesson';
+    setBusy(`Making the offline ${what}…`);
+    let say = `We couldn’t download the ${what} just now. Refresh the page and try again. Your ${what} is still here.`;
     try { say = await (await import('../offline/export')).downloadOfflineLesson({ doc: entry.doc, lesson: entry.cls }); } catch { /* said below */ }
     setBusy('');
     if (say) await tell(say);
@@ -725,7 +726,7 @@ export function MediaArchive() {
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
-        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [{ label: 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
+        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },

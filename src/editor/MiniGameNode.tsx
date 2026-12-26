@@ -6,6 +6,7 @@ import { MiniLink } from '../minigames/MiniLink';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
 import { miniName, miniSection, newMini, type MiniGame, type MiniKind } from '../minigames/model';
+import { OfflineGame } from '../offline/OfflineGame';
 import { PField, PSection } from './ElementPanel';
 import { useEditorClass } from './context';
 import { BAR_EDITORS, registerElement, type ElementProps } from './elementKinds';
@@ -27,6 +28,7 @@ function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
       <MiniOptions game={game} onChange={change} first={<PField label="Title" value={game.title} placeholder={miniName(game.game)} set={(title) => change({ ...game, title })} />} />
     </PSection>
     {games && node.attrs.id && <PSection title="Link to play"><MiniLink place={games.place(node.attrs.id)} uid={games.uid} title={game.title} game={game.game} needs={needs} before={games.save} /></PSection>}
+    <PSection title="Offline game"><OfflineGame game={() => ({ title: game.title, space: classId, mini: game })} /></PSection>
   </>;
 }
 

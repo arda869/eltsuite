@@ -37,6 +37,6 @@ function Game() {
     </div></div>
   </div>;
   const props = { ...mine, selfId: ME, teacher: false, canAct: s.phase === 'running', send, classId: '', drive: true };
-  return <div className="ca" ref={box} tabIndex={-1}>{c.kind === 'goFish' ? <GoFish {...props} colours={{ [ME]: 0 }} /> : <GridStage {...props} />}</div>;
+  return <div className="ca" data-fit="" ref={box} tabIndex={-1}>{c.kind === 'goFish' ? <GoFish {...props} colours={{ [ME]: 0 }} /> : <GridStage {...props} />}</div>;
 }
 open(<MiniStyle.Provider value={data.look}><Game /></MiniStyle.Provider>);

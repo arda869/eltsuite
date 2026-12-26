@@ -1,3 +1,5 @@
+import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
+import { gameOfFile } from '../offline/gameSource';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -146,7 +148,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const [doing, setBusy] = useState('');
-  const busy = starter.busy || doing;
+  const offline = useOfflineGame();
+  const busy = starter.busy || doing || (offline.making ? MAKING_GAME : '');
   const open = useOpenFile();
   const pdfs = usePdfMaking(starter);
   const scripts = useClassScripts(archive, !!q.trim());
@@ -328,6 +331,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
       ...(own && withClasses && tool ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacing(d) }] : []),
+      ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,

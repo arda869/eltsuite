@@ -12,6 +12,12 @@ html:root .lesson-tools-row.mini-tools-row { flex: none; display: flex; align-it
 @media (max-width: 640px) { html:root .lesson-tools-row.mini-tools-row { margin-inline: 8px; } }
 .mini-room { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; margin: 16px; container-type: size; }
 .mini-stage { width: min(100cqw, 160cqh); height: min(100cqh, 62.5cqw); overflow: hidden; border-radius: 16px; background: #1c1b4a; box-shadow: 0 1px 2px rgba(40, 34, 28, .16), 0 16px 40px -24px rgba(40, 34, 28, .5); }
+/* While its file is being made. */
+.mini-making { position: absolute; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: var(--paper); color: var(--ink); font: 600 14px/20px var(--sans); box-shadow: 0 1px 3px rgba(40, 34, 28, .2), 0 12px 32px -12px rgba(40, 34, 28, .4); white-space: nowrap; }
+.mini-offline { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.mini-offline h3 { margin: 0 0 8px; font: 600 16px/24px var(--sans); }
+.offline-game { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.offline-game p { margin: 0; }
 .mini-still { position: relative; display: grid; place-items: center; width: 100%; height: 100%; }
 .mini-still > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .mini-still > b { position: relative; align-self: end; margin: 0 16px 24px; padding: 8px 24px; border-radius: 99px; background: #fffef8; color: #262420; font: 700 20px/28px var(--sans); }
