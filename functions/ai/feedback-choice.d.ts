@@ -1,0 +1,11 @@
+import type { TaskGuide } from './guides.js';
+export type FeedbackKind = 'general' | 'areas' | 'mark';
+export type FeedbackChoice = { kind: FeedbackKind; areas: string[]; guide: TaskGuide | null };
+export const FEEDBACK_KINDS: FeedbackKind[];
+export const MAX_AREAS: number;
+export function cleanAreas(list: unknown): string[];
+export function cleanFeedback(f: unknown): FeedbackChoice | null;
+export function newFeedback(): FeedbackChoice;
+export function givesMark(f: Partial<FeedbackChoice> | null | undefined): boolean;
+export function feedbackMissing(f: Partial<FeedbackChoice> | null | undefined): string;
+export function feedbackLine(f: Partial<FeedbackChoice> | null | undefined): string;

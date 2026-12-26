@@ -13,7 +13,7 @@ const answerDoc = (classId: string, a: AnswerDoc) =>
 
 // Long answers to read in an answer checked before they were recorded: from the answer key.
 export function legacyToMark(key: AnswerKey, responses: Responses = {}): string[] {
-  return Object.keys(key).filter((id) => key[id]?.kind === 'writing' && !key[id]?.ungraded && isAnswered(responses[id]));
+  return Object.keys(key).filter((id) => key[id]?.kind === 'writing' && (!key[id]?.ungraded || !!key[id]?.practise) && isAnswered(responses[id]));
 }
 
 type KeyOf = (itemId: string, taskId: string) => Promise<AnswerKey | null>;

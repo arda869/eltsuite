@@ -5501,14 +5501,15 @@ const J = {
     // The words are typed at the right (with their marks); the plain words are what the AI partner reads.
     if(!((await s.p.getByRole('textbox',{name:'The situation',exact:true}).textContent())??'').includes('damaged suitcase')) throw Error('AI conversation lost its activity context');
     await s.p.locator('.save-state.saved').waitFor({state:'attached'});
-    const focusSource=s.p.getByRole('button',{name:'Feedback focus source',exact:true});
-    if(!await focusSource.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
-    await focusSource.press('ArrowDown');await s.p.getByRole('listbox',{name:'Feedback focus source',exact:true}).waitFor({state:'visible'});await focusSource.press('End');await focusSource.press('Enter');
-    if(!(await focusSource.innerText()).includes('Each learner'))throw Error('Feedback focus choice was not applied');
-    await s.p.getByRole('button',{name:/Add a choice$/}).click();
-    const third=s.p.getByRole('textbox',{name:'Feedback choice 3',exact:true});
-    await third.click();await s.p.keyboard.type('Giving reasons');
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Feedback choice 3"]')?.textContent?.trim()==='Giving reasons');
+    // What learners get back: general feedback until the teacher says otherwise, and areas only when they ask for them.
+    const general=s.p.getByRole('radio',{name:/^General feedback/});
+    if(!await general.count())await s.p.getByRole('button',{name:/^Feedback/}).first().click();
+    if(await general.getAttribute('aria-checked')!=='true')throw Error('A new conversation does not start with general feedback');
+    if(await s.p.getByRole('textbox',{name:'Something else to comment on',exact:true}).count())throw Error('General feedback asks what to comment on');
+    await s.p.getByRole('radio',{name:/^Feedback on certain areas/}).click();
+    if(!await s.p.getByRole('button',{name:'Let learners start',exact:true}).isDisabled())throw Error('Learners could start before an area was chosen');
+    await s.p.getByRole('textbox',{name:'Something else to comment on',exact:true}).fill('Giving reasons');await s.p.keyboard.press('Enter');
+    if(await s.p.getByRole('button',{name:'Giving reasons',exact:true}).getAttribute('aria-pressed')!=='true')throw Error('The area the teacher typed was not chosen');
     // Learners can start only when the teacher says so, and the teacher can pause it again.
     for(const [name,words] of [['The learner is','A passenger'],['The AI partner is','An airline representative'],['Title','Damaged suitcase']]){const box=s.p.getByRole('textbox',{name,exact:true});if(!(await box.textContent()).trim()){await box.click();await s.p.keyboard.type(words);}}
     await s.p.getByRole('button',{name:'Let learners start',exact:true}).click();
@@ -5542,13 +5543,70 @@ const J = {
     await s.p.getByRole('radio',{name:'Giving reasons',exact:true}).check();
     await axe(s.p,'Learner speaking brief',A11Y_FOUND);
     await start.click();
-    await see(s.p,'.speak-feedback','feedback after automatic closing',15000);
+    // AI wrote feedback, and the learner is told that their teacher checks it first. None of it is on their screen.
+    await see(s.p,'.speak-held:has-text("Your teacher will check your feedback first")','the learner told that their teacher checks first',15000);
     await s.p.getByText('Your conversation · 1 speaking turns').click();
+    await see(s.p,'text=That sounds good. See you then!','their own conversation');
+    if(await s.p.getByText('You gave a reason for your choice',{exact:false}).count())throw Error('A learner saw feedback their teacher had not checked');
+    await s.p.goto(BASE+'/ai-conversation/check/speech-class/speaking-check?as=teacher');
+    await s.p.locator('.chq-row').first().click();
+    await s.p.getByRole('textbox',{name:'Try this next',exact:true}).fill('Ask one more question.');
+    await axe(s.p,'Checking a conversation’s feedback',A11Y_FOUND);
+    await s.p.getByRole('button',{name:/^Send/}).last().click();
+    await see(s.p,'text=Sent to Mia','the feedback sent');
+    await s.p.goto(BASE+'/test/speech/fixture.html?as=Mia&mode=learner&focus=choice&fakeRtc');
+    await see(s.p,'.speak-feedback','feedback after the teacher sent it',15000);
+    await see(s.p,'text=Ask one more question.','what the teacher changed');
     await see(s.p,'text=That sounds good. See you then!','the final farewell');
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&mode=teacher&focus=choice');
     await s.p.locator('.speak-learner').filter({hasText:'Needs help'}).first().click();
     await see(s.p,'.speak-review','the teacher transcript');
     await axe(s.p,'Teacher speaking monitor',A11Y_FOUND);
+    return s;
+  },
+  'Writing feedback: a task goes to a lesson, and a learner reads feedback only when their teacher has sent it': async (b) => {
+    const s = await session(b), p = s.p;
+    await p.goto(BASE + '/writing-feedback');
+    await p.getByRole('button', { name: /An essay/ }).first().click();
+    await p.waitForURL(/\/doc\//);
+    await see(p, '[role="radio"][aria-checked="true"]:has-text("General feedback")', 'general feedback to start with', 60000);
+    await axe(p, 'A writing task’s file', A11Y_FOUND);
+    await p.getByRole('button', { name: 'Add to a lesson' }).click();
+    await p.locator('.xt-lessons [role="radio"]').nth(1).click();
+    await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'Open the lesson' }).click();
+    await p.waitForURL(/\/lesson\//);
+    const itemId = new URL(p.url()).pathname.split('/').pop();
+    const at = await p.evaluate(async ({ classId, itemId }) => {
+      const fs = await import('/test/mock/firestore.ts'), tasks = (await fs.getDocs(fs.collection({}, 'classes', classId, 'items', itemId, 'tasks'))).docs, find = (n) => (n.type === 'writing' ? n : (n.content ?? []).map(find).find(Boolean));
+      const t = tasks.sort((a, b) => b.data().order - a.data().order).find((x) => find(x.data().content ?? {}));
+      return { taskId: t.id, qid: find(t.data().content).attrs.id };
+    }, { classId: s.demo.classId, itemId });
+    const learn = async () => { await p.goto(`${BASE}/learn/${itemId}?as=Mia&task=${at.taskId}`); await p.locator('.writing-q').waitFor(); };
+    await learn();
+    if (await p.locator('.writing-q').getByText('No correct answer').count()) throw Error('Writing the teacher reads says “No correct answer”');
+    await p.locator('.writing-q textarea').fill('A park help people to rest. My brother go there every day. I think the park is better.');
+    await p.locator('.frame-foot').last().getByRole('button', { name: 'Hand in' }).click();
+    await p.getByRole('button', { name: /Hand in/ }).last().click({ timeout: 2000 }).catch(() => {}); // it is short, so it may ask first
+    await see(p, 'text=Your teacher has your answers.', 'the text handed in');
+    await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
+    await p.locator('.chq-row').first().waitFor();
+    await p.getByRole('button', { name: 'Get a first draft' }).click();
+    await p.locator('.chq-row').filter({ hasText: 'You give a clear reason' }).waitFor();
+    await axe(p, 'Texts to read', A11Y_FOUND);
+    await learn();
+    if (await p.getByText('You give a clear reason', { exact: false }).count()) throw Error('A learner saw feedback their teacher had not sent');
+    await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
+    await p.locator('.chq-row').first().click();
+    await p.getByRole('textbox', { name: 'What went well' }).fill('Your opinion is clear.');
+    await axe(p, 'A learner’s text to read', A11Y_FOUND);
+    await p.getByRole('button', { name: /^Send/ }).last().click();
+    await see(p, 'text=Sent to Mia', 'the feedback sent');
+    await learn();
+    await see(p, '.t-mark:has-text("Your opinion is clear.")', 'the feedback the teacher sent');
+    await see(p, '.t-mark:has-text("Try this next")', 'one thing to try next');
+    if (/\/ ?\d|Band/.test(await p.locator('.t-mark').innerText())) throw Error('General feedback shows a mark');
+    await axe(p, 'Feedback on a text, as its learner', A11Y_FOUND);
     return s;
   },
   'File names, recycle bin and organisation sidebar': async (b) => {

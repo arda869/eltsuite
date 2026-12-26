@@ -714,6 +714,19 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return {data:{status:'complete',audio:btoa(binary),mime:'audio/wav',providerLyrics:job.lyrics,stems:job.stems||null}};
   }
   if (name === 'recordingTranscript') return {data:{segments:[{speaker:'A',text:'Could you explain that?',start:0,end:.4},{speaker:'B',text:'Of course.',start:.5,end:1}]}};
+  if (name === 'writingFeedback') {
+    // The service's own checks on the draft (functions/writing/index.js), with a stand-in for what the model sends.
+    const {setDoc,doc,getDoc}=await import('./firestore'),{checkDraft}=await import('../../functions/ai/writing-feedback.js'),{cleanFeedback}=await import('../../functions/ai/feedback-choice.js'),{textOf}=await import('../../src/lib/questions'),{lineOf}=await import('../../functions/ai/class-mistakes.js'),{DEFAULT_CODES}=await import('../../src/lib/annotations');
+    const cls=['classes',d.classId] as const,task=(await getDoc(doc({},...cls,'items',d.itemId,'tasks',d.taskId))).data(),a=(await getDoc(doc({},...cls,'answers',`${d.taskId}_${d.learnerUid}`))).data();
+    let node:{attrs:Record<string,unknown>}|null=null;const visit=(n:{attrs?:Record<string,unknown>;content?:never[]})=>{if(n?.attrs?.id===d.qid)node=n as never;n?.content?.forEach(visit);};visit(task!.content);
+    const text=textOf(a!.responses[d.qid]),choice=cleanFeedback(node!.attrs.getsBack)!,fixture=JSON.parse(localStorage.getItem('writingFixture')||'{}')[d.learnerUid]??{};
+    const value={well:'You give a clear reason for your opinion.',next:'Check the verb after “he”, “she” or a name.',task:{parts:[{asks:'Say what you think',done:'yes',quote:text.split(/\s+/).slice(0,3).join(' ')}],tip:''},marks:[],rest:[],forTeacher:'A clear text. The verbs are the thing to work on.',checked:[],criteria:(choice.guide?.criteria??[]).map(c=>({name:c.name,mark:Math.round(c.max*.66),why:'The ideas are easy to follow.',quote:''})),...fixture};
+    const draft=checkDraft(value,{text,minWords:Number(node!.attrs.minWords)||0,choice,codes:DEFAULT_CODES,full:choice.guide});
+    const mistakes=draft.marks.filter((m:{codes:string[]})=>m.codes[0]!=='✓').map((m:{codes:string[];quote:string;fix:string})=>({label:DEFAULT_CODES.find(c=>c.code===m.codes[0])?.meaning,quote:m.quote,fix:m.fix,line:lineOf(text,m.quote)}));
+    const id=`write_${d.taskId}_${d.learnerUid}_${d.qid}`;
+    await setDoc(doc({},...cls,'feedbackChecks',id),{kind:'write',taskKey:`write_${d.taskId}_${d.qid}`,link:`/writing-feedback/read/${d.classId}/${d.itemId}/${d.taskId}/${d.qid}`,title:task!.title,uid:d.learnerUid,name:'Learner',itemId:d.itemId,taskId:d.taskId,qid:d.qid,draft,mistakes,state:'waiting',opened:false,edit:null,at:Date.now()});
+    return {data:{id}};
+  }
   if (name === 'speakingTask') {
     const {setDoc,doc,getDoc}=await import('./firestore');
     if(d.action==='configure'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId),{...d.config,enabled:d.enabled!==false});return {data:{saved:true}};}
@@ -722,11 +735,35 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const focus=config.feedbackMode==='learner'?config.focusOptions[d.focusChoice]:config.focus;
       const deadline=Date.now()+(new URLSearchParams(location.search).has('fakeRtc')?4000:config.seconds*1000);
       const {getAuth}=await import('./auth');const uid=getAuth().currentUser?.uid;
-      await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions','test-session'),{uid,name:'Mia',config:{...config,focus},startedAt:Date.now(),deadline,status:'connecting',turns:[]});
+      await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions','test-session'),{uid,name:'Mia',preview:d.preview===true,config:{...config,focus},startedAt:Date.now(),deadline,status:'connecting',turns:[]});
       return {data:{sdp:'test-answer',sessionId:'test-session',deadline,seconds:config.seconds,focus}};
     }
     if(d.action==='progress'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{turns:d.turns,status:d.status,help:d.help},{merge:true});return {data:{saved:true}};}
-    if(d.action==='finish'){const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),{feedback,status:'complete',feedbackState:'complete'},{merge:true});return {data:{feedback}};}
+    if(d.action==='give'){
+      const {givenFeedback}=await import('../../functions/speaking/feedback.js');
+      for(const g of d.give as {sessionId:string;edit?:unknown}[]){
+        const held=doc({},'classes',d.classId,'feedbackChecks','talk_'+g.sessionId),c=(await getDoc(held)).data();
+        const feedback=givenFeedback(c!.draft,g.edit??c!.edit) as {crit?:Record<string,number|null>};
+        await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',g.sessionId),{feedback,...(feedback.crit?{teacherCrit:feedback.crit}:{}),feedbackState:'complete',status:'complete',checkedBy:'teacher-1'},{merge:true});
+        await setDoc(held,{state:'given',givenAt:Date.now(),...(g.edit?{edit:g.edit}:{})},{merge:true});
+      }
+      return {data:{sent:d.give.length}};
+    }
+    if(d.action==='mark'){const ref=doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),was=(await getDoc(ref)).data();const crit={...was?.teacherCrit,...d.crit};await setDoc(ref,{teacherCrit:crit},{merge:true});return {data:{crit}};}
+    if(d.action==='finish'){
+      // The real check on the reply, with a stand-in for what the model sends.
+      // As the service does (functions/speaking/index.js, keepForTeacher): a learner's feedback waits for their teacher.
+      const hold=async(value:Record<string,unknown>)=>{
+        if(kept?.preview){await setDoc(ref,{feedback:value,status:'complete',feedbackState:'complete'},{merge:true});return {feedback:value};}
+        const {mistakes,...draft}=value;
+        await setDoc(doc({},'classes',d.classId,'feedbackChecks','talk_'+d.sessionId),{kind:'talk',taskKey:'talk_'+d.activityId,link:`/ai-conversation/check/${d.classId}/${d.activityId}`,title:kept?.config?.title??'AI conversation',uid:kept?.uid,name:kept?.name,itemId:'',sessionId:d.sessionId,activityId:d.activityId,turns:d.turns?.length?d.turns:kept?.turns??[],draft,mistakes:mistakes??[],state:'waiting',opened:false,edit:null,at:Date.now()});
+        await setDoc(ref,{status:'complete',feedbackState:'waiting'},{merge:true});return {waiting:true};
+      };
+      const ref=doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions',d.sessionId),kept=(await getDoc(ref)).data(),{cleanFeedback}=await import('../../functions/ai/feedback-choice.js'),choice=cleanFeedback(kept?.config?.feedback);
+      if(choice){const {checkChoice,readCriteria}=await import('../../functions/speaking/feedback.js'),said=(d.turns?.length?d.turns:kept?.turns??[]).filter((t:{role:string})=>t.role==='learner').map((t:{text:string})=>t.text),turns=d.turns?.length?d.turns:kept?.turns??[];
+        const feedback=checkChoice({mistakes:[],well:'You gave a clear reason for your choice.',quotes:said.slice(0,1),fix:null,next:'Give a second reason next time.',nextUse:'',situation:'',task:{parts:[{asks:'Give a reason',done:'yes',quote:said[0]??''}],tip:''},checked:(choice.areas??[]).map((area:string)=>({area,uses:said.slice(0,1).map((quote:string)=>({quote,right:true,better:'',why:''}))})),criteria:readCriteria(choice.guide).map((c:{name:string;max:number})=>({name:c.name,mark:Math.round(c.max*.66),why:'You explained your choice.'}))},turns,choice,kept?.config?.seconds??0);
+        return {data:await hold(feedback)};}
+      const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};return {data:await hold(feedback)};}
   }
   if (name !== 'lessonAssistant') throw Error('Unsupported test callable');
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action)) {

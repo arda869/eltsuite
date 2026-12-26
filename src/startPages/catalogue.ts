@@ -1,14 +1,15 @@
-import { APP_COLOURS } from '../components/suiteIcons';
+import { APP_COLOURS, TOOL_COLOURS } from '../components/suiteIcons';
 import { LESSON_TEMPLATES } from './lessons';
 import { DOC_TEMPLATES } from './documents';
 import { PAGE_TEMPLATES } from './pagesToWrite';
 import { WORD_SETS } from './wordSets';
+import { CHART_TEMPLATES, MAP_TEMPLATES, TALK_TEMPLATES, WRITE_TEMPLATES } from '../tools/templates';
 import type { MakingApp, StartTemplate } from './types';
 
-export const TEMPLATES: { [K in MakingApp]: Extract<StartTemplate, { app: K }>[] } = { lessons: LESSON_TEMPLATES, collab: DOC_TEMPLATES, pdf: PAGE_TEMPLATES, minigames: WORD_SETS };
+export const TEMPLATES: { [K in MakingApp]: Extract<StartTemplate, { app: K }>[] } = { lessons: LESSON_TEMPLATES, collab: DOC_TEMPLATES, pdf: PAGE_TEMPLATES, minigames: WORD_SETS, maps: MAP_TEMPLATES, charts: CHART_TEMPLATES, talks: TALK_TEMPLATES, writing: WRITE_TEMPLATES };
 
 /** Each app's colour, as in its bar. */
-export const APP_COLOUR: Record<MakingApp, string> = { lessons: APP_COLOURS.lessons, collab: APP_COLOURS.collab, pdf: APP_COLOURS.pdf, minigames: APP_COLOURS.minigames };
+export const APP_COLOUR: Record<MakingApp, string> = { lessons: APP_COLOURS.lessons, collab: APP_COLOURS.collab, pdf: APP_COLOURS.pdf, minigames: APP_COLOURS.minigames, ...TOOL_COLOURS };
 
 /** The groups in More templates, in the order their first template appears, each with its own templates. */
 export function groupsOf<T extends { group: string }>(list: T[]): { name: string; items: T[] }[] {

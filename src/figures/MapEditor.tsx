@@ -1,4 +1,5 @@
 import './map-window.css';
+import { FigureFrame } from './FigureFrame';
 import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { blankMap, blankMapPair, cloneFigure, makeMapItem, MAP_PRESETS } from './figureTemplates';
@@ -8,7 +9,7 @@ import MapSymbolLibrary from './MapSymbolLibrary';
 import { MapToolIcon } from './MapToolIcons';
 import { MapArrange, MapLayersPanel, MapMarkerKey } from './MapLayersPanel';
 import { isFirstPen, MAP_PENS, PenButton, penOf, pensFor, PenSample, type MapPen, type PenPeek } from './MapPens';
-import { Window, WinRail, type WinPlace } from '../components/Window';
+import { WinRail, type WinPlace } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { MoreButton } from '../components/MoreButton';
 import { Glyph } from '../components/CommandIcons';
@@ -87,7 +88,7 @@ function MapLayoutThumbnail({ figure }: { figure: MapFigure }) {
   return <canvas ref={preview} width={200} height={144} aria-hidden="true" />;
 }
 
-export default function MapEditor({ figure: initial, onSave, onClose }: { figure: MapFigure; onSave: (figure: MapFigure) => void; onClose: () => void }) {
+export default function MapEditor({ figure: initial, page, onSave, onClose = () => {} }: { figure: MapFigure; /** On a page of its own (Map maker), not in a window over a lesson. */ page?: boolean; onSave: (figure: MapFigure) => void; onClose?: () => void }) {
   const [draft, setDraft] = useState<MapFigure>(() => copyMap(initial));
   const draftRef = useRef(draft);
   const history = useRef<{ past: MapFigure[]; future: MapFigure[] }>({ past: [], future: [] });
@@ -168,6 +169,10 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const keep = () => { if (kept.current !== draftRef.current) { kept.current = draftRef.current; onSave(draftRef.current); } };
   useEffect(() => { const later = window.setTimeout(keep, 250); return () => window.clearTimeout(later); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   const finish = () => { keep(); letGo(); onClose(); };
+  // A page is left without Done: what was changed in the last moment goes too.
+  const leaving = useRef(keep);
+  leaving.current = keep;
+  useEffect(() => () => { if (page) leaving.current(); }, [page]);
   const flyId = (k: MapSection) => 'dz-map-fly-' + k;
 
   useLayoutEffect(() => {
@@ -526,11 +531,11 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
   const many = selectedIds.length > 1;
   const sizes = [['class', 'On the class screen'], ['phone', 'On a phone'], ['print', 'On paper']] as const;
   const one = (k: 'one' | 'all', name: string) => <button type="button" role="tab" aria-selected={side === k} className={side === k ? 'on' : ''} onClick={() => setSide(k)}>{name}</button>;
-  return <Window title="Edit map" steady className="dz-chart-window dz-map-editor" bodyClassName="dz-map-body" contained="keys" outsideCloses={false} initial="window" onClose={finish}
+  return <FigureFrame page={page} title="Edit map" className="dz-chart-window dz-map-editor" bodyClassName="dz-map-body" initial="window" onClose={finish}
     headActions={<>
       <button type="button" className="icon-btn" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!history.current.past.length} onClick={() => travel('undo')}><Glyph icon="undo" /></button>
       <button type="button" className="icon-btn" aria-label="Redo" data-tip="Redo (Ctrl+Y)" disabled={!history.current.future.length} onClick={() => travel('redo')}><Glyph icon="redo" /></button>
-      <MoreButton label="More for this map" items={() => sizes.map(([k, label], i) => ({ label, checked: previewSize === k, group: i ? undefined : 'See it as big as it is', onClick: () => setPreviewSize(k) }))} />
+      {page ? <span className="fig-preview-as" role="group" aria-label="Preview"><span aria-hidden="true">Preview</span>{([['class', 'Class'], ['phone', 'Phone'], ['print', 'Print']] as const).map(([k, label]) => <button key={k} type="button" className="btn small-btn ghost" aria-pressed={previewSize === k} onClick={() => setPreviewSize(k)}>{label}</button>)}</span> : <MoreButton label="More for this map" items={() => sizes.map(([k, label], i) => ({ label, checked: previewSize === k, group: i ? undefined : 'See it as big as it is', onClick: () => setPreviewSize(k) }))} />}
     </>}
     note={<span className="dz-map-zoom" role="group" aria-label="Zoom"><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.max(.75, value - .25))} disabled={zoom <= .75} aria-label="Zoom out"><ZoomSign /></button><span>{Math.round(zoom * 100)}%</span><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.min(2.5, value + .25))} disabled={zoom >= 2.5} aria-label="Zoom in"><ZoomSign more /></button></span>}
     actions={<button type="button" className="btn primary" onClick={finish}>Done</button>}>
@@ -584,5 +589,5 @@ export default function MapEditor({ figure: initial, onSave, onClose }: { figure
       {side === 'all' && <MapLayersPanel items={draft.items} selectedIds={selectedIds} onSelectIds={ids => { chooseTool('select'); selectIds(ids); }} onChangeItems={items => { changeDraft(value => ({ ...value, items })); selectIds(selectedIds.filter(id => items.some(item => item.id === id && !item.hidden && !item.locked))); }} />}
       </div>
     </div>}</div>
-  </Window>;
+  </FigureFrame>;
 }

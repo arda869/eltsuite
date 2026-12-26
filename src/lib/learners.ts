@@ -155,6 +155,12 @@ export const learnersCol = (classId: string) => collection(db, 'classes', classI
 export const secretsCol = (classId: string) => collection(db, 'classes', classId, 'secrets');
 
 // Class list (names only) from the class code record, readable by everyone in the class.
+/** A class's learners, for its teachers. Null while they load. */
+export function useLearners(classId: string) {
+  const [got, setGot] = useState<{ classId: string; list: Learner[] } | null>(null);
+  useEffect(() => (classId ? onSnapshot(collection(db, 'classes', classId, 'learners'), (s) => setGot({ classId, list: s.docs.map((d) => ({ ...(d.data() as Omit<Learner, 'id'>), id: d.id })) }), () => setGot({ classId, list: [] })) : undefined), [classId]);
+  return got?.classId === classId ? got.list : null;
+}
 export function useClassmates(classCode?: string) {
   const [list, setList] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {

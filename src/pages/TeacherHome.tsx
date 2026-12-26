@@ -26,6 +26,7 @@ import type { MenuItem } from '../components/ContextMenu';
 import './classes-home.css';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
+import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { useOlderWaitingFlagged } from '../lib/waitingSync';
 
@@ -139,7 +140,7 @@ export function TeacherHome() {
     setPurging('');
   };
   const { items, live } = useClassDetails(active.map((c) => c.id));
-  const waiting = useClassWaiting(active.map((c) => c.id));
+  const waiting = useClassWaiting(active.map((c) => c.id)), checks = useWaitingChecks(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id));
   // Work from before the counts began is flagged once, in the classes I can mark.
   useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 
@@ -301,6 +302,7 @@ export function TeacherHome() {
                 const edits = canEdit(c, user?.uid);
                 const needs = edits ? attention.filter((a) => a.classId === c.id) : [];
                 const waits = !edits ? [] : needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
+                const toCheck = checks[c.id] ?? [];
                 const shared = c.teacherId !== user?.uid;
                 return (
                   <article key={c.id} {...cardMenu.card(c)} className="ch-card" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
@@ -310,12 +312,13 @@ export function TeacherHome() {
                       <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' to look at' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
                       <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{whenLabel(next.at)}</b> {next.title}</> : lessons === undefined ? 'One moment…' : lessons ? `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}, none planned` : 'No lessons yet'}</p>
                     </div>
-                    {(waits.length > 0 || needs.length > 0) && <div className="ch-card-foot">
+                    {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
                         <Link key={w.kind} to={`/class/${c.id}?tab=reports&view=mark`} className="cw-note wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
                           {w.n} {w.label}
                         </Link>
                       ))}
+                      {toCheck.map((w) => <Link key={w.key} to={w.link} className="cw-note wait" data-need="check" aria-label={`${waitingWords(w.n)} in ${c.name}: ${w.title}`}>{waitingWords(w.n)}</Link>)}
                       {needs.map((a) => <Link key={a.title} to={a.to} className="btn small-btn" aria-label={`${a.title} to ${c.name}`}>{a.title}</Link>)}
                     </div>}
                   </article>

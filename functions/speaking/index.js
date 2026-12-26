@@ -8,8 +8,14 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, validateTurns } from './contract.js';
+import { checkChoice, choiceInstructions, choiceSchema, givenFeedback, teacherCrit } from './feedback.js';
+import { checkMistakes } from '../ai/class-mistakes.js';
+import { holdForTeacher } from '../learning/feedback-checks.js';
+import { cleanFeedback } from '../ai/feedback-choice.js';
+import { findIn, talkLength } from '../ai/task-check.js';
+import { fullGuide } from '../ai/guide-read.js';
 import { topicLetsIn } from '../learning/assessment.js';
-import { liveStage } from '../ai/live.js';
+import { liveStage, withoutWriting } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { resolveProviderKey } from '../ai/provider-secrets.js';
@@ -25,7 +31,7 @@ async function context(req) {
   if (!c.exists || (!teacher && !member.exists)) throw new HttpsError('permission-denied','This speaking task belongs to another class.');
   const account=await db.doc(`accounts/${c.get('teacherId')}`).get();
   if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class cannot start AI speaking tasks right now.');
-  return {db,uid,d,teacher,owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
+  return {db,uid,d,teacher,teacherIds:[c.get('teacherId'),...Object.keys(c.get('coTeachers')??{})],owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
 }
 export async function hangupSpeakingCall(callId, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
   if (!callId) return;
@@ -56,6 +62,41 @@ export async function prepareSpeakingSession(config, { db } = {}) {
     audio: { input: { transcription: { model: transcriptionModel, language: 'en' }, turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true } }, output: { voice: 'marin' } },
   } };
 }
+// Feedback as the teacher chose it. What comes back is checked against what was said; a reply that doesn't hold is asked
+// for again, twice at most, and then nothing is shown.
+export async function choiceFeedback(db,config,choice,turns,teacherIds,ask=generate) {
+  const full=choice.kind==='mark'?await fullGuide(db,choice.guide,teacherIds):null;
+  const {title,scenario,learnerRole,partnerRole,level}=config;
+  let last;
+  for(let n=0;n<3;n++)try {
+    const {value}=await ask({apiKey:undefined,model:'gpt-6.1-sol',schema:choiceSchema(choice),name:choice.kind==='mark'?'speaking_marks':'speaking_feedback',instructions:choiceInstructions(choice,full)+(last?.message?`\nYour last reply couldn’t be used: ${last.message} Put that right.`:''),input:{task:{title,scenario,learnerRole,partnerRole,level},length:talkLength(turns,config.seconds),turns}});
+    return checkChoice(value,turns,choice,config.seconds);
+  } catch(e){last=e;}
+  throw last;
+}
+/** A learner's feedback waits for their teacher, and nothing of it is on the record the learner can read. */
+export async function keepForTeacher(db,{classId,activityId,itemId,session,turns,value}) {
+  const config=session.get('config'),{mistakes:noticed,...draft}=value,mistakes='kind' in value?noticed:checkMistakes(noticed,findIn(turns.filter(t=>t.role==='learner').map(t=>t.text)));
+  const batch=await holdForTeacher(db,classId,'talk_'+session.id,{kind:'talk',taskKey:`talk_${activityId}`,link:`/ai-conversation/check/${classId}/${activityId}`,title:config?.title??'AI conversation',uid:session.get('uid'),name:session.get('name')??'Learner',itemId:valid(itemId)?itemId:'',sessionId:session.id,activityId,level:config?.level??'',turns,draft,mistakes});
+  batch.update(session.ref,{feedbackState:'waiting',status:'complete',updatedAt:Date.now()});await batch.commit();
+}
+/** Sends what a teacher has checked, for one learner or for many, with what they changed. */
+export async function giveFeedback(db,{classId,activityId,uid,give}) {
+  const activity=db.doc(`classes/${classId}/speakingActivities/${activityId}`);
+  const list=Array.isArray(give)?give.slice(0,40):[];
+  if(!list.length||list.some(g=>!valid(g?.sessionId)))throw new HttpsError('invalid-argument','Choose whose feedback to send.');
+  const checks=db.collection(`classes/${classId}/feedbackChecks`),sent=[];
+  for(const g of list) {
+    const ref=activity.collection('sessions').doc(g.sessionId),held=checks.doc('talk_'+g.sessionId);
+    const [s,h]=await Promise.all([ref.get(),held.get()]);
+    if(!s.exists||!h.exists||h.get('taskKey')!==`talk_${activityId}`)throw new HttpsError('not-found','That feedback isn’t there any more.');
+    let feedback;try{feedback=givenFeedback(h.get('draft'),g.edit??h.get('edit'));}catch(e){throw new HttpsError('invalid-argument',e.message);}
+    const marks=feedback.crit?Object.fromEntries(Object.entries(feedback.crit).filter(([,m])=>typeof m==='number')):{},now=Date.now(),batch=db.batch();
+    batch.update(ref,{feedback,...(feedback.crit?{teacherCrit:marks}:{}),feedbackState:'complete',status:'complete',checkedBy:uid,checkedAt:now,updatedAt:now});
+    batch.update(held,{state:'given',givenAt:now,...(g.edit?{edit:g.edit}:{})});
+    await batch.commit();sent.push(g.sessionId);
+  }
+  return {sent};}
 export const speakingTask = onCall(options,async req=>{
   const c=await context(req), {db,uid,d,teacher,activity}=c;
   if (d.action==='configure') {
@@ -104,6 +145,11 @@ export const speakingTask = onCall(options,async req=>{
     } catch(e){await hangup(callId).catch(()=>{});await settleAttempt(costAttempt,{status:'failed',failureCode:'session_setup'});if(costAttempt)costContext.getStore().deferred.delete(costAttempt.generationId);throw e;}
     return {sdp,sessionId:session.id,deadline,seconds:config.seconds,focus:config.focus};
   }
+  // The teacher has checked it: now it goes to the learners. What they changed comes with it.
+  if(d.action==='give') {
+    if(!teacher)throw new HttpsError('permission-denied','Only the class teacher can send feedback.');
+    return giveFeedback(db,{classId:d.classId,activityId:d.activityId,uid,give:d.give});
+  }
   if(!valid(d.sessionId))throw new HttpsError('invalid-argument','Choose a speaking attempt.');
   const ref=activity.collection('sessions').doc(d.sessionId), session=await ref.get();
   if(!session.exists || (session.get('uid')!==uid && !teacher))throw new HttpsError('permission-denied','You cannot open this attempt.');
@@ -114,20 +160,34 @@ export const speakingTask = onCall(options,async req=>{
     if(turns.length < (session.get('turns')?.length??0))return {saved:false};
     await ref.update({turns,status:['listening','speaking','wrapping-up','disconnected'].includes(d.status)?d.status:'listening',help:d.help===true,updatedAt:Date.now()});return {saved:true};
   }
+  // What a teacher hears, and any mark they change: only they can say how someone sounds.
+  if(d.action==='mark') {
+    if(!teacher)throw new HttpsError('permission-denied','Only the class teacher can give a mark.');
+    const given=session.get('feedback');
+    if(given?.kind!=='mark')throw new HttpsError('failed-precondition','This conversation has no marks yet.');
+    let crit;try{crit=teacherCrit(given.guide,d.crit);}catch(e){throw new HttpsError('invalid-argument',e.message);}
+    const teacherMarks={...(session.get('teacherCrit')??{}),...crit};
+    await ref.update({teacherCrit:teacherMarks,markedBy:uid,updatedAt:Date.now()});return {crit:teacherMarks};
+  }
   if(d.action==='finish') {
     const callRef=db.doc(`speakingCalls/${d.sessionId}`),call=await callRef.get();
     // Leave the watchdog armed if a transient failure prevents closing the call.
     try{await hangup(call.get('callId'));if(call.exists)await callRef.update({status:'closed'});}catch{}
     if(session.get('feedback'))return {feedback:session.get('feedback')};
+    if(session.get('feedbackState')==='waiting')return {waiting:true};
     let turns=session.get('turns')??[];
     if(session.get('uid')===uid && d.turns)try{turns=validateTurns(d.turns);}catch(e){throw new HttpsError('invalid-argument',e.message);}
     const usagePolicy=await usageContext(db,req.auth);
-    const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback'))return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback');tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
+    const reserved=await db.runTransaction(async tx=>{const s=await tx.get(ref);if((s.get('feedbackState')==='pending'&&Date.now()-(s.get('feedbackStartedAt')??0)<240000)||s.get('feedback')||s.get('feedbackState')==='waiting')return false;await chargeFeature(tx,db,usagePolicy,'speakingFeedback');tx.update(ref,{status:'ended',endedAt:Date.now(),turns,feedbackState:'pending',feedbackStartedAt:Date.now(),updatedAt:Date.now()});return true;});
     if(!reserved)return {pending:true};
     try {
       liveStage('read');liveStage('write');
-      const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:session.get('config'),turns}});
-      await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};
+      const config=session.get('config'), choice=cleanFeedback(config?.feedback);
+      const value=await withoutWriting(async()=>choice?choiceFeedback(db,config,choice,turns,c.teacherIds):(await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:feedbackSchema,name:'speaking_feedback',instructions:feedbackInstructions,input:{lesson:config,turns}})).value);
+      // A teacher trying it out sees it at once. A learner's waits until their teacher has checked it.
+      if(teacher&&session.get('preview')===true){await ref.update({feedback:value,feedbackState:'complete',status:'complete',updatedAt:Date.now()});return {feedback:value};}
+      await keepForTeacher(db,{classId:d.classId,activityId:d.activityId,itemId:d.itemId,session,turns,value});
+      return {waiting:true};
     } catch {await ref.update({feedbackState:'error'});throw new HttpsError('unavailable','Your conversation is saved. Feedback is temporarily unavailable; try again.');}
   }
   throw new HttpsError('invalid-argument','Unknown speaking action.');

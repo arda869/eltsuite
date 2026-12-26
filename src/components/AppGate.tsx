@@ -9,7 +9,7 @@ import { isLive, liveRef, type LiveState } from '../lib/live';
 import { Loader } from './Loader';
 import { PageFrame } from './PageFrame';
 import { TopBar } from './TopBar';
-import { SUITE_APPS } from './AppGrid';
+import { SUITE_APPS, switchOf } from './AppGrid';
 
 // An app that is turned off, for everyone, for an organisation or for one teacher, doesn't open: this stands
 // round its pages and says so. Learners, guests and super admins are never stopped here. `also` is a second app
@@ -18,7 +18,7 @@ export function AppGate({ app, also, children }: { app: string; also?: string; c
   const { profile } = useAuth();
   const { pathname } = useLocation();
   const { ready, of, org } = useAppSwitches();
-  const mine = of(app), other = also ? of(also) : null;
+  const mine = of(switchOf(app)), other = also ? of(also) : null;
   const on = mine.on || !!other?.on;
   // A page that was open when the app was turned off stays until the teacher leaves it, so nothing half
   // written goes.

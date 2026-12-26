@@ -1,4 +1,5 @@
 import { inWords } from '../../functions/emoji/teaching.js';
+import type { ToolKind } from '../tools/model';
 import { emojiHtml } from '../emoji/pictures';
 import { allTabsJSON } from '../collab/tabs';
 import { layoutOf } from '../collab/runningStore';
@@ -376,6 +377,16 @@ export async function classLessonFiles(c: ClassLesson): Promise<OutFile[]> {
   return worksheet(l.title || c.title, l.tasks, theme(cls?.data()?.themeColor as ThemeKey).accent);
 }
 
+// A map or a chart is a picture. A conversation or a writing task is a worksheet, like the task it becomes.
+async function toolFile(d: SharedDoc): Promise<OutFile[]> {
+  if ((d.kind === 'map' || d.kind === 'chart') && d.tool?.figure) {
+    const { figureDataUrl } = await import('../figures/FigureCanvas');
+    return [{ name: `${d.title.replace(/[\\/:*?"<>|]/g, '-')}.png`, data: new Uint8Array(await (await fetch(figureDataUrl(d.tool.figure))).arrayBuffer()) }];
+  }
+  const { taskFrom } = await import('../tools/toLesson');
+  const { nodeId: _n, ...task } = await taskFrom(d.kind as ToolKind, d.title, d.tool, 'look');
+  return worksheet(d.title, [{ kind: 'task', ...task, title: '' }], '#a3523a');
+}
 export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
   const brand = await brandMark().catch(() => null);
   switch (d.kind) {
@@ -385,6 +396,11 @@ export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
       return collabDoc(d, brand);
     case 'minigame':
       return minigame(d);
+    case 'map':
+    case 'chart':
+    case 'talk':
+    case 'write':
+      return toolFile(d);
     case 'flash':
       return flash(d, brand);
     case 'pd':

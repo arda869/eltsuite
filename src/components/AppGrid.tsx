@@ -1,5 +1,5 @@
 import '../icons.css';
-import { APP_COLOURS, iconMarkup, tabIcon, type IconName } from './suiteIcons';
+import { APP_COLOURS, TOOL_COLOURS, iconMarkup, tabIcon, type IconName } from './suiteIcons';
 import { useAuth } from '../lib/auth';
 import { useSuper, useAppOn, useOrgs } from '../lib/admin';
 
@@ -8,7 +8,7 @@ import { useSuper, useAppOn, useOrgs } from '../lib/admin';
 // Messages for teachers), but the public pages still show it by its name.
 // Each app's shape and colour are in suiteIcons.ts, shared by the launcher, the top bar, the tab and sign-in.
 
-type App = { k: string; icon: IconName; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site'; color: string };
+type App = { k: string; icon: IconName; name: string; group: 'teach' | 'make' | 'share' | 'develop' | 'run' | 'tools'; about: string; to?: string; soon?: boolean; teacher?: boolean; only?: 'learner' | 'site'; needs?: string; color: string };
 
 // Home has its own colour, used by the top bar's mark on the home page too.
 export const HOME_COLOR = APP_COLOURS.home;
@@ -30,7 +30,15 @@ const APPS: App[] = [
   { k: 'superadmin', icon: 'superadmin', group: 'run', name: 'Super Admin', about: 'Every teacher, organisation and app switch', to: '/admin', teacher: true, color: APP_COLOURS.superadmin },
   { k: 'orgadmin', icon: 'orgadmin', group: 'run', name: 'Organisation admin', about: 'Your organisation’s teachers, rules, branding and library', to: '/org-admin', teacher: true, color: APP_COLOURS.orgadmin },
   { k: 'timetable', icon: 'timetable', group: 'teach', name: 'Calendar', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: APP_COLOURS.timetable },
+  // Extra tools: small tools for one job, under the apps in the grid. They are always there for teachers, with no switch
+  // of their own; what they make is kept in My Files, so they go with it (`needs`).
+  { k: 'writing', icon: 'writefeedback', group: 'tools', name: 'Writing feedback', about: 'Set a writing task, then read what learners write', to: '/writing-feedback', teacher: true, needs: 'files', color: TOOL_COLOURS.writing },
+  { k: 'maps', icon: 'mapmaker', group: 'tools', name: 'Map maker', about: 'Maps and plans for lessons and exam practice', to: '/map-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.maps },
+  { k: 'charts', icon: 'chartmaker', group: 'tools', name: 'Chart maker', about: 'Charts and tables from your own figures', to: '/chart-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.charts },
+  { k: 'talks', icon: 'aitalk', group: 'tools', name: 'AI conversation', about: 'Learners talk to an AI partner about a situation you choose', to: '/ai-conversation', teacher: true, needs: 'files', color: TOOL_COLOURS.talks },
 ];
+/** The switch an app goes by: an extra tool has none of its own. */
+export const switchOf = (k: string) => APPS.find((a) => a.k === k)?.needs ?? k;
 // For the sign-in page's picture of the suite.
 export const SUITE_APPS: readonly Pick<App, 'k' | 'name' | 'about' | 'color' | 'icon' | 'to' | 'teacher' | 'only'>[] = APPS;
 
@@ -49,7 +57,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'writing', 'maps', 'charts', 'talks'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -65,6 +73,10 @@ const appModules: Record<string, () => Promise<unknown>> = {
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
   minigames: () => import('../pages/AppFiles'),
+  writing: () => import('../pages/AppFiles'),
+  maps: () => import('../pages/AppFiles'),
+  charts: () => import('../pages/AppFiles'),
+  talks: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),
   superadmin: () => import('../pages/AdminPage'),
@@ -102,7 +114,7 @@ export function useSuiteApps() {
   // Super Admin is for super admins; Organisation admin, for the admins of an organisation.
   const owner = useSuper() === true;
   const adminOf = useOrgs(false, teacher ? user?.email : null);
-  const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(k));
-  const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run'].indexOf(g);
+  const show = (k: string) => (k === 'home' ? true : k === 'superadmin' ? owner : k === 'orgadmin' ? !!adminOf?.length : k === 'people' ? on('messages') || on('colleagues') : on(switchOf(k)));
+  const groupRank = (g: App['group']) => ['teach', 'make', 'develop', 'share', 'run', 'tools'].indexOf(g);
   return APPS.filter((a) => a.to && (teacher ? !a.only : !a.teacher && !a.soon) && show(a.k)).sort((x, y) => groupRank(x.group) - groupRank(y.group) || rank(x.k) - rank(y.k)).map((a) => ({ ...a, warm: () => warmApp(a.k) }));
 }

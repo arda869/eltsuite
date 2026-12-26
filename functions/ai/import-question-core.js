@@ -133,7 +133,7 @@ function layoutCrossword(items) {
   if (!ws.length) return { placed: [], rows: 0, cols: 0 };
   const grid = /* @__PURE__ */ new Map();
   const placed = [];
-  const at = (r, c) => grid.get(r + "," + c);
+  const at = (r, c2) => grid.get(r + "," + c2);
   const put = (p) => {
     for (let i = 0; i < p.word.length; i++) grid.set((p.dir === "across" ? p.row : p.row + i) + "," + (p.dir === "across" ? p.col + i : p.col), p.word[i]);
     placed.push(p);
@@ -142,13 +142,13 @@ function layoutCrossword(items) {
     let crosses = 0;
     for (let i = 0; i < word.length; i++) {
       const r = dir === "across" ? row : row + i;
-      const c = dir === "across" ? col + i : col;
-      const cur = at(r, c);
+      const c2 = dir === "across" ? col + i : col;
+      const cur = at(r, c2);
       if (cur && cur !== word[i]) return -1;
       if (cur) crosses++;
       else {
-        if (dir === "across" && (at(r - 1, c) || at(r + 1, c))) return -1;
-        if (dir === "down" && (at(r, c - 1) || at(r, c + 1))) return -1;
+        if (dir === "across" && (at(r - 1, c2) || at(r + 1, c2))) return -1;
+        if (dir === "down" && (at(r, c2 - 1) || at(r, c2 + 1))) return -1;
       }
     }
     const br = dir === "across" ? row : row - 1;
@@ -297,10 +297,10 @@ function splitPack(t, d, id) {
       return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
     case "categorise": {
-      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
-      const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
+      const cats = (d.cats ?? []).map((c2) => ({ name: String(c2.name ?? ""), items: clean2(c2.items).sort() }));
+      const all = cats.flatMap((c2, ci) => c2.items.map((w) => ({ w, ci })));
       const mixed2 = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed2.map((x) => x.w) }, key: { map: mixed2.map((x) => x.ci), ...sameWords(mixed2.map((x) => x.w)) } };
+      return { pub: { cats: cats.map((c2) => c2.name), items: mixed2.map((x) => x.w) }, key: { map: mixed2.map((x) => x.ci), ...sameWords(mixed2.map((x) => x.w)) } };
     }
     case "transform":
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
@@ -412,7 +412,7 @@ function mergePack(t, p, k) {
       return { items: (p.items ?? []).map((it) => ({ say: it.say, options: it.options })), accent: p.accent ?? "RP" };
     case "crossword":
       if (Array.isArray(k.typed)) return { words: k.typed, from: "" };
-      return { words: (p.clues ?? []).map((c, i) => ({ word: k.words?.[i] ?? "", clue: c.clue })), from: "" };
+      return { words: (p.clues ?? []).map((c2, i) => ({ word: k.words?.[i] ?? "", clue: c2.clue })), from: "" };
     case "wordsearch":
       if (Array.isArray(k.typed)) return { words: k.typed, from: "" };
       return { words: (k.placed ?? []).map((pl, i) => ({ word: pl.word, clue: p.clues?.[i]?.clue ?? "" })), from: "" };
@@ -505,6 +505,38 @@ function splitRichWords(attrs) {
 function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
+
+// functions/ai/guides.js
+var c = (name, max, looks, marks, teacher = false, task = false) => ({ name, max, looks, marks, ...teacher ? { teacher: true } : {}, ...task ? { task: true } : {} });
+var READY_GUIDES = [
+  { id: "ielts-writing", kind: "write", name: "IELTS essay", about: "Bands 0 to 9", scale: "bands", criteria: [
+    c("Task response", 9, "Is every part of the question answered, with a clear opinion and reasons?", [[8, "every part answered fully, with ideas that are explained and backed up"], [7, "every part answered and a clear opinion; an idea or two could go further"], [6, "the question is answered, but some ideas are thin or not clearly linked to it"], [5, "only part of the question is answered, or there is little to back the ideas up"], [4, "the answer is very short, or mostly about something else"]], false, true),
+    c("Coherence and cohesion", 9, "Can you follow it easily? Paragraphs, order and linking words.", [[8, "you never have to read a sentence twice; the links do their job quietly"], [7, "a sensible order, one point to a paragraph, with a small slip in linking here and there"], [6, "you can see the plan; some links are missing, or the same few are used again and again"], [5, "some order, but ideas jump or paragraphs are unclear"], [4, "hard to see how the ideas fit together"]]),
+    c("Vocabulary", 9, "Is there enough range, and are the words the right ones?", [[8, "exact words, well chosen, and hardly ever a wrong one"], [7, "some well-chosen, less usual words, with the odd one that doesn\u2019t fit"], [6, "says what is needed; more ambitious words are sometimes wrong but you still understand"], [5, "the same words come back, and wrong ones stand out"], [4, "basic words only, and mistakes make some parts hard to understand"]]),
+    c("Grammar", 9, "Are there different kinds of sentence, and how many are correct?", [[8, "sentences are varied, and you have to look for a mistake"], [7, "short and long sentences, with more right than wrong"], [6, "short sentences are safe and longer ones are tried; the mistakes don\u2019t hide the meaning"], [5, "the same sentence shape most of the time, with mistakes that sometimes make you stop"], [4, "mostly short simple sentences, with mistakes in most of them"]])
+  ] },
+  { id: "b2-writing", kind: "write", name: "B2 First essay", about: "Out of 20", scale: "points", criteria: [
+    c("Content", 5, "Is everything the task asks for there?", [[5, "all the points in the task are there, each with something said about it"], [3, "most of it is there; something small is missing or off the point"], [1, "a lot is missing or about something else"]], false, true),
+    c("Communicative achievement", 5, "Is it right for its reader and its kind of text?", [[5, "you want to keep reading, and it sounds right for its reader from start to finish"], [3, "it mostly sounds right for its reader, and the main ideas arrive"], [1, "the style often doesn\u2019t fit the task"]]),
+    c("Organisation", 5, "Is it well ordered and well linked?", [[5, "well ordered, with a variety of linking"], [3, "generally well ordered, with common linking words"], [1, "simple linking only, and the order is not always clear"]]),
+    c("Language", 5, "Range and accuracy of words and grammar.", [[5, "varied words and sentences; a slip doesn\u2019t slow you down"], [3, "safe, common language used well; you understand it even where it goes wrong"], [1, "basic language, and mistakes sometimes hide the meaning"]])
+  ] },
+  { id: "ielts-speaking", kind: "talk", name: "IELTS speaking", about: "Bands 0 to 9", scale: "bands", criteria: [
+    c("Fluency", 9, "Can they keep going, and do their answers hang together? You hear this, so you mark it.", [[8, "talks easily and builds on each idea; any pause is for thinking, not for English"], [7, "gives long answers comfortably, going back now and then to fix something"], [6, "tries to say more than the minimum, and now and then the point gets lost"], [5, "gets there, but with many stops, repeats and new starts"], [4, "one-line answers, joined with \u201Cand\u201D or not joined"]], true),
+    c("Vocabulary", 9, "Is there enough range to say what they mean?", [[8, "a word for almost everything, and an easy way round when there isn\u2019t"], [7, "some well-chosen, less usual words, with the odd one that doesn\u2019t fit"], [6, "can explain most things, even without the exact word"], [5, "fine for daily life; stuck when the topic changes"], [4, "common words only, with gaps where a word is missing"]]),
+    c("Grammar", 9, "Are there different kinds of sentence, and how many are correct?", [[8, "sentences are varied, and mistakes are rare"], [7, "longer sentences come easily, and more are right than wrong"], [6, "tries longer sentences too; the slips in them seldom confuse"], [5, "short sentences are mostly right; longer ones usually go wrong"], [4, "mostly simple sentences, with frequent mistakes"]]),
+    c("Pronunciation", 9, "Is it easy to understand them? You hear this, so you mark it.", [], true)
+  ] },
+  { id: "b2-speaking", kind: "talk", name: "B2 First speaking", about: "Out of 20", scale: "points", criteria: [
+    c("Grammar and vocabulary", 5, "Range and control of words and grammar.", [[5, "short sentences are right and many longer ones too, with words for more than daily life"], [3, "short sentences are right, with words for daily life"], [1, "some short sentences are right, with words for a few well-known subjects"]]),
+    c("Longer answers", 5, "Do answers go further, stay on the point and hang together?", [[5, "gives full answers that stay with the question, one idea leading to the next"], [3, "says more than a phrase, and mostly about the question"], [1, "answers are short, with a lot of repeating"]]),
+    c("Pronunciation", 5, "Is it easy to understand them? You hear this, so you mark it.", [], true),
+    c("Working together", 5, "Do they start, answer and keep the conversation moving?", [[5, "asks as well as answers, and takes the talk somewhere new"], [3, "answers what is asked, and seldom needs a push"], [1, "waits to be asked, and needs help to go on"]])
+  ] }
+];
+
+// functions/ai/feedback-choice.js
+var givesMark = (f) => f?.kind === "mark";
 
 // src/lib/keptPlaces.ts
 var PACK = {
@@ -655,7 +687,7 @@ var richAt = (rich, list, to) => !rich ? rich : Object.fromEntries(Object.entrie
 function partsOf(n) {
   const a = n.attrs ?? {}, d = a.data ?? {};
   if (n.type === "match") return { rows: strings(a.left), cols: strings(a.right), sort: { rows: "list", cols: "mixed" } };
-  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c) => cardWords(shownContent(c))), sort: { rows: "list", cols: "list" } };
+  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c2) => cardWords(shownContent(c2))), sort: { rows: "list", cols: "list" } };
   if (n.type !== "pq") return { cols: strings(a.options), sort: { rows: "list", cols: "list" } };
   switch (a.kind) {
     case "categorise":
@@ -745,7 +777,7 @@ var shownItem = (q) => {
 };
 var eachNode = (n, see) => {
   see(n);
-  n.content?.forEach((c) => eachNode(c, see));
+  n.content?.forEach((c2) => eachNode(c2, see));
 };
 var same = (a, b) => (a.type === b.type || howOfNode(a) === "one" && howOfNode(b) === "one") && a.attrs?.kind === b.attrs?.kind;
 function keepPlaces(content, key, before) {
@@ -908,7 +940,8 @@ function splitKey(content, keepActivities = false, before) {
         out.attrs = { ...a, answer: "", ...normaliseTime(a.time) === normaliseTime(a.answer) ? { time: "12:00" } : {} };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
-        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
+        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [], ...a.getsBack ? { getsBack: a.getsBack } : {} };
+        if (a.getsBack && !givesMark(a.getsBack)) Object.assign(key[id], { ungraded: true, practise: true });
       }
       if (key[id]) {
         if (a.noCorrectAnswer === true) {
@@ -1003,7 +1036,7 @@ function mergeKey(saved, savedKey) {
       out.attrs = { ...out.attrs, feedback: k.feedback ?? "", hint: k.hint ?? "" };
       const richWords = { ...a.richWords ?? {}, ...k.richWords ?? {} };
       if (Object.keys(richWords).length) out.attrs.richWords = richWords;
-      if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
+      if (k.ungraded === true && !k.practise) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
     if (n.type === "wordbank") out.attrs = { extras: extrasOf(a), ...a.richWords ? { richWords: a.richWords } : {} };

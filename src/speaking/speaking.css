@@ -47,6 +47,8 @@
 .speak-turns p { margin: 0; font-family: var(--serif); font-size: 14.5px; line-height: 1.5; }
 .speak-transcript summary { margin-top: calc(16px * var(--dn-space, 1)); font: 500 13px/1.5 var(--sans); cursor: pointer; }
 .speak-error { padding: calc(8px * var(--dn-space, 1)) 16px; border-radius: 12px; background: color-mix(in srgb, var(--wrong) 10%, var(--paper)); font: 400 13px/1.5 var(--sans); }
+.speak-given { margin-top: calc(24px * var(--dn-space, 1)); padding-top: calc(16px * var(--dn-space, 1)); border-top: 1px solid var(--hair); }
+.speak-given h4 { margin: 0 0 calc(12px * var(--dn-space, 1)); font: 600 18px/1.4 var(--serif); }
 .speak-roster { display: grid; gap: 4px; }
 .speak-learner { display: flex; align-items: center; gap: calc(12px * var(--dn-space, 1)) 12px; width: 100%; padding: calc(8px * var(--dn-space, 1)) 12px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .speak-learner:hover { background: var(--menu-hover); }

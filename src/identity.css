@@ -162,6 +162,11 @@ html:root .apps-grid-anchor > .apps-grid-menu { padding: 12px; border-radius: 12
 html:root .menu-apps-list.is-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0; margin: 0; border: 0; }
 html:root .menu-apps-list.is-tiles > .menu-app { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 104px; padding: 12px 4px 8px; border-radius: 8px; white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; box-sizing: border-box; }
 html:root .menu-apps-list.is-tiles > .menu-app.is-here { background: color-mix(in srgb, var(--app-c, var(--accent)) 12%, transparent); color: var(--ink); font-weight: 600; }
+/* Extra tools: four smaller tiles on one line, under the apps. */
+html:root .menu-tools { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--hair-strong); }
+html:root .menu-tools > p { margin: 0 12px 8px; color: var(--muted); font: 600 13px/20px var(--sans); }
+html:root .menu-apps-list.is-tiles.is-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html:root .menu-apps-list.is-tiles.is-tools > .menu-app { min-height: 96px; padding: 8px 0; font-size: 12px; line-height: 16px; }
 @media (max-width: 720px) { html:root .apps-grid-anchor > .apps-grid-menu { position: fixed; top: 64px; left: 8px; right: 8px; min-width: 0; max-width: none; max-height: calc(100dvh - 80px); } }
 @media (max-width: 720px) { html:root .suite-topbar.is-file .apps-grid-anchor, html:root .dp-bar .apps-grid-anchor { display: none; } }
 
@@ -211,8 +216,8 @@ html:root:has(.suite-mark.has-menus) { --suite-header-height: 92px; --pill-base:
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --pill-base: var(--page); }
 html:root[data-app-bar]:has(.suite-mark.has-menus) { --app-line: var(--row-rule); }
 html:root[data-theme='dark']:has(.suite-mark.has-menus) { --row-rule: rgba(255, 255, 255, .07); }
-html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame)) { --accent: var(--app-c); --accent-text: color-mix(in srgb, var(--app-deep) 86%, #000); --accent-strong: var(--app-deep); }
-html:root[data-theme='dark'][data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame)) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
+html:root[data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame, .dp.k-tool, .k-check)) { --accent: var(--app-c); --accent-text: color-mix(in srgb, var(--app-deep) 86%, #000); --accent-strong: var(--app-deep); }
+html:root[data-theme='dark'][data-app-bar]:has(:is(.dp.k-doc, .dp.k-pdf, .dp.k-flash, .dp.k-minigame, .dp.k-tool, .k-check)) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 /* People too: white words on its purple in dark. */
 html:root[data-theme='dark'] .pp-shell:not(.is-learner) .btn.primary:not(:disabled) { background: var(--app-deep); border-color: var(--app-deep); color: #fff; }
 html:root .suite-mark.has-menus, html:root :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus { --id-icon: 32px; gap: 14px; align-self: center; }

@@ -12,6 +12,7 @@ import { Loader } from '../components/Loader';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { ask, askText } from '../lib/ask';
 import { currentOrg, libName, type DriveFolder } from '../lib/admin';
+import { TOOL, TOOL_KINDS } from '../tools/model';
 import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { CopyToClass } from '../lessons/LessonFile';
 import { MODE_ABOUT, MODE_ICON, MODE_LABEL, MODES, modeOfItem, type LessonMode } from '../lib/lessonMode';
@@ -28,6 +29,7 @@ const NEW: { label: string; kind: DocKind; ltype?: LType; mode?: LessonMode; ico
   { label: 'Collab document', kind: 'doc', icon: 'discuss', hint: 'Written together, live' },
   { label: 'Flashcards', kind: 'flash', icon: 'pick', hint: 'A set of cards to study' },
   { label: 'Minigame', kind: 'minigame', icon: 'minigames', hint: 'A short game from words and clues' },
+  ...TOOL_KINDS.map((k) => ({ label: KIND_LABEL[k], kind: k as DocKind, icon: TOOL[k].app, hint: { write: 'Learners write, you give feedback', map: 'A map or a plan', chart: 'A chart or a table', talk: 'Learners talk to an AI partner' }[k] })),
   { label: 'Reading Journal', kind: 'pd', icon: 'notebook', hint: 'Sources and notes for teachers' },
 ];
 

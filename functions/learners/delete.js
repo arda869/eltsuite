@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { clearChecks } from '../learning/feedback-checks.js';
 import { getAuth } from 'firebase-admin/auth';
 
 export async function deleteLearnerIdentityForClass(db, identities, auth, data) {
@@ -24,6 +25,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
     throw new HttpsError('failed-precondition', 'This sign-in account belongs to someone else.');
   try { await identities.deleteUser(uid); }
   catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
+  await clearChecks(db, classId, uid);
   return { deleted: true };
 }
 
