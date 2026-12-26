@@ -1,6 +1,7 @@
 // Run only against a disposable Firestore emulator with this repository's rules.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { likeTheRealDatabase } from './emulator-collision.mjs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, arrayUnion, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
 import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, reopenExam, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
@@ -449,7 +450,7 @@ try {
       for (const who of ['learner', 'viewer', 'outsider']) await assert.rejects(() => again(who, { submittedMs: handed }), { code: 'permission-denied' }, who);
       await assert.rejects(() => again('teacher', { submittedMs: handed, minutes: 0 }), { code: 'invalid-argument' });
       await assert.rejects(() => again('teacher', { submittedMs: handed - 1 }), { code: 'failed-precondition' }, 'handed in again since the teacher looked');
-      const [one, two] = await Promise.all([again('teacher', { submittedMs: handed }), again('teacher', { submittedMs: handed })]);
+      const [one, two] = await Promise.all([1, 2].map(() => likeTheRealDatabase(() => again('teacher', { submittedMs: handed }))));
       assert.deepEqual([one, two].map(x => !!x.opened).sort(), [false, true], 'two teachers open it once');
       let open = await runNow();
       assert.deepEqual([open.submittedMs, open.held, open.reopened.length, open.reopened[0].handedInMs, open.reopened[0].why, open.reopened[0].name], [null, true, 1, handed, 'Fire alarm', 'Teacher']);

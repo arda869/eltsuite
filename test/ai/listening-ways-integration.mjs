@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { likeTheRealDatabase } from '../emulator-collision.mjs';
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) throw Error('The Firestore and Auth emulators are required.');
 const require = createRequire(new URL('../../functions/package.json', import.meta.url));
 const { initializeApp } = require('firebase-admin/app'), { getFirestore } = require('firebase-admin/firestore'), { getAuth } = require('firebase-admin/auth');
@@ -80,7 +81,7 @@ try {
 
   // ---------------------------------------------------------- made again, and pressed twice
   const job = 'way-messy', first = await sound(job); let had = await credits(); said = [];
-  await Promise.all([again(job, 'messy'), again(job, 'messy')]); assert.equal((await listed(job)).status, 'queued');
+  await Promise.all([1, 2].map(() => likeTheRealDatabase(() => again(job, 'messy')))); assert.equal((await listed(job)).status, 'queued');
   await again(job, 'natural'); // while it is waiting
   assert.equal((await asset(job)).way, 'messy', 'the press while it works changes nothing'); assert.deepEqual((await sound(job)).wav, first.wav, 'the old sound is there meanwhile');
   let pressed; breaks = () => { pressed ??= again(job, 'messy'); return false; }; await work(job, 2); breaks = null; await pressed; // and while it is running
