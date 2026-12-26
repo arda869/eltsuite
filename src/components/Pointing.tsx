@@ -192,8 +192,9 @@ export function PointingLayer({ body, people, self, version, pointers, look, onS
         // The names go outside the thing, where they cover the least: beside it when that is free, else above it,
         // or below it when there is no room; never off the screen. A thing that stays put keeps its names where they are.
         const tags = box.querySelector<HTMLElement>('.pt-tags')!, chose = spot ? [] : [...f.at!.el.querySelectorAll('.mini-votes i')].map((v) => v.textContent);
-        // An answer that says who chose it already has their name: it is not written on it twice.
-        for (const b of tags.children) (b as HTMLElement).hidden = chose.includes(b.textContent);
+        // An answer that says who chose it already has their name: it is not written on it twice, and no line goes through it.
+        const rings = box.querySelectorAll<HTMLElement>('.pt-one');
+        [...tags.children].forEach((b, i) => { const there = chose.includes(b.textContent); (b as HTMLElement).hidden = there; const ring = rings[i]?.querySelector<HTMLElement>('.pt-ring'); if (ring) ring.style.visibility = there ? 'hidden' : ''; });
         const w = tags.offsetWidth, h = tags.offsetHeight;
         const sig = [left, top, right, bottom, w, h].map(Math.round).join();
         if (tags.dataset.at === sig) continue;

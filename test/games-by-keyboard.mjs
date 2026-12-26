@@ -65,9 +65,9 @@ const hits = (p) => p.locator('.mini-hit').evaluateAll((all) => all.map((e) => (
 const done = (p) => p.getByRole('dialog', { name: 'Your result' }), isOver = async (p) => (await done(p).count()) > 0;
 const begin = async (p) => { await p.locator('.mini-go').first().waitFor({ timeout: 90000 }); await tabTo(p, 'Play'); await held(p, 'the start'); await press(p, 'Enter'); await p.locator('.mini.is-on').waitFor(); };
 /** The end: said, and the keyboard is on Play again, which begins it again. */
-const finish = async (p) => {
+const finish = async (p, end = /^(Finished|The end)\./) => {
   await until(p, () => isOver(p), 'the result', 60000); const f = await held(p, 'the result'); assert.match(f.what, /Play again/, 'the keyboard is not on Play again');
-  await says(p, /^(Finished|The end)\./); await axe(p, 'the result');
+  await says(p, end); await axe(p, 'the result');
   await press(p, 'Space'); await until(p, async () => !(await isOver(p)) && (await p.locator('.mini.is-on').count()) > 0, 'the game to begin again'); await held(p, 'Play again');
 };
 /** Esc stops the game and Enter goes on, with the keyboard still in it. */
@@ -117,6 +117,23 @@ check('choose', 'odd', async () => {
     await says(p, why, was); await held(p, 'a reason given');
   }
   await finish(p); return p;
+});
+
+// The two quiz games: every question by its number, its letter, or the arrows and Enter.
+const QUIZ = [['went | goes | gone | going', 'We ___ to the beach yesterday.'], ['much | many | few | lots', 'How ___ milk is there?'], ['than | that | then | as', 'My bag is heavier ___ yours.'], ['at | in | on | to', 'The film starts ___ eight.'], ['well | good | nice | fine', 'She sings very ___.']].map(([w, c]) => ({ w, c }));
+const quiz = (g) => `minigames.html?game=${g}&fill=1&time=0&seed=b&items=${w(JSON.stringify(QUIZ))}`;
+for (const g of ['ladder', 'double']) check('choose', g, async () => {
+  const p = await open(quiz(g), { look: 'simple' }), all = () => p.locator('.mini-quiz-answers button'), now = () => p.evaluate(() => { const q = document.querySelector('.mini-quiz:not(.is-got, .is-missed)'); return q && !q.querySelector('.mini-quiz-answers [aria-disabled]') ? q.querySelector('.mini-quiz-ask').textContent : ''; });
+  await begin(p); await until(p, now, 'the question'); await axe(p, 'the question'); await pauses(p); let before = '', n = 0;
+  while (!(await isOver(p))) {
+    const ask = await until(p, async () => { if (await isOver(p)) return 'over'; const a = await now(); return a !== before && a; }, 'the next question'); if (ask === 'over') break; before = ask;
+    await p.waitForTimeout(500); // A press as a question comes up was meant for the one before, and is not taken.
+    const good = QUIZ.find((q) => ask.includes(q.c.split('___')[1].trim())).w.split(' | ')[0], was = await count(p), at = (await all().evaluateAll((l) => l.map((b) => b.querySelector('.mini-quiz-word').textContent.trim()))).indexOf(good), how = n++ % 3;
+    if (how === 0) await press(p, String(at + 1)); else if (how === 1) await press(p, 'abcd'[at]);
+    else { for (let i = 0; i < 30 && !(await onName(p)).includes(`. ${good}`); i++) await press(p, ['ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowUp'][i % 4]); await held(p, 'an answer'); assert.ok((await onName(p)).includes(`. ${good}`), 'the arrows never come to the answer'); await press(p, 'Enter'); }
+    await says(p, /^Right\. (?!Right)/, was); await held(p, 'a right answer');
+  }
+  assert.ok(n >= 3, `only ${n} were asked`); await finish(p, /coins|won/i); return p;
 });
 
 check('move', 'maze', async () => {
@@ -347,14 +364,14 @@ for (const plain of [false, true]) {
 const QUICK = {
   popup: url('popup', W), balloon: url('balloon', W), fruit: url('fruit', W), maze: url('maze', W), track: url('track', W), sort: url('sort', 'chair:Furniture|apple:Food|bread:Food'), safari: url('safari', 'ship:sheep|cup:cap', '&recorded=ship|cup'), drums: url('drums', 'banana:ba-NA-na|cat:cat', '&recorded=banana|cat'),
   bridge: url('bridge', 'coffee:You drink it.'), train: url('train', 'I like tea.:'), echo: url('echo', 'I like tea.:', '&recorded=I%20like%20tea.'), bugs: url('bugs', 'She goes to school.:She go to school.'), potato: url('potato', 'Jobs:'),
-  odd: `minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}`, noughts: noughts(), missing: `minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2}')}`,
+  ladder: quiz('ladder'), double: quiz('double'), odd: `minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}`, noughts: noughts(), missing: `minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2}')}`,
 };
 const FIRST = { bridge: 'c', train: 'i', maze: 'ArrowLeft', track: 'ArrowLeft', potato: 'Space', echo: 'Space', bugs: 'ArrowRight' };
 for (const [group, look, plain] of [['young', 'young'], ['adult', 'adult'], ['plain', 'simple', true]]) for (const [g, path] of Object.entries(QUICK)) check(group, g, async () => {
-  const p = await open(path, { look, plain }); await begin(p); const some = () => p.locator('.mini-hit, .mini-plain button:enabled, .mini-ask button:enabled').count(); await until(p, async () => (await some()) > 0, 'something to press');
+  const p = await open(path, { look, plain }); await begin(p); const some = () => p.locator('.mini-hit, .mini-quiz-answers button:not([aria-disabled]), .mini-plain button:enabled, .mini-ask button:enabled').count(); await until(p, async () => (await some()) > 0, 'something to press');
   await axe(p, 'the game'); const was = await count(p); await press(p, 'Tab'); await held(p, 'Tab');
   // The arrows go to an answer, with a ring round it; in a game that is steered they steer.
-  if (plain || !['maze', 'track'].includes(g)) { await press(p, 'ArrowRight'); await until(p, async () => { if (await p.evaluate(() => document.activeElement?.matches('.mini-hit, .mini-plain button, .mini-ask button'))) return true; await press(p, 'ArrowRight'); return false; }, 'the arrows to come to an answer', 8000); await held(p, 'an answer'); }
+  if (plain || !['maze', 'track'].includes(g)) { await press(p, 'ArrowRight'); await until(p, async () => { if (await p.evaluate(() => document.activeElement?.matches('.mini-hit, .mini-quiz button, .mini-plain button, .mini-ask button'))) return true; await press(p, 'ArrowRight'); return false; }, 'the arrows to come to an answer', 8000); await held(p, 'an answer'); }
   if (SHOTS && ((look === 'young' && g === 'sort') || (look === 'adult' && g === 'odd') || (plain && g === 'noughts'))) await picture(path, plain ? 'simple' : look, g);
   await p.evaluate(() => { document.activeElement.blur(); document.querySelector('.mini').focus(); window.__keyed.length = 0; });
   if (!plain || !['maze', 'track'].includes(g)) { const key = FIRST[g] ?? '1'; if (g === 'bugs') { await press(p, 'ArrowRight', 'Enter'); await held(p, 'a word'); } else { if (g === 'missing') await until(p, async () => (await p.locator('.mini-ask button:enabled, .mini-plain .mini-choices button:enabled').count()) > 0, 'the answers', 60000); await until(p, async () => {

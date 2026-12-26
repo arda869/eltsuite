@@ -329,7 +329,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // A button in the picture goes when its word is over. The keyboard stays in the game.
   const within = useRef(false);
   const stay = useRef(() => { /* Nothing to keep yet. */ });
-  stay.current = () => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true }); };
+  stay.current = () => { if (within.current && inside && (!document.activeElement || document.activeElement === document.body)) ((over && root.current?.querySelector<HTMLElement>('.mini-card .mini-go')) || root.current)?.focus({ preventScroll: true }); };
   useEffect(() => { stay.current(); });
   const pause = () => { asking.current++; voice.current?.stop(); const p = now.current.play; if (p && !p.d) commit(p.z ? goOn(p, now.current.clock()) : pausePlay(p, now.current.clock())); };
   const hear = () => { const on = !loud; setLoud(on); sounds.current!.on = on; if (on) { sounds.current!.play('tap'); now.current.reading = false; setReading(false); setFlash(''); if (kind.listen) { voiceNow().warm(); if (inside && kind.listen === true) listen(); } } else { asking.current++; voice.current?.stop(); } };
@@ -404,7 +404,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // What the plate says and offers, in a game that is listened to.
   const muted = !!kind.listen && !loud && !reading, hearing = kind.listen === true || (kind.listen === 'after' && (!!mark?.n || !!moment?.ended));
   const plate = !asked ? '' : kind.plate ? kind.plate(ctx!) : kind.listen !== true ? kind.ask(asked) : flash || (moment?.ended ? kind.answer(asked) : reading ? 'Find the word you saw.' : muted ? 'This game needs sound.' : waiting ? 'Tap to hear the word.' : kind.ask(asked));
-  useEffect(() => { if (playing && kind.plate && plate) setSaid((mark?.r && moment?.ended && game.game !== 'noughts' && !/right/.test(plate) ? 'Right. ' : '') + plate); }, [playing, plate]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (playing && kind.plate && plate) setSaid((mark?.r && moment?.ended && game.game !== 'noughts' && !/^Right\.|right/.test(plate) ? 'Right. ' : '') + plate); }, [playing, plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const lateWord = !!asked && !!moment?.ended && !kind.plate && !!closet.look?.w(kind.answer(asked))?.late, reads = lateWord ? kind.answer(asked!) : plate;
   // What was asked, as its teacher dressed it. What would give the answer away waits until it is over.
   const worn = !asked ? undefined : lateWord ? closet.look!.w(reads) : seenNow(askedOf(game.game, asked, plate, closet.look), !!moment?.ended);

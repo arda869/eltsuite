@@ -26,6 +26,7 @@ const GAMES = [
   { id: 'kn', title: 'Sort them', game: 'sort', look: 'simple', words: [['chair', 'Furniture'], ['apple', 'Food'], ['bread', 'Food']], keys: ['2', 'b'], thing: 'group1' },
   { id: 'kl', title: 'Spell it', game: 'bridge', look: 'simple', words: [['coffee', 'You drink it.']], keys: ['c'], label: 'c' },
   { id: 'ks', title: 'Pass it', game: 'echo', look: 'simple', words: [['I like tea.', '']], keys: ['Space'], thing: 'listen' },
+  { id: 'kv', title: 'Win it', game: 'ladder', look: 'simple', words: [['went | goes | gone | going', 'We ___ to the beach yesterday.'], ['much | many | few | lots', 'How ___ milk is there?'], ['than | that | then | as', 'My bag is heavier ___ yours.']], keys: ['1'], thing: 'a0', once: true },
   { id: 'km', title: 'Run', game: 'maze', look: 'simple', keys: ['ArrowLeft', 'ArrowRight', 'w', 's'], moves: true },
 ];
 async function minigames({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
@@ -37,7 +38,7 @@ async function minigames({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   for (const [n, g] of GAMES.entries()) {
     if (n) for (const p of [M, L]) { await p.goto(`${BASE}/learn/${d.itemId}?task=${g.id}`); await p.locator('.task-frame .mini').first().waitFor(); }
     await M.bringToFront(); await M.locator('.mini-go').waitFor(); await M.locator('.mini-go').focus(); await M.keyboard.press('Enter');
-    for (const p of [M, L]) await p.locator('.mini.is-on').waitFor(); if (!g.moves) await L.locator('.mini-hit').first().waitFor();
+    for (const p of [M, L]) await p.locator('.mini.is-on').waitFor(); if (!g.moves) await L.locator('.mini-hit, .mini-quiz-answers button').first().waitFor();
     // The first of them is watched on the whole screen, which each has of their own.
     if (!n) { await L.getByRole('button', { name: 'Full screen' }).click(); await L.locator('.mini.is-full').waitFor(); }
     if (!n) { await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor(); await watch(T); }
@@ -45,6 +46,8 @@ async function minigames({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
     const right = (m) => m.says.includes('Mia') && (g.moves || (m.pressed && m.on.some((x) => (g.thing ? x === g.thing : x.startsWith('t')))));
     let i = 0;
     await until(L, `${g.game}: Leo does not see what Mia did with ${g.keys.join(', ')}`, async () => { await again(); await M.keyboard.press(g.keys[i++ % g.keys.length]); await M.waitForTimeout(500); return (await marks(L, mia)).some(right); });
+    // The answer says who chose it: her name is there once, not on her mark as well.
+    if (g.once) { await L.waitForTimeout(400); assert.equal(await L.evaluate(() => [...document.querySelectorAll('.pt-tags b, .mini-votes i')].filter((e) => e.textContent === 'Mia' && e.getClientRects().length && getComputedStyle(e).visibility === 'visible').length), 1, 'Mia is written on her answer twice'); }
     if (g.moves) await until(L, 'the place does not move with her', async () => { await again(); await M.keyboard.press(g.keys[i++ % g.keys.length]); await M.waitForTimeout(500); return new Set((await marks(L, mia)).map((m) => `${Math.round(m.x / 8)},${Math.round(m.y / 8)}`)).size > 1; });
     if (!n) await until(T, 'the teacher does not see what Mia chose with a key', async () => { await again(); await M.keyboard.press(g.keys[i++ % 2]); await M.waitForTimeout(400); return (await marks(T, mia)).some((m) => m.pressed && m.says.includes('Mia')); });
     if (shots) { await again(); await M.keyboard.press(g.keys[0]); await L.waitForTimeout(350); await L.screenshot({ path: `${shots}/live-${g.game}.png` }); }
