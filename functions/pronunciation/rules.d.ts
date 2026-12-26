@@ -1,0 +1,10 @@
+import type { AreaId, Practice } from './areas.js';
+export type SoundHeard = { expected: string; heard: string; confidence: number; start?: number; end?: number };
+export type WordHeard = { word: string; start?: number; end?: number; confidence: number; loudness?: number; missing?: boolean; sounds: SoundHeard[]; syllables?: { start: number; end: number; loudness: number }[] };
+export type Analysis = { words: WordHeard[]; pauses: { after: number; seconds: number }[]; strongest: { index: number; confidence: number } | null };
+export type Point = { id: string; area: AreaId | 'sounds'; kind: string; words: string[]; at: number; sound?: string; heard?: string; other?: string; partner?: string; part?: number; heardPart?: number; unsure: boolean; unproven?: boolean };
+export type Verdict = { clear: { id: string; kind: 'main' | 'words'; words: string[] } | null; work: Point[]; alone: { kind: string; word: string; what: string; why: string }[]; unsure: { id: string; word: string; area: string }[]; words: { word: string; ok: boolean | null; area?: string; kind?: string }[]; more: string[] };
+export const SURE: number, MAYBE: number, LONGER: number, SAME: number;
+export const SOUNDS: Set<string>;
+export const COMMENT_AREAS: string[];
+export function judge(analysis: Analysis, practice: Pick<Practice, 'pairs' | 'text' | 'main' | 'stress'>, options?: { kind?: 'general' | 'areas' | 'mark'; areas?: string[]; proven?: Record<string, unknown> }): Verdict;

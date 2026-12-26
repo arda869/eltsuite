@@ -1,0 +1,10 @@
+import type { Point, Verdict } from './rules.js';
+type Any = Point | NonNullable<Verdict['clear']>;
+export function templateFor(point: Any): string;
+export function held(w: string): string;
+export function heardAs(text: string, work: Point[]): string;
+export const WORDING_JOB: string;
+export const wordingSchema: object;
+export const wordingInstructions: string;
+export function wordingInput(level: string, points: Any[]): { level: string; points: { id: string; text: string }[] };
+export function checkWording(value: unknown, points: Any[], text?: string): { id: string; text: string; own: boolean }[];
