@@ -726,6 +726,7 @@
     "criteria": [],
     "example": false,
     "genre": "",
+    "getsBack": null,
     "id": "",
     "maxWords": null,
     "minWords": null,

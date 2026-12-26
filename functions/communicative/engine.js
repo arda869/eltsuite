@@ -11,7 +11,7 @@ function laddersLayout(count) {
   return { rows, cols, cells };
 }
 function laddersPieces(count) {
-  const { rows, cols, cells } = laddersLayout(count), at = (up, col) => cells.findIndex((c) => c.up === up && c.col === col);
+  const { rows, cols, cells } = laddersLayout(count), at = (up, col) => cells.findIndex((c2) => c2.up === up && c2.col === col);
   const out = [], used = /* @__PURE__ */ new Set([0, count - 1]);
   const place = (kind, lo, hi, g, aSide, bSide) => {
     const aUp = kind === "snake" ? hi : lo, bUp = kind === "snake" ? lo : hi, a = at(aUp, g + aSide), b = at(bUp, g + bSide);
@@ -42,7 +42,7 @@ var smooth = (pts) => {
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
     for (let k = 0; k < 24; k++) {
-      const t = k / 24, q = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+      const t = k / 24, q = (a, b, c2, d) => 0.5 * (2 * b + (c2 - a) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (3 * b - a - 3 * c2 + d) * t * t * t);
       out.push({ x: q(p0.x, p1.x, p2.x, p3.x), y: q(p0.y, p1.y, p2.y, p3.y) });
     }
   }
@@ -78,7 +78,7 @@ function snakeArt(p, W, H, rows, u) {
   let marks = "";
   const mm = N / L2, step = u * 1.5 * mm;
   for (let i = u * 2 * mm; i < N * 0.86; i += step) {
-    const c = Math.round(i), a = at(c), w = half(c / N) * 0.56, l = Math.round(u * 0.46 * mm), A = at(Math.max(0, c - l)), B = at(Math.min(N, c + l));
+    const c2 = Math.round(i), a = at(c2), w = half(c2 / N) * 0.56, l = Math.round(u * 0.46 * mm), A = at(Math.max(0, c2 - l)), B = at(Math.min(N, c2 + l));
     marks += `<path class="sn-mark" d="M${f(A.x)} ${f(A.y)}L${f(a.x - a.ty * w)} ${f(a.y + a.tx * w)}L${f(B.x)} ${f(B.y)}L${f(a.x + a.ty * w)} ${f(a.y - a.tx * w)}Z"/>`;
   }
   const h0 = at(0), ang = Math.atan2(-h0.ty, -h0.tx) * 180 / Math.PI, flip = -h0.tx > 0 ? 1 : -1;
@@ -332,7 +332,7 @@ function layoutCrossword(items) {
   if (!ws.length) return { placed: [], rows: 0, cols: 0 };
   const grid = /* @__PURE__ */ new Map();
   const placed = [];
-  const at = (r, c) => grid.get(r + "," + c);
+  const at = (r, c2) => grid.get(r + "," + c2);
   const put = (p) => {
     for (let i = 0; i < p.word.length; i++) grid.set((p.dir === "across" ? p.row : p.row + i) + "," + (p.dir === "across" ? p.col + i : p.col), p.word[i]);
     placed.push(p);
@@ -341,13 +341,13 @@ function layoutCrossword(items) {
     let crosses = 0;
     for (let i = 0; i < word.length; i++) {
       const r = dir === "across" ? row : row + i;
-      const c = dir === "across" ? col + i : col;
-      const cur = at(r, c);
+      const c2 = dir === "across" ? col + i : col;
+      const cur = at(r, c2);
       if (cur && cur !== word[i]) return -1;
       if (cur) crosses++;
       else {
-        if (dir === "across" && (at(r - 1, c) || at(r + 1, c))) return -1;
-        if (dir === "down" && (at(r, c - 1) || at(r, c + 1))) return -1;
+        if (dir === "across" && (at(r - 1, c2) || at(r + 1, c2))) return -1;
+        if (dir === "down" && (at(r, c2 - 1) || at(r, c2 + 1))) return -1;
       }
     }
     const br = dir === "across" ? row : row - 1;
@@ -493,10 +493,10 @@ function splitPack(t, d, id) {
       return { pub: { toks }, key: { range, fixes: clean2(d.fixes) } };
     }
     case "categorise": {
-      const cats = (d.cats ?? []).map((c) => ({ name: String(c.name ?? ""), items: clean2(c.items).sort() }));
-      const all = cats.flatMap((c, ci) => c.items.map((w) => ({ w, ci })));
+      const cats = (d.cats ?? []).map((c2) => ({ name: String(c2.name ?? ""), items: clean2(c2.items).sort() }));
+      const all = cats.flatMap((c2, ci) => c2.items.map((w) => ({ w, ci })));
       const mixed2 = shuffle(all, id);
-      return { pub: { cats: cats.map((c) => c.name), items: mixed2.map((x) => x.w) }, key: { map: mixed2.map((x) => x.ci), ...sameWords(mixed2.map((x) => x.w)) } };
+      return { pub: { cats: cats.map((c2) => c2.name), items: mixed2.map((x) => x.w) }, key: { map: mixed2.map((x) => x.ci), ...sameWords(mixed2.map((x) => x.w)) } };
     }
     case "transform":
       return { pub: { first: d.first ?? "", keyWord: String(d.keyWord ?? "").toUpperCase(), before: d.before ?? "", after: d.after ?? "", min: d.min ?? null, max: d.max ?? null }, key: { answers: clean2(d.answers) } };
@@ -568,7 +568,7 @@ var isGameKind = (kind) => GAME_KINDS.includes(kind);
 var DEFAULT_LIVES = 6;
 var MIN_LIVES = 3;
 var MAX_LIVES = 10;
-var livesOf = (c) => c.settings.lives ?? DEFAULT_LIVES;
+var livesOf = (c2) => c2.settings.lives ?? DEFAULT_LIVES;
 var GAME_KEYED = ["pairedCrossword", "hangman"];
 var wordOf = (item) => (item?.title ?? "").replace(/\s+/g, " ").trim();
 var letterKey = (ch) => {
@@ -589,32 +589,32 @@ function crosswordOf(items) {
 }
 var slotCells = (slot) => Array.from({ length: slot.len }, (_, i) => slot.dir === "across" ? `${slot.row},${slot.col + i}` : `${slot.row + i},${slot.col}`);
 var sideOf = (role) => role === "a" ? "across" : "down";
-function validateTeamGame(c, issue) {
-  if (!isGameKind(c.kind)) return;
-  if (c.kind === "backToBoard") {
-    if (c.items.length < 1 || c.items.length > 100) issue("items", "Use between 1 and 100 words.");
-    c.items.forEach((item, n) => {
+function validateTeamGame(c2, issue) {
+  if (!isGameKind(c2.kind)) return;
+  if (c2.kind === "backToBoard") {
+    if (c2.items.length < 1 || c2.items.length > 100) issue("items", "Use between 1 and 100 words.");
+    c2.items.forEach((item, n) => {
       if (!wordOf(item)) issue(`items.${n}`, `Write the word for card ${n + 1}. The guesser never sees it.`);
     });
   }
-  if (c.kind === "pairedCrossword") {
-    if (c.items.length < 2 || c.items.length > 30) issue("items", "Use between 2 and 30 words.");
-    c.items.forEach((item, n) => {
+  if (c2.kind === "pairedCrossword") {
+    if (c2.items.length < 2 || c2.items.length > 30) issue("items", "Use between 2 and 30 words.");
+    c2.items.forEach((item, n) => {
       if (crosswordLetters(wordOf(item)).length < 2) issue(`items.${n}`, `Word ${n + 1} needs at least two letters.`);
     });
-    const keys = c.items.map((item) => crosswordLetters(wordOf(item)));
+    const keys = c2.items.map((item) => crosswordLetters(wordOf(item)));
     if (new Set(keys).size !== keys.length) issue("items", "Use each word once.");
-    const { slots } = crosswordOf(c.items);
-    if (c.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.");
+    const { slots } = crosswordOf(c2.items);
+    if (c2.items.length >= 2 && (!slots.some((s) => s.dir === "across") || !slots.some((s) => s.dir === "down"))) issue("items", "Add words that share letters, so the crossword has words across and down. Learner A explains the across words, learner B the down words.");
   }
-  if (c.kind === "hangman") {
-    if (c.items.length < 1 || c.items.length > 50) issue("items", "Use between 1 and 50 words.");
-    c.items.forEach((item, n) => {
+  if (c2.kind === "hangman") {
+    if (c2.items.length < 1 || c2.items.length > 50) issue("items", "Use between 1 and 50 words.");
+    c2.items.forEach((item, n) => {
       const word = wordOf(item);
       if (!lettersIn(word).length) issue(`items.${n}`, `Word ${n + 1} needs at least one letter from A to Z.`);
       else if (word.length > 40) issue(`items.${n}`, `Keep word ${n + 1} to 40 characters.`);
     });
-    const lives = livesOf(c);
+    const lives = livesOf(c2);
     if (!Number.isInteger(lives) || lives < MIN_LIVES || lives > MAX_LIVES) issue("lives", `Choose from ${MIN_LIVES} to ${MAX_LIVES} wrong guesses.`);
   }
 }
@@ -630,39 +630,39 @@ var PAIR_LABELS = {
 };
 var isPairKind = (kind) => PAIR_KINDS.includes(kind);
 var DEFAULT_BUDGET = 300;
-var budgetOf = (c) => c.settings.budget ?? DEFAULT_BUDGET;
+var budgetOf = (c2) => c2.settings.budget ?? DEFAULT_BUDGET;
 var isEvidence = (item) => item.cardType === "evidence";
 var PAIR_KEYED = ["sealedBids", "findPartner", ...GAME_KEYED];
 var textOf = (item) => {
   const walk = (nodes = []) => nodes.map((n) => n.text ?? walk(n.content)).join(" ");
   return (item.title || walk(item.content)).replace(/\s+/g, " ").trim();
 };
-function validatePairActivity(c, issue) {
-  if (!isPairKind(c.kind)) return;
-  if (isGameKind(c.kind)) return validateTeamGame(c, issue);
-  if (c.kind === "sealedBids") {
-    const budget = budgetOf(c);
+function validatePairActivity(c2, issue) {
+  if (!isPairKind(c2.kind)) return;
+  if (isGameKind(c2.kind)) return validateTeamGame(c2, issue);
+  if (c2.kind === "sealedBids") {
+    const budget = budgetOf(c2);
     if (!Number.isSafeInteger(budget) || budget < 1 || budget > 1e5) issue("budget", "Choose an opening budget from 1 to 100,000 points.");
-    if (c.items.length < 1 || c.items.length > 30) issue("items", "Use between 1 and 30 sentences.");
-    c.items.forEach((item, n) => {
+    if (c2.items.length < 1 || c2.items.length > 30) issue("items", "Use between 1 and 30 sentences.");
+    c2.items.forEach((item, n) => {
       if (item.verdict !== "correct" && item.verdict !== "incorrect") issue(`items.${n}.verdict`, `Say whether sentence ${n + 1} is correct or incorrect.`);
       if (item.verdict === "incorrect" && !item.correction?.trim()) issue(`items.${n}.correction`, `Write the correct version of sentence ${n + 1}.`);
     });
   }
-  if (c.kind === "compareAccounts") {
-    if (c.items.length < 1 || c.items.length > 20) issue("items", "Use between 1 and 20 questions.");
+  if (c2.kind === "compareAccounts") {
+    if (c2.items.length < 1 || c2.items.length > 20) issue("items", "Use between 1 and 20 questions.");
   }
-  if (c.kind === "findPartner") {
-    if (c.items.length < 2 || c.items.length > 50) issue("items", "Add between 2 and 50 pairs.");
-    c.items.forEach((item, n) => {
+  if (c2.kind === "findPartner") {
+    if (c2.items.length < 2 || c2.items.length > 50) issue("items", "Add between 2 and 50 pairs.");
+    c2.items.forEach((item, n) => {
       if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner\u2019s card under \u201CPairs\u201D.`);
     });
-    if (new Set(c.items.map((item) => [textOf(item).toLowerCase(), item.picture?.src ?? "", (item.match ?? "").trim().toLowerCase(), item.matchPicture?.src ?? ""].join("\0"))).size !== c.items.length) issue("items", "Make each pair different, so every card has one right partner.");
+    if (new Set(c2.items.map((item) => [textOf(item).toLowerCase(), item.picture?.src ?? "", (item.match ?? "").trim().toLowerCase(), item.matchPicture?.src ?? ""].join("\0"))).size !== c2.items.length) issue("items", "Make each pair different, so every card has one right partner.");
   }
-  if (c.kind === "caseConference") {
-    if (!c.items.some(isEvidence)) issue("items", "Add at least one piece of evidence for everyone to read.");
-    if (c.items.filter((item) => !isEvidence(item)).length < 2) issue("items", "Add at least two roles, one for each learner in a group.");
-    const options = c.settings.caseOptions ?? [];
+  if (c2.kind === "caseConference") {
+    if (!c2.items.some(isEvidence)) issue("items", "Add at least one piece of evidence for everyone to read.");
+    if (c2.items.filter((item) => !isEvidence(item)).length < 2) issue("items", "Add at least two roles, one for each learner in a group.");
+    const options = c2.settings.caseOptions ?? [];
     if (options.some((x) => !x.trim()) || new Set(options.map((x) => x.trim())).size !== options.length) issue("caseOptions", "Make each possible decision different, without blank lines.");
     if (options.length === 1) issue("caseOptions", "Give at least two possible decisions, or none for a free answer.");
   }
@@ -671,25 +671,25 @@ function validatePairActivity(c, issue) {
 // src/communicative/passWrite.ts
 var PASS_LINES = { min: 2, max: 12, standard: 6 };
 var PASS_LINE_LENGTH = 240;
-var passLines = (c) => {
-  const n = Number(c.settings.passLines ?? PASS_LINES.standard);
+var passLines = (c2) => {
+  const n = Number(c2.settings.passLines ?? PASS_LINES.standard);
   return Number.isInteger(n) ? Math.min(PASS_LINES.max, Math.max(PASS_LINES.min, n)) : PASS_LINES.standard;
 };
-var starterOf = (c, n) => {
-  const starters = c.items.map((item) => item.title.trim()).filter(Boolean);
+var starterOf = (c2, n) => {
+  const starters = c2.items.map((item) => item.title.trim()).filter(Boolean);
   return starters.length ? starters[n % starters.length] : "";
 };
-function validatePassWrite(c) {
-  const n = c.settings.passLines, out = [];
+function validatePassWrite(c2) {
+  const n = c2.settings.passLines, out = [];
   if (n !== void 0 && (!Number.isInteger(n) || n < PASS_LINES.min || n > PASS_LINES.max)) out.push({ field: "passLines", message: `Choose ${PASS_LINES.min} to ${PASS_LINES.max} lines for each story.` });
-  c.items.forEach((item, k) => {
+  c2.items.forEach((item, k) => {
     if (item.picture?.src && !item.title.trim()) out.push({ field: `items.${k}.title`, message: `Write opening line ${k + 1} in words. Pass and write shows words, not pictures.` });
   });
   return out;
 }
-function startPassWrite(c, s) {
+function startPassWrite(c2, s) {
   s.passOrder = s.people.map((p) => p.id);
-  s.stories = s.passOrder.map((_, n) => ({ id: `story-${n + 1}`, starter: starterOf(c, n), lines: [] }));
+  s.stories = s.passOrder.map((_, n) => ({ id: `story-${n + 1}`, starter: starterOf(c2, n), lines: [] }));
   s.passed = [];
   s.round = 0;
   s.completed = [];
@@ -699,15 +699,15 @@ function heldStory(s, learnerId) {
   if (at < 0 || !s.stories?.length) return void 0;
   return s.stories[((at - s.round) % order.length + order.length) % order.length];
 }
-var passWriteFinished = (c, s) => !!s.passOrder && s.round >= passLines(c);
-function nextRound(c, s) {
+var passWriteFinished = (c2, s) => !!s.passOrder && s.round >= passLines(c2);
+function nextRound(c2, s) {
   s.round++;
   s.passed = [];
-  if (passWriteFinished(c, s)) s.completed = [...s.passOrder ?? []];
+  if (passWriteFinished(c2, s)) s.completed = [...s.passOrder ?? []];
 }
-function writeLine(c, s, actorId, text, round) {
+function writeLine(c2, s, actorId, text, round) {
   if (!s.passOrder?.includes(actorId)) throw new Error("These stories started before you joined. You\u2019ll see them all at the end.");
-  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
+  if (passWriteFinished(c2, s)) throw new Error("All the stories are finished.");
   if (round !== s.round) throw new Error("The stories have moved on. Read your new line.");
   if (s.passed?.includes(actorId)) throw new Error("You\u2019ve passed this story on. Wait for the next one.");
   const line = typeof text === "string" ? text.replace(/\s+/g, " ").trim() : "";
@@ -716,17 +716,17 @@ function writeLine(c, s, actorId, text, round) {
   const story = heldStory(s, actorId);
   story.lines.push({ by: actorId, text: line });
   s.passed = [...s.passed ?? [], actorId];
-  if (s.passOrder.every((id) => s.passed.includes(id))) nextRound(c, s);
+  if (s.passOrder.every((id) => s.passed.includes(id))) nextRound(c2, s);
 }
-function passStoriesOn(c, s) {
+function passStoriesOn(c2, s) {
   if (!s.passOrder) throw new Error("Start the activity first.");
-  if (passWriteFinished(c, s)) throw new Error("All the stories are finished.");
-  nextRound(c, s);
+  if (passWriteFinished(c2, s)) throw new Error("All the stories are finished.");
+  nextRound(c2, s);
 }
-function passWriteForLearner(c, s, out, learnerId) {
+function passWriteForLearner(c2, s, out, learnerId) {
   out.passed = (s.passed ?? []).filter((id) => id === learnerId);
   if (s.phase === "revealed") return;
-  const held2 = !passWriteFinished(c, s) ? heldStory(s, learnerId) : void 0;
+  const held2 = !passWriteFinished(c2, s) ? heldStory(s, learnerId) : void 0;
   const last = held2?.lines.at(-1);
   out.stories = held2 ? [{ id: held2.id, starter: last ? "" : held2.starter, lines: last ? [{ by: last.by === learnerId ? learnerId : "", text: last.text }] : [], hidden: Math.max(0, held2.lines.length - 1) + (last && held2.starter ? 1 : 0) }] : [];
 }
@@ -743,9 +743,9 @@ var facesPair = (items, x, y) => items.some((item) => {
   return a === x && b === y || a === y && b === x;
 });
 var sameOrder = (items, order) => order.length === items.length && order.every((id, n) => cardFace(items.find((item) => item.id === id)) === cardFace(items[n]));
-function calledCards(c, called) {
-  const faces = new Set(c.items.filter((item) => called.includes(item.id)).map((item) => cardFace(item)));
-  return [.../* @__PURE__ */ new Set([...called, ...c.items.filter((item) => faces.has(cardFace(item))).map((item) => item.id)])];
+function calledCards(c2, called) {
+  const faces = new Set(c2.items.filter((item) => called.includes(item.id)).map((item) => cardFace(item)));
+  return [.../* @__PURE__ */ new Set([...called, ...c2.items.filter((item) => faces.has(cardFace(item))).map((item) => item.id)])];
 }
 function tilesJoin(items, left, right) {
   const n = items.findIndex((item) => item.id === left), next2 = items.find((item) => item.id === right);
@@ -760,16 +760,16 @@ function openLine(items, line, rest) {
 var cardWonBy = (s, id) => s.taken ? s.taken[id] : s.won[s.deckMap?.[id]?.itemId ?? id.slice(0, -2)];
 
 // src/communicative/tiles.ts
-var tileGrid = (c) => {
-  const rows = c.settings.tileRows ?? 3, cols = c.settings.tileCols ?? 3;
+var tileGrid = (c2) => {
+  const rows = c2.settings.tileRows ?? 3, cols = c2.settings.tileCols ?? 3;
   const ok = (n) => n === 2 || n === 3 || n === 4;
   return ok(rows) && ok(cols) ? { rows, cols } : { rows: 3, cols: 3 };
 };
 var tilePairsNeeded = (rows, cols) => rows * (cols - 1) + (rows - 1) * cols;
-function validateTiles(c) {
-  const out = [], { rows, cols } = tileGrid(c), need = tilePairsNeeded(rows, cols);
-  if (c.items.length !== need) out.push({ field: "items", message: `A ${rows} \xD7 ${cols} set of tiles needs ${need} pairs. You have ${c.items.length}.` });
-  c.items.forEach((item, n) => {
+function validateTiles(c2) {
+  const out = [], { rows, cols } = tileGrid(c2), need = tilePairsNeeded(rows, cols);
+  if (c2.items.length !== need) out.push({ field: "items", message: `A ${rows} \xD7 ${cols} set of tiles needs ${need} pairs. You have ${c2.items.length}.` });
+  c2.items.forEach((item, n) => {
     if (!item.title.trim() || !item.match?.trim()) out.push({ field: `items.${n}.match`, message: `Pair ${n + 1} needs a word on both sides.` });
   });
   return out;
@@ -778,11 +778,11 @@ function turned(edges, turns) {
   const k = (turns % 4 + 4) % 4;
   return [0, 1, 2, 3].map((i) => edges[(i - k + 4) % 4] ?? "");
 }
-function solvedTiles(c) {
-  const { rows, cols } = tileGrid(c), tiles = Array.from({ length: rows * cols }, () => ["", "", "", ""]);
+function solvedTiles(c2) {
+  const { rows, cols } = tileGrid(c2), tiles = Array.from({ length: rows * cols }, () => ["", "", "", ""]);
   let k = 0;
   const place = (a, aSide, b, bSide) => {
-    const item = c.items[k], flip = k % 2 === 1;
+    const item = c2.items[k], flip = k % 2 === 1;
     k++;
     if (!item) return;
     tiles[a][aSide] = (flip ? item.match : item.title)?.trim() ?? "";
@@ -795,8 +795,8 @@ function solvedTiles(c) {
   }
   return tiles;
 }
-function dealTiles(c, random) {
-  const { rows, cols } = tileGrid(c), count = rows * cols, tileMap = {};
+function dealTiles(c2, random) {
+  const { rows, cols } = tileGrid(c2), count = rows * cols, tileMap = {};
   for (let at = 0; at < count; at++) {
     let id = "";
     for (let tries = 0; tries < 32 && (!id || tileMap[id]); tries++) id = "t" + Math.floor(random() * 4294967295).toString(36) + Math.floor(random() * 4294967295).toString(36);
@@ -810,10 +810,10 @@ function dealTiles(c, random) {
   }
   return { tileMap, tilePlaces: places2, tileTurns: Object.fromEntries(ids.map((id) => [id, 0])), tileChecks: {} };
 }
-function tileFaces(c, s) {
-  const fromItems = c.items.filter((item) => item.tileEdges?.length === 4);
+function tileFaces(c2, s) {
+  const fromItems = c2.items.filter((item) => item.tileEdges?.length === 4);
   if (fromItems.length) return Object.fromEntries(fromItems.map((item) => [item.id, item.tileEdges]));
-  const solved = solvedTiles(c);
+  const solved = solvedTiles(c2);
   return Object.fromEntries(Object.entries(s.tileMap ?? {}).map(([id, t]) => [id, turned(solved[t.at] ?? ["", "", "", ""], t.offset)]));
 }
 var shownEdges = (faces, s, id) => turned(faces[id] ?? ["", "", "", ""], s.tileTurns?.[id] ?? 0);
@@ -826,9 +826,9 @@ function touchingEdges(rows, cols) {
   }
   return out;
 }
-function checkTileEdges(c, s) {
-  const { rows, cols } = tileGrid(c), faces = tileFaces(c, s), places2 = s.tilePlaces ?? [];
-  const pairs = new Set(c.items.flatMap((item) => [`${wordsKey(item.title)}\0${wordsKey(item.match ?? "")}`, `${wordsKey(item.match ?? "")}\0${wordsKey(item.title)}`]));
+function checkTileEdges(c2, s) {
+  const { rows, cols } = tileGrid(c2), faces = tileFaces(c2, s), places2 = s.tilePlaces ?? [];
+  const pairs = new Set(c2.items.flatMap((item) => [`${wordsKey(item.title)}\0${wordsKey(item.match ?? "")}`, `${wordsKey(item.match ?? "")}\0${wordsKey(item.title)}`]));
   return Object.fromEntries(touchingEdges(rows, cols).map((e) => {
     const a = shownEdges(faces, s, places2[e.a])[e.aSide], b = shownEdges(faces, s, places2[e.b])[e.bSide];
     return [e.key, !!a.trim() && !!b.trim() && pairs.has(`${wordsKey(a)}\0${wordsKey(b)}`)];
@@ -852,13 +852,13 @@ var clearCheck = (s) => {
   s.correct = null;
   s.tileChecks = {};
 };
-function checkTiles(c, s) {
-  s.tileChecks = checkTileEdges(c, s);
+function checkTiles(c2, s) {
+  s.tileChecks = checkTileEdges(c2, s);
   s.checked = true;
   s.correct = Object.values(s.tileChecks).every(Boolean);
   if (s.correct) s.completed = s.people.map((p) => p.id);
 }
-function solveTiles(c, s) {
+function solveTiles(c2, s) {
   const places2 = [], turns = {};
   for (const [id, t] of Object.entries(s.tileMap ?? {})) {
     places2[t.at] = id;
@@ -867,28 +867,28 @@ function solveTiles(c, s) {
   if (places2.length) {
     s.tilePlaces = places2;
     s.tileTurns = turns;
-    s.tileChecks = checkTileEdges(c, s);
+    s.tileChecks = checkTileEdges(c2, s);
     s.checked = true;
     s.correct = true;
   }
 }
-function tilesForLearner(c, s) {
-  const faces = tileFaces(c, s);
+function tilesForLearner(c2, s) {
+  const faces = tileFaces(c2, s);
   return Object.keys(faces).sort().map((id) => ({ id, title: "", tileEdges: faces[id] }));
 }
 
 // src/communicative/snap.ts
-var snapPenalty = (c) => c.settings.snapPenalty === "wait" || c.settings.snapPenalty === "none" ? c.settings.snapPenalty : "card";
+var snapPenalty = (c2) => c2.settings.snapPenalty === "wait" || c2.settings.snapPenalty === "none" ? c2.settings.snapPenalty : "card";
 var SNAP_CARDS = { min: 6, max: 80 };
 var snapGroup = (item) => [item.title, ...item.options ?? []].map((v) => v.trim()).filter(Boolean);
-var snapCardCount = (c) => c.items.reduce((n, item) => n + snapGroup(item).length, 0);
-function validateSnap(c) {
+var snapCardCount = (c2) => c2.items.reduce((n, item) => n + snapGroup(item).length, 0);
+function validateSnap(c2) {
   const out = [], seen2 = /* @__PURE__ */ new Map();
-  if (c.items.length < 2) out.push({ field: "items", message: "Add at least two groups of cards." });
-  if (!c.items.some((item) => snapGroup(item).length >= 2)) out.push({ field: "items", message: "Give at least one group two or more matching cards." });
-  const count = snapCardCount(c);
+  if (c2.items.length < 2) out.push({ field: "items", message: "Add at least two groups of cards." });
+  if (!c2.items.some((item) => snapGroup(item).length >= 2)) out.push({ field: "items", message: "Give at least one group two or more matching cards." });
+  const count = snapCardCount(c2);
   if (count < SNAP_CARDS.min || count > SNAP_CARDS.max) out.push({ field: "items", message: `Use ${SNAP_CARDS.min} to ${SNAP_CARDS.max} cards. You have ${count}.` });
-  c.items.forEach((item, n) => {
+  c2.items.forEach((item, n) => {
     if (!item.title.trim()) out.push({ field: `items.${n}.title`, message: `Write the first card in group ${n + 1}.` });
     for (const card of snapGroup(item)) {
       const was = seen2.get(wordsKey(card));
@@ -896,15 +896,15 @@ function validateSnap(c) {
       seen2.set(wordsKey(card), n);
     }
   });
-  const p = c.settings.snapPenalty;
+  const p = c2.settings.snapPenalty;
   if (p !== void 0 && !["card", "wait", "none"].includes(p)) out.push({ field: "snapPenalty", message: "Choose what a wrong Snap costs." });
   return out;
 }
-function dealSnap(c, random) {
+function dealSnap(c2, random) {
   const r = () => Math.max(0, Math.min(0.999999, random()));
   const snapCards = {};
   const left = {};
-  c.items.forEach((item) => {
+  c2.items.forEach((item) => {
     for (const text of snapGroup(item)) {
       let id = "";
       for (let tries = 0; tries < 32 && (!id || snapCards[id]); tries++) id = "c" + Math.floor(r() * 4294967295).toString(36) + Math.floor(r() * 4294967295).toString(36);
@@ -957,7 +957,7 @@ function turnSnapCard(s) {
   s.snapLeft = s.snapDeck.length;
   if (!s.snapDeck.length && !snapMatches(s)) s.phase = "ended";
 }
-function callSnap(c, s, who, scoreId, at, nameOf) {
+function callSnap(c2, s, who, scoreId, at, nameOf) {
   if (!Number.isInteger(at)) throw new Error("Wait for the next card.");
   if (s.snapLast?.ok && s.snapLast.at === at) throw new Error(`Too late. ${nameOf(s.snapLast.by)} called Snap first.`);
   if (at !== s.snapTurned) throw new Error("Too late. Another card has turned over.");
@@ -971,7 +971,7 @@ function callSnap(c, s, who, scoreId, at, nameOf) {
     if (!(s.snapDeck ?? []).length) s.phase = "ended";
     return;
   }
-  const penalty = snapPenalty(c);
+  const penalty = snapPenalty(c2);
   s.snapWrong = { ...s.snapWrong, [who]: (s.snapWrong?.[who] ?? 0) + 1 };
   if (penalty === "card" && (s.scores[scoreId] ?? 0) > 0) s.scores = { ...s.scores, [scoreId]: s.scores[scoreId] - 1 };
   if (penalty === "wait") s.snapOut = [.../* @__PURE__ */ new Set([...s.snapOut ?? [], who])];
@@ -1005,29 +1005,29 @@ var COUNTER_ACCEPT = [
   { v: "teacher", label: "The teacher", rule: "The move counts when your teacher accepts it." }
 ];
 var pick = (v, list2, fallback) => list2.some((x) => x.v === v) ? v : fallback;
-var counterLinks = (c) => pick(c.settings.counterLinks, COUNTER_LINKS, "touching");
-var counterOccupied = (c) => pick(c.settings.counterOccupied, COUNTER_OCCUPIED, "block");
-var counterWin = (c) => pick(c.settings.counterWin, COUNTER_WIN, "finish");
-var counterAccept = (c) => pick(c.settings.counterAccept, COUNTER_ACCEPT, "most");
-var counterCount = (c) => {
-  const n = Number(c.settings.counterCount ?? 1);
+var counterLinks = (c2) => pick(c2.settings.counterLinks, COUNTER_LINKS, "touching");
+var counterOccupied = (c2) => pick(c2.settings.counterOccupied, COUNTER_OCCUPIED, "block");
+var counterWin = (c2) => pick(c2.settings.counterWin, COUNTER_WIN, "finish");
+var counterAccept = (c2) => pick(c2.settings.counterAccept, COUNTER_ACCEPT, "most");
+var counterCount = (c2) => {
+  const n = Number(c2.settings.counterCount ?? 1);
   return n === 2 || n === 3 ? n : 1;
 };
-var counterTarget = (c) => {
-  const n = Number(c.settings.counterPoints ?? 5);
+var counterTarget = (c2) => {
+  const n = Number(c2.settings.counterPoints ?? 5);
   return Number.isInteger(n) && n >= 2 && n <= 50 ? n : 5;
 };
-var counterCols = (c) => {
-  const n = Number(c.settings.counterCols);
-  return Number.isInteger(n) && n >= 2 && n <= 6 ? n : Math.min(6, Math.max(2, Math.ceil(Math.sqrt(c.items.length))));
+var counterCols = (c2) => {
+  const n = Number(c2.settings.counterCols);
+  return Number.isInteger(n) && n >= 2 && n <= 6 ? n : Math.min(6, Math.max(2, Math.ceil(Math.sqrt(c2.items.length))));
 };
-var counterSpot = (c, n) => ({ row: Math.floor(n / counterCols(c)), col: n % counterCols(c) });
+var counterSpot = (c2, n) => ({ row: Math.floor(n / counterCols(c2)), col: n % counterCols(c2) });
 var lineKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`;
-function counterLines(c) {
-  const ids = c.items.map((i) => i.id), mode = counterLinks(c);
+function counterLines(c2) {
+  const ids = c2.items.map((i) => i.id), mode = counterLinks(c2);
   if (mode === "own") {
     const known2 = new Set(ids), out2 = /* @__PURE__ */ new Map();
-    for (const line of c.settings.counterLines ?? []) {
+    for (const line of c2.settings.counterLines ?? []) {
       const [a, b] = String(line).split("|");
       if (a && b && a !== b && known2.has(a) && known2.has(b)) out2.set(lineKey(a, b), [a, b]);
     }
@@ -1036,71 +1036,71 @@ function counterLines(c) {
   const out = [];
   ids.forEach((a, n) => ids.forEach((b, k) => {
     if (k <= n) return;
-    const p = counterSpot(c, n), q = counterSpot(c, k), dr = Math.abs(p.row - q.row), dc = Math.abs(p.col - q.col);
+    const p = counterSpot(c2, n), q = counterSpot(c2, k), dr = Math.abs(p.row - q.row), dc = Math.abs(p.col - q.col);
     if (mode === "diagonal" ? Math.max(dr, dc) === 1 : dr + dc === 1) out.push([a, b]);
   }));
   return out;
 }
-function linkedTo(c, id) {
-  return counterLines(c).flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
+function linkedTo(c2, id) {
+  return counterLines(c2).flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
 }
-var startSpaces = (c) => {
-  const s = c.items.filter((i) => i.special === "start").map((i) => i.id);
-  return s.length ? s : c.items.slice(0, 1).map((i) => i.id);
+var startSpaces = (c2) => {
+  const s = c2.items.filter((i) => i.special === "start").map((i) => i.id);
+  return s.length ? s : c2.items.slice(0, 1).map((i) => i.id);
 };
-var finishSpaces = (c) => c.items.filter((i) => i.special === "finish").map((i) => i.id);
-function validateCounters(c) {
+var finishSpaces = (c2) => c2.items.filter((i) => i.special === "finish").map((i) => i.id);
+function validateCounters(c2) {
   const out = [];
-  if (c.items.length < COUNTER_SPACES.min || c.items.length > COUNTER_SPACES.max) out.push({ field: "items", message: `Use ${COUNTER_SPACES.min} to ${COUNTER_SPACES.max} spaces. You have ${c.items.length}.` });
-  if (!c.items.some((i) => i.special === "start")) out.push({ field: "items", message: "Make one space Start." });
-  if (counterWin(c) !== "points" && !finishSpaces(c).length) out.push({ field: "items", message: "Make one space Finish, or win by accepted moves." });
-  c.items.forEach((item, n) => {
+  if (c2.items.length < COUNTER_SPACES.min || c2.items.length > COUNTER_SPACES.max) out.push({ field: "items", message: `Use ${COUNTER_SPACES.min} to ${COUNTER_SPACES.max} spaces. You have ${c2.items.length}.` });
+  if (!c2.items.some((i) => i.special === "start")) out.push({ field: "items", message: "Make one space Start." });
+  if (counterWin(c2) !== "points" && !finishSpaces(c2).length) out.push({ field: "items", message: "Make one space Finish, or win by accepted moves." });
+  c2.items.forEach((item, n) => {
     if (!item.special && !item.title.trim() && !item.picture?.src) out.push({ field: `items.${n}.title`, message: `Write the language for space ${n + 1}, or add a picture.` });
   });
-  if (c.settings.counterPoints !== void 0 && counterTarget(c) !== c.settings.counterPoints) out.push({ field: "counterPoints", message: "Choose 2 to 50 accepted moves to win." });
-  if (counterWin(c) !== "points" && finishSpaces(c).length && c.items.some((i) => i.special === "start")) {
-    const seen2 = new Set(startSpaces(c)), todo = [...seen2];
-    while (todo.length) for (const next2 of linkedTo(c, todo.pop())) if (!seen2.has(next2)) {
+  if (c2.settings.counterPoints !== void 0 && counterTarget(c2) !== c2.settings.counterPoints) out.push({ field: "counterPoints", message: "Choose 2 to 50 accepted moves to win." });
+  if (counterWin(c2) !== "points" && finishSpaces(c2).length && c2.items.some((i) => i.special === "start")) {
+    const seen2 = new Set(startSpaces(c2)), todo = [...seen2];
+    while (todo.length) for (const next2 of linkedTo(c2, todo.pop())) if (!seen2.has(next2)) {
       seen2.add(next2);
       todo.push(next2);
     }
-    if (!finishSpaces(c).some((id) => seen2.has(id))) out.push({ field: "counterLines", message: "Join the spaces with lines so a counter can get from Start to Finish." });
-  } else if (counterLines(c).length === 0 && c.items.length) out.push({ field: "counterLines", message: "Draw at least one line between two spaces." });
+    if (!finishSpaces(c2).some((id) => seen2.has(id))) out.push({ field: "counterLines", message: "Join the spaces with lines so a counter can get from Start to Finish." });
+  } else if (counterLines(c2).length === 0 && c2.items.length) out.push({ field: "counterLines", message: "Draw at least one line between two spaces." });
   return out;
 }
-var countersOf = (c, playerId) => Array.from({ length: counterCount(c) }, (_, n) => `${playerId}:${n + 1}`);
+var countersOf = (c2, playerId) => Array.from({ length: counterCount(c2) }, (_, n) => `${playerId}:${n + 1}`);
 var ownerOf = (counter) => counter.slice(0, counter.lastIndexOf(":"));
-var startFor = (c, s, playerId) => {
-  const starts = startSpaces(c), n = Math.max(0, s.people.findIndex((p) => p.id === playerId));
+var startFor = (c2, s, playerId) => {
+  const starts = startSpaces(c2), n = Math.max(0, s.people.findIndex((p) => p.id === playerId));
   return starts[n % starts.length] ?? "";
 };
-function counterPlaces(c, s) {
+function counterPlaces(c2, s) {
   const out = {};
-  for (const p of s.people) for (const id of countersOf(c, p.id)) out[id] = s.counters?.[id] ?? startFor(c, s, p.id);
+  for (const p of s.people) for (const id of countersOf(c2, p.id)) out[id] = s.counters?.[id] ?? startFor(c2, s, p.id);
   return out;
 }
-function startCounters(c, people) {
-  return { counters: counterPlaces(c, { people, counters: {} }), counterMove: null, counterLast: null, counterWinner: null };
+function startCounters(c2, people) {
+  return { counters: counterPlaces(c2, { people, counters: {} }), counterMove: null, counterLast: null, counterWinner: null };
 }
-function counterTargets(c, s, counter) {
-  const places2 = counterPlaces(c, s), at = places2[counter], owner = ownerOf(counter);
-  if (!at || counterWin(c) === "all" && finishSpaces(c).includes(at)) return [];
-  const rule = counterOccupied(c);
-  return linkedTo(c, at).filter((to) => {
+function counterTargets(c2, s, counter) {
+  const places2 = counterPlaces(c2, s), at = places2[counter], owner = ownerOf(counter);
+  if (!at || counterWin(c2) === "all" && finishSpaces(c2).includes(at)) return [];
+  const rule = counterOccupied(c2);
+  return linkedTo(c2, at).filter((to) => {
     const there = Object.entries(places2).filter(([id, where]) => where === to && id !== counter).map(([id]) => id);
     if (!there.length || rule === "share") return true;
     if (rule === "block") return false;
     return there.every((id) => ownerOf(id) !== owner);
   });
 }
-function proposeCounter(c, s, mover, counter, to, seq) {
-  if (typeof counter !== "string" || typeof to !== "string" || ownerOf(counter) !== mover || !countersOf(c, mover).includes(counter)) throw new Error("Choose one of your counters.");
+function proposeCounter(c2, s, mover, counter, to, seq) {
+  if (typeof counter !== "string" || typeof to !== "string" || ownerOf(counter) !== mover || !countersOf(c2, mover).includes(counter)) throw new Error("Choose one of your counters.");
   if (s.counterMove && Object.keys(s.counterMove.votes).length) throw new Error("Wait for the group to answer.");
-  if (!counterTargets(c, s, counter).includes(to)) throw new Error("Choose a space this counter can move to.");
-  s.counterMove = { id: seq, by: mover, counter, from: counterPlaces(c, s)[counter], to, votes: {} };
+  if (!counterTargets(c2, s, counter).includes(to)) throw new Error("Choose a space this counter can move to.");
+  s.counterMove = { id: seq, by: mover, counter, from: counterPlaces(c2, s)[counter], to, votes: {} };
 }
 var counterVoters = (s, mover) => s.people.filter((p) => p.id !== mover).map((p) => p.id);
-function voteCounter(c, s, voter, teacher, moveId, accept) {
+function voteCounter(c2, s, voter, teacher, moveId, accept) {
   const move = s.counterMove;
   if (!move || move.id !== moveId) throw new Error("That move has changed. Look at the board again.");
   if (typeof accept !== "boolean") throw new Error("Accept the move, or choose Not yet.");
@@ -1109,26 +1109,26 @@ function voteCounter(c, s, voter, teacher, moveId, accept) {
   else {
     if (voter === move.by) throw new Error("Your group decides about your move.");
     move.votes = { ...move.votes, [voter]: accept };
-    const voters = counterVoters(s, move.by), rule = counterAccept(c);
+    const voters = counterVoters(s, move.by), rule = counterAccept(c2);
     const yes = voters.filter((id) => move.votes[id] === true).length, no = voters.filter((id) => move.votes[id] === false).length;
     if (rule === "all") decided = no > 0 ? false : yes === voters.length ? true : null;
     else if (rule === "most") decided = yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;
   }
   if (decided === null) return null;
-  settleCounter(c, s, decided);
+  settleCounter(c2, s, decided);
   return decided;
 }
-function settleCounter(c, s, ok) {
+function settleCounter(c2, s, ok) {
   const move = s.counterMove;
   s.counterMove = null;
   if (!ok) {
     s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: false };
     return;
   }
-  const places2 = counterPlaces(c, s), bumped = [];
-  if (counterOccupied(c) === "bump") {
+  const places2 = counterPlaces(c2, s), bumped = [];
+  if (counterOccupied(c2) === "bump") {
     for (const [id, where] of Object.entries(places2)) if (where === move.to && ownerOf(id) !== move.by) {
-      places2[id] = startFor(c, s, ownerOf(id));
+      places2[id] = startFor(c2, s, ownerOf(id));
       bumped.push(id);
     }
   }
@@ -1137,8 +1137,8 @@ function settleCounter(c, s, ok) {
   const owner = s.people.find((p) => p.id === move.by), scoreId = owner?.teamId ?? move.by;
   s.scores = { ...s.scores, [scoreId]: (s.scores[scoreId] ?? 0) + 1 };
   s.counterLast = { by: move.by, counter: move.counter, to: move.to, ok: true, ...bumped.length ? { bumped } : {} };
-  const finish = finishSpaces(c), win2 = counterWin(c);
-  const won2 = win2 === "points" ? s.scores[scoreId] >= counterTarget(c) : win2 === "all" ? countersOf(c, move.by).every((id) => finish.includes(places2[id])) : finish.includes(move.to);
+  const finish = finishSpaces(c2), win2 = counterWin(c2);
+  const won2 = win2 === "points" ? s.scores[scoreId] >= counterTarget(c2) : win2 === "all" ? countersOf(c2, move.by).every((id) => finish.includes(places2[id])) : finish.includes(move.to);
   if (won2) {
     s.counterWinner = move.by;
     s.phase = "ended";
@@ -1194,9 +1194,9 @@ function fishSets(items) {
 }
 var fullSets = (items) => fishSets(items).filter((s) => s.key && s.cards.length === FISH_SETS.cards && s.cards.every(filled));
 var filled = (i) => !!i.title.trim();
-function validateFish(c) {
-  const out = [], sets = fishSets(c.items);
-  const bad = (id, message, part = "") => out.push({ field: `items.${c.items.findIndex((i) => i.id === id)}${part}`, message });
+function validateFish(c2) {
+  const out = [], sets = fishSets(c2.items);
+  const bad = (id, message, part = "") => out.push({ field: `items.${c2.items.findIndex((i) => i.id === id)}${part}`, message });
   if (sets.length < FISH_SETS.min) out.push({ field: "items", message: "Go fish needs at least four families of four cards." });
   if (sets.length > FISH_SETS.max) out.push({ field: "items", message: "Go fish takes eight families at most." });
   for (const set of sets) {
@@ -1209,7 +1209,7 @@ function validateFish(c) {
     if (silent) bad(silent.id, `Write the word for every card in \u201C${set.name}\u201D. Learners don\u2019t see it, but the game needs it.`, ".title");
   }
   const seen2 = /* @__PURE__ */ new Map();
-  for (const i of c.items) {
+  for (const i of c2.items) {
     const word = norm3(nounOf(i.title));
     if (!word) continue;
     if (seen2.has(word)) bad(i.id, `\u201C${nounOf(i.title)}\u201D is there twice. Use each word once.`);
@@ -1221,11 +1221,11 @@ var BEST = { 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
 var setsInPlay = (hands, sets) => hands < 2 || sets < 3 ? 0 : Math.min(sets, BEST[Math.min(hands, FISH_SEATS)]);
 var mostSeats = (sets) => sets < 3 ? 0 : Math.min(FISH_SEATS, sets);
 var firstName = (name) => name.trim().split(/\s+/)[0] || name;
-function fishSeats(c, people) {
-  const most = mostSeats(fullSets(c.items).length);
+function fishSeats(c2, people) {
+  const most = mostSeats(fullSets(c2.items).length);
   if (!people.length || most < 2) return [];
   if (people.length === 1) {
-    const [p] = people, wanted = Math.min(computerCount(c.settings.computers ?? FISH_COMPUTERS), most - 1);
+    const [p] = people, wanted = Math.min(computerCount(c2.settings.computers ?? FISH_COMPUTERS), most - 1);
     return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map((x) => ({ ...x, who: [], computer: true }))];
   }
   if (people.length <= most) return people.map((p) => ({ id: p.id, name: p.name, who: [p.id] }));
@@ -1233,29 +1233,29 @@ function fishSeats(c, people) {
   people.forEach((p, n) => teams[Math.floor(n * most / people.length)].push(p));
   return teams.map((team, n) => ({ id: `team-${n + 1}`, name: team.length === 1 ? team[0].name : team.length === 2 ? `${firstName(team[0].name)} and ${firstName(team[1].name)}` : `Team ${n + 1}`, who: team.map((p) => p.id) }));
 }
-var setKey = (c, id) => norm3(c.items.find((i) => i.id === id)?.match);
-function wholeSet(c, hand) {
+var setKey = (c2, id) => norm3(c2.items.find((i) => i.id === id)?.match);
+function wholeSet(c2, hand) {
   const count = /* @__PURE__ */ new Map();
   for (const id of hand) {
-    const key = setKey(c, id), n = (count.get(key) ?? 0) + 1;
+    const key = setKey(c2, id), n = (count.get(key) ?? 0) + 1;
     if (n === FISH_SETS.cards) return key;
     count.set(key, n);
   }
   return null;
 }
-var sorted = (c, hand) => {
-  const at = new Map(c.items.map((i, n) => [i.id, n]));
+var sorted = (c2, hand) => {
+  const at = new Map(c2.items.map((i, n) => [i.id, n]));
   return [...hand].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0));
 };
 var newFish = () => ({ round: 0, step: "wait", seats: [], turn: 0, n: 0, at: 0, hands: {}, sizes: {}, ask: null, last: null, log: [], wins: {}, winner: null, set: null, out: [] });
-function startFish(c, s, now, random = Math.random) {
-  if (c.settings.fishLook !== true) return dealFish(c, s, now, random);
+function startFish(c2, s, now, random = Math.random) {
+  if (c2.settings.fishLook !== true) return dealFish(c2, s, now, random);
   const f2 = s.fish ??= newFish();
   Object.assign(f2, { step: "look", seats: [], hands: {}, sizes: {}, at: now, n: f2.n + 1 });
 }
-function dealFish(c, s, now, random = Math.random) {
+function dealFish(c2, s, now, random = Math.random) {
   const f2 = s.fish ??= newFish();
-  const seats = fishSeats(c, s.people.filter((p) => !f2.out.includes(p.id))), all = fullSets(c.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
+  const seats = fishSeats(c2, s.people.filter((p) => !f2.out.includes(p.id))), all = fullSets(c2.items), count = seats.length ? setsInPlay(seats.length, all.length) : 0;
   Object.assign(f2, { ask: null, last: null, log: [], winner: null, set: null, seats, at: now, n: f2.n + 1 });
   if (!count) {
     Object.assign(f2, { step: "wait", hands: {}, sizes: {} });
@@ -1268,7 +1268,7 @@ function dealFish(c, s, now, random = Math.random) {
     const cards = shuffled(shuffled(all, random).slice(0, count).flatMap((x) => x.cards.map((i) => i.id)), random);
     let from = 0;
     hands = sizes.map((size) => cards.slice(from, from += size));
-    if (!hands.some((h) => wholeSet(c, h))) break;
+    if (!hands.some((h) => wholeSet(c2, h))) break;
     if (tries === 199) {
       const first2 = hands.map((h) => h[0]);
       hands = hands.map((h, n) => [first2[(n + 1) % hands.length], ...h.slice(1)]);
@@ -1277,16 +1277,16 @@ function dealFish(c, s, now, random = Math.random) {
   f2.round++;
   f2.step = "ask";
   f2.turn = (f2.round - 1) % seats.length;
-  f2.hands = Object.fromEntries(seats.map((x, n) => [x.id, sorted(c, hands[n])]));
+  f2.hands = Object.fromEntries(seats.map((x, n) => [x.id, sorted(c2, hands[n])]));
   f2.sizes = Object.fromEntries(seats.map((x, n) => [x.id, sizes[n]]));
   follow(s);
 }
 var seatOf = (f2, person) => f2?.seats.find((x) => x.who.includes(person));
 var seatById = (f2, id) => f2?.seats.find((x) => x.id === id);
 var fishMover = (f2) => !f2 || f2.step === "wait" || f2.step === "look" || f2.step === "won" ? void 0 : f2.step === "answer" ? seatById(f2, f2.ask?.to) : f2.seats[f2.turn];
-function fishNeeds(c, hand) {
-  const mine = new Set(hand.map((id) => setKey(c, id)));
-  return c.items.filter((i) => mine.has(norm3(i.match)) && !hand.includes(i.id));
+function fishNeeds(c2, hand) {
+  const mine = new Set(hand.map((id) => setKey(c2, id)));
+  return c2.items.filter((i) => mine.has(norm3(i.match)) && !hand.includes(i.id));
 }
 function follow(s) {
   const who = fishMover(s.fish)?.who[0], at = s.people.findIndex((p) => p.id === who);
@@ -1302,11 +1302,11 @@ function won(s, seat, set) {
   Object.assign(f2, { step: "won", winner: seat, set });
   for (const id of who.computer ? [who.id] : who.who) f2.wins = { ...f2.wins, [id]: (f2.wins[id] ?? 0) + 1 };
 }
-function ask(c, s, to, card) {
+function ask(c2, s, to, card) {
   const f2 = s.fish, from = f2.seats[f2.turn];
   if (to === from.id || !seatById(f2, to)) throw new Error("Choose somebody else at the table.");
   if (f2.hands[from.id].includes(card)) throw new Error("You already have that card. Ask for one you need.");
-  if (!fishNeeds(c, f2.hands[from.id]).some((i) => i.id === card)) throw new Error("Ask for a card that goes with one of yours.");
+  if (!fishNeeds(c2, f2.hands[from.id]).some((i) => i.id === card)) throw new Error("Ask for a card that goes with one of yours.");
   f2.ask = { n: f2.n + 1, from: from.id, to, card };
   f2.step = "answer";
 }
@@ -1318,21 +1318,21 @@ function answer(s) {
   if (yes) f2.step = "please";
   else next(s);
 }
-function please(c, s) {
+function please(c2, s) {
   const f2 = s.fish, { from, to, card } = f2.last;
-  f2.hands = { ...f2.hands, [to]: f2.hands[to].filter((id) => id !== card), [from]: sorted(c, [...f2.hands[from], card]) };
-  const set = wholeSet(c, f2.hands[from]);
+  f2.hands = { ...f2.hands, [to]: f2.hands[to].filter((id) => id !== card), [from]: sorted(c2, [...f2.hands[from], card]) };
+  const set = wholeSet(c2, f2.hands[from]);
   if (set) won(s, from, set);
   else f2.step = "give";
 }
-function give(c, s, card) {
+function give(c2, s, card) {
   const f2 = s.fish, last = f2.last, { from, to } = last;
   if (!f2.hands[from].includes(card)) throw new Error("Choose one of your own cards.");
   if (card === last.card) throw new Error("Keep the card you asked for. Give a different one.");
-  f2.hands = { ...f2.hands, [from]: f2.hands[from].filter((id) => id !== card), [to]: sorted(c, [...f2.hands[to], card]) };
+  f2.hands = { ...f2.hands, [from]: f2.hands[from].filter((id) => id !== card), [to]: sorted(c2, [...f2.hands[to], card]) };
   f2.last = { ...last, back: card };
   f2.log = [...f2.log.slice(0, -1), f2.last];
-  const set = wholeSet(c, f2.hands[to]);
+  const set = wholeSet(c2, f2.hands[to]);
   if (set) won(s, to, set);
   else next(s);
 }
@@ -1356,24 +1356,24 @@ function fishBelief(f2, seat, card, turns = 8) {
   }
   return out;
 }
-var held = (c, hand, card) => hand.filter((id) => setKey(c, id) === setKey(c, card)).length;
-function computerMove(c, s, random) {
+var held = (c2, hand, card) => hand.filter((id) => setKey(c2, id) === setKey(c2, card)).length;
+function computerMove(c2, s, random) {
   const f2 = s.fish, me = fishMover(f2), hand = f2.hands[me.id];
   if (f2.step === "answer") return answer(s);
-  if (f2.step === "please") return please(c, s);
+  if (f2.step === "please") return please(c2, s);
   if (f2.step === "give") {
-    const last = f2.last, wanted = new Set(remembered(f2.log, 8).filter((e) => e.from === last.to).map((e) => setKey(c, e.card)));
-    const card = chooseOne(hand.filter((id) => id !== last.card), (id) => -held(c, hand, id) * 1.5 - (wanted.has(setKey(c, id)) ? 1 : 0), random);
-    return give(c, s, card);
+    const last = f2.last, wanted = new Set(remembered(f2.log, 8).filter((e) => e.from === last.to).map((e) => setKey(c2, e.card)));
+    const card = chooseOne(hand.filter((id) => id !== last.card), (id) => -held(c2, hand, id) * 1.5 - (wanted.has(setKey(c2, id)) ? 1 : 0), random);
+    return give(c2, s, card);
   }
-  const moves = fishNeeds(c, hand).flatMap((i) => f2.seats.filter((x) => x.id !== me.id).map((x) => ({ card: i.id, to: x.id })));
-  const move = chooseOne(moves, (m) => held(c, hand, m.card) + fishBelief(f2, me.id, m.card)[m.to] * 1.2, random, 1.2);
-  ask(c, s, move.to, move.card);
+  const moves = fishNeeds(c2, hand).flatMap((i) => f2.seats.filter((x) => x.id !== me.id).map((x) => ({ card: i.id, to: x.id })));
+  const move = chooseOne(moves, (m) => held(c2, hand, m.card) + fishBelief(f2, me.id, m.card)[m.to] * 1.2, random, 1.2);
+  ask(c2, s, move.to, move.card);
 }
-function fishTransition(c, s, a, actor, now, random = Math.random) {
+function fishTransition(c2, s, a, actor, now, random = Math.random) {
   if (!a.type.startsWith("fish")) return false;
   const act = a;
-  if (c.kind !== "goFish" || !s.fish) throw new Error("Use the controls for this activity.");
+  if (c2.kind !== "goFish" || !s.fish) throw new Error("Use the controls for this activity.");
   if (s.phase !== "running") throw new Error("Wait for your teacher to start.");
   const f2 = s.fish, mover = fishMover(f2), mine = !!mover && (actor.teacher || mover.who.includes(actor.id));
   const at = (step, wait) => {
@@ -1383,7 +1383,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
   switch (act.type) {
     case "fishAsk":
       at("ask", "Wait for your turn.");
-      ask(c, s, String(act.to), String(act.card));
+      ask(c2, s, String(act.to), String(act.card));
       break;
     case "fishAnswer":
       at("answer", "Wait until somebody asks you.");
@@ -1391,23 +1391,23 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       break;
     case "fishPlease":
       at("please", "There is no card to ask for now.");
-      please(c, s);
+      please(c2, s);
       break;
     case "fishGive":
       at("give", "There is no card to give now.");
-      give(c, s, String(act.card));
+      give(c2, s, String(act.card));
       break;
     case "fishComputer":
       if (!mover?.computer || act.n !== f2.n) throw new Error("Wait for the next turn.");
-      computerMove(c, s, random);
+      computerMove(c2, s, random);
       break;
     case "fishHelp":
       if (!mover || mover.computer || act.n !== f2.n) throw new Error("The game has moved on.");
       if (!actor.teacher && mine) throw new Error("It\u2019s your turn.");
       if (!actor.teacher && now - f2.at < FISH_WAIT) throw new Error(`Give ${mover.name} a little longer.`);
       if (f2.step === "answer") answer(s);
-      else if (f2.step === "please") please(c, s);
-      else if (f2.step === "give") give(c, s, shuffled(f2.hands[mover.id].filter((id) => id !== f2.last.card), random)[0]);
+      else if (f2.step === "please") please(c2, s);
+      else if (f2.step === "give") give(c2, s, shuffled(f2.hands[mover.id].filter((id) => id !== f2.last.card), random)[0]);
       else {
         f2.last = null;
         next(s);
@@ -1416,7 +1416,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
     case "fishDeal":
       if (!actor.teacher && f2.step !== "won" && f2.step !== "look") throw new Error("Finish this round first.");
       if (!actor.teacher && f2.step === "won" && !seatOf(f2, actor.id)) throw new Error("You get cards at the next deal.");
-      dealFish(c, s, now, random);
+      dealFish(c2, s, now, random);
       return true;
     case "fishOut":
       if (!actor.teacher) throw new Error("Your teacher controls this step.");
@@ -1424,7 +1424,7 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
       if (act.out && s.people.filter((p) => !f2.out.includes(p.id) && p.id !== act.id).length < 1) throw new Error("Somebody has to play.");
       f2.out = act.out ? [.../* @__PURE__ */ new Set([...f2.out, act.id])] : f2.out.filter((id) => id !== act.id);
       if (f2.step === "look") break;
-      dealFish(c, s, now, random);
+      dealFish(c2, s, now, random);
       return true;
     default:
       return false;
@@ -1434,9 +1434,9 @@ function fishTransition(c, s, a, actor, now, random = Math.random) {
   follow(s);
   return true;
 }
-function joinFish(c, s, now, random = Math.random) {
+function joinFish(c2, s, now, random = Math.random) {
   const f2 = s.fish;
-  if (c.kind === "goFish" && f2 && s.phase === "running" && f2.step !== "look" && (f2.step === "wait" || f2.seats.some((x) => x.computer))) dealFish(c, s, now, random);
+  if (c2.kind === "goFish" && f2 && s.phase === "running" && f2.step !== "look" && (f2.step === "wait" || f2.seats.some((x) => x.computer))) dealFish(c2, s, now, random);
 }
 function fishForLearner(s, out, learnerId) {
   if (!s.fish || !out.fish) return;
@@ -1445,11 +1445,11 @@ function fishForLearner(s, out, learnerId) {
   out.fish.hands = mine ? { [mine]: s.fish.hands[mine] ?? [] } : {};
   if (out.fish.last && out.fish.last.back !== void 0 && mine !== out.fish.last.from && mine !== out.fish.last.to) delete out.fish.last.back;
 }
-function fishItemsForLearner(c, s, learnerId, items) {
+function fishItemsForLearner(c2, s, learnerId, items) {
   const f2 = s.fish;
   if (!f2) return [];
   if (f2.step === "look") return items;
-  const hand = f2.hands[seatOf(f2, learnerId)?.id ?? ""] ?? [], keys = new Set(hand.map((id) => setKey(c, id)));
+  const hand = f2.hands[seatOf(f2, learnerId)?.id ?? ""] ?? [], keys = new Set(hand.map((id) => setKey(c2, id)));
   if (f2.set) keys.add(f2.set);
   const spoken = /* @__PURE__ */ new Set([f2.ask?.card, f2.last?.card]);
   return items.filter((i) => keys.has(norm3(i.match)) || spoken.has(i.id));
@@ -1523,10 +1523,10 @@ var GRID_PATTERNS = {
   place: { label: "Prepositions of place", side: "Things", top: "Places", eg: ["the cat", "under the table"] },
   own: { label: "Just the two headings", side: "Side", top: "Top", eg: ["A", "1"] }
 };
-var cellId = (r, c) => `${r}:${c}`;
+var cellId = (r, c2) => `${r}:${c2}`;
 var cellAt = (id) => {
-  const [r, c] = id.split(":").map(Number);
-  return [r, c];
+  const [r, c2] = id.split(":").map(Number);
+  return [r, c2];
 };
 var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 var tidy = (s) => s.replace(/\s+/g, " ").replace(/\s+([.,?!])/g, "$1").trim();
@@ -1572,8 +1572,8 @@ var twoThings = (heading) => {
 var GAP = /…|\.\.\.|_+/;
 var inFrame = (frame, a, b) => !GAP.test(frame) ? `${a} ${b}` : GAP.test(frame.replace(GAP, "")) ? frame.replace(GAP, a).replace(GAP, b) : frame.replace(GAP, `${a} ${b}`);
 var subjectOf = (g, side) => g.pattern === "verbs" ? whoIs(side) : whoIs(g.pattern === "compare" ? twoThings(side)[0] : side, true);
-function madeSentence(g, r, c) {
-  const side = (g.side[r] ?? "").trim(), top = (g.top[c] ?? "").trim();
+function madeSentence(g, r, c2) {
+  const side = (g.side[r] ?? "").trim(), top = (g.top[c2] ?? "").trim();
   if (!side || !top) return "";
   if (g.pattern === "own") return tidy(g.topFirst ? inFrame(g.frame, top, side) : inFrame(g.frame, side, top));
   if (g.pattern === "collocation") return tidy(inFrame(g.frame, side, top));
@@ -1587,26 +1587,26 @@ function madeSentence(g, r, c) {
   const be = beNow(w), after = g.pattern === "compare" ? `${comparative(top)} than ${twoThings(side)[1]}` : top;
   return cap(tidy(g.form === "ask" ? `${be} ${subject} ${after}` : `${subject} ${g.form === "not" ? notOf(be) : be} ${after}`)) + end;
 }
-var sentenceAt = (g, r, c) => g.own[cellId(r, c)]?.trim() || madeSentence(g, r, c);
-var goesTogether = (g, r, c) => !g.not.includes(cellId(r, c));
-function shortAnswer(g, r, c, yes) {
-  if (g.form !== "ask" || !["verbs", "compare", "place"].includes(g.pattern) || g.own[cellId(r, c)]?.trim()) return null;
+var sentenceAt = (g, r, c2) => g.own[cellId(r, c2)]?.trim() || madeSentence(g, r, c2);
+var goesTogether = (g, r, c2) => !g.not.includes(cellId(r, c2));
+function shortAnswer(g, r, c2, yes) {
+  if (g.form !== "ask" || !["verbs", "compare", "place"].includes(g.pattern) || g.own[cellId(r, c2)]?.trim()) return null;
   const side = g.side[r] ?? "", w = subjectOf(g, side);
   const back = w.person === "you" && !w.named ? { name: "I", person: "I", named: false, one: false } : w.person === "I" ? { name: "you", person: "you", named: false, one: false } : w;
-  const aux = g.pattern === "verbs" ? parts(back, g.top[c] ?? "", g.tense).aux : beNow(back), who = w.named ? w.name : back.person === "I" ? "I" : back.person;
+  const aux = g.pattern === "verbs" ? parts(back, g.top[c2] ?? "", g.tense).aux : beNow(back), who = w.named ? w.name : back.person === "I" ? "I" : back.person;
   if (yes) return `Yes, ${who} ${aux}.`;
   return aux === "am" ? `No, ${who}\u2019m not.` : `No, ${who} ${NOT[aux]}.`;
 }
-function otherWays(g, r, c) {
-  const main = sentenceAt(g, r, c), out = [];
-  if (g.own[cellId(r, c)]?.trim()) return out;
+function otherWays(g, r, c2) {
+  const main = sentenceAt(g, r, c2), out = [];
+  if (g.own[cellId(r, c2)]?.trim()) return out;
   if (g.pattern === "compare" && g.form !== "ask") {
     const [a, b] = twoThings(g.side[r] ?? "");
     if (a && b && g.form === "yes") out.push(main.replace(/^A (?=\w)/, "The "));
   }
   if (g.pattern === "verbs") {
-    if (g.tense === "perfect" && verbOf(g.top[c] ?? "").v === "go") out.push(main.replace(/\bgone\b/, "been"));
-    if (verbOf(g.top[c] ?? "").v === "get" && g.tense === "perfect") out.push(main.replace(/\bgot\b/, "gotten"));
+    if (g.tense === "perfect" && verbOf(g.top[c2] ?? "").v === "go") out.push(main.replace(/\bgone\b/, "been"));
+    if (verbOf(g.top[c2] ?? "").v === "get" && g.tense === "perfect") out.push(main.replace(/\bgot\b/, "gotten"));
     if (g.tense === "used" && g.form !== "yes") out.push(main.replace(/\buse to\b/, "used to"));
   }
   return out.filter((x) => x !== main);
@@ -1657,27 +1657,27 @@ var list = (all) => {
   while (out.length && !out[out.length - 1]) out.pop();
   return out;
 };
-var gridHeadings = (c) => ({ side: list(c.items.map((i) => i.title)), top: list(c.items.map((i) => i.match)) });
-function gridWords(c) {
-  const s = c.settings, most = c.kind === "ships" ? s.gridSquares ?? 6 : 0, all = gridHeadings(c);
+var gridHeadings = (c2) => ({ side: list(c2.items.map((i) => i.title)), top: list(c2.items.map((i) => i.match)) });
+function gridWords(c2) {
+  const s = c2.settings, most = c2.kind === "ships" ? s.gridSquares ?? 6 : 0, all = gridHeadings(c2);
   return { side: all.side.slice(0, most || GRID.side), top: all.top.slice(0, most || GRID.top), pattern: s.gridPattern && s.gridPattern in GRID_PATTERNS ? s.gridPattern : "verbs", tense: s.gridTense && s.gridTense in GRID_TENSES ? s.gridTense : "present", form: s.gridForm === "not" || s.gridForm === "ask" ? s.gridForm : "yes", frame: s.gridFrame ?? "", own: s.gridOwn ?? {}, not: Array.isArray(s.gridNot) ? s.gridNot : [], topFirst: s.gridTopFirst === true };
 }
 var lastFor = null;
-function sameWords2(c) {
-  const g = gridWords(c), key = JSON.stringify(g);
+function sameWords2(c2) {
+  const g = gridWords(c2), key = JSON.stringify(g);
   if (lastFor?.key !== key) lastFor = { key, g };
   return lastFor.g;
 }
-function validateGrid(c) {
-  const out = [], s = c.settings, need = c.kind === "ships" ? s.gridSquares ?? 6 : GRID.min, name = GRID_PATTERNS[gridWords(c).pattern], heads = gridHeadings(c);
+function validateGrid(c2) {
+  const out = [], s = c2.settings, need = c2.kind === "ships" ? s.gridSquares ?? 6 : GRID.min, name = GRID_PATTERNS[gridWords(c2).pattern], heads = gridHeadings(c2);
   for (const [field, all, label] of [["side", heads.side, "down the side"], ["top", heads.top, "along the top"]]) {
-    const used = c.kind === "ships" ? all.slice(0, need) : all, full = used.filter(Boolean);
+    const used = c2.kind === "ships" ? all.slice(0, need) : all, full = used.filter(Boolean);
     if (full.length < need) out.push({ field, message: `Write ${need} headings ${label}. There ${full.length === 1 ? "is" : "are"} ${full.length || "none"} now.` });
     else if (used.some((x) => !x)) out.push({ field, message: `One of the headings ${label} is empty.` });
     else if (new Set(full.map((x) => x.toLowerCase())).size !== full.length) out.push({ field, message: `Two headings ${label} are the same. Every heading has to be different.` });
   }
-  if (gridWords(c).pattern === "compare" && !out.length) {
-    const odd = gridWords(c).side.find((x) => !twoThings(x)[1]);
+  if (gridWords(c2).pattern === "compare" && !out.length) {
+    const odd = gridWords(c2).side.find((x) => !twoThings(x)[1]);
     if (odd) out.push({ field: "side", message: `\u201C${odd}\u201D is one thing. Write two to compare, like \u201C${name.eg[0]}\u201D.` });
   }
   return out;
@@ -1875,137 +1875,137 @@ var ACTIVITY_COLOURS = [
   { v: "sunshine", label: "Sunshine" },
   { v: "slate", label: "Slate" }
 ];
-function validateActivity(c) {
+function validateActivity(c2) {
   const out = [];
   const issue = (field, message) => out.push({ field, message });
-  if (!c.id) issue("id", "Save the activity before starting.");
-  if (new Set(c.items.map((i) => i.id)).size !== c.items.length || c.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
-  c.items.forEach((i, n) => {
+  if (!c2.id) issue("id", "Save the activity before starting.");
+  if (new Set(c2.items.map((i) => i.id)).size !== c2.items.length || c2.items.some((i) => !i.id)) issue("items", "Give each item its own identifier.");
+  c2.items.forEach((i, n) => {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
-    if (c.kind !== "speaking" && c.kind !== "passWrite" && c.kind !== "snap" && c.kind !== "counters" && c.kind !== "goFish" && !isGrid(c.kind) && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === "cue" ? c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
+    if (c2.kind !== "speaking" && c2.kind !== "passWrite" && c2.kind !== "snap" && c2.kind !== "counters" && c2.kind !== "goFish" && !isGrid(c2.kind) && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c2.kind === "cue" ? c2.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
-    if (i.picture?.src && !i.picture.alt.trim() && c.kind !== "goFish") issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
+    if (i.picture?.src && !i.picture.alt.trim() && c2.kind !== "goFish") issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
   });
-  if (c.settings.printCards !== void 0 && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue("printCards", "Choose between 1 and 100 printed cards.");
-  if (c.kind === "board") c.items.forEach((item, n) => {
+  if (c2.settings.printCards !== void 0 && (!Number.isInteger(c2.settings.printCards) || c2.settings.printCards < 1 || c2.settings.printCards > 100)) issue("printCards", "Choose between 1 and 100 printed cards.");
+  if (c2.kind === "board") c2.items.forEach((item, n) => {
     if (item.special === "back" && (!Number.isInteger(item.move ?? 2) || (item.move ?? 2) < 1 || (item.move ?? 2) > 99)) issue(`items.${n}.move`, "Choose between 1 and 99 squares to move back.");
   });
-  if (c.kind === "board") {
-    const { min, max, open: open2 } = boardSquares(c.settings.boardStyle);
-    if (c.items.length < min || c.items.length > (open2 ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c.items.length}.`);
+  if (c2.kind === "board") {
+    const { min, max, open: open2 } = boardSquares(c2.settings.boardStyle);
+    if (c2.items.length < min || c2.items.length > (open2 ?? max)) issue("items", `This board style takes ${min} to ${max} squares. You have ${c2.items.length}.`);
   }
-  if (c.kind === "bingo") {
-    const size = c.settings.gridSize ?? 4;
+  if (c2.kind === "bingo") {
+    const size = c2.settings.gridSize ?? 4;
     if (![3, 4, 5].includes(size)) issue("gridSize", "Choose a 3 \xD7 3, 4 \xD7 4 or 5 \xD7 5 card.");
-    if (c.items.length <= size * size) issue("items", `A ${size} \xD7 ${size} card needs at least ${size * size + 1} items, so every learner gets a different card. You have ${c.items.length}.`);
-    if (c.settings.freeCentre && size === 4) issue("freeCentre", "Use a 3 \xD7 3 or 5 \xD7 5 card for a free centre.");
+    if (c2.items.length <= size * size) issue("items", `A ${size} \xD7 ${size} card needs at least ${size * size + 1} items, so every learner gets a different card. You have ${c2.items.length}.`);
+    if (c2.settings.freeCentre && size === 4) issue("freeCentre", "Use a 3 \xD7 3 or 5 \xD7 5 card for a free centre.");
   }
-  if (["dominoes", "memory"].includes(c.kind)) {
-    if (c.items.length < 2) issue("items", "Add at least two matching pairs.");
-    c.items.forEach((i, n) => {
+  if (["dominoes", "memory"].includes(c2.kind)) {
+    if (c2.items.length < 2) issue("items", "Add at least two matching pairs.");
+    c2.items.forEach((i, n) => {
       if (!i.match?.trim() && !i.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the word or picture it matches under \u201CPairs\u201D.`);
     });
   }
-  if (c.kind === "strips" && c.items.length < 2) issue("items", "Add at least two strips in their correct order.");
-  if (c.kind === "ranking") {
-    if (c.items.length < 4 || c.items.length > 12) issue("items", "Use between 4 and 12 items.");
-    if (c.settings.layout === "diamond" && c.items.length !== 9) issue("layout", "Diamond 9 needs exactly nine items.");
+  if (c2.kind === "strips" && c2.items.length < 2) issue("items", "Add at least two strips in their correct order.");
+  if (c2.kind === "ranking") {
+    if (c2.items.length < 4 || c2.items.length > 12) issue("items", "Use between 4 and 12 items.");
+    if (c2.settings.layout === "diamond" && c2.items.length !== 9) issue("layout", "Diamond 9 needs exactly nine items.");
   }
-  if (c.kind === "findSomeone" && (c.items.length < 6 || c.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
-  if (c.kind === "guessChart") {
-    if (c.items.length < 4) issue("items", "Add at least 4 things to write.");
-    c.items.forEach((item, n) => {
+  if (c2.kind === "findSomeone" && (c2.items.length < 6 || c2.items.length > 16)) issue("items", "Use between 6 and 16 prompts.");
+  if (c2.kind === "guessChart") {
+    if (c2.items.length < 4) issue("items", "Add at least 4 things to write.");
+    c2.items.forEach((item, n) => {
       if (!item.title.trim()) issue(`items.${n}.title`, `Write a prompt for thing ${n + 1}.`);
     });
   }
-  if (["cue", "taboo", "survey", "opinion"].includes(c.kind) && !c.items.length) issue("items", "Add at least one item.");
-  if (c.kind === "taboo") c.items.forEach((i, n) => {
+  if (["cue", "taboo", "survey", "opinion"].includes(c2.kind) && !c2.items.length) issue("items", "Add at least one item.");
+  if (c2.kind === "taboo") c2.items.forEach((i, n) => {
     if ((i.taboo?.length ?? 0) > 5) issue(`items.${n}.taboo`, "Use up to five taboo words.");
   });
-  if (c.kind === "survey") c.items.forEach((i, n) => {
+  if (c2.kind === "survey") c2.items.forEach((i, n) => {
     if ((i.options?.length ?? 0) < 2 || i.options?.some((x) => !x.trim()) || new Set(i.options?.map((x) => x.trim())).size !== i.options?.length) issue(`items.${n}.options`, `Add at least two different answers to question ${n + 1}, without blank lines.`);
   });
-  if (c.kind === "taboo" && (!Number.isInteger(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 15 || (c.settings.seconds ?? 60) > 180)) issue("seconds", "Choose a turn from 15 seconds to 3 minutes.");
-  if (c.kind === "speaking" && c.settings.timerDirection !== "up" && (!Number.isFinite(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 5 || (c.settings.seconds ?? 60) > 3600)) issue("seconds", "Choose a time from 5 seconds to 60 minutes.");
-  if (c.kind === "spot") {
-    if (c.settings.versions?.length !== 2 || c.settings.versions.some((v) => !v.name.trim() || !v.picture.src)) issue("versions", "Add and name both pictures.");
-    if (!c.settings.differences?.length) issue("differences", "Mark at least one difference on picture B.");
-    if (c.settings.differences?.some((d) => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue("differences", "Keep every difference inside the picture.");
+  if (c2.kind === "taboo" && (!Number.isInteger(c2.settings.seconds ?? 60) || (c2.settings.seconds ?? 60) < 15 || (c2.settings.seconds ?? 60) > 180)) issue("seconds", "Choose a turn from 15 seconds to 3 minutes.");
+  if (c2.kind === "speaking" && c2.settings.timerDirection !== "up" && (!Number.isFinite(c2.settings.seconds ?? 60) || (c2.settings.seconds ?? 60) < 5 || (c2.settings.seconds ?? 60) > 3600)) issue("seconds", "Choose a time from 5 seconds to 60 minutes.");
+  if (c2.kind === "spot") {
+    if (c2.settings.versions?.length !== 2 || c2.settings.versions.some((v) => !v.name.trim() || !v.picture.src)) issue("versions", "Add and name both pictures.");
+    if (!c2.settings.differences?.length) issue("differences", "Mark at least one difference on picture B.");
+    if (c2.settings.differences?.some((d) => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue("differences", "Keep every difference inside the picture.");
   }
-  if (c.kind === "languageMaze" && c.settings.maze) {
-    const m = c.settings.maze, ids = new Set(c.items.map((i) => i.id)), placed = m.cells.filter((id) => !!id);
+  if (c2.kind === "languageMaze" && c2.settings.maze) {
+    const m = c2.settings.maze, ids = new Set(c2.items.map((i) => i.id)), placed = m.cells.filter((id) => !!id);
     if (m.v !== 1 || !Array.isArray(m.cells) || !Array.isArray(m.open)) issue("maze", "Make the maze again in three steps.");
-    else if (placed.length !== c.items.length || placed.some((id) => !ids.has(id)) || new Set(placed).size !== placed.length) issue("maze", "A square in the maze has no word, or a word has no square. Make the maze again in three steps.");
+    else if (placed.length !== c2.items.length || placed.some((id) => !ids.has(id)) || new Set(placed).size !== placed.length) issue("maze", "A square in the maze has no word, or a word has no square. Make the maze again in three steps.");
     else {
-      const route = mazeLayoutOf(c).route, path = c.settings.mazePath ?? [];
-      if (route.some((n) => n < 0) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c)) issue("mazePath", "Make the maze again in three steps: the way out is missing.");
+      const route = mazeLayoutOf(c2).route, path = c2.settings.mazePath ?? [];
+      if (route.some((n) => n < 0) || path[0] !== mazeStart(c2) || path.at(-1) !== mazeFinish(c2)) issue("mazePath", "Make the maze again in three steps: the way out is missing.");
       else {
-        const problem = mazeProblems(mazeLayoutOf(c), { label: (id) => c.items.find((i) => i.id === id)?.title ?? "" })[0];
+        const problem = mazeProblems(mazeLayoutOf(c2), { label: (id) => c2.items.find((i) => i.id === id)?.title ?? "" })[0];
         if (problem) issue("maze", problem.message);
       }
     }
-  } else if (c.kind === "languageMaze" && isBlankMaze(c)) {
+  } else if (c2.kind === "languageMaze" && isBlankMaze(c2)) {
     issue("maze", "Make the maze: choose the kind and size, then type the way out and the wrong turns.");
-  } else if (c.kind === "languageMaze") {
-    const cols = c.settings.mazeCols ?? 5, path = c.settings.mazePath ?? [];
-    if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c.items.length < 4 || c.items.length > 64 || c.items.length % cols) issue("mazeCols", "Use a complete grid with 2 to 8 columns and 4 to 64 cells.");
-    if (path.length < 2 || new Set(path).size !== path.length || path.some((id) => !c.items.some((i) => i.id === id)) || path[0] !== mazeStart(c) || path.at(-1) !== mazeFinish(c) || path.some((id, n) => n > 0 && !mazeAdjacent(c, path[n - 1], id))) issue("mazePath", "Choose one continuous correct path from Start to Finish, using touching cells.");
+  } else if (c2.kind === "languageMaze") {
+    const cols = c2.settings.mazeCols ?? 5, path = c2.settings.mazePath ?? [];
+    if (!Number.isInteger(cols) || cols < 2 || cols > 8 || c2.items.length < 4 || c2.items.length > 64 || c2.items.length % cols) issue("mazeCols", "Use a complete grid with 2 to 8 columns and 4 to 64 cells.");
+    if (path.length < 2 || new Set(path).size !== path.length || path.some((id) => !c2.items.some((i) => i.id === id)) || path[0] !== mazeStart(c2) || path.at(-1) !== mazeFinish(c2) || path.some((id, n) => n > 0 && !mazeAdjacent(c2, path[n - 1], id))) issue("mazePath", "Choose one continuous correct path from Start to Finish, using touching cells.");
   }
-  if (c.kind === "logicGrid") {
-    const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [], key = c.settings.logicSolution ?? [];
+  if (c2.kind === "logicGrid") {
+    const rows = c2.settings.logicRows ?? [], cols = c2.settings.logicColumns ?? [], key = c2.settings.logicSolution ?? [];
     if (rows.length < 2 || cols.length < 2 || rows.length > 8 || cols.length > 8 || [...rows, ...cols].some((x) => !x.trim()) || new Set(rows).size !== rows.length || new Set(cols).size !== cols.length) issue("logicRows", "Add 2 to 8 different row labels and 2 to 8 different column labels.");
-    if (!c.items.length) issue("items", "Add at least one clue.");
+    if (!c2.items.length) issue("items", "Add at least one clue.");
     if (key.length && (key.length !== rows.length || key.some((n) => !Number.isInteger(n) || n < 0 || n >= cols.length))) issue("logicSolution", "Choose a correct column for every row, or leave the answer key empty.");
   }
-  if (c.kind === "formFill") {
-    if (!c.items.length || c.items.length > 30) issue("items", "Use between 1 and 30 fields.");
-    c.items.forEach((item, n) => {
+  if (c2.kind === "formFill") {
+    if (!c2.items.length || c2.items.length > 30) issue("items", "Use between 1 and 30 fields.");
+    c2.items.forEach((item, n) => {
       if (["tick", "choice"].includes(item.fieldKind ?? "") && ((item.options?.length ?? 0) < 2 || item.options?.some((x) => !x.trim()) || new Set(item.options).size !== item.options?.length)) issue(`items.${n}.options`, "Add at least two different options for each choice or tick-box field.");
     });
   }
-  validatePairActivity(c, issue);
-  if (c.kind === "passWrite") out.push(...validatePassWrite(c));
-  if (c.kind === "tiles") out.push(...validateTiles(c));
-  if (c.kind === "snap") out.push(...validateSnap(c));
-  if (c.kind === "counters") out.push(...validateCounters(c));
-  if (c.kind === "goFish") out.push(...validateFish(c));
-  if (isGrid(c.kind)) out.push(...validateGrid(c));
+  validatePairActivity(c2, issue);
+  if (c2.kind === "passWrite") out.push(...validatePassWrite(c2));
+  if (c2.kind === "tiles") out.push(...validateTiles(c2));
+  if (c2.kind === "snap") out.push(...validateSnap(c2));
+  if (c2.kind === "counters") out.push(...validateCounters(c2));
+  if (c2.kind === "goFish") out.push(...validateFish(c2));
+  if (isGrid(c2.kind)) out.push(...validateGrid(c2));
   return out;
 }
-var isBlankMaze = (c) => c.kind === "languageMaze" && !c.settings.maze && !c.settings.mazePath?.length && c.items.length <= 1 && c.items.every((i) => !i.title.trim());
-var mazeStart = (c) => c.settings.mazeStart || c.items[0]?.id || "";
-var mazeFinish = (c) => c.settings.mazeFinish || c.items.at(-1)?.id || "";
-function mazeAdjacent(c, from, to) {
-  if (c.settings.maze) {
-    const cells = c.settings.maze.cells ?? [], a2 = cells.indexOf(from), b2 = cells.indexOf(to);
-    return a2 >= 0 && b2 >= 0 && a2 !== b2 && (c.settings.maze.open ?? []).includes(openKey(a2, b2));
+var isBlankMaze = (c2) => c2.kind === "languageMaze" && !c2.settings.maze && !c2.settings.mazePath?.length && c2.items.length <= 1 && c2.items.every((i) => !i.title.trim());
+var mazeStart = (c2) => c2.settings.mazeStart || c2.items[0]?.id || "";
+var mazeFinish = (c2) => c2.settings.mazeFinish || c2.items.at(-1)?.id || "";
+function mazeAdjacent(c2, from, to) {
+  if (c2.settings.maze) {
+    const cells = c2.settings.maze.cells ?? [], a2 = cells.indexOf(from), b2 = cells.indexOf(to);
+    return a2 >= 0 && b2 >= 0 && a2 !== b2 && (c2.settings.maze.open ?? []).includes(openKey(a2, b2));
   }
-  const a = c.items.findIndex((i) => i.id === from), b = c.items.findIndex((i) => i.id === to), cols = c.settings.mazeCols ?? 5;
+  const a = c2.items.findIndex((i) => i.id === from), b = c2.items.findIndex((i) => i.id === to), cols = c2.settings.mazeCols ?? 5;
   if (a < 0 || b < 0 || a === b) return false;
   const dx = Math.abs(a % cols - b % cols), dy = Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
-  return c.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
+  return c2.settings.mazeDiagonal ? Math.max(dx, dy) === 1 : dx + dy === 1;
 }
-function mazeLayoutOf(c) {
-  return layoutOf(c.settings.maze, c.settings.mazePath ?? []);
+function mazeLayoutOf(c2) {
+  return layoutOf(c2.settings.maze, c2.settings.mazePath ?? []);
 }
-function mazeGrid(c) {
-  const m = c.settings.maze;
+function mazeGrid(c2) {
+  const m = c2.settings.maze;
   if (m) {
     const open2 = new Set(m.open ?? []);
     return { rows: m.rows, cols: m.cols, cells: m.cells, walled: true, ways: (at) => neighbours(at, m.rows, m.cols).flatMap((to, h) => to >= 0 && m.cells[to] !== null && open2.has(openKey(at, to)) ? [{ to, dx: [0, 1, 0, -1][h], dy: [-1, 0, 1, 0][h] }] : []) };
   }
-  const cols = Math.max(1, c.settings.mazeCols ?? 5), rows = Math.ceil(c.items.length / cols), cells = c.items.map((i) => i.id);
+  const cols = Math.max(1, c2.settings.mazeCols ?? 5), rows = Math.ceil(c2.items.length / cols), cells = c2.items.map((i) => i.id);
   return { rows, cols, cells, walled: false, ways: (at) => {
     const out = [];
     for (const [dx, dy] of [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]) {
-      if (dx && dy && !c.settings.mazeDiagonal) continue;
+      if (dx && dy && !c2.settings.mazeDiagonal) continue;
       const x = at % cols + dx, y = Math.floor(at / cols) + dy, to = y * cols + x;
       if (x >= 0 && x < cols && y >= 0 && to < cells.length) out.push({ to, dx, dy });
     }
     return out;
   } };
 }
-var hasActivityKey = (c) => c.settings.hasAnswerKey ?? (c.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart", "tiles"].includes(c.kind) || PAIR_KEYED.includes(c.kind) || c.kind === "logicGrid" && !!c.settings.logicSolution?.length || c.kind === "formFill" && c.items.some((i) => i.accepted?.some((a) => a.trim())));
+var hasActivityKey = (c2) => c2.settings.hasAnswerKey ?? (c2.kind === "languageMaze" || ["strips", "dominoes", "memory", "bingo", "spot", "guessChart", "tiles"].includes(c2.kind) || PAIR_KEYED.includes(c2.kind) || c2.kind === "logicGrid" && !!c2.settings.logicSolution?.length || c2.kind === "formFill" && c2.items.some((i) => i.accepted?.some((a) => a.trim())));
 function plainText(nodes = []) {
   return nodes.map((n) => n.text ?? plainText(n.content)).join(" ").replace(/\s+/g, " ").trim();
 }
@@ -2051,16 +2051,16 @@ function shuffled(items, random = Math.random) {
   }
   return a;
 }
-function bingoCards(c, people, random = Math.random) {
-  const size = c.settings.gridSize ?? 4, count = size * size;
-  if (c.items.length <= count) throw new Error(`Bingo needs more than ${count} items.`);
+function bingoCards(c2, people, random = Math.random) {
+  const size = c2.settings.gridSize ?? 4, count = size * size;
+  if (c2.items.length <= count) throw new Error(`Bingo needs more than ${count} items.`);
   if (people.length > 500) throw new Error("Use no more than 500 Bingo cards in one set.");
   const used = /* @__PURE__ */ new Set(), cards = {};
   for (const person of people) {
     let card = [], signature = "";
     for (let attempt = 0; attempt < 1e3; attempt++) {
-      card = shuffled(c.items.map((i) => i.id), random).slice(0, count);
-      if (c.settings.freeCentre && size % 2) card[Math.floor(count / 2)] = "__free__";
+      card = shuffled(c2.items.map((i) => i.id), random).slice(0, count);
+      if (c2.settings.freeCentre && size % 2) card[Math.floor(count / 2)] = "__free__";
       signature = card.join("\0");
       if (!used.has(signature)) break;
       if (attempt === 999) throw new Error("Could not make different cards. Shuffle the cards again.");
@@ -2235,6 +2235,38 @@ function sortedRich(rich) {
   return rich ? Object.fromEntries(Object.entries(rich).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : null;
 }
 
+// functions/ai/guides.js
+var c = (name, max, looks, marks, teacher = false, task = false) => ({ name, max, looks, marks, ...teacher ? { teacher: true } : {}, ...task ? { task: true } : {} });
+var READY_GUIDES = [
+  { id: "ielts-writing", kind: "write", name: "IELTS essay", about: "Bands 0 to 9", scale: "bands", criteria: [
+    c("Task response", 9, "Is every part of the question answered, with a clear opinion and reasons?", [[8, "every part answered fully, with ideas that are explained and backed up"], [7, "every part answered and a clear opinion; an idea or two could go further"], [6, "the question is answered, but some ideas are thin or not clearly linked to it"], [5, "only part of the question is answered, or there is little to back the ideas up"], [4, "the answer is very short, or mostly about something else"]], false, true),
+    c("Coherence and cohesion", 9, "Can you follow it easily? Paragraphs, order and linking words.", [[8, "you never have to read a sentence twice; the links do their job quietly"], [7, "a sensible order, one point to a paragraph, with a small slip in linking here and there"], [6, "you can see the plan; some links are missing, or the same few are used again and again"], [5, "some order, but ideas jump or paragraphs are unclear"], [4, "hard to see how the ideas fit together"]]),
+    c("Vocabulary", 9, "Is there enough range, and are the words the right ones?", [[8, "exact words, well chosen, and hardly ever a wrong one"], [7, "some well-chosen, less usual words, with the odd one that doesn\u2019t fit"], [6, "says what is needed; more ambitious words are sometimes wrong but you still understand"], [5, "the same words come back, and wrong ones stand out"], [4, "basic words only, and mistakes make some parts hard to understand"]]),
+    c("Grammar", 9, "Are there different kinds of sentence, and how many are correct?", [[8, "sentences are varied, and you have to look for a mistake"], [7, "short and long sentences, with more right than wrong"], [6, "short sentences are safe and longer ones are tried; the mistakes don\u2019t hide the meaning"], [5, "the same sentence shape most of the time, with mistakes that sometimes make you stop"], [4, "mostly short simple sentences, with mistakes in most of them"]])
+  ] },
+  { id: "b2-writing", kind: "write", name: "B2 First essay", about: "Out of 20", scale: "points", criteria: [
+    c("Content", 5, "Is everything the task asks for there?", [[5, "all the points in the task are there, each with something said about it"], [3, "most of it is there; something small is missing or off the point"], [1, "a lot is missing or about something else"]], false, true),
+    c("Communicative achievement", 5, "Is it right for its reader and its kind of text?", [[5, "you want to keep reading, and it sounds right for its reader from start to finish"], [3, "it mostly sounds right for its reader, and the main ideas arrive"], [1, "the style often doesn\u2019t fit the task"]]),
+    c("Organisation", 5, "Is it well ordered and well linked?", [[5, "well ordered, with a variety of linking"], [3, "generally well ordered, with common linking words"], [1, "simple linking only, and the order is not always clear"]]),
+    c("Language", 5, "Range and accuracy of words and grammar.", [[5, "varied words and sentences; a slip doesn\u2019t slow you down"], [3, "safe, common language used well; you understand it even where it goes wrong"], [1, "basic language, and mistakes sometimes hide the meaning"]])
+  ] },
+  { id: "ielts-speaking", kind: "talk", name: "IELTS speaking", about: "Bands 0 to 9", scale: "bands", criteria: [
+    c("Fluency", 9, "Can they keep going, and do their answers hang together? You hear this, so you mark it.", [[8, "talks easily and builds on each idea; any pause is for thinking, not for English"], [7, "gives long answers comfortably, going back now and then to fix something"], [6, "tries to say more than the minimum, and now and then the point gets lost"], [5, "gets there, but with many stops, repeats and new starts"], [4, "one-line answers, joined with \u201Cand\u201D or not joined"]], true),
+    c("Vocabulary", 9, "Is there enough range to say what they mean?", [[8, "a word for almost everything, and an easy way round when there isn\u2019t"], [7, "some well-chosen, less usual words, with the odd one that doesn\u2019t fit"], [6, "can explain most things, even without the exact word"], [5, "fine for daily life; stuck when the topic changes"], [4, "common words only, with gaps where a word is missing"]]),
+    c("Grammar", 9, "Are there different kinds of sentence, and how many are correct?", [[8, "sentences are varied, and mistakes are rare"], [7, "longer sentences come easily, and more are right than wrong"], [6, "tries longer sentences too; the slips in them seldom confuse"], [5, "short sentences are mostly right; longer ones usually go wrong"], [4, "mostly simple sentences, with frequent mistakes"]]),
+    c("Pronunciation", 9, "Is it easy to understand them? You hear this, so you mark it.", [], true)
+  ] },
+  { id: "b2-speaking", kind: "talk", name: "B2 First speaking", about: "Out of 20", scale: "points", criteria: [
+    c("Grammar and vocabulary", 5, "Range and control of words and grammar.", [[5, "short sentences are right and many longer ones too, with words for more than daily life"], [3, "short sentences are right, with words for daily life"], [1, "some short sentences are right, with words for a few well-known subjects"]]),
+    c("Longer answers", 5, "Do answers go further, stay on the point and hang together?", [[5, "gives full answers that stay with the question, one idea leading to the next"], [3, "says more than a phrase, and mostly about the question"], [1, "answers are short, with a lot of repeating"]]),
+    c("Pronunciation", 5, "Is it easy to understand them? You hear this, so you mark it.", [], true),
+    c("Working together", 5, "Do they start, answer and keep the conversation moving?", [[5, "asks as well as answers, and takes the talk somewhere new"], [3, "answers what is asked, and seldom needs a push"], [1, "waits to be asked, and needs help to go on"]])
+  ] }
+];
+
+// functions/ai/feedback-choice.js
+var givesMark = (f2) => f2?.kind === "mark";
+
 // src/lib/keptPlaces.ts
 var PACK = {
   categorise: { how: "map", rows: "items", cols: "cats" },
@@ -2384,7 +2416,7 @@ var richAt = (rich, list2, to) => !rich ? rich : Object.fromEntries(Object.entri
 function partsOf(n) {
   const a = n.attrs ?? {}, d = a.data ?? {};
   if (n.type === "match") return { rows: strings(a.left), cols: strings(a.right), sort: { rows: "list", cols: "mixed" } };
-  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c) => cardWords(shownContent(c))), sort: { rows: "list", cols: "list" } };
+  if (n.type === "randomPick") return { rows: (n.content ?? []).map((c2) => cardWords(shownContent(c2))), sort: { rows: "list", cols: "list" } };
   if (n.type !== "pq") return { cols: strings(a.options), sort: { rows: "list", cols: "list" } };
   switch (a.kind) {
     case "categorise":
@@ -2474,7 +2506,7 @@ var shownItem = (q) => {
 };
 var eachNode = (n, see) => {
   see(n);
-  n.content?.forEach((c) => eachNode(c, see));
+  n.content?.forEach((c2) => eachNode(c2, see));
 };
 var same = (a, b) => (a.type === b.type || howOfNode(a) === "one" && howOfNode(b) === "one") && a.attrs?.kind === b.attrs?.kind;
 function keepPlaces(content, key, before) {
@@ -2634,7 +2666,8 @@ function splitKey(content, keepActivities = false, before) {
         out.attrs = { ...a, answer: "", ...normaliseTime(a.time) === normaliseTime(a.answer) ? { time: "12:00" } : {} };
       } else if (n.type === "writing") {
         key[id] = { kind: "writing", model: a.model ?? "" };
-        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [] };
+        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? "", rubric: a.rubric ?? "none", criteria: a.criteria ?? [], ...a.getsBack ? { getsBack: a.getsBack } : {} };
+        if (a.getsBack && !givesMark(a.getsBack)) Object.assign(key[id], { ungraded: true, practise: true });
       }
       if (key[id]) {
         if (a.noCorrectAnswer === true) {
@@ -2725,48 +2758,48 @@ function givenCells(cw, role, words3) {
   }
   return out;
 }
-function crosswordAnswer(c, cw) {
-  const words3 = wordsOf(c);
+function crosswordAnswer(c2, cw) {
+  const words3 = wordsOf(c2);
   return { ...givenCells(cw, "a", words3), ...givenCells(cw, "b", words3) };
 }
 var sameLetter = (a = "", b = "") => !!a && !!b && (letterKey(a) || a) === (letterKey(b) || b);
-var wordsOf = (c) => Object.fromEntries(c.items.map((i) => [i.id, wordOf(i)]));
-function wordsRight(c, cw, role, cells = {}) {
-  const key = crosswordAnswer(c, cw), given = new Set(Object.keys(givenCells(cw, role, wordsOf(c))));
+var wordsOf = (c2) => Object.fromEntries(c2.items.map((i) => [i.id, wordOf(i)]));
+function wordsRight(c2, cw, role, cells = {}) {
+  const key = crosswordAnswer(c2, cw), given = new Set(Object.keys(givenCells(cw, role, wordsOf(c2))));
   return cw.slots.filter((s) => s.dir !== sideOf(role) && slotCells(s).every((k) => given.has(k) || sameLetter(cells[k], key[k])));
 }
 function roleForJoiner(cw) {
   const roles = Object.values(cw.roles);
   return roles.filter((r) => r === "b").length < roles.filter((r) => r === "a").length ? "b" : "a";
 }
-function hangmanAt(c, at, results) {
-  const item = c.items[at];
-  return { at, item: item?.id ?? "", guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: "playing", suggestions: {}, results, done: !item, total: c.items.length };
+function hangmanAt(c2, at, results) {
+  const item = c2.items[at];
+  return { at, item: item?.id ?? "", guessed: [], wrong: [], pattern: hangmanPattern(wordOf(item), []), status: "playing", suggestions: {}, results, done: !item, total: c2.items.length };
 }
-function finishWord(c, hg, result) {
+function finishWord(c2, hg, result) {
   hg.status = result === "won" ? "won" : result === "lost" ? "lost" : "shown";
   hg.suggestions = {};
-  hg.pattern = [...wordOf(c.items[hg.at]).normalize("NFC")];
+  hg.pattern = [...wordOf(c2.items[hg.at]).normalize("NFC")];
   hg.results = [...hg.results.filter((r) => r.item !== hg.item), { item: hg.item, result, wrong: hg.wrong.length }];
-  if (hg.at >= c.items.length - 1) hg.done = true;
+  if (hg.at >= c2.items.length - 1) hg.done = true;
 }
-function gameStart(c, s) {
-  if (c.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c.items.length, total: c.items.length, shown: false };
-  if (c.kind === "pairedCrossword") s.crossword = { ...crosswordOf(c.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? "b" : "a"])) };
-  if (c.kind === "hangman") s.hangman = hangmanAt(c, 0, []);
+function gameStart(c2, s) {
+  if (c2.kind === "backToBoard") s.board = { at: 0, guesser: guesserOrder(s.people)[0] ?? "", turns: [], scores: {}, done: !c2.items.length, total: c2.items.length, shown: false };
+  if (c2.kind === "pairedCrossword") s.crossword = { ...crosswordOf(c2.items), roles: Object.fromEntries(s.people.map((p, n) => [p.id, n % 2 ? "b" : "a"])) };
+  if (c2.kind === "hangman") s.hangman = hangmanAt(c2, 0, []);
 }
-function gameJoin(c, s, person) {
-  if (c.kind === "pairedCrossword" && s.crossword && !s.crossword.roles[person.id]) s.crossword.roles[person.id] = roleForJoiner(s.crossword);
-  if (c.kind === "backToBoard" && s.board && !s.board.guesser) s.board.guesser = person.id;
+function gameJoin(c2, s, person) {
+  if (c2.kind === "pairedCrossword" && s.crossword && !s.crossword.roles[person.id]) s.crossword.roles[person.id] = roleForJoiner(s.crossword);
+  if (c2.kind === "backToBoard" && s.board && !s.board.guesser) s.board.guesser = person.id;
 }
-function gameTransition(c, state, s, a, actor) {
+function gameTransition(c2, state, s, a, actor) {
   if (!GAME_ACTIONS.includes(a.type)) return false;
   const act = a, member = state.people.some((p) => p.id === actor.id);
   const running = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
   const only = (kind) => {
-    if (c.kind !== kind) throw new Error("Use the controls for this activity.");
+    if (c2.kind !== kind) throw new Error("Use the controls for this activity.");
   };
   const teacher = (message) => {
     if (!actor.teacher) throw new Error(message);
@@ -2795,15 +2828,15 @@ function gameTransition(c, state, s, a, actor) {
       if (!b) throw new Error("Start the activity first.");
       if (b.done) throw new Error("That was the last word.");
       if (act.at !== b.at) throw new Error("The board has moved on to another word.");
-      const item = c.items[b.at], team = teamOfPerson(state, b.guesser) || b.guesser, got = act.type === "boardGot";
+      const item = c2.items[b.at], team = teamOfPerson(state, b.guesser) || b.guesser, got = act.type === "boardGot";
       if (!item) throw new Error("That was the last word.");
       if (got && b.shown === false) throw new Error("Show the word first.");
       b.turns.push({ item: item.id, guesser: b.guesser, team, result: got ? "got" : "skipped" });
       if (got) b.scores[team] = (b.scores[team] ?? 0) + 1;
       b.at++;
-      if (b.at >= c.items.length) b.done = true;
+      if (b.at >= c2.items.length) b.done = true;
       else if (got) {
-        if (c.settings.guesserChange !== "teacher") b.guesser = nextGuesser(state.people, b.guesser);
+        if (c2.settings.guesserChange !== "teacher") b.guesser = nextGuesser(state.people, b.guesser);
         b.shown = false;
       }
       return true;
@@ -2821,10 +2854,10 @@ function gameTransition(c, state, s, a, actor) {
         return true;
       }
       if (b.shown !== false) {
-        const item = c.items[b.at];
+        const item = c2.items[b.at];
         if (item) b.turns.push({ item: item.id, guesser: b.guesser, team: teamOfPerson(state, b.guesser) || b.guesser, result: "skipped" });
         b.at++;
-        if (b.at >= c.items.length) b.done = true;
+        if (b.at >= c2.items.length) b.done = true;
       }
       b.guesser = to;
       if (!b.done) b.shown = false;
@@ -2853,7 +2886,7 @@ function gameTransition(c, state, s, a, actor) {
     case "hangSuggest": {
       only("hangman");
       running();
-      const hg = s.hangman, mode = c.settings.mode;
+      const hg = s.hangman, mode = c2.settings.mode;
       if (!hg) throw new Error("Wait for your teacher to start.");
       if (act.type === "hangGuess" && !actor.teacher) {
         learner();
@@ -2874,14 +2907,14 @@ function gameTransition(c, state, s, a, actor) {
         return true;
       }
       if (hg.guessed.includes(letter)) return true;
-      const word = wordOf(c.items[hg.at]);
+      const word = wordOf(c2.items[hg.at]);
       hg.guessed.push(letter);
       hg.by = actor.id;
       hg.suggestions = {};
       if (!lettersIn(word).includes(letter)) hg.wrong.push(letter);
       hg.pattern = hangmanPattern(word, hg.guessed);
-      if (hangmanSolved(word, hg.guessed)) finishWord(c, hg, "won");
-      else if (hg.wrong.length >= livesOf(c)) finishWord(c, hg, "lost");
+      if (hangmanSolved(word, hg.guessed)) finishWord(c2, hg, "won");
+      else if (hg.wrong.length >= livesOf(c2)) finishWord(c2, hg, "lost");
       return true;
     }
     case "hangShow":
@@ -2893,8 +2926,8 @@ function gameTransition(c, state, s, a, actor) {
       if (!hg) throw new Error("Start the activity first.");
       if (act.at !== hg.at) throw new Error("The word has changed. Look at the new word.");
       if (hg.status !== "playing") throw new Error("This word is finished. Choose Next word.");
-      finishWord(c, hg, act.type === "hangShow" ? "shown" : "skipped");
-      if (act.type === "hangSkip" && hg.at < c.items.length - 1) s.hangman = hangmanAt(c, hg.at + 1, hg.results);
+      finishWord(c2, hg, act.type === "hangShow" ? "shown" : "skipped");
+      if (act.type === "hangSkip" && hg.at < c2.items.length - 1) s.hangman = hangmanAt(c2, hg.at + 1, hg.results);
       return true;
     }
     case "hangNext": {
@@ -2902,24 +2935,24 @@ function gameTransition(c, state, s, a, actor) {
       running();
       if (!actor.teacher) {
         learner();
-        if (c.settings.mode === "class") throw new Error("Your teacher moves on to the next word.");
+        if (c2.settings.mode === "class") throw new Error("Your teacher moves on to the next word.");
       }
       const hg = s.hangman;
       if (!hg) throw new Error("Start the activity first.");
       if (act.at !== hg.at) return true;
       if (hg.status === "playing") throw new Error("Finish this word first.");
-      if (hg.at >= c.items.length - 1) {
+      if (hg.at >= c2.items.length - 1) {
         hg.done = true;
         return true;
       }
-      s.hangman = hangmanAt(c, hg.at + 1, hg.results);
+      s.hangman = hangmanAt(c2, hg.at + 1, hg.results);
       return true;
     }
   }
   return false;
 }
-function gameStateForLearner(c, s, learnerId, out) {
-  if (c.kind === "pairedCrossword" && s.crossword) {
+function gameStateForLearner(c2, s, learnerId, out) {
+  if (c2.kind === "pairedCrossword" && s.crossword) {
     const role = s.crossword.roles[learnerId];
     out.crossword = {
       rows: s.crossword.rows,
@@ -2929,48 +2962,48 @@ function gameStateForLearner(c, s, learnerId, out) {
       partners: role ? Object.entries(s.crossword.roles).filter(([id, r]) => id !== learnerId && r !== role).map(([id]) => id) : []
     };
   }
-  if (c.kind === "hangman" && s.hangman) out.hangman = { ...structuredClone(s.hangman), suggestions: s.hangman.suggestions[learnerId] ? { [learnerId]: s.hangman.suggestions[learnerId] } : {} };
+  if (c2.kind === "hangman" && s.hangman) out.hangman = { ...structuredClone(s.hangman), suggestions: s.hangman.suggestions[learnerId] ? { [learnerId]: s.hangman.suggestions[learnerId] } : {} };
 }
-function gameConfigForLearner(c, s, learnerId, out) {
+function gameConfigForLearner(c2, s, learnerId, out) {
   if (s.phase === "revealed") return;
-  if (c.kind === "backToBoard") {
+  if (c2.kind === "backToBoard") {
     const b = s.board;
     if (b?.done) return;
-    const now = c.items[b?.at ?? 0]?.id;
+    const now = c2.items[b?.at ?? 0]?.id;
     out.items = !b || !boardShowing(b) || b.guesser === learnerId ? [] : out.items.filter((item) => item.id === now);
   }
-  if (c.kind === "pairedCrossword") {
+  if (c2.kind === "pairedCrossword") {
     const cw = s.crossword, role = cw?.roles[learnerId];
     const own = new Set(cw && role ? cw.slots.filter((x) => x.dir === sideOf(role)).map((x) => x.item) : []);
     out.items = out.items.filter((item) => own.has(item.id));
   }
-  if (c.kind === "hangman") {
+  if (c2.kind === "hangman") {
     const hg = s.hangman, finished = new Set((hg?.results ?? []).map((r) => r.item));
     if (hg && hg.status !== "playing") finished.add(hg.item);
     out.items = out.items.filter((item) => finished.has(item.id) || item.id === hg?.item).map((item) => finished.has(item.id) ? item : { id: item.id, title: "", content: [], ...item.clue ? { clue: item.clue } : {}, ...item.picture ? { picture: item.picture } : {} });
   }
 }
-function gameShareBlocked(c, s, learnerId) {
+function gameShareBlocked(c2, s, learnerId) {
   if (s.phase === "revealed") return null;
-  if (c.kind === "backToBoard" && boardShowing(s.board) && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
-  if (c.kind === "pairedCrossword" && s.crossword?.roles[learnerId]) return "This screen shows one learner\u2019s half of the crossword. Choose Show both halves first.";
+  if (c2.kind === "backToBoard" && boardShowing(s.board) && s.board.guesser !== learnerId) return "This screen shows the word on the board, so the guesser would see it. You can share the guesser\u2019s screen.";
+  if (c2.kind === "pairedCrossword" && s.crossword?.roles[learnerId]) return "This screen shows one learner\u2019s half of the crossword. Choose Show both halves first.";
   return null;
 }
-function gameResult(c, s, person, title) {
+function gameResult(c2, s, person, title) {
   const details = [];
-  let done = 0, total = c.items.length || 1, finished = false, correct = null;
-  if (c.kind === "backToBoard") {
+  let done = 0, total = c2.items.length || 1, finished = false, correct = null;
+  if (c2.kind === "backToBoard") {
     const b = s.board, team = teamOfPerson(s, person);
     done = b?.turns.length ?? 0;
     finished = !!b?.done;
-    if (c.settings.teamNames?.[team]) details.push({ label: "Team", value: c.settings.teamNames[team] });
+    if (c2.settings.teamNames?.[team]) details.push({ label: "Team", value: c2.settings.teamNames[team] });
     details.push({ label: "Points", value: String(b?.scores[team] ?? 0) });
     for (const t of b?.turns ?? []) if (t.guesser === person) details.push({ label: title(t.item), value: t.result === "got" ? "Guessed it" : "Skipped", correct: t.result === "got" });
   }
-  if (c.kind === "pairedCrossword") {
+  if (c2.kind === "pairedCrossword") {
     const cw = s.crossword, role = cw?.roles[person];
     if (cw && role) {
-      const theirs = cw.slots.filter((x) => x.dir !== sideOf(role)), right = wordsRight(c, cw, role, s.answers[person]), given = givenCells(cw, role, wordsOf(c)), cells = s.answers[person] ?? {};
+      const theirs = cw.slots.filter((x) => x.dir !== sideOf(role)), right = wordsRight(c2, cw, role, s.answers[person]), given = givenCells(cw, role, wordsOf(c2)), cells = s.answers[person] ?? {};
       total = theirs.length || 1;
       done = right.length;
       finished = !!s.completed?.includes(person) || done === theirs.length;
@@ -2982,7 +3015,7 @@ function gameResult(c, s, person, title) {
       }
     }
   }
-  if (c.kind === "hangman") {
+  if (c2.kind === "hangman") {
     const hg = s.hangman;
     done = hg?.results.length ?? 0;
     finished = !!hg?.done && hg.status !== "playing";
@@ -3002,26 +3035,26 @@ var teamOf = (s, personId) => {
   const p = s.people.find((x) => x.id === personId);
   return p ? p.teamId ?? p.id : "";
 };
-var teamName2 = (c, s, team) => c.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
-function auctionOutcome(c, s, lot, selfTeam = "") {
+var teamName2 = (c2, s, team) => c2.settings.teamNames?.[team] ?? s.people.find((p) => p.id === team)?.name ?? "Team";
+function auctionOutcome(c2, s, lot, selfTeam = "") {
   if (!lot.winner) return "Nobody bought this sentence.";
-  const name = lot.winner === selfTeam ? s.people.some((p) => p.teamId) ? "Your team" : "You" : teamName2(c, s, lot.winner);
+  const name = lot.winner === selfTeam ? s.people.some((p) => p.teamId) ? "Your team" : "You" : teamName2(c2, s, lot.winner);
   return `${name} bought it for ${lot.paid}.${lot.tie.length > 1 ? ` A tie at ${lot.paid}. ${name} bid first.` : ""}`;
 }
-var teamsOf = (c, people) => {
-  const named = Object.keys(c.settings.teamNames ?? {}), all = [...new Set(people.map((p) => p.teamId ?? p.id))];
+var teamsOf = (c2, people) => {
+  const named = Object.keys(c2.settings.teamNames ?? {}), all = [...new Set(people.map((p) => p.teamId ?? p.id))];
   return [...named.filter((t) => all.includes(t)), ...all.filter((t) => !named.includes(t))];
 };
 var matchOf = (p, personId) => p?.matches.find((m) => m.people.includes(personId));
 var allHandedIn = (s) => s.people.length > 0 && s.people.every((p) => s.completed?.includes(p.id));
-function matchCorrect(c, p, people) {
+function matchCorrect(c2, p, people) {
   const cards = people.map((id) => p.cards[id]);
   if (cards.length < 2 || !cards.every(Boolean)) return false;
-  const faces = cards.map((card) => cardFace(c.items.find((i) => i.id === card.item), card.side));
-  return faces.some((face, n) => faces.every((other, k) => k === n || facesPair(c.items, face, other)));
+  const faces = cards.map((card) => cardFace(c2.items.find((i) => i.id === card.item), card.side));
+  return faces.some((face, n) => faces.every((other, k) => k === n || facesPair(c2.items, face, other)));
 }
-function dealPartners(c, people, random = Math.random) {
-  const order = shuffled(people.map((p) => p.id), random), items = shuffled(c.items.map((i) => i.id), random), cards = {};
+function dealPartners(c2, people, random = Math.random) {
+  const order = shuffled(people.map((p) => p.id), random), items = shuffled(c2.items.map((i) => i.id), random), cards = {};
   if (!items.length) return cards;
   const pairs = Math.floor(order.length / 2);
   for (let n = 0; n < pairs; n++) {
@@ -3032,43 +3065,43 @@ function dealPartners(c, people, random = Math.random) {
   if (order.length % 2) cards[order[order.length - 1]] = { item: items[0], side: pairs ? "b" : "a" };
   return cards;
 }
-function pairStart(c, s, random) {
-  if (c.kind === "sealedBids") {
-    const teams = teamsOf(c, s.people);
-    s.auction = { lot: 0, step: "ready", teams, balances: Object.fromEntries(teams.map((t) => [t, { left: budgetOf(c), stars: 0 }])), submitted: [], bids: [], ledger: [], done: false };
+function pairStart(c2, s, random) {
+  if (c2.kind === "sealedBids") {
+    const teams = teamsOf(c2, s.people);
+    s.auction = { lot: 0, step: "ready", teams, balances: Object.fromEntries(teams.map((t) => [t, { left: budgetOf(c2), stars: 0 }])), submitted: [], bids: [], ledger: [], done: false };
   }
-  if (c.kind === "findPartner") s.partners = { cards: dealPartners(c, s.people, random), proposals: {}, matches: [] };
-  if (c.kind === "caseConference") {
-    const roles = shuffled(c.items.filter((i) => !isEvidence(i)), random);
+  if (c2.kind === "findPartner") s.partners = { cards: dealPartners(c2, s.people, random), proposals: {}, matches: [] };
+  if (c2.kind === "caseConference") {
+    const roles = shuffled(c2.items.filter((i) => !isEvidence(i)), random);
     s.assignments = roles.length ? Object.fromEntries(s.people.map((p, n) => [p.id, [roles[n % roles.length].id]])) : {};
     s.caseRecord = null;
     s.agreed = [];
     s.submitted = false;
   }
-  gameStart(c, s);
+  gameStart(c2, s);
 }
-function pairJoin(c, s, person) {
-  if (c.kind === "sealedBids" && s.auction) {
+function pairJoin(c2, s, person) {
+  if (c2.kind === "sealedBids" && s.auction) {
     const team = person.teamId ?? person.id;
     if (!s.auction.balances[team]) {
       s.auction.teams.push(team);
-      s.auction.balances[team] = { left: budgetOf(c), stars: 0 };
+      s.auction.balances[team] = { left: budgetOf(c2), stars: 0 };
     }
   }
-  if (c.kind === "findPartner" && s.partners && c.items.length) {
+  if (c2.kind === "findPartner" && s.partners && c2.items.length) {
     const cards = Object.values(s.partners.cards), count = (item, side) => cards.filter((x) => x.item === item && x.side === side).length;
-    const lonely = c.items.find((i) => count(i.id, "a") !== count(i.id, "b"));
-    s.partners.cards[person.id] = lonely ? { item: lonely.id, side: count(lonely.id, "a") > count(lonely.id, "b") ? "b" : "a" } : { item: (c.items.find((i) => !count(i.id, "a")) ?? c.items[0]).id, side: "a" };
+    const lonely = c2.items.find((i) => count(i.id, "a") !== count(i.id, "b"));
+    s.partners.cards[person.id] = lonely ? { item: lonely.id, side: count(lonely.id, "a") > count(lonely.id, "b") ? "b" : "a" } : { item: (c2.items.find((i) => !count(i.id, "a")) ?? c2.items[0]).id, side: "a" };
   }
-  if (c.kind === "caseConference") {
-    const roles = c.items.filter((i) => !isEvidence(i));
+  if (c2.kind === "caseConference") {
+    const roles = c2.items.filter((i) => !isEvidence(i));
     if (roles.length) s.assignments[person.id] = [roles[(s.people.length - 1) % roles.length].id];
     s.submitted = false;
   }
-  gameJoin(c, s, person);
+  gameJoin(c2, s, person);
 }
-function settle2(c, au) {
-  const item = c.items[au.lot];
+function settle2(c2, au) {
+  const item = c2.items[au.lot];
   if (!item || au.ledger.some((l) => l.n === au.lot)) throw new Error("These bids are already revealed.");
   const positive = au.bids.filter((b) => b.amount > 0), top = Math.max(0, ...positive.map((b) => b.amount));
   const tied = positive.filter((b) => b.amount === top).sort((x, y) => x.at - y.at), winner = tied[0] ?? null, correct = item.verdict === "correct";
@@ -3079,22 +3112,22 @@ function settle2(c, au) {
   }
   au.ledger.push({ lot: item.id, n: au.lot, winner: winner?.team ?? null, paid: winner?.amount ?? 0, correct, tie: tied.length > 1 ? tied.map((b) => b.team) : [], bids: au.teams.map((team) => ({ team, amount: au.bids.find((b) => b.team === team)?.amount ?? null })) });
   au.step = "revealed";
-  if (au.lot >= c.items.length - 1) au.done = true;
+  if (au.lot >= c2.items.length - 1) au.done = true;
 }
-function pairTransition(c, state, s, a, actor) {
-  if (!PAIR_ACTIONS.includes(a.type)) return gameTransition(c, state, s, a, actor);
+function pairTransition(c2, state, s, a, actor) {
+  if (!PAIR_ACTIONS.includes(a.type)) return gameTransition(c2, state, s, a, actor);
   const act = a, member = state.people.some((p) => p.id === actor.id);
   const running = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
   const only = (kind) => {
-    if (c.kind !== kind) throw new Error("Use the controls for this activity.");
+    if (c2.kind !== kind) throw new Error("Use the controls for this activity.");
   };
   const learner = () => {
     if (actor.teacher || !member) throw new Error("Only learners in this activity can do this.");
   };
   const saveAccount = (itemId, value) => {
-    if (!c.items.some((i) => i.id === itemId) || typeof value !== "string" || value.length > 1e3) throw new Error("Write an answer of up to 1,000 characters.");
+    if (!c2.items.some((i) => i.id === itemId) || typeof value !== "string" || value.length > 1e3) throw new Error("Write an answer of up to 1,000 characters.");
     if (s.completed?.includes(actor.id)) throw new Error("You\u2019ve handed in your account. Choose Change my answers to edit it.");
     s.answers[actor.id] = { ...s.answers[actor.id], [itemId]: value };
   };
@@ -3115,10 +3148,10 @@ function pairTransition(c, state, s, a, actor) {
       } else if (act.step === "reveal") {
         if (au.step === "revealed") throw new Error("These bids are already revealed.");
         if (au.step !== "closed") throw new Error("Close bidding before you reveal the bids.");
-        settle2(c, au);
+        settle2(c2, au);
       } else if (act.step === "next") {
         if (au.step !== "revealed") throw new Error("Reveal the bids first.");
-        if (au.lot >= c.items.length - 1) throw new Error("That was the last sentence.");
+        if (au.lot >= c2.items.length - 1) throw new Error("That was the last sentence.");
         au.lot++;
         au.step = "ready";
         au.bids = [];
@@ -3139,7 +3172,7 @@ function pairTransition(c, state, s, a, actor) {
       const team = teamOf(state, actor.id);
       if (!au.balances[team]) {
         au.teams.push(team);
-        au.balances[team] = { left: budgetOf(c), stars: 0 };
+        au.balances[team] = { left: budgetOf(c2), stars: 0 };
       }
       const left = au.balances[team].left;
       if (!Number.isSafeInteger(act.amount) || act.amount < 0 || act.amount > left) throw new Error(`Bid a whole number from 0 to ${left}. A bid of 0 is a pass.`);
@@ -3164,7 +3197,7 @@ function pairTransition(c, state, s, a, actor) {
       running();
       learner();
       if (act.values && typeof act.values === "object") for (const [itemId, value] of Object.entries(act.values)) saveAccount(itemId, value);
-      if (c.items.some((i) => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error("Answer every question before you hand in.");
+      if (c2.items.some((i) => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error("Answer every question before you hand in.");
       s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       return true;
     }
@@ -3188,7 +3221,7 @@ function pairTransition(c, state, s, a, actor) {
         if (p.proposals[act.to] !== actor.id || theirs || !odd || mine.people.length >= 3) throw new Error("You already have a partner. Choose Not a match to look again.");
         mine.people.push(act.to);
         delete p.proposals[act.to];
-        mine.correct = matchCorrect(c, p, mine.people);
+        mine.correct = matchCorrect(c2, p, mine.people);
         mine.at = state.seq + 1;
         return true;
       }
@@ -3198,7 +3231,7 @@ function pairTransition(c, state, s, a, actor) {
         delete p.proposals[act.to];
         delete p.proposals[actor.id];
         const people = [act.to, actor.id];
-        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(c, p, people), at: state.seq + 1 });
+        p.matches.push({ id: `m${state.seq + 1}`, people, correct: matchCorrect(c2, p, people), at: state.seq + 1 });
       }
       return true;
     }
@@ -3224,7 +3257,7 @@ function pairTransition(c, state, s, a, actor) {
       running();
       learner();
       if (act.version !== (s.caseRecord?.version ?? 0)) throw new Error("Someone in your group has just changed the record. Read it again, then save.");
-      const decision = String(act.decision ?? "").trim().slice(0, 300), reasons = String(act.reasons ?? "").trim().slice(0, 2e3), options = c.settings.caseOptions ?? [];
+      const decision = String(act.decision ?? "").trim().slice(0, 300), reasons = String(act.reasons ?? "").trim().slice(0, 2e3), options = c2.settings.caseOptions ?? [];
       if (!decision) throw new Error("Write your group\u2019s decision.");
       if (options.length && !options.includes(decision)) throw new Error("Choose one of the decisions.");
       if (!reasons) throw new Error("Give at least one reason.");
@@ -3246,16 +3279,16 @@ function pairTransition(c, state, s, a, actor) {
   }
   return false;
 }
-function pairStateForLearner(c, s, learnerId, out) {
-  if (c.kind === "sealedBids" && s.auction) {
+function pairStateForLearner(c2, s, learnerId, out) {
+  if (c2.kind === "sealedBids" && s.auction) {
     const team = teamOf(s, learnerId);
     out.auction = { ...structuredClone(s.auction), bids: s.auction.bids.filter((b) => b.team === team).map((b) => ({ ...b })) };
   }
-  if (c.kind === "compareAccounts") {
+  if (c2.kind === "compareAccounts") {
     out.completed = [...s.completed ?? []];
     if (s.phase === "revealed" || allHandedIn(s)) out.answers = structuredClone(s.answers);
   }
-  if (c.kind === "findPartner" && s.partners && s.phase !== "revealed") {
+  if (c2.kind === "findPartner" && s.partners && s.phase !== "revealed") {
     const p = s.partners, mine = matchOf(p, learnerId), visible = /* @__PURE__ */ new Set([learnerId, ...mine?.people ?? []]);
     out.partners = {
       cards: Object.fromEntries(Object.entries(p.cards).filter(([id]) => visible.has(id)).map(([id, card]) => [id, { ...card }])),
@@ -3263,17 +3296,17 @@ function pairStateForLearner(c, s, learnerId, out) {
       matches: p.matches.map((m) => m.people.includes(learnerId) ? structuredClone(m) : { id: m.id, people: [...m.people], at: m.at })
     };
   }
-  if (c.kind === "caseConference" && s.phase === "revealed") out.assignments = structuredClone(s.assignments);
-  gameStateForLearner(c, s, learnerId, out);
+  if (c2.kind === "caseConference" && s.phase === "revealed") out.assignments = structuredClone(s.assignments);
+  gameStateForLearner(c2, s, learnerId, out);
 }
-function pairConfigForLearner(c, s, learnerId, out) {
-  gameConfigForLearner(c, s, learnerId, out);
+function pairConfigForLearner(c2, s, learnerId, out) {
+  gameConfigForLearner(c2, s, learnerId, out);
   if (s.phase === "revealed") return;
-  if (c.kind === "sealedBids") {
+  if (c2.kind === "sealedBids") {
     const settled = new Set((s.auction?.ledger ?? []).map((l) => l.lot));
     out.items = out.items.map((item) => settled.has(item.id) ? item : { ...item, verdict: null, correction: "", note: "" });
   }
-  if (c.kind === "findPartner") {
+  if (c2.kind === "findPartner") {
     const p = s.partners, mine = matchOf(p, learnerId);
     const visible = [learnerId, ...mine?.people ?? []].map((id) => p?.cards[id]).filter((card) => !!card);
     out.items = out.items.filter((item) => visible.some((card) => card.item === item.id)).map((item) => {
@@ -3281,28 +3314,28 @@ function pairConfigForLearner(c, s, learnerId, out) {
       return { ...item, ...!a ? { title: "", content: [], picture: void 0 } : {}, ...!b ? { match: "", matchPicture: void 0 } : {} };
     });
   }
-  if (c.kind === "caseConference") {
+  if (c2.kind === "caseConference") {
     const own = new Set(s.assignments[learnerId] ?? []);
     out.items = out.items.filter((item) => isEvidence(item) || own.has(item.id));
   }
 }
-function pairShareBlocked(c, s, learnerId) {
+function pairShareBlocked(c2, s, learnerId) {
   if (s.phase === "revealed") return null;
-  if (c.kind === "compareAccounts" && !allHandedIn(s)) return "This screen shows one learner\u2019s answers. Wait until everyone has handed in, or choose Show all accounts.";
-  if (c.kind === "findPartner" && s.partners?.cards[learnerId]) return "This screen shows a learner\u2019s own card. Choose Show all matches first.";
-  if (c.kind === "caseConference" && s.assignments[learnerId]?.length) return "This screen shows a learner\u2019s own role. Choose Show all roles first.";
-  return gameShareBlocked(c, s, learnerId);
+  if (c2.kind === "compareAccounts" && !allHandedIn(s)) return "This screen shows one learner\u2019s answers. Wait until everyone has handed in, or choose Show all accounts.";
+  if (c2.kind === "findPartner" && s.partners?.cards[learnerId]) return "This screen shows a learner\u2019s own card. Choose Show all matches first.";
+  if (c2.kind === "caseConference" && s.assignments[learnerId]?.length) return "This screen shows a learner\u2019s own role. Choose Show all roles first.";
+  return gameShareBlocked(c2, s, learnerId);
 }
-function sealRoomState(c, s) {
-  if (c.kind !== "sealedBids" || !s.auction) return { state: s, sealed: null };
+function sealRoomState(c2, s) {
+  if (c2.kind !== "sealedBids" || !s.auction) return { state: s, sealed: null };
   return { state: { ...s, auction: { ...s.auction, bids: [] } }, sealed: { lot: s.auction.lot, bids: structuredClone(s.auction.bids) } };
 }
-function unsealRoomState(c, s, sealed) {
-  if (c.kind !== "sealedBids" || !s.auction) return s;
+function unsealRoomState(c2, s, sealed) {
+  if (c2.kind !== "sealedBids" || !s.auction) return s;
   const bids = sealed && sealed.lot === s.auction.lot && Array.isArray(sealed.bids) ? sealed.bids : [];
   return { ...s, auction: { ...s.auction, bids: structuredClone(bids) } };
 }
-var hasSealedPart = (c) => c.kind === "sealedBids";
+var hasSealedPart = (c2) => c2.kind === "sealedBids";
 var wordKey = (word) => word.toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, "");
 var bag = (text) => new Set(text.split(/\s+/).map(wordKey).filter(Boolean));
 function accountWords(text, others) {
@@ -3314,35 +3347,35 @@ function accountWords(text, others) {
 }
 var accountVerdict = (values) => values.length < 2 || values.some((v) => !v.trim()) ? null : sameAccount(values) ? "same" : "different";
 var sameAccount = (values) => values.length < 2 || values.every((v) => v.split(/\s+/).map(wordKey).filter(Boolean).join(" ") === values[0].split(/\s+/).map(wordKey).filter(Boolean).join(" "));
-function pairResult(c, s, person, title) {
-  if (isGameKind(c.kind)) return gameResult(c, s, person, title);
+function pairResult(c2, s, person, title) {
+  if (isGameKind(c2.kind)) return gameResult(c2, s, person, title);
   const details = [];
   let done = 0, total = 1, finished = false, correct = null;
   const names2 = (ids) => ids.map((id) => s.people.find((p) => p.id === id)?.name ?? "Learner").join(", ");
-  if (c.kind === "sealedBids") {
+  if (c2.kind === "sealedBids") {
     const au = s.auction, team = teamOf(s, person);
-    total = c.items.length || 1;
+    total = c2.items.length || 1;
     done = au?.ledger.length ?? 0;
     finished = !!au?.done;
-    details.push({ label: "Team", value: teamName2(c, s, team) });
+    details.push({ label: "Team", value: teamName2(c2, s, team) });
     if (au?.balances[team]) details.push({ label: "Points left", value: String(au.balances[team].left) }, { label: "Stars", value: String(au.balances[team].stars) });
     for (const lot of au?.ledger ?? []) if (lot.winner === team) details.push({ label: title(lot.lot), value: `Bought for ${lot.paid}`, correct: lot.correct });
   }
-  if (c.kind === "compareAccounts") {
-    total = c.items.length || 1;
-    done = c.items.filter((i) => s.answers[person]?.[i.id]?.trim()).length;
+  if (c2.kind === "compareAccounts") {
+    total = c2.items.length || 1;
+    done = c2.items.filter((i) => s.answers[person]?.[i.id]?.trim()).length;
     finished = !!s.completed?.includes(person);
-    for (const item of c.items) if (s.answers[person]?.[item.id]) details.push({ label: title(item.id), value: s.answers[person][item.id] });
+    for (const item of c2.items) if (s.answers[person]?.[item.id]) details.push({ label: title(item.id), value: s.answers[person][item.id] });
   }
-  if (c.kind === "findPartner") {
-    const card = s.partners?.cards[person], m = matchOf(s.partners, person), item = c.items.find((i) => i.id === card?.item);
+  if (c2.kind === "findPartner") {
+    const card = s.partners?.cards[person], m = matchOf(s.partners, person), item = c2.items.find((i) => i.id === card?.item);
     done = Number(!!m);
     finished = !!m;
     correct = m ? !!m.correct : null;
     if (item && card) details.push({ label: "Card", value: card.side === "a" ? item.title || plainText(item.content) : item.match || item.matchPicture?.alt || "Picture" });
     if (m) details.push({ label: "Partner", value: names2(m.people.filter((id) => id !== person)), correct: !!m.correct });
   }
-  if (c.kind === "caseConference") {
+  if (c2.kind === "caseConference") {
     done = Number(s.agreed.includes(person));
     finished = !!s.submitted;
     for (const id of s.assignments[person] ?? []) details.push({ label: "Role", value: title(id) });
@@ -3386,7 +3419,7 @@ function heardPart(said, part) {
 }
 var names = (part) => Array.isArray(part) ? part : [part];
 function inside(said, short, long) {
-  const full = (c) => c.parts.flatMap(names).filter((n) => said.some((v) => heardPart(v, n) >= 0.95)).map((n) => spokenWords(n).filter((w) => !SMALL.has(w)).map(stem));
+  const full = (c2) => c2.parts.flatMap(names).filter((n) => said.some((v) => heardPart(v, n) >= 0.95)).map((n) => spokenWords(n).filter((w) => !SMALL.has(w)).map(stem));
   const small = full(short);
   return small.length > 0 && full(long).some((b) => small.every((a) => a.length < b.length && a.every((w) => b.includes(w))));
 }
@@ -3396,15 +3429,15 @@ var POSSIBLE = 0.45;
 function matchSpoken(heard, choices, most = 3) {
   const versions = (Array.isArray(heard) ? heard : [heard]).map(spokenWords).filter((v) => v.length);
   if (!versions.length) return { maybe: [] };
-  const scored = choices.map((c) => ({ id: c.id, score: Math.max(...versions.map((v, n) => c.parts.reduce((sum, p) => sum + Math.max(...names(p).map((n2) => heardPart(v, n2))), 0) / Math.max(1, c.parts.length) - Math.min(0.12, n * 0.04))) })).sort((a, b) => b.score - a.score);
+  const scored = choices.map((c2) => ({ id: c2.id, score: Math.max(...versions.map((v, n) => c2.parts.reduce((sum, p) => sum + Math.max(...names(p).map((n2) => heardPart(v, n2))), 0) / Math.max(1, c2.parts.length) - Math.min(0.12, n * 0.04))) })).sort((a, b) => b.score - a.score);
   const [first2, second] = scored;
   if (second && first2.score >= SURE && first2.score - second.score < CLEAR && first2.score - (scored[2]?.score ?? 0) >= CLEAR) {
-    const [a, b] = [first2, second].map((x) => choices.find((c) => c.id === x.id));
+    const [a, b] = [first2, second].map((x) => choices.find((c2) => c2.id === x.id));
     if (inside(versions, b, a)) return { sure: a.id, maybe: [a.id] };
     if (inside(versions, a, b)) return { sure: b.id, maybe: [b.id] };
   }
   if (first2 && first2.score >= SURE && first2.score - (second?.score ?? 0) >= CLEAR) return { sure: first2.id, maybe: [first2.id] };
-  return { maybe: scored.filter((c) => c.score >= POSSIBLE && c.score >= first2.score - 0.35).slice(0, most).map((c) => c.id) };
+  return { maybe: scored.filter((c2) => c2.score >= POSSIBLE && c2.score >= first2.score - 0.35).slice(0, most).map((c2) => c2.id) };
 }
 var heardOf = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard : [heard]).flatMap((v) => names(wanted).map((n) => heardPart(spokenWords(v), n))));
 
@@ -3440,11 +3473,11 @@ var forms = (heading) => {
 var lines = /* @__PURE__ */ new WeakMap();
 function sentences(g) {
   let all = lines.get(g);
-  if (!all) lines.set(g, all = g.side.flatMap((side, r) => g.top.flatMap((top, c) => {
-    const main = sentenceAt(g, r, c);
-    if (!main || !goesTogether(g, r, c)) return [];
+  if (!all) lines.set(g, all = g.side.flatMap((side, r) => g.top.flatMap((top, c2) => {
+    const main = sentenceAt(g, r, c2);
+    if (!main || !goesTogether(g, r, c2)) return [];
     const name = side.replace(/\s*\([^)]*\)/, "").trim();
-    return [{ r, c, ways: [main, ...otherWays(g, r, c)].map(words2), verb: g.pattern === "verbs" ? forms(top) : /* @__PURE__ */ new Set(), names: new Set(/^[A-Z]/.test(name) && name !== "I" ? words2(name) : []) }];
+    return [{ r, c: c2, ways: [main, ...otherWays(g, r, c2)].map(words2), verb: g.pattern === "verbs" ? forms(top) : /* @__PURE__ */ new Set(), names: new Set(/^[A-Z]/.test(name) && name !== "I" ? words2(name) : []) }];
   })));
   return all;
 }
@@ -3496,12 +3529,12 @@ var bestFit = (versions, s) => {
   return best;
 };
 var versionsOf = (heard) => heard.slice(0, 6).flatMap((h) => readings(String(h).slice(0, 240))).filter((v) => v.length);
-function judge(heard, g, r, c) {
-  const s = sentences(g).find((x) => x.r === r && x.c === c), versions = versionsOf(heard);
+function judge(heard, g, r, c2) {
+  const s = sentences(g).find((x) => x.r === r && x.c === c2), versions = versionsOf(heard);
   if (!s || !versions.length) return { ok: false, why: "again" };
   if (isPlain(g)) {
     const p = hearSquare(heard, g);
-    return p.sure === cellId(r, c) || !p.sure && p.maybe.includes(cellId(r, c)) && p.maybe.length < 3 ? { ok: true } : { ok: false, why: p.sure ? "other" : "again" };
+    return p.sure === cellId(r, c2) || !p.sure && p.maybe.includes(cellId(r, c2)) && p.maybe.length < 3 ? { ok: true } : { ok: false, why: p.sure ? "other" : "again" };
   }
   const f2 = bestFit(versions, s);
   if (f2.ok) return { ok: true };
@@ -3544,9 +3577,9 @@ function waysToHear(heading) {
   return all;
 }
 function hearSquare(heard, g) {
-  const cells = g.side.flatMap((_, r) => g.top.map((_2, c) => cellId(r, c))).filter((id) => {
-    const [r, c] = id.split(":").map(Number);
-    return goesTogether(g, r, c);
+  const cells = g.side.flatMap((_, r) => g.top.map((_2, c2) => cellId(r, c2))).filter((id) => {
+    const [r, c2] = id.split(":").map(Number);
+    return goesTogether(g, r, c2);
   });
   if (!isPlain(g)) {
     const versions = versionsOf(heard);
@@ -3554,8 +3587,8 @@ function hearSquare(heard, g) {
     const right = sentences(g).filter((s) => bestFit(versions, s).ok).map((s) => cellId(s.r, s.c));
     if (right.length === 1) return { sure: right[0], maybe: right };
     const m = matchSpoken([...heard], cells.map((id) => {
-      const [r, c] = id.split(":").map(Number);
-      return { id, parts: [g.pattern === "compare" ? twoThings(g.side[r])[0] : g.side[r].replace(/\s*\([^)]*\)/, ""), g.top[c]] };
+      const [r, c2] = id.split(":").map(Number);
+      return { id, parts: [g.pattern === "compare" ? twoThings(g.side[r])[0] : g.side[r].replace(/\s*\([^)]*\)/, ""), g.top[c2]] };
     }));
     return right.length ? { maybe: right } : m;
   }
@@ -3564,7 +3597,7 @@ function hearSquare(heard, g) {
     const said = " " + open(String(h).slice(0, 120)).replace(/(\d),(?=\d{3})/g, "$1").replace(/(\d)(?!st|nd|rd|th|\d|\s)/g, "$1 ").replace(/(st|nd|rd|th)(?=[a-z])/g, "$1").replace(/[^\p{L}\p{N}']+/gu, " ").trim() + " ";
     const exact = said.trim(), loose = (t) => t.replace(fill, " ").replace(/\s+/g, " ").trim(), a = loose(said), here = [];
     for (const id of cells) {
-      const [r, c] = id.split(":").map(Number), tops = waysToHear(g.top[c]), sides = waysToHear(g.side[r]);
+      const [r, c2] = id.split(":").map(Number), tops = waysToHear(g.top[c2]), sides = waysToHear(g.side[r]);
       const same2 = (x, y) => {
         const j = `${x} ${y}`, k = loose(j);
         return exact === j || a === k && !!k || a.replace(/ /g, "") === k.replace(/ /g, "");
@@ -3575,8 +3608,8 @@ function hearSquare(heard, g) {
   }
   if (!found.length) {
     const m = matchSpoken([...heard], cells.map((id) => {
-      const [r, c] = id.split(":").map(Number);
-      return { id, parts: [g.side[r], g.top[c]] };
+      const [r, c2] = id.split(":").map(Number);
+      return { id, parts: [g.side[r], g.top[c2]] };
     }));
     return g.side.some((x) => x.length < 3) || g.top.some((x) => x.length < 3) ? { maybe: [] } : m;
   }
@@ -3594,20 +3627,20 @@ var FLEETS = {
 };
 var mostShips = (squares) => FLEETS[squares]?.length ?? 4;
 var usualShips = (squares) => squares <= 5 ? 3 : squares === 6 ? 4 : 5;
-function fleetOf(c) {
-  const size = c.settings.gridSquares ?? 6, n = Math.max(2, Math.min(mostShips(size), Math.round(Number(c.settings.gridShips ?? usualShips(size))) || 3));
+function fleetOf(c2) {
+  const size = c2.settings.gridSquares ?? 6, n = Math.max(2, Math.min(mostShips(size), Math.round(Number(c2.settings.gridShips ?? usualShips(size))) || 3));
   return FLEETS[size].slice(0, n).sort((a, b) => b.long - a.long);
 }
 var shipCells = (ship, long) => {
-  const [r, c] = cellAt(ship.cell);
-  return Array.from({ length: long }, (_, i) => cellId(r + (ship.down ? i : 0), c + (ship.down ? 0 : i)));
+  const [r, c2] = cellAt(ship.cell);
+  return Array.from({ length: long }, (_, i) => cellId(r + (ship.down ? i : 0), c2 + (ship.down ? 0 : i)));
 };
 var free = (w, cell) => {
-  const [r, c] = cellAt(cell);
-  return r >= 0 && c >= 0 && r < w.side.length && c < w.top.length && !w.not.includes(cell);
+  const [r, c2] = cellAt(cell);
+  return r >= 0 && c2 >= 0 && r < w.side.length && c2 < w.top.length && !w.not.includes(cell);
 };
-function badFleet(c, ships) {
-  const w = gridWords(c), kinds = fleetOf(c), used = /* @__PURE__ */ new Set();
+function badFleet(c2, ships) {
+  const w = gridWords(c2), kinds = fleetOf(c2), used = /* @__PURE__ */ new Set();
   if (ships.length !== kinds.length || kinds.some((k) => ships.filter((s) => s.id === k.id).length !== 1)) return "Put all your ships on the sea first.";
   for (const s of ships) for (const cell of shipCells(s, kinds.find((k) => k.id === s.id).long)) {
     if (!free(w, cell)) return "A ship can\u2019t lie there. Move it to free squares.";
@@ -3616,20 +3649,20 @@ function badFleet(c, ships) {
   }
   return null;
 }
-function placesFor(c, long, taken) {
-  const w = gridWords(c), out = [];
+function placesFor(c2, long, taken) {
+  const w = gridWords(c2), out = [];
   for (const down of [false, true]) w.side.forEach((_, r) => w.top.forEach((_2, k) => {
     const p = { cell: cellId(r, k), down };
     if (shipCells({ id: "", ...p }, long).every((x) => free(w, x) && !taken.has(x))) out.push(p);
   }));
   return out;
 }
-function randomFleet(c, random = Math.random) {
-  const kinds = fleetOf(c);
+function randomFleet(c2, random = Math.random) {
+  const kinds = fleetOf(c2);
   for (let tries = 0; tries < 160; tries++) {
     const taken = /* @__PURE__ */ new Set(), near = /* @__PURE__ */ new Set(), out = [];
     for (const k of kinds) {
-      const all = placesFor(c, k.long, taken), clear = tries < 120 ? all.filter((p2) => shipCells({ id: "", ...p2 }, k.long).every((x) => !near.has(x))) : all;
+      const all = placesFor(c2, k.long, taken), clear = tries < 120 ? all.filter((p2) => shipCells({ id: "", ...p2 }, k.long).every((x) => !near.has(x))) : all;
       if (!clear.length) break;
       const p = clear[Math.floor(random() * clear.length)];
       out.push({ id: k.id, ...p });
@@ -3644,23 +3677,23 @@ function randomFleet(c, random = Math.random) {
   return null;
 }
 var newShips = () => ({ fleet: both(() => []), ready: both(() => false), shots: both(() => ({})), sunk: both(() => []), pending: null, last: null, turns: both(() => 0) });
-function shotAt(c, s, side, cell) {
-  const kinds = fleetOf(c), ship = s.fleet[side].find((x) => shipCells(x, kinds.find((k) => k.id === x.id)?.long ?? 0).includes(cell));
+function shotAt(c2, s, side, cell) {
+  const kinds = fleetOf(c2), ship = s.fleet[side].find((x) => shipCells(x, kinds.find((k) => k.id === x.id)?.long ?? 0).includes(cell));
   if (!ship) return { is: "miss" };
   const rest = shipCells(ship, kinds.find((k) => k.id === ship.id).long).filter((x) => x !== cell && s.shots[side][x] !== "hit");
   return { is: rest.length ? "hit" : "sunk", ship };
 }
-function placeFleet(c, g, side, ships, now) {
-  const s = g.ships, bad = badFleet(c, ships);
+function placeFleet(c2, g, side, ships, now) {
+  const s = g.ships, bad = badFleet(c2, ships);
   if (bad) throw new Error(bad);
   s.fleet = { ...s.fleet, [side]: ships.map((x) => ({ id: x.id, cell: x.cell, down: x.down === true })) };
   s.ready = { ...s.ready, [side]: true };
   if (s.ready.a && s.ready.b) {
     g.step = "fire";
-    if (c.settings.gridMinutes) g.ends = now + c.settings.gridMinutes * 6e4;
+    if (c2.settings.gridMinutes) g.ends = now + c2.settings.gridMinutes * 6e4;
   }
 }
-function nextTurn(c, g) {
+function nextTurn(c2, g) {
   const s = g.ships, by = g.turn;
   s.turns = { ...s.turns, [by]: s.turns[by] + 1 };
   g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
@@ -3668,7 +3701,7 @@ function nextTurn(c, g) {
   g.tries = 0;
   g.step = "fire";
   g.turn = across(by);
-  const most = c.settings.gridTurns ?? 0;
+  const most = c2.settings.gridTurns ?? 0;
   if (most && s.turns.a >= most && s.turns.b >= most) endShips(g);
 }
 function endShips(g) {
@@ -3680,8 +3713,8 @@ function fireAt(g, cell) {
   g.step = "answer";
   g.slip = null;
 }
-function landed(c, g) {
-  const s = g.ships, { by, cell } = s.pending, at = across(by), { is, ship } = shotAt(c, s, at, cell);
+function landed(c2, g) {
+  const s = g.ships, { by, cell } = s.pending, at = across(by), { is, ship } = shotAt(c2, s, at, cell);
   s.shots = { ...s.shots, [at]: { ...s.shots[at], [cell]: is === "miss" ? "miss" : "hit" } };
   if (is === "sunk") s.sunk = { ...s.sunk, [at]: [...s.sunk[at], ship.id] };
   s.last = { by, cell, is, n: g.n + 1, ...is === "sunk" ? { ship: ship.id } : {} };
@@ -3691,15 +3724,15 @@ function landed(c, g) {
     win(g, by);
     return;
   }
-  if (is !== "miss" && c.settings.gridAgain) {
+  if (is !== "miss" && c2.settings.gridAgain) {
     g.step = "fire";
     g.slip = null;
     g.tries = 0;
     g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
-  } else nextTurn(c, g);
+  } else nextTurn(c2, g);
 }
-function computerShot(c, g, random) {
-  const w = gridWords(c), s = g.ships, at = across(g.turn), shots = s.shots[at], kinds = fleetOf(c);
+function computerShot(c2, g, random) {
+  const w = gridWords(c2), s = g.ships, at = across(g.turn), shots = s.shots[at], kinds = fleetOf(c2);
   const down = new Set(s.fleet[at].filter((x) => s.sunk[at].includes(x.id)).flatMap((x) => shipCells(x, kinds.find((k) => k.id === x.id).long)));
   const open2 = w.side.flatMap((_, r) => w.top.map((_2, k) => cellId(r, k))).filter((x) => free(w, x) && !shots[x]);
   const hit = (r, k) => shots[cellId(r, k)] === "hit" && !down.has(cellId(r, k)), careless = random() < 0.6;
@@ -3794,8 +3827,8 @@ var bare = (name) => name.trim().replace(/^(?:a|an|the|my)\s+/i, "");
 function secretFrom(name, names2, points, more = []) {
   return { name, names: [.../* @__PURE__ */ new Set([name, bare(name), ...names2])].filter(Boolean), cells: points.map(cellOf), more: more.map((l) => l.map((p) => p.map((v) => Math.round(v * 100) / 100).join(",")).join(" ")) };
 }
-function badDrawing(c, cells, name) {
-  const w = gridWords(c);
+function badDrawing(c2, cells, name) {
+  const w = gridWords(c2);
   if (!Array.isArray(cells) || cells.length < SECRET.points) return `Draw at least ${SECRET.points} points.`;
   if (cells.length > SECRET.most) return `That\u2019s a lot to say. Use ${SECRET.most} points at most.`;
   if (cells.some((x, i) => {
@@ -3805,64 +3838,64 @@ function badDrawing(c, cells, name) {
   if (!name.trim()) return "Say what your picture is.";
   return null;
 }
-function picturesFor(c) {
-  const w = gridWords(c), rows = w.side.length, cols = w.top.length, ok = (p) => p.cells.every((x) => !w.not.includes(x));
+function picturesFor(c2) {
+  const w = gridWords(c2), rows = w.side.length, cols = w.top.length, ok = (p) => p.cells.every((x) => !w.not.includes(x));
   const make = (p) => {
     const at2 = fitted(p.line, cols, rows), ours2 = "names" in p;
     return at2 ? [{ id: p.id, level: ours2 ? p.level : 0, ...secretFrom(ours2 ? p.names[0] : p.name, ours2 ? p.names : [], at2, ours2 ? fittedMore(p, cols, rows) : []) }] : [];
   };
-  const mine = (c.settings.gridMine ?? []).filter((p) => p.name?.trim() && p.line?.trim()).flatMap(make).filter((p) => ok(p) && p.cells.length >= SECRET.points);
+  const mine = (c2.settings.gridMine ?? []).filter((p) => p.name?.trim() && p.line?.trim()).flatMap(make).filter((p) => ok(p) && p.cells.length >= SECRET.points);
   if (mine.length >= 2) return mine;
-  const ours = LINE_PICTURES.flatMap(make).filter(ok), level = c.settings.gridLevel ?? 2, at = ours.filter((p) => p.level === level);
+  const ours = LINE_PICTURES.flatMap(make).filter(ok), level = c2.settings.gridLevel ?? 2, at = ours.filter((p) => p.level === level);
   return [...mine, ...at.length >= 6 ? at : ours];
 }
-function twoPictures(c, used, random) {
-  const all = picturesFor(c), fresh = all.filter((p) => !used.includes(p.name)), from = fresh.length >= 2 ? fresh : all;
+function twoPictures(c2, used, random) {
+  const all = picturesFor(c2), fresh = all.filter((p) => !used.includes(p.name)), from = fresh.length >= 2 ? fresh : all;
   if (from.length < 2) return null;
   const one = from[Math.floor(random() * from.length)], rest = from.filter((p) => p.name !== one.name).map((p) => ({ p, d: Math.abs(p.cells.length - one.cells.length) + random() * 2.5 })).sort((x, y) => x.d - y.d);
   const clean3 = ({ name, names: names2, cells, more }) => ({ name, names: names2, cells, more });
   return rest.length ? [clean3(one), clean3(rest[0].p)] : null;
 }
-function startSecret(c, g, random, now) {
-  const used = g.secret?.used ?? [], two = twoPictures(c, used, random);
+function startSecret(c2, g, random, now) {
+  const used = g.secret?.used ?? [], two = twoPictures(c2, used, random);
   g.secret = { pictures: both(() => null), marks: both(() => []), sizes: both(() => 0), wrong: null, told: null, waits: both(() => false), guess: null, misses: both(() => 0), stars: both(() => 0), done: both(() => false), used };
   g.turn = g.round % 2 ? "b" : "a";
-  if (c.settings.gridDraw && !(g.sides.a.computer && g.sides.b.computer)) {
+  if (c2.settings.gridDraw && !(g.sides.a.computer && g.sides.b.computer)) {
     g.step = "place";
-    for (const id of ["a", "b"]) if (g.sides[id].computer && two) setPicture(c, g, id, two[1], now);
+    for (const id of ["a", "b"]) if (g.sides[id].computer && two) setPicture(c2, g, id, two[1], now);
     return;
   }
   if (!two) throw new Error("No picture fits this grid. Use more headings, or draw your own pictures.");
   const [long, short] = [...two].sort((x, y) => y.cells.length - x.cells.length);
-  setPicture(c, g, g.turn, long, now);
-  setPicture(c, g, across(g.turn), short, now);
+  setPicture(c2, g, g.turn, long, now);
+  setPicture(c2, g, across(g.turn), short, now);
 }
-function setPicture(c, g, side, p, now) {
+function setPicture(c2, g, side, p, now) {
   const s = g.secret;
   s.pictures = { ...s.pictures, [side]: p };
   s.sizes = { ...s.sizes, [side]: p.cells.length };
   s.used = [...s.used, p.name].slice(-40);
   if (s.pictures.a && s.pictures.b) {
     g.step = "tell";
-    if (c.settings.gridMinutes) g.ends = now + c.settings.gridMinutes * 6e4;
+    if (c2.settings.gridMinutes) g.ends = now + c2.settings.gridMinutes * 6e4;
   }
 }
 var nextPoint = (s, side) => s.pictures[side]?.cells[s.marks[side].length];
-function pass(c, g) {
+function pass(c2, g) {
   const s = g.secret, by = g.turn, to = across(by);
   g.spoke = { ...g.spoke, [by]: g.spoke[by] + 1 };
   g.slip = null;
   g.tries = 0;
   s.wrong = null;
   s.told = null;
-  if (c.settings.gridWhole) return;
+  if (c2.settings.gridWhole) return;
   if (s.waits[by]) {
     s.waits = { ...s.waits, [by]: false };
     return;
   }
   g.turn = to;
 }
-function known(c, g, by, stars) {
+function known(c2, g, by, stars) {
   const s = g.secret, of = across(by);
   s.stars = { ...s.stars, [by]: Math.max(0, stars) };
   s.done = { ...s.done, [of]: true };
@@ -3870,14 +3903,14 @@ function known(c, g, by, stars) {
   s.told = null;
   g.slip = null;
   g.tries = 0;
-  if (!c.settings.gridWhole) {
+  if (!c2.settings.gridWhole) {
     win(g, by);
     return;
   }
   if (s.done.a && s.done.b) win(g, s.stars.a === s.stars.b ? "none" : s.stars.a > s.stars.b ? "a" : "b");
   else g.turn = across(of);
 }
-function markAt(c, g, cell) {
+function markAt(c2, g, cell) {
   const s = g.secret, by = g.turn;
   if (nextPoint(s, by) !== cell) {
     s.wrong = cell;
@@ -3885,8 +3918,8 @@ function markAt(c, g, cell) {
     return false;
   }
   s.marks = { ...s.marks, [by]: [...s.marks[by], cell] };
-  if (s.marks[by].length >= s.sizes[by]) known(c, g, across(by), 1 - Math.min(1, s.misses[across(by)]) * (c.settings.gridWhole ? 1 : 0));
-  else pass(c, g);
+  if (s.marks[by].length >= s.sizes[by]) known(c2, g, across(by), 1 - Math.min(1, s.misses[across(by)]) * (c2.settings.gridWhole ? 1 : 0));
+  else pass(c2, g);
   return true;
 }
 var starsNow = (s, by) => {
@@ -3902,22 +3935,22 @@ function isGuess(said, p) {
     });
   });
 }
-function guess(c, g, by, said) {
+function guess(c2, g, by, said) {
   const s = g.secret, p = s.pictures[across(by)], right = isGuess(said, p);
   s.guess = { by, name: right ? p.name : String(said[0] ?? "").slice(0, 60), right, n: g.n + 1 };
   if (right) {
-    known(c, g, by, starsNow(s, by) - (c.settings.gridWhole ? Math.min(1, s.misses[by]) : 0));
+    known(c2, g, by, starsNow(s, by) - (c2.settings.gridWhole ? Math.min(1, s.misses[by]) : 0));
     return;
   }
   s.misses = { ...s.misses, [by]: s.misses[by] + 1 };
-  if (!c.settings.gridWhole) s.waits = { ...s.waits, [by]: true };
+  if (!c2.settings.gridWhole) s.waits = { ...s.waits, [by]: true };
 }
-function computerGuess(c, g, by, random) {
+function computerGuess(c2, g, by, random) {
   const s = g.secret, of = across(by), part = s.marks[of].length / Math.max(1, s.sizes[of]), dice = random();
   if (s.waits[by] || s.done[of] || part < 0.55) return null;
   if (part >= 0.8 && dice < 0.2) return s.pictures[of].name;
   if (part < 0.8 && dice < 0.12 && !s.misses[by]) {
-    const other = picturesFor(c).filter((p) => p.name !== s.pictures[of].name);
+    const other = picturesFor(c2).filter((p) => p.name !== s.pictures[of].name);
     return other[Math.floor(random() * other.length)]?.name ?? null;
   }
   return null;
@@ -3933,27 +3966,27 @@ function secretForLearner(g, out, mine) {
 }
 
 // src/communicative/gridgame/play.ts
-function startGrid(c, s, now, random = Math.random) {
-  if (!isGrid(c.kind)) return;
+function startGrid(c2, s, now, random = Math.random) {
+  if (!isGrid(c2.kind)) return;
   const was = s.grid ??= newGrid(), g = { ...newGrid(), round: was.round, n: was.n + 1, wins: was.wins, log: was.log, sides: gridSides(s.people), at: now, ...was.secret ? { secret: was.secret } : {} };
   s.grid = g;
-  if (c.kind === "ships") {
+  if (c2.kind === "ships") {
     startShips(g);
     for (const id of SIDES) if (g.sides[id].computer) {
-      const ships = randomFleet(c, random);
+      const ships = randomFleet(c2, random);
       if (!ships) throw new Error("The ships don\u2019t fit on this sea. Choose fewer ships or a larger sea.");
-      placeFleet(c, g, id, ships, now);
+      placeFleet(c2, g, id, ships, now);
     }
-  } else startSecret(c, g, random, now);
+  } else startSecret(c2, g, random, now);
   g.round++;
   follow2(s);
 }
-function joinGrid(c, s, person, now, random = Math.random) {
+function joinGrid(c2, s, person, now, random = Math.random) {
   const g = s.grid;
-  if (!isGrid(c.kind) || !g || s.phase !== "running" || sideOf2(g, person.id)) return;
+  if (!isGrid(c2.kind) || !g || s.phase !== "running" || sideOf2(g, person.id)) return;
   if (SIDES.some((id2) => g.sides[id2].computer || !g.sides[id2].who.length)) {
     s.grid = { ...g, log: [], wins: both(() => 0) };
-    startGrid(c, s, now, random);
+    startGrid(c2, s, now, random);
     return;
   }
   const id = g.sides.a.who.length <= g.sides.b.who.length ? "a" : "b", side = g.sides[id];
@@ -3961,33 +3994,33 @@ function joinGrid(c, s, person, now, random = Math.random) {
   follow2(s);
 }
 var strings2 = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string" && !!x.trim()).slice(0, 8).map((x) => x.slice(0, 240));
-function tellPoint(c, g, cell) {
+function tellPoint(c2, g, cell) {
   const first2 = g.tries === 0, from = g.turn, who = speakerOf(g, from), to = speakerOf(g, across(from)), want = nextPoint(g.secret, from);
-  const ok = markAt(c, g, cell);
+  const ok = markAt(c2, g, cell);
   if (!g.sides[from].computer) note(g, { side: from, who, cell: want, ok, first: first2 });
   if (!g.sides[across(from)].computer) note(g, { side: across(from), who: to, cell: want, ok, first: first2, heard: true });
 }
-function computerMove2(c, g, random) {
+function computerMove2(c2, g, random) {
   const me = moverOf(g);
-  if (g.step === "answer") return landed(c, g);
+  if (g.step === "answer") return landed(c2, g);
   if (g.step === "fire") {
-    const cell = computerShot(c, g, random);
+    const cell = computerShot(c2, g, random);
     g.shown = null;
     note(g, { side: me, who: speakerOf(g, me), cell, ok: true, first: true });
     return fireAt(g, cell);
   }
-  const s = g.secret, idea = c.settings.gridWhole ? null : computerGuess(c, g, me, random);
+  const s = g.secret, idea = c2.settings.gridWhole ? null : computerGuess(c2, g, me, random);
   if (idea) {
-    guess(c, g, me, [idea]);
+    guess(c2, g, me, [idea]);
     if (g.winner) return;
   }
   s.told = { cell: nextPoint(s, me), n: g.n + 1 };
 }
-function gridTransition(c, s, a, actor, now, random = Math.random) {
+function gridTransition(c2, s, a, actor, now, random = Math.random) {
   if (!a.type.startsWith("grid")) return false;
-  if (!isGrid(c.kind) || !s.grid) throw new Error("Use the controls for this activity.");
+  if (!isGrid(c2.kind) || !s.grid) throw new Error("Use the controls for this activity.");
   if (s.phase !== "running") throw new Error("Wait for your teacher to start.");
-  const act = a, g = s.grid, w = sameWords2(c), mover = moverOf(g), mine = sideOf2(g, actor.id), secret = c.kind === "secretPicture";
+  const act = a, g = s.grid, w = sameWords2(c2), mover = moverOf(g), mine = sideOf2(g, actor.id), secret = c2.kind === "secretPicture";
   if (g.ends && now >= g.ends && g.step !== "won") {
     if (secret) endSecret(g);
     else endShips(g);
@@ -4012,14 +4045,14 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       if (act.type === "gridPlace") {
         if (secret) throw new Error("Use the controls for this activity.");
         if (g.ships.ready[side]) throw new Error("Your ships are already on the sea.");
-        placeFleet(c, g, side, Array.isArray(act.ships) ? act.ships : [], now);
+        placeFleet(c2, g, side, Array.isArray(act.ships) ? act.ships : [], now);
         break;
       }
       if (!secret) throw new Error("Use the controls for this activity.");
       if (g.secret.pictures[side]) throw new Error("Your picture is ready.");
-      const cells = strings22(act.cells), name = String(act.name ?? "").trim().slice(0, 40), bad = badDrawing(c, cells, name);
+      const cells = strings22(act.cells), name = String(act.name ?? "").trim().slice(0, 40), bad = badDrawing(c2, cells, name);
       if (bad) throw new Error(bad);
-      setPicture(c, g, side, { name, names: [name, name.replace(/^(?:a|an|the|my)\s+/i, "")], cells, more: [] }, now);
+      setPicture(c2, g, side, { name, names: [name, name.replace(/^(?:a|an|the|my)\s+/i, "")], cells, more: [] }, now);
       break;
     }
     case "gridSay": {
@@ -4035,7 +4068,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
           g.slip = { why: "again", cell: "", ...h.maybe.length ? { word: h.maybe.slice(0, 2).join(" ") } : {} };
           break;
         }
-        tellPoint(c, g, cell2);
+        tellPoint(c2, g, cell2);
         break;
       }
       at("fire");
@@ -4058,7 +4091,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       }
       g.slip = { why: j.why, cell, ...j.word ? { word: j.word } : {} };
       if (g.tries >= 2) {
-        nextTurn(c, g);
+        nextTurn(c2, g);
         g.shown = { by, cell, n: g.n + 1 };
       }
       break;
@@ -4066,9 +4099,9 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
     case "gridAnswer": {
       at("answer");
       turn(mover);
-      const { cell } = g.ships.pending, { is } = shotAt(c, g.ships, mover, cell), short = shortAnswer(w, ...cellAt(cell), true);
+      const { cell } = g.ships.pending, { is } = shotAt(c2, g.ships, mover, cell), short = shortAnswer(w, ...cellAt(cell), true);
       if (act.is !== is && !(short && is === "sunk" && act.is === "hit")) throw new Error(is === "miss" ? "Look at your sea again. There\u2019s no ship there." : is === "sunk" && act.is === "hit" ? "Look again. That was the last part of this ship." : is === "hit" && act.is === "sunk" ? "Look again. Part of this ship is still there." : "Look at your sea again. There\u2019s a ship there.");
-      landed(c, g);
+      landed(c2, g);
       break;
     }
     case "gridMark": {
@@ -4079,7 +4112,7 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       const cell = String(act.cell ?? "");
       if (!/^\d+:\d+$/.test(cell)) throw new Error("Choose a point.");
       g.secret.guess = null;
-      tellPoint(c, g, cell);
+      tellPoint(c2, g, cell);
       if (g.secret.told) g.secret.told = { ...g.secret.told, n: g.n + 1 };
       break;
     }
@@ -4088,17 +4121,17 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       at("tell");
       const side = mine ?? (actor.teacher ? across(g.turn) : null);
       if (!side) throw new Error("Wait for your turn.");
-      if (c.settings.gridWhole && side === g.turn) throw new Error("Tell them your picture first.");
+      if (c2.settings.gridWhole && side === g.turn) throw new Error("Tell them your picture first.");
       if (g.secret.waits[side]) throw new Error("Wait for the next point, then guess again.");
       const said = strings2(act.said);
       if (!said.length) throw new Error("Say it or type it first.");
       if (!g.secret.marks[across(side)].length) throw new Error("Wait until there is a line to look at.");
-      guess(c, g, side, said);
+      guess(c2, g, side, said);
       break;
     }
     case "gridComputer":
       if (!mover || !g.sides[mover].computer || act.n !== g.n) throw new Error("Wait for the next turn.");
-      computerMove2(c, g, random);
+      computerMove2(c2, g, random);
       break;
     case "gridTime":
       return true;
@@ -4107,25 +4140,25 @@ function gridTransition(c, s, a, actor, now, random = Math.random) {
       if (!actor.teacher && !longEnough(g, now)) throw new Error("Give them a little longer.");
       if (g.step === "place") {
         for (const id of SIDES) if (secret ? !g.secret.pictures[id] : !g.ships.ready[id]) {
-          if (!secret) placeFleet(c, g, id, randomFleet(c, random), now);
+          if (!secret) placeFleet(c2, g, id, randomFleet(c2, random), now);
           else {
-            const all = picturesFor(c).filter((p2) => p2.name !== g.secret.pictures[across(id)]?.name), p = all[Math.floor(random() * all.length)];
+            const all = picturesFor(c2).filter((p2) => p2.name !== g.secret.pictures[across(id)]?.name), p = all[Math.floor(random() * all.length)];
             if (!p) throw new Error("No picture fits this grid.");
-            setPicture(c, g, id, { name: p.name, names: p.names, cells: p.cells, more: p.more }, now);
+            setPicture(c2, g, id, { name: p.name, names: p.names, cells: p.cells, more: p.more }, now);
           }
         }
-      } else if (g.step === "answer") landed(c, g);
+      } else if (g.step === "answer") landed(c2, g);
       else if (g.step === "fire") {
         g.shown = null;
-        nextTurn(c, g);
+        nextTurn(c2, g);
       } else {
         const cell = nextPoint(g.secret, g.turn);
-        markAt(c, g, cell);
+        markAt(c2, g, cell);
       }
       break;
     case "gridNext":
       if (!actor.teacher && (g.step !== "won" || !mine)) throw new Error("Finish this game first.");
-      startGrid(c, s, now, random);
+      startGrid(c2, s, now, random);
       return true;
     default:
       return false;
@@ -4148,9 +4181,9 @@ function gridForLearner(s, out, learnerId) {
 }
 
 // src/communicative/state.ts
-function initialActivity(c, people, random = Math.random) {
+function initialActivity(c2, people, random = Math.random) {
   const deckMap = {};
-  if (c.kind === "memory") for (const item of c.items) for (const side of ["a", "b"]) {
+  if (c2.kind === "memory") for (const item of c2.items) for (const side of ["a", "b"]) {
     let id = "";
     for (let tries = 0; tries < 32; tries++) {
       id = Math.floor(random() * 4294967295).toString(36) + Math.floor(random() * 4294967295).toString(36);
@@ -4169,28 +4202,28 @@ function initialActivity(c, people, random = Math.random) {
     actorRevisions: {},
     seq: 0,
     phase: "ready",
-    people: c.settings.turnOrder === "random" ? shuffled(people, random) : [...people],
+    people: c2.settings.turnOrder === "random" ? shuffled(people, random) : [...people],
     turn: 0,
     positions: Object.fromEntries(people.map((p) => [p.id, 0])),
     skip: {},
     scores: {},
     die: null,
     coin: null,
-    order: ["strips", "dominoes", "ranking", "speaking"].includes(c.kind) ? shuffled(c.items.map((i) => i.id), random) : c.items.map((i) => i.id),
+    order: ["strips", "dominoes", "ranking", "speaking"].includes(c2.kind) ? shuffled(c2.items.map((i) => i.id), random) : c2.items.map((i) => i.id),
     agreed: [],
     submitted: false,
     checked: false,
     correct: null,
-    cards: c.kind === "bingo" ? bingoCards(c, people, random) : {},
+    cards: c2.kind === "bingo" ? bingoCards(c2, people, random) : {},
     marked: {},
     called: [],
     currentCall: null,
     claims: {},
     faceUp: [],
     won: {},
-    ...c.kind === "memory" ? { taken: {} } : {},
+    ...c2.kind === "memory" ? { taken: {} } : {},
     deckMap,
-    deck: c.kind === "memory" ? shuffled(Object.keys(deckMap), random) : [],
+    deck: c2.kind === "memory" ? shuffled(Object.keys(deckMap), random) : [],
     assignments: {},
     cardIndex: 0,
     round: 0,
@@ -4200,17 +4233,17 @@ function initialActivity(c, people, random = Math.random) {
     found: {},
     startedAt: null,
     endsAt: null,
-    ...c.kind === "tiles" ? dealTiles(c, random) : {},
-    ...c.kind === "snap" ? dealSnap(c, random) : {},
-    ...c.kind === "counters" ? startCounters(c, people) : {},
-    ...c.kind === "goFish" ? { fish: newFish() } : {},
-    ...isGrid(c.kind) ? { grid: newGrid() } : {}
+    ...c2.kind === "tiles" ? dealTiles(c2, random) : {},
+    ...c2.kind === "snap" ? dealSnap(c2, random) : {},
+    ...c2.kind === "counters" ? startCounters(c2, people) : {},
+    ...c2.kind === "goFish" ? { fish: newFish() } : {},
+    ...isGrid(c2.kind) ? { grid: newGrid() } : {}
   };
 }
-function joinDominoes(c, s, id, random = Math.random) {
-  if (c.kind !== "dominoes" || !s.hands || !s.line || s.hands[id]) return;
-  if (c.settings.dominoPlay === "solo") {
-    const ids = c.items.map((i) => i.id), first2 = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
+function joinDominoes(c2, s, id, random = Math.random) {
+  if (c2.kind !== "dominoes" || !s.hands || !s.line || s.hands[id]) return;
+  if (c2.settings.dominoPlay === "solo") {
+    const ids = c2.items.map((i) => i.id), first2 = Object.values(s.lines ?? {})[0]?.[0] ?? ids[0];
     s.lines = { ...s.lines, [id]: [first2] };
     s.hands = { ...s.hands, [id]: shuffled(ids.filter((x) => x !== first2), random) };
     return;
@@ -4225,13 +4258,13 @@ function joinDominoes(c, s, id, random = Math.random) {
   s.hands = hands;
 }
 var currentPerson = (s) => s.people[s.turn % Math.max(1, s.people.length)];
-var learnerCallVisibility = (c) => c.settings.learnerCalls ?? (c.settings.showCalls ? "current" : "none");
+var learnerCallVisibility = (c2) => c2.settings.learnerCalls ?? (c2.settings.showCalls ? "current" : "none");
 var sameIds = (a, b) => a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id));
-var deckFace = (c, s, id) => {
+var deckFace = (c2, s, id) => {
   const at = s.deckMap?.[id] ?? { itemId: id.slice(0, -2), side: id.endsWith(":b") ? "b" : "a" };
-  return cardFace(c.items.find((i) => i.id === at.itemId), at.side);
+  return cardFace(c2.items.find((i) => i.id === at.itemId), at.side);
 };
-function transition(c, state, a, actor, now, random = Math.random) {
+function transition(c2, state, a, actor, now, random = Math.random) {
   const member = state.people.some((p) => p.id === actor.id);
   if (!actor.teacher && !member) throw new Error("Join this activity before playing.");
   const teacherOnly = () => {
@@ -4243,7 +4276,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
   const running = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
-  const itemExists = (id) => c.items.some((i) => i.id === id);
+  const itemExists = (id) => c2.items.some((i) => i.id === id);
   let s = structuredClone(state);
   const advance = () => {
     if (!s.people.length) return;
@@ -4257,15 +4290,15 @@ function transition(c, state, a, actor, now, random = Math.random) {
   switch (a.type) {
     case "start":
       teacherOnly();
-      if (validateActivity(c).length) throw new Error(validateActivity(c)[0].message);
+      if (validateActivity(c2).length) throw new Error(validateActivity(c2)[0].message);
       if (state.phase !== "ready") throw new Error("Reset the activity before starting again.");
       if (!s.people.length) throw new Error("Add learners before starting.");
       s.phase = "running";
       s.startedAt = now;
-      if (["speaking", "taboo"].includes(c.kind)) s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
-      const play = c.settings.dominoPlay;
-      if (c.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
-        const ids = c.items.map((i) => i.id), first2 = ids[Math.floor(random() * ids.length)];
+      if (["speaking", "taboo"].includes(c2.kind)) s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
+      const play = c2.settings.dominoPlay;
+      if (c2.kind === "dominoes" && (play === "hands" || play === "team" || play === "solo")) {
+        const ids = c2.items.map((i) => i.id), first2 = ids[Math.floor(random() * ids.length)];
         const rest = shuffled(ids.filter((id) => id !== first2), random);
         s.line = [first2];
         s.finished = [];
@@ -4277,35 +4310,35 @@ function transition(c, state, a, actor, now, random = Math.random) {
           rest.forEach((id, n) => s.hands[s.people[n % s.people.length].id].push(id));
         }
       }
-      if (c.kind === "guessChart") {
-        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c.items.map((i) => i.id), random)]));
+      if (c2.kind === "guessChart") {
+        s.cards = Object.fromEntries(s.people.map((p) => [p.id, shuffled(c2.items.map((i) => i.id), random)]));
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, s.people.length > 1 ? [s.people[(n + 1) % s.people.length].id] : []]));
         s.round = 0;
       }
-      if (c.kind === "cue" && !Object.keys(s.assignments).length) {
-        const items = shuffled(c.items, random);
+      if (c2.kind === "cue" && !Object.keys(s.assignments).length) {
+        const items = shuffled(c2.items, random);
         s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [items[n % items.length].id]]));
       }
-      if (c.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
-      pairStart(c, s, random);
-      if (c.kind === "passWrite") startPassWrite(c, s);
-      if (c.kind === "goFish") startFish(c, s, now, random);
-      if (isGrid(c.kind)) startGrid(c, s, now, random);
+      if (c2.kind === "spot") s.assignments = Object.fromEntries(s.people.map((p, n) => [p.id, [String(n % 2)]]));
+      pairStart(c2, s, random);
+      if (c2.kind === "passWrite") startPassWrite(c2, s);
+      if (c2.kind === "goFish") startFish(c2, s, now, random);
+      if (isGrid(c2.kind)) startGrid(c2, s, now, random);
       break;
     case "reset":
       teacherOnly();
-      s = initialActivity(c, s.people, random);
+      s = initialActivity(c2, s.people, random);
       break;
     case "reveal":
       teacherOnly();
       s.phase = "revealed";
-      if (["strips", "dominoes"].includes(c.kind)) {
-        s.order = c.items.map((i) => i.id);
+      if (["strips", "dominoes"].includes(c2.kind)) {
+        s.order = c2.items.map((i) => i.id);
         s.correct = true;
         s.checked = true;
       }
-      if (c.kind === "memory") s.faceUp = [...s.deck];
-      if (c.kind === "tiles") solveTiles(c, s);
+      if (c2.kind === "memory") s.faceUp = [...s.deck];
+      if (c2.kind === "tiles") solveTiles(c2, s);
       break;
     case "end":
       teacherOnly();
@@ -4314,7 +4347,7 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "assign": {
       teacherOnly();
-      if (c.kind !== "cue") throw new Error("This activity does not use cue-card assignments.");
+      if (c2.kind !== "cue") throw new Error("This activity does not use cue-card assignments.");
       for (const [id, cards] of Object.entries(a.assignments)) {
         if (!s.people.some((p) => p.id === id) || !cards.every(itemExists)) throw new Error("Choose a learner and an available card.");
       }
@@ -4323,15 +4356,15 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "roll": {
       running();
-      if (c.kind !== "board") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "board") throw new Error("Use the controls for this activity.");
       if (s.die !== null) {
-        const again = c.items[s.positions[currentPerson(s).id]]?.special === "again";
+        const again = c2.items[s.positions[currentPerson(s).id]]?.special === "again";
         s.die = null;
         if (!again) advance();
       }
       if (!actor.teacher && currentPerson(s)?.id !== actor.id) throw new Error("Wait for your turn.");
       let steps;
-      if (boardMoverOf(c.settings.mover) === "coin") {
+      if (boardMoverOf(c2.settings.mover) === "coin") {
         if (a.coin !== "heads" && a.coin !== "tails") throw new Error("Flip the coin.");
         steps = a.coin === "heads" ? 1 : 2;
         if (a.die !== steps) throw new Error("Flip the coin again.");
@@ -4342,18 +4375,18 @@ function transition(c, state, a, actor, now, random = Math.random) {
         s.coin = null;
       }
       const who = currentPerson(s).id;
-      const pos = Math.min(c.items.length - 1, (s.positions[who] ?? 0) + steps);
-      const item = c.items[pos];
+      const pos = Math.min(c2.items.length - 1, (s.positions[who] ?? 0) + steps);
+      const item = c2.items[pos];
       s.positions[who] = pos;
       s.die = steps;
       s.lastRollSeq = state.seq + 1;
-      if (boardStyleOf(c.settings.boardStyle) === "ladders") {
-        const jump = boardJumps(c.items.length)[pos];
+      if (boardStyleOf(c2.settings.boardStyle) === "ladders") {
+        const jump = boardJumps(c2.items.length)[pos];
         if (jump !== void 0) s.positions[who] = jump;
       }
       if (item.special === "back") s.positions[who] = Math.max(0, pos - Math.max(1, item.move ?? 2));
       if (item.special === "miss") s.skip[who] = true;
-      if (pos === c.items.length - 1 || item.special === "finish") {
+      if (pos === c2.items.length - 1 || item.special === "finish") {
         s.phase = "ended";
         s.scores[currentPerson(s)?.teamId ?? who] = 1;
       }
@@ -4362,9 +4395,9 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "nextTurn":
       running();
       ownTurn();
-      if (c.kind === "board") {
-        if (s.die === null) throw new Error(boardMoverOf(c.settings.mover) === "coin" ? "Flip the coin first." : "Roll the die first.");
-        const again = c.items[s.positions[currentPerson(s).id]]?.special === "again";
+      if (c2.kind === "board") {
+        if (s.die === null) throw new Error(boardMoverOf(c2.settings.mover) === "coin" ? "Flip the coin first." : "Roll the die first.");
+        const again = c2.items[s.positions[currentPerson(s).id]]?.special === "again";
         s.die = null;
         if (!again) advance();
       } else throw new Error("Use the controls for this activity.");
@@ -4372,13 +4405,13 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "call":
       teacherOnly();
       running();
-      if (c.kind !== "bingo" || !itemExists(a.itemId) || s.called.includes(a.itemId)) throw new Error("Choose an item that has not been called.");
+      if (c2.kind !== "bingo" || !itemExists(a.itemId) || s.called.includes(a.itemId)) throw new Error("Choose an item that has not been called.");
       s.called.push(a.itemId);
       s.currentCall = a.itemId;
       break;
     case "mark": {
       running();
-      if (c.kind !== "bingo" || !s.cards[actor.id]?.includes(a.itemId) || a.itemId === "__free__") throw new Error("Choose a square on your card.");
+      if (c2.kind !== "bingo" || !s.cards[actor.id]?.includes(a.itemId) || a.itemId === "__free__") throw new Error("Choose a square on your card.");
       const marks = s.marked[actor.id] ?? [];
       s.marked[actor.id] = marks.includes(a.itemId) ? marks.filter((id) => id !== a.itemId) : [...marks, a.itemId];
       delete s.claims[actor.id];
@@ -4386,53 +4419,53 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "claim":
       running();
-      if (c.kind !== "bingo" || !s.cards[actor.id]) throw new Error("Choose your Bingo card first.");
-      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], calledCards(c, s.called), c.settings.gridSize ?? 4, c.settings.winRule);
+      if (c2.kind !== "bingo" || !s.cards[actor.id]) throw new Error("Choose your Bingo card first.");
+      s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], calledCards(c2, s.called), c2.settings.gridSize ?? 4, c2.settings.winRule);
       break;
     case "flip": {
       running();
       ownTurn();
-      if (c.kind !== "memory" || !s.deck.includes(a.cardId) || cardWonBy(s, a.cardId) || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
-      if (c.settings.memoryLayout === "two" && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error("Choose a card from the other group.");
+      if (c2.kind !== "memory" || !s.deck.includes(a.cardId) || cardWonBy(s, a.cardId) || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
+      if (c2.settings.memoryLayout === "two" && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error("Choose a card from the other group.");
       s.faceUp.push(a.cardId);
-      const [x, y] = s.faceUp.map((id) => deckFace(c, s, id));
-      if (s.faceUp.length === 2 && facesPair(c.items, x, y)) {
+      const [x, y] = s.faceUp.map((id) => deckFace(c2, s, id));
+      if (s.faceUp.length === 2 && facesPair(c2.items, x, y)) {
         const who = currentPerson(s), taken = s.taken ?? Object.fromEntries(s.deck.flatMap((id) => {
           const by = cardWonBy(s, id);
           return by ? [[id, by]] : [];
         }));
         s.taken = { ...taken, [s.faceUp[0]]: who.id, [s.faceUp[1]]: who.id };
-        const pair2 = c.items.find((i) => !s.won[i.id] && facesPair([i], x, y));
+        const pair2 = c2.items.find((i) => !s.won[i.id] && facesPair([i], x, y));
         if (pair2) s.won[pair2.id] = who.id;
         const scoreId = who.teamId ?? who.id;
         s.scores[scoreId] = (s.scores[scoreId] ?? 0) + 1;
         s.faceUp = [];
         const left = s.deck.filter((id) => !s.taken[id]);
-        if (!left.some((id, n) => left.slice(n + 1).some((other) => facesPair(c.items, deckFace(c, s, id), deckFace(c, s, other)) && (c.settings.memoryLayout !== "two" || s.deckMap?.[id]?.side !== s.deckMap?.[other]?.side)))) s.phase = "ended";
+        if (!left.some((id, n) => left.slice(n + 1).some((other) => facesPair(c2.items, deckFace(c2, s, id), deckFace(c2, s, other)) && (c2.settings.memoryLayout !== "two" || s.deckMap?.[id]?.side !== s.deckMap?.[other]?.side)))) s.phase = "ended";
       }
       break;
     }
     case "settle":
       running();
       ownTurn();
-      if (c.kind !== "memory" || s.faceUp.length !== 2) throw new Error("Turn over two cards first.");
+      if (c2.kind !== "memory" || s.faceUp.length !== 2) throw new Error("Turn over two cards first.");
       s.faceUp = [];
       advance();
       break;
     case "place": {
       running();
-      const play2 = c.settings.dominoPlay;
+      const play2 = c2.settings.dominoPlay;
       if (play2 !== "team" && play2 !== "solo") ownTurn();
-      if (c.kind !== "dominoes" || !s.hands || !s.line) throw new Error("This activity has no tiles to place.");
+      if (c2.kind !== "dominoes" || !s.hands || !s.line) throw new Error("This activity has no tiles to place.");
       const who = actor.teacher && play2 !== "solo" && play2 !== "team" ? currentPerson(s)?.id ?? "" : actor.teacher ? a.who ?? "" : actor.id;
       const hand = s.hands[who] ?? [];
       if (!hand.includes(a.tileId)) throw new Error("That tile is not in your hand.");
       const line = play2 === "solo" ? s.lines?.[who] ?? [] : s.line;
-      const fits2 = !line.length || (a.end === "end" ? tilesJoin(c.items, line[line.length - 1], a.tileId) : tilesJoin(c.items, a.tileId, line[0]));
+      const fits2 = !line.length || (a.end === "end" ? tilesJoin(c2.items, line[line.length - 1], a.tileId) : tilesJoin(c2.items, a.tileId, line[0]));
       if (!fits2) throw new Error("That tile doesn\u2019t fit there. Try the other end, or another tile.");
       s.hands = { ...s.hands, [who]: hand.filter((id) => id !== a.tileId) };
       const placed = a.end === "end" ? [...line, a.tileId] : [a.tileId, ...line], rest = play2 === "solo" ? s.hands[who] : Object.values(s.hands).flat();
-      const opened = openLine(c.items, placed, rest), next2 = opened ?? placed, over = !rest.length || !opened;
+      const opened = openLine(c2.items, placed, rest), next2 = opened ?? placed, over = !rest.length || !opened;
       if (play2 === "solo") s.lines = { ...s.lines, [who]: next2 };
       else s.line = next2;
       if ((!s.hands[who].length || play2 === "solo" && over) && !s.finished?.includes(who)) {
@@ -4460,12 +4493,12 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "pass":
       running();
       ownTurn();
-      if (c.kind !== "dominoes" || !s.hands) throw new Error("There is nothing to pass.");
+      if (c2.kind !== "dominoes" || !s.hands) throw new Error("There is nothing to pass.");
       s.turn = (s.turn + 1) % Math.max(1, s.people.length);
       break;
     case "order":
       running();
-      if (!["ranking", "strips", "dominoes"].includes(c.kind) || !sameIds(a.ids, c.items.map((i) => i.id))) throw new Error("Keep every item in the list once.");
+      if (!["ranking", "strips", "dominoes"].includes(c2.kind) || !sameIds(a.ids, c2.items.map((i) => i.id))) throw new Error("Keep every item in the list once.");
       s.order = [...a.ids];
       s.agreed = [];
       s.submitted = false;
@@ -4474,25 +4507,25 @@ function transition(c, state, a, actor, now, random = Math.random) {
       break;
     case "agree":
       running();
-      if (!["ranking", "strips"].includes(c.kind) || !member) throw new Error("Only this group can agree its ranking.");
+      if (!["ranking", "strips"].includes(c2.kind) || !member) throw new Error("Only this group can agree its ranking.");
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every((p) => s.agreed.includes(p.id));
       break;
     case "check":
       running();
-      if (c.kind === "tiles") {
-        checkTiles(c, s);
+      if (c2.kind === "tiles") {
+        checkTiles(c2, s);
         break;
       }
-      if (!["strips", "dominoes"].includes(c.kind)) throw new Error("This activity has no order to check.");
+      if (!["strips", "dominoes"].includes(c2.kind)) throw new Error("This activity has no order to check.");
       s.checked = true;
-      s.correct = c.kind === "dominoes" ? checkDominoes(c.items, s.order) : sameOrder(c.items, s.order);
+      s.correct = c2.kind === "dominoes" ? checkDominoes(c2.items, s.order) : sameOrder(c2.items, s.order);
       break;
     case "answer": {
       running();
-      const item = c.items.find((i) => i.id === a.itemId);
-      if (!item || !["findSomeone", "survey", "guessChart", "formFill"].includes(c.kind)) throw new Error("Choose an available question.");
-      if (c.kind === "formFill") {
+      const item = c2.items.find((i) => i.id === a.itemId);
+      if (!item || !["findSomeone", "survey", "guessChart", "formFill"].includes(c2.kind)) throw new Error("Choose an available question.");
+      if (c2.kind === "formFill") {
         if (!member || typeof a.value !== "string" || a.value.length > 5e3) throw new Error("Write an answer of up to 5,000 characters.");
         if (item.fieldKind === "choice" && a.value && !item.options?.includes(a.value)) throw new Error("Choose an available option.");
         if (item.fieldKind === "rating" && a.value && !["1", "2", "3", "4", "5"].includes(a.value)) throw new Error("Choose a rating from 1 to 5.");
@@ -4511,15 +4544,15 @@ function transition(c, state, a, actor, now, random = Math.random) {
         if (s.responseChecks) delete s.responseChecks[actor.id];
         break;
       }
-      if (c.kind === "guessChart") {
+      if (c2.kind === "guessChart") {
         if (s.round !== 0) throw new Error("The charts have been swapped. Guess your partner\u2019s answers now.");
         s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: String(a.value ?? "").slice(0, 80) };
         break;
       }
-      if (c.kind === "survey" && !item.options?.includes(a.value)) throw new Error("Choose one of the available answers.");
-      if (c.kind === "findSomeone") {
+      if (c2.kind === "survey" && !item.options?.includes(a.value)) throw new Error("Choose one of the available answers.");
+      if (c2.kind === "findSomeone") {
         if (!s.people.some((p) => p.id === a.value) || a.value === actor.id) throw new Error("Choose a classmate.");
-        if (c.settings.nameOnce && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error("Choose a name you have not used yet.");
+        if (c2.settings.nameOnce && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error("Choose a name you have not used yet.");
       }
       s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: a.value };
       if (a.detail !== void 0) s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.detail.slice(0, 1e3) };
@@ -4527,25 +4560,25 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "summary":
       running();
-      if (c.kind !== "survey" || !member || typeof a.text !== "string") throw new Error("Write a summary of your survey.");
+      if (c2.kind !== "survey" || !member || typeof a.text !== "string") throw new Error("Write a summary of your survey.");
       s.summaries = { ...s.summaries, [actor.id]: a.text.slice(0, 2500) };
       break;
     case "opinion":
       running();
-      if (c.kind !== "opinion" || !Number.isFinite(a.value) || a.value < 0 || a.value > 100) throw new Error("Choose a place on the line.");
-      if (!actor.teacher && c.settings.pinMove === false && s.opinions[actor.id]) throw new Error("Your pin is already saved.");
+      if (c2.kind !== "opinion" || !Number.isFinite(a.value) || a.value < 0 || a.value > 100) throw new Error("Choose a place on the line.");
+      if (!actor.teacher && c2.settings.pinMove === false && s.opinions[actor.id]) throw new Error("Your pin is already saved.");
       s.opinions[actor.id] = { value: a.value, reason: (a.reason ?? "").slice(0, 1e3) };
       break;
     case "found": {
       running();
-      if (c.kind !== "spot" || !member || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
+      if (c2.kind !== "spot" || !member || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
       const points = { ...s.foundPoints?.[actor.id] }, own = s.found[actor.id] ?? [];
       const existing = Object.entries(points).find(([, point]) => Math.hypot(point.x - a.x, point.y - a.y) <= 3);
       if (existing) {
         delete points[existing[0]];
         s.found[actor.id] = own.filter((id) => id !== existing[0]);
       } else {
-        const hit = c.settings.differences?.find((d) => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
+        const hit = c2.settings.differences?.find((d) => Math.hypot(d.x - a.x, d.y - a.y) <= d.radius);
         const id = hit?.id ?? `mark-${state.seq + 1}`;
         if (points[id]) {
           delete points[id];
@@ -4560,28 +4593,28 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "mazeRestart":
       running();
-      if (c.kind !== "languageMaze" || !member) throw new Error("Open your language maze first.");
+      if (c2.kind !== "languageMaze" || !member) throw new Error("Open your language maze first.");
       s.paths = { ...s.paths, [actor.id]: [] };
       if (s.responseChecks) delete s.responseChecks[actor.id];
       s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
       break;
     case "mazeStep": {
       running();
-      if (c.kind !== "languageMaze" || !member || !itemExists(a.itemId)) throw new Error("Choose a cell in your maze.");
-      const path = s.paths?.[actor.id] ?? [], key = c.settings.mazePath ?? [];
+      if (c2.kind !== "languageMaze" || !member || !itemExists(a.itemId)) throw new Error("Choose a cell in your maze.");
+      const path = s.paths?.[actor.id] ?? [], key = c2.settings.mazePath ?? [];
       if (path.includes(a.itemId)) {
         s.paths = { ...s.paths, [actor.id]: path.slice(0, path.indexOf(a.itemId) + 1) };
         s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
         if (s.responseChecks) delete s.responseChecks[actor.id];
         break;
       }
-      const from = path.length ? path : a.itemId !== mazeStart(c) && mazeAdjacent(c, mazeStart(c), a.itemId) ? [mazeStart(c)] : [];
-      const correct = a.itemId === key[from.length] && (!from.length ? a.itemId === mazeStart(c) : mazeAdjacent(c, from.at(-1), a.itemId));
+      const from = path.length ? path : a.itemId !== mazeStart(c2) && mazeAdjacent(c2, mazeStart(c2), a.itemId) ? [mazeStart(c2)] : [];
+      const correct = a.itemId === key[from.length] && (!from.length ? a.itemId === mazeStart(c2) : mazeAdjacent(c2, from.at(-1), a.itemId));
       const tried = correct ? {} : Object.fromEntries(Object.entries(s.responseChecks?.[actor.id]?.fields ?? {}).filter(([, v]) => v === false));
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: correct ? { [a.itemId]: true } : { ...tried, [a.itemId]: false }, message: correct ? "" : c.settings.maze?.kind === "sounds" ? "Not that way. Say it again and listen for the sound." : "Not that way. Try another way." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct: null, fields: correct ? { [a.itemId]: true } : { ...tried, [a.itemId]: false }, message: correct ? "" : c2.settings.maze?.kind === "sounds" ? "Not that way. Say it again and listen for the sound." : "Not that way. Try another way." } };
       if (correct) {
         s.paths = { ...s.paths, [actor.id]: [...from, a.itemId] };
-        if (a.itemId === mazeFinish(c)) {
+        if (a.itemId === mazeFinish(c2)) {
           s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
           s.responseChecks[actor.id] = { correct: true, fields: {}, message: "You reached Finish." };
         }
@@ -4590,8 +4623,8 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "logicMark": {
       running();
-      const rows = c.settings.logicRows ?? [], cols = c.settings.logicColumns ?? [];
-      if (c.kind !== "logicGrid" || !member || !Number.isInteger(a.row) || !Number.isInteger(a.col) || a.row < 0 || a.row >= rows.length || a.col < 0 || a.col >= cols.length) throw new Error("Choose a cell in your logic grid.");
+      const rows = c2.settings.logicRows ?? [], cols = c2.settings.logicColumns ?? [];
+      if (c2.kind !== "logicGrid" || !member || !Number.isInteger(a.row) || !Number.isInteger(a.col) || a.row < 0 || a.row >= rows.length || a.col < 0 || a.col >= cols.length) throw new Error("Choose a cell in your logic grid.");
       const key = `${a.row}:${a.col}`, marks = { ...s.logicMarks?.[actor.id] };
       if (!marks[key]) marks[key] = "x";
       else if (marks[key] === "x") marks[key] = "yes";
@@ -4603,36 +4636,36 @@ function transition(c, state, a, actor, now, random = Math.random) {
     }
     case "clue": {
       running();
-      if (c.kind !== "logicGrid" || !member || !itemExists(a.itemId)) throw new Error("Choose a clue.");
+      if (c2.kind !== "logicGrid" || !member || !itemExists(a.itemId)) throw new Error("Choose a clue.");
       const used = s.usedClues?.[actor.id] ?? [];
       s.usedClues = { ...s.usedClues, [actor.id]: used.includes(a.itemId) ? used.filter((id) => id !== a.itemId) : [...used, a.itemId] };
       break;
     }
     case "submitForm": {
       running();
-      if (c.kind !== "formFill" || !member || !a.values || typeof a.values !== "object" || Object.keys(a.values).length > c.items.length) throw new Error("Complete your form first.");
-      for (const item of c.items) s = transition(c, s, { type: "answer", itemId: item.id, value: a.values[item.id] ?? (item.fieldKind === "tick" ? "[]" : "") }, actor, now, random);
-      s = transition(c, s, { type: "checkResponse" }, actor, now, random);
+      if (c2.kind !== "formFill" || !member || !a.values || typeof a.values !== "object" || Object.keys(a.values).length > c2.items.length) throw new Error("Complete your form first.");
+      for (const item of c2.items) s = transition(c2, s, { type: "answer", itemId: item.id, value: a.values[item.id] ?? (item.fieldKind === "tick" ? "[]" : "") }, actor, now, random);
+      s = transition(c2, s, { type: "checkResponse" }, actor, now, random);
       break;
     }
     case "checkResponse":
     case "finishResponse": {
       running();
-      if (!member || !["logicGrid", "formFill", "cue", "speaking"].includes(c.kind)) throw new Error("Use the controls for this activity.");
+      if (!member || !["logicGrid", "formFill", "cue", "speaking"].includes(c2.kind)) throw new Error("Use the controls for this activity.");
       const fields = {};
-      if (c.kind === "logicGrid" && !c.settings.logicSolution?.length && (c.settings.logicRows ?? []).some((_, row) => (c.settings.logicColumns ?? []).filter((_2, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === "yes").length !== 1)) throw new Error("Mark one yes in every row before finishing.");
-      if (c.kind === "logicGrid" && c.settings.logicSolution?.length) {
+      if (c2.kind === "logicGrid" && !c2.settings.logicSolution?.length && (c2.settings.logicRows ?? []).some((_, row) => (c2.settings.logicColumns ?? []).filter((_2, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === "yes").length !== 1)) throw new Error("Mark one yes in every row before finishing.");
+      if (c2.kind === "logicGrid" && c2.settings.logicSolution?.length) {
         const marks = s.logicMarks?.[actor.id] ?? {};
-        (c.settings.logicRows ?? []).forEach((_, row) => (c.settings.logicColumns ?? []).forEach((_2, col) => {
+        (c2.settings.logicRows ?? []).forEach((_, row) => (c2.settings.logicColumns ?? []).forEach((_2, col) => {
           const cell = `${row}:${col}`;
-          const yes = c.settings.logicSolution[row] === col;
+          const yes = c2.settings.logicSolution[row] === col;
           if (yes || marks[cell]) fields[cell] = marks[cell] === "yes" === yes;
         }));
       }
-      if (c.kind === "formFill") {
+      if (c2.kind === "formFill") {
         const own = s.answers[actor.id] ?? {}, filled2 = (item) => item.fieldKind === "tick" ? (own[item.id] ?? "[]") !== "[]" : !!own[item.id]?.trim();
-        if (c.items.some((item) => item.required !== false && !filled2(item))) throw new Error("Complete the required fields first.");
-        for (const item of c.items) if (item.accepted?.some((v) => v.trim())) {
+        if (c2.items.some((item) => item.required !== false && !filled2(item))) throw new Error("Complete the required fields first.");
+        for (const item of c2.items) if (item.accepted?.some((v) => v.trim())) {
           const normalTick = (v) => {
             let selected;
             try {
@@ -4646,13 +4679,13 @@ function transition(c, state, a, actor, now, random = Math.random) {
         }
       }
       const keyed = Object.keys(fields).length > 0, correct = keyed ? Object.values(fields).every(Boolean) : null;
-      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
+      s.responseChecks = { ...s.responseChecks, [actor.id]: { correct, fields, message: correct === true ? "All keyed answers are correct." : correct === false && c2.kind === "logicGrid" && Object.entries(fields).every(([cell, ok]) => ok || !s.logicMarks?.[actor.id]?.[cell]) ? "Right so far. Mark a yes in every row." : correct === false ? "Check the marked answers and try again." : "Your response is saved for your teacher." } };
       if (correct !== false) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], actor.id])];
       break;
     }
     case "turnOrder": {
       teacherOnly();
-      if (!["board", "memory", "taboo"].includes(c.kind)) throw new Error("This activity has no turn order.");
+      if (!["board", "memory", "taboo"].includes(c2.kind)) throw new Error("This activity has no turn order.");
       if (!Array.isArray(a.ids) || !sameIds(a.ids, s.people.map((p) => p.id))) throw new Error("The learners in this game have changed. Try again.");
       const now_ = currentPerson(s)?.id;
       s.people = a.ids.map((id) => s.people.find((p) => p.id === id));
@@ -4663,111 +4696,111 @@ function transition(c, state, a, actor, now, random = Math.random) {
     case "skip": {
       running();
       ownTurn();
-      if (c.kind !== "taboo" || s.endsAt !== null && now >= s.endsAt) throw new Error("This turn has finished.");
-      if (a.type === "gotIt" && c.settings.scoring !== false) {
+      if (c2.kind !== "taboo" || s.endsAt !== null && now >= s.endsAt) throw new Error("This turn has finished.");
+      if (a.type === "gotIt" && c2.settings.scoring !== false) {
         const who = currentPerson(s);
         const key = who.teamId ?? who.id;
         s.scores[key] = (s.scores[key] ?? 0) + 1;
       }
       s.cardIndex++;
-      if (s.cardIndex >= c.items.length) s.phase = "ended";
+      if (s.cardIndex >= c2.items.length) s.phase = "ended";
       break;
     }
     case "timerElapsed":
       running();
-      if (c.kind !== "speaking" || c.settings.mode !== "groups" || s.people.length !== 2 || s.endsAt === null || now < s.endsAt) throw new Error("Wait for this speaking turn to finish.");
+      if (c2.kind !== "speaking" || c2.settings.mode !== "groups" || s.people.length !== 2 || s.endsAt === null || now < s.endsAt) throw new Error("Wait for this speaking turn to finish.");
       advance();
       s.round++;
       s.startedAt = now;
-      s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
+      s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
       break;
     case "guess": {
       running();
-      if (c.kind !== "guessChart" || s.round !== 1) throw new Error("Wait for your teacher to swap the charts.");
+      if (c2.kind !== "guessChart" || s.round !== 1) throw new Error("Wait for your teacher to swap the charts.");
       if (!itemExists(a.itemId) || a.value && !itemExists(a.value)) throw new Error("Choose one of the prompts.");
       s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
       break;
     }
     case "swap":
-      if (c.kind === "guessChart") {
+      if (c2.kind === "guessChart") {
         teacherOnly();
         running();
         s.round = 1;
         break;
       }
-      if (!actor.teacher && !(c.kind === "taboo" && state.phase === "running" && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
-      if (!["speaking", "taboo"].includes(c.kind) || !["running", "ended"].includes(s.phase)) throw new Error("Start the speaking turns first.");
+      if (!actor.teacher && !(c2.kind === "taboo" && state.phase === "running" && state.endsAt !== null && now >= state.endsAt)) teacherOnly();
+      if (!["speaking", "taboo"].includes(c2.kind) || !["running", "ended"].includes(s.phase)) throw new Error("Start the speaking turns first.");
       advance();
       s.round++;
       s.phase = "running";
       s.startedAt = now;
-      s.endsAt = now + (c.settings.seconds ?? 60) * 1e3;
+      s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
       break;
     case "passLine":
       running();
-      if (c.kind !== "passWrite" || actor.teacher || !member) throw new Error("Open your story first.");
-      writeLine(c, s, actor.id, a.text, a.round);
+      if (c2.kind !== "passWrite" || actor.teacher || !member) throw new Error("Open your story first.");
+      writeLine(c2, s, actor.id, a.text, a.round);
       break;
     case "passOn":
       teacherOnly();
       running();
-      if (c.kind !== "passWrite") throw new Error("Use the controls for this activity.");
-      passStoriesOn(c, s);
+      if (c2.kind !== "passWrite") throw new Error("Use the controls for this activity.");
+      passStoriesOn(c2, s);
       break;
     case "moveTile":
     case "turnTile":
       running();
-      if (c.kind !== "tiles") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "tiles") throw new Error("Use the controls for this activity.");
       if (a.type === "moveTile") moveTile(s, a.tileId, a.to);
       else turnTile(s, a.tileId);
       break;
     case "snapTurn":
       running();
-      if (c.kind !== "snap") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "snap") throw new Error("Use the controls for this activity.");
       ownTurn();
       turnSnapCard(s);
       advance();
       break;
     case "snap": {
       running();
-      if (c.kind !== "snap" || actor.teacher || !member) throw new Error("Only players can call Snap.");
+      if (c2.kind !== "snap" || actor.teacher || !member) throw new Error("Only players can call Snap.");
       const who = state.people.find((p) => p.id === actor.id);
-      callSnap(c, s, actor.id, who.teamId ?? actor.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
+      callSnap(c2, s, actor.id, who.teamId ?? actor.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
       break;
     }
     case "counterPropose": {
       running();
-      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       ownTurn();
-      proposeCounter(c, s, currentPerson(s).id, a.counter, a.to, state.seq + 1);
+      proposeCounter(c2, s, currentPerson(s).id, a.counter, a.to, state.seq + 1);
       break;
     }
     case "counterVote": {
       running();
-      if (c.kind !== "counters" || !actor.teacher && !member) throw new Error("Use the controls for this activity.");
-      if (voteCounter(c, s, actor.id, actor.teacher, a.moveId, a.accept) !== null && s.phase === "running") advance();
+      if (c2.kind !== "counters" || !actor.teacher && !member) throw new Error("Use the controls for this activity.");
+      if (voteCounter(c2, s, actor.id, actor.teacher, a.moveId, a.accept) !== null && s.phase === "running") advance();
       break;
     }
     case "counterCancel":
       running();
-      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       cancelCounter(s, actor.id, actor.teacher);
       break;
     case "counterPass":
       running();
-      if (c.kind !== "counters") throw new Error("Use the controls for this activity.");
+      if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       ownTurn();
       if (s.counterMove) throw new Error("Wait for the group to answer.");
       advance();
       break;
     default:
-      if (!fishTransition(c, s, a, actor, now, random) && !gridTransition(c, s, a, actor, now, random) && !pairTransition(c, state, s, a, actor)) throw new Error("Choose an available action.");
+      if (!fishTransition(c2, s, a, actor, now, random) && !gridTransition(c2, s, a, actor, now, random) && !pairTransition(c2, state, s, a, actor)) throw new Error("Choose an available action.");
   }
   if (!actor.teacher) s.actorRevisions = { ...s.actorRevisions, [actor.id]: (state.actorRevisions?.[actor.id] ?? 0) + 1 };
   s.seq = state.seq + 1;
   return s;
 }
-function stateForLearner(c, s, learnerId) {
+function stateForLearner(c2, s, learnerId) {
   const out = structuredClone(s);
   out.paths = s.paths?.[learnerId] ? { [learnerId]: s.paths[learnerId] } : {};
   out.logicMarks = s.logicMarks?.[learnerId] ? { [learnerId]: s.logicMarks[learnerId] } : {};
@@ -4775,7 +4808,7 @@ function stateForLearner(c, s, learnerId) {
   out.responseChecks = s.responseChecks?.[learnerId] ? { [learnerId]: s.responseChecks[learnerId] } : {};
   out.completed = (s.completed ?? []).filter((id) => id === learnerId);
   out.actorRevisions = s.actorRevisions?.[learnerId] !== void 0 ? { [learnerId]: s.actorRevisions[learnerId] } : {};
-  if (c.settings.memoryLayout !== "two") delete out.deckSides;
+  if (c2.settings.memoryLayout !== "two") delete out.deckSides;
   out.deckMap = Object.fromEntries(Object.entries(s.deckMap ?? {}).filter(([id]) => s.faceUp.includes(id) || cardWonBy(s, id)));
   out.cards = s.cards[learnerId] ? { [learnerId]: s.cards[learnerId] } : {};
   out.marked = s.marked[learnerId] ? { [learnerId]: s.marked[learnerId] } : {};
@@ -4786,7 +4819,7 @@ function stateForLearner(c, s, learnerId) {
   out.summaries = s.summaries?.[learnerId] ? { [learnerId]: s.summaries[learnerId] } : {};
   out.foundPoints = s.foundPoints?.[learnerId] ? { [learnerId]: s.foundPoints[learnerId] } : {};
   out.found = s.found[learnerId] ? { [learnerId]: s.found[learnerId] } : {};
-  if (c.kind === "guessChart" && s.round >= 1) {
+  if (c2.kind === "guessChart" && s.round >= 1) {
     const partner = s.assignments[learnerId]?.[0];
     const guesser = Object.entries(s.assignments).find(([, ids]) => ids?.[0] === learnerId)?.[0];
     if (partner) {
@@ -4798,25 +4831,25 @@ function stateForLearner(c, s, learnerId) {
       if (s.details[guesser]) out.details[guesser] = s.details[guesser];
     }
   }
-  if (c.kind === "survey") out.surveyResults = Object.fromEntries(c.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
-  if (c.kind === "opinion" && !opinionsShown(c, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
-  else if (c.kind === "opinion" && c.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
-  if (c.kind === "passWrite") passWriteForLearner(c, s, out, learnerId);
+  if (c2.kind === "survey") out.surveyResults = Object.fromEntries(c2.items.filter((item) => s.answers[learnerId]?.[item.id]).map((item) => [item.id, surveyCounts(s, item.id)]));
+  if (c2.kind === "opinion" && !opinionsShown(c2, s, learnerId)) out.opinions = s.opinions[learnerId] ? { [learnerId]: s.opinions[learnerId] } : {};
+  else if (c2.kind === "opinion" && c2.settings.showNames === false) out.opinions = Object.fromEntries(Object.values(s.opinions).map((v, n) => [`anonymous-${n}`, v]));
+  if (c2.kind === "passWrite") passWriteForLearner(c2, s, out, learnerId);
   delete out.tileMap;
-  if (c.kind === "snap") snapForLearner(out);
-  if (c.kind === "goFish") fishForLearner(s, out, learnerId);
-  if (isGrid(c.kind)) gridForLearner(s, out, learnerId);
-  if (c.kind === "bingo") {
-    const visibility = learnerCallVisibility(c);
+  if (c2.kind === "snap") snapForLearner(out);
+  if (c2.kind === "goFish") fishForLearner(s, out, learnerId);
+  if (isGrid(c2.kind)) gridForLearner(s, out, learnerId);
+  if (c2.kind === "bingo") {
+    const visibility = learnerCallVisibility(c2);
     out.currentCall = visibility === "current" ? s.currentCall : null;
     out.called = visibility === "list" ? [...s.called] : visibility === "current" && s.currentCall ? [s.currentCall] : [];
   }
-  pairStateForLearner(c, s, learnerId, out);
+  pairStateForLearner(c2, s, learnerId, out);
   return out;
 }
-function configForLearner(c, s, learnerId) {
-  const out = structuredClone(c);
-  out.settings.hasAnswerKey = hasActivityKey(c);
+function configForLearner(c2, s, learnerId) {
+  const out = structuredClone(c2);
+  out.settings.hasAnswerKey = hasActivityKey(c2);
   if (s.phase !== "revealed") {
     delete out.settings.mazePath;
     delete out.settings.maze?.sounds;
@@ -4826,45 +4859,45 @@ function configForLearner(c, s, learnerId) {
     });
   }
   out.items = out.items.map((item) => ({ ...item, ...item.content ? { content: splitKey({ type: "doc", content: item.content }).content.content } : {} }));
-  if (c.kind === "bingo") {
-    const visibility = learnerCallVisibility(c);
+  if (c2.kind === "bingo") {
+    const visibility = learnerCallVisibility(c2);
     const visibleCalls = visibility === "list" ? s.called : visibility === "current" && s.currentCall ? [s.currentCall] : [];
     const visibleIds = /* @__PURE__ */ new Set([...s.cards[learnerId] ?? [], ...visibleCalls]);
     const callIds = new Set(visibleCalls);
     out.items = out.items.filter((item) => visibleIds.has(item.id)).map((item) => ({ ...item, call: callIds.has(item.id) ? item.call : void 0 }));
   }
-  if (c.kind === "memory") {
+  if (c2.kind === "memory") {
     const visible = Object.entries(s.deckMap ?? {}).filter(([id]) => s.faceUp.includes(id) || cardWonBy(s, id));
     if (s.deckMap) out.items = out.items.filter((item) => visible.some(([, entry]) => entry.itemId === item.id)).map((item) => {
       const a = visible.some(([, entry]) => entry.itemId === item.id && entry.side === "a"), b = visible.some(([, entry]) => entry.itemId === item.id && entry.side === "b");
       return { ...item, ...!a ? { title: "", content: [], picture: void 0 } : {}, ...!b ? { match: "", matchPicture: void 0 } : {} };
     });
   }
-  if (c.kind === "dominoes") {
-    const tiles = dominoTiles(c.items);
+  if (c2.kind === "dominoes") {
+    const tiles = dominoTiles(c2.items);
     out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean).map((item) => {
       const tile = tiles.find((t) => t.id === item.id);
       return { ...item, title: tile.left, picture: tile.leftPicture, content: [], match: void 0, matchPicture: void 0, dominoRight: { text: tile.right, ...tile.rightPicture ? { picture: tile.rightPicture } : {} } };
     });
   }
-  if (c.kind === "tiles") out.items = tilesForLearner(c, s);
-  if (c.kind === "passWrite" && s.phase !== "revealed") out.items = [];
-  if (c.kind === "snap" && s.phase !== "revealed") out.items = [];
-  if (c.kind === "goFish" && s.phase !== "revealed") out.items = fishItemsForLearner(c, s, learnerId, out.items);
-  if (c.kind === "goFish" && !s.fish?.seats.some((x) => x.computer)) delete out.settings.sounds;
-  if (isGrid(c.kind)) {
+  if (c2.kind === "tiles") out.items = tilesForLearner(c2, s);
+  if (c2.kind === "passWrite" && s.phase !== "revealed") out.items = [];
+  if (c2.kind === "snap" && s.phase !== "revealed") out.items = [];
+  if (c2.kind === "goFish" && s.phase !== "revealed") out.items = fishItemsForLearner(c2, s, learnerId, out.items);
+  if (c2.kind === "goFish" && !s.fish?.seats.some((x) => x.computer)) delete out.settings.sounds;
+  if (isGrid(c2.kind)) {
     delete out.settings.gridMine;
     if (!s.grid?.sides.a.computer && !s.grid?.sides.b.computer) delete out.settings.sounds;
   }
-  if (c.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
-  pairConfigForLearner(c, s, learnerId, out);
+  if (c2.kind === "strips" && s.phase !== "revealed") out.items = s.order.map((id) => out.items.find((item) => item.id === id)).filter(Boolean);
+  pairConfigForLearner(c2, s, learnerId, out);
   if (s.phase === "revealed") return out;
-  if (c.kind === "cue") {
-    if (c.items.length === 1) out.settings = { ...out.settings, sameCard: true };
-    out.items = out.items.filter((i) => c.items.length === 1 || s.assignments[learnerId]?.includes(i.id));
+  if (c2.kind === "cue") {
+    if (c2.items.length === 1) out.settings = { ...out.settings, sameCard: true };
+    out.items = out.items.filter((i) => c2.items.length === 1 || s.assignments[learnerId]?.includes(i.id));
   }
-  if (c.kind === "taboo") out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
-  if (c.kind === "spot") {
+  if (c2.kind === "taboo") out.items = currentPerson(s)?.id === learnerId ? out.items.slice(s.cardIndex, s.cardIndex + 1) : [];
+  if (c2.kind === "spot") {
     const version = Number(s.assignments[learnerId]?.[0]);
     out.items = Number.isInteger(version) ? out.items.slice(version, version + 1) : [];
     out.settings.versions = Number.isInteger(version) && out.settings.versions?.[version] ? [out.settings.versions[version]] : [];
@@ -4880,19 +4913,19 @@ function surveyCounts(s, itemId) {
     return out;
   }, {});
 }
-function withRoll(c, a, randomInt) {
+function withRoll(c2, a, randomInt) {
   if (a.type !== "roll") return a;
-  if (boardMoverOf(c.settings.mover) === "coin") {
+  if (boardMoverOf(c2.settings.mover) === "coin") {
     const coin = randomInt(2) === 0 ? "heads" : "tails";
     return { ...a, coin, die: coin === "heads" ? 1 : 2 };
   }
   const { coin: _coin, ...rest } = a;
   return { ...rest, die: randomInt(6) + 1 };
 }
-function nextRoller(c, state) {
+function nextRoller(c2, state) {
   if (state.die === null) return currentPerson(state)?.id;
   const t = structuredClone(state);
-  if (c.items[t.positions[currentPerson(t)?.id ?? ""] ?? 0]?.special !== "again" && t.people.length) {
+  if (c2.items[t.positions[currentPerson(t)?.id ?? ""] ?? 0]?.special !== "again" && t.people.length) {
     for (let n = 0; n < t.people.length * 2; n++) {
       t.turn = (t.turn + 1) % t.people.length;
       const id = currentPerson(t).id;
@@ -4902,8 +4935,8 @@ function nextRoller(c, state) {
   }
   return currentPerson(t)?.id;
 }
-function opinionsShown(c, s, learnerId) {
-  return s.phase === "revealed" || c.settings.pinsVisible === "always" || c.settings.pinsVisible === "after" && !!s.opinions[learnerId];
+function opinionsShown(c2, s, learnerId) {
+  return s.phase === "revealed" || c2.settings.pinsVisible === "always" || c2.settings.pinsVisible === "after" && !!s.opinions[learnerId];
 }
 
 // src/lib/calendarPair.ts
