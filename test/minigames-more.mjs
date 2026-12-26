@@ -181,7 +181,7 @@ await check('ladder: Ask the class is counted with the keyboard, and only what w
   const at = () => page.evaluate(() => document.activeElement?.dataset?.point ?? ''), tab = async (to) => { for (let i = 0; i < 20 && (await at()) !== to; i++) await page.keyboard.press('Tab'); assert.equal(await at(), to); };
   await tab('help-ask'); await page.keyboard.press(' '); await page.locator('.mini-quiz-count').waitFor(); assert.equal(await page.locator('.mini-quiz-hands').count(), 0);
   for (const k of ['b', 'b', '4']) await page.keyboard.press(k); assert.deepEqual(await oks(page), [], 'a key answers while hands are counted');
-  await tab('counted'); await page.keyboard.press('Enter'); assert.deepEqual(await page.locator('.mini-quiz-hands').allInnerTexts(), ['0', '2', '0', '1']); assert.equal(await at(), 'a0'); assert.match(await page.locator('.mini > [role=status]').innerText(), /Hands: A, 0\. B, 2\. C, 0\. D, 1/);
+  await tab('counted'); await page.keyboard.press('Enter'); await page.locator('.mini-quiz-hands').first().waitFor(); await until(page, 'the focus is lost after counting', async () => (await at()) === 'a0'); assert.deepEqual(await page.locator('.mini-quiz-hands').allInnerTexts(), ['0', '2', '0', '1']); assert.equal(await at(), 'a0'); assert.match(await page.locator('.mini > [role=status]').innerText(), /Hands: A, 0\. B, 2\. C, 0\. D, 1/);
   assert.equal(await page.locator('[data-point=help-ask]').getAttribute('aria-disabled'), 'true');
 });
 await check('double: the questions are set up in boxes, from the keyboard and from a spreadsheet, and the money can be kept or not', {}, async (page) => {
