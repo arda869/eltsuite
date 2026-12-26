@@ -44,7 +44,7 @@ function hiding(stage: Stage, t: Table): World {
       if (back !== card.back) { card.back = back; card.q = fresh ? 9 : 0; }
       card.body.material = back ? card.lit : card.plain;
     });
-    if (now !== phase) { if (!fresh && now === 'dark') { api.sound('go'); api.say('Something is changing.'); } if (now === 'ask') api.say('What is different?'); phase = now; }
+    if (now !== phase) { if (!fresh && now === 'dark') { api.sound('go'); api.say('Something is changing.'); } if (now === 'ask' && !k.n && !k.p && !k.r) api.say('What is different?'); phase = now; }
     return { phase: now, hidden, won: !!k.r, calm: api.calm, rows } satisfies Seen;
   };
   return {

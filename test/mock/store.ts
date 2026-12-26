@@ -34,7 +34,7 @@ export function mutate(key: string, change: (s: Store) => void) {
   const s = load<Store>(key, {});
   change(s);
   s[WROTE] = { ...(s[WROTE] as Record<string, number> | undefined), [TAB]: ++count };
-  recent.set(key, [...(recent.get(key) ?? []).filter((w) => Date.now() - w.at < 5000), { n: count, at: Date.now(), change }]);
+  recent.set(key, [...(recent.get(key) ?? []).filter((w) => Date.now() - w.at < 60000), { n: count, at: Date.now(), change }]);
   persist(key, s);
 }
 function lostFrom(key: string, s: Store) {
