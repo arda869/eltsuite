@@ -25,7 +25,7 @@ import { db } from './firebase';
 import { firebaseConfig } from './firebaseConfig';
 import type { ClassDoc } from './classes';
 import { LEARNER_NAME_MAX } from './joining';
-import { countOne } from './limitError';
+import { countOne, LimitError } from './limitError';
 
 export const LEARNER_DOMAIN = 'learners.lesson-lit.firebaseapp.com';
 
@@ -61,7 +61,8 @@ export async function addLearners(c: ClassDoc, names: string[], from: Record<str
     const displayName = raw.trim().slice(0, LEARNER_NAME_MAX);
     if (!displayName) continue;
     // An organisation with a limit of learners: check before making the sign-in account.
-    const orgSnap = c.org ? await getDoc(doc(db, 'orgs', c.org)).catch(() => null) : null;
+    let closed = false; // a co-teacher from another organisation can't see this one, or count in it
+    const orgSnap = c.org ? await getDoc(doc(db, 'orgs', c.org)).catch((e) => { closed = e?.code === 'permission-denied'; return null; }) : null;
     const orgRef = orgSnap?.exists() && countOne(orgSnap.data(), 'learners') !== null ? orgSnap.ref : null;
     const learnerId = newLearnerId();
     const pin = newPin();
@@ -84,6 +85,7 @@ export async function addLearners(c: ClassDoc, names: string[], from: Record<str
         // while this secondary sign-in is still available to us.
         try { await cred.user.delete(); }
         catch (rollbackError) { console.error('Could not undo learner sign-in creation', learnerId, rollbackError); }
+        if (closed && (error as { code?: string }).code === 'permission-denied') throw new LimitError(`This class’s organisation has a limit of learners, so only its own teachers can add them. Ask ${c.teacherName || 'the class’s teacher'} to add them.`);
         throw error;
       }
     });

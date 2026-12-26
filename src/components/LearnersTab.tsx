@@ -119,7 +119,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       const done = new Set(added.map((a) => a.name)), left = names.split('\n').filter((n) => n.trim() && !done.has(n.trim().slice(0, LEARNER_NAME_MAX)));
       setNames(left.join('\n'));
       setPicked((p) => Object.fromEntries(Object.entries(p).filter(([uid]) => !added.some((a) => from[a.name] === uid))));
-      setError(err instanceof LimitError ? err.message + ' Learners added before the limit are in the list.'
+      setError(err instanceof LimitError ? err.message + (added.length ? ' Learners added before that are in the list.' : '')
         : added.length ? tr(`We added ${added.length === 1 ? added[0].name : `${added.length} learners`}, but not the ones still here. Check your connection and try again.`) : tr('We couldn’t add these learners just now. Check your connection and try again.'));
     } finally {
       setBusy('');

@@ -74,5 +74,6 @@ export async function seedColleagues() {
   // A class taught together: Tomás co-teaches the demo class, and Arda co-teaches Lena's.
   if (demo.classId) await updateDoc(doc({}, 'classes', demo.classId), { coTeachers: { 't-tomas': { role: 'co', email: 'tomas@harbour.example', name: 'Tomás Rivera' } }, teacherIds: ['t-tomas'] });
   await setDoc(doc({}, 'classes', 'c-b2evening'), { teacherId: 't-lena', teacherName: 'Lena Park', name: 'B2 Evening', level: 'B2', themeColor: 'teal', classCode: 'B2E-118', status: 'active', learnerCount: 0, org: 'o1', coTeachers: { [me]: { role: 'co', email: 'teacher@example.com', name: 'Arda' } }, teacherIds: [me], createdAt: Timestamp.fromMillis(now - 60 * D) });
+  await setDoc(doc({}, 'classCodes', 'B2E-118'), { classId: 'c-b2evening', teacherId: 't-lena', roster: [] });
   localStorage.setItem('mockcolleagues', '1');
 }

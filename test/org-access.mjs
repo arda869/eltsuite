@@ -40,6 +40,36 @@ try {
   await yes('class invitation: saying no works', () => updateDoc(doc(as('dee'), 'classes/c1'), { 'invites.dee@example,com': deleteField(), inviteEmails: arrayRemove(mail('dee')) }));
   await yes('class invitation: the owner still changes roles', () => updateDoc(doc(as('ann'), 'classes/c1'), { 'coTeachers.cem.role': 'co' }));
 
+  // ---- Adding a learner, as addLearners (src/lib/learners.ts) writes it: one write, counted where the
+  // organisation has a limit of learners.
+  const taught = (id, org) => ({
+    [`classes/${id}`]: { teacherId: 'ann', name: id, classCode: `CODE-${id}`, status: 'active', learnerCount: 0, ...(org ? { org } : {}), coTeachers: { bob: { role: 'co', email: mail('bob'), name: 'Bob' }, cem: { role: 'viewer', email: mail('cem'), name: 'Cem' } }, teacherIds: ['bob', 'cem'] },
+    [`classCodes/CODE-${id}`]: { classId: id, teacherId: 'ann', roster: [] },
+  });
+  const team = Object.fromEntries(['ann', 'bob', 'cem'].map((uid) => [uid, { name: uid, email: mail(uid) }]));
+  await seed({
+    ...taught('own', null), ...taught('free', 'open'), ...taught('kept', 'small'), ...taught('apart', 'elsewhere'), ...taught('full', 'packed'),
+    'orgs/open': { name: 'Open', adminEmails: [], teachers: team },
+    'orgs/small': { name: 'Small', adminEmails: [], teachers: team, limits: { learners: 5 }, usage: { learners: 1 } },
+    'orgs/packed': { name: 'Packed', adminEmails: [], teachers: team, limits: { learners: 2 }, usage: { learners: 2 } },
+    // Bob teaches a class here and belongs to another organisation.
+    'orgs/elsewhere': { name: 'Elsewhere', adminEmails: [], teachers: { ann: team.ann }, limits: { learners: 5 }, usage: { learners: 1 } },
+  });
+  const addTo = (uid, id, org, n) => batch(as(uid),
+    ['set', `classes/${id}/learners/${uid}-l`, { displayName: 'Hana', authUid: `${uid}-${id}-a` }], ['set', `classes/${id}/secrets/${uid}-l`, { pin: '1234' }], ['set', `classes/${id}/members/${uid}-${id}-a`, { learnerId: `${uid}-l`, displayName: 'Hana' }],
+    ['set', `users/${uid}-${id}-a`, { role: 'learner', classId: id, learnerId: `${uid}-l`, displayName: 'Hana' }], ['update', `classCodes/CODE-${id}`, { roster: arrayUnion({ id: `${uid}-l`, name: 'Hana' }) }], ['update', `classes/${id}`, { learnerCount: increment(1) }],
+    ...(org ? [['update', `orgs/${org}`, { 'usage.learners': n }]] : []));
+  await yes('adding a learner: a co-teacher, in a class with no organisation', () => addTo('bob', 'own'));
+  await yes('adding a learner: a co-teacher, in an organisation with no limit', () => addTo('bob', 'free'));
+  await yes('adding a learner: a co-teacher of the organisation, counted', () => addTo('bob', 'kept', 'small', 2));
+  await yes('adding a learner: its own teacher', () => addTo('ann', 'kept', 'small', 3));
+  await no('adding a learner: someone who only looks at the class', () => addTo('cem', 'kept', 'small', 4));
+  await no('adding a learner: not counted where there is a limit', () => addTo('bob', 'kept'));
+  await no('adding a learner: past the organisation’s limit', () => addTo('bob', 'full', 'packed', 3));
+  // The app can't count for them either, so it says why (LearnersTab) instead of blaming the connection.
+  await no('adding a learner: a co-teacher from another organisation, where there is a limit', () => addTo('bob', 'apart'));
+  await no('adding a learner: nor do they change the count', () => addTo('bob', 'apart', 'elsewhere', 2));
+
   // ---- An organisation's code: joining takes one use of it, in the same write.
   const code = (org, uses, maxUses, by = 'head') => ({ org, orgName: 'School', uses, maxUses, usedBy: {}, expires: 0, by });
   await seed({
