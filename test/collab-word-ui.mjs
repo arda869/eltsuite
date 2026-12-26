@@ -155,10 +155,11 @@ try {
 
   // 5. Line focus: a reading view that gives back the selection and the scroll, and never edits.
   await d.evaluate(() => document.querySelector('.ProseMirror').editor.commands.setTextSelection({ from: 30, to: 40 }));
-  const scrollBefore = await d.evaluate(() => document.querySelector('.dp.k-doc')?.scrollTop ?? 0);
   await menuPick(d, 'View', 'Line focus', 'Three lines');
   const bar = d.getByRole('toolbar', { name: 'Line focus' });
   await bar.waitFor();
+  // Noted now: reaching for the menu, the test's own browser tool can scroll the page.
+  const scrollBefore = await d.evaluate(() => document.querySelector('.dp.k-doc')?.scrollTop ?? 0);
   for (let i = 0; i < 6; i++) await d.keyboard.press('ArrowDown');
   assert.match(await bar.innerText(), /Lines \d+–\d+ of \d+/);
   await shot(d, '5.01-line-focus');
