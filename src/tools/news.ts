@@ -50,7 +50,7 @@ export async function talkLine(use: UsedIn): Promise<string> {
   const waiting = await countChecks(use).catch(() => 0);
   if (waiting) return `${use.className}, ${waiting} to check`;
   const [sessions, learners] = await Promise.all([getDocs(collection(db, 'classes', use.classId, 'speakingActivities', use.nodeId, 'sessions')), getCountFromServer(collection(db, 'classes', use.classId, 'learners'))]);
-  const talked = new Set(sessions.docs.filter((x) => !x.get('preview')).map((x) => x.get('uid') as string)).size;
+  const talked = new Set(sessions.docs.filter((x) => !x.get('preview') && x.get('feedbackState') !== 'silent').map((x) => x.get('uid') as string)).size;
   return talked ? `${use.className}, ${talked} of ${Math.max(talked, learners.data().count)} have talked` : '';
 }
 

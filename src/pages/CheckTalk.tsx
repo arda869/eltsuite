@@ -14,7 +14,7 @@ import { shortNote, taskTip, type TaskCheck } from '../../functions/ai/task-chec
 import { db } from '../lib/firebase';
 import { Transcript } from '../speaking/SpeakingActivity';
 import { speakingCall } from '../speaking/api';
-import type { ChoiceFeedback, OldFeedback, SpeakingFeedback, SpeakingTurn } from '../speaking/types';
+import { saidNothing, type ChoiceFeedback, type OldFeedback, type SpeakingFeedback, type SpeakingTurn } from '../speaking/types';
 
 // The teacher checks what AI wrote about each conversation in one task, changes it and sends it. Until then the learner
 // sees only that their teacher will check it.
@@ -29,7 +29,7 @@ export function talkRow(c: Talk): CheckRow {
   const unmarked = crit && guide ? guide.criteria.filter((x) => typeof crit[x.name] !== 'number').map((x) => x.name) : [];
   return {
     id: c.id, uid: c.uid, name: c.name, state: c.state, opened: !!c.opened, mark: crit && guide ? shortMark(guide, crit) : undefined,
-    reasons: c.state === 'given' ? [] : [...(unmarked.length ? [`You add ${unmarked.join(' and ').toLowerCase()}`] : []), ...lacks(isChoice(d) ? d.task : undefined)],
+    reasons: c.state === 'given' ? [] : [...(saidNothing(c.turns) ? ['Didn’t say anything'] : []), ...(unmarked.length ? [`You add ${unmarked.join(' and ').toLowerCase()}`] : []), ...lacks(isChoice(d) ? d.task : undefined)],
     brief: isChoice(d) ? <><span>{e.well ?? d.well}</span><span>{e.next ?? d.next}</span></> : <><span>{e.focusFeedback ?? d.focusFeedback}</span><span>{e.nextStep ?? d.nextStep}</span></>,
   };
 }
@@ -68,6 +68,7 @@ function TalkToCheck({ c, edit, change, unsaved }: { c: Talk; edit: Edit; change
     <div className="chw">
       <section className="chw-left" aria-label={`${c.name}’s conversation`}>
         <h2>{c.name}</h2>
+        {saidNothing(c.turns) && <p>{first} didn’t say anything in this conversation.</p>}
         <Transcript turns={c.turns ?? []} />
       </section>
       <div className="chw-side">
