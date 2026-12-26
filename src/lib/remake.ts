@@ -110,8 +110,8 @@ function lay(p: Project, rows: AgainLine[], takes: SpeechTake[], way: Way, rate:
 }
 
 const share: Record<Overlap, (g: number) => number> = { full: (g) => g, less: (g) => g / 2, off: () => 0.05 };
-/** Whether AI voices can talk over each other here: more than one of them, in Fast and messy. */
-export const overlaps = (p: Project) => { const said = voicedLines(p).filter((l) => l.ai!.way === 'messy'); return new Set(said.map((l) => l.track)).size > 1; };
+/** Whether AI voices talk over each other here, or did before it was turned down: more than one of them, in Fast and messy. */
+export const overlaps = (p: Project) => { const said = voicedLines(p).filter((l) => l.ai!.way === 'messy'); return p.over ? new Set(said.map((l) => l.track)).size > 1 : said.some((l) => said.some((o) => o.track !== l.track && o.a < l.a && o.b > l.a + 0.01)); };
 /** How much they do. Only the places where one speaks over another move, so a pause the teacher made stays. */
 export function setOverlap(p: Project, to: Overlap, id: () => string): Project {
   const from = p.over ?? 'full';

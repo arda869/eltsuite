@@ -105,7 +105,8 @@ function SpeechComposerPanel({ open, head, onInsert, onClose }: { open: boolean;
       const n = c.createBufferSource(); n.buffer = bufferOf(l.take.samples, l.take.rate); n.connect(c.destination); n.start(at); at += n.buffer.duration; nodes.current.push(n); if (at > latestEnd) { latestEnd = at; last = n; }
     });
     if (way === 'messy' && rows === writtenLines) {
-      const room = c.createBufferSource(); room.buffer = bufferOf(roomSound(24000), 24000); room.loop = true; room.connect(c.destination); room.start(); room.stop(latestEnd); nodes.current.push(room);
+      try { const room = c.createBufferSource(); room.buffer = bufferOf(roomSound(24000), 24000); room.loop = true; room.connect(c.destination); room.start(); room.stop(latestEnd); nodes.current.push(room); }
+      catch (e) { console.error(e); /* The voices are still heard. */ }
       setHeard(sounds);
     }
     setPlaying(rows.length === 1 ? rows[0].id : 'all');

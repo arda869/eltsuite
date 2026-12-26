@@ -114,6 +114,24 @@ try {
   await p.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => b.textContent === 'Add it to the lesson')?.disabled);
   pass('a task’s Fast and messy listening is heard, or made again, before it goes in');
 
+  // ---------------------------------------------------- when it doesn't work out
+  await p.evaluate((m) => { const jobs = JSON.parse(localStorage.getItem('mockLessonToolJobs')); for (const job of Object.values(jobs)) job.media = [{ id: 't0_m0', title: 'At the station', status: 'ready', mediaId: m, round: 0, way: 'messy', plain: true, againFailed: { way: 'messy', error: 'We couldn’t make it again just now.', paid: true } }]; localStorage.setItem('mockLessonToolJobs', JSON.stringify(jobs)); }, first.id);
+  await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await p.getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
+  await task.getByRole('button', { name: 'Check progress' }).click(); await check.waitFor(); // the draft is still there
+  assert.match(await check.innerText(), /We couldn’t put the voices over each other, so people take turns and there is no room sound\./); assert.match(await check.getByRole('alert').innerText(), /^We couldn’t make it again just now\. This one is still here\. If you try again, it won’t use another credit\.$/);
+  await check.scrollIntoViewIfNeeded(); await shot('10-no-overlaps-in-a-task'); await axe('[role=dialog]', 'a listening that didn’t work out');
+  // The same in Media Editor: there is no memory for the room sound, so the voices take turns.
+  await p.goto(`${BASE}/media/recording/new?class=${encodeURIComponent(demo.classId)}`); await button('Make speech').click(); await ways.getByRole('radio', { name: 'Fast and messy' }).click();
+  for (const [i, line] of LINES.entries()) { const box = speech.getByLabel(`Dialogue line ${i + 1}`, { exact: true }); await box.fill(line); if (i < 3) { await box.press('End'); await box.press('Enter'); } }
+  await button('Make the audio').click(); await p.waitForFunction(() => /4 of 4 lines ready/.test(document.querySelector('.speech-feedback')?.textContent ?? ''));
+  await p.evaluate(() => { const Real = window.Float32Array; window.Float32Array = new Proxy(Real, { construct(target, args) { if (new Error().stack.includes('roomSound')) { window.stopped = (window.stopped ?? 0) + 1; throw RangeError('Array buffer allocation failed'); } return Reflect.construct(target, args); } }); });
+  await button('Listen to dialogue').click(); await p.waitForFunction(() => ![...document.querySelectorAll('.speech-dialog button')].find((b) => b.textContent === 'Add to timeline').disabled);
+  await button('Add to timeline').click(); await speech.waitFor({ state: 'hidden' });
+  await p.getByText('The speech is in your recording. We couldn’t put the voices over each other, so people take turns and there is no room sound.').first().waitFor(); assert(await p.evaluate(() => window.stopped) > 0); assert.equal(await over.count(), 0, 'nothing overlaps, so there is nothing to turn down');
+  await shot('11-no-overlaps-in-media-editor');
+  pass('no overlaps possible, or a new one that failed: the recording is there and the screen says so');
+
   // ---------------------------------------------------- the details
   await p.goto(`${BASE}/my-files?show=files`); await p.getByText('At the station (Careful)', { exact: true }).first().waitFor();
   { await p.getByText('At the station (Careful)', { exact: true }).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: /Details/ }).click(); }
