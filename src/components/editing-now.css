@@ -1,0 +1,6 @@
+.editing-now { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font: 500 12px/24px var(--sans); color: var(--soft); white-space: nowrap; }
+.editing-now:empty { display: none; }
+.editing-face { flex: none; display: inline-flex; }
+.editing-face + .editing-face { margin-left: -8px; }
+.editing-words { margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .editing-words { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }

@@ -49,9 +49,10 @@ const colRef = (path: string): any => ({
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
 });
-const narrowed = (path: string, filters: [string, string, unknown][]): any => ({
+const narrowed = (path: string, filters: [string, string, unknown][], most?: number): any => ({
+  limit: (n: number) => narrowed(path, filters, n),
   where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]]),
-  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...(filters.map(([f, op, v]) => fs.where(f, op, v)) as never[])))),
+  get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(most ? [fs.limit(most)] : [])] as never[])))),
 });
 const wrap = (s: unknown) => ({ docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
 

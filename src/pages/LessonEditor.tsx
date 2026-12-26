@@ -36,7 +36,7 @@ import { clearReady, endGroups, useRooms } from '../lib/groupRooms';
 import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
-import { ask, tell } from '../lib/ask';
+import { ask, askChoice, tell } from '../lib/ask';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
@@ -69,7 +69,6 @@ import {
   cachedKey,
   prefetchKeys,
   mergeKey,
-  saveTask,
   setTaskFlags,
   splitKey,
   questionIds,
@@ -142,6 +141,12 @@ import { wordCount } from '../collab/export';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { showToast } from '../components/Window';
+import { EditingNow } from '../components/EditingNow';
+import { editingSaid, useEditingNow } from '../lib/editingNow';
+import { listenForRemarks } from '../lib/remarked';
+import { knownFrom, savedBy, saveTogether, whatIsNew, type Known } from '../lib/saveTogether';
+import { clashSaid, mergeTask, printOf, type Words } from '../lib/taskMerge';
+import { asEditorWrites, bringIn } from '../editor/bringIn';
 import type { OwnAiFound, OwnAiSend } from '../lib/ownAi';
 import { addTasks, changeTasks, holdsTasks, lessonNodes, matchTasks, readPasted, tasksAsText, type Put } from '../lessons/plainTasks';
 import { finder, lessonContent } from '../editor/plainPaste';
@@ -1070,14 +1075,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const content = mergeKey(task.content ?? { type: 'doc', content: [{ type: 'paragraph' }] }, key);
       if(hasUnresolvedActivities(content)) throw new Error('The activity cards could not be loaded. Try opening the task again. Your saved cards have not changed.');
       const fromServer = { title: task.title, instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null, content };
-      let recovered: Draft | null = null;
+      let recovered: Draft | null = null, from: Words | null = null;
       try {
         const stored = localStorage.getItem(draftStorageKey(task.id));
         if (stored) {
           const value = JSON.parse(stored) as Draft;
           if (value && typeof value.title === 'string' && typeof value.instructions === 'string' && value.content?.type === 'doc') recovered = value;
+          from = JSON.parse(localStorage.getItem(draftStorageKey(task.id) + ':from') ?? 'null') as Words | null;
         }
       } catch { /* Keep the server version if local storage is unavailable. */ }
+      const read = knownFrom(task, task.content, key, fromServer);
+      seenSave.current.set(task.id, { save: task.save, at: task.updatedAt?.toMillis?.() ?? 0 });
+      // Words kept from before are a change to the task as it was then, not as a colleague may have made it since.
+      known.current.set(task.id, recovered && from?.content ? { words: from, first: from, print: '' } : read);
       const next = recovered ?? fromServer;
       setDraft(next);
       draftRef.current = next;
@@ -1141,6 +1151,51 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const lastVersion = useRef<Record<string, number>>({});
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
+  // Another teacher can be changing the same task (saveTogether.ts): what this page last read or saved of each.
+  const known = useRef(new Map<string, Known>());
+  const undecided = useRef(''); // the task with two ways of having one part, closed without choosing
+  const editingNow = useEditingNow(classId, itemId, task?.id, user && !viewer ? { uid: user.uid, name: user.displayName || 'Another teacher', avatar: profile?.avatar } : null);
+  const seenSave = useRef(new Map<string, { save?: string; at: number }>()); // the last save of each that is on this page
+  const openId = useRef('');
+  openId.current = task && draft && editorKey.startsWith(task.id + ':') ? task.id : '';
+  const others = useRef(editingNow.others);
+  others.current = editingNow.others;
+  const toldOf = useRef(''), fromKept = useRef<Words | null>(null);
+  const openEditor = () => { const e = taskApiRef.current?.editor; return e && !e.isDestroyed ? e : null; };
+  /** The open task as it is now with a colleague's changes in it. `sent`: how it was here when they were put together. */
+  const showTogether = (taskId: string, words: Words, sent: Words) => {
+    const p = pending.current?.taskId === taskId ? pending.current : null, here = openId.current === taskId;
+    const now: Words | null = here ? draftRef.current : p && { ...sent, ...p.patch };
+    if (!now) return;
+    const editor = here ? openEditor() : null, norm = asEditorWrites(openEditor());
+    const next: Words = { ...(printOf(now) === printOf(sent) ? words : mergeTask(sent, now, words, norm).mine) };
+    if (editor && printOf(norm(next.content)) !== printOf(norm(now.content))) next.content = bringIn(editor, next.content);
+    if (here) { draftRef.current = next; setDraft(next); }
+    if (p) for (const k of Object.keys(p.patch) as (keyof Draft)[]) Object.assign(p.patch, { [k]: next[k] });
+  };
+  // A colleague has saved this task: it is here too, a moment later. What both changed waits for this page's own save.
+  const savedAt = task?.updatedAt?.toMillis?.() ?? 0;
+  useEffect(() => {
+    if (!task || viewer || !openId.current) return;
+    const id = task.id, seen = seenSave.current.get(id), now = { save: task.save, at: savedAt };
+    if (seen && seen.save === now.save && seen.at === now.at) return;
+    if (task.save && known.current.get(id)?.save === task.save && seen?.save !== task.save) return void seenSave.current.set(id, now); // this page's own
+    const t = window.setTimeout(async () => {
+      if (pending.current || saveInFlight.current || undecided.current === id) return;
+      const sent = draftRef.current, before = known.current.get(id);
+      if (!sent || !before || openId.current !== id) return;
+      const got = await whatIsNew(classId, itemId, id, before, sent, asEditorWrites(openEditor())).catch(() => null);
+      if (!got || got.merged.clash.length || openId.current !== id || pending.current || saveInFlight.current || known.current.get(id) !== before) return;
+      known.current.set(id, got.known);
+      seenSave.current.set(id, now);
+      showTogether(id, got.merged.mine, sent);
+      // An older page put back the task as it had opened it: what was written here goes in again.
+      const norm = asEditorWrites(openEditor()), all = (w: Words) => printOf([w.title, w.instructions, w.instrDoc ?? null, norm(w.content)]);
+      if (all(got.merged.mine) !== all(got.known.words)) change(got.merged.mine);
+    }, 1000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.save, savedAt, editorKey]);
   const [versionsOpen, setVersionsOpen] = useState(false);
 
   // A minigame's own link: a class's teachers, or the owner of a lesson file, can turn it on.
@@ -1163,11 +1218,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!navigator.onLine) { setStatus('waiting'); return false; }
     pending.current = null;
     setStatus('saving');
+    undecided.current = '';
     const operation = (async () => { try {
-      const saved = rawTasks.find((t) => t.id === p.taskId);
-      await saveTask(classId, itemId, p.taskId, { ...p.patch, restricted: !!saved?.restricted });
+      if (!(await saveWith(p))) {
+        undecided.current = p.taskId;
+        pending.current = { taskId: p.taskId, patch: { ...p.patch, ...(pending.current?.taskId === p.taskId ? pending.current.patch : {}) } };
+        setStatus('error');
+        return false;
+      }
       if (!pending.current) {
-        try { localStorage.removeItem(draftStorageKey(p.taskId)); } catch { /* Firestore has the saved copy. */ }
+        try { localStorage.removeItem(draftStorageKey(p.taskId)); localStorage.removeItem(draftStorageKey(p.taskId) + ':from'); } catch { /* Firestore has the saved copy. */ }
         setStatus('saved');
       } else setStatus('unsaved');
       // Keep a version at most every 3 minutes of editing.
@@ -1183,6 +1243,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         ? { taskId: p.taskId, patch: { ...p.patch, ...pending.current.patch } }
         : p;
       setStatus(navigator.onLine ? 'error' : 'waiting');
+      // The connection went for a moment: it goes in when it is back, without anybody asking.
+      if (/(unavailable|deadline-exceeded|aborted)$/.test(String((e as { code?: string } | null)?.code ?? ''))) timer.current = window.setTimeout(flush, 5000);
       return false;
     }
     return true; })();
@@ -1190,6 +1252,39 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const ok = await operation;
     saveInFlight.current = null;
     return ok && pending.current ? flush() : ok;
+  }
+
+  /** Saves one task's changes. False when a colleague changed the same part and the teacher hasn't chosen: both stay. */
+  async function saveWith(p: { taskId: string; patch: Partial<Draft> }): Promise<boolean> {
+    const was = known.current.get(p.taskId);
+    if (!was) throw new Error('This task isn’t open.');
+    const norm = asEditorWrites(openEditor()), by = user?.displayName || user?.email || '';
+    const sent: Words = { ...was.words, ...p.patch };
+    let mine = sent, from = was;
+    for (;;) {
+      const done = await saveTogether(classId, itemId, p.taskId, mine, from, user?.uid ?? '', norm);
+      if (!done.clash) {
+        known.current.set(p.taskId, done.known);
+        if (done.keyChanged) listenForRemarks(classId, itemId, p.taskId);
+        if (done.brought || mine !== sent) showTogether(p.taskId, done.known.words, sent);
+        return true;
+      }
+      const { clash, theirs } = done, said = clashSaid(clash.clash[0]), more = clash.clash.length - 1;
+      const uid = savedBy(theirs), there = others.current.find((o) => (uid ? o.uid === uid : !o.you));
+      const you = uid ? uid === user?.uid : !there && others.current.some((o) => o.you);
+      const who = there?.name ?? (uid && c?.coTeachers?.[uid]?.name) ?? '';
+      const pick = await askChoice(`${you ? 'You changed the same part of this task in another tab or on another device.' : `${who || 'Another teacher'} changed the same part of this task.`} Which should stay?`, {
+        list: you ? [`There: ${said.theirs}`, `Here: ${said.mine}`] : [`Theirs: ${said.theirs}`, `Yours: ${said.mine}`],
+        after: `${more ? `They differ in ${more} more ${more === 1 ? 'place' : 'places'}, and your choice is for all of them. ` : ''}The other one stays in Version history.`,
+        ok: you ? 'Use this one' : 'Use mine', alt: you ? 'Keep the other one' : 'Keep theirs', cancel: '',
+      });
+      if (pick === 'cancel') return false;
+      // The one that isn't chosen is kept first. Then it is the same save again, over what is there now.
+      const other = pick === 'ok' ? theirs.words : mine;
+      await addVersion(classId, itemId, p.taskId, { title: other.title, instructions: other.instructions, instrDoc: other.instrDoc ?? null, content: other.content, by: `${pick === 'ok' ? who || (you ? by : 'Another teacher') : by} (not chosen)` });
+      mine = pick === 'ok' ? clash.mine : clash.theirs;
+      from = theirs;
+    }
   }
 
   function change(patch: Partial<Draft>) {
@@ -1200,9 +1295,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setDraft(next);
     draftRef.current = next;
     pending.current = { taskId: task.id, patch: { ...(pending.current?.taskId === task.id ? pending.current.patch : {}), ...patch } };
-    try { localStorage.setItem(draftStorageKey(task.id), JSON.stringify(next)); } catch { /* In-memory draft remains. */ }
-    setStatus(navigator.onLine ? 'unsaved' : 'waiting');
+    try {
+      localStorage.setItem(draftStorageKey(task.id), JSON.stringify(next));
+      const from = known.current.get(task.id)?.words;
+      if (from && fromKept.current !== from) { localStorage.setItem(draftStorageKey(task.id) + ':from', JSON.stringify(from)); fromKept.current = from; }
+    } catch { /* In-memory draft remains. */ }
+    editingNow.changing();
+    const also = editingNow.others.map((o) => task.id + o.id).join(' ');
+    if (also && toldOf.current !== also) { toldOf.current = also; showToast(`${editingSaid(editingNow.others)} too. What you both change is put together. If you change the same part, you choose which one stays.`); }
     window.clearTimeout(timer.current);
+    if (undecided.current === task.id) return void setStatus('error'); // it asks again when they save, not while they write
+    setStatus(navigator.onLine ? 'unsaved' : 'waiting');
     timer.current = window.setTimeout(flush, 700);
   }
 
@@ -2050,6 +2153,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ) : undefined;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
+  const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
   const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void flush().then((ok) => { if (ok) nb.toggle(); })} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
@@ -2061,9 +2165,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <ActivityHalfContext.Provider value={halvesIn(task) ? half : undefined}>
     <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><div className={isFile ? 'classes-shell lesson-file-shell' : 'shell wide classes-shell'} data-open-task-id={task?.id ?? ''} data-spelling={JSON.stringify([c?.spelling])} style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       {isFile && menuBar && menuSlot && createPortal(menuBar, menuSlot)}
-      {isFile && menuBar && besideSlot && createPortal(saveState, besideSlot)}
+      {isFile && menuBar && besideSlot && createPortal(besideName, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
-        {!(menuBar && besideSlot) && saveState}
+        {!(menuBar && besideSlot) && besideName}
         {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} selectedTask={task && task.kind !== 'section' ? task : undefined} beforeOpen={async () => { await flush(); }} onApplied={id => { if (id && id !== 'lesson') { const start = rawTasks.find(t => t.id === 'start'); if (start && id !== 'start' && isBlankTask(start)) void deleteTask(classId, itemId, 'start').catch(() => {}); setSelected(id); } setTaskTry(n => n + 1); }} />}
         <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
@@ -2071,8 +2175,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {!phone && profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone && !teachScreen} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <button type="button" className="pt-live" aria-label={`Live, ${inLesson.length} here. Show who`} aria-expanded={panels.right} onClick={() => { if (!panels.right) setPaneTab('people'); panels.toggleRight(); }}><span className="live-dot" aria-hidden="true" />Live{inLesson.length > 0 && ` · ${inLesson.length} here`}</button>} path={session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? saveState : undefined}>
-          {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : saveState}
+      {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone && !teachScreen} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <button type="button" className="pt-live" aria-label={`Live, ${inLesson.length} here. Show who`} aria-expanded={panels.right} onClick={() => { if (!panels.right) setPaneTab('people'); panels.toggleRight(); }}><span className="live-dot" aria-hidden="true" />Live{inLesson.length > 0 && ` · ${inLesson.length} here`}</button>} path={session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? besideName : undefined}>
+          {menuBar ? null : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : besideName}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
         {c && !viewer && (!menuBar || teachingHere) && videoHere && !!c.video?.url && <TeacherLiveVideo c={c} live={live} teachingHere={teachingHere} groupSets={groupSets} itemId={itemId} docked={callDocked || callEditing || teachScreen} />}

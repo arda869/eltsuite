@@ -70,6 +70,22 @@ export const checkedFields = (answer, result, at, due, was) => ({
   attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: was !== false && isLate(at, due),
 });
 
+// What is different in a score worked out again (remark.js), or null. Never the answers, the marks given by hand, or when
+// the work was handed in.
+const alike = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+export function resultChange(answer, result, onAnswer = true) {
+  const fields = {};
+  for (const k of ['score', 'total']) if ((answer[k] ?? 0) !== result[k]) fields[k] = result[k];
+  for (const k of ['ungradedIds', 'toMark']) if (!alike([...(answer[k] ?? [])].sort(), [...result[k]].sort())) fields[k] = result[k];
+  const blank = b => Object.entries(b ?? {}).sort(([a], [c]) => (a < c ? -1 : 1));
+  if (!alike(blank(answer.blank), blank(result.blank))) fields.blank = result.blank ?? FieldValue.delete();
+  if (onAnswer) {
+    const waiting = waitingFor(result.toMark, answer.marks, answer.corrections);
+    if (waiting !== !!answer.waiting) fields.waiting = waiting;
+  }
+  return Object.keys(fields).length ? fields : null;
+}
+
 export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   const uid = auth?.uid;
   if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -277,7 +293,12 @@ async function markRun(db, root, exam, tasks, run) {
     marks[task.id] = result;
     if (exam.released) await db.runTransaction(async tx => {
       const now = await tx.get(answerRef);
-      if (now.exists && now.get('checked')) return;
+      if (now.exists && now.get('checked')) {
+        // Released before, and its key was put right while the results were taken back.
+        const change = resultChange(now.data(), resultOf(task, now.get('responses') ?? {}, agreed, true));
+        if (change) tx.update(answerRef, change);
+        return;
+      }
       const fields = checkedFields(now.exists ? now.data() : null, result, run.submittedMs, exam.item.get('due'), run.late);
       if (now.exists) tx.update(answerRef, fields);
       else tx.set(answerRef, { learnerUid: run.uid, learnerId: run.learnerId, itemId: exam.item.id, taskId: task.id, responses: {}, ...fields });
