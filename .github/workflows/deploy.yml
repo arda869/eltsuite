@@ -126,6 +126,8 @@ jobs:
           npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.document-owner.json --project demo-document-owner "node test/document-owner.mjs"
       - name: Per-user AI allowance transactions and security
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-ai-allowances "node test/ai/feature-usage-integration.mjs && node test/ai/costs-integration.mjs"
+      - name: The three ways people speak in a listening, and making one again
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-listening-ways "node test/ai/listening-ways-integration.mjs"
       - name: Help assistant checks
         run: node --test test/ai/help.test.mjs
       - name: The end of a lesson, with the real functions in the emulators

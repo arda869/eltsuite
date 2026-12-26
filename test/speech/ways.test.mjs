@@ -126,11 +126,14 @@ test('a new version is named after its way, once', () => {
 });
 test('a listening not yet in a lesson can be made again, with the same words and takes of its own', async () => {
   const fail = (m) => { throw Error(m); };
-  const run = async (data, way) => { let wrote; await listeningAgain({ runTransaction: (f) => f({ get: async () => ({ exists: !!data, get: (k) => data[k] }), update: (_, x) => { wrote = x; } }) }, {}, way, fail); return wrote; };
+  const run = async (data, way) => { let wrote; await listeningAgain({ runTransaction: (f) => f({ get: async () => ({ data: () => data }), update: (_, x) => { wrote = x; } }) }, {}, way, fail); return wrote; };
   const asset = { kind: 'audio', status: 'ready', way: 'messy', round: 1, mediaId: 'm', lines: [{ speaker: 'A', text: 'Um, the train leaves at nine.' }] };
   const calm = await run(asset, 'natural'); assert.deepEqual(calm.lines, [{ speaker: 'A', text: 'The train leaves at nine.' }]); assert.deepEqual([calm.way, calm.round, calm.status, calm.plain], ['natural', 2, 'queued', false]);
   assert.equal((await run(asset, 'messy')).lines[0].text, asset.lines[0].text);
   for (const bad of [{ ...asset, status: 'running' }, { ...asset, existing: true }, { ...asset, kind: 'image' }, { ...asset, way: undefined }]) await assert.rejects(run(bad, 'natural'), /can’t be made again/);
+  assert.deepEqual(calm.before, { way: 'messy', plain: false, round: 1, lines: asset.lines }, 'what there was can come back');
+  assert.equal(await run({ ...asset, status: 'running', before: calm.before }, 'natural'), undefined, 'a second press does nothing');
+  assert.equal((await run({ ...asset, againFailed: { way: 'natural', round: 2 } }, 'natural')).round, 2, 'a go that failed carries on'); assert.equal((await run({ ...asset, againFailed: { way: 'natural', round: 2 } }, 'messy')).round, 3);
   await assert.rejects(run(asset, 'x'), /how people speak/);
   assert.equal(takeId(undefined, 3), '3'); assert.equal(takeId(2, 3), '2_3');
   assert.deepEqual(listeningFacts(asset), { mediaId: 'm', way: 'messy', plain: false, round: 1 }); assert.deepEqual(listeningFacts({ kind: 'image', status: 'ready', mediaId: 'x' }), {});
@@ -140,10 +143,10 @@ test('a lesson brief keeps the way only when it has one', () => {
   assert.equal(validateBrief({ ...brief, listeningWay: 'careful' }).listeningWay, 'careful'); assert.equal('listeningWay' in validateBrief(brief), false); assert.throws(() => validateBrief({ ...brief, listeningWay: 'x' }), /how people speak/);
 });
 test('a lesson’s tracks are kept: words only where teachers read, and only for the sound they were made for', async () => {
-  const docs = {}, db = { collection: (c) => ({ doc: (id) => db.doc(`${c}/${id}`) }), doc: (path) => ({ path, set: async (x) => { docs[path] = x; } }), batch: () => { const all = []; return { set: (r, x) => all.push([r, x]), commit: async () => all.forEach(([r, x]) => { docs[r.path] = x; }) }; } };
+  const docs = {}, db = { collection: (c) => ({ doc: (id) => db.doc(`${c}/${id}`) }), doc: (path) => ({ path, set: async (x) => { docs[path] = x; }, get: async () => ({ exists: false }) }), batch: () => { const all = []; return { set: (r, x) => all.push([r, x]), commit: async () => all.forEach(([r, x]) => { docs[r.path] = x; }) }; } };
   const lines = [{ speaker: 'A', text: 'I think we should—' }, { speaker: 'B', text: 'Go now, I know.' }], takes = [Buffer.alloc(96000), Buffer.alloc(96000)], { starts, pcm } = putTogether(takes, lines, 'messy');
   const meta = { kind: 'audio', title: 'Station', way: 'messy', lines, script: [], v: 7, tracks: tracksOf({ lines, durations: [2, 2], starts, voices: ['marin', 'cedar'], way: 'messy', classId: 'c', mediaId: 'm' }) };
-  await saveTakes(db, 'c', 'm', takes, meta); await savePrepared(db, 'c', 'm', pcm, meta);
+  await saveTakes(db, 'c', takes, meta.tracks); await savePrepared(db, 'c', 'm', pcm, meta);
   assert.equal(docs['classes/c/media/m'].way, 'messy'); assert.equal(docs['classes/c/media/m'].v, 7); assert.equal(docs['classes/c/mediaScripts/m_tracks'].v, 7);
   assert.equal(docs['classes/c/media/m_t1'].kind, 'audio'); assert(docs['classes/c/media/m_t1_p0'].data);
   assert.deepEqual(JSON.parse(docs['classes/c/mediaScripts/m_tracks'].project).sources.map((x) => x.mediaId), ['m_t0', 'm_t1']);

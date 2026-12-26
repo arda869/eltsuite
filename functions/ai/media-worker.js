@@ -1,5 +1,5 @@
 import {withCosts} from '../costs/callable.js';
-import {markCostFailure} from '../costs/context.js';
+import {markCostFailure,selectCostFeature} from '../costs/context.js';
 import {routedImageResponse} from './image-provider.js';
 import {liveMediaModelFor} from './live-routing.js';
 import {preparedScript} from './prepared-script.js';
@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { MEDIA_ACTIONS } from './models.js';
 import { generateSpeech } from '../speech/provider.js';
 import { putTogether, tracksOf } from '../speech/way-mix.js';
-import { takeId } from './listening-again.js';
+import { againDone, againUndone, paidFor, takeId } from './listening-again.js';
 import { sameFillers } from '../speech/ways.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
@@ -33,32 +33,47 @@ export async function generateLessonSpeechTake(line, speech, voice, { generate =
  return pcm;
 }
 
-export async function savePrepared(db,classId,mediaId,bytes,meta){
+// The pieces of a sound go in first. The record that points at them, its script, its tracks and finish (the asset's own
+// record) are one write: a new version is there whole, or the old one still is. v is a new version, and where its pieces start.
+export async function savePrepared(db,classId,mediaId,bytes,meta,finish){
  const col=db.collection(`classes/${classId}/media`);
  if(meta.kind==='image'){
   if(bytes.length>600*1024)throw Error('Image exceeds storage size.');
   await col.doc(mediaId).set({data:'data:image/jpeg;base64,'+bytes.toString('base64'),type:'image/jpeg',size:bytes.length,public:false,aiGenerated:!meta.credit,...(meta.credit?{credit:meta.credit}: {})});
- }else{
-  for(let i=0;i<Math.ceil(bytes.length/PART);i++)await col.doc(`${mediaId}_p${i}`).set({part:i,data:bytes.subarray(i*PART,(i+1)*PART).toString('base64'),size:Math.min(PART,bytes.length-i*PART),public:false});
-  // The manifest and audio parts are readable by class members. Keep the transcript in a
-  // separate teacher-only document; commit both records together so a ready recording
-  // cannot appear without its script.
-  const batch=db.batch();
-  batch.set(db.doc(`classes/${classId}/mediaScripts/${mediaId}`),{script:meta.script??preparedScript(meta.lines),aiGenerated:true,updatedAt:Timestamp.now()});
-  batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true,...(meta.way?{way:meta.way}:{}),...(meta.v?{v:meta.v}:{})});
-  await batch.commit();
+  return;
  }
+ const first=meta.v||0,tracksRef=db.doc(`classes/${classId}/mediaScripts/${mediaId}_tracks`);
+ const [old,oldTracks]=first?await Promise.all([col.doc(mediaId).get(),tracksRef.get()]):[];
+ const count=await savePieces(col,mediaId,bytes,first);
+ // The manifest and audio parts are readable by class members. Keep the transcript in a
+ // separate teacher-only document; commit both records together so a ready recording
+ // cannot appear without its script.
+ const batch=db.batch();
+ batch.set(db.doc(`classes/${classId}/mediaScripts/${mediaId}`),{script:meta.script??preparedScript(meta.lines),aiGenerated:true,updatedAt:Timestamp.now()});
+ batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:count,...(first?{first,v:first}:{}),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true,...(meta.way?{way:meta.way}:{})});
+ // The project has the words, so it stays where only teachers can read; it is used only with the sound it was made for (v).
+ if(meta.tracks)batch.set(tracksRef,{script:[],project:JSON.stringify(meta.tracks),v:first,aiGenerated:true,updatedAt:Timestamp.now()});
+ else if(oldTracks?.exists)batch.delete(tracksRef);
+ finish?.(batch);
+ try{await batch.commit();}
+ catch(error){await dropPieces(col,mediaId,{parts:count,first});throw error;}
+ // Nothing points at the old version now.
+ if(old?.exists)await dropPieces(col,mediaId,old.data());
+ if(oldTracks?.exists)for(const source of JSON.parse(oldTracks.get('project')).sources){const ref=col.doc(source.mediaId),take=await ref.get();if(take.exists){await dropPieces(col,source.mediaId,take.data());await ref.delete();}}
 }
-// Each line's own sound, and the project that puts them together. The project has the words, so it stays where only
-// teachers can read; it is used only with the version of the sound it was made for (v).
-export async function saveTakes(db,classId,mediaId,takes,meta){
- const col=db.collection(`classes/${classId}/media`),refs=meta.tracks.sources;
+async function savePieces(col,id,bytes,first=0){
+ const count=Math.ceil(bytes.length/PART);
+ for(let i=0;i<count;i++)await col.doc(`${id}_p${first+i}`).set({part:i,data:bytes.subarray(i*PART,(i+1)*PART).toString('base64'),size:Math.min(PART,bytes.length-i*PART),public:false});
+ return count;
+}
+const dropPieces=(col,id,{parts=0,first=0})=>Promise.all(Array.from({length:parts},(_,i)=>col.doc(`${id}_p${first+i}`).delete())).catch(error=>console.warn('Old sound pieces were left',error));
+// Each line's own sound, for the tracks in Media Editor.
+export async function saveTakes(db,classId,takes,tracks){
+ const col=db.collection(`classes/${classId}/media`);
  for(const [i,pcm] of takes.entries()){
-  const bytes=wav(pcm),id=refs[i].mediaId;
-  for(let k=0;k<Math.ceil(bytes.length/PART);k++)await col.doc(`${id}_p${k}`).set({part:k,data:bytes.subarray(k*PART,(k+1)*PART).toString('base64'),size:Math.min(PART,bytes.length-k*PART),public:false});
-  await col.doc(id).set({kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:refs[i].name+' (track)',duration:pcm.length/48000,public:false,aiGenerated:true,...(meta.v?{v:meta.v}:{})});
+  const {mediaId,name}=tracks.sources[i],parts=await savePieces(col,mediaId,wav(pcm));
+  await col.doc(mediaId).set({kind:'audio',type:'audio/wav',parts,size:0,title:name+' (track)',duration:pcm.length/48000,public:false,aiGenerated:true});
  }
- await db.doc(`classes/${classId}/mediaScripts/${mediaId}_tracks`).set({script:[],project:JSON.stringify(meta.tracks),v:meta.v??0,aiGenerated:true,updatedAt:Timestamp.now()});
 }
 export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/jobs/{jobId}/media/{assetId}',region:'us-central1',secrets:[],timeoutSeconds:540,memory:'512MiB',maxInstances:3,concurrency:1,retry:false},event=>withCosts({uid:event.params.uid,classId:event.data?.after.get('classId')},async()=>{
  if(event.data?.after.get('status')!=='queued')return;
@@ -75,10 +90,12 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    const a=snapshot.data(),month=new Date().toISOString().slice(0,7),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
    const [b,p,account,cls,pilot]=await Promise.all([tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`classes/${a.classId}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
    if(!canPlan(uid,p.data(),account.data(),cls.data())||pilot.get('enabled')!==true)throw Error('Teaching access changed.');
-   await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio');
-   const reservation=mediaReservation({...a,model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
+   // A go that failed part way carries on with the credit it had.
+   if(paidFor(a))selectCostFeature('lessonAudio',uid);
+   else await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio');
+   const reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin);
    tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:20000000,month},{merge:true});
-   tx.update(ref,{status:'running',startedAt:Timestamp.now(),reservedMicroUsd:reservation.amount});return a;
+   tx.update(ref,{status:'running',startedAt:Timestamp.now(),reservedMicroUsd:reservation.amount,...(a.kind==='audio'?{paidRound:a.round??0}:{})});return a;
   });
   if(!asset)return;
   const mediaId='ai_media_'+createHash('sha256').update(uid+jobId+assetId).digest('hex').slice(0,32);
@@ -121,16 +138,20 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
     const mixed=putTogether(chunks,asset.lines,asset.way);
     bytes=wav(mixed.pcm);asset.script=preparedScript(asset.lines,durations,mixed.starts);asset.plain=mixed.plain;
     // Kept apart, so the teacher can turn the overlaps and the room sound down or off in Media Editor.
-    if(asset.way==='messy'&&!mixed.plain)asset.tracks=tracksOf({lines:asset.lines,durations,starts:mixed.starts,voices:asset.lines.map(line=>voices[speakers.indexOf(line.speaker)%voices.length]),way:asset.way,classId:asset.classId,mediaId});
+    if(asset.way==='messy'&&!mixed.plain)asset.tracks=tracksOf({lines:asset.lines,durations,starts:mixed.starts,voices:asset.lines.map(line=>voices[speakers.indexOf(line.speaker)%voices.length]),way:asset.way,classId:asset.classId,mediaId:asset.round?`${mediaId}_r${asset.round}`:mediaId});
    }
    else {bytes=wav(Buffer.concat(chunks.flatMap(pcm=>[pcm,Buffer.alloc(12000)])));asset.script=preparedScript(asset.lines,durations);}
   }
   asset.v=asset.round?Date.now():0;
-  if(asset.tracks)await saveTakes(db,asset.classId,mediaId,takesOf,asset).catch(error=>console.warn('The separate tracks were not kept',error));
-  await savePrepared(db,asset.classId,mediaId,bytes,asset);
-  await ref.update({status:'ready',mediaId,completedAt:Timestamp.now(),error:'',...(asset.plain!==undefined?{plain:asset.plain}:{})});
+  // Without its tracks the recording opens as one: better than none.
+  if(asset.tracks)await saveTakes(db,asset.classId,takesOf,asset.tracks).catch(error=>{console.warn('The separate tracks were not kept',error);asset.tracks=undefined;});
+  const done={status:'ready',mediaId,completedAt:Timestamp.now(),error:'',...(asset.plain!==undefined?{plain:asset.plain}:{}),...(asset.round?againDone():{})};
+  if(asset.kind==='image'){await savePrepared(db,asset.classId,mediaId,bytes,asset);await ref.update(done);}
+  else await savePrepared(db,asset.classId,mediaId,bytes,asset,batch=>batch.update(ref,done));
  }catch(error){
   markCostFailure();
-  await ref.update({status:'failed',error:mediaFailureMessage(error),failedAt:Timestamp.now()});
+  const now=(await ref.get()).data(),message=mediaFailureMessage(error);
+  // The listening there was is still the one the teacher has.
+  await ref.update(now?.before?againUndone(now,message):{status:'failed',error:message,failedAt:Timestamp.now()});
  }
 }));

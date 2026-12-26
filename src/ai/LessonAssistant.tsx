@@ -39,7 +39,7 @@ function Visuals({items=[]}:{items?:ActivityVisual[]}) {return <>{items.map((v,i
 type Activities = {title:string;rationale:string;differentiation:string;recycling:string;tasks:{blocks?:ActivityBlock[];subTasks?:ActivityPart[];visuals?:ActivityVisual[];versions?:ActivityVersion[];title:string;format:string;minutes:number;instructions:string;input:string;support:string;challenge:string;teacherOnlyInput:string;trainingTool?:string;roles:{label:string;input:string}[];questions:{prompt:string;answer:string;explanation:string;options:string[]}[]}[]};
 type Evidence = {recent:{title:string;type:string;tasks:string[];result:{attempts:number;score:number;total:number}|null}[];skillLevels:Record<string,number>;counts:{items:number;submittedTasks:number;portfolioRecords:number};limitations:string};
 type Memory = {id:string;name:string;text:string;item:string;task:string};
-type MediaStatus={alt?:string;credit?:string;id:string;kind:string;title:string;status:string;completedLines:number;totalLines:number;error:string;mediaId:string;way?:Way;plain?:boolean;round?:number};
+type MediaStatus={alt?:string;credit?:string;id:string;kind:string;title:string;status:string;completedLines:number;totalLines:number;error:string;mediaId:string;way?:Way;plain?:boolean;round?:number;againFailed?:{way:Way;error:string;paid?:boolean}};
 function PreparedAsset({asset,classId}:{asset:MediaStatus;classId:string}) {
   const [url,setUrl]=useState('');
   useEffect(()=>{let active=true;if(asset.kind==='image'&&asset.mediaId)void audioUrl(classId,asset.mediaId).then(value=>{if(active)setUrl(value)}).catch(()=>{});return()=>{active=false}},[classId,asset.kind,asset.mediaId]);
