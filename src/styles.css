@@ -3295,6 +3295,9 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .instr-wrap .instr-editor { outline: none; min-height: 1.5em; }
 .instr-wrap .instr-editor p { margin: 0; }
 .instr-wrap .instr-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--faint, #b8b3ad); font-weight: 500; float: left; height: 0; pointer-events: none; }
+/* Grey words that need two lines take two lines, so the heading grows with them. */
+.frame-head .instr-wrap .instr-editor p.is-editor-empty:first-child { display: flow-root; }
+.frame-head .instr-wrap .instr-editor p.is-editor-empty:first-child::before { width: 100%; height: auto; margin-right: -100%; }
 /* The instruction's formatting bar floats under the line while you write it, so nothing below moves.
    In a lesson task it takes the place of the task's own bar while you write the instruction, so there is
    only ever one bar (InstrEditor sets --instr-bar-top to the task bar's row). */
@@ -4776,6 +4779,8 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Text boxes: more compact on screen and on paper */
 .tbox { margin: calc(10px * var(--dn-space, 1)) 0 calc(12px * var(--dn-space, 1)); line-height: calc(1.55 * var(--dn-line, 1)); }
 .tbox.s-box { padding: calc(10px * var(--dn-space, 1)) calc(16px * var(--dn-side, 1)); border-radius: 12px; }
+/* A word box with no words yet, as the teacher sees it. Learners and paper have no box until it has some. */
+.tbox-node.no-words .tbox-content p:first-child::before { content: 'Words to choose from, for example: journey · luggage'; float: left; height: 0; color: var(--muted); pointer-events: none; }
 .tbox.s-info { padding: calc(11px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)) calc(12px * var(--dn-space, 1)); border-radius: 14px; }
 .tbox-ihead { margin-bottom: 4px; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .tbox.s-info .tbox-symbol { width: 20px; height: 20px; font-size: 12px; border-width: 1.3px; }
@@ -4834,7 +4839,7 @@ body.is-resizing-pic, body.is-resizing-pic * { cursor: ew-resize !important; use
 /* Tables are as wide as what is in them (up to the full width) */
 .doc .ProseMirror table:where(:not(.ca-typing-look *)), .task-table { width: max-content !important; min-width: 0; max-width: 100%; table-layout: auto; }
 .doc .ProseMirror td:where(:not(.ca-typing-look *)), .doc .ProseMirror th:where(:not(.ca-typing-look *)) { min-width: 3em; }
-.variant-count { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.variant-count { flex: none; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Labels on pictures: small boxes placed on (or just beside) the picture */
 .pic.has-tags { overflow: visible; }

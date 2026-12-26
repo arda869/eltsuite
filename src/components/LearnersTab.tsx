@@ -276,7 +276,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
                   <span className="lt-pick">
                     {pickable.map(([uid, t]) => (
                       <label key={uid} className="lt-pick-o">
-                        <input type="checkbox" checked={!!picked[uid]} onChange={(e) => setPicked((x) => ({ ...x, [uid]: e.target.checked }))} />
+                        <input type="checkbox" checked={!!picked[uid]} onChange={(e) => (setError(''), setPicked((x) => ({ ...x, [uid]: e.target.checked })))} />
                         <span>{t.name || t.email}{t.title && <span className="hint"> · {t.title}</span>}</span>
                       </label>
                     ))}
@@ -288,7 +288,7 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
             {outsideOk && (
               <label className="field">
                 {org ? `Teachers from outside ${org.name}, one name on each line` : 'Type or paste their names, one on each line'}
-                <textarea rows={org ? 3 : 8} value={names} onChange={(e) => setNames(e.target.value)} placeholder={'Sofia Rossi\nTariq Aziz'} />
+                <textarea rows={org ? 3 : 8} value={names} onChange={(e) => (setError(''), setNames(e.target.value))} placeholder={'Sofia Rossi\nTariq Aziz'} />
               </label>
             )}
             <span className="hint">{tr('Each learner gets a PIN. No email needed.')}</span>

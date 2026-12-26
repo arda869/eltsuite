@@ -415,3 +415,11 @@ export function boxWords(attrs: Record<string, unknown>): { before: { t: string;
 
 /** Every photo a box holds, for whatever carries its files along (copies, the Resource Hub, printing). */
 export const boxPhoto = (node: JSONContent): string => (node.type === 'textBox' || node.type === 'textBoxPart' ? String(node.attrs?.src ?? '') : '');
+
+/** The label a word box is known by. */
+export const WORD_BOX = 'Word box';
+/** A word box with nothing in it yet: learners don't see it and it doesn't print. */
+export const emptyWordBox = (node: JSONContent): boolean => {
+  const has = (n: JSONContent): boolean => (n.type === 'text' ? !!n.text?.trim() : n.type === 'hardBreak' ? false : ['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'textBox'].includes(n.type ?? '') ? (n.content ?? []).some(has) : true);
+  return node.type === 'textBox' && String(node.attrs?.label ?? '').trim() === WORD_BOX && !has(node);
+};

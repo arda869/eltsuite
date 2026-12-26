@@ -8,7 +8,7 @@ import { DeckSetup } from '../flash/DeckPlayer';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
-import { Select } from './Select';
+import { TopicChoice } from './TopicChoice';
 import { Window } from './Window';
 
 export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | null };
@@ -18,11 +18,9 @@ export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | nu
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   openMenuAt(el, [
     ...kindChoices(null, (what) => start({ what, topicId }), true),
-    ...(inTopic ? [] : [
-      'sep' as const,
-      { label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) },
-      { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}`) },
-    ]),
+    'sep' as const,
+    ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
+    { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
   ]);
 }
 
@@ -84,12 +82,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       </label>
       {!topic && (
         <div className="atc-two">
-          {topics.length > 0 && (
-            <div className="field"><span>Topic</span>
-              <Select value={topicId} label="Topic" options={[...topics.map((t) => ({ v: t.id, label: t.name })), { v: '', label: 'Not in a topic' }]} onChange={setTopicId} />
-              {topics.find((t) => t.id === topicId)?.hidden && <span className="hint">Learners can’t see this topic yet.</span>}
-            </div>
-          )}
+          <TopicChoice topics={topics} value={topicId} onChange={setTopicId} />
           <DateTimeField label={self ? 'Due (if you want a date)' : 'Date (if you know it)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />
         </div>
       )}

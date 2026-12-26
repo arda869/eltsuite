@@ -54,7 +54,7 @@ export function ShortcutSettings() {
   return (
     <div className="kys">
       <p className="hint kys-about">
-        Press G then a letter to go somewhere, and N then a letter to make something. Change any of them here. Your browser keeps a few keys for itself, such as {label('Mod+T')} for a new tab. You can still use one: press it in full screen, and the shortcut works when ELT Suite is in full screen. <button type="button" className="btn link" onClick={() => openShortcuts()}>See every shortcut</button>
+        Press G then a letter to go somewhere, and N then a letter to make something. These work on start pages and lists, not inside a lesson, a document or a file. Change any of them here. Your browser keeps a few keys for itself, such as {label('Mod+T')} for a new tab. You can still use one: press it in full screen, and the shortcut works when ELT Suite is in full screen. <button type="button" className="btn link" onClick={() => openShortcuts()}>See every shortcut</button>
       </p>
       {groups.map((g) => (
         <section key={g} className="kys-group">

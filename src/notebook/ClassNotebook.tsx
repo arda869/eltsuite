@@ -276,7 +276,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   );
   return (
     <EditorClassContext.Provider value={{ classId, classmates: [] }}>
-      <div ref={root} className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
+      <div ref={root} data-own-keys="" className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
         {!bin && <NotebookBar page={page} empty={ready && !meta && !list.length} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onSound={teacher ? (from) => setSound({ from }) : undefined} onFile={teacher ? () => fileInput.current?.click() : undefined} onDefinition={() => setDefine(true)} onLink={onLink} onPrint={() => setPrint('page')}
           points={teacher} settings={mayWrite ? { open: onPane ? !!pane : settings, toggle: onPane ?? (() => { setSettings(!settings); setPanel(''); }) } : undefined}

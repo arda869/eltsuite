@@ -206,17 +206,18 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const focusAfterSend = useRef(false);
   useEffect(() => {
     if (!focusAfterSend.current) return;
-    let frame = 0;
+    let timer = 0;
     let tries = 0;
     const focus = () => {
       const editor = boxRef.current?.querySelector<HTMLElement>('.ProseMirror');
       if (editor) {
         editor.focus();
         focusAfterSend.current = false;
-      } else if (++tries < 10) frame = requestAnimationFrame(focus);
+      } else if (++tries < 20) timer = window.setTimeout(focus, 16);
     };
-    frame = requestAnimationFrame(focus);
-    return () => cancelAnimationFrame(frame);
+    // A timer, not an animation frame: those stop while the window is out of sight.
+    timer = window.setTimeout(focus, 0);
+    return () => window.clearTimeout(timer);
   }, [edKey]);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);

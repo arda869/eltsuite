@@ -3,8 +3,9 @@ import { dayDiff, daysAgo } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
-import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { NewClassDialog } from '../components/NewClassDialog';
 import { isNow, occurrences, saveMyZone, useTeacherSessions, type Occurrence } from '../lib/sessions';
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
@@ -94,6 +95,7 @@ export function HomePage() {
   const chats = useChats(withChats ? uid : undefined);
   const hand = useHandIns(uid);
   const navigate = useNavigate();
+  const [newClass, setNewClass] = useState(false);
   const open = useOpenFile();
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
@@ -176,7 +178,7 @@ export function HomePage() {
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
     if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make it in a class, give it a time, and it waits for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
-    return { text: said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <Link className="btn primary" to="/classes">Make a class</Link>), pic: <CoverArt cover={null} classId="" className="hm-art" /> };
+    return { text: said('Start here', 'Make your first class', 'Give it a name and a level, then add your learners’ names. Each one gets a PIN to sign in with.', <button type="button" className="btn primary" onClick={() => setNewClass(true)}>Make a class</button>), pic: <CoverArt cover={null} classId="" className="hm-art" /> };
   };
   const onDesk: ReturnType<typeof desk> = classesError && classes === null
     ? { text: <div className="hm-said" role="alert"><h2 id="hm-next">We couldn’t load your classes</h2><p>{classesError}</p><div className="hm-acts"><button type="button" className="btn primary" onClick={retryClasses}>Try again</button></div></div> }
@@ -263,6 +265,7 @@ export function HomePage() {
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
         }} />
       </PageFrame>
+      {newClass && uid && <NewClassDialog teacherId={uid} onClose={() => setNewClass(false)} onCreated={(id) => navigate(`/class/${id}`)} />}
     </div>
   );
 }

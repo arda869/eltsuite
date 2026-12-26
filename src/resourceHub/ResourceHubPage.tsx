@@ -169,10 +169,11 @@ export function ResourceHubPage() {
   };
   const [view, setViewState] = useState<'grid' | 'list'>(() => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } });
   const setView = (next: 'grid' | 'list') => { setViewState(next); try { localStorage.setItem(VIEW_KEY, next); } catch { /* private mode */ } };
-  /** A new place: only what's given, with the class it came for. */
+  /** A new place: only what's given, with the class (and the topic in it) it came for. */
   const go = (next: Partial<Record<Param, string>>, replace = false) => {
     const out = new URLSearchParams();
     if (preferredClassId) out.set('classId', preferredClassId);
+    if (preferredClassId && params.get('topicId')) out.set('topicId', params.get('topicId')!);
     for (const [key, item] of Object.entries(next)) if (item) out.set(key, item);
     setParams(out, { replace });
     if (!replace) scrollPageTo(0);

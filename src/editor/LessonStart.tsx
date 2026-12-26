@@ -1,3 +1,4 @@
+import { Selection } from '@tiptap/pm/state';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { Editor, JSONContent } from '@tiptap/react';
@@ -104,7 +105,8 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImp
   const add = (key: string) => {
     const e = editor(); const cmd = COMMANDS.find(c => c.key === key);
     if (!e || !cmd) return;
-    e.commands.focus('end');
+    // Where the cursor is, if the teacher has put it somewhere, else at the end.
+    e.commands.focus(e.isFocused || !e.state.selection.eq(Selection.atStart(e.state.doc)) ? undefined : 'end');
     cmd.run(e);
   };
   const cards: Card[] = ([
@@ -129,7 +131,7 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImp
       </div>}
       <div className="lesson-start__pills">
         <span>{ways ? 'Or add one now:' : 'Add one now:'}</span>
-        {PILLS.filter(p => COMMANDS.some(c => c.key === p.key)).map(p => <button type="button" key={p.key} className="lesson-start__pill" onClick={() => add(p.key)}>{p.label}</button>)}
+        {PILLS.filter(p => COMMANDS.some(c => c.key === p.key)).map(p => <button type="button" key={p.key} className="lesson-start__pill" onMouseDown={ev => ev.preventDefault()} onClick={() => add(p.key)}>{p.label}</button>)}
       </div>
     </div>
   );

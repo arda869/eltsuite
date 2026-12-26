@@ -218,7 +218,7 @@ function Week() {
     active.flatMap((c) =>
       (items[c.id] ?? [])
         .filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at >= a && i.schedule.at < b && !sessions.some((s) => s.itemId === i.id))
-        .map((i) => ({ s: { id: 'i:' + i.id, owner: uid, ownerName: '', kind: 'class' as SessionKind, title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: !!c.video?.url } as Session, start: i.schedule!.at, end: i.schedule!.at + 3600e3, week: 0 })),
+        .map((i) => ({ s: { id: 'i:' + i.id, owner: uid, ownerName: '', kind: 'class' as SessionKind, title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: hasVideoRoom(modeOfItem(i)) } as Session, start: i.schedule!.at, end: i.schedule!.at + 3600e3, week: 0 })),
     );
   const everything = [...occurrences(sessions, from, to), ...loneIn(from, to)];
   const all = everything.filter(shown);

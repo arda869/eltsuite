@@ -194,8 +194,8 @@ const PLACES: Place[] = [
 function changeable(keys: Record<string, string>): Place[] {
   const rows = (g: string) => COMMANDS.filter((c) => c.group === g).map((c): Row => [[keys[c.id] || c.def], (g === 'Go to' ? `Go to ${c.label}` : g === 'Make' ? `Make ${c.label.replace(/^A new/, 'a new')}` : c.label) + (fullScreenOnly(keys[c.id] || c.def) ? ' (in full screen)' : '')]);
   return [
-    { id: 'go', title: 'Going places', note: 'Press the keys one after the other. Change them in Settings.', rows: [...rows('Go to'), ...rows('Everywhere')] },
-    { id: 'make', title: 'Making things', note: 'Press the keys one after the other.', rows: rows('Make') },
+    { id: 'go', title: 'Going places', note: 'Press the keys one after the other, on start pages and lists. They don’t work inside a lesson, a document or a file. Change them in Settings.', rows: [...rows('Go to'), ...rows('Everywhere')] },
+    { id: 'make', title: 'Making things', note: 'Press the keys one after the other, on start pages and lists.', rows: rows('Make') },
   ];
 }
 

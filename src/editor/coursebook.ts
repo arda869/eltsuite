@@ -2,8 +2,10 @@ import type { JSONContent } from '@tiptap/react';
 import { newTextBox } from './TextBox';
 import { newReveal } from './Reveal';
 import { newId } from '../lib/tasks';
+import { WORD_BOX } from './readingLooks';
 
 // Ready-made coursebook blocks. They are ordinary boxes and text, so everything stays editable.
+// A word box starts empty: example words show in grey, to the teacher only (TextBox.tsx).
 const P = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', ...(content.length ? { content } : {}) });
 const T = (text: string, marks?: JSONContent['marks']): JSONContent => ({ type: 'text', text, ...(marks ? { marks } : {}) });
 const B = (text: string) => T(text, [{ type: 'bold' }]);
@@ -22,7 +24,7 @@ export const BLOCKS: Block[] = [
   { key: 'notice', label: 'Notice', hint: 'Guided discovery with an answer to reveal', make: () => [box('info', 'grey', 'Notice', '?', [P(T('Look at the sentences. Which ones talk about a finished time?')), OL('I have been to Rome.', 'I went to Rome in 2019.'), newReveal('Show the answer', 'Sentence 2 talks about a finished time (in 2019).')])] },
   { key: 'tip', label: 'Tip', hint: 'A study, exam or learning tip (rename the label)', make: () => [box('info', 'sage', 'Exam tip', '★', [P(T('Read all the options before you choose. Underline the key words in the question.'))])] },
   { key: 'watch', label: 'Watch out', hint: 'A common mistake and the correct form', make: () => [box('info', 'rose', 'Watch out', '≠', [P(T('I have seen him yesterday.', [{ type: 'strike' }]), T('  →  '), B('I saw him yesterday.'))])] },
-  { key: 'wordbox', label: 'Word box', hint: 'Words and phrases for the task', make: () => [box('box', 'grey', 'Word box', '', [P(T('journey  ·  luggage  ·  sightseeing  ·  passport  ·  souvenir'))])] },
+  { key: 'wordbox', label: 'Word box', hint: 'Words and phrases for the task', make: () => [box('box', 'grey', WORD_BOX, '', [P()])] },
   { key: 'glossary', label: 'Glossary', hint: 'Meanings of words in a reading text', make: () => [box('box', 'grey', 'Glossary', '', [P(B('reluctant'), T(' (adj.) not wanting to do something')), P(B('remote'), T(' (adj.) far away from towns and cities'))])] },
   { key: 'pron', label: 'Pronunciation', hint: 'Stress, IPA and listening', make: () => [box('info', 'sky', 'Pronunciation', '♪' as never, [P(T('Listen and repeat. Mark the stress.')), P({ type: 'stress', attrs: { syllables: ['pho', 'to', 'graph'], stressed: 0, style: 'box' } }, T('  '), { type: 'ipa', attrs: { text: 'ˈfəʊtəɡrɑːf', accent: 'RP', showAccent: false, listen: 'voice', say: 'photograph', audioId: '' } })])] },
   { key: 'discuss', label: 'Talk about it', hint: 'Discussion questions for pairs or groups', make: () => [box('info', 'sand', 'Talk about it', '✎', [P({ type: 'icon', attrs: { name: 'pair', tone: 'accent' } }, T(' Work in pairs.')), OL('What is the best trip you have ever taken?', 'Where would you like to go next, and why?')])] },

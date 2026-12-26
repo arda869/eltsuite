@@ -41,6 +41,7 @@ import { mayCloseTask } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
+import { headingKeys } from '../editor/headingKeys';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
@@ -1688,8 +1689,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         }),
     [tasks, liveId, liveDraft, sheetKeys, shownVariant, lessonLetter], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  // The task's number in the lesson, sections not counted: the same on screen and on paper.
-  const taskNo = tasks.filter((t) => t.kind !== 'section').findIndex((t) => t.id === task?.id) + 1;
+  // The task's number in the lesson, sections and versions not counted: the same in the list, on screen and on paper.
+  const taskNo = numberInList(task?.id);
   // How tightly the lesson sits: one choice for the lesson, on screen (here, As a learner, in Teach live
   // and for learners) and on paper, the same as on the Print screen. Shown at once, then saved with the
   // lesson. The Paper view draws the page itself, so the screen's Density is off there.
@@ -1753,7 +1754,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? (
-              <div className="frame-inner" data-spelling-editor="true" ref={frameInner}>
+              <div className="frame-inner" data-spelling-editor="true" ref={frameInner} onKeyDown={headingKeys}>
                 <div className="frame-head">
                   {teachingHere && (
                     <button type="button" className="btn small-btn done-edit" onClick={() => void flush().then(ok => { if (ok) setEditWhileTeaching(false); })}>
@@ -2151,7 +2152,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ) : null;
   // The lesson's title, once, in the top bar: renamed where it shows.
   const titleEditable = !!item && !session && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
+  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" next=".frame-head input.task-title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
   // Teaching from a phone, the bar says which task is on, and pressing it lists the lesson's tasks.
   const phoneTask = phone && teachScreen && task ? (
     <button type="button" className="pt-task" aria-haspopup="menu" aria-label={`Task ${taskNo}, ${task.title || 'Untitled task'}. Choose a task`} onClick={(e) => openMenuAt(e.currentTarget, tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t, i) => ({ label: `${i + 1}. ${t.title || 'Untitled task'}`, checked: t.id === task.id, onClick: () => { copies.open(null); void select(t.id); } })))}>
@@ -2332,7 +2333,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {isVariant(t) ? (
                     <span className="n variant-n" aria-hidden="true">↳</span>
                   ) : (
-                    <span className="n">{tasks.filter((x) => x.kind !== 'section' && !isVariant(x)).findIndex((x) => x.id === t.id) + 1}</span>
+                    <span className="n">{numberInList(t.id)}</span>
                   )}
                   {isVariant(t) ? (
                     <span className="variant-label">{t.variant && /^[A-Z]$/.test(t.variant) ? <VersionName word="Version" v={t.variant} /> : t.variant}</span>
@@ -2439,7 +2440,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
               onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />
           </main>}
-          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={tasks.filter(t => t.kind !== 'section').findIndex(t => t.id === task?.id) + 1 || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader label="Opening the task" />

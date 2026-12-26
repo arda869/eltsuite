@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { autoFocusOk } from '../lib/keys';
+import type { Editor } from '@tiptap/react';
+import { autoFocusOk, typingIn } from '../lib/keys';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { withShownNames, chatError, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, openChat, type Chat, type Person } from '../lib/chat';
@@ -50,6 +51,44 @@ function useFaces(chats: Chat[], me: string) {
 const KEY = 'll.dock2';
 export type DockWin = { id: string; min?: boolean; max?: boolean; at?: number; size?: { w: number; h: number } }; // id: a chat, or 'list'
 type DockState = { wins: DockWin[] };
+// The small chat being used: opened or pressed last, or holding the cursor. `wantsCursor` is one just opened,
+// until the cursor is in its message box (not one put back when the page loads).
+let inUse = '', wantsCursor = '';
+const boxOf = (id: string) => document.querySelector<HTMLElement>(`.dock-win[data-win="${CSS.escape(id)}"] .chat-editor .ProseMirror[contenteditable="true"]`);
+function writeIn(id: string): boolean {
+  const box = boxOf(id) as (HTMLElement & { editor?: Editor }) | null;
+  if (!box) return false;
+  // After what was left there unsent.
+  box.editor?.commands.setTextSelection(box.editor.state.doc.content.size);
+  box.focus();
+  return document.activeElement === box;
+}
+const takeCursor = (id: string) => { inUse = wantsCursor = id; };
+// Letters typed while a small chat is in use go in its message box, wherever the cursor was left. No page behind
+// it takes them as its shortcuts.
+function useChatKeys() {
+  useEffect(() => {
+    const at = (e: Event) => {
+      const win = (e.target as Element | null)?.closest?.<HTMLElement>('.dock-win:not(.dock-list-win)');
+      inUse = win?.dataset.win ?? '';
+      if (!win) wantsCursor = '';
+    };
+    const key = (e: KeyboardEvent) => {
+      if (!inUse || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === ' ' || typingIn(e.target)) return;
+      if (!document.querySelector(`.dock-win[data-win="${CSS.escape(inUse)}"]`) || document.querySelector('.wn-back:not(.wn-hidden), [role="menu"], [role="listbox"]')) return;
+      e.stopImmediatePropagation();
+      writeIn(inUse);
+    };
+    document.addEventListener('pointerdown', at, true);
+    document.addEventListener('focusin', at, true);
+    window.addEventListener('keydown', key, true);
+    return () => {
+      document.removeEventListener('pointerdown', at, true);
+      document.removeEventListener('focusin', at, true);
+      window.removeEventListener('keydown', key, true);
+    };
+  }, []);
+}
 const read = (): DockState => {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) || '{}') as DockState;
@@ -84,6 +123,7 @@ export function dockOpen(id: string, min = false) {
   const st = read();
   const prev = st.wins.find((w) => w.id === id);
   const size = prev?.size;
+  if (!min) takeCursor(id);
   const rest = st.wins.filter((w) => w.id !== id).map((w) => (min || w.min ? w : { ...w, max: false }));
   // At most a few open side by side: older ones fold into tabs.
   const open = rest.filter((w) => !w.min);
@@ -100,6 +140,7 @@ const replaceWin = (from: string, to: string) => {
   const at = wins.findIndex((w) => w.id === from);
   if (at < 0) return dockOpen(to);
   wins[at] = { ...wins[at], id: to, min: false, at: Date.now() };
+  takeCursor(to);
   save({ wins });
 };
 // Larger and smaller: the window moves from where it was to where it goes (no pop-in).
@@ -135,6 +176,7 @@ export function ChatDock() {
   const dirAll = useDirectory();
   const chats = useMemo(() => withShownNames(rawChats, dirAll?.nameFor), [rawChats, dirAll]);
   const st = useDock();
+  useChatKeys();
   useOrgColleagues();
   useEffect(() => {
     fitDock();
@@ -347,6 +389,19 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
     ? cur.roles[other] === 'teacher' ? (st[other] && statusOf(st[other]).dot !== 'off' ? statusOf(st[other]).label : whoLine(dir, other, 'teacher')) : whoLine(dir, other, 'learner')
     : isSelf(cur) ? '' : `${cur.members.length} people`;
   const winRef = useRef<HTMLDivElement>(null);
+  // A chat just opened takes the cursor, as soon as its message box is there. A timer, not an animation frame: those
+  // stop while the window is out of sight.
+  useEffect(() => {
+    if (isList || w.min || wantsCursor !== w.id || !autoFocusOk) return;
+    let timer = 0, tries = 0;
+    const go = () => {
+      if (wantsCursor !== w.id) return;
+      if (writeIn(w.id) || ++tries > 100) { wantsCursor = ''; return; }
+      timer = window.setTimeout(go, 50);
+    };
+    timer = window.setTimeout(go, 0);
+    return () => window.clearTimeout(timer);
+  }, [isList, w.id, w.at, w.min]);
   const [flipping, setFlipping] = useState(() => !!flipFrom[w.id]);
   useLayoutEffect(() => {
     const from = flipFrom[w.id];

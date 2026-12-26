@@ -2,11 +2,12 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { lockKeysToo, typingIn } from '../lib/keys';
-import { COMMANDS, canRunHere, comboOf, keysNow, loadKeys, lockCodesNow, type Cmd } from '../lib/shortcuts';
+import { COMMANDS, canRunHere, comboOf, isWorkPage, keysNow, loadKeys, lockCodesNow, type Cmd } from '../lib/shortcuts';
 import { newSharedDoc } from '../lib/sharedDocs';
 
 // Runs the shortcuts teachers can change (lib/shortcuts.ts): G then H goes Home, N then D makes a
-// document, and so on. Sequences wait a moment for the second key. Never while typing.
+// document, and so on. Sequences wait a moment for the second key. Never while typing, and never inside a
+// lesson, a document or a file.
 export function ShortcutRunner() {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
@@ -33,9 +34,10 @@ export function ShortcutRunner() {
       const keys = keysNow();
       const bound = COMMANDS.filter((c) => c.id !== 'search').map((c) => ({ c, k: keys[c.id] || c.def }));
       const plain = !combo.includes('Mod') && !combo.includes('Ctrl') && !combo.includes('Alt');
-      // Plain keys and sequences never while typing, in a window on top, or in an editor with keys of its own
-      // (data-own-keys: the Recording and Video editors, where G, F and S are tools).
-      if (plain && (typingIn(e.target) || document.querySelector('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], [data-own-keys]'))) { first = ''; return; }
+      // Plain keys and sequences never while typing, in a window on top, where something is being edited or taught
+      // (isWorkPage), or in a part with keys of its own (data-own-keys: the Recording and Video editors, where G,
+      // F and S are tools, and the class notebook).
+      if (plain && (typingIn(e.target) || isWorkPage(window.location.pathname) || document.querySelector('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], [data-own-keys]'))) { first = ''; return; }
       const seq = first ? first + ' ' + combo : combo;
       const hit = bound.find((b) => b.k === seq);
       if (hit && canRunHere(hit.k, !!document.fullscreenElement)) {
