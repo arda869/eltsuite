@@ -38,7 +38,8 @@ try{
    const start = await row.evaluate(element => [...element.parentElement.children].indexOf(element));
    for (let position = start; position > target; position--) {
     if (kind === 'dominoes') await row.getByRole('button', {name: /Move .* up/}).click();
-    else await row.and(a.locator('[tabindex="0"]')).press('ArrowUp');
+    // With the keyboard: Enter picks it up, the arrow moves it, Enter puts it down (src/lib/gameKeys.ts).
+    else { const on = row.and(a.locator('[tabindex="0"]')); await on.press('Enter'); await on.press('ArrowUp'); await on.press('Enter'); }
     // The learner's own screen moves optimistically. Wait for the shared order.
     await partner.locator(rowSelector).nth(position - 1).filter({hasText: label}).waitFor();
    }
