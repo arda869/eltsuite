@@ -87,7 +87,7 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures }: { /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false }: { /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
   /** More attributes for the editable field itself (a table cell's place, for example). */
   fieldAttrs?: Record<string, string>;
@@ -262,7 +262,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     if (!editor || editor.isDestroyed || outside === sent.current) return;
     sent.current = outside;
     const { from, to } = editor.state.selection;
-    editor.commands.setContent(doc ?? plainDoc(text), false);
+    editor.chain().setMeta('addToHistory', !ownUndo).setContent(doc ?? plainDoc(text), false).run();
     if (editor.isFocused) { const end = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) }); }
   }, [editor, outside]); // eslint-disable-line react-hooks/exhaustive-deps
   useMarkPanels(editor, setDefOpen, setLinkOpen);

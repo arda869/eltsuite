@@ -93,6 +93,42 @@ export async function minigameFile(s, base, axe, found) {
   return s;
 }
 
+/** Typing a list: Tab goes from box to box, one paste is one step to undo, nothing moves, and another game keeps what it can't use. */
+export async function minigameTyping(s, base) {
+  const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
+  const open = async (name) => { await p.goto(base + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name }).click(); await p.waitForURL('**/doc/*'); };
+  const at = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label')), on = (label) => p.waitForFunction((l) => document.activeElement?.getAttribute('aria-label') === l, label).catch(async () => { throw Error(`The focus should be in ${label}, not ${await at()}.`); });
+  const paste = (label, text) => p.getByLabel(label, { exact: true }).evaluate((e, text) => { const d = new DataTransfer(); d.setData('text/plain', text); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
+  const words = async () => (await mini(p, idOf(p)))?.mini.items.filter((i) => i.w || i.c).map((i) => i.w + '|' + i.c).join(' / '), has = async (want) => { for (let n = 0; n < 60; n++) { if (await words() === want) return; await p.waitForTimeout(100); } throw Error(`The list should be “${want}”, not “${await words()}”.`); };
+  await open(/^Pop-ups/); await p.getByRole('button', { name: 'Add words', exact: true }).click(); await on('Word 1');
+  const top = await p.getByLabel('Word 2', { exact: true }).evaluate((e) => e.getBoundingClientRect().top);
+  for (const t of ['lamp', 'It gives light.', 'desk']) { await p.keyboard.type(t, { delay: 5 }); await p.keyboard.press('Tab'); }
+  await on('Clue 2'); await has('lamp|It gives light. / desk|');
+  await p.getByText('1 word has no clue, so it won’t be in the game.', { exact: true }).waitFor();
+  if (Math.abs(await p.getByLabel('Word 2', { exact: true }).evaluate((e) => e.getBoundingClientRect().top) - top) > 1) throw Error('The boxes moved while typing.');
+  await p.keyboard.press('Shift+Tab'); await on('Word 2');
+  // The picture button is a Right arrow away, at the end of the row's last box.
+  await p.keyboard.press('Tab'); await p.keyboard.press('ArrowRight'); if (!(await p.evaluate(() => document.activeElement?.matches('.mini-pic, .mini-x')))) throw Error('The Right arrow should go to the row’s buttons, not ' + await at());
+  await p.keyboard.press('Escape'); await on('Clue 2');
+  // Pasted with dashes: every line in, and one Ctrl+Z takes all of it back.
+  await p.getByLabel('Word 3', { exact: true }).click(); await paste('Word 3', 'ice-cream - It is cold.\nlunch - At 12:30.\nrug – It lies on the floor.');
+  const all = 'lamp|It gives light. / desk| / ice-cream|It is cold. / lunch|At 12:30. / rug|It lies on the floor.'; await has(all);
+  await p.keyboard.press('ControlOrMeta+z'); await has('lamp|It gives light. / desk|'); await p.keyboard.press('ControlOrMeta+y'); await has(all);
+  // A quiz: the word game has the right answer, and changing back has every answer again.
+  await open(/^Top prize/); await p.getByLabel('Question, question 1', { exact: true }).click();
+  for (const t of ['He … up at seven.', 'gets', 'get', 'getting', 'is get']) { await p.keyboard.type(t); await p.keyboard.press('Tab'); } await on('Question, question 2');
+  const quiz = 'gets | get | getting | is get|He … up at seven.'; await has(quiz);
+  const game = async (name) => { await p.getByRole('tab', { name: 'Game', exact: true }).click(); await p.getByRole('radio', { name }).check({ force: true }); };
+  await game(/^Pop-ups/); await has('gets|He … up at seven.'); await game(/^Speed sort/); await has('gets|'); await p.getByText('Speed sort needs a group for each word.', { exact: false }).waitFor(); await game(/^Top prize/); await has(quiz);
+  // What to change in a Bug hunt stands in whole lines, not a word a line.
+  await p.goto(base + '/minigames'); await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: /^Sentence/ }).click(); await p.locator('.mk-cards').getByRole('button', { name: /^Bug hunt/ }).click(); await p.waitForURL('**/doc/*'); await p.getByLabel('Correct sentence 1', { exact: true }).or(p.locator('.mini-words [data-part="w"]').first()).first().click();
+  for (const t of ['I go home.', 'I go home.']) { await p.keyboard.type(t); await p.keyboard.press('Tab'); }
+  const line = p.locator('.mini-wrong li').first(); await line.waitFor(); const tall = await line.evaluate((e) => ({ h: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) || 20 }));
+  if (process.env.MINI_SHOTS) await p.screenshot({ path: `${process.env.MINI_SHOTS}/bugs.png` });
+  if (tall.h > tall.line * 3.5) throw Error(`A note under the sentences is ${tall.h} px tall.`);
+  return s;
+}
+
 /** A game’s link: the teacher turns it on, somebody without an account plays, the teacher sees the score. */
 export async function minigameLink(s, base, axe, found) {
   const p = s.p; await p.setViewportSize({ width: 1440, height: 900 }); await s.ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});

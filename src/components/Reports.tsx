@@ -23,7 +23,7 @@ import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
 import { tell } from '../lib/ask';
 
-// What learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
+// How minigames went, and what learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
 const LearnersShared = lazy(() => import('./LearnersShared').then((m) => ({ default: m.LearnersShared })));
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
@@ -406,7 +406,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 </>
               );
             })()}
-          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
+          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={answers} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
         </>
       )}
 

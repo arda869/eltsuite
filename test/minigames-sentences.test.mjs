@@ -235,3 +235,17 @@ test('Echo cave keeps a sentence’s clue, so it can be read when the sentence i
   assert.deepEqual(S.playableLines('echo', [{ w: 'I’m in a hurry.', c: ' You have no time. ' }]), [{ w: 'I’m in a hurry.', c: 'You have no time.' }]);
   assert.deepEqual(S.playableLines('train', [{ w: 'He is late.', c: '' }]), [{ w: 'He is late.', c: '' }]);
 });
+
+test('the wrong answers to choose from are English', () => {
+  const all = (r, x) => S.mixUps(r, x);
+  assert.deepEqual(all('sugar', 'suger'), []); assert.ok(!all('suggest', 'suggests').some((x) => /^(most|more) /.test(x) || x === 'sugger'), 'suggest is taken for an adjective');
+  assert.ok(all('biggest', 'bigger').includes('big')); assert.ok(all('easier', 'easyer').includes('easiest'));
+  for (const [r, x] of [['forest', 'forrest'], ['interest', 'interests'], ['number', 'numbre'], ['request', 'requests'], ['paper', 'papers'], ['water', 'waters']]) assert.ok(!all(r, x).some((w) => /^(most|more) /.test(w) || /^(for|inter|requ|numb|pap|wat)(er|est)$/.test(w) && w !== r), r + ': ' + all(r, x));
+});
+test('words in the wrong order are one mistake, put right by an order', () => {
+  for (const [right, wrong, put] of [['Never have I seen such a mess.', 'Never I have seen such a mess.', 'have I'], ['I always drink tea.', 'I drink always tea.', 'always drink'], ['Can you tell me where the station is?', 'Can you tell me where is the station?', 'the station is']]) {
+    const h = hunt(wrong, right); assert.equal(h.bugs.length, 1, wrong); assert.equal(h.bugs[0].kind, 'wrong');
+    const m = S.mends(h, 0, 's'); assert.deepEqual(m.filter((x) => x.ok).map((x) => x.text), [put]); assert.ok(m.length > 1); assert.ok(!m.some((x) => x.text === wrong.split(' ').slice(h.bugs[0].from, h.bugs[0].to).join(' ').replace(/[?.]$/, '')), 'the mistake itself is offered');
+  }
+  assert.equal(hunt('She go to school and he like it.', 'She goes to school and he likes it.').bugs.length, 2, 'two mistakes stay two');
+});

@@ -61,6 +61,7 @@ export type KindRules = {
   turn?: (play: MiniPlay, people: string[]) => string | null;
   /** The tries are for each word, not for the whole game. */
   perWord: boolean;
+  /** Under Time, where each one has a time of its own that no setting turns off. */ each?: string;
   /** The plain version, for a device that can't draw the world: letters or words to put in order, or answers to choose from. */
   plain: 'letters' | 'choose' | 'drums' | 'potato' | 'order' | 'mend' | 'classic';
   /** How many answers there are to choose from at once. */
@@ -117,7 +118,7 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // The word is asked, and its group is the answer.
   sort: { ask: (i) => i.w, answer: (i) => i.c, shown: true, choices: MOST_GROUPS, touch: 'Drag the word to its truck, or tap the truck.', keys: 'Or press the truck’s number: 1, 2, 3…', problem: sortProblem },
   // It is over for a word when it has walked past too often, so one word never ends the game.
-  safari: { tall: true, ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press its number: 1, 2, 3…' },
+  safari: { tall: true, each: 'Each animal still walks past, so a word can be missed. It comes round again.', ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press its number: 1, 2, 3…' },
   drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for the small drum and 2 for the big one.' },
   potato: { tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
   train: { tall: true, ...SENTENCE('train'), ask: (i) => i.c || 'Put the words in order.', rush: { name: 'The train leaves', hint: 'It waits longer for a longer sentence. Turned off, it waits until the sentence is ready.', ends: (i) => trainLeaves(tokensOf(sentenceOf(i.w)).length) }, touch: 'Tap the words in order, or drag them to the train.', keys: 'Or press the first letter of a word.' },
@@ -126,3 +127,5 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK, ladder: LADDER, double: DOUBLE,
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });
+/** What a teacher types for this game, line by line: one, and more than one. What’s missing makes its rounds from things. */
+export const typedIn = (k: MiniKind): [string, string] => (k === 'missing' ? ['thing', 'things'] : k === 'potato' ? ['topic', 'topics'] : kindOf(k).noun);

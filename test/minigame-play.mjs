@@ -103,12 +103,23 @@ export async function liveAnswers({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   await T.getByRole('switch', { name: 'Class leaderboard' }).click();
   await until(M, 'the leaderboard stays after it is turned off', async () => (await M.locator('.mini-board').count()) === 0);
   assert.equal(await T.evaluate(() => window.stillHere), true, 'the teacher’s page was loaded again');
-  // Checked: the words with how they went, no marks.
-  await M.getByRole('button', { name: 'Check answers' }).click();
-  const yes = M.getByRole('dialog').getByRole('button', { name: /check/i }); if (await yes.count()) await yes.first().click();
-  await M.locator('.mini-kept').waitFor();
+  // The game has marked itself: there is nothing to check or hand in, and no mark.
+  await M.getByText('Your teacher can see your score.', { exact: false }).first().waitFor();
+  assert.equal(await M.getByRole('button', { name: 'Check answers' }).count(), 0, 'a game waits for Check answers');
   assert.doesNotMatch(await M.locator('.task-frame').innerText(), /of \d+ correct|\d+%/, 'a game counts as a mark');
+  assert.doesNotMatch(await M.locator('body').innerText(), /\d+ of \d+ answered/, 'the task counts a game as a question');
   if (shots) await M.screenshot({ path: `${shots}/live-checked.png` });
+  // The other task has no title: it is called by its number.
+  await T.evaluate(async (d) => { const { saveTask } = await import('/src/lib/tasks.ts'); await saveTask(d.classId, d.itemId, 'mp', { title: '' }); }, d);
+  await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=mp`); await T.locator('.live-panel').waitFor();
+  await until(M, 'the learner is not told which task the teacher is on', async () => /is on Task \d+\. Go there/.test(await M.locator('body').innerText()));
+  // Reports: the score and the words to look at again, for the teacher.
+  await T.goto(`${BASE}/class/${d.classId}?tab=reports`);
+  const name = await T.evaluate((d) => JSON.parse(localStorage.mockfs)[`classes/${d.classId}/items/${d.itemId}`].title, d);
+  await T.locator('.rp').getByRole('button', { name, exact: false }).first().click(); const game = T.locator('.rp-game[data-game="mini-mb"]');
+  if (!(await game.waitFor({ timeout: 4000 }).then(() => true, () => false))) throw Error('Reports has no game: ' + (await T.locator('body').innerText()).slice(0, 900));
+  await until(T, 'Reports doesn’t have the score', async () => /Mia Chan\s+Finished: 4 of 4 right · \d+ points\s+ticket/.test(await game.innerText()));
+  if (shots) await game.screenshot({ path: `${shots}/reports.png` });
 }
 
 /** The answers in the picture on this screen: each with its place. */

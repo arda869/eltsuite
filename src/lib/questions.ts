@@ -2,7 +2,7 @@ import { mergePack, sameWords, scorePack, splitPack, type PackKey, type PackKind
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
 import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSlot } from './calendar';
-import { hasPlayed } from '../minigames/saved';
+import { hasFinished, hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
 import { givesMark } from '../../functions/ai/feedback-choice.js';
@@ -397,6 +397,11 @@ export const isAnswered = (r: Response): boolean =>
   !!r && typeof r === 'object' && !Array.isArray(r) && 'ratings' in (r as object) ? reflectAnswered(r) : !!(
   r !== undefined && !(r && typeof r === 'object' && !Array.isArray(r) && !textOf(r)) &&
   r !== undefined && r !== null && r !== '' && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
+
+/** A game marks itself, with a score that is never a mark: there is nothing to check or hand in. */
+export const isGame = (q: { type: string }) => q.type === 'miniGame';
+/** Answered, and nothing left to do in it: a game is done when it has been played to its end. */
+export const isDone = (r: Response): boolean => isAnswered(r) && (!r || typeof r !== 'object' || Array.isArray(r) || !('mini' in (r as object)) || hasFinished(r));
 
 /** The right option for each row of a matching set, given what was chosen: with two in the same words, either is right. */
 export const matchWant = (entry: { map: number[]; same?: number[] }, r: Response): number[] => {

@@ -3,13 +3,15 @@ import { isSentenceGame, playableLines } from './sentences';
 import { goodSet } from './classicRules';
 import { beatsOf } from './soundRules';
 import { besideWords, picturedClue, type About } from './dress';
+import { meant, type Aside, type Kept } from './change';
 
 // Minigames: short on-screen games made from one list of words and clues, so a teacher types once and can
 // change game. A game stands in a lesson task (its own inline element) or is a file of its own (kind
 // 'minigame', whose content is one MiniGame).
 // p: its pictures, by their place in it (“media:…” or an address), and cp: those of the second column. rich: the same words
-// with their formatting. about: what a picture shows, and whether its words stand with it. dress.ts reads all of them.
-export type MiniItem = { w: string; c: string; p?: string[]; cp?: string[]; rich?: { w?: JSONContent; c?: JSONContent }; about?: Record<string, About> };
+// with their formatting. about: what a picture shows, and whether its words stand with it. dress.ts reads all of them. kept: what
+// this line was in the games it was typed for (change.ts).
+export type MiniItem = { w: string; c: string; p?: string[]; cp?: string[]; rich?: { w?: JSONContent; c?: JSONContent }; about?: Record<string, About>; kept?: Kept };
 export type MiniKind = 'bridge' | 'popup' | 'maze' | 'balloon' | 'fruit' | 'sort' | 'safari' | 'drums' | 'potato' | 'train' | 'bugs' | 'echo' | 'noughts' | 'odd' | 'missing' | 'track' | 'ladder' | 'double';
 /** How a game is dressed: a toy world for young learners, a grown-up one, or simple: cut paper in full colour (flat/). The class's
  * lesson style decides between the first two unless the teacher does; simple is always the teacher's choice. */
@@ -40,7 +42,8 @@ export type MiniSettings = {
 // A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
 // with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
 export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
-export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook };
+// aside: lists typed for games that need another kind of list (change.ts).
+export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; aside?: Aside };
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 
@@ -84,15 +87,14 @@ export const miniName = (k: string) => MINI_GAMES.find((g) => g.k === k)?.name ?
 /** Lines as they were saved, with an empty word or clue where one was never written, so one missing never stops a lesson. */
 export const wholeItems = (items?: Partial<MiniItem>[] | null): MiniItem[] => (items ?? []).map((i) => ({ ...i, w: String(i?.w ?? ''), c: String(i?.c ?? '') }));
 export const newMini = (game: MiniKind = 'bridge'): MiniGame => ({ game, title: '', items: [{ w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }, { w: '', c: '' }], settings: { ...MINI_SETTINGS } });
-const WORDS: MiniKind[] = ['bridge', 'popup', 'maze', 'safari', 'drums'];
 // The words that can be played: a word and its clue, both written. `game` says which game they are for: in some the
 // second can be left empty, and in Stress drums it has to say which syllable is strong.
-export const playable = (items: MiniItem[], game?: MiniKind) => {
+export const playable = (given: MiniItem[], game?: MiniKind) => {
+  // A line written for another game (went | goed, or a set with its star) is played as it is meant.
+  const items = game ? meant(given, game) : given;
   if (game && isSentenceGame(game)) return playableLines(game, items);
   const optional = MINI_GAMES.find((g) => g.k === game)?.optional;
-  // Wrong answers typed with a right one (went | goed) are only for the games that show them.
-  const alone = game && WORDS.includes(game);
-  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)) && ((game !== 'ladder' && game !== 'double') || !!i.w.split('|')[0].trim()));
+  return items.map((i) => ({ w: i.w.trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)) && ((game !== 'ladder' && game !== 'double') || !!i.w.split('|')[0].trim()));
 };
 /** The look this game is played in: the teacher's choice, or the class's. A game with one world has the young look. */
 export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult'): MiniLook => (MINI_GAMES.find((g) => g.k === game.game)?.looks ? game.look ?? usual : 'young');

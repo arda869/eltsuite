@@ -2,7 +2,8 @@
 .mini-words, .mini-opts { display: flex; flex-direction: column; gap: 16px; font: 14px/1.4 var(--sans); color: var(--ink); }
 .mini-words > .hint { margin: 0; }
 .mini-words ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.mini-words li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 30px; gap: 4px; align-items: start; }
+/* Only its rows: a list of what to change stands under them (mini-sounds.css). */
+.mini-words ol > li { display: grid; grid-template-columns: 16px minmax(0, 1fr) 30px; gap: 4px; align-items: start; }
 .mini-n { font: 600 13px/36px var(--sans); color: var(--muted); }
 .mini-pair { display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); }
 .mini-pair:focus-within { border-color: var(--accent-strong); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }

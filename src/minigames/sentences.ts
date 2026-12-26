@@ -121,6 +121,23 @@ function split(now: string[], put: string[], from: number, bugs: Bug[]): boolean
   }
   return true;
 }
+/** Words in the wrong order (“I have” for “have I”) are one mistake, not a word too many here and one missing there. */
+const NEAR = 5, inOrder = (l: string[]) => l.map((w) => low(bare(w))).sort().join(' ');
+function moved(bugs: Bug[], a: string[], b: string[]) {
+  for (let k = 0; k + 1 < bugs.length; k++) {
+    const [x, y] = [bugs[k], bugs[k + 1]], kinds = x.kind + y.kind; if (kinds !== 'extramissing' && kinds !== 'missingextra') continue;
+    const before = bugs.slice(0, k).reduce((n, o) => n + o.put.length - (o.to - o.from), 0), from = x.from, to = y.to, now = a.slice(from, to);
+    const put = b.slice(from + before, from + before + now.length);
+    if (now.length > NEAR || inOrder(now) !== inOrder(put)) continue;
+    bugs.splice(k, 2, { kind: 'wrong', at: now.map((_, i) => from + i), from, to, put });
+  }
+}
+/** What else could be chosen for words in the wrong order: other orders of the same words, then one of them left out. */
+function orders(put: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < put.length; i++) for (let j = 0; j < put.length; j++) if (i !== j) { const rest = put.filter((_, k) => k !== i); out.push([...rest.slice(0, j), put[i], ...rest.slice(j)].join(' ')); }
+  return [...out, ...put.map((_, i) => put.filter((_, k) => k !== i).join(' '))];
+}
 export function huntOf(item: MiniItem): Hunt {
   const a = tokensOf(item.c), b = tokensOf(sentenceOf(item.w));
   // A capital counts, except where a word has only moved to or from the start of a sentence.
@@ -141,6 +158,7 @@ export function huntOf(item: MiniItem): Hunt {
     else if (n && put.length && split(a.slice(from, i), put, from, bugs)) continue;
     else bugs.push({ kind: !n ? 'missing' : !put.length ? 'extra' : 'wrong', at: Array.from({ length: n }, (_, k) => from + k), from, to: i, put });
   }
+  moved(bugs, a, b);
   // A missing word is found on either of the words beside the gap, unless another mistake is nearer to one of them.
   const taken = new Set(bugs.flatMap((x) => x.at));
   for (const x of bugs) if (x.kind === 'missing') {
@@ -183,12 +201,13 @@ export function mends(hunt: Hunt, k: number, seed: string, most = 4): { text: st
   // Of several words, the one that changed most often has others like it.
   const parts = b.put.map(bare);
   if (b.kind === 'extra') mixUps(now.split(' ')[0]).slice(0, 2).forEach(add);
+  else if (inOrder(parts) === inOrder(now.split(' ')) && parts.length > 1) orders(parts).forEach(add);
   else if (parts.length === 1) mixUps(put, now).forEach(add);
   else parts.forEach((w, n) => mixUps(w).slice(0, 2).forEach((m) => add(parts.map((p, q) => (q === n ? m : p)).join(' '))));
   // Fewer than three to choose from would be a guess.
   if (b.kind === 'wrong' && out.length < 3) add(TAKE_OUT);
   hunt.bugs.forEach((o, n) => { if (n !== k && out.length < 3 && o.put.length) add(o.put.map(bare).join(' ')); });
-  for (const w of ['the', 'to', 'is', 'of']) if (out.length < 3) add(b.kind === 'missing' ? w : `${w} ${now || put}`);
+  for (const w of ['the', 'to', 'is', 'of']) if (out.length < 3) add(b.kind === 'missing' ? w : `${w} ${put || now}`);
   return mix(out, `${seed}:${k}:mends`).map((text) => ({ text, ok: text === ok }));
 }
 
