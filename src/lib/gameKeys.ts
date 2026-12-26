@@ -78,7 +78,8 @@ export function useGameKeys(root: RefObject<HTMLElement | null>, on: boolean, he
       if (next) { done(); next.focus(); } return;
     }
     if (pressesIt(e)) return;
-    const short = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : '';
+    // On the game itself Enter is as good as Space: the die that comes back is rolled with either.
+    const short = e.key === ' ' || (e.key === 'Enter' && e.target === el) ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : '';
     const own = short && all.find((x) => x.getAttribute('aria-keyshortcuts')?.split(' ').includes(short)); if (own) { done(); pressIt(own); return; }
     if (e.key === ' ' && e.target === el) { done(); return; }
     const groups = [...scope.querySelectorAll<HTMLElement>('[data-keys]')].map((g) => ({ g, all: [...g.querySelectorAll<HTMLElement>('button, [role=button], [role=radio]')].filter((x) => x.closest('[data-keys]') === g && x.getClientRects().length > 0) })).filter((x) => x.all.some(usable));
