@@ -3,7 +3,7 @@ import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp,
 import { db } from './firebase';
 
 // "You were tagged" notifications. `to` is a learnerId, or 'teacher'.
-export type Notice = { id: string; to: string; fromName: string; fromUid: string; what: string; text: string; itemId: string; taskId: string; at?: Timestamp };
+export type Notice = { id: string; to: string; fromName: string; fromUid: string; what: string; text: string; itemId: string; taskId: string; /** the comment it is in, opened with the task */ comment?: string; at?: Timestamp };
 
 export async function notify(classId: string, n: Omit<Notice, 'id' | 'at'>) {
   await addDoc(collection(db, 'classes', classId, 'notices'), { ...n, at: serverTimestamp() });

@@ -57,11 +57,33 @@ try {
   await assertSucceeds(update(ref(bob, thread), { resolved: true, resolvedBy: 'bob', resolvedAt: 5 }));
   await assertFails(set(ref(alice, `${thread}/resolvedBy`), 'bob'));
   await assertSucceeds(update(ref(alice, thread), { resolved: false }));
+  // One reaction a person, on a comment and on a reply.
+  await assertSucceeds(set(ref(bob, `${thread}/re/bob`), 'heart'));
+  await assertSucceeds(set(ref(owner, `${reply}/re/owner`), 'thumbsup'));
+  await assertSucceeds(set(ref(bob, `${thread}/re/bob`), null));
+  await assertFails(set(ref(bob, `${thread}/re/alice`), 'heart'));
+  await assertFails(set(ref(viewer, `${thread}/re/viewer`), 'heart'));
+  await assertFails(set(ref(outsider, `${thread}/re/outsider`), 'heart'));
+  await assertFails(set(ref(peer, `${thread}/re/peer`), 'heart'));
+  await assertFails(set(ref(bob, `${thread}/re/bob`), 'x'.repeat(33)));
+  await assertFails(set(ref(bob, `${thread}/re/bob`), 3));
+  await assertFails(set(ref(bob, `${path}/c/none/re/bob`), 'heart'));
+  await assertFails(set(ref(bob, `${path}/c/preset`), { by: 'bob', text: 'With somebody’s reaction', re: { alice: 'heart' } }));
+  await assertFails(set(ref(bob, `${thread}/r/preset`), { by: 'bob', text: 'With somebody’s reaction', re: { alice: 'heart' } }));
+  // A comment about a whole picture or table, and a place kept for one that had none.
+  const spot = { tab: 'default', a: '{}', b: '{}' };
+  await assertSucceeds(set(ref(alice, `${path}/c/picture`), { by: 'alice', name: 'Alice', text: 'Is it ours?', quote: '', at: 1, about: 'picture', spot }));
+  await assertFails(set(ref(alice, `${path}/c/other`), { by: 'alice', text: 'About something else', about: 'page' }));
+  await assertSucceeds(update(ref(bob, thread), { resolved: true, resolvedBy: 'bob', resolvedAt: 6, spot }));
+  await assertFails(set(ref(alice, `${thread}/spot`), { ...spot, a: '{"moved":1}' }));
+  await assertFails(set(ref(alice, `${thread}/spot`), null));
+  await assertFails(set(ref(viewer, `${reply}/spot`), spot));
   await assertSucceeds(set(ref(bob, reply), null));
 
   await assertSucceeds(set(ref(owner, `${path}/flags/shared`), true));
   await assertSucceeds(set(ref(peer, `${path}/c/peer`), { by: 'peer', text: 'Shared peer' }));
   await assertFails(set(ref(peer, thread), null));
+  await assertSucceeds(set(ref(peer, `${thread}/re/peer`), 'heart'));
   await assertSucceeds(set(ref(alice, thread), null));
   if ((await get(ref(owner, thread))).exists()) throw Error('Own thread deletion did not remove the thread.');
 

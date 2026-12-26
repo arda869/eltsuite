@@ -19,7 +19,7 @@ function TagCards({ classIds, to, link }: { classIds: string[]; to: string; link
   const go = (n: Tag) => {
     // Every tag about the same thing is seen with it.
     markSeen(tags.filter((x) => x.itemId === n.itemId && x.taskId === n.taskId));
-    const to = link(n);
+    const to = link(n) + (n.comment ? `&comment=${encodeURIComponent(n.comment)}` : '');
     // A class that is open already reads its address only as it opens.
     if (loc.pathname.startsWith('/class/') && to.split('?')[0] === loc.pathname) window.location.assign(to);
     else navigate(to);

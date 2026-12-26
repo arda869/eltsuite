@@ -149,6 +149,7 @@ import { showPasteNotes } from '../components/PasteNotes';
 import { withFormatting } from '../lib/plain/html';
 import { taskRef } from '../lib/tasks';
 import { DOTS } from '../editor/nodes';
+import { OPEN_TASK, setLessonTask } from '../comments/LessonNotes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
@@ -373,6 +374,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const groupSets = useGroupSets(cls);
   const activeSet = groupSets.find((g) => g.id === live?.groupSetId);
   const task = tasks.find((t) => t.id === selected);
+  // A lesson file's comments are on its tasks: they hear which one is open, and can open another.
+  useEffect(() => { if (!isFile) return; setLessonTask(task ? { id: task.id, title: task.title } : null); }, [isFile, task?.id, task?.title]);
+  const openIt = useRef<(id: string) => Promise<void>>(async () => {});
+  useEffect(() => { if (!isFile) return; const f = (e: Event) => void openIt.current((e as CustomEvent<string>).detail); window.addEventListener(OPEN_TASK, f); return () => { window.removeEventListener(OPEN_TASK, f); setLessonTask(null); }; }, [isFile]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => leaveUndo(), [task?.id]);
   // The other tasks in this lesson, numbered as learners see them, for links in the task and its instructions.
   // Numbered as printed: a task's other versions are not places of their own, and the task itself is left out.
@@ -1222,6 +1227,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (boardView) showBoard(false);
     nb.close();
   }
+
+  openIt.current = async (id) => { if (tasks.some((t) => t.id === id)) await select(id); };
 
   // Text in and out of the lesson (lessons/plainTasks.ts): pasted anywhere in it, or brought back from the teacher’s own AI.
   const canPutText = () => !!user && !viewer && !phone && !preview && mode === 'edit' && !(teachingHere && !editWhileTeaching);
@@ -2416,7 +2423,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 >
                   {phone && !viewer && isBlankTask(task) && <p className="empty"><b>Nothing here yet.</b> You write lessons on a computer or a tablet. Open this one there, and your tasks show here.</p>}
                   {NOTEBOOK && !preview && user && inkMode === 'off' && <SelectionNote container={teachBodyRef} c={c} me={{ uid: user.uid, name: (user.displayName || 'Teacher').split(' ')[0], teacher: true }} onAdd={toNotebook} />}
-                  {!preview && <AnnotationLayer container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
+                  {!preview && <AnnotationLayer itemId={itemId} container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}
                   {!preview && fam.length > 1 && famMain && <TeacherVersionComparison classId={classId} itemId={itemId} taskId={famMain.id} />}
                   <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><MiniTogether.Provider value={preview ? null : miniTogether}><TaskRenderer

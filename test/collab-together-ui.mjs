@@ -140,7 +140,7 @@ try {
       const id = await fresh('Commenting', P('The cat sat on the mat.'));
       await share(id, 't-lena', 'comment', 'Lena Park');
       const l = await as('t-lena'); await open(l, id);
-      await choose(l, 'sat on'); await l.keyboard.press('Control+Alt+m'); await l.getByRole('textbox', { name: 'Your comment' }).fill('A better verb?'); await l.keyboard.press('Enter');
+      await choose(l, 'sat on'); await l.keyboard.press('Control+Alt+m'); await l.getByRole('textbox', { name: 'Write a comment' }).fill('A better verb?'); await l.keyboard.press('Enter');
       const lit = (p) => p.locator('.cd-host .cm-mark').allInnerTexts();
       await until(() => lit(t), ['sat on'], 'the owner sees which words it is about');
       await choose(t, 'The', 0); await t.keyboard.type('Yesterday ');
@@ -168,7 +168,7 @@ try {
     },
     'versions and comments in several tabs': async () => {
       await fresh('Tabs', P('Words of tab one.'));
-      await choose(t, 'tab one'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Your comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await choose(t, 'tab one'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
       await pick(t, 'File', 'Version history…'); await t.getByRole('button', { name: 'Save version' }).click();
       await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('textbox').fill('First'); await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('button', { name: 'Save version' }).click();
       await t.locator('.dh-pick', { hasText: 'First' }).waitFor(); await t.getByRole('button', { name: 'Close version history' }).click();
@@ -181,17 +181,17 @@ try {
       await t.getByRole('button', { name: 'Close version history' }).click();
       await goTab(1); assert.deepEqual(await lines(t), ['Words of tab two.'], 'and the other tab keeps its text');
       // A comment in the other tab: pressing it goes there, and done takes its mark away from here.
-      if (!(await t.locator('.cm-card').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
-      const card = t.locator('.cm-card', { hasText: 'Which tab?' });
-      await card.click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
-      await goTab(1); await card.getByRole('button', { name: 'Mark as done' }).click(); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
+      if (!(await t.locator('.cx-row:visible').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
+      const card = t.locator('.cx-row', { hasText: 'Which tab?' });
+      await card.locator('.cx-row-go').click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
+      await t.locator('.cx-pop').getByRole('button', { name: /^Mark as done/ }).click(); await goTab(1); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
       // Every tab is in the text download and in the count.
       const [file] = await Promise.all([t.waitForEvent('download'), pick(t, 'File', 'Download', 'Plain text (.txt)')]), txt = readFileSync(await file.path(), 'utf8');
       assert.ok(txt.includes('Words of tab one.') && txt.includes('Words of tab two.'), txt);
     },
     'copies, pasting and what is offered': async () => {
       await fresh('Copying', P('The cat sat.'), P('straße'));
-      await choose(t, 'cat'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Your comment' }).fill('Hm'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await choose(t, 'cat'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
       await t.evaluate(() => navigator.clipboard.writeText('NEW')); await choose(t, 'sat'); await pick(t, 'Edit', 'Paste without formatting');
       await until(() => lines(t).then((x) => x[0]), 'The cat NEW.', 'plain pasted words stay in the line');
       await choose(t, 'straße'); await pick(t, 'Format', 'Change case', 'UPPERCASE'); await until(() => lines(t).then((x) => x[1]), 'STRASSE');

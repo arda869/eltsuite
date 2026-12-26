@@ -99,6 +99,17 @@ service cloud.firestore {
           && (orgAdminFor(org, c.teacherId)
             || get(/databases/$(database)/documents/orgs/$(org)).data.get('teachers', {}).get(c.teacherId, {}).get('trainer', false) == true));
     }
+    // A saved comment: its writer can change its words, and each person's reaction is their own.
+    function ownCommentWords() {
+      return resource.data.by == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 2000 && request.resource.data.get('edited', 0) is number;
+    }
+    function ownReaction() {
+      let now = request.resource.data.get('re', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['re'])
+        && now.diff(resource.data.get('re', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in now) || (now[request.auth.uid] is string && now[request.auth.uid].size() <= 32));
+    }
     function memberOf(classId) {
       return signedIn() && exists(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid));
     }
@@ -773,6 +784,7 @@ service cloud.firestore {
       match /ttnotes/{key}/c/{noteId} {
         allow read: if viewsClass(classId) || memberOf(classId);
         allow create: if (teachesClass(classId) || memberOf(classId)) && request.resource.data.by == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+        allow update: if (teachesClass(classId) || memberOf(classId)) && (ownCommentWords() || ownReaction()) && request.resource.data.text.size() <= 1000;
         allow delete: if teachesClass(classId) || (signedIn() && resource.data.by == request.auth.uid);
       }
 
@@ -1290,9 +1302,12 @@ service cloud.firestore {
         allow read: if signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow create: if working() && request.resource.data.by == request.auth.uid
           && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role in ['edit', 'comment', 'suggest']);
-        allow update: if working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit')
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
-        allow delete: if working() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid);
+        // People who can edit mark one done. Its writer changes its words, and everyone who can comment has one reaction of their own.
+        allow update: if working() && (((fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit')
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']))
+          || ((fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role in ['edit', 'comment', 'suggest'])
+            && (ownCommentWords() || ownReaction())));
+        allow delete: if working() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // Private answer guidance is visible to teachers with access to the file, never to learners.
       match /taskNotes/{rowId} {
@@ -1311,7 +1326,7 @@ service cloud.firestore {
       }
       match /{part}/{rowId} {
         allow read: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow write: if part != 'comments' && part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {

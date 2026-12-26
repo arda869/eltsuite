@@ -21,7 +21,8 @@ import { giveMark } from '../lib/giveMarks';
 import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
 import { setCorrection, type Correction, type Mark } from '../lib/tasks';
-import { addAnnotation, removeAnnotation, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
+import { useAuth } from '../lib/auth';
+import { addAnnotation, removeAnnotation, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
 import { criteriaOf, markFrom, markShown, outOf } from '../lib/rubric';
@@ -588,9 +589,10 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
 function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
+  const { user } = useAuth();
   const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = mine.filter((a) => a.learnerUid === learnerUid);
   // A group has one set of codes, kept for each learner.
-  const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code) : []; };
+  const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code && a.replies[0]?.text === one.replies[0]?.text) : []; };
   const correct = (c: Correction) => void Promise.all(uids.map((uid) => setCorrection(classId, taskId, uid, qid, c)));
   const base = corr?.before ?? text;
   const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) =>
@@ -611,7 +613,7 @@ function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
-      <AnswerMarkup text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
+      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
       {corr?.status === 'resubmitted' && (
         <>
           <span className="mk-k">After</span>

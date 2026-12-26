@@ -1,16 +1,13 @@
 import type { Art } from '../Art';
 import { shortLink } from '../shortLink';
-import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
-import { ago } from '../../lib/activity';
 import { moreRef, openMore, type MenuItem } from '../../components/ContextMenu';
-import { colorOf } from '../../collab/CollabDoc';
 import { MARK_COLORS, THICK, ToolOptions, pdfStore, penOnly, setPenOnly, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
 import { PdfThumb } from '../PdfStack';
-import { GOTO_SPOT, initials, spotNow, type PdfComment } from '../PdfComments';
+import { CommentList, WholeComment } from '../../comments/List';
+import { fileTalk, type FileTalk } from '../../comments/fileNotes';
+import { pdfWhere } from '../../comments/PdfNotes';
 import type { PageSize } from '../pdfData';
 import type { Trail, Unit } from '../pagePlan';
 import { Ic, Panel, Seg, Switch, type IconName } from './ui';
@@ -18,7 +15,7 @@ import { Ic, Panel, Seg, Switch, type IconName } from './ui';
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
 export function Resting({ tab, setTab, pages, comments, onClose }: { tab: 'pages' | 'comments'; setTab: (t: 'pages' | 'comments') => void; pages: PagesProps; comments: CommentsProps; onClose?: () => void }) {
-  const open = comments.list.filter((c) => !c.done && !c.parent).length;
+  const open = comments.talk.list.filter((c) => !c.done && !c.parent).length;
   return (
     <section className="pds-panel rest" aria-label="Pages and comments">
       <header role="tablist" aria-label="Pages and comments">
@@ -48,32 +45,13 @@ export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }:
     </>
   );
 }
-export type CommentsProps = { fileId: string; list: PdfComment[]; trail: Trail; rev: number; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; owner: boolean };
-function CommentsTab({ fileId, list, trail, rev, me, canWrite, canResolve, owner }: CommentsProps) {
-  const [text, setText] = useState(''), [done, setDone] = useState(false);
-  const shown = list.filter((c) => !c.parent && (done || !c.done)), at = (id: string) => doc(db, 'sharedDocs', fileId, 'comments', id);
-  const send = () => { const t = text.trim(); if (!t) return; setText(''); void addDoc(collection(db, 'sharedDocs', fileId, 'comments'), { by: me.uid, name: me.name || 'Someone', text: t.slice(0, 2000), at: Date.now() }).catch(() => setText(t)); };
+export type CommentsProps = { talk: FileTalk; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void };
+function CommentsTab({ talk, trail, rev, open, setOpen }: CommentsProps) {
+  const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">
-      {list.some((c) => c.done) && <Switch label="Show the ones marked as done" on={done} set={setDone} />}
-      {!shown.length && <p className="hint">{canWrite ? 'No comments yet. Choose Comment in the bar and click on the page, or write one below about the whole PDF.' : 'No comments yet.'}</p>}
-      {shown.map((c) => {
-        const spot = spotNow(c, trail, rev);
-        return (
-          <article key={c.id} className={'pds-com' + (c.done ? ' done' : '')}>
-            <span className="pds-com-h"><i style={{ background: colorOf(c.by) }} aria-hidden="true">{initials(c.name)}</i><b>{c.name}</b><small>{ago(c.at)}</small></span>
-            <p>{c.text}</p>
-            {list.filter((r) => r.parent === c.id).map((r) => <p key={r.id} className="fcm-reply"><b>{r.name}:</b> {r.text}</p>)}
-            <span className="pds-com-a">
-              {spot ? <button type="button" className="btn link small" onClick={() => window.dispatchEvent(new CustomEvent(GOTO_SPOT, { detail: c.id }))}>On page {spot.page + 1}</button> : <small>{c.spot ? 'On a page that was deleted' : 'About the whole PDF'}</small>}
-              <span className="qb-grow" />
-              {canResolve && <button type="button" className="btn link small" onClick={() => void updateDoc(at(c.id), { done: !c.done })}>{c.done ? 'Open again' : 'Done'}</button>}
-              {(c.by === me.uid || owner) && <button type="button" className="btn link small" onClick={() => void deleteDoc(at(c.id))}>Delete</button>}
-            </span>
-          </article>
-        );
-      })}
-      {canWrite ? <span className="pds-com-new"><textarea rows={2} aria-label="Write a comment" placeholder="Write a comment" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), send())} /><button type="button" className="btn small-btn primary" disabled={!text.trim()} onClick={send}>Send</button></span> : <p className="hint">You can view this file. To comment, ask its owner.</p>}
+      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? 'No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.' : 'No comments yet.'} />
+      {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can view this file. To comment, ask its owner.</p>}
     </div>
   );
 }

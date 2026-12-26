@@ -146,7 +146,7 @@
         },
         "c": {
           "$id": {
-            ".write": "auth != null && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && ((!data.exists() && newData.exists() && newData.child('by').val() === auth.uid && newData.child('text').isString() && !newData.child('r').exists() && !newData.child('resolved').exists() && !newData.child('resolvedBy').exists() && !newData.child('resolvedAt').exists()) || (data.exists() && !newData.exists() && data.child('by').val() === auth.uid))",
+            ".write": "auth != null && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && ((!data.exists() && newData.exists() && newData.child('by').val() === auth.uid && newData.child('text').isString() && !newData.child('r').exists() && !newData.child('re').exists() && !newData.child('resolved').exists() && !newData.child('resolvedBy').exists() && !newData.child('resolvedAt').exists()) || (data.exists() && !newData.exists() && data.child('by').val() === auth.uid))",
             "text": {
               ".write": "auth != null && data.parent().child('by').val() === auth.uid && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && newData.isString()"
             },
@@ -162,14 +162,33 @@
             "resolvedAt": {
               ".write": "auth != null && data.parent().exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && newData.isNumber()"
             },
+            "about": {
+              ".validate": "newData.val() === 'picture' || newData.val() === 'table'"
+            },
+            "spot": {
+              ".write": "auth != null && data.parent().child('by').exists() && !data.exists() && newData.exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
+              ".validate": "newData.hasChildren(['tab', 'a', 'b']) && newData.child('tab').isString() && newData.child('a').isString() && newData.child('b').isString() && newData.child('tab').val().length <= 200 && newData.child('a').val().length <= 1000 && newData.child('b').val().length <= 1000"
+            },
+            "re": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('by').exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32"
+              }
+            },
             "r": {
               "$rid": {
-                ".write": "auth != null && data.parent().parent().exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && ((!data.exists() && newData.exists() && newData.child('by').val() === auth.uid && newData.child('text').isString()) || (data.exists() && !newData.exists() && data.child('by').val() === auth.uid))",
+                ".write": "auth != null && data.parent().parent().exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && ((!data.exists() && newData.exists() && newData.child('by').val() === auth.uid && newData.child('text').isString() && !newData.child('re').exists()) || (data.exists() && !newData.exists() && data.child('by').val() === auth.uid))",
                 "text": {
                   ".write": "auth != null && data.parent().child('by').val() === auth.uid && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && newData.isString()"
                 },
                 "edited": {
                   ".write": "auth != null && data.parent().child('by').val() === auth.uid && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true)) && newData.isNumber()"
+                },
+                "re": {
+                  "$uid": {
+                    ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('by').exists() && (root.child('collabAccess').child($doc).child('comment').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))",
+                    ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 32"
+                  }
                 }
               }
             }

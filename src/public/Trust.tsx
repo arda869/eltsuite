@@ -10,7 +10,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '25 December 2026';
+export const TRUST_UPDATED = '26 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -227,6 +227,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Recording drafts</td><td>A recording you haven’t saved yet, with its tracks, script and title, so you can carry on if the tab closes. It’s never sent to us until you save. Also a voice you recorded with colleagues or for a video, until it has been sent. Kept in this browser on this computer only.</td><td>Until you save, discard or start again, or for 30 days</td></tr>
         <tr><td>A lesson you downloaded</td><td>When you open the file: that you’ve closed its note about whose work it is, the last timer you set and how wide its task list is. If it has flashcards or a dictation, how far you got. Kept in the browser that opens it. The file sends nothing to us or anyone else.</td><td>Until you clear your browser’s data</td></tr>
         <tr><td>Search</td><td>Words from your messages, documents and class notebooks, so search is quick. Kept on this device only.</td><td>Updated as you work</td></tr>
+        <tr><td>Comments you write often</td><td>Short comments you’ve written, so we can offer the ones you write again. Kept on this device only, apart for each person who signs in.</td><td>Until you clear your browser’s data</td></tr>
         <tr><td>Your next lesson on Home</td><td>Pictures of its first two printed pages, so Home opens at once. Kept on this device only.</td><td>Until another lesson is next, or you clear site data</td></tr>
         <tr><td>Flashcard progress</td><td>Which cards you know and which you’re still learning, your last few answers to each card, your best time in Match and your last Test score, so you can carry on where you stopped. When a teacher runs a flashcards race, the answers stay in that browser tab until it’s closed. On a shared device, each person’s progress is kept apart, and practice in pairs or groups stays on that device. In a class, your own progress is also kept with the class so the teacher can see it.</td><td>Until you start the set again or clear site data</td></tr>
         <tr><td>Notifications</td><td>A small background script that shows message and call notifications, if you allow them</td><td>Until you turn them off</td></tr>

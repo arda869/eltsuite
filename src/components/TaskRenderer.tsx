@@ -54,7 +54,8 @@ import { StressedWord } from '../editor/Stress';
 import { LinkMark, intonRunsDeep, prosodyAttrs } from '../editor/Prosody';
 import { SubstSlot, type SubstLines } from '../editor/Subst';
 import { PhonView } from '../editor/Phonemes';
-import { TimeNotes, TTBlock, useTrainingClass, type Fields, type TTKind } from '../training/Training';
+import { MomentNotes } from '../comments/MomentNotes';
+import { TTBlock, useTrainingClass, type Fields, type TTKind } from '../training/Training';
 import { DictCutout } from '../editor/DictCut';
 import { glabelAttrs } from '../editor/Symbols';
 import { highlightBg } from '../editor/Highlight';
@@ -921,7 +922,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             <span className="eyebrow">
               {corr?.status === 'open' ? 'Your teacher marked some things to correct' : corr?.status === 'resubmitted' ? 'Corrections sent. Your teacher will check them.' : corr?.status === 'approved' ? 'Your teacher approved your corrections' : 'Your teacher’s notes'}
             </span>
-            <AnswerMarkup text={corr?.before ?? text} anns={myAnns} codes={writingReview?.codes ?? []} />
+            <AnswerMarkup of={id} text={corr?.before ?? text} anns={myAnns} codes={writingReview?.codes ?? []} />
             <CodeKey codes={writingReview?.codes ?? []} />
             {fixing && <span className="hint">Correct your writing in the box below, then send it again.</span>}
           </div>
@@ -1335,7 +1336,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'collab':
         return node.attrs?.docKey ? (
           <div key={key} data-bk={key} className="task-collab">
-            <CollabTask a={node.attrs as CollabAttrs} classId={classId ?? ''} teacher={teacher} selfId={selfId} classmates={classmates} />
+            <CollabTask a={node.attrs as CollabAttrs} classId={classId ?? ''} teacher={teacher} selfId={selfId} classmates={classmates} itemId={itemId} taskId={taskId} />
           </div>
         ) : null;
       case 'upload': {
@@ -1354,7 +1355,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'media':
         return node.attrs?.media ? (
           <div key={key} data-bk={key} className="task-media">
-            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <TimeNotes classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
+            <MediaPlayer classId={classId ?? ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} below={node.attrs.notes && classId && training ? (e) => <MomentNotes itemId={itemId} taskId={taskId} classId={classId} noteKey={String(node.attrs!.media)} time={e.time} seek={(t) => (e.seek(t), e.play())} teacher={teacher} /> : undefined} />
           </div>
         ) : null;
       case 'linkCard':
