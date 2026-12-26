@@ -4826,8 +4826,9 @@ const J = {
     const page=()=>p.evaluate(()=>[...document.querySelectorAll('.sh-hit > div')].map(e=>e.shadowRoot?.textContent||'').join(' '));
     await p.locator('.task-row.variant-row').filter({hasText:'Version B'}).first().click();
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('Only learner B sees this sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Selecting Version B does not show it on the page')});
-    const first=await p.evaluate(()=>{for(const e of document.querySelectorAll('.sh-hit > div')){const t=e.shadowRoot?.querySelector('.ex-text');if(t?.querySelector('.ws-vsign'))return t.firstElementChild?.className;}return null;});
-    if(first!=='ws-vsign')throw Error('The B mark is not at the start of the instruction line: '+first);
+    // The page says whose it is once, in its heading, and no task says it again.
+    const marks=await p.evaluate(()=>{const roots=[...document.querySelectorAll('*')].flatMap(e=>e.shadowRoot?[e.shadowRoot]:[]);return{heading:roots.map(r=>r.querySelector('.band h1 .vsign')?.textContent).filter(Boolean).join(),beside:roots.filter(r=>r.querySelector('.ex-head .vsign')).length};});
+    if(marks.heading!=='B'||marks.beside)throw Error('The letter belongs in the heading only: '+JSON.stringify(marks));
     // Lesson-wide: with B chosen, the page shows every activity's B version, and printing starts on Worksheet B.
     await p.waitForFunction(()=>[...document.querySelectorAll('.sh-hit > div')].some(e=>e.shadowRoot?.textContent?.includes('The second B sentence.')),null,{timeout:10000}).catch(()=>{throw Error('Choosing B does not show the B version of every activity on the page')});
     await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'File',exact:true}).click();await p.getByRole('menu',{name:'File',exact:true}).getByRole('menuitem',{name:'Print',exact:true}).click();await p.getByRole('menu',{name:'Print',exact:true}).getByRole('menuitem',{name:/^Worksheet/}).click();

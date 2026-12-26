@@ -14,6 +14,7 @@ import { canAdaptActivity } from './hubAdapt';
 import { fitLine, type FitClass } from './classFit';
 import { Pages, TeacherPages, type Zoom } from './HubPrintedPages';
 import { grouping, mediumOf } from './hubFacts';
+import { learnersIn } from './resourceTasks';
 import { teacherPagesOf } from './ResourceLessonPdf';
 import { useTeachLive } from './hubTeachLive';
 import { UiIcon } from '../components/UiIcon';
@@ -83,6 +84,9 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   useEffect(() => { if (openAdd) { setDialog('copy'); onAddOpened?.(); } }, [openAdd]); // eslint-disable-line react-hooks/exhaustive-deps
   const views: [View, string][] = [['learner', 'Learner pages'], ...(docs.notes ? [['notes', 'Teacher’s notes'] as [View, string]] : []), ...(docs.answers ? [['answers', 'Answers'] as [View, string]] : [])];
   const onAnswer = (id: string, value: Response) => setResponses(current => ({ ...current, [id]: value }));
+  // As Learner A or Learner B: only what that learner sees, as in a lesson.
+  const learners = learnersIn(activity), [as, setAs] = useState('');
+  const who = learners.includes(as) ? as : learners[0];
   const versionPosition = (index: number) => { const section = learnerSections[index]; return section.versionGroup ? learnerSections.filter(item => item.versionGroup === section.versionGroup).indexOf(section) : 0; };
   const kicker = [collection?.title, position && of ? `Activity ${two(position)} of ${two(of)}` : ''].filter(Boolean).join(' · ');
 
@@ -103,8 +107,9 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             : <TeacherPages activity={activity} collection={collection} only={view} zoom={zoom} />}
           <p className="hb-pv-foot">{[pageCount ? (pageCount === 1 ? '1 page' : `${pageCount} pages`) : '', 'A4', docs.answers ? 'With an answer key' : 'No answer key'].filter(Boolean).join(' · ')}</p>
         </section> : <section className="hb-pv-left is-learner" aria-label="As a learner">
-          <div className="hb-pv-tools"><p className="hb-muted">Try it as your learners will on screen. Your answers here aren’t saved.</p></div>
-          <div className="hb-pv-stage is-screen rhe-class-preview">{learnerSections.length ? learnerSections.map((section, index) => <LearnerTaskCard key={section.id} title={activity.title} section={section} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition(index)} />) : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
+          <div className="hb-pv-tools"><p className="hb-muted">Try it as your learners will on screen. Your answers here aren’t saved.</p>
+            {learners.length > 0 && <><span className="hb-grow" /><div className="seg small-seg" role="radiogroup" aria-label="Whose tasks">{learners.map(name => <button key={name} type="button" role="radio" aria-checked={name === who} className={name === who ? 'on' : ''} onClick={() => setAs(name)}>{name}</button>)}</div></>}</div>
+          <div className="hb-pv-stage is-screen rhe-class-preview">{learnerSections.length ? learnerSections.map((section, index) => who && section.versionLabel && section.versionLabel !== who ? null : <LearnerTaskCard key={section.id} title={activity.title} section={who ? { ...section, versionLabel: undefined } : section} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition(index)} />) : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
         </section>}
         <aside className="hb-act-side hb-pv-side">
           {(activity.description || activity.summary) && <p className="hb-pv-lead">{activity.description || activity.summary}</p>}

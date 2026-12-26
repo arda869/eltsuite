@@ -6,6 +6,7 @@ import { DensityControl } from '../components/DensityControl';
 import { saveBlob, type Density } from '../lib/worksheet';
 import type { HubActivity, HubCollection } from './catalog';
 import { makeResourceLessonPdf, packSheetHtml } from './ResourceLessonPdf';
+import { learnersIn } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
 
 /** Printing an activity: the same window as a lesson's worksheet, with its pages beside the settings. */
@@ -19,13 +20,15 @@ export function ResourcePrint({ activity, collection, density: shown = 'cozy', o
   const [density, setDensity] = useState<Density>(shown);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const learnerIds = learners.filter((s) => !off.has(s.id)).map((s) => s.id);
+  // Learner A and Learner B each have a sheet of their own, so they are chosen by learner. Otherwise, by page.
+  const sheets = learnersIn(activity);
+  const learnerIds = sheets.length
+    ? sheets.every((name) => off.has(name)) ? [] : learners.filter((s) => !s.versionLabel || !off.has(s.versionLabel)).map((s) => s.id)
+    : learners.filter((s) => !off.has(s.id)).map((s) => s.id);
   const teacherIds = notes ? teachers.map((s) => s.id) : [];
   const nothing = !learnerIds.length && !teacherIds.length;
   const colour = mono ? 'mono' as const : 'colour' as const;
   const flip = (id: string) => setOff((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; });
-  // A pack's versions say which learner they are for (“Learner A”); its other pages go by their title.
-  const name = (s: (typeof sections)[number]) => s.versionLabel || s.title;
   const make = async (print: boolean) => {
     if (nothing || busy) return;
     const w = print ? window.open('', '_blank') : null;
@@ -45,7 +48,9 @@ export function ResourcePrint({ activity, collection, density: shown = 'cozy', o
       <div className="ws-set">
         <fieldset className="ws-group">
           <legend>Pages</legend>
-          {learners.map((s) => <PrintTick key={s.id} label={name(s)} on={!off.has(s.id)} onChange={() => flip(s.id)} />)}
+          {sheets.length
+            ? sheets.map((name) => <PrintTick key={name} label={name} on={!off.has(name)} onChange={() => flip(name)} />)
+            : learners.map((s) => <PrintTick key={s.id} label={s.title} on={!off.has(s.id)} onChange={() => flip(s.id)} />)}
           {teachers.length > 0 && <PrintTick label="Teacher’s notes and answers" about="Once, after the learners’ pages." on={notes} onChange={() => setNotes((v) => !v)} />}
         </fieldset>
         <fieldset className="ws-group">

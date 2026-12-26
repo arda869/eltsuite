@@ -100,6 +100,9 @@ version of a question type must keep to it. Change these rules only when the own
   (`src/lib/questionNumbers.ts`, one rule for editor, screen and paper). A question with its options listed
   under it has its number at the start of its sentence. Paper (`src/lib/worksheet.ts`) and screen
   (`TaskRenderer`) decide this the same way.
+- **Learner A and Learner B** each have a whole sheet, with the letter once in its heading and footer, never beside a task
+  (`headingFor` in `worksheetHtml.ts`). A version with a name of its own has the name after the title. The same in Classes,
+  the Paper view and the Resource Hub.
 - **Cozy and Dense** (Density, one choice per lesson, in the Paper view and on the Print screen): Dense places
   the same elements closer, in two columns (Exam Prep one); its numbers are `sheetLayout` in `worksheetHtml.ts`.
   Nothing looks different and the numbering is the same.
@@ -387,6 +390,8 @@ The link record is `resourceHubDrafts/{id}` with `sourceFile`, and keeps every H
 section and its Notes a teacher section; pictures travel inside the copy. `sourceHash` shows when the
 lesson has changed since. Drafts without `sourceFile` came from the old Hub editor and can be deleted.
 A task's versions (Learner A, Learner B) stay one set in the copy, with the notes after the set.
+A worksheet waiting for its pictures is in `resource-hub/redo`; `resource-hub/pictures/README.md` says how pictures get in
+(`scripts/hub-put-pictures.mjs`). Never list a file in `publish.json` before its pictures are in.
 Load a prepared lesson (Publishing) reads a `.json` file (`preparedLesson.ts`, files in
 `resource-hub/prepared/`): it makes the lesson in the super admin's My Files, with its tasks, versions and
 notes, and a draft linked to it with the Hub details. It never publishes.

@@ -12,7 +12,7 @@ import type { ExportTask } from '../lib/textformat';
 // section as the print engine draws it, with its pictures and QR codes.
 
 export type SheetTask = { anchor?: string | null; identity?: import('../lib/identity').ActivityIdentity | null; family?: string | null; variant?: string | null; print?: { place?: string | null; gap?: string; lines?: number | null; instr?: string; instrDoc?: JSONContent | null; show?: string; icon?: string; breakBefore?: 'column' | 'page' | null } | null; ylIcon?: string | null; id: string; kind?: string; title: string; instructions?: string; instrDoc?: JSONContent | null; content: JSONContent | null; hidden?: boolean };
-export type SheetLook = { classId: string; itemId?: string; accent: string; className?: string; level?: string; cover?: string | null; lessonStyle?: import('../lib/lessonStyle').LessonStyle; coverHtml?: string; collectionName?: string; qr?: boolean; density?: import('../lib/worksheet').Density };
+export type SheetLook = { classId: string; itemId?: string; accent: string; className?: string; level?: string; cover?: string | null; lessonStyle?: import('../lib/lessonStyle').LessonStyle; coverHtml?: string; collectionName?: string; qr?: boolean; density?: import('../lib/worksheet').Density; /** Whose sheet it is, in the heading: A, B… */ letter?: string };
 
 // all: every task with its versions, when they print together: a task in versions is then worksheets 2A and 2B.
 export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on: boolean, all?: SheetTask[]) {
@@ -49,7 +49,7 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
   }, [on, items, look.classId]);
   return useMemo(() => {
     if (!on) return null;
-    const p = sheetParts(title, items, { lessonStyle: look.lessonStyle, header: true, key: false, qr: look.qr !== false, collectionName: look.collectionName, paper: 'A4', columns: 1, density: look.density ?? 'cozy', accent: look.accent, className: look.className ?? '', level: look.level ?? '', cover, origin: location.origin, media: media.media, sounds: media.sounds, code: hasLessonCode(look.classId) ? CODE_DRAWING : null });
+    const p = sheetParts(title, items, { lessonStyle: look.lessonStyle, letter: look.letter, header: true, key: false, qr: look.qr !== false, collectionName: look.collectionName, paper: 'A4', columns: 1, density: look.density ?? 'cozy', accent: look.accent, className: look.className ?? '', level: look.level ?? '', cover, origin: location.origin, media: media.media, sounds: media.sounds, code: hasLessonCode(look.classId) ? CODE_DRAWING : null });
     const byId: Record<string, { html: string; n: number; online: string[] }> = {};
     let n = 0;
     shown.forEach((t, i) => {
@@ -57,5 +57,5 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
       byId[t.id] = { html: p.pieces[i], n: t.kind === 'section' || !p.pieces[i] ? 0 : ++n, online: it.kind === 'task' ? it.task.online ?? [] : [] };
     });
     return { parts: { css: p.css, band: p.band, foot: p.foot, layout: p.layout, worksheets: p.worksheets }, byId };
-  }, [on, title, items, shown, look.accent, look.className, look.level, look.lessonStyle, look.qr, look.collectionName, look.density, look.classId, cover, media]);
+  }, [on, title, items, shown, look.accent, look.className, look.level, look.lessonStyle, look.qr, look.collectionName, look.density, look.classId, look.letter, cover, media]);
 }

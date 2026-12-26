@@ -422,8 +422,18 @@ function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', 
     return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}<b class="subex-l">${esc(first.letter)}</b><span class="ex-text">${identityHtml(t.identity)}${exIcons(t)}${mediaChips([...t.blocks.slice(0, firstIndex), ...first.blocks, ...rest])}${esc(first.text)}</span></div><div class="ex-body">${lead}${t.blocks.slice(0,firstIndex).map(block).join('')}<div class="subex-b">${first.blocks.map(measuredBlock).join('')}</div>${rest.map(block).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
   }
   const vl = versionLetter(t.variant);
-  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${cols ? `<div class="ws-two${cols.wide ? ' wide' : ''}"><div>${t.blocks.slice(0, cols.at).map(measuredBlock).join('')}</div><div>${t.blocks.slice(cols.at + 1).map((b, i) => measuredBlock(b, cols.at + 1 + i)).join('')}</div></div>` : STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
+  return `<div class="unit task"${attrs} data-component-id="${esc(componentId)}"><div class="ex-head">${exNum(num)}${STYLE === 'exam' ? examRange(t) : ''}<span class="ex-text">${identityHtml(t.identity)}${t.variant && vl && !HEADED ? `<span class="ws-vsign">${versionSignHtml(vl)}</span> ` : ''}${exIcons(t)}${mediaChips(t.blocks)}${t.instrRuns ? runs(t.instrRuns) : esc(head)}${t.variant && !vl && !HEADED ? ' · '+esc(t.variant) : ''}</span></div><div class="ex-body">${lead}${cols ? `<div class="ws-two${cols.wide ? ' wide' : ''}"><div>${t.blocks.slice(0, cols.at).map(measuredBlock).join('')}</div><div>${t.blocks.slice(cols.at + 1).map((b, i) => measuredBlock(b, cols.at + 1 + i)).join('')}</div></div>` : STYLE === 'young' ? drawBeside(t.blocks, measuredBlock, SHEET_COLS) : t.blocks.map(measuredBlock).join('')}${more}</div>${marks && t.marks ? `<div class="ex-mark">${markBox(t.marks)}</div>` : ''}</div>`;
 }
+
+// Whose sheet it is (Learner A, or a version's own name) is said once, in the heading, never again at each task. A task says
+// it only on a page that holds more than one version.
+let HEADED = false;
+const headingFor = (title: string, items: WsItem[], letter = ''): { title: string; letter: string; headed: boolean } => {
+  const names = [...new Set(items.flatMap((i) => (i.kind === 'task' && i.task.variant ? [i.task.variant] : [])))];
+  if (letter || names.length !== 1) return { title, letter, headed: !!letter };
+  const own = versionLetter(names[0]);
+  return { title: own ? title : `${title} · ${names[0]}`, letter: own, headed: true };
+};
 
 // ---------------------------------------------------------------- Worksheets
 // An activity on a sheet of its own is a worksheet after the lesson: Worksheet 1, Worksheet 2, in the order of the
@@ -1117,6 +1127,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
   const families = versionFamilies(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])));
+  HEADED = headingFor(title, items, opts.letter).headed;
   const pieces = items.map((it) => emojiHtml(pieceOf(it), opts.origin));
   function pieceOf(it: WsItem): string {
     if (it.kind === 'section') return `<div class="unit section"><h2>${esc(it.title)}</h2></div>`;
@@ -1136,8 +1147,17 @@ export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
 // whole worksheet of its own (its pages, its answer key, its cards to cut out), starts on a new page
 // with its letter in the header band and the footer, and has its own page numbers.
 export function allVersionsHtml(title: string, versions: { letter: string; items: WsItem[] }[], opts: Options) {
-  if (versions.length === 1) return worksheetHtml(title, versions[0].items, { ...opts, letter: versions[0].letter });
-  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: v.letter, items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+  if (versions.length === 1) return worksheetHtml(title, versions[0].items, { ...opts, letter: versionLetter(versions[0].letter) });
+  return sheetDocument(`${title} · ${versions.map((v) => v.letter).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, versions.map((v) => ({ title, letter: versionLetter(v.letter), items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, '') })), opts);
+}
+
+// The learners' sheets, one for each letter, and after them the teacher's pages once for them all.
+export function allVersionsAndNotesHtml(title: string, versions: { letter: string; items: WsItem[] }[], items: WsItem[], opts: Options) {
+  const learners: Options = { ...opts, key: false, notes: false, guide: undefined };
+  return sheetDocument(title, [
+    ...versions.map((v) => ({ title, letter: versionLetter(v.letter), items: v.items, sfx: '-' + v.letter.replace(/[^A-Za-z0-9]/g, ''), own: learners })),
+    { title, items, sfx: '-notes', own: { ...opts, lesson: false, sheets: [] } },
+  ], opts);
 }
 
 // ---------------------------------------------------------------- Teacher's notes
@@ -1228,7 +1248,7 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
   return out;
 }
 
-function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string }[], opts: Options) {
+function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string; /** What this part prints, when it isn't the same as the others. */ own?: Options }[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
   SOUNDS = opts.sounds ?? {};
@@ -1280,7 +1300,11 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
     </header>`;
   // One worksheet's templates. A single worksheet keeps the plain ids; each version in a file of
   // all versions has its own (u-main-B, band-main-B…), which the layout script reads in turn.
-  const part = (title: string, items: WsItem[], sfx: string, letter = '') => {
+  const all = opts;
+  const part = (name: string, items: WsItem[], sfx: string, forLetter = '', opts: Options = all) => {
+  const { title, letter, headed } = headingFor(name, items, forLetter);
+  HEADED = headed;
+  const teacher = teacherPages(opts);
   const bandOf = (heading: string, QR = '', head?: BandHead) => band(heading, QR, head, letter);
   const tasks = items.filter((i): i is { kind: 'task'; task: WsTask } => i.kind === 'task').map((i) => i.task);
 
@@ -1362,7 +1386,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 <template id="band-key${sfx}">${teacher ? band(title, '', { chip: opts.notes ? 'Teacher’s notes' : 'Answers', line: opts.notes && keyUnits.some((u) => u.includes('tn-answers')) ? 'With the answers' : '', name: false }, letter) + glance(items, opts) : band(title + ' · Answer key', '', undefined, letter)}</template>
 <template id="foot${sfx}">${foot}</template>`;
   };
-  const templates = emojiHtml(parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n'), opts.origin);
+  const templates = emojiHtml(parts.map((p) => part(p.title, p.items, p.sfx, p.letter, p.own)).join('\n'), opts.origin);
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(inWords(docTitle))}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
 <style>

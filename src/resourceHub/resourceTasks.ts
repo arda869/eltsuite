@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import type { ImportedTask } from '../lib/textformat';
 import type { HubActivity } from './catalog';
+import { versionLetter } from '../lib/identity';
 import type { HubEditorSection } from './hubEditorData';
 
 const plainText = (node: JSONContent): string => node.text ?? (node.content ?? []).map(child => plainText(child) + (['paragraph', 'heading', 'listItem', 'tableRow'].includes(child.type ?? '') ? '\n' : '')).join('');
@@ -11,6 +12,14 @@ export function teacherSectionNotes(section: HubEditorSection): { text: string; 
   const text = [section.instructions.trim(), plainText({ type: 'doc', content: manual }).trim()].filter(Boolean).join('\n\n');
   if (!text) return null;
   return { text, doc: { type: 'doc', content: [...(section.instructions.trim() ? [{ type: 'paragraph', content: [{ type: 'text', text: section.instructions.trim() }] }] : []), ...manual] } };
+}
+
+/** Learner A, Learner B… (or the versions' own names), when an activity's tasks come in versions: each learner has a whole
+ * sheet of their own. Empty when everyone has the same tasks. */
+export function learnersIn(activity: HubActivity): string[] {
+  const own = (activity.editorSections ?? []).filter(section => section.audience === 'learner' && section.versionGroup && section.versionLabel);
+  const names = [...new Set(own.map(section => section.versionLabel!))];
+  return names.length > 1 ? names.every(name => versionLetter(name)) ? names.sort() : names : [];
 }
 
 /** Published learner sections retain their rich editor content; teacher sections become private notes. */
@@ -30,9 +39,11 @@ export function publishedTasks(activity: HubActivity, selected: Set<string>): Im
     return [{ line: 0, kind: 'task', title: section.title || 'Teacher notes', instructions: '', content: { type: 'doc', content: [] }, notes: notes.text, notesDoc: notes.doc, hidden: true, locked: false } as ImportedTask];
   });
   const chosen = sections.filter(section => section.audience === 'learner' && selected.has(section.id));
+  // One learner's sheet on its own still says whose it is.
+  const ownSheets = learnersIn(activity).length > 0;
   const learnerTasks: ImportedTask[] = chosen.map((section, index) => ({
     id: section.id, anchor: section.id, fromHub: true, ...(section.identity ? { identity: section.identity } : {}), line: index + 1, kind: 'task', title: section.title, instructions: section.instructions, instrDoc: section.instrDoc ?? null,
-    ...(section.versionGroup && chosen.filter(item => item.versionGroup === section.versionGroup).length > 1 ? { family: section.versionGroup, variant: section.versionLabel || String.fromCharCode(65 + index) } : {}),
+    ...(section.versionGroup && (ownSheets || chosen.filter(item => item.versionGroup === section.versionGroup).length > 1) ? { family: section.versionGroup, variant: section.versionLabel || String.fromCharCode(65 + index) } : {}),
     content: structuredClone(section.content),
     ...(own.has(section.id) ? { notes: own.get(section.id)!.text, notesDoc: own.get(section.id)!.doc } : {}),
     // Class export prints these answers from the private key directly after this task.

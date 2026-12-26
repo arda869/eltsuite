@@ -2,12 +2,12 @@ import { versionLetter } from '../lib/identity';
 import type { HubActivity, HubCollection } from './catalog';
 import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
-import { publishedTasks, teacherSectionNotes } from './resourceTasks';
+import { learnersIn, publishedTasks, teacherSectionNotes } from './resourceTasks';
 import { generatedAnswerLinesForSection } from './hubAnswerKey';
 import { mediumOf } from './hubFacts';
 import { hasAnswers } from '../lib/teacherNotes';
 import { flattenWithSections, type Density, type Paper, type TeacherGuide } from '../lib/worksheet';
-import { allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
+import { allVersionsAndNotesHtml, allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { openPdf } from '../pdf/pdfData';
@@ -39,11 +39,17 @@ async function sheetParts({ activity, collection, keyIds, paper, colour, density
   return { rows, base, size: look.paper };
 }
 
-/** Whose sheets to print, when two or more tasks come in versions (A and B): each learner then has a whole sheet of
- * their own, so partners never see each other's side. One task in versions prints them one after the other, as before. */
-const eachLearners = (rows: Awaited<ReturnType<typeof sheetParts>>['rows']): string[] => {
-  const tasks = rows.flatMap(row => (row.kind === 'task' && row.task.family && row.task.variant ? [row.task] : []));
-  return new Set(tasks.map(task => task.family)).size > 1 ? [...new Set(tasks.map(task => task.variant!))].sort() : [];
+type Rows = Awaited<ReturnType<typeof sheetParts>>['rows'];
+/** The learners' sheets. When tasks come in versions (A and B), each learner has a whole sheet of their own with their
+ * letter in its heading, so partners never see each other's side. */
+const sheetsOf = (activity: HubActivity, rows: Rows) => learnersIn(activity)
+  .map(learner => ({ letter: versionLetter(learner) || learner, own: rows.some(row => row.kind === 'task' && row.task.variant === learner), items: rows.filter(row => row.kind !== 'task' || !row.task.family || !row.task.variant || row.task.variant === learner) }))
+  // A learner none of whose own tasks were chosen has no sheet.
+  .filter(sheet => sheet.own);
+type Base = Awaited<ReturnType<typeof sheetParts>>['base'] & { ownBrand?: boolean };
+const learnerPages = (activity: HubActivity, rows: Rows, look: Base) => {
+  const sheets = sheetsOf(activity, rows);
+  return sheets.length ? allVersionsHtml(activity.title, sheets, look) : worksheetHtml(activity.title, rows, look);
 };
 
 /** The learner pages of a Hub activity as printed worksheet HTML (Cozy or Dense; for `everyone` without the organisation’s own logo and colour), or null when it has no learner task. */
@@ -51,9 +57,7 @@ export async function learnerSheetHtml(activity: HubActivity, collection: HubCol
   const learnerIds = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   if (!learnerIds.length) return null;
   const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour: 'colour', density });
-  const look = everyone ? { ...base, ownBrand: false } : base, letters = eachLearners(rows);
-  if (letters.length) return allVersionsHtml(activity.title, letters.map(letter => ({ letter: versionLetter(letter) || letter, items: rows.filter(row => row.kind !== 'task' || !row.task.family || !row.task.variant || row.task.variant === letter) })), look);
-  return rows.length ? worksheetHtml(activity.title, rows, look) : null;
+  return rows.length ? learnerPages(activity, rows, everyone ? { ...base, ownBrand: false } : base) : null;
 }
 
 const PREPARE: Record<string, string> = { 'No prep': 'Nothing to prepare.', 'Print and cut': 'Print the pages and cut them up.', Print: 'Print the pages.' };
@@ -81,7 +85,9 @@ export async function teacherSheetHtml(activity: HubActivity, collection: HubCol
     return said ? [{ ...said, title: GENERIC.test(section.title.trim()) ? '' : section.title.trim(), key: section.kind === 'answer-key' }] : [];
   });
   guide.intro = loose.filter(item => !item.key); guide.answers = loose.filter(item => item.key);
-  const html = worksheetHtml(activity.title, rows, { ...base, key: true, notes, ...(lesson ? {} : { lesson: false, sheets: [] }), guide });
+  const sheets = lesson ? sheetsOf(activity, rows) : [];
+  const html = sheets.length ? allVersionsAndNotesHtml(activity.title, sheets, rows, { ...base, key: true, notes, guide })
+    : worksheetHtml(activity.title, rows, { ...base, key: true, notes, ...(lesson ? {} : { lesson: false, sheets: [] }), guide });
   return !lesson && /<template id="u-key">\s*<\/template>/.test(html) ? null : html;
 }
 
@@ -90,7 +96,7 @@ export async function packSheetHtml(activity: HubActivity, collection: HubCollec
   const every = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   if (teacherIds.length) return (await teacherSheetHtml(activity, collection, { teacherIds, learnerIds: learnerIds.length ? learnerIds : every, colour, density, lesson: learnerIds.length > 0 })) ?? '';
   const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour, density });
-  return worksheetHtml(activity.title, rows, base);
+  return learnerPages(activity, rows, base);
 }
 
 /** Which teacher's pages an activity has. */
@@ -111,7 +117,7 @@ export async function makeResourceLessonPdf({ activity, collection, learnerIds, 
   const learnerOnly = learnerIds.length > 0;
   const keyIds = learnerOnly ? learnerIds : (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   const { rows, base, size } = await sheetParts({ activity, collection, keyIds, paper, colour, density });
-  const learner = learnerOnly && rows.length ? await worksheetPdf(worksheetHtml(activity.title, rows, base), size) : null;
+  const learner = learnerOnly && rows.length ? await worksheetPdf(learnerPages(activity, rows, base), size) : null;
   if (learner && copies === 1 && !teacherIds.length) return learner;
 
   // Keep copies and the optional teacher's notes as separate sheets, in the same order as Classes.
