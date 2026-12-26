@@ -288,7 +288,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
       {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
         about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={<>
           {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {shortName(detail.displayName, everyone)}’s copy</button>}
-          {exam?.reopen && exam.handedIn.includes(detail.id) && detail.authUid && <ReopenExam classId={classId} {...exam.reopen} uid={detail.authUid} name={shortName(detail.displayName, everyone)} />}
+          {exam?.reopen && exam.handedIn.includes(detail.id) && detail.authUid && <ReopenExam classId={classId} {...exam.reopen} uid={detail.authUid} name={shortName(detail.displayName, everyone)} onOpened={() => setDetail(null)} />}
           <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
         </>}
         note={qs.some(isMarkedByHand) && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}

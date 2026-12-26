@@ -5,7 +5,7 @@ import { tell } from '../lib/ask';
 import { Window } from './Window';
 
 // Opens one learner's handed-in exam again: where the teacher reads their answers, and in Reports.
-export function ReopenExam({ classId, scope, itemId, uid, name, small }: { classId: string; scope: ExamScope; itemId: string; uid: string; name: string; small?: boolean }) {
+export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened }: { classId: string; scope: ExamScope; itemId: string; uid: string; name: string; small?: boolean; onOpened?: () => void }) {
   const [run, setRun] = useState<ExamRun | null>(null);
   const [minutes, setMinutes] = useState(''), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const left = run && scope.minutes ? minutesLeftOf(run, scope.minutes) : 0;
@@ -22,6 +22,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small }: { class
     try {
       await reopenExam(classId, scope.id, itemId, { learnerUid: uid, submittedMs: run!.submittedMs!, minutes: time ?? null, why: why.trim() });
       setRun(null);
+      onOpened?.();
     } catch (e) {
       console.error(e);
       setError((e as { code?: string }).code === 'functions/failed-precondition' ? `${name} has handed it in again since you looked. Close this and open the exam once more.` : 'We couldn’t open the exam just now. Check your connection and try again. Nothing has changed.');
@@ -39,7 +40,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small }: { class
         {scope.released && <li>{name}’s result is hidden again until you release it. {name} may have seen the right answers already.</li>}
       </ul>
       {scope.minutes && <label className="field"><span>Minutes to finish</span>
-        <input inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        <input inputMode="numeric" value={minutes} onChange={(e) => { setMinutes(e.target.value); setError(''); }} />
         <small className="hint">{left ? `${name} had ${left} ${left === 1 ? 'minute' : 'minutes'} left.` : `${name} had no time left.`} The time starts when you open the exam.</small></label>}
       <label className="field"><span>Why, if you like. {name} sees this</span>
         <input value={why} maxLength={300} onChange={(e) => setWhy(e.target.value)} /></label>

@@ -10310,6 +10310,152 @@ const J = {
     if (await inStore((fs, c) => Object.entries(fs).some(([k, v]) => k.startsWith(`classes/${c}/examRuns/i_timed_`) && v.submittedMs), classId)) throw Error('A device whose clock is fast handed the exam in.');
     return s;
   },
+  'A shorter time limit asks before it hands in anyone’s exam, and only then': async (b) => {
+    const s = await session(b); const p = s.p, { classId, itemId } = s.demo;
+    const until = async (look, what) => { for (let n = 0; n < 100; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
+    await p.evaluate(({ classId, itemId }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), path = `classes/${classId}/items/cut`, C = `classes/${classId}/`;
+      fs[path] = { ...fs[`${C}items/${itemId}`], type: 'exam', title: 'Older exam', exam: { minutes: 60 }, examReleased: false, hidden: false, locked: false, schedule: null, due: null, taskCount: 1, mode: undefined };
+      fs[path + '/tasks/cut-t'] = { kind: 'task', title: 'Finish', instructions: 'Write one word.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' } }] }] } };
+      fs[path + '/tasks/cut-t/private/key'] = { g: { kind: 'gap', answers: ['went'] } };
+      const people = Object.entries(fs).filter(([k]) => k.startsWith(C + 'learners/')).slice(0, 2);
+      // The device's clock is an hour behind the server's: started 40 and 10 minutes ago by the server's.
+      people.forEach(([k, l], n) => { const uid = 'cut-' + n; fs[`${C}examRuns/i_cut_${uid}`] = { scope: 'i_cut', uid, learnerId: k.split('/').pop(), name: ['Ada', 'Ben'][n], startMs: Date.now() + 3600000 - [40, 10][n] * 60000, submittedMs: null }; });
+      localStorage.setItem('mockfs', JSON.stringify(fs)); sessionStorage.setItem('mockServerSkew', String(3600000));
+    }, { classId, itemId });
+    await p.goto(`${BASE}/class/${classId}/lesson/cut`);
+    const box = p.locator('.exam-set input[inputmode="numeric"]'), asked = p.locator('.ask');
+    await box.waitFor({ timeout: 30000 }); await p.waitForTimeout(1500);
+    const limit = () => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k].exam.minutes, `classes/${classId}/items/cut`);
+    await box.fill('50'); await box.press('Enter');
+    await until(async () => await limit() === 50, 'a shorter limit nobody is over');
+    if (await asked.count()) throw Error('Nobody’s exam would be handed in, so nothing is asked.');
+    await box.fill('30'); await box.press('Enter'); await asked.waitFor({ timeout: 15000 });
+    const text = await asked.innerText();
+    if (!text.includes('That ends the time of 1 learner now: Ada.') || !text.includes('You can’t undo this.')) throw Error('It should say whose exam is handed in: ' + text);
+    await axe(p, 'A shorter time limit', A11Y_FOUND);
+    await asked.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(500);
+    if (await limit() !== 50 || await box.inputValue() !== '50') throw Error('Cancel keeps the time limit as it was.');
+    await box.fill('30'); await box.press('Enter'); await asked.getByRole('button', { name: 'Change it and hand in' }).click();
+    await until(async () => await limit() === 30, 'the time limit chosen');
+    return s;
+  },
+  'Marks on an exam wait for its results, and an exam with writing left to mark says so': async (b) => {
+    const s = await session(b); const p = s.p, { classId, itemId } = s.demo, C = `classes/${classId}/`;
+    const until = async (look, what) => { for (let n = 0; n < 150; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
+    const store = (path) => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k], C + path);
+    const teacher = await p.evaluate(() => sessionStorage.getItem('mockuid') ?? localStorage.getItem('mockuid'));
+    // Mia signs in once, so the exam is hers.
+    const mia = async () => { await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return p.evaluate(() => sessionStorage.getItem('mockuid')); };
+    const back = () => p.evaluate((t) => (t ? sessionStorage.setItem('mockuid', t) : sessionStorage.removeItem('mockuid')), teacher);
+    const uid = await mia();
+    await p.evaluate(({ C, itemId, uid }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), item = C + 'items/kept', learnerId = fs['users/' + uid].learnerId, at = Date.now() - 60000;
+      fs[item] = { ...fs[`${C}items/${itemId}`], type: 'exam', title: 'Older exam', exam: { minutes: 60 }, examReleased: false, hidden: false, locked: false, schedule: null, due: null, taskCount: 2, mode: undefined };
+      ['a', 'b'].forEach((n, i) => {
+        fs[`${item}/tasks/kept-${n}`] = { kind: 'task', title: 'Letter ' + (i + 1), instructions: 'Write a letter.', order: i, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' + n } }] }, { type: 'writing', attrs: { id: 'w' + n, points: 10, rubric: 'none', criteria: [], prompt: '' } }] } };
+        fs[`${item}/tasks/kept-${n}/private/key`] = { ['g' + n]: { kind: 'gap', answers: ['went'] }, ['w' + n]: { kind: 'writing', model: '' } };
+        fs[`${C}answers/kept-${n}_${uid}`] = { learnerUid: uid, learnerId, itemId: 'kept', taskId: 'kept-' + n, responses: { ['g' + n]: 'went', ['w' + n]: `Letter ${i + 1}. Dear Anna, thank you.` }, checked: false };
+      });
+      // A mark given before marks were kept apart.
+      fs[`${C}answers/kept-a_${uid}`].marks = { wa: { score: null, max: 10, comment: 'From before.' } };
+      fs[`${C}examRuns/i_kept_${uid}`] = { scope: 'i_kept', uid, learnerId, name: 'Mia', startMs: at - 600000, submittedMs: at };
+      fs[`${C}answers/__exam_kept_${uid}`] = { learnerUid: uid, learnerId, itemId: 'kept', taskId: '__exam__', responses: {}, checked: false, waiting: true, examSubmittedMs: at };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { C, itemId, uid });
+    const record = () => store(`examMarks/i_kept_${uid}`), answer = (n) => store(`answers/kept-${n}_${uid}`);
+    const reports = async () => { await back(); await p.goto(`${BASE}/class/${classId}?tab=reports`); };
+    const give = async (score, name) => { await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); await p.locator('.rp-marks button', { hasText: name }).first().click(); await p.getByLabel(/^Mark, out of/).fill(score); await p.keyboard.press('Escape'); };
+    await back(); await p.goto(`${BASE}/class/${classId}`);
+    await until(async () => (await record())?.given?.['kept-a']?.marks?.wa?.comment === 'From before.', 'the older comment beside the exam');
+    if ((await answer('a')).marks) throw Error('A comment on an exam is on the learner’s answer before the results.');
+    await reports(); await give('8', 'Letter 1');
+    await until(async () => (await record()).given['kept-a'].marks.wa.score === 8, 'the mark beside the exam');
+    if ((await answer('a')).marks || (await record()).given['kept-a'].marks.wa.comment !== 'From before.') throw Error('The mark should be beside the exam, with the comment.');
+    await reports(); await p.locator('.rp-th', { hasText: 'Older exam' }).click({ timeout: 30000 });
+    await p.getByText('Marking not finished · 1 to mark').first().waitFor({ timeout: 15000 });
+    await axe(p, 'Marking not finished', A11Y_FOUND);
+    // The learner, before the results.
+    await mia(); await p.goto(BASE + '/'); await p.getByText('Older exam').first().waitFor({ timeout: 30000 });
+    if (await p.getByText(/still being marked|Results ready/).count()) throw Error('Before the results the learner only knows it is handed in.');
+    // Released with one letter still to mark.
+    const release = async () => { await back(); await p.goto(`${BASE}/class/${classId}/lesson/kept`); await p.locator('.exam-set').getByRole('button', { name: /^Release the results$|take back$/ }).click({ timeout: 30000 }); };
+    await release();
+    await until(async () => (await answer('a')).marks?.wa?.score === 8, 'the mark on the learner’s answer');
+    if ((await answer('a')).marks.wa.comment !== 'From before.' || (await record()).given?.['kept-a']) throw Error('The comment comes with the mark, and once.');
+    await mia(); await p.goto(BASE + '/'); await p.getByText('Part of it is still being marked').first().waitFor({ timeout: 30000 });
+    await p.goto(`${BASE}/learn/kept?task=kept-b`); await p.getByText('Your teacher is still marking this part.').waitFor({ timeout: 30000 });
+    // The last one, marked after the release, reaches the learner at once.
+    await reports(); await give('6', 'Letter 2');
+    await until(async () => (await answer('b')).marks?.wb?.score === 6, 'a mark given after the release');
+    await mia(); await p.goto(BASE + '/'); await p.getByText('Results ready').first().waitFor({ timeout: 30000 });
+    // Taken back: the marks leave the learner’s answers and are kept.
+    await release();
+    await until(async () => (await record()).given?.['kept-b']?.marks?.wb?.score === 6 && !(await answer('b')).marks && !(await answer('a')).marks, 'the marks kept from the learner again');
+    return s;
+  },
+  'A handed-in exam can be opened again for one learner, who sees why and hands it in once more': async (b) => {
+    const s = await session(b); const p = s.p, { classId, itemId } = s.demo, C = `classes/${classId}/`;
+    const until = async (look, what) => { for (let n = 0; n < 150; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
+    const store = (path) => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k], C + path);
+    const teacher = await p.evaluate(() => sessionStorage.getItem('mockuid') ?? localStorage.getItem('mockuid'));
+    const back = () => p.evaluate((t) => (t ? sessionStorage.setItem('mockuid', t) : sessionStorage.removeItem('mockuid')), teacher);
+    const mia = async () => { await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return p.evaluate(() => sessionStorage.getItem('mockuid')); };
+    const uid = await mia();
+    // Released: one gap right, one mark given by hand. She had 23 minutes left.
+    await p.evaluate(({ C, itemId, uid }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), item = C + 'items/open', learnerId = fs['users/' + uid].learnerId, at = Date.now() - 86400000;
+      fs[item] = { ...fs[`${C}items/${itemId}`], type: 'exam', title: 'Older exam', exam: { minutes: 60 }, examReleased: true, hidden: false, locked: false, schedule: null, due: null, taskCount: 1, mode: undefined };
+      fs[item + '/tasks/open-t'] = { kind: 'task', title: 'A letter', instructions: 'Write a letter.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Yesterday I ' }, { type: 'gap', attrs: { id: 'g' } }] }, { type: 'writing', attrs: { id: 'w', points: 10, rubric: 'none', criteria: [], prompt: '' } }] } };
+      fs[item + '/tasks/open-t/private/key'] = { g: { kind: 'gap', answers: ['went'] }, w: { kind: 'writing', model: '' } };
+      const me = { learnerUid: uid, learnerId, itemId: 'open' };
+      fs[`${C}answers/open-t_${uid}`] = { ...me, taskId: 'open-t', responses: { g: 'goed', w: 'Dear Anna.' }, checked: true, score: 0, total: 1, toMark: ['w'], submittedAt: at, marks: { w: { score: 7, max: 10, comment: 'Clear.' } } };
+      fs[`${C}examRuns/i_open_${uid}`] = { scope: 'i_open', uid, learnerId, name: 'Mia', startMs: at - 37 * 60000, submittedMs: at };
+      fs[`${C}examMarks/i_open_${uid}`] = { ...me, scope: 'i_open', submittedMs: at, released: true, apart: true, tasks: { 'open-t': { score: 0, total: 1, toMark: ['w'] } } };
+      fs[`${C}answers/__exam_open_${uid}`] = { ...me, taskId: '__exam__', responses: {}, checked: false, waiting: false, examSubmittedMs: at };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { C, itemId, uid });
+    const run = () => store(`examRuns/i_open_${uid}`), answer = () => store(`answers/open-t_${uid}`), record = () => store(`examMarks/i_open_${uid}`);
+    // In Reports.
+    await back(); await p.goto(`${BASE}/class/${classId}?tab=reports`);
+    await p.locator('.rp-th', { hasText: 'Older exam' }).click({ timeout: 30000 });
+    await p.getByRole('button', { name: /^Open Mia’s exam again$/ }).click();
+    const box = p.locator('.exam-reopen'), minutes = box.getByLabel(/^Minutes to finish/);
+    await box.waitFor();
+    const text = await box.innerText();
+    for (const said of ['Mia’s answers come back', 'Mia had 23 minutes left.', 'result is hidden again until you release it', 'You can’t undo this.']) if (!text.includes(said)) throw Error(`It should say “${said}”: ` + text);
+    if (await minutes.inputValue() !== '23') throw Error('What the learner had left is offered.');
+    await axe(p, 'Open an exam again', A11Y_FOUND);
+    await minutes.fill('0'); await box.getByRole('button', { name: 'Open the exam again' }).click(); await box.getByRole('alert').waitFor();
+    if (!(await run()).submittedMs) throw Error('No minutes, no exam opened.');
+    await minutes.fill('30'); await box.getByLabel(/^Why/).fill('The internet went down.');
+    await box.getByRole('button', { name: 'Open the exam again' }).click();
+    await until(async () => (await run()).submittedMs === null, 'the exam open again');
+    if ((await answer()).checked || (await answer()).marks || (await record()).given['open-t'].marks.w.score !== 7) throw Error('The answers come back, and the mark is kept beside the exam.');
+    await p.getByText('Opened again').first().waitFor({ timeout: 15000 });
+    // The learner: why it is open, the time, and the answers to go on with.
+    await mia(); await p.goto(BASE + '/'); await p.getByText('Open again').first().waitFor({ timeout: 30000 });
+    await p.goto(`${BASE}/learn/open`); await p.locator('.exam-again', { hasText: 'The internet went down.' }).waitFor({ timeout: 30000 });
+    await p.locator('.exam-clock').filter({ hasText: /^(30:00|29:\d\d) left/ }).waitFor({ timeout: 15000 });
+    await axe(p, 'An exam open again', A11Y_FOUND);
+    if (await p.getByText('Clear.').count()) throw Error('The teacher’s comment waits for the results.');
+    const gap = p.locator('.task-frame input').first(); if (await gap.inputValue() !== 'goed') throw Error('Her answers should be there.');
+    await gap.fill('went'); await p.waitForTimeout(1200);
+    await p.getByRole('button', { name: 'Hand in the exam' }).click(); await p.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
+    await until(async () => (await record()).tasks?.['open-t']?.score === 1, 'the new answers marked');
+    if ((await answer()).checked || !(await run()).held) throw Error('Her result waits until it is released once more.');
+    await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
+    // Released once more, with the mark given before.
+    await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });
+    await until(async () => (await answer()).checked && (await answer()).score === 1 && (await answer()).marks?.w?.score === 7, 'her new result');
+    // And from where the paper is open.
+    await p.goto(`${BASE}/class/${classId}?tab=reports`); await p.locator('.rp-th', { hasText: 'Older exam' }).click({ timeout: 30000 });
+    await p.getByRole('button', { name: /^Mia.*’s answers in “Older exam”/ }).first().click(); const paper = p.locator('.detail-dialog');
+    await paper.getByRole('button', { name: 'Open Mia’s exam again' }).click(); await box.waitFor();
+    await box.getByRole('button', { name: 'Open the exam again' }).click();
+    await until(async () => (await run()).submittedMs === null && (await run()).reopened.length === 2, 'the exam open a second time'); await paper.waitFor({ state: 'hidden' });
+    return s;
+  },
   'Two teachers mark the same work: a comment keeps the other’s mark, and two different marks are asked about': async (b) => {
     const s = await session(b); const p = s.p, { classId, itemId } = s.demo;
     const until = async (look, what) => { for (let n = 0; n < 100; n++) { if (await look()) return; await p.waitForTimeout(100); } throw Error('Not there: ' + what); };
