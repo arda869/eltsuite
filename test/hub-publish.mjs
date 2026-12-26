@@ -81,7 +81,7 @@ try {
     const added = Object.keys(rows).filter(path => !before[path]).map(path => path.split('/').filter((_, index) => index % 2 === 0).join('/'));
     assert.deepEqual(Object.fromEntries([...new Set(added)].sort().map(kind => [kind, added.filter(item => item === kind).length])), {
       fileNamespaces: 1, resourceHubDrafts: 3, resourceHubNumberClaims: 3, resourceHubPublic: 3, resourceHubPublished: 3, 'resourceHubPublished/editions': 3, resourceHubReleases: 3,
-      sharedDocs: 3, 'sharedDocs/taskNotes': 3, 'sharedDocs/tasks': 6,
+      sharedDocs: 3, 'sharedDocs/taskNotes': 3, 'sharedDocs/tasks': FILES.reduce((sum, file) => sum + original[file].lesson.tasks.length, 0),
     });
     for (const file of FILES) {
       const mark = await release(file), edition = rows[`resourceHubPublished/${mark.resourceId}`].data, draft = rows[`resourceHubDrafts/${mark.resourceId}`].data;
@@ -169,12 +169,22 @@ try {
     const second = await release(THREE), edition = (await db.doc(`resourceHubPublished/${first.resourceId}`).get()).data();
     assert.equal(second.resourceId, first.resourceId); assert.equal(second.lessonId, first.lessonId); assert.deepEqual(second.taskIds, first.taskIds); assert.ok(second.edition > first.edition);
     assert.equal(edition.summary, 'A new summary.'); assert.ok(!('leadIn' in edition)); assert.equal(edition.sections[0].instructions, 'Work with a partner.');
-    assert.deepEqual(edition.sections.map(section => section.audience), ['learner', 'learner', 'teacher']); assert.match(JSON.stringify(edition.sections[2]), /New notes/); assert.equal(await editions(first.resourceId), 2);
+    // Every task, with the notes after the two versions they belong to.
+    const audiences = newer.lesson.tasks.map(() => 'learner'); audiences.splice(2, 0, 'teacher');
+    assert.deepEqual(edition.sections.map(section => section.audience), audiences); assert.match(JSON.stringify(edition.sections[2]), /New notes/); assert.equal(await editions(first.resourceId), 2);
     const lesson = (await db.doc(`sharedDocs/${first.lessonId}`).get()).data(); assert.equal(lesson.path, 'Hub'); assert.equal(lesson.docKey, before[`sharedDocs/${first.lessonId}`].data.docKey);
-    const card = (await db.doc(`resourceHubPublic/${first.resourceId}`).get()).data(); assert.equal(card.open, true); assert.equal(card.homeAt, 77); assert.equal(card.sections.length, 3);
+    const card = (await db.doc(`resourceHubPublic/${first.resourceId}`).get()).data(); assert.equal(card.open, true); assert.equal(card.homeAt, 77); assert.equal(card.sections.length, audiences.length);
     const draft = (await db.doc(`resourceHubDrafts/${first.resourceId}`).get()).data(); assert.equal(draft.sourceHash, app.sectionsHash((await app.sectionsFromLesson(first.lessonId)).sections));
     const rows = await all(); assert.equal(under(rows, 'sharedDocs/').length, 4);
     assert.equal((await run()).out.match(/Nothing to do/g)?.length, 3); assert.deepEqual(await all(), rows);
+  });
+
+  await test('a changed file with more tasks has them all, in order, as if it were published for the first time', async () => {
+    const shape = async file => { const edition = (await db.doc(`resourceHubPublished/${(await release(file)).resourceId}`).get()).data(); return edition.sections.map(({ audience, title, instructions, version, content }) => ({ audience, title, instructions, version, content: JSON.stringify(content) })); };
+    await run(); const straight = {}; for (const file of FILES) straight[file] = await shape(file);
+    await fresh(); await files(Object.fromEntries(FILES.map(file => [file, changed(file, data => { data.lesson.tasks.splice(2); })]))); await run();
+    await files(original); const { code, out } = await run(); assert.equal(code, 0, out); assert.equal(out.match(/published a new edition/g)?.length, 3, out);
+    for (const file of FILES) assert.deepEqual(await shape(file), straight[file], file);
   });
 
   const { doc, updateDoc } = await import('firebase/firestore');

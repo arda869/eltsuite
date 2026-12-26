@@ -12,20 +12,25 @@
      "type": "doc",
      "content": [
       {
-       "type": "picture",
-       "attrs": {
-        "id": "u001-platform-at-night-1",
-        "src": "",
-        "alt": "Someone sits alone on a bench at a train station at night.",
-        "placement": {
-         "widthMm": 120,
-         "heightMm": 48,
-         "fit": "contain",
-         "lockAspect": true,
-         "clearanceMm": 1
-        },
-        "w": 756
-       }
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "picture",
+         "attrs": {
+          "id": "u001-platform-at-night-1",
+          "src": "",
+          "alt": "Someone sits alone on a bench at a train station at night.",
+          "placement": {
+           "widthMm": 120,
+           "heightMm": 48,
+           "fit": "contain",
+           "lockAspect": true,
+           "clearanceMm": 1
+          },
+          "w": 756
+         }
+        }
+       ]
       },
       {
        "type": "paragraph",
@@ -298,20 +303,25 @@
      "type": "doc",
      "content": [
       {
-       "type": "picture",
-       "attrs": {
-        "id": "u001-the-wrong-house-1",
-        "src": "",
-        "alt": "Two friends look up at an old house with a hole in its roof.",
-        "placement": {
-         "widthMm": 120,
-         "heightMm": 48,
-         "fit": "contain",
-         "lockAspect": true,
-         "clearanceMm": 1
-        },
-        "w": 756
-       }
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "picture",
+         "attrs": {
+          "id": "u001-the-wrong-house-1",
+          "src": "",
+          "alt": "Two friends look up at an old house with a hole in its roof.",
+          "placement": {
+           "widthMm": 120,
+           "heightMm": 48,
+           "fit": "contain",
+           "lockAspect": true,
+           "clearanceMm": 1
+          },
+          "w": 756
+         }
+        }
+       ]
       },
       {
        "type": "paragraph",
