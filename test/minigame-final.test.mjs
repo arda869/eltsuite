@@ -66,3 +66,11 @@ test('a score says its unit from one place', () => {
   assert.deepEqual([u.show(40), u.say(40), u.say(1), u.say(0)], ['40', '40 points', '1 point', '0 points']);
   assert.deepEqual([1, 2, 3, 4, 11, 12, 21, 22].map(m.ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '21st', '22nd']);
 });
+test('Top prize and Double or nothing are compared by their coins, also after playing again', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'].map((w) => ({ w: `${w}|x|y|z`, c: `Question ${w}` })), g = { game: 'ladder', title: '', items, settings: { shuffle: false } };
+  const u = m.unitOf(g); assert.deepEqual([u.show(1000), u.say(1), u.say(50000)], ['1,000', '1 coin', '50,000 coins']);
+  const won = { k: 'k', go: 1, s: 0, e: 9, d: 1, a: Object.fromEntries(items.map((_, i) => [i, { r: 1 }])) };
+  assert.equal(m.finalLines(g, [who('Mia', won)])[0].line.s, 1000000);
+  const again = m.newPlay('k', 0, won, g); again.a = { 0: { r: 1 } };
+  assert.equal(m.finalLines(g, [who('Mia', again)])[0].line.s, 1000000, 'playing again takes the best score away');
+});

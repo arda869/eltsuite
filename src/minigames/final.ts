@@ -1,5 +1,7 @@
 import type { MiniGame } from './model';
 import { hasPlayed, playFrom, scoreOf, type MiniPlay } from './rules';
+import { coins } from './prizeKinds'; // after the rules, which need every game's own rules first
+import { full } from './prizeRules';
 
 // The final scores of a minigame played in class: every learner's score, or every group's, on every screen. What is
 // worked out here is plain, so the teacher's screen, the learners' and the tests agree. FinalScores.tsx draws it, and
@@ -12,21 +14,23 @@ export type FinalLine = { n: string; s: number; w?: string[]; me?: 1; still?: 1 
 export type MiniFinal = { up: 1 | 0; t: number; r: number; l?: FinalLine[] };
 
 // The score and its unit: the one place to change for a game that is not played for points.
-type Unit = { of: (p: MiniPlay) => number; /** As it stands in the list. */ show: (n: number) => string; /** In a sentence. */ say: (n: number) => string };
+type Unit = { of: (p: MiniPlay, game: MiniGame) => number; /** As it stands in the list. */ show: (n: number) => string; /** In a sentence. */ say: (n: number) => string };
 const POINTS: Unit = { of: scoreOf, show: String, say: (n) => `${n} ${n === 1 ? 'point' : 'points'}` };
-export const unitOf = (_game: Pick<MiniGame, 'game'>): Unit => POINTS; // eslint-disable-line @typescript-eslint/no-unused-vars
+/** Top prize and Double or nothing are played for coins. */
+const COINS: Unit = { of: scoreOf, show: full, say: coins };
+export const unitOf = (game: Pick<MiniGame, 'game'>): Unit => (game.game === 'ladder' || game.game === 'double' ? COINS : POINTS);
 
 /** One copy of the task: who works in it, and what they have played. here: somebody is in it now. */
 export type FinalEntry = { copy: string; name: string; /** The learners of a group. */ who?: string[]; answer: unknown; here: boolean };
 type Played = { copy: string; line: FinalLine; go: number };
 /** Everyone who has started, best first. A score that has been finished once counts until a better one: playing again
  * never takes it away. */
-export function finalLines(game: Pick<MiniGame, 'game'>, all: FinalEntry[]): Played[] {
+export function finalLines(game: MiniGame, all: FinalEntry[]): Played[] {
   const unit = unitOf(game);
   return all.flatMap((e): Played[] => {
     const p = playFrom(e.answer);
     if (!p || !hasPlayed(e.answer)) return [];
-    const before = p.bs, now = unit.of(p), done = !!p.d || before !== undefined;
+    const before = p.bs, now = unit.of(p, game), done = !!p.d || before !== undefined;
     return [{ copy: e.copy, go: p.d ? p.go : p.go - 1, line: { n: e.name, s: before === undefined ? now : p.d ? Math.max(before, now) : before, ...(e.who?.length ? { w: e.who } : {}), ...(done ? {} : { still: 1 as const }) } }];
   }).sort((a, b) => (a.line.still ?? 0) - (b.line.still ?? 0) || b.line.s - a.line.s || a.line.n.localeCompare(b.line.n, undefined, { numeric: true }));
 }

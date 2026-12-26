@@ -3,7 +3,9 @@ import type { Block, Run } from '../lib/worksheet';
 import { answerOf, asksFrom, bareThing, besideOf, boardOf, BY, GAP, promptAt, sentenceFor, setOf, shownSet, trayAt, WHY, whyOf } from './classicRules';
 import { gatesOf, linesIn, questionOf } from './dashRules';
 import { aboutAt, askedOf, creditsOf, wardrobeOf, type Dress, type Wardrobe } from './dress';
+import { kindOf } from './kinds';
 import { MINI_SETTINGS, miniName, newMini, playable, wholeItems, type MiniGame } from './model';
+import { optionsOf, rightOf } from './prizeRules';
 
 export type MiniPaper = { blocks: Block[]; /** How many questions it numbers. */ count: number; /** Its lines of the answer key, by the question they start from. */ answers: { n: number; label?: string; text: string }[] };
 const line = (t: string, more: Partial<Run> = {}): Block => ({ kind: 'p', runs: [{ t, ...more }] });
@@ -25,7 +27,7 @@ const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + 
  *  scan can stand here too (worksheet.ts prints whatever this gives). `before`: how many questions the task has had. */
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0, marks: Marks = (nodes) => nodes.map((n) => ({ t: n.text ?? '' }))): MiniPaper {
   const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), ...had, items: wholeItems(had?.items), settings: { ...MINI_SETTINGS, ...had?.settings } };
-  const look = wardrobeOf(mini), name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before, look, marks) : mini.game === 'odd' ? sets(mini, before, look, marks) : mini.game === 'missing' ? tray(mini, before, look, marks) : mini.game === 'track' ? choices(mini, before, look, marks) : null;
+  const look = wardrobeOf(mini), name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before, look, marks) : mini.game === 'odd' ? sets(mini, before, look, marks) : mini.game === 'missing' ? tray(mini, before, look, marks) : mini.game === 'track' || kindOf(mini.game).card ? choices(mini, before, look, marks) : null;
   return made ? { ...made, blocks: [...made.blocks, ...credits(mini)] } : { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
 }
 
@@ -63,10 +65,10 @@ function sets(g: MiniGame, before: number, look: Wardrobe | null, marks: Marks):
 }
 
 function choices(g: MiniGame, before: number, look: Wardrobe | null, marks: Marks): MiniPaper | null {
-  const all = linesIn(g, null), seed = seedFor(g), answers: MiniPaper['answers'] = []; if (!all.length) return null;
+  const quiz = !!kindOf(g.game).card, all = quiz ? playable(g.items, g.game) : linesIn(g, null), seed = seedFor(g), answers: MiniPaper['answers'] = []; if (!all.length) return null;
   const blocks: Block[] = [line('Circle the right answer.')];
   all.forEach((it, i) => {
-    const n = before + i + 1, { right } = questionOf(it), asked = askedOf('track', it, it.c, look), gates = gatesOf(g, it, seed + i).flatMap((x) => (x ? [x.w] : [])), said = (w: string) => look?.w(w), own = it.p?.[0], all3 = gates.every((w) => said(w)?.pic);
+    const n = before + i + 1, right = quiz ? rightOf(it) : questionOf(it).right, asked = askedOf(g.game, it, it.c, look), gates = (quiz ? optionsOf(g, it, seed + i) : gatesOf(g, it, seed + i)).flatMap((x) => (x ? [x.w] : [])), said = (w: string) => look?.w(w), own = quiz ? undefined : it.p?.[0], all3 = gates.every((w) => said(w)?.pic);
     // The picture of the right answer stands with the question, as it always has, unless the clue or every answer has one.
     const pic = asked?.pic || all3 ? undefined : own;
     blocks.push({ kind: 'p', runs: [{ num: n }, ...(pic ? [{ t: ' ' }, { pic: { src: pic, size: 's' as const, mm: 20, label: '', alt: '' } }] : []), ...(asked ? [{ t: ' ' }, ...worn(it.c, asked, marks)] : it.c ? [{ t: ' ' + it.c }] : []), { t: '   ' }, ...(gates.some((w) => said(w)?.nodes) || all3 ? between(gates, (w) => { const d = said(w); return d && { ...d, ...(all3 ? {} : { pic: undefined, only: false }) }; }, marks, '  /  ') : [{ options: gates }])] });
