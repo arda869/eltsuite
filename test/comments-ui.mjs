@@ -34,6 +34,13 @@ try {
     return lines.some((l) => l.left < r.right - 1 && l.right > r.left + 1 && l.top < r.bottom - 1 && l.bottom > r.top + 1) ? 'over its words' : true;
   }, words);
 
+  /** No face stands on the words: how far the worst one reaches past the longest line. */
+  const facesClear = (p, host) => p.evaluate((host) => {
+    const r = document.createRange(), ends = [...document.querySelectorAll(host)].filter((e) => e.getClientRects().length).flatMap((e) => { r.selectNodeContents(e); return [...r.getClientRects()].filter((b) => b.width && b.height < 60).map((b) => b.right); });
+    const faces = [...document.querySelectorAll('.cx-dot > :first-child')].map((e) => e.getBoundingClientRect()); if (!faces.length || !ends.length) return 'nothing to look at';
+    const over = Math.max(...ends) - Math.min(...faces.map((f) => f.left)); return over <= .5 && faces.every((f) => f.right <= innerWidth) ? true : `${Math.round(over)} px over the words`;
+  }, host);
+
   // 1. A document.
   const id = await d.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Demo Teacher' }, 'doc', 'Markets'));
   await d.goto(`${base}/doc/${id}`); await ready(d);
@@ -50,7 +57,7 @@ try {
   for (const n of [1, 9, 17, 30]) { await d.keyboard.press('Escape'); await choose(d, `Paragraph ${n}.`); await d.waitForTimeout(200); await d.keyboard.press('Control+Alt+m'); await write(d).fill('Number ' + n); await d.keyboard.press('Enter'); await d.waitForTimeout(500); }
   await d.keyboard.press('Escape');
   for (const size of [[1440, 900], [1000, 620], [820, 560]]) {
-    await d.setViewportSize({ width: size[0], height: size[1] }); await d.waitForTimeout(400);
+    await d.setViewportSize({ width: size[0], height: size[1] }); await d.waitForTimeout(900); assert.equal(await facesClear(d, '.cd-host .ProseMirror > p'), true, 'faces at ' + size);
     for (const one of await d.evaluate(() => [...new Set([...document.querySelectorAll('.cd-host .cm-mark')].map((e) => e.dataset.comment))])) {
       const words = d.locator(`.cd-host [data-comment="${one}"]`).first(); await words.scrollIntoViewIfNeeded(); await d.waitForTimeout(150); await words.click(); await pop(d).waitFor(); await d.waitForTimeout(500);
       assert.equal(await place(d, `.cd-host [data-comment="${one}"]`), true, `${await words.innerText()} at ${size}`); await d.keyboard.press('Escape'); await d.waitForTimeout(150);
@@ -112,9 +119,11 @@ try {
   // 2. A lesson file: on the words of a task, and it finds them after an edit.
   const lesson = await d.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Demo Teacher' }, 'lesson', 'Markets'));
   await d.goto(`${base}/doc/${lesson}`); const task = d.locator('.ProseMirror[aria-label=Task]').first(); await task.waitFor({ timeout: 90000 }); await d.waitForTimeout(1200);
-  await task.click(); await d.keyboard.type('Every Friday the whole town comes, and the whole town eats.'); await d.waitForTimeout(1500);
+  await task.click(); await d.keyboard.type('Every Friday the whole town comes, and the whole town eats. They stay until it is dark, and then they all go home along the river with their empty boats, and talk about the food.'); await d.waitForTimeout(1500);
   const pick = (w, k = 0) => d.evaluate(([w, k]) => { const e = document.querySelector('.ProseMirror[aria-label=Task]').editor; let at = -1, n = 0; e.state.doc.descendants((x, p) => { if (x.isText) for (let i = x.text.indexOf(w); i >= 0; i = x.text.indexOf(w, i + 1)) if (n++ === k) at = p + i; }); e.commands.focus(); e.commands.setTextSelection({ from: at, to: at + w.length }); }, [w, k]);
   await pick('the whole town', 1); await d.locator('.cx-add').click(); await write(d).fill('Say it once.'); await d.keyboard.press('Enter'); await d.locator('.cx-dot').waitFor();
+  for (const w of [1440, 1200, 1024]) { await d.setViewportSize({ width: w, height: 900 }); await d.waitForTimeout(900); assert.equal(await facesClear(d, '.ProseMirror[aria-label=Task] > p, .lesson-task-surface__preview p'), true, 'faces in a lesson at ' + w); }
+  await d.setViewportSize({ width: 1440, height: 900 }); await d.waitForTimeout(600);
   const lit = () => d.locator('.cx-lit').first().evaluate((e) => Math.round(e.getBoundingClientRect().left)), at = await lit(); await d.keyboard.press('Escape');
   await pick('Friday'); await d.keyboard.type('Fri'); await until(async () => (await lit()) < at - 10, 'its light follows its words');
   await d.getByRole('button', { name: /^Comments/ }).first().click(); await d.locator('.cx-row-go').first().click(); await pop(d).waitFor(); await d.waitForTimeout(500); assert.equal(await place(d, '.cx-lit'), true, 'a row leads to the words');
@@ -128,7 +137,7 @@ try {
   await teach(d); await mark(d); await d.locator('.ann-tools').getByRole('button', { name: /omment/ }).first().click(); await write(d).fill('Why the whole town?'); await d.locator('.cx-pop .cx-who-sees').click(); await d.locator('.cx-pop .cx-send').click(); await d.locator('.cx-dot').waitFor();
   const m = await page(); await m.goto(base + '/dev.html?as=Mia'); await m.waitForFunction(() => !!window.__mockDone); await m.goto(`${base}/learn/${demo.itemId}?task=${live}`); await m.locator('.task-frame').first().waitFor(); await m.waitForTimeout(900);
   assert.equal(await m.locator('.cx-dot').count(), 0, 'a comment only teachers see is not on the learner’s page');
-  if (!(await pop(d).count())) await d.locator('.cx-dot').click(); await d.locator('.cx-pop .cx-who-sees').click(); await m.locator('.cx-dot').waitFor(); await m.locator('.cx-dot').click(); await write(m).fill('Because everyone is hungry.'); await m.keyboard.press('Enter');
+  if (!(await pop(d).count())) await d.locator('.cx-dot').click(); await d.locator('.cx-pop .cx-who-sees').click(); await m.locator('.cx-dot').waitFor(); assert.equal(await facesClear(m, '.frame-body [data-bk]'), true, 'faces in a live lesson'); await m.locator('.cx-dot').click(); await write(m).fill('Because everyone is hungry.'); await m.keyboard.press('Enter');
   await until(async () => /everyone is hungry/.test(await pop(d).innerText()), 'the learner’s answer arrives'); assert.equal(await pop(m).getByRole('button', { name: /^Delete|^Mark as done/ }).count(), 0);
   say('a live lesson: the class answers what it can see');
 
