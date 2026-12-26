@@ -8206,6 +8206,8 @@ const J = {
     const s = await session(b);
     await s.p.goto(`${BASE}/timetable`);
     await see(s.p, '.ttb-grid, .ttb-sched', 'the timetable');
+    // Nothing is wider than the window, so nothing brought into view can push the page sideways.
+    const wide = await s.p.evaluate(() => { const e = document.querySelector('.shell'); return e.scrollWidth - e.clientWidth; }); if (wide > 1) throw Error(`The page is ${wide}px wider than the window.`);
     // The full form, from New.
     await s.p.click('.ttb-new');
     await see(s.p, '.ttb-dialog', 'the new session dialog');

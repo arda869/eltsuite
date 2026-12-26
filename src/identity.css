@@ -275,9 +275,9 @@ html:root .dp.k-doc .cd-page.pg-on { padding-top: 4px; } /* the ruler rests wher
 @media (max-width: 640px) { .cd-top-back { display: none; } }
 @media print { .cd-top-back { display: none; } }
 
-/* A class lesson's bar already spans the window, so its background needs no bleed past the edges. The
-   bleed made the page wider than the window, and anything scrolled into view could push the bar sideways. */
-html:root .shell.classes-shell > .topbar.suite-topbar::before { inset: 0; }
+/* A bar that sits straight in its page already spans the window, so its background needs no bleed past the edges.
+   The bleed made the page wider than the window, and anything brought into view could push the whole page sideways. */
+html:root :is(.shell, .dp) > .topbar::before { left: 0; right: 0; }
 
 /* The tools: one rounded bar, 40 px, 12 px from each edge, 4 px under the top bar, no lines. */
 html:root .lesson-tools-row { --row-bg: var(--tools-pill, #efedea); --row-line: var(--tools-pill-line, #d9d5cf); height: 40px; margin: -4px 0 0; padding: 0 8px; border: 0; border-radius: 20px; background: var(--row-bg); }
