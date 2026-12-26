@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import type { AnswerDoc } from '../lib/tasks';
+import { ClassMistakes } from '../feedback/ClassMistakes';
+import type { MistakeRow } from '../../functions/ai/class-mistakes.js';
 import { inExam, sendBack, suggest, useBefore, useSuggested, useSuggestions, useWritten, type Where } from './checks';
 import { lengthOf, markWords, sayOf, soundFor, voiceLine, type SayAnswer, type SayAttrs, type SayBack, type Suggested } from './model';
 import { BackBand, BackWords, BackWork } from './SayBackView';
@@ -117,14 +119,15 @@ function Card({ point: p, name, work, from, times, set, placeholder }: { point: 
 }
 
 /** Beside it, for the teacher only: what we heard and left alone, and how the learner is getting on. */
-export function OnlyForYou({ classId, taskId, nodeId, learnerUid, who, fileId, words, a }: Where & { who: string; fileId?: string; /** The words a mark counts here. */ words: string[]; a: SayAttrs }) {
+export function OnlyForYou({ classId, taskId, nodeId, learnerUid, who, fileId, words, a, all: sentAll, onOpen }: Where & { /** The class’s sent feedback, for the summary. */ all: MistakeRow[]; onOpen: (uid: string) => void; who: string; fileId?: string; /** The words a mark counts here. */ words: string[]; a: SayAttrs }) {
   const s = useSuggested({ classId, taskId, learnerUid, nodeId })[fileId ?? ''], phrases = usePhrases(a, s?.sounds), all = useBefore(classId, learnerUid), same = words.join(' '), marked = all.filter((x) => x.of && x.words === same).slice(-4), first = all[0], last = all.at(-1);
   return <aside className="sy-only"><h2>Only for you</h2>
     {s?.status === 'ready' && !s.poor && <section><b>Heard, and left alone</b>{s.alone?.length ? <ul>{s.alone.map((x, i) => <li key={i}><span>{x.what}</span><PhraseWith phrases={phrases} word={x.word} /><small>{x.why}</small></li>)}</ul> : <p>Nothing else to tell you.</p>}</section>}
     <section><b>How {who} is getting on</b>
       {marked.length > 1 && <><div className="sy-line">{marked.map((x, i) => <span key={i}><i style={{ height: 24 + Math.round((x.right! / x.of!) * 72) }}>{x.right}/{x.of}</i><small>{when(x.at)}</small></span>)}</div><small>Clear words, out of the same ones each time: {words.join(', ')}</small></>}
       {all.length > 1 && first && last ? <div className="sy-pair"><Hear classId={classId} x={first} name="First" /><Hear classId={classId} x={last} name="Latest" /></div> : <p>{all.length ? 'This is the first recording. The next ones show here beside it.' : 'No recordings yet.'}</p>}
-    </section></aside>;
+    </section>
+    <ClassMistakes rows={sentAll} many="recordings" what="What to work on" onOpen={onOpen} /></aside>;
 }
 function Hear({ classId, x, name }: { classId: string; x: { file: SayAnswer['files'][number]; at: number }; name: string }) {
   const { state, toggle } = usePlay({ classId, file: x.file });

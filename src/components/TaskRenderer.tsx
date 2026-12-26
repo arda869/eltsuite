@@ -44,7 +44,9 @@ import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/sha
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
-import { criteriaOf, outOf, genreLabel } from '../lib/rubric';
+import { splitFeedback } from '../feedback/written';
+import { CriteriaList, FeedbackBand, TaskTip, TryNext, shortMark } from '../feedback/Given';
+import { criteriaOf, guideOf, outOf, genreLabel } from '../lib/rubric';
 import { PackQuestion } from './PackRender';
 import { answerFromKey } from '../lib/pack';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -298,6 +300,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     for (const [id, key] of Object.entries(resultsIn ?? {})) if (key.ungraded) ids.add(id);
     return ids;
   }, [content, resultsIn]);
+  // Writing that gets feedback without a mark is read by the teacher, so it never says “No correct answer”.
+  const readBack = useMemo(() => { const ids = new Set<string>(), visit = (n: JSONContent) => { if (n.attrs?.getsBack && n.attrs.id) ids.add(String(n.attrs.id)); n.content?.forEach(visit); }; if (content) visit(content); return ids; }, [content]);
   const results = resultsIn ? Object.fromEntries(Object.entries(resultsIn).filter(([id, entry]) => !ungraded.has(id) && !entry.ungraded)) : resultsIn;
   const revealed = revealedIn ? Object.fromEntries(Object.entries(revealedIn).filter(([id, entry]) => !ungraded.has(id) && !entry.ungraded)) : revealedIn;
   const citationStyle = useCiteStyle();
@@ -422,7 +426,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     );
   };
 
-  const num = (id: string, offset = 0) => <>{numBase(id, offset)}{offset === 0 && ungraded.has(id) && <span className="ca-nca">No correct answer</span>}</>;
+  const num = (id: string, offset = 0) => <>{numBase(id, offset)}{offset === 0 && ungraded.has(id) && !readBack.has(id) && <span className="ca-nca">No correct answer</span>}</>;
 
   // Answer the teacher has revealed, shown next to the question.
   const revealOf = (node: JSONContent): string | null => {
@@ -864,7 +868,17 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
 
   // The teacher's mark and comment, under the writing or the files they are for.
   const markOf = (node: JSONContent) => {
-    const id = node.attrs!.id as string;
+    const id = node.attrs!.id as string, given = teacherMarks?.[id], said = splitFeedback(given?.comment), guide = guideOf(node.attrs);
+    // Feedback in its parts: what went well, their marks against the guide, and one thing to try next.
+    if (given && said) return (
+      <div className="t-mark gfb">
+        <span className="t-mark-head"><span className="eyebrow">Your teacher</span></span>
+        <FeedbackBand areas={node.attrs?.getsBack?.kind === 'areas' ? node.attrs.getsBack.areas : []} mark={guide && given.crit ? shortMark(guide, given.crit) : ''}>{said.well}</FeedbackBand>
+        <TaskTip>{said.tip}</TaskTip>
+        {guide && given.crit && <CriteriaList guide={guide} crit={given.crit} />}
+        <TryNext>{said.next}</TryNext>
+      </div>
+    );
     return teacherMarks?.[id] && (teacherMarks[id].score !== null || teacherMarks[id].comment) && (
       <div className="t-mark">
         <span className="t-mark-head">
@@ -1360,7 +1374,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         );
       }
       case 'speakingPractice':
-        return <SpeakingActivity key={key} config={node.attrs as SpeakingConfig} classId={classId ?? ''} teacher={!!teacher} classmates={classmates} disabled={locked} />;
+        return <SpeakingActivity key={key} config={node.attrs as SpeakingConfig} classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} teacher={!!teacher} classmates={classmates} disabled={locked} />;
       case 'inlineMedia':
         return node.attrs?.media ? <span key={key} className={'inline-media im-' + (node.attrs.size || 'm')}><MediaPlayer inline classId={classId || node.attrs.space || ''} mediaId={String(node.attrs.media)} itemId={itemId} taskId={taskId} title={node.attrs.title} scriptMode={node.attrs.scriptMode || 'none'} plays={Number(node.attrs.plays) || 0} teaching={teacher} pauses={pauseUse} mute={Array.isArray(node.attrs.mute) ? node.attrs.mute : []} /></span> : null;
       case 'media':

@@ -8,6 +8,7 @@ import { db } from '../lib/firebase';
 import { learnersCol, type Learner } from '../lib/learners';
 import type { AnswerDoc, Task } from '../lib/tasks';
 import { Window } from '../components/Window';
+import { sayRows } from './summary';
 import { inExam, sendBack, suggest, useSuggestions, useTaskChecks } from './checks';
 import { markWords, nodeOf, sayOf, type SayAnswer } from './model';
 import { backOf, OnlyForYou, SayReview, sureOf } from './SayReview';
@@ -54,6 +55,7 @@ export function SayCheck() {
     if (!alive.current) return;
     setAll(null); if (failedOnes) setNote((n) => n || `We couldn’t listen to ${failedOnes === 1 ? 'one recording' : `${failedOnes} recordings`}. Please listen yourself, or try again.`);
   };
+  const sentAll = useMemo(() => sayRows(rows.map((r) => ({ uid: r.l.authUid!, name: r.l.displayName, say: r.answer?.marks?.[nodeId]?.say }))), [rows, nodeId]);
   const sures = rows.filter((r) => r.sure);
   const [reading, setReading] = useState(false), [left, setLeft] = useState<Set<string>>(new Set());
   const sendSure = async () => {
@@ -85,7 +87,7 @@ export function SayCheck() {
             {rows.length ? <ul>{rows.map((r) => <li key={r.l.id}><button type="button" className={r.l.id === at?.l.id ? 'on' : ''} aria-current={r.l.id === at?.l.id || undefined} onClick={() => pick(r.l.id)}><b>{r.l.displayName}</b><small className={r.state === 'listen' ? 'ask' : ''}>{LINE[r.state]}</small></button></li>)}</ul> : <p className="sy-hint">No learners yet. Share your class code and they’ll appear here as they join.</p>}</nav>
           <section aria-label={first}>{at?.answer && at.last ? <><SayReview key={at.l.id} {...{ classId, itemId, taskId, nodeId }} attrs={node!.attrs ?? {}} answer={at.answer} who={first} />{at.state === 'sent' && rows.some((r) => r.state !== 'none' && r.state !== 'sent') && <p className="sy-row"><button type="button" className="btn primary" onClick={next}>Next learner</button></p>}</>
             : at ? <><h2>{first}</h2><p>{first} hasn’t sent a recording yet. It shows here as soon as it is handed in.</p></> : null}</section>
-          {at ? <OnlyForYou {...{ classId, taskId, nodeId }} learnerUid={at.l.authUid!} who={first} fileId={at.last?.id} words={markWords(a)} a={a} /> : <aside />}
+          {at ? <OnlyForYou {...{ classId, taskId, nodeId }} learnerUid={at.l.authUid!} who={first} fileId={at.last?.id} words={markWords(a)} a={a} all={sentAll} onOpen={(uid) => { const r = rows.find((x) => x.l.authUid === uid); if (r) pick(r.l.id); }} /> : <aside />}
         </div></main>)}
       {/* Every word a learner will read is on this page before it can go. */}
       {reading && <Window title="Read and send" label="Read and send" size="lg" onClose={() => setReading(false)} actions={<><button type="button" className="btn" onClick={() => setReading(false)}>Not now</button><button type="button" className="btn primary" disabled={sures.every((r) => left.has(r.l.id))} onClick={() => void sendSure()}>Send to the ones you ticked</button></>}>

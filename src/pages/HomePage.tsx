@@ -23,6 +23,7 @@ import { theme } from '../lib/themes';
 import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
 import { isTaught, nextLesson, time } from '../lib/classList';
 import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
+import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels } from '../lib/needs';
 import { isLive } from '../lib/live';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
@@ -88,7 +89,7 @@ export function HomePage() {
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
   const addTo = mine.find((c) => !c.learnerCount) ?? mine[0];
-  const waiting = useClassWaiting(ids);
+  const waiting = useClassWaiting(ids), checks = useWaitingChecks(ids);
   const docs = useMyDocs(uid);
   const chats = useChats(withChats ? uid : undefined);
   const hand = useHandIns(uid);
@@ -185,7 +186,8 @@ export function HomePage() {
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
-    return waits.length ? <span className="hm-pill">{waits[0].text}</span> : null;
+    const toCheck = (checks[c.id] ?? []).reduce((n, w) => n + w.n, 0);
+    return waits.length ? <span className="hm-pill">{waits[0].text}</span> : toCheck ? <span className="hm-pill">{waitingWords(toCheck)}</span> : null;
   };
 
   return (

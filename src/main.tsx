@@ -121,6 +121,8 @@ const CodeAnswer = lazy(() => import('./pages/InvitePage').then((m) => ({ defaul
 
 const AppliedLinguistics = lazy(() => import('./linguistics/AppliedLinguistics').then(m => ({default:m.AppliedLinguistics})));
 const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m => ({ default: m.ShortcutRunner })));
+const ReadWriting = lazy(() => import('./pages/ReadWriting'));
+const CheckTalk = lazy(() => import('./pages/CheckTalk'));
 const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
 const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(m => ({ default: m.FeatureDiscovery })));
 
@@ -399,9 +401,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lesson-join" element={<ResourceLessonLiveLearner />} />
           <Route path="/lesson-join/:code" element={<ResourceLessonLiveLearner />} />
           <Route path="/lessons" element={<TeacherOnly><AppGate app="lessons"><AppFiles app="lessons" /></AppGate></TeacherOnly>} />
+          <Route path="/writing-feedback/read/:classId/:itemId/:taskId/:qid" element={<TeacherOnly><ReadWriting /></TeacherOnly>} />
           <Route path="/writing-feedback" element={<TeacherOnly><AppGate app="files"><AppFiles key="writing" app="writing" /></AppGate></TeacherOnly>} />
           <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />
+          <Route path="/ai-conversation/check/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
           <Route path="/ai-conversation" element={<TeacherOnly><AppGate app="files"><AppFiles key="talks" app="talks" /></AppGate></TeacherOnly>} />
           <Route path="/pronunciation" element={<TeacherOnly><AppGate app="files"><AppFiles key="pronunciation" app="pronunciation" /></AppGate></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />

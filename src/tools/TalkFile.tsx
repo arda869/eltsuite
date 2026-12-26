@@ -17,17 +17,16 @@ export function NameField({ title, onTitle, onRename }: Pick<HalfProps, 'title' 
   return <label className="field"><span>Name</span><input value={title} maxLength={120} disabled={!onRename} onChange={(e) => onTitle(e.target.value)} onBlur={() => { if (title.trim()) void onRename?.(title.trim()); }} /></label>;
 }
 
-/** An example of what comes back, for this choice. */
+/** An example of what comes back, for this choice: words that fit most situations, and the area when it is one of ours. */
+const SAID: Record<string, Pick<ChoiceFeedback, 'well' | 'quotes' | 'fix' | 'next'>> = {
+  '': { well: 'You say what you need clearly, and you are polite.', quotes: ['Could you say that again, please?', 'I’d like that one, please.'], fix: { said: 'Can you to help me?', better: 'Can you help me?', why: 'After “can”, the verb has no “to”.' }, next: 'Ask a question of your own before you finish.' },
+  'Present perfect': { well: 'You use it to say what you have done in your life.', quotes: ['I’ve been there before.'], fix: { said: 'I have started last summer.', better: 'I started last summer.', why: 'You say when it was, so use the past simple.' }, next: 'Tell your partner something new that you have done this year.' },
+  'Giving examples': { well: 'Your example helps your partner understand you.', quotes: ['For example, last summer I went by train.'], fix: null, next: 'Give an example the next time you say what you like.' },
+};
 const sample = (t: TalkContent): ChoiceFeedback => {
   const f = t.feedback;
   const crit = Object.fromEntries((f.guide?.criteria ?? []).filter((c) => !c.teacher).map((c) => [c.name, Math.round(c.max * 0.66)]));
-  return {
-    ...f, crit, why: {},
-    well: f.kind === 'areas' ? 'You did this well twice, and it was easy to follow you.' : 'You answer every question, and you give examples.',
-    quotes: ['I’ve worked in a café before.', 'I’ve never worked in a hotel.'],
-    fix: { said: 'I have started last summer.', better: 'I started last summer.', why: 'You say when it was, so use the past simple.' },
-    next: 'Talk again. Ask your partner one question too.',
-  };
+  return { ...f, crit, why: {}, ...((f.kind === 'areas' && SAID[f.areas[0]]) || SAID['']) };
 };
 
 export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRename }: HalfProps) {

@@ -1,6 +1,14 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { clearChecks } from '../learning/feedback-checks.js';
 import { getAuth } from 'firebase-admin/auth';
+
+/** Their recordings from Pronunciation, and what was suggested about them. A voice doesn't outlast the learner's place in the class. */
+export async function clearVoices(db, classId, uid) {
+  const root = `classes/${classId}/`;
+  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid)])
+    for (const d of (await q.get()).docs) await d.ref.delete();
+}
 
 export async function deleteLearnerIdentityForClass(db, identities, auth, data) {
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -24,6 +32,8 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
     throw new HttpsError('failed-precondition', 'This sign-in account belongs to someone else.');
   try { await identities.deleteUser(uid); }
   catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
+  await clearChecks(db, classId, uid);
+  await clearVoices(db, classId, uid);
   return { deleted: true };
 }
 

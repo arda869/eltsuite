@@ -8,7 +8,7 @@ import './feedback.css';
 
 type Crit = Record<string, number | null>;
 /** Every criterion with its mark to choose, the reason for it, and the way back to the estimate. */
-export function CriteriaFields({ guide, first, value, why = {}, onChange, disabled }: { guide: TaskGuide; /** AI's estimates. */ first: Crit; value: Crit; why?: Record<string, string>; onChange: (name: string, mark: number | null) => void; disabled?: boolean }) {
+export function CriteriaFields({ guide, first, value, why = {}, proof = {}, onChange, disabled }: { guide: TaskGuide; /** AI's estimates. */ first: Crit; value: Crit; why?: Record<string, string>; /** Words from the text that show it. */ proof?: Record<string, string>; onChange: (name: string, mark: number | null) => void; disabled?: boolean }) {
   return <ul className="mkc-rows">{guide.criteria.map((c) => {
     const was = first[c.name], now = value[c.name], changed = typeof was === 'number' && now !== was;
     return <li key={c.name}>
@@ -16,13 +16,13 @@ export function CriteriaFields({ guide, first, value, why = {}, onChange, disabl
         <option value="">Choose…</option>{Array.from({ length: c.max + 1 }, (_, i) => c.max - i).map((n) => <option key={n} value={n}>{n}</option>)}
       </NSelect></label>
       {changed ? <p>You changed this from {was}. <button type="button" className="btn link small" disabled={disabled} onClick={() => onChange(c.name, was)}>Put it back</button></p>
-        : c.teacher && typeof now !== 'number' ? <p>You add this one: only you have heard them.</p> : why[c.name] ? <p>{why[c.name]}</p> : null}
+        : c.teacher && typeof now !== 'number' ? <p>You add this one. Written words can’t show how someone sounds.</p> : why[c.name] ? <p>{why[c.name]}{proof[c.name] && <q>{proof[c.name]}</q>}</p> : null}
     </li>;
   })}</ul>;
 }
 
 /** The same with its own Save, for a conversation. */
-export function CriteriaMarks({ guide, first, given, why, onGive }: { guide: TaskGuide; first: Crit; given: Crit; why?: Record<string, string>; onGive: (crit: Crit) => Promise<void> }) {
+export function CriteriaMarks({ guide, first, given, why, note, onGive }: { /** What to know before giving it: that it is too short to be complete. */ note?: string; guide: TaskGuide; first: Crit; given: Crit; why?: Record<string, string>; onGive: (crit: Crit) => Promise<void> }) {
   const [draft, setDraft] = useState<Crit>({}), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const kept = { ...first, ...given }, value = { ...kept, ...draft }, changed = Object.keys(draft).some((k) => draft[k] !== kept[k]);
   // Saving gives every mark there is, so nothing is left as an estimate once the teacher has looked.
@@ -36,6 +36,7 @@ export function CriteriaMarks({ guide, first, given, why, onGive }: { guide: Tas
   return (
     <div className="mkc">
       <p className="mkc-head"><b>{mark ? (guide.scale === 'bands' ? `Band ${mark}` : mark) : 'No whole mark yet'}</b><span>{looked && !changed ? 'You have given these marks.' : 'Our estimate, from the words only. You decide.'}</span></p>
+      {note && <p className="mkc-note">{note}</p>}
       <CriteriaFields {...{ guide, first, value, why }} disabled={busy} onChange={(name, mark) => setDraft((d) => ({ ...d, [name]: mark }))} />
       <button type="button" className="btn primary" disabled={busy || !guide.criteria.some((c) => typeof value[c.name] === 'number') || (looked && !changed)} onClick={() => void save()}>{busy ? 'Saving…' : 'Give these marks'}</button>
       {error && <p className="gdw-err" role="alert">{error}</p>}

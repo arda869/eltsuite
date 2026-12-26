@@ -17,12 +17,13 @@ export function mergeMark(was: Mark | null | undefined, mine: Mark, theirs: Mark
   const p = pick(points), c = pick(words), max = mine.max ?? theirs?.max;
   const put = (pointsMine: boolean, wordsMine: boolean): Mark => {
     const from = pointsMine || !theirs ? mine : theirs;
-    return { score: from.score, ...(max ? { max } : {}), comment: (wordsMine || !theirs ? mine : theirs).comment ?? '', ...(from.crit ? { crit: from.crit } : {}) };
+    const said = wordsMine || !theirs ? mine : theirs;
+    return { score: from.score, ...(max ? { max } : {}), comment: said.comment ?? '', ...(from.crit ? { crit: from.crit } : {}), ...(said.given ? { given: true } : {}) };
   };
   return { mark: put(p !== 'theirs', c !== 'theirs'), other: put(p === 'mine', c === 'mine'), clash: p === 'clash' || c === 'clash' };
 }
 /** “8 out of 10, “Good work.””, for asking which mark stays. */
-export const markSaid = (m: Mark) => [m.score === null ? 'no mark' : m.max ? `${m.score} out of ${m.max}` : String(m.score), ...(words(m) ? [`“${words(m)}”`] : [])].join(', ');
+export const markSaid = (m: Mark) => [m.score === null ? (m.given ? 'feedback' : 'no mark') : m.max ? `${m.score} out of ${m.max}` : String(m.score), ...(words(m) ? [`“${words(m)}”`] : [])].join(', ');
 
 const PRE = 'marks:';
 const keyOf = (uid: string, g: Pick<MarkGiven, 'classId' | 'taskId' | 'learnerUid' | 'qid'>) => `${PRE}${uid}:${g.classId}:${g.taskId}:${g.learnerUid}:${g.qid}`;

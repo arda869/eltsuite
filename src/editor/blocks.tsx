@@ -1,8 +1,15 @@
+import { FeedbackChoice } from '../feedback/FeedbackChoice';
+import { cleanFeedback, newFeedback } from '../../functions/ai/feedback-choice.js';
+import { AREAS, writeOf } from '../tools/model';
+import { feedbackAttrs } from '../tools/nodes';
+import { SavedFiles } from '../tools/SavedFiles';
+import { taskFrom } from '../tools/toLesson';
+import type { SharedDoc } from '../lib/sharedDocs';
 import { justPasted } from './justPasted';
 import { RowRemove } from './rowKeys';
 import { withRest } from './AtRest';
 import { mergeAttributes, Node } from '@tiptap/core';
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer, type JSONContent, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { newId } from '../lib/tasks';
 import { updateKeep } from './keepSelected';
@@ -304,8 +311,15 @@ export const Order = Node.create({
 // Long answer ------------------------------------------------------------------------------
 
 const MARKED = [['none', 'One mark'], ['cambridge', 'Cambridge-style, 4 × 5'], ['custom', 'My own criteria']] as const;
-type WritingForm = { attrs: Record<string, any>; update: (p: Record<string, unknown>) => void }; // eslint-disable-line @typescript-eslint/no-explicit-any
-function WritingSettings({ attrs, update }: WritingForm) {
+type WritingForm = { attrs: Record<string, any>; update: (p: Record<string, unknown>) => void; /** Puts what learners read above the writing. */ before?: (content: JSONContent[]) => void }; // eslint-disable-line @typescript-eslint/no-explicit-any
+function WritingSettings({ attrs, update, before }: WritingForm) {
+  const gets = cleanFeedback(attrs.getsBack), [saved, setSaved] = useState(false);
+  const use = async (d: SharedDoc) => {
+    setSaved(false);
+    const w = writeOf(d.tool), made = await taskFrom('write', d.title, d.tool, 'write', async (src) => (src?.startsWith('media:') ? undefined : src));
+    before?.((made.content.content ?? []).filter((n) => n.type !== 'writing').slice(0, -1));
+    update({ minWords: w.minWords, ...feedbackAttrs(w.feedback) });
+  };
   const num = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.min(2000, parseInt(v, 10) || 0)));
   const criteria: Criterion[] = attrs.criteria ?? [];
   const setCriteria = (next: Criterion[]) => update({ criteria: next, points: maxOf(next) });
@@ -320,7 +334,10 @@ function WritingSettings({ attrs, update }: WritingForm) {
           <span className="el-range"><input inputMode="numeric" aria-label="Fewest words" placeholder="Any" value={attrs.minWords ?? ''} onChange={(e) => update({ minWords: num(e.target.value) })} />to<input inputMode="numeric" aria-label="Most words" placeholder="Any" value={attrs.maxWords ?? ''} onChange={(e) => update({ maxWords: num(e.target.value) })} /></span>
         </div>
       </div></section>
+      {before && <section className="el-sec"><div className="el-sec-body"><button type="button" className="btn small-btn el-wide" onClick={() => setSaved(true)}>Use one of my writing tasks…</button></div></section>}
+      {saved && <SavedFiles kinds={['write']} title="Your writing tasks" onClose={() => setSaved(false)} onPick={(d) => void use(d)} />}
       <section className="el-sec" aria-label="Marking"><div className="el-sec-body">
+        {gets ? <FeedbackChoice kind="write" areas={AREAS.write} value={gets} onChange={(f) => update(feedbackAttrs(f))} /> : <>
         <PSelect label="You mark it with" aria="Marking scale" value={(attrs.rubric ?? 'none') as string} options={MARKED} set={(r) => {
           const crit = r === 'cambridge' ? CAMBRIDGE : r === 'custom' ? (criteria.length ? criteria : [{ name: 'Ideas', max: 5 }, { name: 'Language', max: 5 }]) : null;
           update({ rubric: r, ...(r === 'custom' ? { criteria: crit } : {}), ...(crit ? { points: maxOf(crit) } : {}) });
@@ -339,6 +356,7 @@ function WritingSettings({ attrs, update }: WritingForm) {
         )}
         {all ? <PHint>{attrs.rubric === 'custom' ? '' : `${all.map((c) => c.name).filter(Boolean).join(', ')}: `}{total} marks in all.</PHint>
           : <div className="el-field"><span className="el-label">Marks</span><PStep value={String(total)} less="One mark fewer" more="One mark more" down={total > 1 ? () => update({ points: total - 1 }) : undefined} up={total < 100 ? () => update({ points: total + 1 }) : undefined} /></div>}
+        <button type="button" className="btn small-btn el-wide" onClick={() => update(feedbackAttrs(newFeedback()))}>Choose what learners get back</button></>}
         <PCheck on={!!attrs.example} tip="Learners see the model answer, and it isn’t marked" set={(v) => update({ example: v })}>It’s an example, not to be marked</PCheck>
         {!!attrs.noCorrectAnswer && <PCheck on set={(v) => update({ noCorrectAnswer: v })}>No correct answer</PCheck>}
       </div></section>
@@ -358,7 +376,7 @@ function WritingView({ node, updateAttributes }: NodeViewProps) {
 
 // Long answers are always marked by you, so they don't offer “No correct answer”. The task shows what learners
 // see; how long it is and how it is marked are in its settings.
-registerElement('writing', { name: 'Writing', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer, placesFlags: true, Panel: ({ node, update }) => <WritingSettings attrs={node.attrs} update={update} /> });
+registerElement('writing', { name: 'Writing', example: true, noAnswer: (n) => !!n.attrs.noCorrectAnswer, placesFlags: true, Panel: ({ node, update, editor, pos }) => <WritingSettings attrs={node.attrs} update={update} before={(content) => void editor.commands.insertContentAt(pos, content)} /> });
 
 export const Writing = Node.create({
   name: 'writing',
@@ -366,7 +384,7 @@ export const Writing = Node.create({
   atom: true,
   selectable: true,
   draggable: true,
-  addAttributes: () => ({ id: { default: null }, minWords: { default: null }, maxWords: { default: null }, model: { default: '' }, rich: { default: false }, spellcheck: { default: false }, points: { default: 5 }, genre: { default: '' }, rubric: { default: 'none' }, criteria: { default: [] }, example: { default: false } }),
+  addAttributes: () => ({ id: { default: null }, minWords: { default: null }, maxWords: { default: null }, model: { default: '' }, rich: { default: false }, spellcheck: { default: false }, points: { default: 5 }, genre: { default: '' }, rubric: { default: 'none' }, criteria: { default: [] }, getsBack: { default: null }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-writing]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-writing': '' })],
   addNodeView: () => ReactNodeViewRenderer(withRest(WritingView, 'Writing', { ownPanel: true })),

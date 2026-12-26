@@ -16,13 +16,38 @@ export async function countTexts(use: UsedIn): Promise<WriteCount> {
   const out = { waiting: 0, given: 0 };
   for (const a of s.docs.map((x) => x.data() as NeedsAnswer)) {
     if (!a.checked || !a.toMark?.includes(use.nodeId)) continue;
-    if (isMarked(a.marks?.[use.nodeId])) out.given++; else out.waiting++;
+    // Sent again after feedback: it waits once more.
+    if (isMarked(a.marks?.[use.nodeId]) && a.corrections?.[use.nodeId]?.status !== 'resubmitted') out.given++; else out.waiting++;
   }
   return out;
 }
 export const writeLine = (name: string, c: WriteCount) => (c.waiting ? `${name}, ${texts(c.waiting)} to read` : c.given ? `${name}, all given back` : '');
 export const sayLine = (name: string, c: WriteCount) => (c.waiting ? `${name}, ${c.waiting} to check` : c.given ? `${name}, all sent back` : '');
+/** How many of a conversation's learners wait for the teacher to check their feedback. */
+async function countChecks(use: UsedIn): Promise<number> {
+  return (await getDocs(query(collection(db, 'classes', use.classId, 'feedbackChecks'), where('taskKey', '==', `talk_${use.nodeId}`), where('state', '==', 'waiting')))).size;
+}
+/** The first lesson where something waits for this file's teacher, with the way there. */
+export function useToWait(d: SharedDoc): { to: string; words: string } | null {
+  const [found, setFound] = useState<{ to: string; words: string } | null>(null), uses = usesOf(d.used).slice(0, 5), key = uses.map((u) => u.taskId).join();
+  useEffect(() => {
+    let on = true;
+    setFound(null);
+    if (d.kind === 'write' || d.kind === 'talk' || d.kind === 'say') void (async () => {
+      for (const u of uses) {
+        const n = await (d.kind === 'talk' ? countChecks(u) : countTexts(u).then((c) => c.waiting)).catch(() => 0);
+        if (!n) continue;
+        if (on) setFound(d.kind === 'talk' ? { to: `/ai-conversation/check/${u.classId}/${u.nodeId}`, words: `${n} to check` } : d.kind === 'say' ? { to: `/pronunciation/check/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`, words: `${n} to check` } : { to: `/writing-feedback/read/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`, words: `${texts(n)} to read` });
+        return;
+      }
+    })();
+    return () => void (on = false);
+  }, [d.id, d.kind, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return found;
+}
 export async function talkLine(use: UsedIn): Promise<string> {
+  const waiting = await countChecks(use).catch(() => 0);
+  if (waiting) return `${use.className}, ${waiting} to check`;
   const [sessions, learners] = await Promise.all([getDocs(collection(db, 'classes', use.classId, 'speakingActivities', use.nodeId, 'sessions')), getCountFromServer(collection(db, 'classes', use.classId, 'learners'))]);
   const talked = new Set(sessions.docs.filter((x) => !x.get('preview')).map((x) => x.get('uid') as string)).size;
   return talked ? `${use.className}, ${talked} of ${Math.max(talked, learners.data().count)} have talked` : '';

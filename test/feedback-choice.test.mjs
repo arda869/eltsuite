@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanFeedback, feedbackLine, feedbackMissing, givesMark, newFeedback } from '../functions/ai/feedback-choice.js';
-import { READY_GUIDES, cleanGuide, guideForTask, readyGuide, sayMark, wholeMark } from '../functions/ai/guides.js';
+import { READY_GUIDES, cleanGuide, guideForTask, isHeard, readyGuide, sayMark, wholeMark } from '../functions/ai/guides.js';
 import { givesAMark, placeOf, quotesHold } from '../functions/ai/feedback-check.js';
 import { checkChoice, choiceInstructions, choiceSchema, teacherCrit } from '../functions/speaking/feedback.js';
 import { choiceFeedback } from '../functions/speaking/index.js';
@@ -36,14 +36,18 @@ test('something saved before the choice existed has none', () => { for (const x 
 
 test('there is no whole mark while a criterion has none', () => {
   const heard = ielts.criteria.filter((c) => !c.teacher).map((c) => c.name);
-  assert.equal(heard.length, 3);
+  // Fluency has to be heard, like pronunciation.
+  assert.deepEqual(heard, ['Vocabulary', 'Grammar']);
   const words = Object.fromEntries(heard.map((n) => [n, 6]));
   assert.equal(wholeMark(ielts, words), null);
-  assert.equal(wholeMark(ielts, { ...words, Pronunciation: 7 }), 6.5);
+  assert.equal(wholeMark(ielts, { ...words, Pronunciation: 7 }), null);
+  assert.equal(wholeMark(ielts, { ...words, Fluency: 6, Pronunciation: 7 }), 6.5);
   assert.equal(sayMark(ielts, 6.5), 'Band 6.5');
   assert.equal(wholeMark(guideForTask(readyGuide('b2-writing')), { Content: 4, 'Communicative achievement': 3, Organisation: 4, Language: 3 }), 14);
 });
-test('pronunciation is always for a teacher, in a guide of their own too', () => {
+test('pronunciation and fluency are always for a teacher, in a guide of their own too', () => {
+  for (const name of ['Fluency', 'Pausing and hesitation', 'Speaks at a natural pace', 'Intonation']) assert.equal(isHeard(name), true, name);
+  for (const name of ['Ideas', 'Vocabulary', 'Organisation']) assert.equal(isHeard(name), false, name);
   const g = cleanGuide({ kind: 'talk', name: 'Ours', criteria: [{ name: 'Clear pronunciation', max: 5 }, { name: 'Ideas', max: 5 }] });
   assert.equal(g.criteria[0].teacher, true);
   for (const r of READY_GUIDES) assert.ok(r.criteria.every((c) => c.teacher || c.marks.length), r.name);
@@ -78,21 +82,23 @@ test('feedback without a mark never carries one, and quotes are the learner’s 
 test('marks are for what can be read, and pronunciation is left to the teacher', () => {
   const choice = { kind: 'mark', areas: [], guide: ielts };
   const names = choiceSchema(choice).properties.criteria.items.properties.name.enum;
-  assert.deepEqual(names, ['Fluency', 'Vocabulary', 'Grammar']);
-  const out = checkChoice(reply({ criteria: [{ name: 'Fluency', mark: 6, why: 'You keep going.' }, { name: 'Grammar', mark: null, why: '' }, { name: 'Pronunciation', mark: 8, why: '' }] }), turns, choice);
-  assert.deepEqual(out.crit, { Fluency: 6, Vocabulary: null, Grammar: null });
-  assert.throws(() => checkChoice(reply({ criteria: [{ name: 'Fluency', mark: 12, why: '' }] }), turns, choice));
+  assert.deepEqual(names, ['Vocabulary', 'Grammar']);
+  const out = checkChoice(reply({ criteria: [{ name: 'Fluency', mark: 6, why: 'You keep going.' }, { name: 'Vocabulary', mark: 6, why: 'You use hotel words.' }, { name: 'Grammar', mark: null, why: '' }, { name: 'Pronunciation', mark: 8, why: '' }] }), turns, choice);
+  assert.deepEqual(out.crit, { Vocabulary: 6, Grammar: null });
+  assert.throws(() => checkChoice(reply({ criteria: [{ name: 'Grammar', mark: 12, why: '' }] }), turns, choice));
   assert.deepEqual(teacherCrit(ielts, { Pronunciation: 7 }), { Pronunciation: 7 });
   assert.throws(() => teacherCrit(ielts, { Pronunciation: 11 }));
   assert.throws(() => teacherCrit(ielts, { Charm: 5 }));
 });
-test('a reply that does not hold is asked for once more, then not shown', async () => {
+test('a reply that does not hold is asked for again with the reason, then not shown', async () => {
   const config = { title: 'T', scenario: 'S', learnerRole: 'L', partnerRole: 'P', level: 'B1' }, asked = [];
   const ask = (...values) => async (r) => { asked.push(r); return { value: values.shift() }; };
   const got = await choiceFeedback(null, config, newFeedback(), turns, [], ask(reply({ well: 'Band 7.' }), reply()));
   assert.equal(got.kind, 'general'); assert.equal(asked.length, 2); assert.equal(asked[0].name, 'speaking_feedback');
-  await assert.rejects(choiceFeedback(null, config, newFeedback(), turns, [], ask(reply({ well: '' }), reply({ next: '' }))));
-  const marks = { ...reply(), criteria: [{ name: 'Fluency', mark: 6, why: '' }] };
+  assert.match(asked[1].instructions, /carried a mark/);
+  assert.equal(asked[0].input.length.words, 12, 'the length is counted here and sent');
+  await assert.rejects(choiceFeedback(null, config, newFeedback(), turns, [], ask(reply({ well: '' }), reply({ next: '' }), reply({ next: '' }))));
+  const marks = { ...reply(), criteria: [{ name: 'Grammar', mark: 6, why: '' }] };
   await choiceFeedback(null, config, { kind: 'mark', areas: [], guide: ielts }, turns, [], ask(marks));
   const last = asked.at(-1);
   assert.equal(last.name, 'speaking_marks');

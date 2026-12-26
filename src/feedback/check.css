@@ -1,0 +1,121 @@
+/* Checking feedback before learners see it (CheckQueue.tsx), and the class summary beside it (ClassMistakes.tsx) */
+.chq { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
+.chq:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
+.chq-list { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.chq-list header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.chq-list h2 { margin: 0; font: 600 20px/28px var(--serif); }
+.chq-list h2 span { font: 400 15px/28px var(--sans); color: var(--muted); }
+.chq-acts { display: flex; gap: 8px; }
+.chq-list ul { margin: 8px 0 0; padding: 0; list-style: none; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px #33302c14; }
+.chq-list li { display: flex; align-items: center; margin: 0; }
+.chq-list li + li { border-top: 1px solid var(--hair); }
+.chq-list li > input { flex: none; width: 20px; height: 20px; margin: 0 0 0 16px; accent-color: var(--accent-text); }
+.chq-row { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px; border: 0; border-radius: 16px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.chq-row:hover { background: var(--surface); }
+.chq-row:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.chq-row > .chq-who { flex: 1; min-width: 0; }
+.chq-row b { font: 600 15px/20px var(--sans); }
+.chq-row i { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; font-style: normal; vertical-align: top; }
+.chq-row em { padding: 0 8px; border-radius: 10px; background: #fbeeb8; color: #3a3222; font: 500 12px/20px var(--sans); }
+.chq-row strong { flex: none; font: 600 22px/28px var(--serif); color: var(--accent-text); }
+.chq-row > svg { flex: none; color: var(--muted); }
+.chq-brief { display: block; font: 400 14px/20px var(--sans); color: var(--muted); }
+.chq-brief > span { display: block; }
+.chq-brief q { font: 400 15px/20px var(--serif); }
+.chq-err { margin: 0; color: var(--wrong); }
+.chq-said { margin: 0; font: 400 14px/20px var(--sans); color: var(--muted); }
+.chq-said:empty { display: none; }
+
+.chq-one { display: flex; flex-direction: column; gap: 16px; }
+.chq-one > nav { display: flex; align-items: center; gap: 12px; font: 400 14px/20px var(--sans); color: var(--muted); }
+.chq-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 0; border-top: 1px solid var(--hair); background: var(--page, var(--surface)); }
+.chq-foot p { flex: 1 1 240px; margin: 0; color: var(--wrong); font: 400 14px/20px var(--sans); }
+.chq-foot .btn, .chq-one > nav .btn { white-space: nowrap; }
+
+html:root .shell.shell > .page-frame.page-frame:has(.chq-one) { padding-bottom: 0; }
+.chq-one { scroll-margin-top: 24px; }
+
+/* What the teacher reads, and what they change */
+.chw-left .speak-turns { max-height: none; overflow: visible; }
+.chw { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 32px; align-items: start; }
+.chw-left { min-width: 0; padding: 24px 32px; border-radius: 24px; background: var(--paper); box-shadow: 0 1px 2px #33302c14; }
+.chw-left > h2, .chw-side h2 { margin: 0; font: 600 20px/28px var(--serif); }
+.chw-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chw-to { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 2px #33302c14; }
+.chw-to > p { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
+.chw-you { padding: 16px; border-radius: 16px; background: #fbeeb8; color: #3a3222; }
+.chw-you h2 { font-size: 17px; line-height: 24px; }
+.chw-you p { margin: 4px 0 0; font: 400 14px/20px var(--sans); }
+.chf { display: block; }
+.chf > b, .chw-part > b { display: block; margin-bottom: 4px; font: 600 13px/20px var(--sans); }
+.chf textarea { display: block; width: 100%; box-sizing: border-box; min-height: 60px; padding: 8px 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 15px/24px var(--sans); resize: none; overflow: hidden; }
+.chf small { display: block; margin-top: 4px; font: 400 13px/20px var(--sans); color: var(--muted); }
+.chw-part ul { margin: 0; padding: 0; list-style: none; }
+.chw-part li { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--hair); font: 400 16px/24px var(--serif); }
+.chw-part li .btn { flex: none; font: 400 13px/24px var(--sans); }
+.chw-part .chf { margin-top: 8px; }
+
+/* For your next lesson */
+.cmk { padding: 24px; border-radius: 24px; background: #fbeeb8; color: #3a3222; }
+.cmk h2 { margin: 0; font: 600 20px/28px var(--serif); }
+.cmk > p { margin: 4px 0 0; font: 400 14px/20px var(--sans); }
+.cmk ol, .cmk ul { margin: 0; padding: 0; list-style: none; }
+.cmk ol { margin: 12px 0; }
+.cmk ol > li { margin: 0; padding: 12px 0; border-top: 1px solid #3a322233; }
+.cmk ol > li > button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; min-height: 24px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.cmk ol > li > button b { font: 600 16px/24px var(--sans); }
+.cmk ol > li > button span { flex: none; font: 400 13px/20px var(--sans); }
+.cmk ol > li > p { margin: 0; font: 400 15px/24px var(--serif); }
+.cmk ul li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin: 8px 0 0; font: 400 15px/24px var(--serif); }
+.cmk ul b { display: block; }
+.cmk ul .btn, .cmk small { flex: none; color: inherit; font: 400 13px/24px var(--sans); }
+.cmk-who { display: flex; flex-wrap: wrap; gap: 8px 12px; font: 400 13px/24px var(--sans) !important; margin-top: 8px !important; }
+.cmk-who span { display: inline-flex; align-items: center; gap: 4px; }
+.cmk :focus-visible { outline: 2px solid #3a3222; outline-offset: 2px; }
+
+/* Their sentences for the class */
+.cmb { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; padding: 32px 48px; overflow: auto; background: #fbf9f4; color: #262420; }
+.cmb header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.cmb header p { margin: 0; font: 400 17px/24px var(--sans); }
+.cmb h1 { margin: 0; font: 600 44px/52px var(--serif); }
+.cmb ol { flex: 1; display: grid; gap: 24px; align-content: center; margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.cmb li { counter-increment: n; display: flex; gap: 24px; margin: 0; font: 400 clamp(20px, 2.4vw, 32px)/1.4 var(--serif); }
+.cmb li::before { content: counter(n); flex: none; font-weight: 600; }
+.cmb mark { padding: 0 4px; border-radius: 4px; background: #fbeeb8; color: inherit; }
+.cmb li b { display: block; color: #2c6b4a; }
+
+/* A learner's text */
+.wfr-task { margin: -24px -32px 24px; padding: 24px 32px; border-radius: 24px 24px 0 0; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.wfr-task b { font: 600 15px/24px var(--sans); }
+.wfr-task p { margin: 4px 0 0; font: 400 15px/24px var(--sans); white-space: pre-line; }
+.wfr-task small { font: 400 13px/20px var(--sans); }
+.wfr { position: relative; }
+.wfr .am-text { padding: 0; border: 0; background: none; }
+.am-pick { min-width: 24px; min-height: 24px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.am-pick:hover { text-decoration: underline; }
+.am-pick:focus-visible { outline: 2px solid var(--accent-text); border-radius: 4px; }
+.wfr-mark { position: absolute; z-index: 5; right: 0; left: 0; max-width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); box-shadow: 0 8px 32px -8px #33302c66; }
+.wfr-mark > p { margin: 0; font: 600 16px/24px var(--serif); overflow-wrap: anywhere; }
+.wfr-codes { display: flex; flex-wrap: wrap; gap: 4px; }
+.wfr-codes button { min-width: 36px; height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
+.wfr-codes button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.wfr-mark footer { display: flex; justify-content: space-between; gap: 8px; }
+.chw-you ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.chw-you li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin: 0; padding: 4px 0; font: 400 15px/24px var(--serif); }
+.chw-you li .btn { flex: none; color: inherit; font: 400 13px/24px var(--sans); }
+.chw-you h3 { margin: 12px 0 0; font: 600 14px/20px var(--sans); }
+
+@media (max-width: 1000px) {
+  .chq, .chw { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 600px) {
+  .chw-left { padding: 16px; border-radius: 16px; }
+  .wfr-task { margin: -16px -16px 16px; padding: 16px; border-radius: 16px 16px 0 0; }
+  .cmb { padding: 16px; }
+  .cmb h1 { font-size: 28px; line-height: 36px; }
+  .chq-list header { flex-wrap: wrap; }
+  .chq-row { padding: 12px; }
+  .chq-foot .btn { flex: 1 1 auto; }
+}
+.wfr-ask { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.wfr-ask p { margin: 0; font: 400 14px/20px var(--sans); color: var(--muted); }

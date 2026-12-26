@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { sayMark, wholeMark, type TaskGuide } from '../../functions/ai/guides.js';
+import type { TaskCheck } from '../../functions/ai/task-check.js';
 import './feedback.css';
 
 // What a learner gets back, the same for writing, conversations and pronunciation: what went well in the band at the top,
@@ -9,6 +10,17 @@ import './feedback.css';
 export function FeedbackBand({ areas = [], mark, children }: { areas?: string[]; /** “5.5” or “14 out of 20”. */ mark?: string; children: ReactNode }) {
   return <div className="gfb-band">{mark && <b>{mark}</b>}<div>{areas.length > 0 && <><small>You’re practising</small><strong>{areas.join(', ')}</strong></>}<p>{children}</p></div></div>;
 }
+/** What the task asks for and whether it is there, for the teacher. */
+const DONE = { yes: 'There', partly: 'Partly there', no: 'Not there', look: 'Have a look' } as const;
+export function TaskList({ task, talk }: { task: TaskCheck; talk?: boolean }) {
+  const { words, min, state } = task.length;
+  return <section className="gfb-task" aria-label="The task"><b>The task</b><ul>
+    {(min > 0 || !talk) && <li className={state === 'ok' ? '' : 'is-lack'}><span>{talk ? `${words} words said` : min ? `${words} of ${min} words` : `${words} words`}</span><em>{state === 'ok' ? (min ? 'Long enough' : '') : state === 'short' ? 'Too short to be complete' : 'A little short'}</em></li>}
+    {task.parts.map((p, i) => <li key={i} className={p.done === 'yes' ? '' : 'is-lack'}><span>{p.asks}{p.quote && <q>{p.quote}</q>}</span><em>{DONE[p.done]}</em></li>)}
+  </ul></section>;
+}
+/** One plain sentence for the learner, and nothing when the task is done. */
+export function TaskTip({ children }: { children: string }) { return children ? <p className="gfb-tip"><b>The task</b> {children}</p> : null; }
 export function TryNext({ children, title = 'Try this next' }: { children: ReactNode; title?: string }) { return <div className="gfb-next"><b>{title}</b><p>{children}</p></div>; }
 
 /** Their own words: what was good, and what to say in another way. */

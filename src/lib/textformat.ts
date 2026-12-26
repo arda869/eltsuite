@@ -44,7 +44,7 @@ function inline(nodes: JSONContent[] | undefined): string {
 
 function block(n: JSONContent, out: string[], listPrefix = '') {
   const a = n.attrs ?? {};
-  if (a.noCorrectAnswer) { out.push(`[[raw]]\n${JSON.stringify(n)}\n[[/raw]]`, ''); return; }
+  if (a.noCorrectAnswer || (n.type === 'writing' && a.getsBack)) { out.push(`[[raw]]\n${JSON.stringify(n)}\n[[/raw]]`, ''); return; }
   switch (n.type) {
     case 'paragraph':
       out.push(listPrefix + inline(n.content));

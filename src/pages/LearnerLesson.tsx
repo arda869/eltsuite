@@ -1,3 +1,4 @@
+import { isMarked } from '../lib/needs';
 import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
@@ -56,7 +57,6 @@ import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
 import { isHandedIn, mergeKey } from '../lib/questions';
-import { isMarked } from '../lib/needs';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';

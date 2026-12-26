@@ -18,6 +18,7 @@ import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';
 import { panelsAttrs } from './picturePanels';
 import type { Figure } from '../figures/figures';
+import { outOf } from './rubric';
 import { paperPlacement, PIC_PAPER_MM, type PaperPlacement } from './paperPlacement';
 import { calAttrs, calDays, calendarKeyText, calKeyOf, calShown, onCalendar, scoreCalendar, type CalSlot } from './calendar';
 import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
@@ -631,7 +632,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'writing': {
         numbered(a);
-        marks += Number(a.points) || 5;
+        marks += !a.getsBack ? Number(a.points) || 5 : a.getsBack.kind === 'mark' ? outOf(a) : 0;
         answer(a, a.model ? 'Model: ' + a.model : '(marked by the teacher)');
         const min = Number(a.minWords) || 0;
         const rawMax = Number(a.maxWords) || 0;

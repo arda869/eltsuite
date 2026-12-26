@@ -43,7 +43,7 @@ export function useTaskChecks(classId: string, taskId: string, nodeId: string): 
 /** Sends the teacher's feedback. It joins what was sent before, so both tries keep theirs. */
 export async function sendBack(w: Where, itemId: string, before: SayBack[], back: SayBack, waiting: boolean) {
   const words = back.words ?? [], score = words.length ? words.filter((x) => x.ok).length : null;
-  await saveMark(w.classId, w.taskId, w.learnerUid, w.nodeId, { score, ...(words.length ? { max: words.length } : {}), comment: backText(back), sent: true, say: [...before.filter((b) => b.file !== back.file), back] }, undefined, itemId);
+  await saveMark(w.classId, w.taskId, w.learnerUid, w.nodeId, { score, ...(words.length ? { max: words.length } : {}), comment: backText(back), given: true, say: [...before.filter((b) => b.file !== back.file), back] }, undefined, itemId);
   if (back.again || waiting) await setCorrection(w.classId, w.taskId, w.learnerUid, w.nodeId, { status: back.again ? 'open' : 'approved', at: Date.now() });
 }
 export const inExam = (w: Where, itemId: string) => examAt(w.classId, itemId, w.taskId, w.learnerUid).then((x) => x.exam).catch(() => false);

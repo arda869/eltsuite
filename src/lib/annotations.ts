@@ -24,6 +24,8 @@ export type Annotation = {
   code?: string; // correction code, e.g. T, WW, Sp
   visibility: 'class' | 'private' | 'held';
   replies: Reply[];
+  /** It came with the feedback a teacher checked and sent, so sending again replaces it. */
+  check?: true;
   at?: Timestamp;
 };
 
@@ -61,6 +63,7 @@ export function useAnnotations(classId: string, taskId: string, as: { teacher: b
 export type Code = { code: string; meaning: string };
 export const DEFAULT_CODES: Code[] = [
   { code: 'T', meaning: 'Tense' },
+  { code: 'Gr', meaning: 'Grammar' },
   { code: 'WW', meaning: 'Wrong word' },
   { code: 'Sp', meaning: 'Spelling' },
   { code: 'WO', meaning: 'Word order' },

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { cleanAreas, MAX_AREAS, type FeedbackChoice as Choice, type FeedbackKind } from '../../functions/ai/feedback-choice.js';
-import { guideForTask, type GuideKind } from '../../functions/ai/guides.js';
+import { guideForTask, readyGuide, type GuideKind } from '../../functions/ai/guides.js';
 import { GuideWindow } from './GuideWindow';
 import { useGuides, type KeptGuide } from './guides';
 import './feedback.css';
@@ -55,6 +55,7 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
           {now && !there && <button type="button" role="radio" aria-checked disabled={disabled}><b>{now.name}</b><small>Kept with this task</small></button>}
           <button type="button" className="wlb-own" disabled={disabled} onClick={() => setGuiding({})}><b><UiIcon name="plus" size={16} /> Your own</b><small>Add the criteria you use</small></button>
         </div>
+        {kind === 'talk' && now && readyGuide(now.id) && <p>We use these criteria to mark a practice conversation. A short role play isn’t the exam.</p>}
         {there?.mine && <button type="button" className="btn small-btn wlb-edit" disabled={disabled} onClick={() => setGuiding({ guide: there.mine })}>Change this guide</button>}
         {error && <p role="alert">We couldn’t open your own guides just now. Check your connection.</p>}
       </div>}

@@ -27,8 +27,7 @@ export type Needs = { mark: number; corrections: number };
 
 export const EXAM_MARKER = '__exam__';
 
-/** `sent`: feedback with no mark, which the teacher has sent (pronunciation). It waits no longer either. */
-export const isMarked = (m: Partial<Mark> | null | undefined) => m?.score != null || m?.sent === true;
+export const isMarked = (m: Partial<Mark> | null | undefined) => m?.score != null || !!m?.given;
 
 const resubmitted = (a: Pick<NeedsAnswer, 'corrections'>) =>
   Object.values(a.corrections ?? {}).filter((c) => c?.status === 'resubmitted').length;

@@ -5,6 +5,7 @@ import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSl
 import { hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
+import { givesMark } from '../../functions/ai/feedback-choice.js';
 import { keepPlaces, shownByEntry, shownContent, shownEntry, shownKey, type Kept } from './keptPlaces';
 
 export type KeyEntry = (
@@ -20,7 +21,7 @@ export type KeyEntry = (
   | PackKey
   | CalKey
   | ClockKey
-) & { feedback?: string; hint?: string; ungraded?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
+) & { feedback?: string; hint?: string; ungraded?: boolean; /** Read by the teacher, who gives feedback with no mark. */ practise?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
@@ -174,7 +175,9 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
         out.attrs = { ...a, answer: '', ...(normaliseTime(a.time) === normaliseTime(a.answer) ? { time: '12:00' } : {}) };
       } else if (n.type === 'writing') {
         key[id] = { kind: 'writing', model: a.model ?? '' };
-        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [] };
+        out.attrs = { id, minWords: a.minWords ?? null, maxWords: a.maxWords ?? null, rich: !!a.rich, spellcheck: !!a.spellcheck, points: a.points ?? 5, genre: a.genre ?? '', rubric: a.rubric ?? 'none', criteria: a.criteria ?? [], ...(a.getsBack ? { getsBack: a.getsBack } : {}) };
+        // Feedback without a mark: nothing about it is scored, and it still waits for the teacher.
+        if (a.getsBack && !givesMark(a.getsBack)) Object.assign(key[id], { ungraded: true, practise: true });
       }
       if (key[id]) {
         if (a.noCorrectAnswer === true) {
@@ -285,7 +288,7 @@ export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
       // The task's own marks (a matching side, a word to sort) and the key's (hint, feedback, model).
       const richWords = { ...((a.richWords as Record<string, JSONContent> | undefined) ?? {}), ...(k.richWords ?? {}) };
       if (Object.keys(richWords).length) out.attrs.richWords = richWords;
-      if (k.ungraded === true) out.attrs.noCorrectAnswer = true;
+      if (k.ungraded === true && !k.practise) out.attrs.noCorrectAnswer = true;
       if (a.spellingOverride === true) out.attrs.spellingOverride = true;
     }
     if (n.type === 'wordbank') out.attrs = { extras: extrasOf(a), ...(a.richWords ? { richWords: a.richWords } : {}) };
@@ -448,10 +451,10 @@ export const isCorrect = (entry: KeyEntry | undefined, r: Response) => {
   return s.max > 0 && s.got === s.max;
 };
 
-// Writing and files the teacher still has to mark: answered and not set as "no correct
+// Writing and files the teacher still has to read: answered and not set as "no correct
 // answer". The assessment service keeps these ids on the answer when a learner checks.
 export function toMarkIds(qs: QRef[], key: AnswerKey, responses: Responses): string[] {
-  return qs.filter((q) => isMarkedByHand(q) && !key[q.id]?.ungraded && isAnswered(responses[q.id])).map((q) => q.id);
+  return qs.filter((q) => isMarkedByHand(q) && (!key[q.id]?.ungraded || !!key[q.id]?.practise) && isAnswered(responses[q.id])).map((q) => q.id);
 }
 
 export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
