@@ -11,6 +11,7 @@ import {AiLive} from './live/AiLive';
 import {liveCallable,useLiveAi} from './live/run';
 import {suiteWork} from './live/words';
 import {db} from '../lib/firebase';
+import {reportJson} from './reportRows';
 import './LessonTools.css';
 import './review-windows.css';
 type Evidence={id:string;itemId:string;taskId:string;title:string;score:number;total:number;checked:boolean;activeMs:number|null;submissions:number|null;questions:{id:string;type:string;answered:boolean;marked:boolean;correct:number;possible:number;savedRevisions?:number;resubmissions?:number}[]};
@@ -24,7 +25,7 @@ function LearnerInsightsPanel({classId,itemId,taskId,beforeOpen,isOpen,onOpenCha
  const [scope,setScope]=useState<'activity'|'lesson'>('lesson');
  const [ownOpen,setOwnOpen]=useState(false),controlled=isOpen!==undefined,open=controlled?isOpen:ownOpen,setOpen=(next:boolean)=>{if(onOpenChange)onOpenChange(next);if(!controlled)setOwnOpen(next);};
  const [reports,setReports]=useState<Report[]>([]),[selected,setSelected]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- useEffect(()=>{if(!open)return;return onSnapshot(query(collection(db,'classes',classId,'learningReports'),where('itemId','==',itemId)),s=>setReports(s.docs.map(d=>({id:d.id,...d.data()} as Report)).sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0))),()=>setError('We couldn’t load the reports just now. Close this window and open it again.'));},[open,classId,itemId]);
+ useEffect(()=>{if(!open)return;let news=0;const failed=()=>setError('We couldn’t load the reports just now. Close this window and open it again.');const stop=onSnapshot(query(collection(db,'classes',classId,'learningReports'),where('itemId','==',itemId)),s=>{const turn=++news;void Promise.all(s.docs.map(async d=>({...d.data(),id:d.id,reportsJson:await reportJson(d.data())} as Report))).then(all=>{if(turn===news)setReports(all.sort((a,b)=>(b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0)));},failed);},failed);return()=>{news=-1;stop();};},[open,classId,itemId]);
  const start=async(scope:'activity'|'lesson',sourceReportId?:string)=>{if(scope==='activity'&&!taskId){setError('Choose a task first.');return;}setBusy(true);setError('');try{await beforeOpen();const requestId=crypto.randomUUID();await liveCallable('lessonAssistant')({action:'readiness',classId,itemId,taskId:scope==='activity'?taskId:'',requestId,...(sourceReportId?{sourceReportId}:{})});setSelected(requestId);}catch(e){setError(e instanceof Error?e.message:'We couldn’t make the report just now. Try again.');}finally{setBusy(false);}};
  const report=reports.find(r=>r.id===selected)??reports[0];let learners:LearnerReport[]=[];try{learners=JSON.parse(report?.reportsJson??'[]');}catch{}
  const activity=useAiActivity({inWindow:true,active:busy||!!report&&['queued','running'].includes(report.status),title:'How your learners are doing',detail:'Reading your learners’ recent work…',error,enabled:open});
