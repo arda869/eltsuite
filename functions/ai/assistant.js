@@ -10,6 +10,7 @@ import { editUntilReady, editorialStandard } from './editorial.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
 import { stageContract, allocateMinutes } from './sequence.js';
 import { rebuildMaterials } from './materials.js';
+import { classPlace, filePlace } from './import-place.js';
 import { stopJob } from './stop-job.js';
 import { isLive, liveNote, liveStage } from './live.js';
 import { reviewNotes, takeNotes, withNotes } from './live-notes.js';
@@ -48,6 +49,7 @@ import { fileTaskTools } from './file-task-tools.js';
 const model = defineString('ELT_AI_MODEL', { default: '' });
 const enabled = defineString('ELT_AI_ENABLED', { default: 'false' });
 const id = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
+const IMPORT_ACTIONS = ['rebuild', 'rebuildStatus', 'importCreate', 'rebuildPicture', 'rebuildPictureStatus'];
 const fail = message => { throw new HttpsError('invalid-argument', message); };
 const criteria = 'objectives and evidence; coherence; level and context; linguistic accuracy; meaningful communication; scaffolding and differentiation; timing and feasibility; instructions and interaction; assessment and feedback; accessibility and inclusion; teacher notes and keys';
 
@@ -59,6 +61,13 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action))
     return fileTaskTools(req, { db, uid, apiKey: undefined, model: model.value(), enabled: enabled.value() });
   if (d.action === 'stopJob') return stopJob({ db, uid, requestId: d.requestId });
+  // Import a task: the same job for a class and for a lesson file in My Files.
+  const importInto = place => (['rebuildPicture','rebuildPictureStatus'].includes(d.action) ? rebuildPicture : rebuildMaterials)(req, { db, uid, place, apiKey: undefined, model: model.value() });
+  if (IMPORT_ACTIONS.includes(d.action) && d.fileId !== undefined) {
+    const [place, pilot] = await Promise.all([filePlace(db, uid, d.fileId), db.doc(`aiPilot/${uid}`).get()]);
+    if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'The lesson assistant is not enabled for this account yet.');
+    return importInto(place);
+  }
   if (!id(d.classId)) fail('Choose a class.');
   const [profile, account, cls, pilot] = await Promise.all([
     db.doc(`users/${uid}`).get(), db.doc(`accounts/${uid}`).get(), db.doc(`classes/${d.classId}`).get(), db.doc(`aiPilot/${uid}`).get(),
@@ -66,10 +75,9 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (!canPlan(uid, profile.data(), account.data(), cls.data())) throw new HttpsError('permission-denied', 'You need teaching access to this class.');
   if (d.action === 'restoreAudioScript') return restorePreparedScript(db,uid,d.classId,d.mediaId);
   if (enabled.value() !== 'true' || !isPilotTeacher(pilot.get('enabled'))) throw new HttpsError('failed-precondition', 'The lesson assistant is not enabled for this account yet.');
-  if (['rebuildPicture','rebuildPictureStatus'].includes(d.action)) return rebuildPicture(req,{db,uid,cls,apiKey:undefined,model:model.value()});
+  if (IMPORT_ACTIONS.includes(d.action)) return importInto(classPlace(cls));
   if (d.action === 'readiness') return requestReadiness(req,{db,uid,cls});
   if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:undefined,model:model.value()});
-  if (['rebuild','rebuildStatus','importCreate'].includes(d.action)) return rebuildMaterials(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'resourceAdapt') return resourceAdapt(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'memories') return {memories: await collectMemories(db,d.classId)};
   if (d.action === 'context') return { classContext: { name: cls.get('name'), level: cls.get('level'), kind: cls.get('kind') ?? 'language', trainingProfile:cls.get('trainingProfile') ?? null, profile: cls.get('learningProfile') ?? null }, evidence: await collectEvidence(db,d.classId) };
