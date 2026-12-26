@@ -544,7 +544,7 @@
 .task-frame[data-lesson-style='exam'] .task-body :is(.letter, .radio) { width: 22px !important; height: 22px !important; }
 /* The letter that stands for a circle takes the circle's own room (15 px, 13 while it is written). */
 .task-frame[data-lesson-style='exam'] .task-body .radio { margin: -3.5px; }
-.task-frame[data-lesson-style='exam'] .task-body .in-row .radio { margin-left: 0; }
+.task-frame[data-lesson-style='exam'] .task-body .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) .radio { margin-left: 0; }
 .task-frame[data-lesson-style='exam'] .c-radio { margin: -3.5px; }
 .task-frame[data-lesson-style='exam'] .match-right { margin-block: -1px; padding: 0 14px !important; }
 .task-frame[data-lesson-style='exam'] .match-slot { width: 30px !important; height: 24px !important; box-sizing: border-box; }
