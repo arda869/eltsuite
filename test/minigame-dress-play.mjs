@@ -27,7 +27,7 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await T.keyboard.type('went | goed'); await T.keyboard.press('Enter'); await T.keyboard.type('She … home early.');
   await until(T, 'the words are not kept', async () => { const i = (await ATTRS(T)).items[1]; return i.w === 'went | goed' && i.c === 'She … home early.' && !i.rich; });
   // “early” in bold, from the same row of tools the lesson has.
-  await field('Question or clue 2').press('End'); await T.keyboard.press('ArrowLeft'); for (let i = 0; i < 5; i++) await T.keyboard.press('Shift+ArrowLeft');
+  await field('Question or clue 2').press('End'); await T.keyboard.press('ArrowLeft'); for (let i = 0; i < 5; i++) await T.keyboard.press('Shift+ArrowLeft'); await T.waitForTimeout(200);
   await T.locator('.lesson-tools-row').first().getByRole('button', { name: 'Bold', exact: true }).click();
   await until(T, 'the formatting is not kept beside the words', async () => { const i = (await ATTRS(T)).items[1]; return i.c === 'She … home early.' && JSON.stringify(i.rich?.c ?? '').includes('"bold"'); });
   await snap(T, 'dress-fields');
@@ -39,7 +39,11 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await until(T, 'the picture is not kept', async () => { const i = (await ATTRS(T)).items[1]; return /^media:/.test(i.cp?.[0] ?? '') && i.about?.c0?.alt === 'A small house with a red roof' && i.rich?.c; });
   await side.getByRole('button', { name: 'Change the picture of question or clue 2', exact: true }).locator('img').waitFor(); await snap(T, 'dress-picture');
   // Bold on one answer only would point at it, so the teacher is told.
-  await field('Answer 2').press('Home'); for (let i = 0; i < 4; i++) await T.keyboard.press('Shift+ArrowRight');
+  // The field is written in once it has its editor: only then is Home for it, and four letters are marked, not all of them.
+  await field('Answer 2').click(); await until(T, 'the answer has no editor', () => field('Answer 2').evaluate((e) => !e.classList.contains('cf-still') && e.contains(document.activeElement)));
+  await T.keyboard.press('Home'); for (let i = 0; i < 4; i++) await T.keyboard.press('Shift+ArrowRight');
+  assert.equal(await T.evaluate(() => String(getSelection()).length), 4, 'the four letters are not the ones marked');
+  await T.waitForTimeout(200); // The browser tells the editor of a new selection a moment later; nobody presses Ctrl+B sooner.
   await T.keyboard.press('Control+b'); await side.getByText('Format every answer here', { exact: false }).waitFor(); await T.keyboard.press('Control+b'); await side.getByText('Format every answer here', { exact: false }).waitFor({ state: 'detached' });
   await until(T, 'the task is not saved', () => T.evaluate((k) => { const t = JSON.parse(localStorage.mockfs)[k]; return /"cp"/.test(JSON.stringify(t.content)) && /"bold"/.test(JSON.stringify(t.content)); }, `classes/${d.classId}/items/${d.itemId}/tasks/dash`));
   // On paper, both stand with the question.
