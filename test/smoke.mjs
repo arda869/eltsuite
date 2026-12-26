@@ -4606,7 +4606,7 @@ const J = {
     await item.locator('em',{hasText:'Soon'}).waitFor({timeout:15000});
     await item.click();
     await p.getByRole('heading',{name:'Coming soon'}).waitFor({timeout:8000});
-    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('cy="50" r="6.2"'))throw Error('Unstressed does not show its own artwork');
+    if(!decodeURIComponent(await p.locator('.hb-coll-head img').getAttribute('src')).includes('<rect x="141.4"'))throw Error('Unstressed does not show its own artwork');
     // Its name is the page's heading, and there is nothing to search or filter yet.
     await p.getByRole('heading',{level:1,name:'Unstressed',exact:true}).waitFor();
     if(await p.locator('.hb-tools, main input[type=search]').count())throw Error('An empty collection still has search and filters');
