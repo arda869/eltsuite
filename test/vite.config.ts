@@ -53,8 +53,15 @@ const harness = (): Plugin => ({
 // With discovery off, Vite still prepares its packages a second time after the first page has loaded, finds
 // nothing new and reloads every open page, sometimes in the middle of a test. Nothing is waiting for that run.
 const noSecondRun = (): Plugin => ({ name: 'no-second-run', configureServer(server) { (server as unknown as { _onCrawlEnd(f: () => void): void })._onCrawlEnd = () => {}; } });
+// Each run keeps its own cache, named after its process. Those of runs that ended are cleared away here: they filled the disk.
+const caches = path.join(os.tmpdir(), 'eltsuite-vite-tests');
+const running = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
+if (!process.env.ELT_TEST_CACHE_DIR && fs.existsSync(caches)) for (const name of fs.readdirSync(caches)) {
+  const at = path.join(caches, name);
+  try { if (/^\d+$/.test(name) && !running(Number(name)) && Date.now() - fs.statSync(at).mtimeMs > 300_000) fs.rmSync(at, { recursive: true, force: true }); } catch { /* another run is clearing it */ }
+}
 export default defineConfig({
-  cacheDir: process.env.ELT_TEST_CACHE_DIR || path.join(os.tmpdir(), 'eltsuite-vite-tests', String(process.pid)),
+  cacheDir: process.env.ELT_TEST_CACHE_DIR || path.join(caches, String(process.pid)),
   root,
   plugins: [emojiWords(), react(), harness(), noSecondRun()],
   define: { __BUILD__: '"dev"', 'import.meta.env.VITE_ELT_AI_PILOT': '"true"' },
