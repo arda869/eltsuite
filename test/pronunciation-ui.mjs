@@ -33,7 +33,7 @@ try {
   for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 500));
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${join(dir, 'voice.wav')}`, '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1, permissions: ['microphone'] });
-  const watch = (p) => { p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 400))); };
+  const watch = (p) => { p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React|Error: (We weren’t sure|Say which words)/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 400))); };
   const teacher = await ctx.newPage(); watch(teacher); teacher.setDefaultTimeout(30000);
   await teacher.goto(base + '/dev.html?seed'); await ready(teacher);
   await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
@@ -97,7 +97,9 @@ try {
 
   // The teacher, with no speech service: listens, types what they heard, writes and sends.
   await go(teacher, `/pronunciation/check/${at.classId}/${at.itemId}/${at.taskId}/${at.nodeId}`);
-  const page = teacher.locator('.sy-check'); await page.getByRole('heading', { name: 'How it sounded' }).waitFor();
+  const page = teacher.locator('.k-check'), list = page.locator('.chq-list'), openMia = () => list.getByRole('button', { name: /Mia Chan/ }).click(), toList = page.getByRole('button', { name: 'All recordings', exact: true });
+  await page.getByRole('region', { name: 'Still to listen to' }).getByText('A recording', { exact: false }).waitFor(); await list.getByText(/Not recorded yet: Ana Silva/).waitFor(); await shot(teacher, 'the list, no suggestions', { fullPage: true });
+  await openMia(); await page.getByRole('heading', { name: 'How it sounded' }).waitFor();
   await page.getByText('/ðeɪ ˈlɪv ˈnɪə ðə ˈsteɪʃən/').waitFor(); assert.match(await page.locator('.sy-ipa').innerText(), /bət ðeɪ ˈliːv‿ˈɜːli/); assert.doesNotMatch(await page.locator('.sy-ipa').innerText(), /Sounded like/);
   await page.getByRole('button', { name: 'Type what you hear' }).click(); await page.getByLabel('What you hear').fill('deɪ ˈlɪv ˈnɪə ðə ˈsteɪʃən | bət ðeɪ ˈlɪv');
   await page.locator('.ipa-key', { hasText: '‿' }).click(); assert.match(await page.getByLabel('What you hear').inputValue(), /‿$/); await page.getByLabel('What you hear').press('End'); await page.getByLabel('What you hear').pressSequentially('ˈɜːli');
@@ -107,7 +109,7 @@ try {
   await page.getByRole('textbox', { name: 'This was clear' }).fill('“Station” was easy to understand.');
   await page.getByRole('textbox', { name: 'Work on this' }).fill('Hold the sound in “leave” for longer.');
   await shot(teacher, 'check, no suggestions', { fullPage: true });
-  await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByText('What Mia got back').waitFor();
+  await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByRole('region', { name: 'Sent' }).waitFor(); await page.getByText('Your own comments').waitFor();
   got = await handed(); assert.doesNotMatch(got.all, /[ˈ‿ɪð]/, 'no symbols on what the learner can read');
   await say.getByText('Hold the sound in “leave” for longer.').first().waitFor(); assert.doesNotMatch(await say.innerText(), /[ˈ‿ɪð]|\d of \d/); await shot(learner, 'learner, feedback', { fullPage: true });
 
@@ -116,26 +118,30 @@ try {
   for (let i = 0; i < 40 && (await handed()).files < 3; i++) await learner.waitForTimeout(250);
   assert.equal((await handed()).files, 3); await shot(learner, 'learner, second try', { fullPage: true });
   await teacher.evaluate(async () => { const { setDoc, doc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'admin', 'pronunciation'), { on: true }); sessionStorage.setItem('mockSay', 'short'); });
-  await teacher.reload(); await ready(teacher); await page.getByRole('button', { name: 'Suggest feedback' }).click();
-  await page.getByText('Not sure. Please listen.').waitFor(); assert.ok(await page.getByRole('button', { name: 'Send to Mia' }).isDisabled(), 'the teacher decides first');
+  await teacher.reload(); await ready(teacher); await page.getByText('A new recording', { exact: false }).waitFor(); await page.getByRole('button', { name: 'Suggest feedback' }).click();
+  await list.getByText('Not sure. Please listen').waitFor(); assert.equal(await list.getByRole('checkbox').count(), 0, 'one we aren’t sure of can’t go from the list'); await shot(teacher, 'the list, with suggestions', { fullPage: true }); await openMia();
+  await page.getByText('Not sure. Please listen.').waitFor(); await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByRole('alert').getByText('We weren’t sure about one point.', { exact: false }).waitFor(); assert.equal(await say.getByText(/leeeave/).count(), 0, 'the teacher decides first');
   assert.match(await page.locator('.sy-ipa').innerText(), /Sounded like\s*\/bət deɪ ˈlɪv‿ˈɜːli\//); assert.match(await page.locator('.sy-only').innerText(), /Sounded like \/deɪ/);
   await page.getByRole('button', { name: 'near', exact: true }).click(); assert.equal(await page.locator('.sy-ipa-line .on').first().innerText(), 'ˈnɪə'); await page.getByRole('button', { name: 'near', exact: true }).click();
   await shot(teacher, 'check, with suggestions'); await shot(teacher, 'check, with suggestions, all of it', { fullPage: true });
   if (shots) await page.locator('.sy-ipa').screenshot({ path: join(shots, 'the symbols close up.png') });
   await learner.waitForTimeout(500); assert.doesNotMatch((await handed()).all, /leeeave|hold the sound for longer/); assert.doesNotMatch(await say.innerText(), /leeeave/, 'nothing reaches the learner before it is sent');
-  await page.getByRole('button', { name: 'Keep it' }).click(); await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByText('What Mia got back').waitFor();
-  await say.getByText(/for longer/).first().waitFor();
+  // What the teacher decides is kept beside the suggestion, and then it can go from the list.
+  await page.getByRole('button', { name: 'Keep it' }).click(); await toList.click(); await page.getByRole('region', { name: 'Ready to send' }).getByText(/Pull your lips wide/).waitFor();
+  await teacher.reload(); await ready(teacher); await list.getByRole('checkbox', { name: 'Send Mia Chan’s feedback' }).check(); await shot(teacher, 'the list, ready to send', { fullPage: true });
+  await page.getByRole('button', { name: 'Send this one' }).click(); await page.getByRole('region', { name: 'Sent' }).waitFor();
+  await say.getByText(/leeeave/).first().waitFor();
 
   // What the class needs, from feedback that was sent.
-  const next = page.getByRole('region', { name: 'For your next lesson' }); await next.getByText('Long and short vowels').waitFor(); assert.match(await next.innerText(), /1 of 1 learner/); await shot(teacher, 'check, sent, and the class summary', { fullPage: true });
+  const next = page.getByRole('region', { name: 'For your next lesson' }); await next.getByText('Long and short vowels').waitFor(); assert.match(await next.innerText(), /1 of 1 learner/); await shot(teacher, 'the list, sent, and the class summary', { fullPage: true });
   // A mark: the teacher decides each word, one that wasn't said isn't counted, and the learner sees it when it is sent.
   await teacher.evaluate(async ({ classId, itemId, taskId }) => { const { getDoc, updateDoc, doc } = await import('/test/mock/firestore.ts'); const ref = doc({}, 'classes', classId, 'items', itemId, 'tasks', taskId), content = JSON.parse(JSON.stringify((await getDoc(ref)).data().content)); const walk = (x) => { if (x.type === 'pronunciation') x.attrs.feedback = { kind: 'mark', areas: [], guide: null }; x.content?.forEach(walk); }; walk(content); await updateDoc(ref, { content }); }, at);
-  await page.getByRole('button', { name: 'Change it' }).click(); const words = page.getByRole('list', { name: 'Which words were clear?' }); await words.waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Send to Mia' }).isDisabled(), 'every word is decided first');
+  await openMia(); const words = page.getByRole('list', { name: 'Which words were clear?' }); await words.waitFor();
+  await page.getByRole('button', { name: 'Send again' }).click(); await page.getByRole('alert').getByText('Say which words were clear.').waitFor();
   await words.getByRole('group', { name: 'live', exact: true }).getByRole('button', { name: 'Clear' }).click(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not yet' }).click();
   await shot(teacher, 'check, a mark', { fullPage: true }); assert.doesNotMatch(await say.innerText(), /\d of \d/);
-  await page.getByRole('button', { name: 'Send to Mia' }).click(); await say.getByText('1 of 2').waitFor(); await shot(learner, 'learner, a mark', { fullPage: true });
-  await page.getByRole('button', { name: 'Change it' }).click(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not said' }).click(); await page.getByRole('button', { name: 'Send to Mia' }).click(); await say.getByText('1 of 1').waitFor();
+  await page.getByRole('button', { name: 'Send again' }).click(); await say.getByText('1 of 2').waitFor(); await shot(learner, 'learner, a mark', { fullPage: true });
+  await list.getByText('1 of 2').waitFor(); await openMia(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not said' }).click(); await page.getByRole('button', { name: 'Send again' }).click(); await say.getByText('1 of 1').waitFor(); await openMia();
   // In the lesson's own answers, on the start page and on paper.
   const file = await ctx.newPage(); watch(file); file.setDefaultTimeout(30000); await file.goto(base + '/dev.html?as=teacher'); await ready(file); await go(file, '/pronunciation');
   await file.getByText(/, all sent back/).waitFor(); await shot(file, 'my practices', { fullPage: true });

@@ -36,10 +36,10 @@ export function useWaitingChecks(classIds: string[]): Record<string, Waiting[]> 
   }, [ids]);
   return useMemo(() => Object.fromEntries(Object.entries(by).map(([id, rows]) => [id, waitingOf(rows)])), [by]);
 }
-/** One line for each task. A draft of writing isn't counted: the writing itself already waits to be marked. */
+/** One line for each task. A draft of writing or pronunciation isn't counted: the work itself already waits to be marked. */
 export function waitingOf(rows: Pick<FeedbackCheck, 'kind' | 'taskKey' | 'title' | 'link'>[]): Waiting[] {
   const out = new Map<string, Waiting>();
-  for (const r of rows) if (r.kind !== 'write' && r.link) out.set(r.taskKey, { key: r.taskKey, title: r.title, link: r.link, n: (out.get(r.taskKey)?.n ?? 0) + 1 });
+  for (const r of rows) if (r.kind === 'talk' && r.link) out.set(r.taskKey, { key: r.taskKey, title: r.title, link: r.link, n: (out.get(r.taskKey)?.n ?? 0) + 1 });
   return [...out.values()].sort((a, b) => b.n - a.n);
 }
 export const waitingWords = (n: number) => `${n} to check`;

@@ -279,8 +279,8 @@ function store(rows) {
   const at = (o, path) => path.split('.').reduce((x, k) => x?.[k], o), clone = x => structuredClone(x);
   const merge = (a, b) => { for (const [k, v] of Object.entries(b)) if (v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype) a[k] = merge(a[k] && typeof a[k] === 'object' ? a[k] : {}, v); else a[k] = v; return a; };
   const snap = path => ({ exists: path in rows, get: k => at(rows[path], k), data: () => clone(rows[path]) });
-  const ref = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path), set: async (v, o) => { rows[path] = o?.merge ? merge(rows[path] ?? {}, v) : v; }, collection: name => ({ doc: id => ref(`${path}/${name}/${id}`) }) });
-  return { doc: ref, runTransaction: work => work({ get: async r => r.get(), set: (r, v, o) => r.set(v, o), update: (r, v) => { for (const [k, x] of Object.entries(v)) { const parts = k.split('.'), last = parts.pop(); let o = rows[r.path]; for (const p of parts) o = o[p] ??= {}; o[last] = x; } } }) };
+  const ref = path => ({ path, id: path.split('/').at(-1), get: async () => snap(path), set: async (v, o) => { rows[path] = o?.merge ? merge(rows[path] ?? {}, v) : v; }, collection: name => ({ doc: id => ref(`${path}/${name}/${id}`), where: (k, _, v) => ({ get: async () => ({ docs: Object.keys(rows).filter(p => p.startsWith(`${path}/${name}/`) && at(rows[p], k) === v).map(p => ({ ...snap(p), id: p.split('/').at(-1) })) }) }) }) });
+  return { doc: ref, batch: () => { const jobs = []; return { set: (r, v, o) => jobs.push(() => r.set(v, o)), commit: () => Promise.all(jobs.map(j => j())) }; }, runTransaction: work => work({ get: async r => r.get(), set: (r, v, o) => r.set(v, o), update: (r, v) => { for (const [k, x] of Object.entries(v)) { const parts = k.split('.'), last = parts.pop(); let o = rows[r.path]; for (const p of parts) o = o[p] ??= {}; o[last] = x; } } }) };
 }
 const TEXT = 'They live near the station, but they leave early.';
 function world(voice = sound([0.3, 0], [2.4, 0.3], [0.3, 0]), kind = 'general') {
@@ -298,6 +298,9 @@ test('a suggestion waits for the teacher, is charged once, and is never put on t
     assert.equal(paid, 1); assert.equal(r.status, 'ready'); assert.deepEqual(r.work.map(w => [w.words[0], w.unsure]), [['leave', true]]); assert.ok(!('score' in r)); assert.ok(r.clear?.unproven ?? true);
     assert.ok(r.words.length && r.words.every(w => w.ok === null)); // nothing is proven yet: the teacher decides every word of a mark
     assert.ok(r.sounds.words.length); assert.equal(rows['classes/c/sayChecks/t_mia_p1'].tries.f1.status, 'ready'); assert.deepEqual(rows['classes/c/answers/t_mia'], before);
+    // It waits in the same place as writing and conversations, and nobody is told: the teacher asked for it.
+    const held = rows['classes/c/feedbackChecks/say_t_mia_p1']; assert.deepEqual([held.kind, held.taskKey, held.link, held.uid, held.state, held.draft], ['say', 'say_t_p1', '/pronunciation/check/c/i/t/p1', 'mia', 'waiting', { file: 'f1' }]);
+    assert.ok(!Object.keys(rows).some(p => p.includes('/notices/')));
     assert.equal((await run(rows, teacher, ask)).paid, 0);
   }
 });

@@ -10,8 +10,8 @@ export async function holdForTeacher(db, classId, id, check, now = Date.now()) {
   const first = !others.docs.some(d => d.id !== id && d.get('state') === 'waiting');
   const batch = db.batch();
   batch.set(ref, { mistakes: [], itemId: '', ...check, state: 'waiting', opened: false, edit: null, at: now });
-  // Asked for by the teacher in person: they don't need telling.
-  if (first && check.kind !== 'write') batch.set(root.collection('notices').doc(`check_${id}`), { to: 'teacher', fromUid: check.uid, fromName: check.name, what: '', text: check.title, itemId: 'check', taskId: check.taskKey, link: check.link ?? '', at: new Date(now) });
+  // A draft of writing or pronunciation is asked for by the teacher in person: they don't need telling.
+  if (first && check.kind === 'talk') batch.set(root.collection('notices').doc(`check_${id}`), { to: 'teacher', fromUid: check.uid, fromName: check.name, what: '', text: check.title, itemId: 'check', taskId: check.taskKey, link: check.link ?? '', at: new Date(now) });
   return batch;
 }
 /** Everything of one learner's that waits or was sent, when their account goes. */

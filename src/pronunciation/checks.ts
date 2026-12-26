@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../lib/firebase';
 import { examAt, saveMark, setCorrection, type AnswerDoc } from '../lib/tasks';
+import { checkRef, type FeedbackCheck } from '../feedback/checks';
 import { backText, type SayBack, type SentTry, type Suggested } from './model';
 
 // Between the teacher and what learners sent: suggestions, the feedback the teacher sends, and what a learner sent before.
@@ -41,10 +42,18 @@ export function useTaskChecks(classId: string, taskId: string, nodeId: string): 
 }
 
 /** Sends the teacher's feedback. It joins what was sent before, so both tries keep theirs. */
-export async function sendBack(w: Where, itemId: string, before: SayBack[], back: SayBack, waiting: boolean) {
+export async function sendBack(w: Where, itemId: string, before: SayBack[], back: SayBack, waiting: boolean, /** Where the suggestion waited. */ held?: string) {
   const words = back.words ?? [], score = words.length ? words.filter((x) => x.ok).length : null;
   await saveMark(w.classId, w.taskId, w.learnerUid, w.nodeId, { score, ...(words.length ? { max: words.length } : {}), comment: backText(back), given: true, say: [...before.filter((b) => b.file !== back.file), back] }, undefined, itemId);
   if (back.again || waiting) await setCorrection(w.classId, w.taskId, w.learnerUid, w.nodeId, { status: back.again ? 'open' : 'approved', at: Date.now() });
+  if (held) await updateDoc(checkRef(w.classId, held), { state: 'given', givenAt: Date.now() });
+}
+/** The suggestion for this recording, with what the teacher changed in it. */
+export type SayHeld<E> = FeedbackCheck<{ file: string }, E>;
+export function useHeld<E>({ classId, taskId, learnerUid, nodeId }: Where, fileId: string): SayHeld<E> | null {
+  const [held, setHeld] = useState<SayHeld<E> | null>(null), id = `say_${taskId}_${learnerUid}_${nodeId}`;
+  useEffect(() => { setHeld(null); return onSnapshot(checkRef(classId, id), (s) => setHeld(s.exists() ? ({ ...(s.data() as SayHeld<E>), id: s.id }) : null), () => {}); }, [classId, id]);
+  return held?.draft?.file === fileId ? held : null;
 }
 export const inExam = (w: Where, itemId: string) => examAt(w.classId, itemId, w.taskId, w.learnerUid).then((x) => x.exam).catch(() => false);
 

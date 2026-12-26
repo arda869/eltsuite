@@ -4,6 +4,7 @@
 // the credits come from index.js.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { readTask } from '../learning/assessment.js';
+import { holdForTeacher } from '../learning/feedback-checks.js';
 import { areaByName, cleanPractice, kindOf, wordsOf } from './areas.js';
 import { measureWords, quality, readWav } from './measure.js';
 import { cleanWritten, soundsOf } from './ipa.js';
@@ -13,6 +14,9 @@ import { filesOf, no, valid } from './tries.js';
 import { checkWording, heardAs } from './wording.js';
 
 export const checkId = (taskId, uid, nodeId) => `${taskId}_${uid}_${nodeId}`;
+/** Everyone's suggestions for one practice wait together, as writing and conversations do (functions/learning/feedback-checks.js).
+ *  That holds what the teacher changed and whether it was sent. The words and the sounds stay in sayChecks. */
+export const holdId = (taskId, uid, nodeId) => `say_${checkId(taskId, uid, nodeId)}`;
 
 const nodeIn = (content, id) => {
   let found = null;
@@ -108,7 +112,9 @@ export async function suggestForTeacher(db, auth, data, { service, word, charge,
   try {
     const result = await suggestFor({ audio: audio.bytes, practice, feedback: node.attrs?.feedback, service: speech, word });
     const made = JSON.parse(JSON.stringify({ status: 'ready', at: now(), ...result }));
-    await ref.set({ tries: { [fileId]: made } }, { merge: true });
+    const name = (await cls.collection('members').doc(learnerUid).get()).get('displayName') ?? 'Learner';
+    const batch = await holdForTeacher(db, classId, holdId(taskId, learnerUid, nodeId), { kind: 'say', taskKey: `say_${taskId}_${nodeId}`, link: `/pronunciation/check/${classId}/${itemId}/${taskId}/${nodeId}`, title: task.get('title') ?? 'Pronunciation', uid: learnerUid, name, itemId, draft: { file: fileId } }, now());
+    batch.set(ref, { tries: { [fileId]: made } }, { merge: true }); await batch.commit();
     return made;
   } catch (e) {
     await ref.set({ tries: { [fileId]: { status: 'failed', at: now() } } }, { merge: true });

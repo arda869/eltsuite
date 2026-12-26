@@ -94,7 +94,10 @@ export default function ReadWriting() {
     }).sort((a, b) => a.name.localeCompare(b.name));
   }, [answers, learners, checks, taskId, itemId, qid]);
   const open = params.get('of'), now = texts.find((t) => t.id === open), node = task?.node;
-  const { edit, change, flush, failed: unsaved } = useEdit<Edit>(classId, now?.check?.id ?? null, now?.check?.edit), [own, setOwn] = useState<Record<string, Edit>>({});
+  const { edit, change, flush, failed: unsaved } = useEdit<Edit>(classId, now?.check?.id ?? null, now?.check?.edit),
+    // Feedback written with no first draft is kept on this device until it is sent.
+    ownAt = `ll.reading.${taskId}.${qid}`, [own, keepOwn] = useState<Record<string, Edit>>(() => { try { return JSON.parse(localStorage.getItem(ownAt) ?? '{}') ?? {}; } catch { return {}; } });
+  const setOwn = (id: string, next: Edit | null) => keepOwn((o) => { const all = { ...o }; if (next) all[id] = { ...all[id], ...next }; else delete all[id]; try { localStorage.setItem(ownAt, JSON.stringify(all)); } catch { /* it stays on the page */ } return all; });
   useEffect(() => { if (now?.check && !now.check.opened) void markOpened(classId, now.check.id); }, [now?.check?.id, now?.check?.opened, classId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [asking, setAsking] = useState<{ done: number; of: number } | null>(null), [error, setError] = useState('');
   const ask = async (list: Text[]) => {
@@ -122,6 +125,7 @@ export default function ReadWriting() {
       for (const uid of t.uids) await Promise.all(o.marks.flatMap((m) => (m.kind ? [{ kind: m.kind, code: undefined }] : m.codes.map((code) => ({ kind: 'code' as const, code }))).map(({ kind, code }, i) => addAnnotation(classId, { taskId, target: 'answer', qid, learnerUid: uid, start: m.start, end: m.end, quote: m.quote, kind, ...(code ? { code } : {}), visibility: 'private', check: true, replies: m.why && !i ? [{ ...me, text: m.why }] : [] }, itemId))));
       await giveMark(t.uids.map((learnerUid) => ({ classId, itemId, taskId, learnerUid, qid, mark, was: answers.find((a) => a.taskId === taskId && a.learnerUid === learnerUid)?.marks?.[qid] ?? was, about: t.who })));
       if (t.check) await updateDoc(checkRef(classId, t.check.id), { state: 'given', givenAt: Date.now() });
+      else setOwn(t.id, null);
     }
   };
   if (task && !node) return <Navigate to={`/class/${classId}/lesson/${itemId}?task=${taskId}`} replace />;
@@ -140,7 +144,7 @@ export default function ReadWriting() {
               </div>}
               aside={summed.length > 0 ? <ClassMistakes rows={mistakeRows(summed)} many="texts" onOpen={go} /> : undefined}>
               {now && <OneText key={now.id + (now.check?.at ?? '')} t={now} node={node} title={task?.title ?? ''} codes={codes} classId={classId} edit={now.check ? edit : own[now.id] ?? {}} unsaved={unsaved} busy={!!asking} error={error} onAsk={() => void ask([now])}
-                change={(p) => (now.check ? change(p) : setOwn((o) => ({ ...o, [now.id]: { ...o[now.id], ...p } })))} others={notes.filter((n) => !n.check && n.qid === qid && n.learnerUid === now.uid)} />}
+                change={(p) => (now.check ? change(p) : setOwn(now.id, p))} others={notes.filter((n) => !n.check && n.qid === qid && n.learnerUid === now.uid)} />}
             </CheckQueue>}
       </PageFrame>
     </div>
