@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-// While the device is offline: work is kept and sent later. At the bottom, so it covers no search and no title.
+// While the device is offline: work is kept and sent later. At the bottom, so it covers no search and no title;
+// on a small screen it is a strip under a task's buttons, never over them.
 export function ConnectionBanner() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [back, setBack] = useState(false);
@@ -18,9 +19,19 @@ export function ConnectionBanner() {
       window.removeEventListener('offline', off);
     };
   }, []);
-  if (online && !back) return null;
+  // Its height, for the rows of buttons that stand on it on a small screen.
+  const ref = useRef<HTMLDivElement>(null), shown = !online || back;
+  useLayoutEffect(() => {
+    const el = ref.current, root = document.documentElement;
+    if (!el) return;
+    const measure = () => root.style.setProperty('--conn-h', `${el.offsetHeight}px`);
+    const watch = new ResizeObserver(measure);
+    measure(); watch.observe(el);
+    return () => { watch.disconnect(); root.style.removeProperty('--conn-h'); };
+  }, [shown]);
+  if (!shown) return null;
   return (
-    <div className={'conn-banner' + (online ? ' ok' : '')} role="status">
+    <div ref={ref} className={'conn-banner' + (online ? ' ok' : '')} role="status">
       <span className="conn-dot" aria-hidden="true" />
       {online ? 'You’re back online.' : 'You’re offline. Your work is kept on this device.'}
     </div>

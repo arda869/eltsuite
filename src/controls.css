@@ -53,10 +53,10 @@
    Both rows stay at the bottom of the screen while the task scrolls, and neither lies over the other. */
 @media (max-width: 900px) {
   .lesson-layout.learner .task-frame { overflow: clip; }
-  .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: calc(var(--live-h, 0px) / var(--ts, 1)); background: var(--paper); }
+  .lesson-layout.learner .frame-foot { position: sticky; z-index: 5; bottom: calc((var(--live-h, 0px) + var(--conn-h, 0px)) / var(--ts, 1)); background: var(--paper); }
   .center-col:has(> .live-float) .frame-foot { padding-bottom: 8px; }
   .lesson-layout.learner .foot-acts > :is(.foot-next, .foot-finish) { margin-left: auto; }
-  .center-col > .live-float { position: sticky; inset: auto 0 0; z-index: 6; flex-flow: row wrap; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); }
+  .center-col > .live-float { position: sticky; inset: auto 0 var(--conn-h, 0px); z-index: 6; flex-flow: row wrap; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--page); }
   .center-col > .live-float .signal-bar { margin: 0; padding: 0; gap: 8px; border: 0; background: none; box-shadow: none; }
   .center-col > .live-float :is(.timer-chip, .timer-card) { order: 1; margin: 0 0 0 auto; }
   .center-col > .live-float .picked-banner { order: -1; flex: 1 1 100%; box-sizing: border-box; box-shadow: none; }

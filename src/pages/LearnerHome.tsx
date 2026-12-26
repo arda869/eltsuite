@@ -9,7 +9,7 @@ import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '.
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -484,8 +484,11 @@ function MyWords({ classId, uid, name, learnerId, sets, open, onOpen, onMistakes
 function PractiseWords({ classId, uid, name, learnerId, start, onClose }: Who & { start: 'cards' | 'review'; onClose: () => void }) {
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
+  // It opens at the top of the page, and the button that opened it may be far below.
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'start' }); ref.current?.focus({ preventScroll: true }); }, [start]);
   return (
-    <section className="lh-card lh-practise" aria-label={start === 'review' ? 'Practise my mistakes' : 'Practise my words'}>
+    <section ref={ref} tabIndex={-1} className="lh-card lh-practise" aria-label={start === 'review' ? 'Practise my mistakes' : 'Practise my words'}>
       <span className="row-between">
         <h2>{start === 'review' ? 'Practise my mistakes' : 'Practise my words'}</h2>
         <button type="button" className="btn small-btn" onClick={onClose}>

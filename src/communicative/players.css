@@ -139,7 +139,7 @@
   .as-rest .prc-card { height: auto; min-height: 120px; }
 }
 @media (max-width: 759px) and (min-height: 400px) {
-  .as-strip, .ct > .ct-ask { position: sticky; z-index: 4; bottom: calc(var(--foot-b, 0px) + var(--live-h, 0px) / var(--ts, 1)); }
+  .as-strip, .ct > .ct-ask { position: sticky; z-index: 4; bottom: calc(var(--foot-b, 0px) + (var(--live-h, 0px) + var(--conn-h, 0px)) / var(--ts, 1)); }
   html[data-keyboard] :is(.as-strip, .ct > .ct-ask) { bottom: calc(var(--kb, 0px) / var(--ts, 1)); }
 }
 
