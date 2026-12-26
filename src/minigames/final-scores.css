@@ -90,7 +90,7 @@
 .mini[data-look='adult'] .mf-back::before { inset: 0; background: radial-gradient(ellipse 70% 90% at 50% 8%, #5b482f, #2a2430 45%, #12151f00 78%); -webkit-mask: none; mask: none; }
 .mini[data-look='adult'] .mf-top h2 { font-family: Fraunces, serif; font-weight: 600; text-shadow: none; }
 .mini[data-look='adult'] .mf-top p { padding: 0; color: #f0c27c; background: none; }
-.mini[data-look='adult'] :is(.mf-rows .mf-line, .mf-plate) { color: #fff; background: #1b1f2cf2; box-shadow: inset 0 0 0 1px #ffffff2e; border-radius: calc(var(--f) * 0.32); }
+.mini[data-look='adult'] :is(.mf-rows .mf-line, .mf-plate) { color: #fff; background: #1b1f2c; box-shadow: inset 0 0 0 1px #ffffff2e; border-radius: calc(var(--f) * 0.32); }
 .mini[data-look='adult'] :is(.mf-name b, .mf-score) { font-family: Fraunces, serif; font-weight: 600; }
 .mini[data-look='adult'] .mf-name small { color: #d5cfc6; font-weight: 500; }
 .mini[data-look='adult'] .mf-score { color: #f0c27c; }

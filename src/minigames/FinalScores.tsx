@@ -102,16 +102,22 @@ type Fit = { f: number; cols: number; steps: boolean; wrap: boolean; scrolls: bo
 /** The largest letters that hold every line at once, tried in the page itself: in how many columns, and with steps for the
  * first or without. Where even small letters don't fit (a phone), one column that scrolls. */
 function useFit(area: React.RefObject<HTMLDivElement>, of: string): Fit {
-  const [fit, setFit] = useState<Fit>({ f: 18, cols: 1, steps: true, wrap: true, scrolls: false }), [size, setSize] = useState('');
-  useLayoutEffect(() => { const e = area.current!; const see = () => setSize(`${e.clientWidth}x${e.clientHeight}`); see(); const w = new ResizeObserver(see); w.observe(e); return () => w.disconnect(); }, [area]);
-  // The steps are drawn or not by React, so each is tried in its own turn: with them first.
-  const [turn, setTurn] = useState({ of: '', n: 0 }), key = of + size;
+  const [fit, setFit] = useState<Fit>({ f: 18, cols: 1, steps: true, wrap: true, scrolls: false }), [, look] = useState(0), fonts = useRef(false);
+  // Tried again whenever its room changes, and once our letters have loaded.
   useLayoutEffect(() => {
-    const e = area.current!, w = e.clientWidth, h = e.clientHeight; if (!w || !h) return;
+    let on = true; const again = () => { if (on) look((n) => n + 1); }, w = new ResizeObserver(again); w.observe(area.current!);
+    void document.fonts?.ready.then(() => { fonts.current = true; again(); });
+    return () => { on = false; w.disconnect(); };
+  }, [area]);
+  // The steps are drawn or not by React, so each is tried in its own turn: with them first.
+  const [turn, setTurn] = useState({ of: '', n: 0 });
+  useLayoutEffect(() => {
+    const e = area.current!, w = e.clientWidth, h = e.clientHeight, key = `${of}|${w}x${h}|${fonts.current}`; if (!w || !h) return;
     const roomy = w >= 520 && h >= 270, first = turn.of !== key;
     if (first && fit.steps !== roomy) { setTurn({ of: key, n: 0 }); setFit((x) => ({ ...x, steps: roomy })); return; }
     if (turn.of === key && turn.n > 1) return;
     const n = e.querySelectorAll('.mf-rows > li').length, most = Math.min(44, Math.max(20, h / 11));
+    const small = w < 520 ? 14 : 17, least = Math.min(small, 15);
     let best: Fit | null = null, worth = 0;
     const put = (f: number, cols: number, wrap: boolean) => { e.style.setProperty('--f', `${f}px`); e.style.setProperty('--cols', String(cols)); e.style.setProperty('--rows', String(Math.ceil(n / cols))); e.toggleAttribute('data-wrap', wrap); };
     // Where the lines will stand, also while they are still rising.
@@ -119,14 +125,13 @@ function useFit(area: React.RefObject<HTMLDivElement>, of: string): Fit {
     const holds = (wrap: boolean) => high() <= h - 8 && (wrap || [...e.querySelectorAll<HTMLElement>('.mf-name > b')].every((x) => x.scrollWidth <= x.clientWidth + 1));
     e.removeAttribute('data-scrolls');
     for (const wrap of [false, true]) for (let cols = 1; cols <= Math.max(1, Math.min(5, Math.floor(w / 170), Math.ceil(n / 3))); cols++) {
-      let lo = 14, hi = most; put(lo, cols, wrap); if (!holds(wrap)) continue;
+      let lo = least, hi = most; put(lo, cols, wrap); if (!holds(wrap)) continue;
       while (hi - lo > 0.6) { const f = (lo + hi) / 2; put(f, cols, wrap); if (holds(wrap)) lo = f; else hi = f; }
       // Names on one line are easier to read than larger ones broken in two, and fewer columns than more.
-      const is = lo * (wrap ? 0.82 : 1) * (1 - cols * 0.03); if (is > worth) { worth = is; best = { f: Math.floor(lo * 2) / 2, cols, wrap, steps: fit.steps, scrolls: false }; }
+      const is = lo * (wrap ? 0.88 : 1) * (1 - cols * 0.03); if (is > worth) { worth = is; best = { f: Math.floor(lo * 2) / 2, cols, wrap, steps: fit.steps, scrolls: false }; }
     }
-    const small = w < 520 ? 14 : 17;
     if ((!best || best.f < small) && fit.steps) { setTurn({ of: key, n: 1 }); setFit((x) => ({ ...x, steps: false })); return; }
-    const next: Fit = best && best.f >= Math.min(small, 15) ? best : { f: 17, cols: w < 520 ? 1 : w < 860 ? 2 : 3, wrap: true, steps: false, scrolls: true };
+    const next: Fit = best ?? { f: 17, cols: w < 520 ? 1 : w < 860 ? 2 : 3, wrap: true, steps: false, scrolls: true };
     put(next.f, next.cols, next.wrap); e.toggleAttribute('data-scrolls', next.scrolls);
     setTurn({ of: key, n: 2 }); setFit((x) => (JSON.stringify(x) === JSON.stringify(next) ? x : next));
   });
