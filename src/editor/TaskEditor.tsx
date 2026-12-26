@@ -94,7 +94,7 @@ import { Picture, PictureDialog, insertPictures } from './Picture';
 import { preparePicture, uploadPicture } from './PackNode';
 import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
-import { FormatKeys } from './formatKeys';
+import { FormatKeys, greyWords, HeadingSigns } from './formatKeys';
 import { ToolButton } from '../components/ToolButton';
 import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
@@ -168,7 +168,7 @@ function addChosen(e: Editor, node: { type: string; attrs: Record<string, unknow
   if (at >= 0) e.chain().setNodeSelection(at).run();
 }
 // Runs what Add chose, then shows the new item's settings in the pane at the right, where there is one. The cursor
-// stays where the command put it, so typing goes on after the item.
+// stays where the command put it: in an item with writing of its own (writeInNew), else after the item.
 function addAndShow(e: Editor, c: Cmd) {
   const before = e.state.doc;
   c.run(e);
@@ -799,6 +799,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       Extension.create({name:'questionSpellingOverride',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{spellingOverride:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-spelling-override'),renderHTML:(attrs:Record<string,unknown>)=>attrs.spellingOverride?{'data-spelling-override':''}:{}}}}];}}),
       Extension.create({name:'questionNoCorrectAnswer',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{noCorrectAnswer:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-no-correct-answer'),renderHTML:(attrs:Record<string,unknown>)=>attrs.noCorrectAnswer?{'data-no-correct-answer':''}:{}}}}];}}),
       StarterKit.configure({ heading: { levels: [3] }, orderedList: false, listItem: false }),
+      HeadingSigns,
       // A list item may start with a dialogue (1. A: … B: …) as well as a paragraph.
       ListItem.extend({ content: '(paragraph | dialogue) block*' }),
       OrderedList.extend({
@@ -888,7 +889,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
       PasteAfter,
-      Placeholder.configure({ placeholder: placeholder ?? 'Write the task. Type / for a question, list or picture.' }),
+      Placeholder.configure({ placeholder: greyWords(placeholder ?? 'Write the task. Type / for a question, list or picture.') }),
     ],
     content: withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content)),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),

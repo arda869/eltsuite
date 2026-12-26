@@ -5,6 +5,7 @@ import { EditorClassContext, useEditorClass } from './context';
 import { Glyph } from '../components/CommandIcons';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
+import { greyWords } from './formatKeys';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { Toast } from '../components/Window';
@@ -135,7 +136,7 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
       MarkClicks,
       // The task instruction can hold a picture in its line (pasted with Ctrl+V, as in the task).
       ...(all && pictures ? [pictures.node] : []),
-      Placeholder.configure({ placeholder }),
+      Placeholder.configure({ placeholder: greyWords(placeholder) }),
     ], [placeholder, all, pictures]);
   const editorProps = useMemo((): EditorOptions['editorProps'] => ({
       attributes: { class: 'instr-editor', 'aria-label': label, role: 'textbox', ...JSON.parse(attrsKey) as Record<string, string> },
