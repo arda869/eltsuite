@@ -4,13 +4,43 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      journey:
+        description: Only this screen journey (part of its name), five times over
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
+  # One journey by itself, for a fault that shows only on this machine.
+  journey:
+    name: One journey, five times
+    if: ${{ inputs.journey }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The journey
+        env:
+          JOURNEY: ${{ inputs.journey }}
+        run: |
+          failed=0
+          for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
+          echo "$failed of 5 runs failed"
+          test "$failed" = 0
+
   verify:
     name: Build, smoke and accessibility
+    if: ${{ !inputs.journey }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
