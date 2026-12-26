@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { FLAT, learner, openLesson, press, speech, stored, teach } from './go-fish-journeys.mjs';
 
 /** The demo lesson with one task holding the game, played by two learners together, or by each on their own. */
-async function lesson(s, kind, way, settings = {}, names = ['Mia', 'Leo']) {
+export async function lesson(s, kind, way, settings = {}, names = ['Mia', 'Leo']) {
   s.ctx.setDefaultTimeout(60000);
   return s.p.evaluate(async ({ names, way, kind, settings }) => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');

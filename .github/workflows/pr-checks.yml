@@ -180,6 +180,9 @@ jobs:
         run: node test/pdf-ocr.mjs
       - name: Communicative teacher and learner journeys and print exports (Firebase simulated)
         run: node test/communicative-suite.mjs
+      - name: Every game played with only the keyboard (Firebase simulated)
+        timeout-minutes: 30
+        run: TRIES=2 node test/games-by-keyboard.mjs
       - name: Language maze arrows, maze maker and map editor pens (Firebase simulated)
         run: |
           node test/maze-ui.mjs

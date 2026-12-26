@@ -492,7 +492,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}
     {showScores && !stageSide && <ul className="as-scores as-scores-foot" aria-label="Scores">{Object.entries(s.scores).map(([id, score]) => <li key={id}><span>{s.people.find(p => p.id === id)?.name ?? c.settings.teamNames?.[id] ?? id}</span><b>{score}</b></li>)}</ul>}
     <span className="sr-only" aria-live="polite">{s.phase === 'ready' ? 'The activity hasn’t started yet. ' : s.phase === 'running' ? 'The activity has started. ' : s.phase === 'revealed' ? 'Look at the answers together. ' : ''}{active && running && (takesTurns || c.kind === 'board') ? `${active.name}’s turn.` : ''}{c.kind === 'board' && s.die !== null && active ? ` ${active.name} ${boardMoverOf(c.settings.mover) === 'coin' ? `got ${s.coin === 'tails' ? 'tails and moves 2' : 'heads and moves 1'}` : `rolled ${s.die}`}.` : ''}{s.submitted ? 'Everyone has agreed.' : ''}</span>
+    {running && ['board', 'goFish', 'ships', 'secretPicture'].includes(c.kind) && <p className="ca-keys">With a keyboard: {KEYS_SAY[c.kind]}</p>}
     <span className="sr-only" aria-live="polite">{liftSaid}</span>
-
   </section></MediaClass.Provider>;
 }

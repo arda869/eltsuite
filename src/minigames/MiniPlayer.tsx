@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { kindOf, type Ctx } from './kinds';
+import { JustGone } from './JustGone';
 import { MiniAsk } from './MiniAsk';
 import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
 import { PlainGame } from './PlainGame';
@@ -416,6 +417,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
               onPointerCancel={() => { const q = grip.current; grip.current = null; if (q?.moved) world.current?.drag?.(h.id, -1, 2, true); }}
               onClick={(e) => { if (e.detail === 0) world.current?.press(h.id); }}>{h.votes?.length ? <span className="mini-votes">{h.votes.map((n, k) => <i key={k}>{n}</i>)}</span> : null}</button>
           ))}</div>
+          <JustGone hits={running ? hits : NONE} place={placeOf} />
         </div>}
         {playing && state === 'plain' && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} picture={(src) => src.startsWith('media:') ? (load ?? (space ? loadFrom(space) : async () => ''))(src.slice(6)) : Promise.resolve(src)} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} typed={typed} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
         {playing && running && state === 'world' && kind.steers && <div className="mini-frame mini-steer" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
@@ -500,5 +502,6 @@ function spareIn(e: HTMLElement, part: HTMLElement | null) {
   const left = above > 0 && high - above >= Math.max(300, high * 0.55) ? high - above : high;
   return high > 240 && high < window.innerHeight ? Math.floor(left) : 0;
 }
+const NONE: Hit[] = [];
 const placeOf = (h: Hit) => ({ left: `${h.x * 100}%`, top: `${h.y * 100}%`, width: `${h.w * 100}%`, height: `${h.h * 100}%` });
 export default MiniPlayer;

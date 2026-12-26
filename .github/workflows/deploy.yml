@@ -52,6 +52,11 @@ jobs:
             { grep -aE "^✗|^   |serious|did not start" "$RUNNER_TEMP/smoke.log" | head -12; tail -8 "$RUNNER_TEMP/smoke.log"; } | while IFS= read -r l; do echo "::error::$l"; done
           fi
           exit $code
+      - name: Every game played with only the keyboard (Firebase simulated)
+        timeout-minutes: 20
+        run: |
+          case ${{ matrix.lane }} in 1) only=choose,move,type;; 2) only=tap,table,page,plain;; 3) only=lesson;; 4) only=young,adult;; esac
+          ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   deploy:
     needs: smoke

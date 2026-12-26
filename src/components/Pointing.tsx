@@ -180,7 +180,9 @@ export function PointingLayer({ body, people, self, version, pointers, look, onS
         else if (f.at) { const of = boxOf(f.edge!, f.at.el, f.at.word); r = new DOMRect(of.left, of.top, of.width, of.height); }
         const c = f.at && r ? visible(f.at.el, o) : null;
         const left = r && c ? Math.max(r.left, c.left) : 0, right = r && c ? Math.min(r.right, c.right) : -1, top = r && c ? Math.max(r.top, c.top) : 0, bottom = r && c ? Math.min(r.bottom, c.bottom) : -1;
-        const on = !!r && !!c && right >= left && bottom >= top && (spot || (r.width > 0 && r.height > 0));
+        // An answer that has just gone (JustGone.tsx) shows who chose it, not who only points where it was.
+        const over = f.at?.el.matches('.mini-gone') && !box.querySelector('.pt-pulse');
+        const on = !over && !!r && !!c && right >= left && bottom >= top && (spot || (r.width > 0 && r.height > 0));
         box.style.visibility = on ? '' : 'hidden';
         if (!on) continue;
         box.style.transform = `translate(${left - o.left}px, ${top - o.top}px)`;

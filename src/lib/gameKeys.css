@@ -8,8 +8,5 @@
 .snk-ch:focus-visible .snk-hit { stroke: #262420; stroke-width: 3; paint-order: stroke; }
 .pq-ws-cell:focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: -3px; z-index: 2; }
 .ca-keys { display: block; margin-top: 6px; font-size: .82em; color: var(--muted, #66615b); }
-@media (hover: none) and (pointer: coarse) { /* A letter in a word snake or a word search, over whatever colour the snake is. */
-.snk-ch:focus-visible { outline: none; }
-.snk-ch:focus-visible .snk-hit { stroke: #262420; stroke-width: 3; paint-order: stroke; }
-.pq-ws-cell:focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: -3px; z-index: 2; }
-.ca-keys { display: none; } }
+p.ca-keys { margin-bottom: 0; text-align: center; }
+@media (hover: none) and (pointer: coarse) { .ca-keys { display: none; } }

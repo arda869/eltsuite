@@ -27,7 +27,7 @@ export const FLAT = 'window.__miniPlain = true';
 
 export const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 /** The demo lesson with one Go fish task, played by three learners in one group, or by each on their own. */
-async function lesson(s, way) {
+export async function lesson(s, way) {
   s.ctx.setDefaultTimeout(60000);
   return s.p.evaluate(async ({ names, way }) => {
     const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { newCommunicativeActivity } = await import('/src/communicative/newActivity.ts');

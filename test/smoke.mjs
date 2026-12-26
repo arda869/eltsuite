@@ -44,6 +44,7 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { pointingLive } from './pointing-live.mjs';
 import { miniJourneys } from './minigame-play.mjs';
+import { keysJourneys, keysTableJourneys } from './keys-live.mjs';
 import { classicJourneys } from './minigame-classic-play.mjs';
 import { moreJourneys } from './minigames-more-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
@@ -1579,7 +1580,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...classicJourneys, ...moreJourneys, ...sharedWorkJourneys, ...closedJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...moreJourneys, ...sharedWorkJourneys, ...closedJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },

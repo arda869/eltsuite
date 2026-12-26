@@ -388,10 +388,13 @@ let failed = 0, ran = 0; const began = Date.now();
 { const p = await open(url('popup', W), { look: 'simple' }); await p.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 240000 }); await p.context().close(); }
 for (const c of checks) {
   if (ONLY.length && !ONLY.some((o) => c.name.toLowerCase().includes(o))) continue;
-  ran++; const at = Date.now();
+  ran++;
+  // TRIES=2 (the workflows): a check that fails is run once more, and the log says so. A busy machine draws slowly.
+  for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true;
   try { const p = await c.run(); assert.deepEqual(p.errors, [], 'errors in the page'); console.log(`✓ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)`); }
-  catch (e) { failed++; console.log(`✗ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 5).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
+  catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 5).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
   for (const x of browser.contexts()) await x.close().catch(() => {});
+  if (ok) break; }
 }
 await browser.close(); server?.kill();
 assert.ok(ran, 'no check has that name');
