@@ -14,6 +14,7 @@ import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesTold } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
@@ -8795,7 +8796,8 @@ const J = {
     await s.p.evaluate(()=>localStorage.removeItem('mockDeleteError'));
     await action.click();
     await s.p.waitForFunction(()=>JSON.parse(localStorage.getItem('mockDeleteRequest')||'{}').uid==='teacher1');
-    await s.p.getByRole('heading',{name:'You need to sign in to see this.',exact:true}).waitFor();
+    await see(s.p, '.pub-design-home', 'the start page after deleting the account');
+    if(await s.p.getByText('You need to sign in to see this.').count())throw Error('Deleting an account leaves a page that asks for a sign-in');
     await s.p.getByText('Your account, your classes and your files are being deleted.').waitFor();
     return s;
   },
@@ -8967,6 +8969,9 @@ const J = {
     await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
     return s;
   },
+  'Settings and Help: finding on a phone, a taken shortcut, space not counted yet, Contact us while signed in, and signing out': async (b) => settingsFaults(await session(b), BASE),
+  'Task instruction: Tab shows where you are, a click does not': async (b) => instructionFocus(await session(b), BASE),
+  'Organisation admin: a co-taught class takes learners, honest counts, Undo for the logo, Enter to invite, and copies from the library': async (b) => schoolFaults(await session(b), BASE),
   'Settings name change retries a failed profile sync before claiming success': async b => {
     const s = await session(b);
     await s.p.goto(BASE + '/settings');
