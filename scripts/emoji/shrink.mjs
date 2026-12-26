@@ -104,7 +104,6 @@ export function shrink(svg) {
     if (!['path', 'circle', 'ellipse', 'rect'].includes(name)) throw new Error('Not used in our emoji: ' + name);
     shapes.push(moved(name, attrs(rest), stack.at(-1)));
   }
-  // A leaning flag badge is the one thing that is not only moved, turned and sized; circles there stay round.
   const done = [];
   for (const [name, a] of shapes) {
     for (const k of Object.keys(a)) if (typeof a[k] === 'number') a[k] = text(a[k]);

@@ -10,6 +10,7 @@ const out = path.join(here, '../../public/emoji');
 export const GROUPS = [
   ['faces', 'Faces'], ['hands', 'Hands'], ['people', 'People'], ['animals', 'Animals'], ['food', 'Food and drink'],
   ['activities', 'Activities'], ['objects', 'Classroom and objects'], ['travel', 'Travel, places and weather'], ['symbols', 'Hearts and symbols'],
+  ['teaching', 'Teaching'],
 ];
 const LIMIT = 1200;
 
@@ -17,7 +18,7 @@ const LIMIT = 1200;
 export async function all() {
   const list = [];
   // ONLY=food,animals: just those files, to look at a group while others are still being drawn.
-  const only = process.env.ONLY?.split(',');
+  const only = process.env.ONLY?.toLowerCase().split(',');
   for (const [file, title] of GROUPS) {
     if (only && !only.includes(file)) continue;
     const at = path.join(here, 'draw', file + '.mjs');

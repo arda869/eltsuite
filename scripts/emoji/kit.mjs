@@ -1,5 +1,5 @@
 // The kit our emoji are drawn with: the palette, the plain shapes, and the parts drawings share (faces, hands,
-// people, flags). The rules are in STYLE.md. Everything is drawn on a 64 x 64 square with 3 px kept clear.
+// people). The rules are in STYLE.md. Everything is drawn on a 64 x 64 square with 3 px kept clear.
 
 /* ---------- Colours ---------- */
 // A family has a base and up to one light (.l) and one deep (.d) tone. Use names, never hex, in drawings.
@@ -173,51 +173,3 @@ export const person = ({ skin = SKINS.honey, hair = 'short', colour = 'brown', t
     + O(18.5, 27, 3, d) + O(45.5, 27, 3, d) + P('M18.5 24c0-9 5-14 13.5-14s13.5 5 13.5 14c0 9.5-5.5 16-13.5 16s-13.5-6.5-13.5-16z', b)
     + h.front + E(26.5, 26.5, 1.9, 2.6, 'ink') + E(37.5, 26.5, 1.9, 2.6, 'ink') + S('M28 32.5q4 3.5 8 0', 'ink', 2) + over;
 };
-
-/* ---------- Flags ---------- */
-// A flag is drawn flat, 58 x 40 from 0, 0, out of polygons. The kit cuts it to a rectangle with soft corners and
-// bends it into one gentle wave.
-const FW = 58, FH = 40, WAVE = 2.4, TURN = (2 * Math.PI) / FW;
-const lift = (x) => -WAVE * Math.sin(x * TURN);
-const slope = (x) => -WAVE * TURN * Math.cos(x * TURN);
-const frame = (() => {
-  const r = 4.5, out = [];
-  for (const [cx, cy, from] of [[r, r, 180], [FW - r, r, 270], [FW - r, FH - r, 0], [r, FH - r, 90]])
-    for (let i = 0; i < 6; i++) { const a = ((from + i * 18) * Math.PI) / 180; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
-  return out;
-})();
-const cut = (pts) => {
-  let o = pts;
-  frame.forEach(([ax, ay], i) => {
-    const [bx, by] = frame[(i + 1) % frame.length];
-    const side = ([x, y]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-    const next = [];
-    o.forEach((q, j) => {
-      const p = o[(j + o.length - 1) % o.length], sp = side(p), sq = side(q);
-      if (sp >= 0 !== sq >= 0) { const t = sp / (sp - sq); next.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]); }
-      if (sq >= 0) next.push(q);
-    });
-    o = next;
-  });
-  return o;
-};
-const wave = (pts) => {
-  const at = ([x, y]) => n(3 + x) + ' ' + n(12 + y + lift(x));
-  return 'M' + at(pts[0]) + pts.map((p, i) => {
-    const q = pts[(i + 1) % pts.length], dx = q[0] - p[0], dy = q[1] - p[1], steps = Math.max(1, Math.round(Math.abs(dx) / 20));
-    if (i === pts.length - 1 && Math.abs(dx) < 4) return '';
-    if (Math.abs(dx) < 4) return 'L' + at(q);
-    return Array.from({ length: steps }, (_, k) => {
-      const a = [p[0] + (dx * k) / steps, p[1] + (dy * k) / steps], b = [p[0] + (dx * (k + 1)) / steps, p[1] + (dy * (k + 1)) / steps], h = dx / steps / 3, v = dy / steps / 3;
-      return `C${n(3 + a[0] + h)} ${n(12 + a[1] + lift(a[0]) + v + h * slope(a[0]))} ${n(3 + b[0] - h)} ${n(12 + b[1] + lift(b[0]) - v - h * slope(b[0]))} ${at(b)}`;
-    }).join('');
-  }).join('') + 'z';
-};
-/** A flag from its field colour and its parts. */
-export const flag = (field, ...parts) => P(wave(frame), field) + parts.flat().join('')
-  + `<path d="${wave(cut([[43, 0], [52, 0], [50, 40], [41, 40]]))}" fill="${COLOURS.ink}" opacity=".08"/>`;
-/** A polygon on a flag. */
-export const on = (pts, fill) => P(wave(cut(pts)), fill);
-export const bar = (x, y, w, h, fill) => on([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], fill);
-/** A small drawing on a flag, its own 0, 0 put at x, y and leaning with the cloth there. */
-export const badge = (x, y, ...parts) => `<g transform="matrix(1 ${n(slope(x))} 0 1 ${n(3 + x)} ${n(12 + y + lift(x))})">${parts.flat().join('')}</g>`;

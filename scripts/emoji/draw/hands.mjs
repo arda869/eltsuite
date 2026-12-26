@@ -1,4 +1,4 @@
-import { P, S, PS, O, E, R, put, flip, flop, turn, move, palm, flat, flatLines, cuff, edged, lifted, marks, heart } from '../kit.mjs';
+import { P, S, PS, O, E, R, put, flip, flop, turn, move, palm, flat, flatLines, cuff, edged, lifted, marks, heart, SKINS } from '../kit.mjs';
 import { bone } from './parts-faces.mjs';
 import { both, sign, knuckles, palmDown, legShape, armShape, ear } from './parts-hands.mjs';
 
@@ -39,6 +39,13 @@ const push = (way) => ([b, d]) => lifted((c) => way(move(0, -2, flip(flat(c)) + 
 const upDown = (way) => (skin) => palmDown(skin, way);
 const lips = 'M32 19c4-4.5 8-6.5 12.5-5c6.5 2 11.5 8.5 16 17c-6 12-15 20.5-28.5 20.5s-22.5-8.5-28.5-20.5c4.5-8.5 9.5-15 16-17c4.5-1.5 8.5.5 12.5 5z';
 
+const shake = (left, right) => move(0, -4, edged((c, w) => PS('M53 24l-13-4-11 5 1 10 14 12 9-6z', c, 6 + w), right, 1.7)
+    + edged((c, w) => PS('M27 28l21 9.5M24 33l20 11M21 38l17 11.5M18 42l13 10.5M11 22l14 1 6 5-4 14-8 2-8-4z', c, 7 + w), left, 1.7) + S('M39 38.5l6 2.9M35 44l5 3M31 48.5l3 2.2', left[1], 1.9)
+    + edged((c, w) => S('M45 21.5l-9-.5-10 7', c, 7.5 + w), right, 1.7) + cuff(3, 16, 10, 28, 'teal', -4) + cuff(51, 18, 10, 26, 'purple', 4));
+// A handshake between two people: every pair of different skin tones.
+const TONES = Object.keys(SKINS).slice(1);
+const twoTones = Object.fromEntries(TONES.flatMap((a) => TONES.filter((b) => b !== a).map((b) => [`1faf1-${a}-200d-1faf2-${b} handshake`, shake(SKINS[a], SKINS[b])])));
+
 export default {
   '1f44d thumbs up': hand(thumbs(false)),
   '1f44e thumbs down': hand(thumbs(true)),
@@ -59,9 +66,8 @@ export default {
   '1f449 pointing right': hand(point((s) => turn(90, s))),
   '1f4aa strong arm': hand(([b, d]) => lifted(armShape, [b, d]) + S('M30 32.5c-1.5 2.5-2 5-1.8 8M25 20.5c2 .8 4 .8 6-.2M22.5 12.5h7.5', d, 2.2)),
   '270d writing hand': hand(([b, d]) => put(31.5, 31.7, .97, 0, S('M4.5 58.5h20', 'grey', 2.6) + S('M43 7l-24 40', 'blue', 7) + P('M16.2 45.5l6 3.6-7.2 6.4z', 'ink') + cuff(46, 47, 15, 13, 'teal', 35) + edged((c, w) => PS('M36 26l14 2 6 15-10 10-9-2-6-12z', c, 6 + w) + S('M47 27l-14-2.5-8 11M46 38l-15 5M46 46l-11 4', c, 7 + w), [b, d], 1.7) + S('M31.5 40l8.5-3.3M36 47l6-2.3', d, 1.9))),
-  '1f91d handshake': hand(([b, d]) => move(0, -4, edged((c, w) => PS('M53 24l-13-4-11 5 1 10 14 12 9-6z', c, 6 + w), [b, d], 1.7)
-    + edged((c, w) => PS('M27 28l21 9.5M24 33l20 11M21 38l17 11.5M18 42l13 10.5M11 22l14 1 6 5-4 14-8 2-8-4z', c, 7 + w), [b, d], 1.7) + S('M39 38.5l6 2.9M35 44l5 3M31 48.5l3 2.2', d, 1.9)
-    + edged((c, w) => S('M45 21.5l-9-.5-10 7', c, 7.5 + w), [b, d], 1.7) + cuff(3, 16, 10, 28, 'teal', -4) + cuff(51, 18, 10, 26, 'purple', 4))),
+  '1f91d handshake': hand((skin) => shake(skin, skin)),
+  ...twoTones,
 
   '1f91a raised back of hand': hand(([b, d]) => lifted((c) => move(0, -4, flip(palm(c))), [b, d], 1.6) + S('M34 32.5l.5 3M25 33.5l1 3M42 33.5l0 3', d, 2.2) + cuff(20, 51.5, 23, 9, 'purple')),
   '1f590 hand with fingers splayed': hand(([b, d]) => lifted((c) => move(-1, -4, splay(c)), [b, d], 1.6) + S('M24.5 43c4.5 0 8-3 9.5-7.5', d, 2.2) + cuff(20.5, 51.5, 23, 9, 'teal')),
