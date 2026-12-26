@@ -142,6 +142,29 @@ export function Ruler({ label, add, pps, scroll, width, onPointerDown, children 
   );
 }
 
+// Pressing on the ruler or an empty part of a track: a click goes there, and a drag chooses a stretch.
+// at: the time under the pointer.
+export function chooseStretch(e: PointerEvent, at: (clientX: number) => number, o: { onStretch: (a: number, b: number, to: number) => void; onEnd: (t: number) => void; onClick: (t: number) => void }) {
+  const t0 = at(e.clientX), x0 = e.clientX;
+  let moved = false;
+  const move = (ev: globalThis.PointerEvent) => {
+    if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+    moved = true;
+    const t = at(ev.clientX);
+    o.onStretch(Math.min(t0, t), Math.max(t0, t), t);
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    if (moved) o.onEnd(t0);
+    else o.onClick(t0);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+}
+// The chosen stretch, through every track.
+export const Stretch = ({ a, b, pps }: { a: number; b: number; pps: number }) => <span className="sx-sel" style={{ left: HEAD_W + a * pps, width: (b - a) * pps }} />;
+
 export const Playhead = ({ at }: { at: number }) => <span className="sx-playhead" style={{ left: HEAD_W + at }} />;
 
 type Switch = { on: boolean; onClick: () => void };

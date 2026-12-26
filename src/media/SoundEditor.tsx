@@ -1,5 +1,5 @@
 import { FileName } from '../components/FileName';
-import { Choice, Do, Flip, Row } from './PaneRows';
+import { Choice, Do, Flip, Row, StretchActions } from './PaneRows';
 import { ReadArt, SongArt, SpeechArt, UploadArt } from './startCards';
 import { MicWindow, ReadWindow, StartScreen } from './RecordingStart';
 import { NewMedia, type NewKind } from './NewMedia';
@@ -45,14 +45,14 @@ import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
 import { saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { archiveAdd, formatBytes, resourceFolderForClass, saveSound, saveStemResources, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { archiveAdd, dropStems, formatBytes, keptStems, resourceFolderForClass, saveSound, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
 import { EditorBar, useMediaPlace, type KeyGroup } from './EditorBar';
 import { EditorBusy, EditorNote } from './EditorNote';
-import { ClipBox, HEAD_W, Playhead, PlayIcon, PlusIcon, Ruler, short, TrackHead, Transport, zoomWheel } from './Timeline';
+import { chooseStretch, ClipBox, HEAD_W, Playhead, PlayIcon, PlusIcon, Ruler, Stretch, short, TrackHead, Transport, zoomWheel } from './Timeline';
 
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { SuggestionInput } from '../components/SuggestionInput';
@@ -569,15 +569,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const markers = p.markers ?? [];
   const pickedMarker = pick?.kind === 'marker' ? markers.find((m) => m.id === pick.id) ?? null : null;
   const [card, setCard] = useState(''); // the marker whose card is open
+  const [askFirst, setAskFirst] = useState(false); // and whether it opens at its question
   const cardMarker = markers.find((m) => m.id === card);
   const flagOf = (id: string) => root.current?.querySelector<HTMLElement>(`.sx-flag[data-marker="${id}"]`);
-  const addMarker = () => {
-    const m: Marker = { id: newId(), t: Math.round(Math.min(head, total) * 1000) / 1000, name: nextMarker(p) };
+  const addMarker = (pause = false) => {
+    const m: Marker = { id: newId(), t: Math.round(Math.min(head, total) * 1000) / 1000, name: nextMarker(p), ...(pause ? { pause } : {}) };
     edit((x) => ({ ...x, markers: [...(x.markers ?? []), m] }));
     setPick({ kind: 'marker', id: m.id });
-    say(`${m.name} added at ${short(m.t)}.`);
+    say(`${pause ? 'Pause point' : m.name} added at ${short(m.t)}.`);
+    if (pause) openMarker(m, true); // its question is ready to type
   };
-  const openMarker = (m: Marker) => {
+  const openMarker = (m: Marker, question = false) => {
+    setAskFirst(question);
     setPick({ kind: 'marker', id: m.id });
     setSel(null);
     // Its flag first comes into view.
@@ -697,7 +700,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     const line: Line = { id: newId(), text: '', a, b, track: tk };
     edit((x) => ({ ...x, lines: [...x.lines, line] }));
     setPick({ kind: 'line', id: line.id });
-    setTimeout(() => document.querySelector<HTMLInputElement>('.sx-line-text')?.focus(), 30);
+    if (!panels.right) panels.toggleRight(); // its words are typed there
+    window.setTimeout(() => root.current?.querySelector<HTMLElement>('.sx-line-text')?.focus(), 30);
   };
   // More files: each comes in on a track of its own, at the playhead.
   const fileIn = useRef<HTMLInputElement>(null);
@@ -1234,9 +1238,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const store = async (made: Made, name: string, step: (stage: string, q: number) => void) => {
     const { way, blob, stems, vocalsOff, duration, sc, pauses, project } = made;
     if (stems) await project;
-    const stemSource=stems?await saveStemResources(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
+    const stemSource=stems?await saveStems(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
     step('Uploading', 0);
-    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9));
+    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
     step('Adding it to My Files', 0.93);
     const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way });
     return { mediaId, archiveId };
@@ -1314,7 +1318,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setSaving({ stage: 'Keeping each track', p: base });
       const project = await keptOrAsk(keeping); // the old recording stays whole until everything is ready
       online();
-      const stemSource=stems&&user?await saveStemResources(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
+      const stemSource=stems&&user?(quality===openedQuality.current?await keptStems(user.uid,classId,recId,project,vocalsOff):undefined)??await saveStems(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
       const called = await replace.run(blob, { title: title.trim() || replace.name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       await endDraft();
@@ -1588,27 +1592,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const backgroundDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     if (silMode) return silenceDown(e, (e.currentTarget as HTMLElement).closest('[data-track]')?.getAttribute('data-track') ?? undefined);
-    const t0 = T(e.clientX);
-    const x0 = e.clientX;
-    let moved = false;
-    const mv = (ev: PointerEvent) => {
-      if (!moved && Math.abs(ev.clientX - x0) < 4) return;
-      moved = true;
-      const t = T(ev.clientX);
-      setSel({ a: Math.min(t0, t), b: Math.max(t0, t) });
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', mv);
-      window.removeEventListener('pointerup', up);
-      if (!moved) {
+    chooseStretch(e, T, {
+      onStretch: (a, b) => setSel({ a, b }),
+      onEnd: setHead,
+      onClick: (t) => {
         setSel(null);
         setPick(null);
-        setHead(t0);
-        if (playing) playFrom(t0);
-      } else setHead(Math.min(t0, T(x0)));
-    };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
+        setHead(t);
+        if (playing) playFrom(t);
+      },
+    });
   };
   // Dragging a clip: the middle moves it; the sides trim it; the top corners set its fades.
   const clipDown = (tr: Track, c: Clip, mode: 'move' | 'l' | 'r' | 'fi' | 'fo') => (e: React.PointerEvent) => {
@@ -1776,8 +1769,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   };
 
   const hasSound = total >= 0.2 && p.tracks.some((t) => t.clips.length);
-  // Unsaved work: anything recorded or changed since this opened. A draft that was carried on with is unsaved from the start.
-  const opened = useRef(draft ? null : { p: initial, title: source.title || source.name });
+  // Unsaved work: anything recorded or changed since this opened. A draft that was carried on with, and a sound that was
+  // just uploaded and is nowhere in ELT Suite yet, are unsaved from the start.
+  const opened = useRef(draft || (recId === 'new' && !source.blank) ? null : { p: initial, title: source.title || source.name });
   const changed = !opened.current || p !== opened.current.p || title !== opened.current.title;
   const place = useMediaPlace(classId);
   const unsaved = !!rec || changed;
@@ -1870,7 +1864,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   useLeaveGuard(unsaved && !saving, (go) => void leaveBy(go));
 
   // The pane: the sound and its script always, and the thing that was clicked, which opens by itself.
-  const picked = take ? 'Take' : pickedClip ? 'Clip' : pickedLine ? 'Line' : pickedTrack ? 'Track' : sel && !atStart ? 'Selection' : '';
+  // A stretch chosen after a clip or a track was picked shows what it can do, though they stay picked.
+  const over = useRef({ sel, pick });
+  if (over.current.sel !== sel) over.current = { sel, pick };
+  const onStretch = sel && !atStart && over.current.pick === pick;
+  const picked = take ? 'Take' : onStretch ? 'Selection' : pickedClip ? 'Clip' : pickedLine ? 'Line' : pickedTrack ? 'Track' : sel && !atStart ? 'Selection' : '';
   type PaneTab = 'sound' | 'script' | 'picked';
   const paneTab: PaneTab = picked ? 'picked' : transcriptOpen ? 'script' : 'sound';
   const openTab = (t: PaneTab) => { if (t === 'picked') return; setPick(null); setTake(null); setSel(null); if ((t === 'script') !== transcriptOpen) chooseTranscript(t === 'script'); };
@@ -1940,6 +1938,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     </>
   );
   // What was clicked, and nothing else.
+  const part = sel && <StretchActions a={sel.a} b={sel.b} off={!!rec || !!saving} onPlay={() => playFrom(sel.a, sel.b)} onKeep={() => keepRange(sel.a, sel.b)} onCut={() => cutOut(sel.a, sel.b)} />;
   const thing = take && taking ? (
     <>
       <h4>{taking.name}{take.b !== undefined && `, ${short(take.a!)} to ${short(take.b)}`}</h4>
@@ -1952,7 +1951,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <button type="button" className="btn primary sx-start-take" onClick={() => void startRec()}>Record from {short(take.a ?? head)}</button>
       <span className="hint">Wear headphones, so the other tracks aren’t recorded again.{take.stop !== undefined ? ` It stops by itself at ${short(take.stop)}.` : ''}</span>
     </>
-  ) : pickedClip && pick?.kind === 'clip' ? (
+  ) : onStretch ? part : pickedClip && pick?.kind === 'clip' ? (
     <>
       <h4>{pickedClip.src === 'silence' ? pickedClip.caption || 'Silence' : pickedLabel}</h4>
       <span className="sx-when">{short(pickedClip.at)} to {short(clipEnd(pickedClip))}</span>
@@ -1997,16 +1996,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <label className="field"><span>Name</span><input value={pickedTrack.name} onChange={(e) => setTrack(pickedTrack.id, { name: e.target.value }, 'tn' + pickedTrack.id)} /></label>
       {pickedTrack.kind === 'voice' ? trackSettings : under(pickedTrack)}
     </>
-  ) : sel ? (
-    <>
-      <h4>{short(sel.a)} to {short(sel.b)}</h4>
-      <div className="sx-dos">
-        {act('Play it', () => playFrom(sel.a, sel.b), <PlayIcon size={16} />)}
-        {act('Keep only this', () => keepRange(sel.a, sel.b), 'pick')}
-        {act('Cut it out of every track', () => cutOut(sel.a, sel.b), 'trash', { danger: true })}
-      </div>
-    </>
-  ) : null;
+  ) : part;
   const room = roomTrack(p);
   const whole = (
     <>
@@ -2015,7 +2005,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       {flip('As loud as it can be', p.loud, (loud) => edit((x) => ({ ...x, loud })))}
       {overlaps(p) && seg('Talking over each other', ['Full', 'Less', 'Off'], OVERLAPS.indexOf(p.over ?? 'full'), (i) => edit((x) => setOverlap(x, OVERLAPS[i], newId)))}
       {room && seg('Room sound', ['Full', 'Quieter', 'Off'], room.mute || !room.gain ? 2 : room.gain < 1 ? 1 : 0, (i) => setTrack(room.id, { gain: ROOM_GAINS[i] || 1, mute: !ROOM_GAINS[i] }))}
-      <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onMarker={addMarker} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} onAgain={voiced.length ? () => { stop(); setAgain({}); } : undefined} />
+      <ListeningTools p={p} heard={clean} rate={rate} levels={levels} onPausePoint={() => addMarker(true)} onOpenMarker={(m) => { setHead(m.t); openMarker(m); }} onEven={evenAll} onRepeats={repeats} onShorten={shorten} onSlower={() => { stop(); setSlow(true); }} onAgain={voiced.length ? () => { stop(); setAgain({}); } : undefined} />
     </>
   );
   const pane = (
@@ -2040,7 +2030,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     'sep',
     { label: 'Script line', icon: 'edit', hint: keyHint('T'), disabled: off, run: () => addLine() },
     { label: 'Silence', icon: 'silence', hint: keyHint('G'), disabled: noSound, run: () => setSilMode(true) },
-    { label: 'Marker', icon: 'flag', hint: keyHint('P'), disabled: noSound, run: addMarker },
+    { label: 'Marker', icon: 'flag', hint: keyHint('P'), disabled: noSound, run: () => addMarker() },
   ];
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
@@ -2091,23 +2081,25 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <SpeechComposer open={speechOpen} head={head} onInsert={insertSpeech} onClose={() => setSpeechOpen(false)} />
       <SongComposer open={songOpen} head={head} onClose={() => setSongOpen(false)} onInsert={(buffer, title, lyrics, stems, where) => {
         const at = where === 'end' ? projectLen(p) : head;
+        // The empty track a new recording starts with goes: a song brings its own.
+        const inUse = (x: Project) => x.tracks.filter((t) => !(/^Speaker \d+$/.test(t.name) && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? firstVoice) === t.id)));
         if(source.blank&&!p.tracks.some(t=>t.clips.length))setTitle(current=>current===source.name?title:current);
         if(stems){
-          const roleTracks:Track[]=[];
+          const roleTracks:Track[]=[],plain=!p.tracks.some(t=>['Vocals','Backing'].includes(t.name));
           for(const role of ['vocals','instrumental'] as const){
             const b=stems[role],id=newId(),name=title+(role==='vocals'?' · Vocals':' · Backing');let data=toMono(b);
             if(b.sampleRate!==rate){const length=Math.round(data.length*rate/b.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*b.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
-            addSource(id,data,name);roleTracks.push({...newTrack(name),songRole:role,clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]});
+            addSource(id,data,name);roleTracks.push({...newTrack(plain?(role==='vocals'?'Vocals':'Backing'):name),songRole:role,clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]});
           }
           const script=songScriptLines(lyrics,at,buffer.duration).map(line=>({id:newId(),...line,track:roleTracks[0].id}));
-          edit(x=>({...x,tracks:[...x.tracks,...roleTracks],lines:[...x.lines,...script]}));
+          edit(x=>({...x,tracks:[...inUse(x),...roleTracks],lines:[...x.lines,...script]}));
         }else{
           const id=newId(),name=title;let data=toMono(buffer);
           if(buffer.sampleRate!==rate){const length=Math.round(data.length*rate/buffer.sampleRate),out=new Float32Array(length);for(let i=0;i<length;i++){const pos=i*buffer.sampleRate/rate,j=Math.floor(pos),a=pos-j;out[i]=(data[j]||0)*(1-a)+(data[j+1]||0)*a;}data=out;}
           addSource(id,data,name);
           const track:Track={...newTrack(name),clips:[{id:newId(),src:id,a:0,b:data.length/rate,at,gain:1,fx:'',fadeIn:0,fadeOut:0}]};
           const script=songScriptLines(lyrics,at,data.length/rate).map(line=>({id:newId(),...line,track:track.id}));
-          edit(x=>({...x,tracks:[...x.tracks,track],lines:[...x.lines,...script]}));
+          edit(x=>({...x,tracks:[...inUse(x),track],lines:[...x.lines,...script]}));
         }
         setSongOpen(false);
       }} />
@@ -2229,7 +2221,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
               );
             })}
             {/* the selection and the playhead run through every track */}
-            {sel && <span className="sx-sel" style={{ left: HEAD_W + X(sel.a), width: X(sel.b) - X(sel.a) }} />}
+            {sel && <Stretch a={sel.a} b={sel.b} pps={pps} />}
             <Playhead at={X(head)} />
             {guide !== null && <span className="sx-guide" style={{ left: HEAD_W + X(guide) }} />}
           </div>
@@ -2245,7 +2237,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
       {readOpen && <ReadWindow value={scriptText} onUse={(t) => { setScriptText(t); takeScript(t); setReadOpen(false); }} onClose={() => setReadOpen(false)} />}
       {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
-      {cardMarker && <MarkerCard key={cardMarker.id} marker={cardMarker} at={() => flagOf(cardMarker.id)?.getBoundingClientRect()} full={pausePoints(p).length >= MOST_POINTS} onChange={(patch, group) => setMarker(cardMarker.id, patch, group)} onDelete={() => { setCard(''); setPick(null); edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== cardMarker.id) })); say('Marker removed.'); }} onClose={closeCard} />}
+      {cardMarker && <MarkerCard key={cardMarker.id} marker={cardMarker} question={askFirst} at={() => flagOf(cardMarker.id)?.getBoundingClientRect()} full={pausePoints(p).length >= MOST_POINTS} onChange={(patch, group) => setMarker(cardMarker.id, patch, group)} onDelete={() => { setCard(''); setPick(null); edit((x) => ({ ...x, markers: x.markers?.filter((m) => m.id !== cardMarker.id) })); say('Marker removed.'); }} onClose={closeCard} />}
       {again && <MakeAgain p={p} made={!!source.aiMade} title={title} line={again.line} now={again.line ? again.line.ai?.way ?? way : way} onMake={makeAgain} onClose={() => setAgain(null)} />}
       {slow && <SlowerWindow p={p} title={title} onMake={makeSlower} onClose={() => setSlow(false)} />}
     </div>

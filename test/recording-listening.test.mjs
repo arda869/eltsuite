@@ -223,3 +223,23 @@ test('noise reduction: the three settings are as they were, and between them it 
   const whole = await M.reduceNoise(x, 16000, 1), part = await M.reduceNoise(x.slice(48000, 80000), 16000, 1, undefined, M.noiseOf(x, 16000));
   near(db(rms(part, 0.8, 1.8, 16000) / rms(whole, 3.8, 4.8, 16000)), 0, 0.5, 'a stretch is cleaned as the whole is');
 });
+
+test('a song’s parts are made again only when they would sound different', () => {
+  const vocals = track('v', 'Vocals', [clip('a', 0, 10)], { songRole: 'vocals' }), backing = track('b', 'Backing', [clip('c', 0, 10, { src: 'y' })], { songRole: 'instrumental' });
+  const sources = [{ id: 'x', classId: 'user:t', mediaId: 'm1' }, { id: 'y', classId: 'user:t', mediaId: 'm2' }];
+  const saved = (p, s = sources) => JSON.stringify({ v: 1, project: p, sources: s });
+  const was = project([vocals, backing], [line('l', 'v', 0, 2, 'Hello')], [1]);
+  for (const now of [
+    { ...was, lines: [], markers: undefined },
+    { ...was, tracks: [{ ...vocals, name: 'Singer', mute: true, solo: true }, backing] },
+  ]) assert.equal(M.sameSound(saved(was), saved(now)), true);
+  assert.equal(M.sameSound(saved(was), saved(was, [...sources].reverse())), true);
+  for (const now of [
+    { ...was, gain: 0.5 }, { ...was, loud: true },
+    { ...was, tracks: [{ ...vocals, gain: 0.5 }, backing] }, { ...was, tracks: [vocals, { ...backing, mute: true }] },
+    { ...was, tracks: [{ ...vocals, clips: [clip('a', 0, 9)] }, backing] }, { ...was, tracks: [vocals] },
+  ]) assert.equal(M.sameSound(saved(was), saved(now)), false);
+  assert.equal(M.sameSound(saved(was), saved(was, [sources[0], { ...sources[1], mediaId: 'm3' }])), false);
+  assert.equal(M.sameSound(undefined, saved(was)), false); // nothing kept to compare with
+  assert.equal(M.sameSound(undefined, undefined), false);
+});

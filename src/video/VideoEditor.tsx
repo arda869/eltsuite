@@ -19,15 +19,16 @@ import { appAt, setAppFavicon } from "../components/AppGrid";
 import { EditorBar, useMediaPlace, type KeyGroup } from "../media/EditorBar";
 import { fitStretch, keepPlace } from "../lib/timelineEdits";
 import { useEditorLeft } from "../media/returnFocus";
-import { ClipBox, HEAD_W, Playhead, Ruler, TrackHead, Transport, zoomWheel } from "../media/Timeline";
+import { chooseStretch, ClipBox, HEAD_W, Playhead, Ruler, Stretch, TrackHead, short, Transport, zoomWheel } from "../media/Timeline";
 import { EditorNote } from "../media/EditorNote";
+import { StretchActions } from "../media/PaneRows";
 import { KeptTakes, useKeptTakes, type KeptTake } from "../media/keptTakes";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
 import { archiveGet, loadManifest, useArchive, type ArchiveItem } from "../lib/archive";
 import { blankProject, clipFor, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
 import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary } from "./library";
-import { addTake, detachAudio, insertPause, rippleDelete } from "./operations";
+import { addTake, detachAudio, insertPause, rippleDelete, cutStretch, keepStretch } from "./operations";
 import { VideoEngine } from "./engine";
 import { AddMedia, type MediaFrom } from "./AddMedia";
 import { ClipFilm } from "./ClipFilm";
@@ -49,8 +50,8 @@ type Props = {
 };
 const MOD = isMac ? "⌘" : "Ctrl";
 const KEYS: KeyGroup[] = [
-  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["L", "Loop the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the picked clip"]]],
-  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Delete", "Delete the clip"], ["Shift Delete", "Delete the clip and close the gap on its track"]]],
+  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["Shift Space", "Play the selection"], ["L", "Loop the selection, the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the selection or the picked clip"]]],
+  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Drag on the ruler", "Select a stretch"], ["Delete", "Cut out the selection, or delete the clip"], [`${MOD} Shift X`, "Keep only the selection"], ["Esc", "Clear the selection"], ["Shift Delete", "Delete the clip and close the gap on its track"]]],
   ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
   ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
 ];
@@ -113,7 +114,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     [playing, setPlaying] = useState(false),
     [meter, setMeter] = useState(0),
     [loop, setLoop] = useState(false),
-    [selected, setSelected] = useState(""),
+    [selected, pickClip] = useState(""),
+    [sel, setSel] = useState<{ a: number; b: number } | null>(null), // the stretch chosen on the ruler
     [selectedTrack, setSelectedTrack] = useState(""),
     [trackOpen, setTrackOpen] = useState(false), // the track's own settings are in the inspector
     [paneTab, setPaneTab] = useState<"video" | "picked">("video"),
@@ -266,6 +268,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const picked = p.tracks.flatMap((t) => t.clips).find((c) => c.id === selected),
     pickedTrack = p.tracks.find((t) => t.clips.some((c) => c.id === selected)),
     pickedAsset = assets.find((a) => a.id === picked?.asset);
+  // One thing at a time: a clip or a track takes the place of the chosen stretch.
+  const setSelected = (id: string) => { pickClip(id); setSel(null); };
   const chooseTrack = (id: string, open = false) => { setSelectedTrack(id); setTrackOpen(open); };
   const setTracks = (f: (t: VideoTrack) => VideoTrack, together = "") => edit({ ...p, tracks: p.tracks.map(f) }, together);
   const setTrack = (id: string, patch: Partial<VideoTrack>, together = "") => setTracks((t) => (t.id === id ? { ...t, ...patch } : t), together);
@@ -379,6 +383,20 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     edit(rippleDelete(p, selected));
     setSelected("");
   };
+  // The stretch, cut out of every track, or the only thing kept.
+  const cutPart = () => {
+    if (!sel || locked) return;
+    edit(cutStretch(p, sel.a, sel.b));
+    engine.current?.seek(sel.a);
+    say(`Cut ${short(sel.a)} – ${short(sel.b)} from every track. ${keyLabel("Mod+Z")} puts it back.`);
+    setSel(null);
+  };
+  const keepPart = () => {
+    if (!sel || locked) return;
+    edit(keepStretch(p, sel.a, sel.b));
+    engine.current?.seek(0);
+    setSel(null);
+  };
   const canSplitAt = (at: number) => !!picked && at > picked.at + 0.02 && at < end(picked) - 0.02, canSplit = canSplitAt(head);
   const split = (at = head) => canSplitAt(at) && setTracks((t) => ({ ...t, clips: t.clips.flatMap((c) => (c.id === selected ? splitClip(c, at) : [c])) }));
   const detach = () => edit(detachAudio(p, selected));
@@ -390,9 +408,22 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (c && target) addClip(target.id, { ...c.clip, id: newId(), at: head });
   };
   const canDetach = pickedTrack?.kind === "video" && !!picked?.asset && pickedAsset?.kind === "video";
+  // New words are selected in the pane, so typing replaces them and works none of the editor's keys.
+  const root = useRef<HTMLDivElement>(null);
+  const typeWords = () => {
+    if (!panels.right) panels.toggleRight();
+    window.setTimeout(() => {
+      const box = root.current?.querySelector<HTMLTextAreaElement>(".sx-pane textarea");
+      box?.focus();
+      box?.select();
+    }, 30);
+  };
   const addCaption = () => {
     const target = trackFor("caption");
-    if (target) addClip(target.id, { ...clipFor({ id: "", duration: 4 } as VideoAsset, head), text: "Your caption", y: 0.85 });
+    if (target) {
+      addClip(target.id, { ...clipFor({ id: "", duration: 4 } as VideoAsset, head), text: "Your caption", y: 0.85 });
+      typeWords();
+    }
     else say("There’s no caption track. Choose Add, then Caption track.");
   };
   const addTrack = (kind: VideoTrack["kind"]) => edit({ ...p, tracks: [...p.tracks, track(kind, `${KIND_NAMES[kind]} ${p.tracks.filter((t) => t.kind === kind).length + 1}`)] });
@@ -429,9 +460,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     const next = Math.max(fit, Math.min(160, pps * by));
     view(next, at === undefined ? keepPlace({ head, scroll, width: vw, pps, next }) : Math.max(0, ((at - HEAD_W + scroll) / pps) * next - (at - HEAD_W)));
   };
+  const stretch = sel ?? (picked ? { a: picked.at, b: end(picked) } : null);
   const zoomFit = () => {
-    if (!picked) return;
-    const f = fitStretch(picked.at, picked.at + length(picked), vw, { min: fit, max: 160 });
+    if (!stretch) return;
+    const f = fitStretch(stretch.a, stretch.b, vw, { min: fit, max: 160 });
     view(f.pps, f.scroll);
   };
   const wheel = (e: WheelEvent) => {
@@ -451,22 +483,28 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     engine.current?.seek(t);
     if (playing) void engine.current?.play(Math.max(0, Math.min(long, t)));
   };
+  // The picture follows the pointer. A drag chooses a stretch, as in a recording.
   const scrub = (e: ReactPointerEvent) => {
     if (e.button !== 0 || recording) return;
     const at = (x: number) => (x - scroller.current!.getBoundingClientRect().left - HEAD_W + scroller.current!.scrollLeft) / pps;
     if (e.clientX < scroller.current!.getBoundingClientRect().left + HEAD_W) return;
     engine.current?.pause();
     engine.current?.seek(at(e.clientX));
-    const move = (ev: PointerEvent) => engine.current?.seek(at(ev.clientX));
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    chooseStretch(e, at, {
+      onStretch: (a, b, to) => {
+        engine.current?.seek(to);
+        a = Math.max(0, a), b = Math.min(long, b);
+        if (b - a < 0.05) return setSel(null);
+        pickClip("");
+        setTrackOpen(false);
+        setSel({ a, b });
+      },
+      onEnd: (t) => engine.current?.seek(t),
+      onClick: () => setSel(null),
+    });
   };
   useEffect(() => {
-    if (engine.current) engine.current.range = !loop || recording ? null : picked ? { a: picked.at, b: end(picked) } : { a: 0, b: long };
+    if (engine.current) engine.current.range = !loop || recording ? null : stretch ?? { a: 0, b: long };
   });
   const play = () => {
     if (playing) {
@@ -483,11 +521,11 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       say(e.message);
     });
   };
-  const playFrom = (at: number) => {
+  const playFrom = (at: number, until?: number) => {
     engine.current?.pause();
     engine.current?.seek(at);
     setPlaying(true);
-    void engine.current?.play(at).catch((e) => {
+    void engine.current?.play(at, false, loop ? undefined : until).catch((e) => {
       setPlaying(false);
       say(e.message);
     });
@@ -595,6 +633,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     engine.current?.pause();
     if (!canvas.current) return;
     setBusy("Holding the picture…");
+    let asked = false;
     try {
       const at = head,
         snapshot = projectRef.current;
@@ -623,12 +662,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         throw Error("The video changed while we did that. Try again.");
       const paused = insertPause(snapshot, at, asset), question = paused.tracks[0];
       edit(paused);
-      setSelected(question.clips[0].id); // its words are in the pane, ready to change
+      setSelected(question.clips[0].id);
       chooseTrack(question.id);
+      asked = true;
     } catch (e) {
       say(told(e, "We couldn’t add the question just now. Try again. Your video is still here."));
     } finally {
       setBusy("");
+      if (asked) typeWords(); // its words can be changed once nothing is busy
     }
   };
 
@@ -828,7 +869,6 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === "Escape") return setKeysOpen(false);
       const on = e.target as HTMLElement;
       if (sharing || adding || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full, .sx-keys")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
       const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]");
@@ -844,7 +884,9 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         openFinish();
         return;
       }
+      if (field && e.key === "Escape" && on.closest(".sx-pane")) return e.preventDefault(), e.stopPropagation(), on.blur(); // the words stay, and the keys are the editor's again
       if (field || e.altKey) return;
+      if (e.key === "Escape") return setKeysOpen(false), setSel(null);
       // An open list, the menus, a slider and the edges of the panels have their own arrows, Home and End.
       if (on.closest("[role=listbox], [aria-haspopup=listbox][aria-expanded=true]")) return;
       if (/^(Arrow|Home$|End$)/.test(e.key) && on.closest("input, [role=separator], [role=menubar]")) return;
@@ -859,6 +901,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       else if (mod && k === "y") redo();
       else if (mod && k === "b") split();
       else if (mod && k === "d") duplicate();
+      else if (mod && e.shiftKey && k === "x") keepPart();
       else if (mod && k === "c") copy();
       else if (mod && k === "x") cut();
       else if (mod && k === "v") paste();
@@ -866,12 +909,13 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       else if (e.key === " ") {
         const button = on.closest("button, a, summary, input");
         if (button && !button.classList.contains("sx-clip")) return;
-        play();
+        if (e.shiftKey && sel) playFrom(sel.a, sel.b);
+        else play();
       } else if (e.key === "Home") seek(0);
       else if (e.key === "End") seek(long);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         seek(head + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
-      } else if (e.key === "Delete" || e.key === "Backspace") e.shiftKey ? ripple() : remove();
+      } else if (e.key === "Delete" || e.key === "Backspace") sel ? cutPart() : e.shiftKey ? ripple() : remove();
       else if (k === "c") addCaption();
       else if (k === "l") setLoop((v) => !v);
       else if (k === "m" || k === "s") {
@@ -892,8 +936,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const setVideo = (patch: Partial<Pick<VideoProject, "width" | "height" | "background">>, together = "") => edit({ ...p, ...patch }, together);
   // The pane at the right: the video, or what is picked.
   const openTrack = trackOpen && !picked ? p.tracks.find((t) => t.id === selectedTrack) : undefined;
-  const thing = picked ? (picked.text !== undefined ? "Caption" : pickedAsset?.kind === "image" ? "Picture" : pickedTrack?.kind === "audio" ? "Sound" : "Clip") : openTrack ? "Track" : "";
-  const thingId = picked?.id ?? openTrack?.id ?? "";
+  const thing = picked ? (picked.text !== undefined ? "Caption" : pickedAsset?.kind === "image" ? "Picture" : pickedTrack?.kind === "audio" ? "Sound" : "Clip") : openTrack ? "Track" : sel ? "Selection" : "";
+  const thingId = picked?.id ?? openTrack?.id ?? (sel ? "stretch" : "");
   useEffect(() => setPaneTab(thingId ? "picked" : "video"), [thingId]);
   const showSize = () => {
     setPaneTab("video");
@@ -926,7 +970,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       { label: "Split at the playhead", icon: "videoSplit", hint: keyHint("Mod+B"), disabled: locked || !canSplit, run: () => split() },
       { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: detach },
       "sep",
-      { label: "Delete", icon: "trash", hint: keyHint("Delete"), disabled: locked || !picked, run: remove },
+      { label: "Keep only the selection", icon: "pick", hint: keyHint("Mod+Shift+X"), disabled: locked || !sel, run: keepPart },
+      { label: "Delete", icon: "trash", hint: keyHint("Delete"), disabled: locked || !(picked || sel), run: () => (sel ? cutPart() : remove()) },
       { label: "Delete and close the gap", icon: "videoRipple", hint: keyHint("Shift+Delete"), keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
     ] },
     { label: "Add", items: [
@@ -959,12 +1004,13 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           }}
         />
       ) : paneTab === "picked" && openTrack ? <TrackSettings p={p} track={openTrack} locked={locked} setTrack={setTrack} moveTrack={moveTrack} />
+        : paneTab === "picked" && sel ? <StretchActions a={sel.a} b={sel.b} off={locked} onPlay={() => playFrom(sel.a, sel.b)} onKeep={keepPart} onCut={cutPart} />
         : <VideoSettings p={p} locked={locked} setVideo={setVideo} />}
     </div>
   );
   const foot = making && away ? `${makingWords(making)}…` : busy || message || doneText || libraryError || "";
   return (
-    <div className="daw sx vx side-pane-shell" role="region" aria-label="Media Editor: video" data-own-keys="" style={sizes.style}
+    <div ref={root} className="daw sx vx side-pane-shell" role="region" aria-label="Media Editor: video" data-own-keys="" style={sizes.style}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); if (ready && !locked) void upload(Array.from(e.dataTransfer.files)); } }}>
       <EditorBar
@@ -1002,11 +1048,11 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         head={head} total={long} playing={playing} stopWord="Pause" nudgeKeys={false} disabled={!ready || locked || !long} meter={meter}
         onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
         record={{ on: recording, busy: !ready || recordOff, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
-        loop={{ on: loop, label: picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}
+        loop={{ on: loop, label: sel ? "Loop the selection" : picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}
         split={{ disabled: locked || !canSplit, onClick: split }}
         undo={{ disabled: locked || !past.current.length, onClick: undo }}
         redo={{ disabled: locked || !future.current.length, onClick: redo }}
-        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !picked, tip: "Pick a clip first", onClick: zoomFit } }}
+        zoom={{ label: pps <= fit * 1.01 ? "All" : `${Math.round((pps / fit) * 10) / 10}×`, canOut: pps > fit * 1.01, onOut: () => zoomTo(1 / 1.6), onAll: () => setZoom(null), onIn: () => zoomTo(1.6), fit: { off: !stretch, tip: "Pick a clip or select a stretch first", onClick: zoomFit } }}
       />
       <div className="sx-tl" ref={scroller} role="region" aria-label="Video timeline" onScroll={(e) => setScroll(e.currentTarget.scrollLeft)} onWheel={wheel}>
         <div className="sx-inner" style={{ width: width + HEAD_W }}>
@@ -1047,6 +1093,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
               </span>
             </div>
           ))}
+          {sel && <Stretch a={sel.a} b={sel.b} pps={pps} />}
           <Playhead at={head * pps} />
         </div>
       </div>

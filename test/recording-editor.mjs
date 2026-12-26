@@ -125,6 +125,34 @@ export async function neverLost(s, base, axe, out) {
   await p.waitForURL(/\/my-files|\/archive/);
 }
 
+// An uploaded sound opens in the editor from a file or a lesson. It is nowhere else yet, so leaving asks at once.
+export async function uploadKept(s, base) {
+  const { p } = s;
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.goto(`${base}/my-files?as=teacher`); await button(p, '+ New').waitFor({ timeout: 30000 });
+  const data = await p.evaluateHandle((bytes) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(bytes)], 'Bus stop.wav', { type: 'audio/wav' })); return d; }, [...wav(4)]);
+  for (const type of ['dragenter', 'dragover', 'drop']) await p.locator('.ma-main, main').first().dispatchEvent(type, { dataTransfer: data });
+  await editor(p); const q = askBox(p), box = p.getByRole('dialog', { name: 'Recording editor' });
+  await p.locator('.ed-mark .suite-icon').last().click(); await q.waitFor({ timeout: 10000 });
+  for (const name of ['Discard recording', 'Save and leave']) await button(p, name).waitFor();
+  await button(p, 'Keep editing').click(); await q.waitFor({ state: 'detached' }); assert.equal(await clips(p) > 0, true);
+  await p.locator('.ed-mark .suite-icon').last().click(); await q.waitFor(); await button(p, 'Save and leave').click(); await box.waitFor({ state: 'detached', timeout: 60000 });
+  await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/teacher1/archive/') && v.name === 'Bus stop'));
+}
+
+// An invitation from a colleague to record together, as it reads on Home and in the chat.
+export async function invitation(s, base) {
+  const { p } = s;
+  const id = await p.evaluate(async () => { window.open = () => null; const { startSessionWith } = await import('/src/pages/StudioSession.tsx'); return startSessionWith({ key: 'teacher2', name: 'Sofia', role: 'teacher' }, [{ key: 'teacher1', name: 'Me', role: 'teacher' }], 'Podcast'); });
+  const said = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).filter((v) => /recording studio: Podcast/.test(JSON.stringify(v))).map((v) => [v.last?.text ?? v.last ?? v.text ?? ''].map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))[0]));
+  assert(said.length >= 2, 'the message and the chat it is in'); for (const x of said) assert.doesNotMatch(x, /https?:/);
+  await p.goto(`${base}/?as=teacher`); await p.getByText(/Join me in the recording studio: Podcast/).first().waitFor({ timeout: 30000 });
+  assert.doesNotMatch(await p.locator('main').first().innerText(), /media\/together/);
+  await p.getByText(/Join me in the recording studio: Podcast/).first().click();
+  const link = p.getByRole('link', { name: 'Join the recording' }).last(); await link.waitFor({ timeout: 30000 });
+  assert.match(await link.getAttribute('href'), new RegExp(`/media/together/${id}$`));
+}
+
 export async function controlsInReach(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
@@ -139,6 +167,7 @@ export async function controlsInReach(s, base, axe, out) {
   await lane.click({ position: { x: 20, y: 20 } });
   // Picking clears the selection, so select again with the clip still picked.
   await p.mouse.move(box.x + 200, ruler.y + ruler.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 300, ruler.y + ruler.height / 2, { steps: 5 }); await p.mouse.up();
+  await button(p, 'Cut this part').waitFor(); // in the pane, though a clip was picked before
   await p.keyboard.press('Delete');
   await p.waitForFunction(() => /^Cut \d+:\d\d\.\d – \d+:\d\d\.\d from every track\. Ctrl\+Z puts it back\.$/.test(document.querySelector('.ed-note span')?.textContent ?? ''));
   assert.equal(await clips(p), 3, 'the stretch went, not the clip');

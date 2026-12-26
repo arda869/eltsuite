@@ -53,6 +53,9 @@ export async function markers(s, base, axe, out) {
   for (const [width, height] of [[1024, 640], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(250); await inside(p, card, `the marker’s card at ${width}`); }
   await card.getByLabel('Name', { exact: true }).fill('Maya'); assert.equal(await p.locator('.sx-flag').count(), 1, 'P in a name adds no marker');
   await p.keyboard.press('Escape'); await p.waitForFunction(() => document.activeElement?.matches('.sx-flag')); await tools(p); await part(p, 'Pause points'); assert.match(await p.locator('.lt-points').innerText(), /0:07\.0\s*What does Maya ask Tom\?/);
+  // One press adds a pause point, open at its question.
+  await playhead(p, 9); await button(p, 'Add a pause point').click(); await p.waitForFunction(() => document.activeElement?.matches('.sx-card textarea')); assert.equal(await card.getByRole('switch', { name: 'Pause point' }).isChecked(), true);
+  await p.keyboard.type('Play it again?'); await card.getByRole('button', { name: 'Delete' }).click(); await card.waitFor({ state: 'detached' });
   await playhead(p, 12); await p.keyboard.press('p'); await flag(p, 'Marker').waitFor(); // a plain one stays with the teacher
   await quiet(p); await choose(p, 'File', 'Save as a new recording…'); await p.locator('.ask-input').fill('After the film 2'); await button(p, 'Save').last().click();
   await p.waitForFunction(({ c, n }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.startsWith(`classes/${c}/media/`) && k.split('/').length === 4 && v.pauses?.length).length === n, { c: demo.classId, n: 1 }, { timeout: 60000 });

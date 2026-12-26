@@ -6,7 +6,7 @@ import { NSelect } from '../components/Select';
 import { Fold } from '../components/Fold';
 import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
-import { longPauses, pausePoints, slowLength, slowName, spokenLines, voiceSpans, type Span } from '../lib/listening';
+import { longPauses, MOST_POINTS, pausePoints, slowLength, slowName, spokenLines, voiceSpans, type Span } from '../lib/listening';
 import { evenGain } from '../lib/loudness';
 import { type Clip, type Marker, type Project, type Track } from '../lib/mix';
 import type { PeakIndex } from '../lib/sound';
@@ -52,12 +52,12 @@ function useVoices(p: Project, sources: Record<string, Float32Array>, rate: numb
   }, [need, peaks, sources, rate]);
 }
 
-export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker, onEven, onRepeats, onShorten, onSlower, onAgain }: {
+export function ListeningTools({ p, heard, rate, levels, onPausePoint, onOpenMarker, onEven, onRepeats, onShorten, onSlower, onAgain }: {
   p: Project;
   heard: { project: Project; sources: Record<string, Float32Array> };
   rate: number;
   levels: Record<string, Level>;
-  onMarker: () => void;
+  onPausePoint: () => void;
   onOpenMarker: (m: Marker) => void;
   onEven: (on: boolean) => void;
   onRepeats: (how: 'line' | number) => void;
@@ -84,7 +84,7 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
             {points.map((m) => <li key={m.id}><button type="button" onClick={() => onOpenMarker(m)}><b>{short(m.t)}</b><span>{m.ask?.trim() || m.name}</span></button></li>)}
           </ol>
         ) : <span className="hint">The learner’s player stops at a pause point for a question.</span>}
-        <button type="button" className="btn small-btn lt-fit" onClick={onMarker}>Add a marker</button>
+        <button type="button" className="btn small-btn lt-fit" disabled={points.length >= MOST_POINTS} onClick={onPausePoint}>Add a pause point</button>
       </>)}
       {fold('gaps', 'Gaps to repeat', '', spoken ? (
         <>
@@ -166,7 +166,7 @@ export function SlowerWindow({ p, title, onMake, onClose }: { p: Project; title:
 
 // The card of a marker, under its flag. It stays inside the window and scrolls when there is little room.
 export const WAITS = [{ s: 0, label: 'Until they press Play on' }, { s: 5, label: '5 seconds' }, { s: 10, label: '10 seconds' }, { s: 20, label: '20 seconds' }];
-export function MarkerCard({ marker: m, at, full, onChange, onDelete, onClose }: { marker: Marker; at: () => DOMRect | undefined; full: boolean; onChange: (patch: Partial<Marker>, group?: string) => void; onDelete: () => void; onClose: () => void }) {
+export function MarkerCard({ marker: m, question, at, full, onChange, onDelete, onClose }: { marker: Marker; /** Opens at the question, for a pause point that was just added. */ question?: boolean; at: () => DOMRect | undefined; full: boolean; onChange: (patch: Partial<Marker>, group?: string) => void; onDelete: () => void; onClose: () => void }) {
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ opacity: 0 });
   const id = useId();
@@ -180,7 +180,7 @@ export function MarkerCard({ marker: m, at, full, onChange, onDelete, onClose }:
   const latest = useRef(onClose);
   latest.current = onClose;
   useEffect(() => {
-    card.current?.querySelector('input')?.focus();
+    card.current?.querySelector<HTMLElement>(question ? 'textarea' : 'input')?.focus();
     const away = (e: MouseEvent) => { const el = e.target as HTMLElement; if (!card.current?.contains(el) && !el.closest('.sx-flag, .sel-list')) latest.current(); };
     document.addEventListener('mousedown', away);
     let later = 0;

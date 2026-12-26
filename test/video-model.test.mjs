@@ -151,3 +151,16 @@ test("a clip can be split inside its fades", () => {
     assert.equal(m.validProject({ ...p, tracks: [{ ...m.track("video", "Video 1"), clips: [a, b] }] }), true);
   }
 });
+
+test("a stretch is cut out of every track, or is all that is left", () => {
+  const p = { ...m.blankProject(), tracks: [m.track("video", "Video 1"), m.track("audio", "Sound 1")] };
+  const at = (x) => x.tracks.map((t) => t.clips.map((c) => [c.at, c.in, c.out].map((v) => +v.toFixed(3))));
+  p.tracks[0].clips = [{ ...m.clipFor(asset, 0), out: 3, fadeIn: 1, fadeOut: 1 }, { ...m.clipFor(asset, 5), out: 2 }];
+  p.tracks[1].clips = [{ ...m.clipFor(asset, 1), out: 4, speed: 2 }, { ...m.clipFor(asset, 2.99), out: 1 }];
+  const cut = ops.cutStretch(p, 0.5, 2), kept = ops.keepStretch(p, 0.5, 2);
+  assert.deepEqual(at(cut), [[[0, 0, 0.5], [0.5, 2, 3], [3.5, 0, 2]], [[0.5, 2, 4], [1.49, 0, 1]]]);
+  assert.deepEqual(at(kept), [[[0, 0.5, 2]], [[0.5, 0, 2]]]);
+  // An edge a hair inside a clip leaves the clip, not a sliver.
+  assert.deepEqual(at(ops.cutStretch(p, 2.99, 5))[0], [[0, 0, 2.99], [2.99, 0, 2]]);
+  assert(m.validProject(cut) && m.validProject(kept));
+});
