@@ -26,6 +26,7 @@ export const isMiniLook = (v: unknown): v is MiniLook => MINI_LOOKS.some(([k]) =
 // What’s missing. change: what happens (CHANGE). things: the most on the tray. see: seconds to look, 0 by how many there are.
 // rounds. by: 0 choose, 1 type, 2 say. frame: the sentence the thing goes into, with … for it.
 // Track dash. pace: 0 calm, 1 normal, 2 fast. blocks: what lies on the tracks, 0 nothing, 1 some, 2 many. rounds: how many questions, 0 for all.
+// Double or nothing. rounds: how many questions a go has. keep: false when learners can't put their coins away and start a new pile.
 // The sentence games (sentences.ts). capitals: words keep the capital that starts a sentence. plays: how many times a sentence
 // can be heard in Echo cave, once when it isn't set.
 export type MiniSettings = {
@@ -33,7 +34,7 @@ export type MiniSettings = {
   size?: number; row?: number; give?: boolean; best?: number;
   each?: number; why?: number; computer?: boolean;
   change?: number; things?: number; see?: number; rounds?: number; by?: number; frame?: string;
-  pace?: number; blocks?: number;
+  pace?: number; blocks?: number; keep?: boolean;
   capitals?: boolean; plays?: number;
 };
 // A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
@@ -59,8 +60,8 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   // The clue is the group here.
   { k: 'sort', name: 'Speed sort', line: 'Send each word to the truck of its group.', min: 4, labels: ['Word', 'Group'], looks: true, words: ['group', 'categories', 'sorting', 'classify'], about: 'Words come along a belt, a little faster each time. Learners send each one to the truck of its group. Use two to four groups. You see each answer as they play.' },
   { k: 'track', name: 'Track dash', line: 'Run through the right answer. Jump and dodge on the way.', min: 2, looks: true, labels: ['Answer', 'Question or clue'], paper: 'Questions, each with answers to circle.', optional: true, words: ['run', 'race', 'quiz', 'gap', 'choose', 'grammar', 'questions', 'multiple choice', 'reflexes'], about: 'Learners read the question and steer a runner to the track with the right answer. Between questions they jump, slide and collect stars. You see each answer as they play.' },
-  { k: 'ladder', name: 'Top prize', line: 'Answer the questions and climb to the top prize.', min: 1, looks: true, labels: ['Answers', 'Question'], words: ['quiz'], about: 'Learners answer questions to climb to the top prize.' },
-  { k: 'double', name: 'Double or nothing', line: 'A right answer doubles your coins. A wrong one takes them all.', min: 1, looks: true, labels: ['Answers', 'Question'], words: ['quiz'], about: 'A right answer doubles your coins. A wrong one takes them all.' },
+  { k: 'ladder', name: 'Top prize', line: 'Answer the questions and climb to the top prize.', min: 3, looks: true, labels: ['Answer', 'Question'], paper: 'Questions, each with answers to circle.', words: ['quiz', 'multiple choice', 'questions', 'grammar', 'revision', 'money', 'game show', 'climb', 'choose', 'test'], about: 'Learners answer up to ten questions, and each right answer is worth more. A wrong answer ends the go, but some steps are safe. There are three helps to use once each. You see each answer as they play.' },
+  { k: 'double', name: 'Double or nothing', line: 'A right answer doubles your coins. A wrong one takes them all.', min: 3, looks: true, labels: ['Answer', 'Question'], paper: 'Questions, each with answers to circle.', words: ['quiz', 'multiple choice', 'questions', 'grammar', 'revision', 'money', 'coins', 'risk', 'choose', 'test'], about: 'Learners start with 100 coins. A right answer doubles them, and a wrong one takes them all. They can keep their coins and start a new pile. Questions that go wrong come back later. You see each answer as they play.' },
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the one you heard.', min: 2, labels: ['Word', 'Similar words'], looks: true, group: 'sounds', words: ['listening', 'minimal pairs', 'pronunciation', 'sounds'], about: 'Learners hear a word and look for it among similar ones, on signs that animals carry past. They photograph the animal with the word they heard. You see each answer as they play.' },
   { k: 'drums', name: 'Stress drums', line: 'Tap a word’s rhythm, its strong syllable on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], looks: true, group: 'sounds', words: ['word stress', 'pronunciation', 'syllables', 'rhythm'], about: 'Learners read a word and tap its rhythm on two drums, with the strong syllable on the big one. Then they hear how it should go. You see each answer as they play.' },
   { k: 'potato', name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], looks: true, group: 'sounds', optional: true, words: ['speaking', 'vocabulary', 'warmer', 'categories', 'quick answers'], about: 'Learners say something that fits the topic, then pass the potato on before it goes off. It works on one screen for the whole class, or between learners’ own screens. Nothing they say is recorded or checked.' },
@@ -74,9 +75,9 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
 export const MINI_SETTINGS: MiniSettings = { time: 0, lives: 3, shuffle: true, sound: true };
 export const miniLabels = (k: string): [string, string] => MINI_GAMES.find((g) => g.k === k)?.labels ?? ['Word', 'Clue'];
 /** What the part of the settings with its lines is called. */
-export const miniSection = (k: string) => { const [a, b] = miniLabels(k); return MINI_GAMES.find((g) => g.k === k)?.one ? `${a}s` : `${a}s and ${b.toLowerCase().replace(/s?$/, 's')}`; };
+export const miniSection = (k: string) => { if (k === 'ladder' || k === 'double') return 'Questions and answers'; const [a, b] = miniLabels(k); return MINI_GAMES.find((g) => g.k === k)?.one ? `${a}s` : `${a}s and ${b.toLowerCase().replace(/s?$/, 's')}`; };
 /** The same on a tab, where a long one leaves no room for the others. */
-export const miniTab = (k: string) => { const all = miniSection(k); return all.length > 16 ? all.split(' and ')[0] : all; };
+export const miniTab = (k: string) => { const all = miniSection(k); return k === 'ladder' || k === 'double' ? 'Questions' : all.length > 16 ? all.split(' and ')[0] : all; };
 export const miniGroup = (k: string): MiniGroup => MINI_GAMES.find((g) => g.k === k)?.group ?? 'words';
 // The groups that have a game, each with its games.
 export const miniGroups = () => MINI_GROUPS.map((g) => ({ ...g, games: MINI_GAMES.filter((x) => miniGroup(x.k) === g.k) })).filter((g) => g.games.length);
@@ -92,7 +93,7 @@ export const playable = (items: MiniItem[], game?: MiniKind) => {
   const optional = MINI_GAMES.find((g) => g.k === game)?.optional;
   // Wrong answers typed with a right one (went | goed) are only for the games that show them.
   const alone = game && WORDS.includes(game);
-  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)));
+  return items.map((i) => ({ w: (alone ? i.w.split('|')[0] : i.w).trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)) && ((game !== 'ladder' && game !== 'double') || !!i.w.split('|')[0].trim()));
 };
 /** The look this game is played in: the teacher's choice, or the class's. A game with one world has the young look. */
 export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult'): MiniLook => (MINI_GAMES.find((g) => g.k === game.game)?.looks ? game.look ?? usual : 'young');

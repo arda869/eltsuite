@@ -18,10 +18,11 @@ export { COMPUTER } from './classicRules';
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
  * (kinds.ts, steps). t: when it was over, in game seconds.
  * q: what was picked first, where an answer has two parts (the square, the odd one). c: it was the computer's go. b: points more.
+ * s: which helps were used on it, a bit for each. g: hands counted for each answer. z: the pile after it (prizeRules.ts, pileOf).
  * d: which parts are put right, a bit for each, where they go in any order (Bug hunt; p counts them).
  * f: when it was asked the last time, in a game where a wrong one comes back later.
  * v: what each person has chosen, while a group agrees; k: how many times they have agreed on this one. Nothing is ever undefined: the play is saved with the answers. */
-export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number; q?: number; d?: number; c?: 1; b?: number; k?: number; f?: number; v?: Record<string, { k: number; c: string }> };
+export type MiniMark = { r?: 1; x?: 1; o?: 1; n?: number; h?: number; w?: string[]; y?: string[]; u?: string; p?: number; t?: number; q?: number; d?: number; c?: 1; b?: number; k?: number; f?: number; s?: number; g?: number[]; z?: number[]; v?: Record<string, { k: number; c: string }> };
 /** Where something people steer together is going (the runner in Maze run). t: said at this game second. u: by whom.
  * v: whatever the world needs, plain data only. The newest one counts, whoever gave it. */
 export type MiniSteer = { t: number; u: string; v: unknown };
@@ -201,6 +202,9 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
     const q = m.f !== was.f ? m.q : now.q ?? m.q; if (q !== undefined) next.q = q;
     if (m.c) next.c = 1;
     if (m.b) next.b = m.b;
+    if (m.s) next.s = (now.s ?? 0) | m.s;
+    if (m.g && JSON.stringify(m.g) !== JSON.stringify(was.g)) next.g = m.g;
+    if (m.z && m.z[0] > (now.z?.[0] ?? 0)) next.z = m.z;
     if (m.r) { delete next.x; delete next.o; next.r = 1; next.t = m.t ?? 0; if (m.u) next.u = m.u; }
     out.a[i] = next;
   }
@@ -212,14 +216,15 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
 }
 
 /** 20 for a word right first time, 10 when it took more tries. It is for the game only: it never counts as a mark. */
-export const scoreOf = (play: MiniPlay) => Object.values(play.a).reduce((n, m) => n + (m.r && !m.c ? (m.n ? 10 : 20) + (m.b ?? 0) : 0), 0);
+export const scoreOf = (play: MiniPlay, game?: MiniGame): number => (game && kindOf(game.game).score?.(game, play)) ?? Object.values(play.a).reduce((n, m) => n + (m.r && !m.c ? (m.n ? 10 : 20) + (m.b ?? 0) : 0), 0);
 
 /** The words that took more than one try, or were not got. */
 export function missedWords(game: MiniGame, play: MiniPlay): MiniItem[] {
-  return wordsOf(game, play).filter((_, i) => { const m = markOf(play, i); return !m.c && (!m.r || !!m.n); });
+  const { stops } = kindOf(game.game);
+  return wordsOf(game, play).filter((_, i) => { const m = markOf(play, i); return !m.c && (!m.r || !!m.n) && (!stops || !!m.n); });
 }
 export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
-  return { score: scoreOf(play), right: rightCount(play), total: wordsOf(game, play).filter((_, i) => !markOf(play, i).c).length, seconds: Math.round(play.e), missed: missedWords(game, play).map(kindOf(game.game).name) };
+  return { score: scoreOf(play, game), right: rightCount(play), total: wordsOf(game, play).filter((_, i) => !markOf(play, i).c).length, seconds: Math.round(play.e), missed: missedWords(game, play).map(kindOf(game.game).name) };
 }
 
 // Saved with a learner's answers ---------------------------------------------------

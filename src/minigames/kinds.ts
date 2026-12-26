@@ -1,5 +1,6 @@
 import { MISSING, NOUGHTS, ODD } from './classicKinds';
 import { TRACK } from './dashKinds';
+import { DOUBLE, LADDER } from './prizeKinds';
 import type { Here } from './classicRules';
 import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
 import type { MiniPlay } from './rules';
@@ -79,9 +80,13 @@ export type KindRules = {
   steers?: true;
   /** Settings that mean nothing here. */
   hide?: ('time' | 'lives' | 'shuffle')[];
+  /** The question and its answers are on one large card of their own (QuizCard.tsx), and the scene stands over or beside it. */
+  card?: true;
+  /** One wrong answer ends it, so what was never asked wasn't missed. */
+  stops?: true;
+  /** What it is worth, where that isn't points for each answer. */
+  score?: (game: MiniGame, play: MiniPlay) => number;
   /** What the plate says now, what there is to answer with, and a line under the plate's question. */
-  /** The question is on one card with its answers, in the lower half of the frame. */
-  card?: boolean;
   plate?: (c: Ctx) => string; panel?: (c: Ctx) => Panel | null; note?: (c: Ctx) => string;
   /** About how many letters the longest thing on the plate has. */
   letters?: (game: MiniGame) => number;
@@ -90,7 +95,7 @@ export type KindRules = {
   /** What happens by itself, the same whichever screen notices: the computer's go, the sides, what a group agreed. */
   auto?: (c: Ctx) => MiniPlay;
   /** Beside the score, and in its place when there are icons: whose turn it is and who has won what. */
-  facts?: (c: Ctx) => { text: string; icon?: 'x' | 'o'; now?: boolean }[];
+  facts?: (c: Ctx) => { text: string; icon?: 'x' | 'o' | 'coin'; now?: boolean; /** Read before it by a screen reader. */ say?: string }[];
   /** How it ended. stars: null for none; left out: the usual ones. */
   result?: (c: Ctx) => { title: string; line: string; stars?: number | null } | null;
   /** The teacher's one line about it. */
@@ -105,8 +110,6 @@ const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
-  ladder: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, card: true, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
-  double: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, card: true, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
   balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number.' },
@@ -120,6 +123,6 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   train: { tall: true, ...SENTENCE('train'), ask: (i) => i.c || 'Put the words in order.', rush: { name: 'The train leaves', hint: 'It waits longer for a longer sentence. Turned off, it waits until the sentence is ready.', ends: (i) => trainLeaves(tokensOf(sentenceOf(i.w)).length) }, touch: 'Tap the words in order, or drag them to the train.', keys: 'Or press the first letter of a word.' },
   bugs: { tall: true, ...SENTENCE('bugs'), ask: (i) => { const n = huntOf(i).bugs.length; return n === 1 ? 'Find the mistake and correct it.' : `Find ${n} mistakes and correct them.`; }, plain: 'mend', steps: (i) => huntOf(i).bugs.map((b) => b.put.join(' ')), touch: 'Tap a word that is wrong, then choose the right one. Some bugs sit on words that are fine.', keys: 'Or use Tab and Enter.' },
   echo: { tall: true, ...SENTENCE('echo'), ask: (i) => i.c || 'Listen, then build the sentence.', touch: 'Tap Listen, then tap the bubbles in order.', keys: 'Or press the space bar, then the first letter of each word.' },
-  noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK,
+  noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK, ladder: LADDER, double: DOUBLE,
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });

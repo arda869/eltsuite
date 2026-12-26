@@ -106,7 +106,7 @@ export type Place = { cut?: RegExp; /** The game shows it by itself, without its
 const WHOLE: Place = {}, PARTS = /\|/, LIST = /[,;/\n]+/;
 const PICTURES: Partial<Record<MiniKind, Partial<Record<Side, Place>>>> = {
   bridge: { c: WHOLE }, popup: { w: WHOLE, c: WHOLE }, maze: { w: WHOLE, c: WHOLE }, balloon: { w: WHOLE, c: WHOLE }, fruit: { w: WHOLE, c: WHOLE }, sort: { w: WHOLE, c: WHOLE },
-  track: { w: { cut: PARTS, alone: true }, c: WHOLE }, safari: { w: WHOLE, c: { cut: LIST } }, drums: { w: WHOLE }, potato: { w: WHOLE }, train: { c: WHOLE }, echo: { c: WHOLE }, bugs: { w: WHOLE },
+  track: { w: { cut: PARTS, alone: true }, c: WHOLE }, ladder: { w: { cut: PARTS, alone: true }, c: WHOLE }, double: { w: { cut: PARTS, alone: true }, c: WHOLE }, safari: { w: WHOLE, c: { cut: LIST } }, drums: { w: WHOLE }, potato: { w: WHOLE }, train: { c: WHOLE }, echo: { c: WHOLE }, bugs: { w: WHOLE },
   noughts: { w: WHOLE, c: { cut: PARTS } }, odd: { w: { cut: /[,|]/, alone: true } }, missing: { w: { alone: true } },
 };
 /** Whether a picture can stand in this field of this game, and how. */
@@ -131,7 +131,9 @@ export function withPicture(it: MiniItem, side: Side, k: number, src: string, ab
 /** What stands beside an item's words, for a copy of it whose words were tidied. */
 export const besideWords = (it: MiniItem): Partial<MiniItem> => ({ ...(it.p?.some(Boolean) ? { p: it.p } : {}), ...(it.cp?.some(Boolean) ? { cp: it.cp } : {}), ...(it.about && Object.keys(it.about).length ? { about: it.about } : {}), ...(it.rich && (it.rich.w || it.rich.c) ? { rich: it.rich } : {}) });
 /** The games whose second column is a clue, which a picture can stand for on its own. */
-const CLUED: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'train', 'echo'];
+const CLUED: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'ladder', 'double', 'train', 'echo'];
+/** Several answers typed together in the first column, the right one first. */
+const LISTED: MiniKind[] = ['track', 'ladder', 'double'];
 /** Its clue is a picture, with or without words. */
 export const picturedClue = (it: MiniItem, k?: MiniKind) => (!k || CLUED.includes(k)) && !!pictureAt(it, 'c');
 
@@ -161,7 +163,7 @@ function dressed(k: MiniKind, side: Side, it: MiniItem, cut = cutOf(k, side, it)
 }
 /** The answers a teacher gave together, to choose between. */
 function choicesIn(k: MiniKind, it: MiniItem): Said[][] {
-  if (k === 'track' || k === 'odd') return [dressed(k, 'w', it)];
+  if (LISTED.includes(k) || k === 'odd') return [dressed(k, 'w', it)];
   if (k === 'noughts') return it.c.includes('|') ? [dressed(k, 'c', it)] : [];
   if (k === 'safari') return [[...dressed(k, 'w', it), ...dressed(k, 'c', it)]];
   return [];
@@ -180,7 +182,7 @@ export function wardrobeOf(game: Pick<MiniGame, 'game' | 'items'>): Wardrobe | n
     // Answers that stand together are the first to be hung, so what is fair for them is what is found.
     for (const s of choicesIn(k, it)) hang(k === 'noughts' ? 'c' : 'w', s.length > 1 ? fair(s.map((x) => x.d)).map((d, i) => ({ w: s[i].w, d })) : s);
     if (k === 'odd') { hang('c', dressed(k, 'c', it, /\s+\/\s+|\s*;\s*/)); continue; }
-    if (k !== 'track' && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true } : x.d })));
+    if (!LISTED.includes(k) && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true } : x.d })));
     if (!(k === 'noughts' && it.c.includes('|')) && k !== 'safari') hang('c', dressed(k, 'c', it).map((x) => (k === 'bugs' ? { w: x.w, d: { ...x.d, late: true } } : x)));
     // Hot potato reads its topic and its example in one line.
     if (k === 'potato') { const [w] = dressed(k, 'w', it), [c] = dressed(k, 'c', it); if (w && c && (w.d.nodes || c.d.nodes || w.d.pic)) hang('w', [{ w: `${w.w} (${c.w}…)`, d: { ...w.d, nodes: [...(w.d.nodes ?? [{ type: 'text', text: w.w }]), { type: 'text', text: ' (' }, ...(c.d.nodes ?? [{ type: 'text', text: c.w }]), { type: 'text', text: '…)' }] } }]); }

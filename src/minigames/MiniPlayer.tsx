@@ -4,6 +4,7 @@ import { kindOf, type Ctx } from './kinds';
 import { MiniAsk } from './MiniAsk';
 import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
 import { PlainGame } from './PlainGame';
+import { Coin, QuizCard } from './QuizCard';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, goOn, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, steered, tidy, timeLeft, wordsOf, type MiniAnswer, type MiniPlay } from './rules';
 import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { Sounds } from './sound';
@@ -178,7 +179,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
-  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, clues = useMemo(() => { const all = closet.look ? words.map((w) => askedOf(game.game, w, kind.ask(w), closet.look)) : [], up = Math.max(0, ...all.map((d) => raised(d?.nodes))); return { pic: all.some((d) => d?.pic) && !(kind.shown && state !== 'plain'), line: [1.2, 1.8, 2.4][up] }; }, [words, closet, state === 'plain']), word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0, ...clues }), [upright, ear, word, kind.plain, flat, clues]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, clues = useMemo(() => { const all = closet.look ? words.map((w) => askedOf(game.game, w, kind.ask(w), closet.look)) : [], up = Math.max(0, ...all.map((d) => raised(d?.nodes))); return { pic: all.some((d) => d?.pic) && !(kind.shown && state !== 'plain'), line: [1.2, 1.8, 2.4][up] }; }, [words, closet, state === 'plain']), word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ own: !!kind.card, upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0, ...clues }), [upright, ear, word, kind.plain, flat, clues, kind.card]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
@@ -307,7 +308,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // The result, once for each play that ends here.
   useEffect(() => {
     if (!over || !play || !inside || told.current === play.go) return;
-    told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
+    told.current = play.go; sounds.current!.play('end'); onDone?.(resultOf(game, play)); if (kind.card && ending) setSaid(`${stop(ending.title)}${ending.line ? ' ' + stop(ending.line) : ''}`); root.current?.querySelector<HTMLElement>('.mini-card .mini-go')?.focus({ preventScroll: true });
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A button in the picture goes when its word is over. The keyboard stays in the game.
@@ -325,11 +326,16 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (large && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setLarge(null); return; }
     if (e.key === 'Escape') { if (!over) pause(); return; }
     if (!running || over || typing) return;
+    // What stands on a card of its own says which keys press it.
+    const mine = /^[1-9a-z]$/i.test(e.key) ? root.current!.querySelector<HTMLElement>(`.mini-quiz [data-key~="${e.key.toLowerCase()}"]`) : null;
+    if (mine) { e.preventDefault(); if (!e.repeat && mine.getAttribute('aria-disabled') !== 'true') { mine.dispatchEvent(new CustomEvent('mini-keyed', { bubbles: true })); mine.click(); } return; }
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('.mini-quiz')) { e.preventDefault(); return; }
     const press = hits.find((h) => h.key === e.key), w = world.current, on = document.activeElement as HTMLElement | null;
     if (press) { e.preventDefault(); w?.press(press.id); return; }
     if (e.key in ARROWS) {
       e.preventDefault();
       if (w?.move) { w.move(ARROWS[e.key]); return; }
+      if (kind.card) { arrows(root.current!, on, ARROWS[e.key]); return; }
       const all = [...root.current!.querySelectorAll<HTMLElement>('.mini-hit, .mini-plain button:not(:disabled), .mini-ask button:not(:disabled)')], step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1, at = on ? all.indexOf(on) : -1;
       all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus();
       return;
@@ -398,8 +404,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   return (
     <MiniCloset.Provider value={closet}><div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare, wants) }}>
-      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { within.current = e.currentTarget.contains(e.relatedTarget); }} role="group" aria-label={title}
-        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
+      <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}${kind.card ? ' is-quiz' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { within.current = e.currentTarget.contains(e.relatedTarget); }} role="group" aria-label={title}
+        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, ...(shape.card ? { '--cx': `${shape.card.x}px`, '--cy': `${shape.card.y}px`, '--cw': `${shape.card.w}px` } : {}), '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : '')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
@@ -411,7 +417,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
               onClick={(e) => { if (e.detail === 0) world.current?.press(h.id); }}>{h.votes?.length ? <span className="mini-votes">{h.votes.map((n, k) => <i key={k}>{n}</i>)}</span> : null}</button>
           ))}</div>
         </div>}
-        {playing && state === 'plain' && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
+        {playing && kind.card && ctx && <QuizCard ctx={ctx} shape={shape} running={running} plain={state === 'plain'} aloud={!learner || people.length > 1 || people.some((p) => p.teacher)} reply={act.reply} sound={(n) => sounds.current!.play(n)} say={setSaid} onLook={(url, alt) => setLarge({ url, alt })} />}
+        {playing && state === 'plain' && !kind.card && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
         {playing && running && state === 'world' && kind.steers && <div className="mini-frame mini-steer" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           {STEERS.map(([to, name, d]) => <button key={to} type="button" className={'mini-pill mini-round is-' + to} aria-label={name} title={name} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); world.current?.move?.(to); }} onClick={(e) => { if (e.detail === 0) world.current?.move?.(to); }}><Icon d={d} /></button>)}
         </div>}
@@ -423,7 +430,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             {sound}
             {!fill && <button type="button" className="mini-pill mini-round" aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'} onClick={() => setWhole(!full)}><Icon d={full ? SMALL : BIG} /></button>}
           </div>
-          {asked && <div className={'mini-plate' + (kind.shown && state !== 'plain' ? ' mini-said' : '')} data-long={reads.length > 60 || undefined}>
+          {asked && !kind.card && <div className={'mini-plate' + (kind.shown && state !== 'plain' ? ' mini-said' : '')} data-long={reads.length > 60 || undefined}>
             {hearing && (muted ? <button type="button" className="mini-hear" aria-label="Turn sound on" title="Turn sound on" onClick={hear}><Icon d={MUTE} /></button>
               : reading && kind.listen === true ? <button type="button" className="mini-hear" aria-label="Show the word again" title="Show the word again" onClick={listen}><Icon d={EYE} /></button>
                 : <button type="button" className="mini-hear" aria-label="Listen again" title="Listen again" onClick={listen}><Icon d={LOUD} /></button>)}
@@ -432,7 +439,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           </div>}
           {left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
           <div className="mini-facts">
-            {signs ? facts.map((f, i) => <span key={i} className={'mini-pill' + (f.now ? ' mini-turn' : '')}>{f.icon && <Sign what={f.icon} />}{f.text}{f.now && <b className="mini-said">, now playing</b>}</span>) : <>
+            {signs ? facts.map((f, i) => <span key={i} className={'mini-pill' + (f.now ? ' mini-turn' : '')}>{f.say && <b className="mini-said">{f.say} </b>}{f.icon === 'coin' ? <Coin /> : f.icon && <Sign what={f.icon} />}{f.text}{f.now && <b className="mini-said">, now playing</b>}</span>) : <>
             {flat && words.length <= 12 ? <span className="mini-dots" role="img" aria-label={`${cap(kind.noun[0])} ${count} of ${words.length}`}>{words.map((_, i) => <i key={i} className={i + 1 === count ? 'is-now' : i < count ? 'is-done' : ''} />)}</span>
               : <span className={'mini-pill' + (flat ? ' mini-count' : '')}><b className={kind.talk ? undefined : 'mini-said'}>{cap(kind.noun[0])} </b>{count} / {words.length}</span>}
             {kind.talk ? <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>
@@ -494,6 +501,11 @@ function spareIn(e: HTMLElement, part: HTMLElement | null) {
   e.style.height = was; e.style.minHeight = '';
   const left = above > 0 && high - above >= Math.max(300, high * 0.55) ? high - above : high;
   return high > 240 && high < window.innerHeight ? Math.floor(left) : 0;
+}
+/** From answer to answer in the way the arrow points, and out of the last row to the helps. */
+function arrows(root: HTMLElement, on: HTMLElement | null, to: Move) {
+  const all = [...root.querySelectorAll<HTMLElement>('.mini-quiz-answers button, .mini-quiz-helps button, .mini-quiz-count button')], at = on ? all.indexOf(on) : -1, group = on?.closest<HTMLElement>('.mini-quiz-answers'), cols = Number(group?.dataset.cols) || 1, step = to === 'left' ? -1 : to === 'right' ? 1 : to === 'up' ? -cols : cols;
+  all[at < 0 ? 0 : (at + step + all.length) % all.length]?.focus();
 }
 const placeOf = (h: Hit) => ({ left: `${h.x * 100}%`, top: `${h.y * 100}%`, width: `${h.w * 100}%`, height: `${h.h * 100}%` });
 export default MiniPlayer;

@@ -218,8 +218,3 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini[data-look='adult'] .mini-tray li.is-gap { background: none; }
 .mini[data-look='adult'] .mini-tray.is-dark li { background: #22252f; }
 .mini[data-look='adult'] .mini-tray li.is-right { color: #fff; background: #1f5a4b; }
-
-/* Top prize and Double or nothing: the question is read first, large, on one card with its answers. Everything else is smaller. */
-.mini[data-game]:is([data-game='ladder'], [data-game='double']):is(.is-wide, .is-tall) .mini-plate { top: calc(var(--fy) + var(--fh) * 0.482); left: 50%; width: var(--plate-w); max-width: none; height: var(--plate); min-height: 0; padding: 0; transform: translateX(-50%); color: #2b2028; background: none; border: 0; box-shadow: none; font-size: var(--text); line-height: 1.15; }
-.mini:is([data-game='ladder'], [data-game='double']) .mini-plate:is(::before, ::after) { display: none; }
-.mini[data-look='adult']:is([data-game='ladder'], [data-game='double']):is(.is-wide, .is-tall) .mini-plate { color: #fff; }
