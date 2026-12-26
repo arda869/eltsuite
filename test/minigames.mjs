@@ -120,6 +120,12 @@ export async function minigameTyping(s, base) {
   const quiz = 'gets | get | getting | is get|He … up at seven.'; await has(quiz);
   const game = async (name) => { await p.getByRole('tab', { name: 'Game', exact: true }).click(); await p.getByRole('radio', { name }).check({ force: true }); };
   await game(/^Pop-ups/); await has('gets|He … up at seven.'); await game(/^Speed sort/); await has('gets|'); await p.getByText('Speed sort needs a group for each word.', { exact: false }).waitFor(); await game(/^Top prize/); await has(quiz);
+  // What to change in a Bug hunt stands in whole lines, not a word a line.
+  await p.goto(base + '/minigames'); await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: /^Sentence/ }).click(); await p.locator('.mk-cards').getByRole('button', { name: /^Bug hunt/ }).click(); await p.waitForURL('**/doc/*'); await p.getByLabel('Correct sentence 1', { exact: true }).or(p.locator('.mini-words [data-part="w"]').first()).first().click();
+  for (const t of ['I go home.', 'I go home.']) { await p.keyboard.type(t); await p.keyboard.press('Tab'); }
+  const line = p.locator('.mini-wrong li').first(); await line.waitFor(); const tall = await line.evaluate((e) => ({ h: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) || 20 }));
+  if (process.env.MINI_SHOTS) await p.screenshot({ path: `${process.env.MINI_SHOTS}/bugs.png` });
+  if (tall.h > tall.line * 3.5) throw Error(`A note under the sentences is ${tall.h} px tall.`);
   return s;
 }
 

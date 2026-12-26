@@ -118,8 +118,8 @@ export async function liveAnswers({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   const name = await T.evaluate((d) => JSON.parse(localStorage.mockfs)[`classes/${d.classId}/items/${d.itemId}`].title, d);
   await T.locator('.rp').getByRole('button', { name, exact: false }).first().click(); const game = T.locator('.rp-game[data-game="mini-mb"]');
   if (!(await game.waitFor({ timeout: 4000 }).then(() => true, () => false))) throw Error('Reports has no game: ' + (await T.locator('body').innerText()).slice(0, 900));
-  await until(T, 'Reports doesn’t have the score', async () => /Mia\s+Finished: 4 of 4 right · \d+ points\s+ticket/.test(await game.innerText()));
-  if (shots) await T.screenshot({ path: `${shots}/reports.png`, fullPage: true });
+  await until(T, 'Reports doesn’t have the score', async () => /Mia Chan\s+Finished: 4 of 4 right · \d+ points\s+ticket/.test(await game.innerText()));
+  if (shots) await game.screenshot({ path: `${shots}/reports.png` });
 }
 
 /** The answers in the picture on this screen: each with its place. */
