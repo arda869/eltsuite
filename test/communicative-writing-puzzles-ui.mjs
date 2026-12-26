@@ -198,8 +198,9 @@ try {
     await e.locator('.ca-editing-' + kind).or(edit).first().waitFor();
     if (await edit.isVisible()) await edit.click();
     await e.locator('.ca-editing-' + kind).waitFor(); await e.waitForTimeout(300);
-    if (!await e.locator('.ca-editing-' + kind + ' .ca-editor').isVisible()) await e.locator('.ca-editing-' + kind).click({ position: { x: 240, y: 24 } });
-    await e.locator('.ca-editing-' + kind + ' .ca-editor').waitFor();
+    // It is typed on as learners see it, and its settings are in the pane at the right.
+    await e.locator('.ca-editing-' + kind + ' .ca-typing').first().waitFor(); await e.locator('.ca-editing-' + kind).click({ position: { x: 240, y: 24 } });
+    await e.getByRole('button', { name: 'Settings', exact: true }).last().click(); await e.locator('.el-win').first().waitFor({ timeout: 8000 });
     await e.waitForTimeout(400);
     await shot(e, `${kind === 'passWrite' ? '4.15-pass-and-write' : '4.17-tiles'}-editor`);
   }

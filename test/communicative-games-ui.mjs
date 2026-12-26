@@ -202,14 +202,14 @@ try {
     await e.locator('.ca-editing-' + kind).or(edit).first().waitFor();
     if (await edit.isVisible()) await edit.click();
     await e.locator('.ca-editing-' + kind).waitFor(); await e.waitForTimeout(300);
-    if (!await e.locator('.ca-editing-' + kind + ' .ca-editor').isVisible()) await e.locator('.ca-editing-' + kind).click({ position: { x: 240, y: 24 } });
-    await e.locator('.ca-editing-' + kind + ' .ca-editor').waitFor();
+    // It is typed on as learners see it, and its settings are in the pane at the right.
+    await e.locator('.ca-editing-' + kind + ' .ca-typing').first().waitFor(); await e.locator('.ca-editing-' + kind).click({ position: { x: 240, y: 24 } });
+    await e.getByRole('button', { name: 'Settings', exact: true }).last().click(); await e.locator('.el-win').first().waitFor({ timeout: 8000 });
     await e.waitForTimeout(400);
-    await e.locator('.ca-editing-' + kind + ' .ca-editor').evaluate(x => x.scrollIntoView({ block: 'start' }));
     await shot(e, `${kind === 'snap' ? '4.19-snap' : '4.20-counters'}-editor`);
     if (kind === 'counters') {
       // Own lines: the teacher draws the lines a counter may follow.
-      await e.locator('.ca-editing-counters').getByRole('button', { name: /^Linked spaces/ }).click();
+      await e.locator('.el-win').getByRole('button', { name: /^More settings/ }).or(e.locator('.el-win summary', { hasText: 'More settings' })).first().click(); await e.locator('.el-win').getByRole('button', { name: /^Linked spaces/ }).or(e.locator('.el-win').getByRole('combobox', { name: /^Linked spaces/ })).first().click({ timeout: 8000 });
       await e.getByRole('option', { name: 'Only the lines you draw' }).click(); await e.waitForTimeout(300);
       await e.locator('.ct-draw').waitFor();
       await e.locator('.ct-draw').evaluate(x => x.scrollIntoView({ block: 'center' }));
