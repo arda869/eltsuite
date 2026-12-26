@@ -10,7 +10,7 @@ import { taskFrom } from './toLesson';
 /** The worksheet it prints as: the same as a lesson with only this task in it. */
 export async function toolSheet(docId: string, kind: ToolKind, title: string, tool: ToolContent, accent: string): Promise<string> {
   const [{ flattenWithSections }, { sheetPictures, sheetSounds }, { worksheetHtml }] = await Promise.all([import('../lib/worksheet'), import('../lib/sheetMedia'), import('../lib/worksheetHtml')]);
-  const { nodeId: _n, ...task } = await taskFrom(kind, title, tool, 'look');
+  const { nodeId: _n, ...task } = await taskFrom(kind, title, tool, 'look', undefined, async () => []); // there is nothing to listen to on paper
   const items = flattenWithSections([{ kind: 'task', ...task, title: '', instructions: kind === 'map' || kind === 'chart' ? '' : task.instructions }]);
   const space = 'doc:' + docId, [media, sounds] = await Promise.all([sheetPictures(space, items), sheetSounds(space, items)]);
   return worksheetHtml(title, items, { header: true, key: false, qr: false, paper: 'A4', columns: 1, accent, origin: location.origin, media, sounds });

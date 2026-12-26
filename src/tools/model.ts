@@ -40,6 +40,24 @@ export function toolMissing(kind: ToolKind, t?: ToolContent | null): string {
   return '';
 }
 
+/** A file its teacher hasn't named yet: “Untitled chart”, “Untitled chart (2)” (src/lib/sharedDocs.ts). */
+export const noName = (title: string) => /^Untitled (map|chart|conversation|writing task|pronunciation practice)( \(\d+\))?$/.test(title.trim());
+/** The start of what a teacher wrote: its first sentence, cut at a word when it is long. */
+const firstWords = (t: string) => {
+  const s = (t.trim().split(/\n|(?<=[.!?…])\s/)[0] ?? '').replace(/\s+/g, ' ').replace(/\.$/, '').trim();
+  return s.length <= 60 ? s : s.slice(0, 60).replace(/\s+\S*$/, '').replace(/[,;:]$/, '') + '…';
+};
+/** The title a file has inside it, or its first words; '' when there is nothing yet. */
+export function ownName(kind: ToolKind, t?: ToolContent | null): string {
+  if (kind === 'map' || kind === 'chart') { const own = (t?.figure?.title ?? '').replace(/\s+/g, ' ').trim(); return own === 'New map' ? '' : own.slice(0, 120); }
+  if (kind === 'talk') return firstWords(talkOf(t).scenario);
+  if (kind === 'write') return firstWords(writeOf(t).prompt);
+  const a = sayIn(t);
+  return (noName(a.title) ? '' : a.title.trim()) || firstWords(a.text);
+}
+/** What it is called where learners read it: the teacher's name for it, or while it has none, its own. */
+export const shownName = (title: string, kind: ToolKind, t?: ToolContent | null) => (noName(title) && ownName(kind, t)) || title;
+
 /** Where a file is used, newest first: “Demo class, Directions”. */
 export const usesOf = (used?: Record<string, UsedIn>) => Object.values(used ?? {}).sort((a, b) => b.at - a.at);
 export function usedLine(used?: Record<string, UsedIn>): string {

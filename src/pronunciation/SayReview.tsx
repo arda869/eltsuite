@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import type { AnswerDoc } from '../lib/tasks';
 import { AiButton } from '../components/AiMark';
@@ -106,12 +106,10 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
 }
 
 function Card({ point: p, name, work, from, times, set, placeholder }: { point: Point; name: string; work?: boolean; from: From; times?: SayBack['times']; set: (p: Partial<Point>) => void; placeholder: string }) {
-  const [open, setOpen] = useState(false), writing = open || (!p.text && !p.out), { state, toggle } = usePlay(from), at = times?.find((t) => p.words.includes(t.w.toLowerCase())), was = useRef(!p.text);
-  // An empty card is written in at once, and stays open while the teacher writes.
-  useEffect(() => { if (was.current && p.text) setOpen(true); was.current = !p.text; }, [p.text]);
+  const [open, setOpen] = useState(!p.text), writing = open || (!p.text && !p.out), { state, toggle } = usePlay(from), at = times?.find((t) => p.words.includes(t.w.toLowerCase()));
   return <section className={'sy-sug' + (work ? ' try' : '') + (p.out ? ' is-out' : '')} aria-label={name}>
     <header><b>{name}</b>{p.ask && !p.out && <em>Not sure. Please listen.</em>}{p.out && <span>Left out</span>}</header>
-    {writing && !p.out ? <textarea rows={2} maxLength={600} aria-label={name} placeholder={placeholder} value={p.text} onChange={(e) => set({ text: e.target.value, ask: false })} /> : <p>{p.text}</p>}
+    {writing && !p.out ? <textarea rows={2} maxLength={600} aria-label={name} placeholder={placeholder} value={p.text} onChange={(e) => { setOpen(true); /* the box stays from the first letter on */ set({ text: e.target.value, ask: false }); }} /> : <p>{p.text}</p>}
     <footer>{p.out ? <button type="button" className="btn small-btn" onClick={() => set({ out: false, ask: false })}>Put it back</button> : <>
       {at && <button type="button" className="btn small-btn" onClick={() => void toggle({ s: at.s, e: at.e })}><UiIcon name={state === 'on' ? 'videoStop' : 'videoPlay'} size={16} /> Hear “{at.w.toLowerCase()}”</button>}
       {p.ask && <button type="button" className="btn small-btn" onClick={() => set({ ask: false })}>Keep it</button>}

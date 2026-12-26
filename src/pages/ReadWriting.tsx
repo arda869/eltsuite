@@ -11,7 +11,8 @@ import { CheckText, useEdit } from '../feedback/CheckFields';
 import { ClassMistakes } from '../feedback/ClassMistakes';
 import { CriteriaFields } from '../feedback/CriteriaMarks';
 import { TaskList, shortMark } from '../feedback/Given';
-import { checkRef, markOpened, mistakeRows, useChecks, type FeedbackCheck } from '../feedback/checks';
+import { checkRef, markOpened, useChecks, type FeedbackCheck } from '../feedback/checks';
+import { sentMistakes } from '../feedback/sent';
 import { givenOf, joinFeedback } from '../feedback/written';
 import { cleanFeedback, feedbackLine, type FeedbackChoice } from '../../functions/ai/feedback-choice.js';
 import { markOutOf, wholeMark } from '../../functions/ai/guides.js';
@@ -28,7 +29,7 @@ import { groupKey, isMarked } from '../lib/needs';
 import { bodyRef } from '../lib/privateBodyRef';
 import { textOf } from '../lib/questions';
 import { useClassAnswers } from '../lib/reports';
-import { notesNow, versionOf } from '../lib/versions';
+import { notesNow, versionOf, versionsOf } from '../lib/versions';
 import { taskRef, type AnswerDoc, type Mark } from '../lib/tasks';
 import { draftWriting } from '../tools/writingApi';
 import { MainNav } from './ColleaguesPage';
@@ -130,7 +131,12 @@ export default function ReadWriting() {
     }
   };
   if (task && !node) return <Navigate to={`/class/${classId}/lesson/${itemId}?task=${taskId}`} replace />;
-  const codes = c?.codes?.length ? c.codes : DEFAULT_CODES, none = texts.filter((t) => !t.check && !isMarked(t.mark)), summed = texts.flatMap((t) => (t.check ? [t.check as FeedbackCheck] : []));
+  const codes = c?.codes?.length ? c.codes : DEFAULT_CODES, none = texts.filter((t) => !t.check && !isMarked(t.mark));
+  // For the next lesson: what learners were sent, on the newest text that has been sent back. Nothing that is still here.
+  const summed = texts.flatMap((t) => {
+    const mine = notes.filter((n) => n.qid === qid && n.learnerUid === t.uid), sent = isMarked(t.mark) ? { text: t.text, notes: notesNow(mine, t.answer, qid) } : versionsOf(t.answer, qid, mine).filter((v) => isMarked(v.mark)).map((v) => ({ text: textOf(v.response), notes: v.notes })).at(-1);
+    return sent ? [{ uid: t.uid, name: t.name, mistakes: sentMistakes(sent.text, sent.notes, codes, [...(t.check?.edit?.marks ?? []), ...(t.check?.draft.marks ?? [])]) }] : [];
+  });
   return (
     <div className="shell k-check">
       <TopBar app="writing" title={task?.title || 'Texts to read'} path={c ? [{ label: c.name, to: `/class/${classId}` }] : [{ label: 'Writing feedback', to: '/writing-feedback' }]}><MainNav on="" /></TopBar>
@@ -143,7 +149,7 @@ export default function ReadWriting() {
                 <p>Learners get back: {feedbackLine(node.choice)}. You check each one before you send it.{node.choice.kind === 'mark' && ' Marks from AI are estimates.'}</p>
                 {error && <p role="alert">{error}</p>}
               </div>}
-              aside={summed.length > 0 ? <ClassMistakes rows={mistakeRows(summed)} many="texts" onOpen={go} /> : undefined}>
+              aside={summed.length > 0 ? <ClassMistakes rows={summed} many="texts" onOpen={go} /> : undefined}>
               {now && <OneText key={now.id + (now.check?.at ?? '')} t={now} node={node} title={task?.title ?? ''} codes={codes} classId={classId} edit={now.check ? edit : own[now.own] ?? {}} unsaved={unsaved} busy={!!asking} error={error} onAsk={() => void ask([now])}
                 change={(p) => (now.check ? change(p) : setOwn(now.own, p))} others={notesNow(notes, now.answer, qid).filter((n) => !n.check && n.qid === qid && n.learnerUid === now.uid)} />}
             </CheckQueue>}

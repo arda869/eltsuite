@@ -51,6 +51,7 @@
 /* Marking a piece of writing: the writing on the left, what you say about it on the right. */
 .mark-box { display: flex; flex-direction: column; gap: 24px; }
 .mark-block { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 24px; align-items: start; }
+.mark-block.is-say { grid-template-columns: minmax(0, 1fr); }
 .mark-block + .mark-block { padding-top: 24px; border-top: 1px solid var(--hair); }
 .mark-paper, .mk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .mk-asks { margin: 0; font: 500 16px/1.5 var(--serif); }

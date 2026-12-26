@@ -189,5 +189,103 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       if (s.errors.length) throw Error(s.errors.join('; '));
       return s;
     },
+    'A pronunciation practice and a chart keep what the teacher types, and a file with no name goes in a lesson under its own title': async (b) => {
+      const s = await session(b), p = s.p;
+      const made = (kind, tool) => p.evaluate(async ({ kind, tool }) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, '', '', tool ? { tool } : {}), { kind, tool });
+      await p.goto(`${BASE}/doc/${await made('say')}`);
+      const form = p.locator('.sy-form'), text = form.getByLabel('What learners record'), talk = form.getByLabel('Then they talk about'); await form.waitFor();
+      await text.click(); await p.keyboard.type('They live here now', { delay: 30 }); await talk.click(); await p.keyboard.type('Your week and mine', { delay: 30 });
+      want(await text.inputValue() === 'They live here now' && await talk.inputValue() === 'Your week and mine', 'Spaces went: ' + await text.inputValue() + ' / ' + await talk.inputValue());
+      await form.getByRole('button', { name: 'Add two words' }).click(); await form.getByLabel('Words 1, the first word').waitFor(); await p.waitForTimeout(200);
+      await p.keyboard.type('live'); await form.getByLabel('Words 1, the second word').fill('leave');
+      want(await form.getByLabel('Words 1, the first word').inputValue() === 'live', 'The new row does not have the cursor.');
+      await p.getByRole('radio', { name: 'They practise' }).click();
+      want(!/Listen to the words/.test(await p.locator('body').innerText()), 'Learners are told to listen with no examples.');
+      // A ready-made practice gets a row too.
+      await p.goto(`${BASE}/pronunciation`); await p.getByRole('button', { name: /Long and short vowels/ }).first().click(); await form.waitFor();
+      const rows = form.locator('.sy-pairs li'), had = await rows.count(); await form.getByRole('button', { name: 'Add two words' }).click(); await rows.nth(had).waitFor();
+
+      // A chart: 1,200 is a number, a word is not, and cells are pasted from a spreadsheet.
+      const figure = await p.evaluate(async () => { const { CHART_PRESETS } = await import('/src/figures/figureTemplates.ts'); return { ...structuredClone(CHART_PRESETS.find((x) => x.id === 'grouped-bars').figure), title: 'Coffee and tea' }; }), id = await made('chart', { figure });
+      await p.goto(`${BASE}/doc/${id}`);
+      const cell = p.locator('.dz-figure-data td input').nth(0), cells = p.locator('.dz-figure-data tbody tr').first().locator('input'); await cell.waitFor();
+      const value = cells.nth(1); await value.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('1,200'); await p.keyboard.press('Tab'); await p.waitForTimeout(200);
+      want(await value.inputValue() === '1200', '1,200 became ' + await value.inputValue());
+      await value.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('about 40'); await p.keyboard.press('Tab');
+      await p.getByRole('alert').filter({ hasText: 'about 40' }).waitFor(); want(await value.inputValue() === '1200', 'A word changed the figure to ' + await value.inputValue());
+      await value.evaluate((el) => { const d = new DataTransfer(); d.setData('text/plain', '2,500\t7\n3 100\t8'); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }); await p.waitForTimeout(200);
+      const grid = await p.locator('.dz-figure-data tbody tr').evaluateAll((trs) => trs.slice(0, 2).map((tr) => [...tr.querySelectorAll('input')].slice(1, 3).map((x) => x.value)));
+      want(JSON.stringify(grid) === '[["2500","7"],["3100","8"]]', 'Pasted cells are ' + JSON.stringify(grid));
+      want(await p.locator('.dz-figure-series input[type="color"]').count() > 0, 'The chart has no colours.');
+      await p.getByRole('button', { name: 'Type', exact: true }).click(); await p.getByRole('option', { name: 'Table', exact: true }).click(); await p.waitForTimeout(200);
+      want(!await p.locator('.dz-figure-series input[type="color"]').count(), 'A table has colours to choose.');
+      await p.waitForTimeout(1200);
+      await p.getByRole('button', { name: 'Add to a lesson' }).click(); await p.locator('.xt-lessons [role="radio"]').nth(1).click(); await p.getByRole('button', { name: 'Add to lesson', exact: true }).click(); await p.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\//);
+      const titles = await p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^classes\/[^/]+\/items\/[^/]+\/tasks\/[^/]+$/.test(k) && JSON.stringify(v.content ?? {}).includes('"title":"Coffee and tea"')).map(([, v]) => v.title));
+      want(titles.length === 1 && titles[0] === 'Coffee and tea', 'The task is called ' + titles);
+      if (s.errors.length) throw Error(s.errors.join('; '));
+      return s;
+    },
+    'What waits for a teacher: a recording and a conversation open their own pages, one card each, and the class summary counts what was sent': async (b) => {
+      const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+      const sayNode = { type: 'pronunciation', attrs: { id: 'say1', title: '', text: 'They live here.', pairs: [], sounds: [] } }, writeNode = { type: 'writing', attrs: { id: 'wr1', minWords: 0, getsBack: { kind: 'general', areas: [], guide: null } } };
+      await seed(s, [{ id: 'saytask', title: 'Live or leave?', content: page(sayNode) }, { id: 'writetask', title: 'A letter', content: page(writeNode) }]);
+      const mia = await p.evaluate(async ({ classId, itemId }) => {
+        const { doc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts'), fs = JSON.parse(localStorage.getItem('mockfs'));
+        const learners = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${classId}/learners/`) && v.authUid), [k, l] = learners.find(([, v]) => v.displayName === 'Mia Chan') ?? learners[0], learnerId = k.split('/').pop(), uid = l.authUid;
+        for (const x of Object.keys(fs)) if (x.startsWith(`classes/${classId}/answers/`)) await setDoc(doc({}, ...x.split('/')), { ...fs[x], toMark: [], checked: false, corrections: {} });
+        const answer = (taskId, qid, responses) => setDoc(doc({}, 'classes', classId, 'answers', `${taskId}_${uid}`), { itemId, taskId, learnerId, learnerUid: uid, checked: true, waiting: true, toMark: [qid], responses, submittedAt: Date.now(), at: serverTimestamp() });
+        for (const f of ['f1', 'f2']) await setDoc(doc({}, 'classes', classId, 'files', f), { name: f + '.webm', type: 'audio/webm', size: 9, parts: 1, owner: uid, learnerId: '', taskId: 'saytask', createdAt: serverTimestamp() });
+        await answer('saytask', 'say1', { say1: { files: [{ id: 'f1', name: 'f1.webm', secs: 4 }, { id: 'f2', name: 'f2.webm', secs: 5 }] } });
+        return { uid, name: l.displayName, answer: `classes/${classId}/answers/` };
+      }, { classId, itemId }), first = mia.name.split(' ')[0];
+      // Home: one card for two tries, with the learner and the practice, and it opens the page to check it on.
+      await p.goto(`${BASE}/`);
+      const card = p.locator('main').getByRole('link', { name: new RegExp(`${mia.name} recorded`) }); await card.first().waitFor();
+      want(await card.count() === 1 && /recorded “Live or leave\?” again/.test(await card.innerText()), 'Home says: ' + await card.allInnerTexts());
+      await card.click(); await p.waitForURL(/\/pronunciation\/check\//); await p.getByRole('heading', { name: 'How it sounded' }).or(p.locator('.chw')).first().waitFor();
+      // The class: Mark them opens the same page.
+      await p.goto(`${BASE}/class/${classId}`); await p.locator('.cw-needs').filter({ hasText: 'to mark' }).click(); await p.waitForURL(/\/pronunciation\/check\//);
+      const at = new URL(p.url()).pathname;
+      want(at === `/pronunciation/check/${classId}/${itemId}/saytask/say1`, 'Mark them opened ' + at);
+      // Answered, it waits nowhere.
+      await p.evaluate(async ({ classId, uid }) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, 'classes', classId, 'answers', `saytask_${uid}`), { marks: { say1: { score: null, comment: '', given: true, say: [{ file: 'f1' }, { file: 'f2' }] } }, waiting: false }); }, { classId, uid: mia.uid });
+      await p.goto(`${BASE}/`); await p.locator('main').waitFor(); await p.waitForTimeout(2500); want(!await card.count(), 'Home still has a card for a recording that was answered.');
+
+      // A conversation: the same strip on the class page, to its own page.
+      await p.evaluate(async ({ classId, uid, name }) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); const check = (id, turns) => setDoc(doc({}, 'classes', classId, 'feedbackChecks', 'talk_' + id), { kind: 'talk', taskKey: 'talk_act1', link: `/ai-conversation/check/${classId}/act1`, title: 'At the café', uid, name, itemId: '', sessionId: id, activityId: 'act1', turns, draft: { kind: 'general', areas: [], guide: null, well: 'You ask clearly.', quotes: [], fix: null, next: 'Say please.' }, mistakes: [], state: 'waiting', opened: false, edit: null, at: Date.now() }); await check('one', []); }, { classId, ...mia });
+      await p.goto(`${BASE}/class/${classId}`); const strip = p.locator('.cw-needs').filter({ hasText: 'conversation to check in “At the café”' }); await strip.click(); await p.waitForURL(new RegExp(`/ai-conversation/check/${classId}/act1`));
+      await p.locator('.chq-row').getByText('Didn’t say anything', { exact: false }).waitFor(); await p.locator('.chq-row').click(); await p.getByText(`${first} didn’t say anything in this conversation.`).waitFor();
+
+      // Writing: a code put on before the feedback is sent counts once it is sent, and so does one added after.
+      const read = `${BASE}/writing-feedback/read/${classId}/${itemId}/writetask/wr1`, sentence = 'My brother go there every day. He like the park.';
+      await p.evaluate(async ({ classId, itemId, uid, sentence, learnerId }) => { const { doc, setDoc, addDoc, collection, serverTimestamp } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'classes', classId, 'answers', `writetask_${uid}`), { itemId, taskId: 'writetask', learnerId: Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => k.startsWith(`classes/${classId}/learners/`) && v.authUid === uid)[0].split('/').pop(), learnerUid: uid, checked: true, waiting: true, toMark: ['wr1'], responses: { wr1: sentence }, submittedAt: Date.now(), at: serverTimestamp() });
+        window.__code = 0; }, { classId, itemId, uid: mia.uid, sentence });
+      const code = (quote, code) => p.evaluate(async ({ classId, itemId, uid, sentence, quote, code }) => { const { addAnnotation } = await import('/src/lib/annotations.ts'); await addAnnotation(classId, { taskId: 'writetask', target: 'answer', qid: 'wr1', learnerUid: uid, start: sentence.indexOf(quote), end: sentence.indexOf(quote) + quote.length, quote, kind: 'code', code, visibility: 'private', replies: [] }, itemId); }, { classId, itemId, uid: mia.uid, sentence, quote, code });
+      await p.goto(read); await p.locator('.chq-row').first().waitFor(); await code('go', 'Agr');
+      const next = p.getByRole('region', { name: 'For your next lesson' }); await p.waitForTimeout(500); want(!await next.count(), 'Marks nobody was sent are counted.');
+      await p.locator('.chq-row').first().click(); await p.getByRole('textbox', { name: 'What went well' }).fill('Your ideas are clear.'); await p.getByRole('textbox', { name: 'Try this next' }).fill('Look at your verbs.'); await p.getByRole('button', { name: /^Send/ }).last().click();
+      await next.getByText('Agreement', { exact: false }).waitFor(); want(/1 of 1 learner/.test(await next.innerText()), 'The summary says ' + await next.innerText());
+      await code('like', 'Gr'); await next.getByText('Grammar', { exact: true }).waitFor();
+      if (s.errors.length) throw Error(s.errors.join('; '));
+      return s;
+    },
+    'An AI conversation in which nothing was said tells the learner so, and lets them try again': async (b) => {
+      const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+      await seed(s, [{ id: 'talktask', title: 'At the café', content: page({ type: 'speakingPractice', attrs: { id: 'act2', title: 'At the café', scenario: 'Order a drink.', learnerRole: 'A customer', partnerRole: 'The waiter', level: 'B1', seconds: 120, focus: '', feedback: { kind: 'general', areas: [], guide: null } } }) }]);
+      await p.evaluate(async ({ classId }) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'classes', classId, 'speakingActivities', 'act2'), { id: 'act2', title: 'At the café', scenario: 'Order a drink.', learnerRole: 'A customer', partnerRole: 'The waiter', level: 'B1', seconds: 120, focus: '', feedback: { kind: 'general', areas: [], guide: null }, enabled: true }); }, { classId });
+      await p.goto(`${BASE}/learn/${itemId}?as=Mia&task=talktask`); await p.getByRole('button', { name: 'Start speaking' }).waitFor();
+      const kept = await p.evaluate(async ({ classId }) => {
+        const { doc, setDoc, getDoc } = await import('/test/mock/firestore.ts'), { getAuth } = await import('/test/mock/auth.ts'), { httpsCallable } = await import('/test/mock/functions.ts'), uid = getAuth().currentUser.uid, ref = doc({}, 'classes', classId, 'speakingActivities', 'act2', 'sessions', 'quiet');
+        await setDoc(ref, { uid, name: 'Mia Chan', config: { title: 'At the café', seconds: 120 }, startedAt: Date.now(), deadline: Date.now(), updatedAt: Date.now(), status: 'ended', turns: [{ role: 'partner', text: 'Hello.', at: 1 }] });
+        const said = (await httpsCallable({}, 'speakingTask')({ classId, activityId: 'act2', action: 'finish', sessionId: 'quiet' })).data;
+        return { said, check: (await getDoc(doc({}, 'classes', classId, 'feedbackChecks', 'talk_quiet'))).exists() };
+      }, { classId });
+      want(kept.said.silent && !kept.check, 'Nothing was said, but a teacher is asked to check it: ' + JSON.stringify(kept));
+      await p.getByText('We didn’t hear you say anything.').waitFor(); want(!await p.getByText('Well done.', { exact: false }).count(), 'It says well done.');
+      await p.getByRole('button', { name: 'Practise again' }).waitFor();
+      if (s.errors.length) throw Error(s.errors.join('; '));
+      return s;
+    },
   };
 };

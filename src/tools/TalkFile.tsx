@@ -6,7 +6,7 @@ import { FeedbackChoice } from '../feedback/FeedbackChoice';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { SpeakingActivity, TalkFeedback } from '../speaking/SpeakingActivity';
 import type { ChoiceFeedback } from '../speaking/types';
-import { AREAS, LEVELS, TALK_SECONDS, talkOf, type TalkContent, type ToolContent } from './model';
+import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, talkOf, type TalkContent, type ToolContent } from './model';
 import { talkNode } from './nodes';
 import { TwoHalves } from './TwoHalves';
 
@@ -14,8 +14,8 @@ import { TwoHalves } from './TwoHalves';
 
 export type HalfProps = { d: SharedDoc; title: string; tool: ToolContent; canEdit: boolean; mine: boolean; onChange: (t: ToolContent) => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> };
 /** The name, as in the bar. */
-export function NameField({ title, onTitle, onRename }: Pick<HalfProps, 'title' | 'onTitle' | 'onRename'>) {
-  return <div className="field"><span>Name</span><FileName className="tool-name" label="Name" value={title} maxLength={120} disabled={!onRename} onType={onTitle} onSave={(name) => onRename?.(name)} /></div>;
+export function NameField({ title, onTitle, onRename, own }: Pick<HalfProps, 'title' | 'onTitle' | 'onRename'> & { /** The name to offer while it has none. */ own: () => string }) {
+  return <div className="field"><span>Name</span><FileName className="tool-name" label="Name" value={title} suggest={noName(title) ? own : undefined} maxLength={120} disabled={!onRename} onType={onTitle} onSave={(name) => onRename?.(name)} /></div>;
 }
 
 /** An example of what comes back, for this choice: words that fit most situations, and the area when it is one of ours. */
@@ -35,7 +35,7 @@ export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRe
   const [back, setBack] = useState(false);
   const field = (label: string, key: 'learnerRole' | 'partnerRole', placeholder: string) => <label className="field"><span>{label}</span><input value={t[key]} maxLength={200} placeholder={placeholder} onChange={(e) => set({ [key]: e.target.value })} /></label>;
   const form = !canEdit ? null : <>
-    <NameField {...{ title, onTitle, onRename }} />
+    <NameField {...{ title, onTitle, onRename }} own={() => ownName('talk', tool)} />
     <label className="field"><span>The situation</span><textarea rows={3} value={t.scenario} maxLength={1500} placeholder="You are in a café. Order something to eat and drink." onChange={(e) => set({ scenario: e.target.value })} /></label>
     <div className="xt-pair">{field('The learner is', 'learnerRole', 'A customer')}{field('The AI partner is', 'partnerRole', 'The waiter')}</div>
     <div className="xt-pair">

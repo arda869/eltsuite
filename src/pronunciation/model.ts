@@ -34,6 +34,11 @@ export function sayOf(a: Partial<SayAttrs> | Record<string, unknown> | null | un
   const p = cleanPractice(a), v = (a ?? {}) as Partial<SayAttrs>;
   return { ...p, id: String(v.id ?? ''), title: String(v.title ?? '').slice(0, 120), pairs: p.pairs.map(([x, y]) => ({ a: x, b: y })), sounds: words(v.sounds), feedback: feedbackOf(v.feedback) };
 }
+/** The same while the teacher writes: their words as they typed them, so a space stays until the next word and two new boxes stay until they are filled. */
+export function sayTyped(a: Partial<SayAttrs> | Record<string, unknown> | null | undefined): SayAttrs {
+  const v = (a ?? {}) as Partial<SayAttrs>, said = (x: unknown) => String(x ?? '');
+  return { ...sayOf(a), title: said(v.title), text: said(v.text), talk: said(v.talk), pairs: (Array.isArray(v.pairs) ? v.pairs : []).map((p) => ({ a: said(p?.a), b: said(p?.b) })) };
+}
 export const practiceOf = (a: SayAttrs): Practice => cleanPractice(a);
 /** A practice from one of the starting cards, or an empty one. */
 export function newSay(card?: string): Omit<SayAttrs, 'id'> {
@@ -54,6 +59,8 @@ export function sayMissing(a: SayAttrs): string {
 /** The words a mark counts: the chosen ones that are in the sentence. Never the accent. */
 export const markWords = (a: SayAttrs) => chosenWords(practiceOf(a));
 export const soundFor = (a: Pick<SayAttrs, 'sounds'>, word: string) => a.sounds.find((s) => s.word.toLowerCase() === word.toLowerCase());
+/** What a task with only this practice asks for: listening only when there is something to listen to. */
+export const sayAsks = (a: SayAttrs) => (heardPairs(a).length ? 'Listen to the words and say them. Then record the sentence.' : a.pairs.some((p) => p.a.trim() && p.b.trim()) ? 'Say the words. Then record the sentence.' : 'Say the sentence, then record it.');
 /** Pairs a learner can listen to: both words have an example. */
 export const heardPairs = (a: SayAttrs) => a.pairs.filter((p) => p.a.trim() && p.b.trim() && soundFor(a, p.a) && soundFor(a, p.b));
 export const voiceLine = (s?: SaySound) => (!s ? '' : s.own ? s.voice || 'Your teacher' : s.from ? `${s.voice}, voice from ${s.from}` : s.voice ? `Voice: ${s.voice}` : '');

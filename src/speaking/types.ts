@@ -8,3 +8,5 @@ export type ChoiceFeedback = FeedbackChoice & { well: string; quotes: string[]; 
 export type OldFeedback = { focusFeedback: string; evidence: string[]; communication: string; nextStep: string; retryPrompt: string };
 export type SpeakingFeedback = OldFeedback | ChoiceFeedback;
 export type SpeakingSession = { id: string; uid: string; name: string; status: string; startedAt: number; deadline: number; updatedAt: number; turns: SpeakingTurn[]; help?: boolean; preview?: boolean; config?: SpeakingConfig; feedback?: SpeakingFeedback; /** What the teacher marked or changed. */ teacherCrit?: Record<string, number | null>; feedbackState?: string; /** The teacher who checked the feedback. Feedback from before that was asked for has none. */ checkedBy?: string };
+/** The learner said nothing (the server says the same, functions/speaking/contract.js): there is no feedback to wait for. */
+export const saidNothing = (turns?: SpeakingTurn[]) => !(turns ?? []).some((t) => t.role === 'learner' && t.text.trim());

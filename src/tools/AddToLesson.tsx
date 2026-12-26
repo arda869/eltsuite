@@ -12,7 +12,7 @@ import { db } from '../lib/firebase';
 import { kindLabel } from '../lib/itemKind';
 import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { mapOf, chartOf, toolMissing, type ToolContent, type ToolKind } from './model';
+import { mapOf, chartOf, shownName, toolMissing, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
 import { addToLesson } from './toLesson';
 import '../feedback/feedback.css';
@@ -28,8 +28,10 @@ const day = (at: number) => {
 };
 type Rows = { items: Item[]; topics: Record<string, string>; when: Record<string, number> };
 
-export function AddToLesson({ d, tool = d.tool, onClose }: { d: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; onClose: () => void }) {
+export function AddToLesson({ d: file, tool = file.tool, onClose }: { d: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; onClose: () => void }) {
   const { user } = useAuth();
+  // A file nobody has named goes in under its own title, not as “Untitled chart”.
+  const d = file.kind === 'flash' ? file : { ...file, title: shownName(file.title, file.kind as ToolKind, tool) };
   // “Open the lesson” is chosen after this window has gone, so it goes there itself.
   const navigate = useNavigate(), here = placeOf(useLocation(), d.title);
   const kind = d.kind as ToolKind | 'flash';

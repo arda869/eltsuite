@@ -64,7 +64,7 @@ export function SayCheck() {
       return [{ uid: x.learnerUid, uids: group ? group.people.map((p) => p.authUid!) : [x.learnerUid], name: group?.name ?? l.displayName, who: group ? namesOf(group) : l.displayName.split(' ')[0], answer: x, last, says, sent: says.find((b) => b.file === last.id), s: tries[x.learnerUid]?.[last.id], held }];
     }).sort((x, y) => x.name.localeCompare(y.name));
   }, [answers, learners, checks, tries, nodeId]);
-  const open = params.get('of'), now = all.find((o) => o.uid === open), sendOpen = useRef<(() => Promise<void>) | null>(null);
+  const open = params.get('of'), now = all.find((o) => !!open && o.uids.includes(open)), sendOpen = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => { if (now?.held && !now.held.opened) void markOpened(classId, now.held.id); }, [now?.held?.id, now?.held?.opened, classId]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (id: string | null) => setParams(id ? { of: id } : {}, { replace: !!open && !!id });
   const [asking, setAsking] = useState<{ done: number; of: number } | null>(null), [note, setNote] = useState(''), alive = useRef(true);
@@ -99,7 +99,7 @@ export function SayCheck() {
         {gone ? <div className="empty"><strong>We can’t open this</strong><p>The practice may have been deleted, or it belongs to another class.</p><button type="button" className="btn" onClick={() => navigate(`/class/${classId}`)}>Go to the class</button></div>
           : failed || noChecks ? <p role="alert">We couldn’t load the recordings. Check your connection and open this page again.</p>
           : !c || !task || !learners || !answers || !checks ? <p role="status">One moment…</p>
-          : <CheckQueue rows={all.map((o) => sayRow(o, a))} one="recording" many="recordings" still="Still to listen to" open={now ? open : null} onOpen={go} onSend={send} own
+          : <CheckQueue rows={all.map((o) => sayRow(o, a))} one="recording" many="recordings" still="Still to listen to" open={now?.uid ?? null} onOpen={go} onSend={send} own
               tools={all.length > 0 && <div className="wfr-ask">
                 {can?.ready && waiting.length > 0 && <><AiButton type="button" className="btn" disabled={!!asking} onClick={() => void everyone()}>{asking ? `Listening to ${asking.done + 1} of ${asking.of}…` : waiting.length === 1 ? 'Suggest feedback' : `Suggest feedback for ${waiting.length} recordings`}</AiButton><p>You check each one before you send it.</p></>}
                 {can && !can.ready && <p>Suggested feedback isn’t switched on yet. Open a recording, listen, then write what you want to say. Everything else works.</p>}

@@ -8,7 +8,7 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { addTask, newId } from '../lib/tasks';
 import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
-import { sayNode, type SaySound } from '../pronunciation/model';
+import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { NEW_USE, takeDeck } from '../flash/deck';
 import { figureNode, figureTask, talkNode, writingNode, type Way } from './nodes';
@@ -51,8 +51,8 @@ export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent 
     return out('Talk to the AI partner.', [node], node.attrs.id);
   }
   if (kind === 'say') {
-    const a = sayIn(tool), node = sayNode({ ...a, title: '', sounds: await (sounds ?? (async (s) => s))(a.sounds) }, newId());
-    return out(a.pairs.length ? 'Listen to the words and say them. Then record the sentence.' : 'Say the sentence, then record it.', [node], node.attrs.id);
+    const was = sayIn(tool), a = { ...was, title: '', sounds: await (sounds ?? (async (s) => s))(was.sounds) }, node = sayNode(a, newId());
+    return out(sayAsks(a), [node], node.attrs.id);
   }
   if (kind === 'write') {
     const w = writeOf(tool), src = await (picture ?? (async (s) => s))(w.picture), node = writingNode(w);

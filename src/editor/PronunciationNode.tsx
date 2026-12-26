@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tip
 import { newId } from '../lib/tasks';
 import { SayActivity } from '../pronunciation/SayActivity';
 import { SayForm } from '../pronunciation/SayForm';
-import { newSay, sayMissing, sayNode, sayOf } from '../pronunciation/model';
+import { newSay, sayMissing, sayNode, sayOf, sayTyped } from '../pronunciation/model';
 import { useEditorClass } from './context';
 import { registerElement, type ElementProps } from './elementKinds';
 
@@ -25,9 +25,7 @@ export const PronunciationBlock = Node.create({
 export const newPronunciation = () => sayNode({ ...newSay(), title: 'Pronunciation' }, newId());
 
 function PronunciationPanel({ node, update }: ElementProps) {
-  const { classId } = useEditorClass(), a = sayOf(node.attrs);
-  // The words as they are typed: a space at the end stays until the next word.
-  const typed = { ...a, title: String(node.attrs.title ?? ''), text: String(node.attrs.text ?? ''), talk: String(node.attrs.talk ?? ''), pairs: (node.attrs.pairs ?? []) as typeof a.pairs };
+  const { classId } = useEditorClass(), typed = sayTyped(node.attrs);
   return <section className="el-sec"><div className="el-sec-body"><SayForm value={typed} space={classId ?? ''} onChange={update} name={<label className="field"><span>Title</span><input value={typed.title} maxLength={120} onChange={(e) => update({ title: e.target.value })} /></label>} /></div></section>;
 }
 registerElement('pronunciation', { name: 'Pronunciation', Panel: PronunciationPanel });
