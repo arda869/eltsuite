@@ -8206,6 +8206,8 @@ const J = {
     const s = await session(b);
     await s.p.goto(`${BASE}/timetable`);
     await see(s.p, '.ttb-grid, .ttb-sched', 'the timetable');
+    // Nothing is wider than the window, so nothing brought into view can push the page sideways.
+    const wide = await s.p.evaluate(() => { const e = document.querySelector('.shell'); return e.scrollWidth - e.clientWidth; }); if (wide > 1) throw Error(`The page is ${wide}px wider than the window.`);
     // The full form, from New.
     await s.p.click('.ttb-new');
     await see(s.p, '.ttb-dialog', 'the new session dialog');
@@ -8239,7 +8241,7 @@ const J = {
       hit = await s.p.evaluate(({x,y}) => document.elementFromPoint(x,y)?.className, {x:box.x+60,y:box.y+hr*48+4});
       still = typeof hit === 'string' && hit.includes('ttb-col') ? still + 1 : 0;
     }
-    if (typeof hit !== 'string' || !hit.includes('ttb-col')) throw Error('The target hour is obscured before dragging: '+String(hit));
+    if (typeof hit !== 'string' || !hit.includes('ttb-col')) throw Error('The target hour is obscured before dragging: ' + String(hit) + ' ' + JSON.stringify({ hr, box }) + ' ' + await s.p.evaluate(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && [b.x, b.y, b.width, b.height].map(Math.round); }, up = []; for (let e = document.querySelector('.ttb-scroll'); e; e = e.parentElement) up.push([String(e.className).slice(0, 40), Math.round(e.scrollTop), r(e)]); return JSON.stringify({ win: [innerWidth, innerHeight], up, over: [...document.querySelectorAll('.ttb-dialog, .ttb-card, .ttb-pop-quick, .ttb-scope, .toast')].map((e) => e.className), now: new Date().toString() }); }));
     await s.p.mouse.move(box.x + 60, box.y + hr * 48 + 4);
     await s.p.mouse.down();
     await s.p.mouse.move(box.x + 60, box.y + hr * 48 + 30, { steps: 3 });

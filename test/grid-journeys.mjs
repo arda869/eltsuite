@@ -166,7 +166,7 @@ async function secretAlone(s, BASE, axe) {
         wrong = true; const other = next === '2:2' ? '3:3' : '2:2', off = await words(p, config, other); await say([off]); await talk.click(); await p.locator('.gg-tell.is-slip').waitFor(); assert.equal((await roomOf(p, uid)).state.grid.secret.wrong, other); await fits(p, 'a wrong point'); await axe(p, 'Secret picture: a wrong point');
       }
       await say([right]); await p.locator('.gg-say .talk-btn:not([disabled])[aria-pressed="false"]').click(); await until(p, 'the point is heard', x => x.secret.marks.a.length > g.secret.marks.a.length, uid); said++;
-    } else if (g.secret.told) { const next = g.secret.pictures.b?.cells[g.secret.marks.b.length] ?? g.secret.told.cell; await square(p, next); await until(p, 'the point is marked', x => x.secret.marks.b.length > g.secret.marks.b.length || x.step === 'won', uid); marked++; }
+    } else if (g.secret.told) { const next = g.secret.pictures.b?.cells[g.secret.marks.b.length] ?? g.secret.told.cell; await p.locator('.gg-tell', { hasText: 'Tap the point on their picture.' }).waitFor(); /* as a learner does: once their own screen asks */ await square(p, next); await until(p, 'the point is marked', x => x.secret.marks.b.length > g.secret.marks.b.length || x.step === 'won', uid); marked++; }
     else await until(p, 'the computer speaks', x => x.n > g.n, uid);
   }
   assert.ok(wrong && said >= 3 && marked >= 3, `said ${said}, marked ${marked}`); assert.ok((await p.evaluate(() => window.__spoken.length)) >= 3, 'the computer’s points are heard');
