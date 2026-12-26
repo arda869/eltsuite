@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.admin-hub-co-teachers.1",
+  "version": "2026-12-26.extra-tools.1",
   "articles": [
     {
       "id": "navigation",
@@ -1361,20 +1361,82 @@
       "summary": "Long answer supports extended writing and a word count; the teacher marks it.",
       "steps": [
         "Insert Long answer and write the writing prompt.",
-        "Set the available word-count and marking/rubric controls. Choose the supported criteria option or enter custom criteria and maximum marks.",
-        "Review learner submissions in the class’s results/reporting controls and apply teacher judgement. Do not expect an open writing answer to be marked like a one-word gap."
+        "In its settings, set how many words learners write. Choose what learners get back: general feedback, feedback on certain areas, or a mark or a level. You can also mark it with your own criteria.",
+        "When learners hand in, choose Read this text beside their answer, or open the task’s file in Writing feedback. Learners see your feedback only when you send it."
       ],
-      "source": "src/editor/blocks.tsx; src/editor/TaskEditor.tsx; src/components/Reports.tsx",
+      "source": "src/editor/blocks.tsx; src/editor/TaskEditor.tsx; src/components/Reports.tsx; src/pages/ReadWriting.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
       "requiresPilot": false,
       "requiresAi": false,
       "related": [
+        "check-feedback",
         "reports"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-26",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "check-feedback",
+      "category": "Learners and teaching",
+      "title": "Check AI feedback before learners see it",
+      "questions": [
+        "Do learners see AI feedback straight away?",
+        "How do I send feedback to several learners?",
+        "Where are the most common mistakes in my class?"
+      ],
+      "keywords": "check ai feedback before learners see it waiting to check send and next send several writing speaking conversation class summary common mistakes",
+      "summary": "AI writes a first draft of feedback on writing and AI conversations. Learners read it only when you have checked it and sent it.",
+      "steps": [
+        "Classes shows “to check” when feedback waits. You can also open the AI conversation or the writing task in its lesson, or its file.",
+        "Open a learner’s work, change anything you like, then choose Send and next. To send several, tick them in the list and choose Send. Those marked to look at first have to be opened before they can go.",
+        "A mark from AI is an estimate. You choose the marks AI can’t judge, such as fluency and pronunciation, and the whole mark shows when each one is there.",
+        "“For your next lesson” lists the most common mistakes in the class, with examples and who made them. Only teachers see it. For writing, Show some to the class puts a few sentences on the screen without names."
+      ],
+      "source": "src/feedback/CheckQueue.tsx; src/feedback/ClassMistakes.tsx; src/pages/CheckTalk.tsx; src/pages/ReadWriting.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": true,
+      "related": [
+        "writing",
+        "speaking-ai"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-26",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "extra-tools",
+      "category": "Classes and lessons",
+      "title": "Use the extra tools: writing, maps, charts and AI conversation",
+      "questions": [
+        "Where are the Map maker and Chart maker?",
+        "How do I add a map or a chart to a lesson?",
+        "Can I use the same writing task in several classes?"
+      ],
+      "keywords": "extra tools writing feedback map maker chart maker ai conversation make a map make a chart add to a lesson ready-made",
+      "summary": "Writing feedback, Map maker, Chart maker and AI conversation make files you can add to any lesson.",
+      "steps": [
+        "Open the nine dots at the top right. The tools are under Extra tools.",
+        "Start with a ready-made one or a blank one. It saves by itself and is kept in My Files.",
+        "Choose Add to a lesson, then the class and the lesson. For a map or a chart, choose what learners do with it.",
+        "The lesson gets a copy. If you change the file later, the lesson stays as it is."
+      ],
+      "source": "src/tools/ToolFile.tsx; src/tools/AddToLesson.tsx; src/components/AppGrid.tsx",
+      "href": "/writing-feedback",
+      "action": "Open Writing feedback",
+      "app": "",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "check-feedback"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-26",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -1419,8 +1481,9 @@
       "summary": "An AI speaking activity uses a situation, learner role, partner role, level, speaking time and feedback focus.",
       "steps": [
         "Add the AI speaking activity and write the situation, learner role and AI partner role.",
-        "Choose whether feedback uses the lesson focus, this activity’s focus, or a choice offered to learners. Set level and speaking time.",
-        "Review the setup before learners begin. Learners need microphone permission and an available AI allowance; monitor the activity with the teacher controls."
+        "Choose what learners get back: general feedback, feedback on certain areas, or a mark or a level. Set the level and speaking time.",
+        "Review the setup before learners begin. Learners need microphone permission and an available AI allowance; monitor the activity with the teacher controls.",
+        "When learners finish, their feedback waits for you. Check it and send it, and then they can read it."
       ],
       "source": "src/editor/SpeakingEditor.tsx; src/editor/SpeakingNode.tsx; src/speaking/SpeakingActivity.tsx",
       "href": "/classes",
@@ -1429,10 +1492,11 @@
       "requiresPilot": false,
       "requiresAi": true,
       "related": [
+        "check-feedback",
         "speaking-trouble"
       ],
       "benefit": "",
-      "reviewedAt": "2026-11-01",
+      "reviewedAt": "2026-12-26",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {

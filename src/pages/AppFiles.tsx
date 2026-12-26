@@ -322,7 +322,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && tool ? [{ label: 'Add to a lesson…', icon: 'classes', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && tool ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacing(d) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
