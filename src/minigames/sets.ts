@@ -415,7 +415,7 @@ in case | despite | during = Take an umbrella … it rains.
 hadn’t eaten | didn’t eat | wouldn’t eat = I wouldn’t feel ill now if I … so much last night.
 provided | unless | even = You can borrow it … that you bring it back.`),
   // Top prize: ten questions, from easy to hard. The first answer is the right one; the others are mixed in.
-  set('ladder', 'first-english', 'A1', 'First steps', 'Be, have, can and short questions', `
+  set('ladder', 'first-english', 'A1', 'First steps', 'Be, have and can', `
 am | is | are | be = My name’s Rosa and I ___ from Chile.
 is | are | am | be = This ___ my brother, Leo.
 has | have | having | haves = My sister ___ a small black dog.
@@ -448,7 +448,7 @@ will | am going | would | do = The phone’s ringing. I ___ answer it.
 said | told | spoke | asked = Marta ___ that she was busy.
 had | would have | have | having = If I ___ more time, I’d learn to cook.
 used to | use to | am used | was using = There ___ be a park here, but now it’s a car park.`, { shuffle: false }),
-  set('ladder', 'words', 'B1', 'The right word', 'Words that are often mixed up', `
+  set('ladder', 'words', 'B1', 'The right word', 'Words often mixed up', `
 borrow | lend | give | rent = Can I ___ your pen for a minute?
 journey | travel | travels | travelling = It was a long ___, so we slept on the train.
 advice | advise | advices | suggest = She gave me some good ___ about the interview.
@@ -459,7 +459,7 @@ recipe | receipt | menu | prescription = I need the ___ for that chocolate cake.
 fun | funny | enjoy | amused = We had a lot of ___ at the beach.
 sensible | sensitive | sensational | sense = Be ___ and take a coat. It’s cold.
 actually | actual | eventually | truthful = He looks young, but he’s ___ sixty.`, { shuffle: false }),
-  set('ladder', 'upper', 'B2', 'All the way up', 'Mixed grammar and vocabulary', `
+  set('ladder', 'upper', 'B2', 'All the way up', 'Grammar and vocabulary', `
 despite | although | however | even = We went for a walk ___ the rain.
 hadn’t left | don’t leave | wouldn’t leave | haven’t left = If we ___ so late, we would have caught the train.
 must have | must | can have | would = The lights are off. They ___ gone out.
@@ -482,7 +482,7 @@ have | has | having | are = They ___ lunch at one o’clock.
 never | ever | no | not = I ___ eat meat. I don’t like it.
 on | in | at | to = We play football ___ Saturdays.
 doesn’t | don’t | isn’t | not = He ___ watch TV in the morning.`),
-  set('double', 'comparing', 'A2', 'Bigger and better', 'Comparatives and superlatives', `
+  set('double', 'comparing', 'A2', 'Bigger and better', 'Comparing things', `
 bigger | more big | biggest | big = Your room is ___ than mine.
 the oldest | the older | oldest | more old = This is ___ house in the street.
 than | that | then | as = My bag is heavier ___ yours.
@@ -504,7 +504,7 @@ stay | to stay | staying | stayed = Mum let us ___ up late.
 opening | to open | open | opened = Would you mind ___ the window?
 to post | posting | post | posted = Don’t forget ___ the letter on your way home.
 meeting | to meet | meet | met = I’m looking forward to ___ your parents.`),
-  set('double', 'prepositions', 'B1', 'Small words', 'Prepositions after verbs and adjectives', `
+  set('double', 'prepositions', 'B1', 'Small words', 'Dependent prepositions', `
 at | in | on | for = I’m not very good ___ drawing.
 for | to | of | at = We waited ___ the bus for an hour.
 on | of | in | from = It depends ___ the weather.

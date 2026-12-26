@@ -129,7 +129,8 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   for (const p of [M, L]) { await p.locator('.mini-hit').first().waitFor({ timeout: 90000 }); await frameIs43(p); }
   // The same answers at the same place in the frame at the same moment, whatever the size of the screen and however
   // slowly this machine draws: both clocks move in whole seconds here, so frames of the same second show the same moment.
-  for (const p of [M, L]) await p.evaluate(() => { window.stepped(true); window.seen = {}; const l = document.querySelector('.mini-hits'); window.look = new MutationObserver(() => {
+  for (const p of [M, L]) await p.evaluate(() => { window.stepped(true); window.seen = {}; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf((t) => { window.began = Date.now(); f(t); }); const l = document.querySelector('.mini-hits'); window.look = new MutationObserver(() => {
+    if (window.began !== Date.now()) return; // the second changed while this frame was drawn: it may show either
     window.seen[Date.now()] = Object.fromEntries([...l.children].filter((e) => e.dataset.point !== 'parcel').map((e) => [e.getAttribute('aria-label'), [parseFloat(e.style.left) / 100, parseFloat(e.style.top) / 100]]));
   }); window.look.observe(l, { subtree: true, childList: true, attributes: true }); });
   await until(L, 'no frames of the two screens to compare', async () => {
