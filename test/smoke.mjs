@@ -4670,7 +4670,7 @@ const J = {
     await chooser.getByText('Shared class').first().waitFor();
     if(await chooser.getByText('Watched class').count())throw Error('A class you only view is offered as a place to add to');
     const made=(await lesson()).join(' ');
-    if(made!=='When can we meet? Later|true|1 When can we meet?|false|1')throw Error('Made: '+made);
+    if(made!=='When can we meet? Later|true|4 When can we meet?|false|4')throw Error('Made: '+made);
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
@@ -4757,35 +4757,35 @@ const J = {
     // The real file: Learner A and Learner B, each with their own calendar.
     await p.getByLabel('Prepared lesson file').setInputFiles('resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json');
     await p.waitForURL(/\/resource-hub\/admin\/[^/?]+$/,{timeout:15000}).catch(async()=>{throw Error('The prepared lesson did not load: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
-    await p.getByText(/2 tasks for learners · 1 task with notes/).waitFor();
+    await p.getByText(/6 tasks for learners · 1 task with notes/).waitFor();
     await p.getByText('Ready to publish.').waitFor();
     await p.getByText('Not published yet. Teachers can’t see it.').waitFor();
     if(await p.getByLabel('Language focus').inputValue()!=='Be: Are you free…? on + day, at + time'||await p.getByLabel('Activity number').inputValue()!=='003'||!/A1$/.test((await p.getByRole('button',{name:'Level'}).innerText()).trim())||await p.getByLabel('Time in minutes').inputValue()!==String(good.hub.minutes)||await p.getByLabel('Lead in').inputValue()!==good.hub.leadIn||await p.getByLabel('Activity description').inputValue()!==good.hub.description)throw Error('The draft form does not show the file’s details');
-    const made=await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const text=n=>n?(n.text??'')+(n.content??[]).map(text).join(' '):'';
+    const made=await p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));const text=n=>n?(n.text??'')+(n.type==='picture'?` ${n.attrs.alt} `:'')+(n.content??[]).map(text).join(' '):'';
       const drafts=Object.entries(fs).filter(([k])=>/^resourceHubDrafts\/[^/]+$/.test(k)).map(([,v])=>v);const d=drafts[0],f=d&&fs['sharedDocs/'+d.sourceFile];
       const tasks=Object.entries(fs).filter(([k])=>k.startsWith(`sharedDocs/${d?.sourceFile}/tasks/`)&&k.split('/').length===4).map(([k,v])=>({id:k.split('/').pop(),...v})).sort((a,b)=>a.order-b.order);
       const notes=Object.entries(fs).filter(([k])=>k.startsWith(`sharedDocs/${d?.sourceFile}/taskNotes/`)).map(([k,v])=>({id:k.split('/').pop(),text:v.text,doc:!!v.doc?.content?.length}));
       return {drafts:drafts.length,published:Object.keys(fs).filter(k=>k.startsWith('resourceHubPublished/')).length,d,file:f&&{owner:f.owner,kind:f.kind,standalone:f.standaloneLesson,mode:f.mode,title:f.title},
         tasks:tasks.map(t=>({id:t.id,title:t.title,family:t.family,variant:t.variant,variants:t.variants,hidden:t.hidden,words:text(t.content)})),notes};});
     if(made.drafts!==1||made.published!==0||made.d.state!=='draft'||made.d.publishedAt!==null||made.d.publishedRevision!==null)throw Error('Loading should leave one unpublished draft: '+JSON.stringify({...made,d:undefined,tasks:undefined}));
-    for(const [key,value] of Object.entries({resourceType:'activity',collectionId:'upr',number:'003',title:'When can we meet?',summary:good.hub.summary,focus:good.hub.focus,level:'A1',minutes:good.hub.minutes,interaction:'Pairs',prep:'Print and cut',mode:'Face-to-face and online',energy:1,description:good.hub.description,leadIn:good.hub.leadIn}))if(made.d[key]!==value)throw Error(`The draft’s ${key} is ${JSON.stringify(made.d[key])}, not ${JSON.stringify(value)}`);
+    for(const [key,value] of Object.entries({resourceType:'activity',collectionId:'upr',number:'003',title:'When can we meet?',summary:good.hub.summary,focus:good.hub.focus,level:'A1',minutes:good.hub.minutes,interaction:'Pairs',prep:'Print',mode:'Face-to-face and online',energy:1,description:good.hub.description,leadIn:good.hub.leadIn}))if(made.d[key]!==value)throw Error(`The draft’s ${key} is ${JSON.stringify(made.d[key])}, not ${JSON.stringify(value)}`);
     if(JSON.stringify(made.file)!==JSON.stringify({owner:'teacher1',kind:'lesson',standalone:true,mode:'printouts',title:'When can we meet?'}))throw Error('The lesson in My Files: '+JSON.stringify(made.file));
     const [a,bTask]=made.tasks;
-    if(made.tasks.length!==2||a.family!==a.id||a.variant!=='A'||a.variants?.join()!==bTask.id||bTask.family!==a.id||bTask.variant!=='B'||a.hidden||bTask.hidden)throw Error('The two versions: '+JSON.stringify(made.tasks.map(t=>({...t,words:undefined}))));
-    if(!a.words.includes('at the gym')||a.words.includes('at the pool')||!bTask.words.includes('at my mum’s')||bTask.words.includes('at the gym'))throw Error('Each learner should have only their own calendar');
+    if(made.tasks.map(t=>t.title).join()!==good.lesson.tasks.map(t=>t.title).join()||made.tasks.map(t=>t.variant??'').join()!=='A,B,,A,B,'||a.family!==a.id||a.variant!=='A'||a.variants?.join()!==bTask.id||bTask.family!==a.id||bTask.variant!=='B'||a.hidden||bTask.hidden)throw Error('The two versions: '+JSON.stringify(made.tasks.map(t=>({...t,words:undefined}))));
+    if(!a.words.includes('at the gym')||a.words.includes('at the pool')||!bTask.words.includes('at the pool')||bTask.words.includes('at the gym'))throw Error('Each learner should have only their own calendar');
     if(made.tasks.some(t=>/Thursday at 4/.test(t.words)))throw Error('The answer is in a learner task');
-    if(made.notes.length!==1||made.notes[0].id!==a.id||!made.notes[0].doc||!made.notes[0].text.includes('Thursday at 4 p.m.')||!made.notes[0].text.includes('Copy one worksheet per pair and cut into A and B.'))throw Error('The teacher’s notes: '+JSON.stringify(made.notes));
+    if(made.notes.length!==1||made.notes[0].id!==a.id||!made.notes[0].doc||!made.notes[0].text.includes('Thursday at 4 p.m.')||!made.notes[0].text.includes('Print one sheet for each learner: A for one partner and B for the other.'))throw Error('The teacher’s notes: '+JSON.stringify(made.notes));
     // The lesson opens in the lesson editor from the draft, with both versions.
     await p.getByRole('link',{name:'Open the lesson',exact:true}).click();
     await p.locator('.task-row').nth(1).waitFor();
-    if(await p.locator('.task-row').count()!==2||await p.locator('.task-row.variant-row').count()!==1)throw Error('The lesson editor does not show a task and its second version');
+    if(await p.locator('.task-row').count()!==6||await p.locator('.task-row.variant-row').count()!==2)throw Error('The lesson editor does not show the tasks and their second versions');
     // Publishing still goes through Publish: the copy keeps A and B as one set, and the notes for the teacher.
     await p.goBack();
     await p.getByText('Ready to publish.').waitFor();
     await p.getByRole('button',{name:'Publish',exact:true}).click();
     await p.getByText(/Published\. Teachers see this copy/).waitFor({timeout:30000}).catch(async()=>{throw Error('Publishing failed: '+(await p.locator('.rhe-error').allInnerTexts()).join(' '))});
     const pub=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k])=>/^resourceHubPublished\/[^/]+$/.test(k)).map(([,v])=>v.sections.map(x=>[x.audience,x.title,x.versionLabel??'',x.versionGroup?'set':''].join(':'))));
-    if(pub.length!==1||pub[0].join('|')!=='learner:When can we meet?:Learner A:set|learner:When can we meet?:Learner B:set|teacher:Notes · When can we meet?::')throw Error('Published: '+JSON.stringify(pub));
+    if(pub.length!==1||pub[0].join('|')!=='learner:Your week:Learner A:set|learner:Your week:Learner B:set|teacher:Notes · Your week::|learner:Are you free?::|learner:When can you meet?:Learner A:set|learner:When can you meet?:Learner B:set|learner:Your real week::')throw Error('Published: '+JSON.stringify(pub));
     // Loading the same file again asks first. The second copy says its number is taken, and offers the next free one.
     await p.getByRole('link',{name:'Publishing',exact:true}).click();
     await p.locator('.rad-table-scroll').getByRole('link',{name:'When can we meet?',exact:true}).waitFor();
