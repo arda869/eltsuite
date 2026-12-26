@@ -213,14 +213,6 @@ element a teacher can add by hand can be made by import: `functions/ai/import-ty
 `functions/ai/import-elements.js` turns each into editor content, and `functions/test/import-elements.mjs`
 checks that every editor element maps to an import kind. Add a new editor element there too.
 
-## Due dates and late work
-
-Whether work is late is decided in one place, `functions/learning/late.js`, for the server and every screen (`src`
-imports it). The whole minute counts: work due at 23:59 is on time until 00:00:00. `late` on an answer is what was
-decided when it came in; show it through `stillLate`, never by itself, because the date may have moved. A date moved
-later, or taken away, takes “late” off for good (`functions/learning/due-moved.js`); moved earlier, it never puts it
-on. When work came in, its marks and its comments never change. Tests: `test/due-late.test.mjs`, `test/due-moved.mjs`.
-
 ## Collab document links
 
 The owner chooses the link audience and whether visitors can view, comment, suggest or edit in the Collab document sharing dialog. The link token is
