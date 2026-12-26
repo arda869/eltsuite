@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Panel } from './kinds';
+import { Worn } from './Worn';
 
 // What a learner answers with, laid over the picture: answers to choose from, a box to type in, or something to say aloud that
 // somebody then judges. The game decides what it is (kinds.ts, panel) and what comes of it (reply).
@@ -18,7 +19,7 @@ export function MiniAsk({ panel: p, ready, low, reply, tried }: { panel: Panel; 
     <div ref={first} className={`mini-ask is-${p.how}${low ? ' is-small' : ''}`} role="group" aria-label="Your answer">
       {p.note && <p>{p.note}</p>}
       {p.how === 'choose' && <div className={'mini-choices' + (p.long ? ' is-long' : '')}>{p.options!.map((o) => (
-        <button key={o.v} type="button" data-point={o.v} disabled={!ready || !p.can || o.tried || o.got} className={o.got ? 'is-right' : o.tried ? 'is-wrong' : ''} onClick={() => reply(o.v)}>{o.label}{o.votes?.length ? <span className="mini-votes">{o.votes.map((n, i) => <i key={i}>{n}</i>)}</span> : null}</button>
+        <button key={o.v} type="button" data-point={o.v} disabled={!ready || !p.can || o.tried || o.got} className={o.got ? 'is-right' : o.tried ? 'is-wrong' : ''} onClick={() => reply(o.v)}><Worn text={o.label} side="c" />{o.votes?.length ? <span className="mini-votes">{o.votes.map((n, i) => <i key={i}>{n}</i>)}</span> : null}</button>
       ))}</div>}
       {p.how === 'type' && p.can && <form onSubmit={send}>
         <label>{p.frame && <span>{p.frame[0]}</span>}
@@ -27,7 +28,7 @@ export function MiniAsk({ panel: p, ready, low, reply, tried }: { panel: Panel; 
         <button type="submit" className="mini-go" disabled={!ready || !said.trim()}>Check</button>
       </form>}
       {p.how === 'say' && p.can && <>
-        {p.show && shown && <p className="mini-show">{p.show}</p>}
+        {p.show && shown && <p className="mini-show"><Worn text={p.show} over /></p>}
         <div className="mini-row">
           {p.show && !shown && <button type="button" className={p.first ? 'mini-go' : 'mini-other'} onClick={() => setShown(true)}>{p.first ? 'Show the answer' : 'Show a reason'}</button>}
           {judge && <><button type="button" className="mini-go" disabled={!ready} onClick={() => reply('ok')}>{p.yes}</button><button type="button" className="mini-other" disabled={!ready} onClick={() => reply('no')}>{p.no}</button></>}

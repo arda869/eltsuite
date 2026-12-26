@@ -19,8 +19,8 @@ import './card-editor.css';
 // A picture is pasted with Ctrl+V straight into the field, chosen in the picture window, or dropped.
 
 export type CardFieldProps = {
-  /** 'card' can hold a picture; 'words' holds words and marks only. */
-  tools: 'card' | 'words';
+  /** 'card' can hold a picture; 'words' holds words and marks only; 'marks' has no definition and no link. */
+  tools: 'card' | 'words' | 'marks';
   doc: JSONContent | null; text: string;
   onChange: (doc: JSONContent | null, text: string) => void;
   label: string; placeholder?: string;

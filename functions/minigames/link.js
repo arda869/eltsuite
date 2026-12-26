@@ -157,7 +157,7 @@ export async function minigamePlayService(db, data, ip, now = Date.now()) {
     limitSounds(ip, now);
     const { share, play } = await openOne(db, code);
     // A recording or a picture this game uses, and nothing else the class or the file keeps.
-    const heardHere = play.sounds?.some(s => s.audioId === data.id), seenHere = play.items.some(i => i.p?.includes(`media:${data.id}`));
+    const heardHere = play.sounds?.some(s => s.audioId === data.id), seenHere = play.items.some(i => i.p?.includes(`media:${data.id}`) || i.cp?.includes(`media:${data.id}`));
     if (!heardHere && !seenHere) throw gone();
     const media = await db.doc(`${mediaOf(share)}/${data.id}`).get(), sound = media.get('data');
     if (typeof sound !== 'string' || !(heardHere ? /^data:audio\// : /^data:image\/(?!svg)/).test(sound) || sound.length > MOST_SOUND_BYTES) throw gone();

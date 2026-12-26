@@ -12,7 +12,7 @@ import react from '@vitejs/plugin-react';
 //   · The 3D pictures of the games, which have a plain version that shows when they can't be drawn. The file
 //     brings the start picture of each game in the lesson (gamePictures in export.ts).
 //   · Firebase: the file never uses the network, so nothing can be signed in, read or saved.
-const NEEDED=/\/src\/(minigames\/MiniPlayer|communicative\/FishTable|communicative\/ActivityTyping|communicative\/gridgame\/GridTable|offline\/.*)\.tsx?$/;
+const NEEDED=/\/src\/(minigames\/(MiniPlayer|WornWords)|communicative\/FishTable|communicative\/ActivityTyping|communicative\/gridgame\/GridTable|offline\/.*)\.tsx?$/;
 const PICTURES_3D=[[/\/src\/minigames\//,'./three/engine'],[/\/src\/communicative\/FishTable/,'./fish3d/open'],[/\/src\/communicative\/gridgame\//,'./three/open']];
 // Places where a teacher writes, chooses or prints: a lesson being shown never opens one.
 const WRITING=/\/src\/(collab\/(CollabTask|CollabDoc)|editor\/(TaskEditor|SuiteScriptSourceEditor|InsertGallery)|communicative\/(ActivityEditor|CardEditor)|media\/MediaDialog|figures\/MapEditor|pdf\/(Art|PdfFile)|components\/PdfPreview|lib\/worksheet(Html)?)\.tsx?$/;

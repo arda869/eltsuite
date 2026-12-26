@@ -1,5 +1,6 @@
 import { kindOf } from './kinds';
 import type { MiniGame } from './model';
+import { ClosetFor, Worn } from './Worn';
 import { COMPUTER, hasPlayed, rightCount, rowsOf, scoreOf, wordsOf, type MiniPlay, type MiniRow } from './rules';
 import './mini-answers.css';
 
@@ -28,10 +29,10 @@ export function MiniDots({ game, play }: { game: MiniGame; play: MiniPlay | null
 }
 
 /** Each word with how it went. `who`: somebody's name from their account, where several people play one game. */
-export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPlay | null; who?: (uid: string) => string }) {
+export function MiniAnswers({ game, play, who, space }: { game: MiniGame; play: MiniPlay | null; /** Where its pictures are kept (media.ts). */ space?: string; who?: (uid: string) => string }) {
   const rows = rowsOf(game, play), said = miniProgress(game, play), { talk } = kindOf(game.game);
   return (
-    <div className="mini-answers">
+    <ClosetFor game={game} space={space}><div className="mini-answers">
       {said && <p className="mini-sum">{said}{play!.go > 1 ? ` · Game ${play!.go}` : ''}</p>}
       <ol>{rows.map((r, i) => {
         const by = r.by === COMPUTER || r.saidBy.includes(COMPUTER) ? 'the computer' : r.by && who?.(r.by);
@@ -46,13 +47,13 @@ export function MiniAnswers({ game, play, who }: { game: MiniGame; play: MiniPla
         return (
           <li key={i} className={'is-' + lookOf(r)}>
             <i className="mini-mark" role="img" aria-label={talk && r.state === 'right' ? 'Played' : STATE[r.state]}>{r.state === 'right' ? <Tick /> : r.state === 'wrong' ? <Cross /> : null}</i>
-            <span className="mini-word">{r.word || 'Choosing a square'}</span>
+            <span className="mini-word">{r.word ? <Worn text={r.word} over /> : 'Choosing a square'}</span>
             {more && <span className="mini-more">{more}</span>}
-            {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && r.saidBy[k] !== COMPUTER && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}>{w}{name ? <em> {name}</em> : null}</s>; })}</span>}
+            {r.said.length > 0 && <span className="mini-tried">{r.said.map((w, k) => { const name = r.saidBy[k] && r.saidBy[k] !== COMPUTER && who?.(r.saidBy[k]); return <s key={k} title={name || undefined}><Worn text={w} over />{name ? <em> {name}</em> : null}</s>; })}</span>}
           </li>
         );
       })}</ol>
-    </div>
+    </div></ClosetFor>
   );
 }
 const Tick = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg>;

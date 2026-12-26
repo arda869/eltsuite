@@ -4,6 +4,7 @@ import { playable } from '../model';
 import { markOf, seedOf } from '../rules';
 import type { World } from '../world';
 import { cutlery, glowing, lamp, spot } from './adult';
+import { pictureAt } from '../dress';
 import { bounce, crossShape, cupOf, face, glassy, halo, herringbone, grain, metal, stone, surfaced, turned, type Face } from './classic';
 import { at, ease, group, mesh, type Pal, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -40,7 +41,7 @@ function played(stage: Stage, t: Table): World {
     // A new game, or the same one played again.
     if (s.id !== game) {
       game = s.id; t.line.visible = false; won = null;
-      t.squares.forEach((x, q) => { if (x.mark) t.board.remove(x.mark); x.mark = null; x.side = null; x.face.visible = true; x.face.set({ w: short ? all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)].w : String(q + 1) }); });
+      t.squares.forEach((x, q) => { if (x.mark) t.board.remove(x.mark); x.mark = null; x.side = null; x.face.visible = true; const it = all[promptAt(all.length, seedOf(s.c.play), n, s.game, q)]; x.face.set(short ? { w: it.w, p: pictureAt(it, 'w') } : { w: String(q + 1) }); });
     }
     t.squares.forEach((x, q) => {
       const v = s.board[q];

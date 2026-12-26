@@ -1,4 +1,5 @@
 import type { WorldApi } from '../world';
+import { HANDS } from '../hands';
 
 // What the simple look is made of: cut paper, in full colour. A world draws each piece of paper once, with its shadow and
 // its grain, on a canvas of its own (Cutter), and from then on only moves that picture (Sheet.put), so a phone keeps up.
@@ -29,7 +30,7 @@ export const tilt = (n: number, by = 0.045) => (scatter(n) - 0.5) * 2 * by;
 const GAP = '\uE000', LINE = 1.5;
 export const gapped = (s: string) => s.replace(/_{2,}|\.{3,}|…/g, GAP);
 const SERIF = 'Fraunces, Georgia, serif', SANS = 'Karla, sans-serif';
-export type Type = { sans?: boolean; weight?: number; colour?: string; /** The largest it may be. */ most?: number; lines?: number; struck?: boolean };
+export type Type = { sans?: boolean; weight?: number; colour?: string; /** The largest it may be. */ most?: number; lines?: number; struck?: boolean; /** Its picture, where the game says which. */ pic?: HTMLImageElement | null };
 export type Edges = { l: number; t: number; r: number; b: number };
 type Draw = string | ((g: CanvasRenderingContext2D) => void);
 
@@ -135,7 +136,9 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
     const out = { lines: best, size }; if (fontsIn) { if (fits.size > 900) fits.clear(); fits.set(k, out); } return out;
   }
   /** Words in the middle of a box round this point. */
-  words(text: string, x: number, y: number, w: number, h: number, t: Type = {}, g = this.g) { if (!text) return; const { lines, size } = this.fit(text, w, h, t); this.write(lines, x, y, size, t, g); }
+  /** Words with formatting or a picture are drawn by the one place that knows how (dressDraw.ts). */
+  private get dress() { return (this.api as unknown as WorldApi).dress; }
+  words(text: string, x: number, y: number, w: number, h: number, t: Type = {}, g = this.g) { if (!text || this.dress?.draw(g, text, x, y, w, h, { hand: HANDS.simple, ink: t.colour ?? C.ink, most: t.most, lines: t.lines, struck: t.struck }, t.pic)) return; const { lines, size } = this.fit(text, w, h, t); this.write(lines, x, y, size, t, g); }
   write(lines: string[], x: number, y: number, size: number, t: Type = {}, g = this.g) {
     g.font = this.font(size, t); g.fillStyle = t.colour ?? C.ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     // Small letters are what is centred, with a little of what stands over them.
@@ -150,10 +153,11 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
   /** A strip of cream paper with words on it. fill: another paper. snug: only as wide as the words need, `w` at most. */
   label(text: string, w: number, h: number, { how = 'plain', most = 60, fill = C.cream, r = 8, snug, sh = 1, lines = 3, pic }: { how?: How; most?: number; fill?: string; r?: number; snug?: boolean; sh?: number; lines?: number; /** Its picture, once it has come. */ pic?: Pic } = {}): Piece {
     const img = pic?.img; return this.piece(['label', text, w, h, how, most, fill, snug, r, img ? img.src.slice(-40) + img.src.length : ''].join('|'), [-w / 2 - 8, -h / 2 - 14, w / 2 + 16, h / 2 + 8], (c) => {
-      const pad = Math.min(26, w * 0.09), { lines: L, size } = this.fit(text, w - pad * 2, h * 0.82, { most, lines }), W = snug && !img ? clamp(Math.max(...L.map((l) => this.wide(l, size))) + pad * 2, h * 1.2, w) : w;
+      const pad = Math.min(26, w * 0.09), { lines: L, size } = this.fit(text, w - pad * 2, h * 0.82, { most, lines }), d = this.dress, worn = d?.has(text), alone = !!img && !(worn && d!.look.any(text)!.given && !d!.look.any(text)!.only), dressed = { hand: HANDS.simple, ink: C.ink, most, lines, struck: how === 'wrong' };
+      const W = snug && !img ? clamp((worn ? d!.wide(text, w - pad * 2, h * 0.82, dressed) : Math.max(...L.map((l) => this.wide(l, size)))) + pad * 2, h * 1.2, w) : w;
       c.rect(-W / 2, -h / 2, W, h, how === 'right' ? C.moss : how === 'wrong' ? '#f3c4b1' : fill, r, sh);
-      if (img) { const k = Math.min((W - 20) / img.width, (h - 16) / img.height); c.g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k); }
-      else this.write(L, 0, 0, size, { struck: how === 'wrong' }, c.g);
+      if (alone && img) { const k = Math.min((W - 20) / img.width, (h - 16) / img.height); c.g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k); }
+      else if (!worn || !d!.draw(c.g, text, 0, 0, W - pad * 2, h * 0.82, dressed, img)) this.write(L, 0, 0, size, { struck: how === 'wrong' }, c.g);
       if (how === 'right') { const x = W / 2 - 4, y = -h / 2 + 4; c.disc(x, y, 18, C.wood, 1).strip((g) => { g.moveTo(x - 8, y + 1); g.lineTo(x - 2, y + 7); g.lineTo(x + 9, y - 6); }, C.cream, 5, 0); }
     });
   }

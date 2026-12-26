@@ -33,7 +33,7 @@ export async function minigamesHome(s, base, axe, found) {
   const win = p.getByRole('dialog', { name: 'More templates' }); await win.locator('.mk-grid .mk-card', { hasText: 'Around town' }).click();
   await win.getByRole('button', { name: 'Make this minigame', exact: true }).click(); await p.waitForURL('**/doc/*');
   await p.getByLabel('Word 1', { exact: true }).waitFor();
-  if (await p.getByLabel('Word 1', { exact: true }).inputValue() !== 'library') throw Error('The word set’s words should be in the game.');
+  if (await p.getByLabel('Word 1', { exact: true }).innerText() !== 'library') throw Error('The word set’s words should be in the game.');
   const made = await mini(p, idOf(p)); if (made.kind !== 'minigame' || made.mini.game !== 'bridge' || made.mini.items.length !== 8 || made.title !== 'Around town') throw Error('The file should be the word set: ' + JSON.stringify(made).slice(0, 300));
   // Speed sort calls its second column a group.
   await p.goto(base + '/minigames'); await p.getByRole('button', { name: '+ New minigame', exact: true }).click(); await p.getByRole('menuitem', { name: /^Speed sort/ }).click(); await p.waitForURL('**/doc/*');
@@ -77,7 +77,7 @@ export async function minigameFile(s, base, axe, found) {
   await p.getByRole('switch', { name: 'Shuffle the words', exact: true }).click(); await p.getByText('Your work is still here.', { exact: false }).waitFor();
   await p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
   await p.getByRole('button', { name: 'Try again', exact: true }).click(); await saved('m.mini.settings.shuffle === false'); await p.getByText('Your work is still here.').waitFor({ state: 'detached' });
-  await p.reload(); await p.getByLabel('Word 1', { exact: true }).waitFor(); if (await p.getByLabel('Word 1', { exact: true }).inputValue() !== 'lamp') throw Error('The words should be there after a reload.');
+  await p.reload(); await p.getByLabel('Word 1', { exact: true }).waitFor(); if (await p.getByLabel('Word 1', { exact: true }).innerText() !== 'lamp') throw Error('The words should be there after a reload.');
   // Every size: the game is whole and as large as the space, the settings open over it and nothing runs off the screen.
   for (const [width, height] of SIZES) {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(400); await sideways(p, `The file at ${width} by ${height}`);
