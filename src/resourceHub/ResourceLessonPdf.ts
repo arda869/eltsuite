@@ -1,3 +1,4 @@
+import { versionLetter } from '../lib/identity';
 import type { HubActivity, HubCollection } from './catalog';
 import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
@@ -6,7 +7,7 @@ import { generatedAnswerLinesForSection } from './hubAnswerKey';
 import { mediumOf } from './hubFacts';
 import { hasAnswers } from '../lib/teacherNotes';
 import { flattenWithSections, type Density, type Paper, type TeacherGuide } from '../lib/worksheet';
-import { worksheetHtml } from '../lib/worksheetHtml';
+import { allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
 import { openPdf } from '../pdf/pdfData';
@@ -38,12 +39,21 @@ async function sheetParts({ activity, collection, keyIds, paper, colour, density
   return { rows, base, size: look.paper };
 }
 
+/** Whose sheets to print, when two or more tasks come in versions (A and B): each learner then has a whole sheet of
+ * their own, so partners never see each other's side. One task in versions prints them one after the other, as before. */
+const eachLearners = (rows: Awaited<ReturnType<typeof sheetParts>>['rows']): string[] => {
+  const tasks = rows.flatMap(row => (row.kind === 'task' && row.task.family && row.task.variant ? [row.task] : []));
+  return new Set(tasks.map(task => task.family)).size > 1 ? [...new Set(tasks.map(task => task.variant!))].sort() : [];
+};
+
 /** The learner pages of a Hub activity as printed worksheet HTML (Cozy or Dense; for `everyone` without the organisation’s own logo and colour), or null when it has no learner task. */
 export async function learnerSheetHtml(activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy', everyone = false): Promise<string | null> {
   const learnerIds = (activity.editorSections ?? []).filter(section => section.audience === 'learner').map(section => section.id);
   if (!learnerIds.length) return null;
   const { rows, base } = await sheetParts({ activity, collection, keyIds: learnerIds, paper: 'a4', colour: 'colour', density });
-  return rows.length ? worksheetHtml(activity.title, rows, everyone ? { ...base, ownBrand: false } : base) : null;
+  const look = everyone ? { ...base, ownBrand: false } : base, letters = eachLearners(rows);
+  if (letters.length) return allVersionsHtml(activity.title, letters.map(letter => ({ letter: versionLetter(letter) || letter, items: rows.filter(row => row.kind !== 'task' || !row.task.family || !row.task.variant || row.task.variant === letter) })), look);
+  return rows.length ? worksheetHtml(activity.title, rows, look) : null;
 }
 
 const PREPARE: Record<string, string> = { 'No prep': 'Nothing to prepare.', 'Print and cut': 'Print the pages and cut them up.', Print: 'Print the pages.' };
