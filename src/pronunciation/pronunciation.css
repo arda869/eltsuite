@@ -2,7 +2,7 @@
    class's colour. */
 .sy, .sy-check, .sy-form { --sy: color-mix(in srgb, var(--accent) 72%, #000); }
 .sy { margin: calc(12px * var(--dn-space, 1)) 0; padding: calc(24px * var(--dn-space, 1)) 24px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); }
-.sy .sy-title { margin: 0 0 16px; font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
+.sy .sy-title { margin: 0 0 calc(16px * var(--dn-space, 1)); font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
 .sy h4 { margin: 0 0 4px; font: 600 18px/24px var(--serif); }
 .sy > p, .sy-row, .sy-note { margin: 0 0 16px; font: 400 15px/24px var(--sans); }
 .sy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
@@ -10,7 +10,7 @@
 .sy-poor { flex-basis: 100%; margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, #b9762b 14%, var(--paper)); font: 500 14px/20px var(--sans); }
 .sy :focus-visible, .sy-check :focus-visible { outline: 2px solid var(--accent-text, var(--sy)); outline-offset: 2px; }
 
-.sy .sy-steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 0 0 24px; padding: 0 0 16px; border-bottom: 1px solid var(--hair); list-style: none; }
+.sy .sy-steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 0 0 calc(24px * var(--dn-space, 1)); padding: 0 0 calc(16px * var(--dn-space, 1)); border-bottom: 1px solid var(--hair); list-style: none; }
 .sy-steps li { margin: 0; padding: 0; }
 .sy-steps li::before, .sy-steps li::marker { content: none; }
 .sy-steps button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; border: 0; border-radius: 16px; background: none; color: var(--muted); font: 500 13px/24px var(--sans); white-space: nowrap; cursor: pointer; }
@@ -37,7 +37,7 @@
 .sy-cards > button { cursor: pointer; }
 .sy-cards > .on { border-color: var(--sy); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
 
-.sy-say, .sy > .sy-say { margin: 0 0 16px; font: 500 22px/36px var(--serif); overflow-wrap: anywhere; }
+.sy-say, .sy > .sy-say { margin: 0 0 calc(16px * var(--dn-space, 1)); font: 500 22px/36px var(--serif); overflow-wrap: anywhere; }
 .sy-say u, .sy-heard u { text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 5px; }
 .sy-sound { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
 .sy-sound > div { flex: 1; min-width: 0; }
@@ -53,7 +53,7 @@
 .sy-wave .on em { font-weight: 600; }
 .sy-wave em.try { text-decoration: underline wavy #c0692b 1px; text-underline-offset: 3px; }
 
-.sy-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0; }
+.sy-rec { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--dn-space, 1)) 16px; margin: calc(16px * var(--dn-space, 1)) 0; }
 .sy-rec > button { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: #b93a30; color: #fff; cursor: pointer; transition: box-shadow .1s; }
 .sy-rec > button:disabled { opacity: .5; cursor: default; }
 .sy-rec > span:not(.sr-only) { flex: 1 1 160px; }
