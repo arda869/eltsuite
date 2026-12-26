@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getCountFromServer, getDoc, getDocs, increment, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, increment, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, where, type QuerySnapshot } from 'firebase/firestore';
 import { useRef } from 'react';
 import { localDay } from './days';
 import { db } from './firebase';
@@ -77,9 +77,12 @@ export function usePresence(classId: string, enabled = true) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!classId || !enabled) return;
-    const u = onSnapshot(collection(db, 'classes', classId, 'presence'), (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Presence, 'id'>) }))), () => {});
+    // A large class sends news of somebody several times a second. The first is shown at once, the rest twice a second.
+    let last: QuerySnapshot | null = null, timer = 0, shown = 0;
+    const show = () => { timer = 0; shown = Date.now(); if (last) setList(last.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Presence, 'id'>) }))); };
+    const u = onSnapshot(collection(db, 'classes', classId, 'presence'), (s) => { last = s; if (!timer) timer = window.setTimeout(show, Math.max(0, shown + 500 - Date.now())); }, () => {});
     const t = window.setInterval(() => tick((x) => x + 1), 20000);
-    return () => (u(), window.clearInterval(t));
+    return () => (u(), window.clearInterval(t), window.clearTimeout(timer));
   }, [classId, enabled]);
   return list;
 }

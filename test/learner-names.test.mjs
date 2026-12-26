@@ -40,6 +40,13 @@ test('a short name says which Mia', () => {
   assert.deepEqual(all.map((n) => shortName(n, all)), ['Mia K.', 'Mia L.', 'Leo', 'Ana Silva', 'Ana Sousa', 'Zoe']);
   assert.equal(shortName('Mia Kaya', ['Mia Kaya', 'mia  kaya']), 'Mia', 'the same person twice');
 });
+test('two hundred short names among two hundred people take no time', () => {
+  const all = Array.from({ length: 200 }, (_, i) => `Name${i % 20} Family${i}`);
+  for (const n of all) shortName(n, all);
+  const from = performance.now();
+  for (let times = 0; times < 20; times++) for (const n of all) shortName(n, all);
+  assert.ok(performance.now() - from < 400, `${Math.round(performance.now() - from)} ms for twenty screens`);
+});
 test('the longest name a teacher can add is one its learner can sign in with', async () => {
   assert.equal(LEARNER_NAME_MAX, NAME_MAX, 'the app and the server take the same length');
   const from = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
