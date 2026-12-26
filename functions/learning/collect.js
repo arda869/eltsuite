@@ -1,4 +1,4 @@
-import {questionIds,scoreQuestion,isAnswered,shownContent,standing} from './question-core.js';
+import {keyWithSame,questionIds,scoreQuestion,isAnswered,shownContent,standing} from './question-core.js';
 import {summariseEvidence} from './evidence.js';
 const plain=n=>typeof n==='string'?n:(n?.text??'')+(n?.content??[]).map(plain).join(' ');
 export async function collectLearningEvidence(db,classId,{itemId,taskId,sessionStart,sessionEnd}={}) {
@@ -8,7 +8,7 @@ export async function collectLearningEvidence(db,classId,{itemId,taskId,sessionS
  const answerQuery=itemId?cls.collection('answers').where('itemId','==',itemId):cls.collection('answers').orderBy('updatedAt','desc').limit(300);
  const [learners,answers]=await Promise.all([cls.collection('learners').get(),answerQuery.get()]);
  const taskCache=new Map();
- const getTask=async(item,task)=>{const id=item+'/'+task;if(!taskCache.has(id))taskCache.set(id,(async()=>{const ref=cls.collection('items').doc(item).collection('tasks').doc(task);const [s,b,k]=await Promise.all([ref.get(),ref.collection('private').doc('body').get(),ref.collection('private').doc('key').get()]);return {title:s.get('title')??'Activity',instructions:s.get('instructions')??'',content:s.get('restricted')?b.get('content'):s.get('content'),key:k.data()??{}};})());return taskCache.get(id);};
+ const getTask=async(item,task)=>{const id=item+'/'+task;if(!taskCache.has(id))taskCache.set(id,(async()=>{const ref=cls.collection('items').doc(item).collection('tasks').doc(task);const [s,b,k]=await Promise.all([ref.get(),ref.collection('private').doc('body').get(),ref.collection('private').doc('key').get()]);const content=s.get('restricted')?b.get('content'):s.get('content');return {title:s.get('title')??'Activity',instructions:s.get('instructions')??'',content,key:keyWithSame(content,k.data()??{})};})());return taskCache.get(id);};
  const records=[];
  for(const snapshot of answers.docs){const a=snapshot.data();if(!a.itemId||!a.taskId||!a.learnerUid)continue;if(sessionStart&&(a.itemId!==itemId||((a.updatedAt?.toMillis?.()??0)<sessionStart||(a.updatedAt?.toMillis?.()??0)>(sessionEnd??Infinity))))continue;
  const t=await getTask(a.itemId,a.taskId);if(!t.content)continue;

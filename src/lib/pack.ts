@@ -325,8 +325,13 @@ export function highlightScript(text: string) {
 }
 
 // Words that appear twice are the same answer wherever they stand: the key keeps the first place of each
-// one's words (`same`), only when there are such words. Keys saved before this have none, and score as they did.
-export const sameWords = (list: string[]): { same?: number[] } => (new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) });
+// one's words (`same`), only when there are such words. Keys saved before this have none: `keyWithSame` in keptPlaces.ts
+// works it out from the task.
+// A space too many doesn't make another word.
+export const sameWords = (list: string[]): { same?: number[] } => {
+  const words = list.map((x) => String(x ?? '').trim().replace(/\s+/g, ' '));
+  return new Set(words).size === words.length ? {} : { same: words.map((x) => words.indexOf(x)) };
+};
 /** The right choice for each place, given what was chosen: with two options in the same words, either is right. */
 export function packWant(e: PackKey, r: unknown): number[] {
   const map: number[] = (e.t === 'sentences' ? e.k.order : e.k.map) ?? [], same: number[] | undefined = e.k.same, a = arr(r);

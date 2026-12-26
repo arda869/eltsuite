@@ -267,7 +267,10 @@ function highlightScript(text) {
   }
   return { toks, groups, tight, turns };
 }
-var sameWords = (list) => new Set(list).size === list.length ? {} : { same: list.map((x) => list.indexOf(x)) };
+var sameWords = (list) => {
+  const words2 = list.map((x) => String(x ?? "").trim().replace(/\s+/g, " "));
+  return new Set(words2).size === words2.length ? {} : { same: words2.map((x) => words2.indexOf(x)) };
+};
 function wordSearchLines(r) {
   const out = /* @__PURE__ */ new Set();
   for (const x of Array.isArray(r) ? r : []) {

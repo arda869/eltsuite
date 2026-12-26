@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { isAnswered, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
+import { isAnswered, keyWithSame, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
 import { handInFields, topicLetsIn } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -41,7 +41,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   const parts = subTasksOf(content).map((node, index) => ({ id: String(node.attrs?.id || `st${index}`), node }));
   const pickResponses = await readSharedPicks(root, taskRef, t, content);
   const keySnap = await taskRef.collection('private').doc('key').get();
-  const fullKey = keySnap.data() ?? {};
+  const fullKey = keyWithSame(content, keySnap.data() ?? {});
   const agreed = await agreedPairResponses(root, taskId, uid, fullKey);
   // The answer, checked part list, and frozen responses must come from one transaction. Two
   // simultaneous part checks then retry against the latest state instead of losing one another.
