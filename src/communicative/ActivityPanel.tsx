@@ -25,6 +25,8 @@ import { cellPicture, ItemGrid, gridColumns, richColumns, type GridColumn } from
 import { moveChild } from './moveChild';
 import { ownTitle } from './richFields';
 import { WordRows } from './WordRows';
+import { OfflineGame } from '../offline/OfflineGame';
+import { TABLE_GAMES } from '../offline/tableGames';
 import { changeWithUndo } from '../editor/rowKeys';
 import { configFromNode, isBlankMaze, RETIRED_KINDS, RETIRED_NOTE, versionLetter, type ActivityConfig, type ActivityItem, type ActivitySettings } from './model';
 import { savedSettings, wayOfSettings } from './way';
@@ -74,7 +76,7 @@ const wanted = (c: ActivityConfig, item: ActivityItem, key: string) => (c.kind =
 function ActivityPanel({ editor, node, pos, update }: ElementProps) {
   const c = configFromNode(node.toJSON(), useTaskInteraction());
   const s = c.settings, way = wayOfSettings(c.kind, s);
-  const { classId } = useEditorClass(), half = useActivityHalf();
+  const { classId, taskTitle } = useEditorClass(), half = useActivityHalf();
   const set = (patch: Partial<ActivitySettings>) => update({ settings: savedSettings({ ...s, ...patch }, { ...node.attrs.settings, ...patch }) });
   const chosen = useChosenPart(c.id);
   // “Add a card” and “Try it” are the element's choices (elementsMore.tsx): the small bar shows the same two.
@@ -192,6 +194,10 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
           )}
         </section>
       )}
+      {TABLE_GAMES[c.kind] && <section className="el-sec" aria-label="Offline game">
+        <h4 className="el-sec-title">Offline game</h4>
+        <div className="el-sec-body"><OfflineGame alone game={() => ({ title: taskTitle ?? '', space: classId, table: node.toJSON() })} /></div>
+      </section>}
       <div className="ca-panel-foot">
         {choice('Try it')}
         {choice('See it on paper')}

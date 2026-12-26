@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { MainWords } from './richText';
 import type { ActivityItem } from './model';
 import { fishSets, sameSet } from './goFish';

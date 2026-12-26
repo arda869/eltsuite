@@ -1,7 +1,6 @@
 import { allInWords, inWords } from '../../functions/emoji/teaching.js';
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
-import { isActivityPicture, resolveActivityPicture } from '../communicative/privatePictures';
 import { coverMarkup } from '../components/Covers';
 import { questionCount } from '../components/TaskRenderer';
 import readingCss from '../editor/reading-styles.css?raw';
@@ -12,7 +11,6 @@ import type { ClassLesson } from '../lib/classFiles';
 import { densityOf } from '../lib/density';
 import { auth, db } from '../lib/firebase';
 import { lessonFonts, lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
-import { audioUrl } from '../lib/media';
 import type { SharedDoc } from '../lib/sharedDocs';
 import type { ExportTask } from '../lib/textformat';
 import { tasksCol } from '../lib/tasks';
@@ -21,61 +19,37 @@ import { theme } from '../lib/themes';
 import { gatherLesson } from '../lib/transfer';
 import { gapFor, lostSound, noteNode, videoGap, type OfflineNoteAttrs } from './gaps';
 import { offlineHtml } from './html';
-import { ASSET, type OfflineGap, type OfflinePackage, type OfflineTask } from './package';
+import { CantDownload, dataUrl, face, FACE, fetched, fileNameOf, holder, inside, part, saveOfflineFile } from './pack';
+import { gameOfFile, type GameSource } from './gameSource';
+import { type OfflineGap, type OfflinePackage, type OfflineTask } from './package';
 import { offlineLearnerScript, offlineMediaModes } from './scriptPolicy';
 
 // Makes a lesson into one file that opens without the internet: its tasks and answers, every picture and
 // recording, the letters it uses, and the player (scripts/build-offline.mjs), with the lesson's cover first.
 
-const MOST = 200 * 1024 * 1024;
 const OUR_SPACE = /^(blob:|media:|private-activity:|activity-picture:|comparison-picture:)/;
 const PICTURE_KEYS = ['src', 'image', 'url', 'p', 'cp']; // p and cp: beside a minigame’s words
-const DATA = /^data:(image|audio|video)\//;
-/** Stops the download, with words for the teacher. Anything else that goes wrong only leaves one thing out. */
-class CantDownload extends Error {}
-
-const dataUrl = (blob: Blob) => new Promise<string>((done, fail) => {
-  const r = new FileReader();
-  r.onload = () => done(String(r.result));
-  r.onerror = () => fail(r.error);
-  r.readAsDataURL(blob);
-});
-const fetched = async (url: string) => {
-  const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-  if (!r.ok) throw Error('It could not be fetched.');
-  return r.blob();
-};
-
 // What stands where a picture couldn’t be fetched: a quiet frame, so the page keeps its shape.
 const NO_PICTURE = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320"><rect width="480" height="320" fill="#ecebe7"/><g fill="none" stroke="#a9a49d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><rect x="186" y="112" width="108" height="84" rx="12"/><circle cx="216" cy="140" r="8"/><path d="M190 188l34-32 24 22 16-14 26 24"/></g><text x="240" y="232" font-family="Karla,sans-serif" font-size="17" text-anchor="middle" fill="#66615b">This picture isn’t in the file</text></svg>');
 
-export async function makeOfflineFile(source: { doc?: SharedDoc; lesson?: ClassLesson }): Promise<{ name: string; html: string; warnings: string[] }> {
+/** What is downloaded: a file in My Files, a lesson in a class, or a game as it stands in its settings. */
+export type OfflineSource = { doc?: SharedDoc; lesson?: ClassLesson; game?: GameSource };
+const isGame = (s: OfflineSource) => !!s.game || s.doc?.kind === 'minigame';
+
+export async function makeOfflineFile(source: OfflineSource): Promise<{ name: string; html: string; warnings: string[] }> {
+  if (isGame(source)) return (await import('./gameExport')).makeGameFile(source.game ?? gameOfFile(source.doc!));
+  // A live quiz from before: it can’t be opened any more, here or in the app.
   if (source.doc?.kind === 'game') throw new CantDownload('Games are played online, so they can’t be downloaded.');
   const lesson = await read(source);
   // What learners see on screen: not what is hidden, nor what is only for paper.
   const tasks = lesson.tasks.filter((t) => !t.hidden && t.print?.show !== 'paper');
   const modes = offlineMediaModes(tasks, lesson.space);
 
-  const gaps: OfflineGap[] = [], assets: [string, string][] = [], kept = new Map<string, Promise<string>>();
-  let size = 0, here = '';
+  const gaps: OfflineGap[] = [];
+  let here = '';
   const gap = (a: OfflineNoteAttrs) => { gaps.push({ task: here, what: a.name + (a.title ? `: ${a.title}` : ''), say: a.say }); return noteNode(a); };
 
-  /** Puts a picture or recording in the file, once, and gives the name the lesson uses for it. */
-  const keep = (data: string) => { const name = String(assets.length + 1); assets.push([name, data]); return ASSET + name; };
-  function embed(url: string, space: string): Promise<string> {
-    const key = space + '|' + url;
-    if (!kept.has(key)) kept.set(key, (async () => {
-      const data = url.startsWith('data:') ? url : await (async () => {
-        const blob = await fetched(isActivityPicture(url) ? await resolveActivityPicture(space, url) : url.startsWith('media:') ? await audioUrl(space, url.slice(6)) : url);
-        size += blob.size;
-        if (size > MOST) throw new CantDownload('This lesson has more than 200 MB of pictures and recordings. Split it into smaller lessons, then download each one.');
-        return dataUrl(blob);
-      })();
-      if (!DATA.test(data)) throw Error('Not a picture or a recording.');
-      return keep(data);
-    })());
-    return kept.get(key)!;
-  }
+  const { embed, assets } = holder('This lesson has more than 200 MB of pictures and recordings. Split it into smaller lessons, then download each one.');
   async function picture(url: string, space: string): Promise<string> {
     try { return await embed(url, space); } catch (e) {
       if (e instanceof CantDownload) throw e;
@@ -204,7 +178,7 @@ export async function makeOfflineFile(source: { doc?: SharedDoc; lesson?: ClassL
     data: allInWords(data), assets, js, css: css.replace(/@font-face\s*\{[^}]*\}/g, ''), faces: faces.first, moreFaces: faces.rest,
     cover: { title: inWords(data.title), kicker: inWords([data.className, data.level].filter(Boolean).join(' · ')), by: signed === 'Prepared' ? '' : signed, art: data.cover, style, colour, counts: { parts: parts.length, questions: parts.reduce((n, t) => n + questionCount(t.content), 0) } },
   });
-  return { name: (lesson.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 100) || 'Lesson') + '.html', html, warnings: gaps.map((g) => `${g.task} · ${g.what}`) };
+  return { name: fileNameOf(lesson.title, 'Lesson'), html, warnings: gaps.map((g) => `${g.task} · ${g.what}`) };
 }
 
 // What only the lesson on screen uses of a task, which the exports to paper leave out.
@@ -242,15 +216,6 @@ async function gamePictures(all: string, usual: ReturnType<typeof miniLookOf>): 
   return out;
 }
 
-async function part(file: string): Promise<string> {
-  const text = await fetch('/offline-player/' + file).then((r) => (r.ok ? r.text() : ''), () => '');
-  // A build without the player answers with the app’s own page.
-  if (!text || text.trimStart().startsWith('<!')) throw new CantDownload('We couldn’t make the file just now. Refresh the page, then try again.');
-  return text;
-}
-
-const FACE = /@font-face\s*\{[^}]*\}/g;
-const face = (family: string, url: string, more = '') => `@font-face{font-family:${family};src:url('${url}');font-display:block;${more}}`;
 /** The letters the lesson uses, inside the file: those of the cover first. A file can’t ask the website for them. */
 async function letters(all: string, style: OfflinePackage['lessonStyle'], clear: boolean): Promise<{ first: string; rest: string }> {
   const own = [face('Fraunces', '/fonts/Fraunces.ttf', 'font-weight:100 900'), face('Karla', '/fonts/Karla.ttf', 'font-weight:100 900')];
@@ -266,30 +231,19 @@ async function letters(all: string, style: OfflinePackage['lessonStyle'], clear:
     ...(all.includes('"equation"') ? [face('"STIX Two Math"', '/fonts/math/stix-two-math.woff2')] : []),
     ...(/"miniGame"|"(?:goFish|gofish|fish)"/i.test(all) ? [face('"Lilita One"', '/fonts/lilita/LilitaOne-Regular.ttf')] : []),
   ];
-  const inside = async (faces: string[]) => (await Promise.all(faces.map(async (f) => {
-    const url = /url\('([^']+)'\)/.exec(f)?.[1];
-    if (!url) return '';
-    return fetched(url).then(dataUrl).then((d) => f.replace(url, d), () => '');
-  }))).join('');
   const [first, more] = await Promise.all([inside(young ? playpen : style === 'exam' ? [] : own), inside(young || style === 'exam' ? [...own, ...rest] : rest)]);
   return { first, rest: more };
 }
 
-export function saveOfflineFile(file: { name: string; html: string }) {
-  const url = URL.createObjectURL(new Blob([file.html], { type: 'text/html;charset=utf-8' })), a = document.createElement('a');
-  a.href = url;
-  a.download = file.name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
-/** Makes the file and saves it, from a lesson or from My Files. What it gives back is for the teacher to read. */
-export async function downloadOfflineLesson(source: Parameters<typeof makeOfflineFile>[0]): Promise<string> {
+/** Makes the file and saves it: a lesson or a game. What it gives back is for the teacher to read. */
+export async function downloadOfflineLesson(source: OfflineSource): Promise<string> {
+  const what = isGame(source) ? 'game' : 'lesson';
   try {
     const file = await makeOfflineFile(source), n = file.warnings.length;
     saveOfflineFile(file);
+    if (what === 'game') return n ? `Your game is downloaded, but we couldn’t add ${file.warnings.join(' or ')}. Check your connection, then download it again.` : '';
     return !n ? '' : `Your lesson is downloaded. ${n === 1 ? 'One thing in it needs' : `${n} things in it need`} the internet. The file says so in the task, and lists ${n === 1 ? 'it' : 'them'} under “About this lesson”.`;
   } catch (e) {
-    return e instanceof CantDownload ? e.message : 'We couldn’t download the lesson just now. Check your connection and try again. Your lesson is still here.';
+    return e instanceof CantDownload ? e.message : `We couldn’t download the ${what} just now. Check your connection and try again. Your ${what} is still here.`;
   }
 }

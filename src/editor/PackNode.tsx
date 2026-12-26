@@ -1,10 +1,9 @@
-import { isActivityPicture, resolveActivityPicture } from '../communicative/privatePictures';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { newId } from '../lib/tasks';
 import { newPackData, PACK_LABELS, type PackKind } from '../lib/pack';
-import { audioUrl as mediaUrl, saveImage } from '../lib/media';
+import { saveImage } from '../lib/media';
 import { auth } from '../lib/firebase';
 import { archiveAdd, resourceFolderForClass } from '../lib/archive';
 import { PIC_SIZES, PictureDialog, type PicSize } from './Picture';
@@ -15,32 +14,9 @@ import { registerElement } from './elementKinds';
 import { PACK_EMPTY, PackForm, PackPanel } from './PackPanel';
 import { PackText } from './PackText';
 import { withRest } from './AtRest';
+export { useImageSrc } from '../lib/imageSrc';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
-
-// Pictures: a web address, or "media:<id>" for a picture uploaded to the class.
-export function useImageSrc(classId: string, src: string) {
-  const [url, setUrl] = useState(src.startsWith('media:') || isActivityPicture(src) ? '' : src);
-  useEffect(() => {
-    if (!src.startsWith('media:') && !isActivityPicture(src)) {
-      setUrl(src);
-      return;
-    }
-    // A learner's class can be briefly unavailable while a proxy view restores on reload.
-    // Wait for it before resolving a class-owned picture, rather than constructing an
-    // invalid Firestore path and taking down the whole lesson.
-    setUrl('');
-    if (!classId) return;
-    let active = true;
-    (isActivityPicture(src)?resolveActivityPicture(classId,src):mediaUrl(classId, src.slice(6))).then((value) => {
-      if (active) setUrl(value);
-    }).catch(() => {
-      if (active) setUrl('');
-    });
-    return () => { active = false; };
-  }, [classId, src]);
-  return url;
-}
 
 // Picture quality when uploading: smaller files take less space in the resources library.
 // Shrinks a picture and stores it with the class: "media:<id>", its size and a small preview.

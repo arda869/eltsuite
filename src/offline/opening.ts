@@ -31,8 +31,14 @@ export async function openLesson() {
     await cover.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.catch(() => undefined);
     return settled();
   }
-  await settle(cover, root).catch(() => undefined);
+  // A game has no bar for the title to go to: its cover lifts a little and lets the game’s own picture through.
+  await (root.querySelector('.suite-topbar') ? settle(cover, root) : dissolve(cover)).catch(() => undefined);
   settled();
+}
+
+async function dissolve(cover: HTMLElement) {
+  for (const el of cover.querySelectorAll<HTMLElement>('.cv-logo,.cv-words,.cv-plate,.cv-foot')) el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+  await cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 620, delay: 120, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished;
 }
 
 /** Each line of a title as it stands: its words, and where they are. */

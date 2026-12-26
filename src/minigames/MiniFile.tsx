@@ -12,6 +12,7 @@ import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
 import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
+import { MAKING_GAME, OfflineGame, useOfflineGame } from '../offline/OfflineGame';
 import './mini-file.css';
 
 // A minigame's page: the game large in the middle, its words and settings on the right. It saves on its own.
@@ -22,7 +23,7 @@ type Tab = 'words' | 'game' | 'link';
 /** Whatever was kept, made whole. */
 const whole = (m?: Partial<MiniGame>): MiniGame => ({ ...newMini(), ...m, settings: { ...MINI_SETTINGS, ...m?.settings } });
 
-export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
+export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked = 0, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; /** The same for Download offline game. */ offlineAsked?: number; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const [local, setLocal] = useState<MiniGame | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
@@ -78,9 +79,14 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
   const mine = canEdit && d.owner === uid;
   useEffect(() => { if (linkAsked && mine) { setTab('link'); if (!panels.right) panels.toggleRight(); } }, [linkAsked]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The game as it stands here, with changes that aren’t saved yet.
+  const offline = useOfflineGame(), source = () => ({ title, space, mini: game });
+  useEffect(() => { if (offlineAsked) void offline.download(source()); }, [offlineAsked]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const stage = (
     <div className="mini-room">
       {canEdit && <SaveState className="mini-unsaved" status={status}>We couldn’t save that just now. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
+      {offline.making && <p className="mini-making" role="status">{MAKING_GAME}</p>}
       <div className="mini-stage" role="region" aria-label="The game">
         {needs ? (
           <div className="mini-still"><img src={pictureOf(play.game, lookOf(play))} alt="" />
@@ -99,7 +105,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
     <ToolRowContext.Provider value={row}><div className="mini-file side-pane-shell">
       <Suspense fallback={<div className="lesson-tools-row mini-tools-row" />}><MiniTools row={setRow} /></Suspense>
       <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
-        pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /> : (
+        pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <><MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /><section className="mini-offline" aria-label="Offline game"><h3>Offline game</h3><OfflineGame game={source} /></section></> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
             <div className="field"><span>Title</span><FileName className="mini-title" label="Title of the game" value={title} onType={onTitle} onSave={onRename} /></div>
           )} />
