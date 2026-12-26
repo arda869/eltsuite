@@ -23,7 +23,7 @@ function Game() {
   // The computer's move and the learner's can come one straight after the other: each starts from the newest state.
   const now = useRef(s); now.current = s;
   const send = (a: ActivityAction) => { try { now.current = transition(c, now.current, a, { id: ME, teacher: false }, Date.now()); setS(now.current); keep.write('table', now.current); } catch { /* it isn't its turn any more */ } };
-  const start = (fresh: boolean) => { if (fresh) { now.current = deal(); setS(now.current); keep.write('table', now.current); } setInside(true); };
+  const start = (fresh: boolean) => { if (fresh) { now.current = deal(); setS(now.current); } keep.write('table', now.current); setInside(true); };
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (inside) box.current?.focus({ preventScroll: true }); }, [inside]);
   const mine = useMemo(() => ({ c: configForLearner(c, s, ME), s: stateForLearner(c, s, ME) }), [s]);

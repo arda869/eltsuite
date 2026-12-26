@@ -283,6 +283,8 @@ jobs:
         run: node test/windows-more-ui.mjs
       - name: Downloaded offline lesson and karaoke
         run: node test/offline-lesson-ui.mjs
+      - name: Downloaded offline game, played to the end with no network (Firebase simulated)
+        run: node test/offline-game-ui.mjs
       - name: A saved recording opens again with every track (Firebase simulated)
         run: node test/recording-tracks.mjs
       - name: Audio script visibility journey (Firebase simulated)
