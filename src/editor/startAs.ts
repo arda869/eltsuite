@@ -31,7 +31,7 @@ const PRESETS: Record<string, StartPreset[]> = {
   gap: [
     { key: 'gap', make: newGap },
     { key: 'lettergap', make: () => ({ ...newGap(), attrs: { ...newGap().attrs, letters: true } }) },
-    { key: 'wordform', make: () => ({ ...newGap(), attrs: { ...newGap().attrs, stem: 'WORD' } }) },
+    { key: 'wordform', make: () => ({ ...newGap(), attrs: { ...newGap().attrs, stem: null } }) },
   ],
   choice: [
     { key: 'radio', make: () => newChoice('radio') },

@@ -34,14 +34,14 @@ import { useDocumentTools } from './DocumentEditingTools';
 import { useAccessibilityCheck } from './AccessibilityPanel';
 import { useLineFocus } from './LineFocus';
 import { ParagraphDialog } from './ParagraphDialog';
-import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, insertDocumentSection, sectionColumns, sectionOrientation, currentSectionOrientation } from './DocumentStructure';
+import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, insertDocumentSection, insertPageBreak, sectionColumns, sectionOrientation, currentSectionOrientation } from './DocumentStructure';
 import { useDocumentHistory } from './DocumentHistory';
 import { documentClipboard } from './documentClipboard';
 import { ask, tell } from '../lib/ask';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { doc as fsDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -58,7 +58,7 @@ import { cleanPastedHTML } from '../editor/pasteClean';
 import { keyLabel, keyHint } from '../lib/keys';
 import { keyFor } from '../lib/shortcuts';
 import Collaboration from '@tiptap/extension-collaboration';
-import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
+import { Cursors } from './cursors';
 import * as Y from 'yjs';
 import { push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
@@ -101,7 +101,7 @@ import { KeepRedo } from './keepRedo';
 import { wholeText } from './versions';
 import { changesOf, DocComments, docNotes, useWriting, wholeChosen, wholeName } from '../comments/DocComments';
 import { CommentList } from '../comments/List';
-import { askedComment, mergePeople, namedIn, type Who } from '../comments/model';
+import { askedComment, mergePeople, namedIn, scrollerOf, type Who } from '../comments/model';
 import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
 import { ProsodyTool } from '../editor/Prosody';
@@ -138,7 +138,7 @@ import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';
 import { changeCase, downloadText, isReading, readAloud, stepTextSize } from './wordFeatures';
 import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
-import { addTab, allTabsJSON, fieldOf, tabFragments, useDocTabs } from './tabs';
+import { addTab, allTabsJSON, fieldOf, tabFragments, unnamedTab, useDocTabs } from './tabs';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
@@ -340,6 +340,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setTabWanted(id);
     if (page) try { const u = new URL(location.href); if (id === 'default') u.searchParams.delete('tab'); else u.searchParams.set('tab', id); window.history.replaceState(window.history.state, '', u); } catch { /* address is a convenience */ }
   };
+  // Another tab opens at its top, not where the last one was. A heading or comment asked for goes on from there.
+  const lastTab = useRef(tabId);
+  useLayoutEffect(() => {
+    if (lastTab.current === tabId) return;
+    lastTab.current = tabId;
+    const host = page ? document.querySelector<HTMLElement>('.cd-host') : null;
+    if (host) scrollerOf(host).scrollTop = 0;
+  }, [tabId, page]);
   // A new document starts from your saved page setup (Page setup > Set as default) and at 10.5 pt. An older one, or
   // a copy of one, has no size on its file or already has words, and stays as it is (firstLayout).
   const beNew = useRef(() => {});
@@ -392,10 +400,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         CommentMark,
         Suggestions.configure({ get: () => live.current, denied: () => notWords.current() }),
         CommentPlaces.configure({ get: () => places.current }),
-        Placeholder.configure({ placeholder: ({ node }) => (node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
+        Placeholder.configure({ placeholder: ({ node }) => (node.childCount ? '' /* a picture on its own has no words, but the line isn’t empty */ : node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
         Collaboration.configure({ document: session.doc, field: fieldOf(tabId) }),
         KeepRedo,
-        CollaborationCursor.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
+        Cursors.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
         NewerGuard,
         ShowMarks,
         FontStyle,
@@ -656,7 +664,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     (editor.view.nodeDOM(b.pos) as HTMLElement | null)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
   const wholeDoc = () => allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
-  printAll.current = () => void printDoc(wholeDoc(), title, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom);
+  // This tab on its own, called after the document and the tab’s name when it has one.
+  const tabTitle = tabs.find((t) => t.id === tabId)?.title ?? '', tabName = !tabTitle || unnamedTab(tabTitle) ? title : `${title} – ${tabTitle}`;
+  const print = (json: JSONContent, name = title) => void printDoc(json, name, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom);
+  printAll.current = () => print(wholeDoc());
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
       const same = heads.slice(0, i).filter((x) => x.text === h.text).length;
@@ -721,7 +732,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const go = (f: () => void) => () => { setGallery(null); window.setTimeout(f, 0); };
     const tool = (label: string) => go(() => document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
     const rows: { id: string; run: () => void }[] = [
-      { id: 'page-break', run: go(() => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }) },
+      { id: 'page-break', run: go(() => { insertPageBreak(editor); }) },
       { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); }) },
       { id: 'footnote', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
       { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
@@ -1105,12 +1116,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           { label: 'Download', icon: 'download', disabled: !(teacher || canDownload), items: [
             { label: tabs.length > 1 ? 'Word document (all tabs)' : 'Word document (.docx)', icon: 'word', run: () => downloadWord(wholeDoc(), title) },
-            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => downloadWord(editor.getJSON(), `${title} – ${tabs.find((t) => t.id === tabId)?.title ?? ''}`) }] : []),
+            ...(tabs.length > 1 ? [{ label: 'Word document (this tab)', icon: 'word', run: () => downloadWord(editor.getJSON(), tabName) }] : []),
             { label: tabs.length > 1 ? 'PDF (all tabs)' : 'PDF', keys: ['searchable'], icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }) },
+            ...(tabs.length > 1 ? [{ label: 'PDF (this tab)', icon: 'pdf', run: () => void makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, '', editor.getJSON(), tabName) }] : []),
             { label: 'With a password…', icon: 'password', keys: ['protect', 'encrypt', 'lock'], run: () => setFileFor({ doc: wholeDoc(), name: title, review: reviewOf(wholeDoc()) }) },
             { label: 'Plain text (.txt)', icon: 'plainText', run: () => downloadText(wholeText(session.doc, editor.schema), title) },
           ] },
           { label: tabs.length > 1 ? 'Print (all tabs)' : 'Print', icon: 'print', disabled: !(teacher || canDownload), run: () => printAll.current() },
+          ...(tabs.length > 1 ? [{ label: 'Print (this tab)', icon: 'print', disabled: !(teacher || canDownload), run: () => print(editor.getJSON(), tabName) }] : []),
           ...(writing ? [] : ['sep' as const, wordCountRow]),
           ...(fileRows ? ['sep' as const, ...fileRows.last] : []),
         ] },
@@ -1166,7 +1179,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ...(canComment && !inRunning ? [{ label: 'Comment', icon: 'comment', hint: keyHint(COMMENT_COMBO), disabled: !quote, run: startComment }] : []),
           'sep',
           { label: 'Break', icon: 'breaks', disabled: inRunning, items: [
-            command('pageBreak', () => { editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(); }),
+            command('pageBreak', () => { insertPageBreak(editor); }),
             { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Place the cursor in a top-level paragraph to start a new section.'); } },
             { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Place the cursor in a top-level paragraph to start a landscape section.'); } },
           ] },

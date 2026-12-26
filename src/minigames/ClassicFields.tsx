@@ -44,7 +44,7 @@ export function OddMarks({ item, n, onChange, space }: { item: MiniItem; n: numb
       {some.map((x) => (
         <span key={x.k} className={on(x.k) ? 'on' : ''}>
           <PictureOf item={item} game="odd" side="w" k={x.k} name={x.w} space={space} onChange={onChange} />
-          <button type="button" aria-pressed={on(x.k)} aria-label={`${x.w} is the odd one`} onClick={() => onChange(markOdd(item, x.k))}>{x.w}</button>
+          <button type="button" tabIndex={-1} aria-pressed={on(x.k)} aria-label={`${x.w} is the odd one`} onClick={() => onChange(markOdd(item, x.k))}>{x.w}</button>
         </span>
       ))}
     </span>
@@ -61,7 +61,7 @@ export function PictureOf({ item, game, side, k = 0, name, space, onChange }: { 
   const say = (a: About) => { const all = { ...said, ...a }; if (!all.alt) delete all.alt; setNext((n) => ({ ...n, ...a })); if (src) onChange(withPicture(item, side, k, src, all)); };
   const close = () => { setOpen(false); setNext({}); };
   return <>
-    <button type="button" className={'mini-pic' + (src ? ' has' : '')} aria-label={src ? `Change the picture of ${name}` : `Add a picture of ${name}`} data-tip={src ? 'Change the picture' : 'Add a picture'} onClick={() => setOpen(true)}>{src ? <Thumb src={src} space={space} /> : <UiIcon name="picture" size={16} />}</button>
+    <button type="button" tabIndex={-1} className={'mini-pic' + (src ? ' has' : '')} aria-label={src ? `Change the picture of ${name}` : `Add a picture of ${name}`} data-tip={src ? 'Change the picture' : 'Add a picture'} onClick={() => setOpen(true)}>{src ? <Thumb src={src} space={space} /> : <UiIcon name="picture" size={16} />}</button>
     {open && <Suspense fallback={null}><PictureDialog classId={space} onClose={close} pick={{
       title: `Picture of ${name}`, open: true,
       options: <div className="mini-about">

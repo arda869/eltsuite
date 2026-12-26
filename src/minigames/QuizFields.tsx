@@ -6,22 +6,24 @@ import { showUndo } from '../components/UndoToast';
 import { PictureOf, ReadySets } from './ClassicFields';
 import { docWords, keptDoc, pictureAt, placeDoc, shortDoc, UNFAIR, unfair, withPlace, withWords } from './dress';
 import type { MiniGame, MiniItem } from './model';
+import { pastedRows, useOneStep } from './pasted';
 import { MOST_ANSWERS, partsOf, withPart } from './prizeRules';
 
 // The questions of Top prize and Double or nothing: each with a box for the question, one for the right answer and one for each
 // wrong one. They are kept in one line, the right answer first (prizeRules.ts, partsOf); a teacher never sees that.
 
-type Fields = { game: MiniGame; onChange: (g: MiniGame) => void; space?: string; /** The most questions a game holds. */ most: number };
+type Fields = { game: MiniGame; onChange: (g: MiniGame) => void; space?: string; /** The most questions a game holds. */ most: number; /** Which of them won’t be in the game, in words. */ left: string };
 const LONG = 200, ANSWER = 80;
 const NAMES = ['Right answer', 'Wrong answer', 'Wrong answer', 'Wrong answer'];
 const empty = (): MiniItem => ({ w: '', c: '' });
 
-export function QuizFields({ game, onChange, space, most }: Fields) {
+export function QuizFields({ game, onChange, space, most, left }: Fields) {
   const { items } = game, list = useRef<HTMLOListElement>(null), now = useRef(game), goTo = useRef<number | null>(null);
   now.current = game;
   const focus = (row: number, box: number) => list.current?.children[row]?.querySelectorAll<HTMLElement>('[data-part]')[box]?.focus();
   useEffect(() => { if (goTo.current !== null) { focus(goTo.current, 0); goTo.current = null; } }, [items.length]);
   const put = (next: MiniItem[]) => onChange({ ...now.current, items: next.slice(0, most) });
+  const once = useOneStep(() => now.current.items, put);
   const swap = (i: number, it: MiniItem) => put(now.current.items.map((x, k) => (k === i ? it : x)));
   // The words stay plain, and their formatting is kept beside them (dress.ts): the question’s, and that of each answer in its place.
   const type = (i: number, box: number, doc: JSONContent | null | undefined, text: string) => {
@@ -42,14 +44,15 @@ export function QuizFields({ game, onChange, space, most }: Fields) {
   };
   // Rows from a spreadsheet: a question, its right answer, then wrong ones.
   const paste = (e: ClipboardEvent, i: number, box: number) => {
-    const rows = e.clipboardData.getData('text/plain').replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
+    // “question = right | wrong”, where no line has a tab.
+    const text = e.clipboardData.getData('text/plain'), rows = pastedRows(text).map((r) => (text.includes('\t') ? r : r.flatMap((x, k) => (k ? x.split('|').map((y) => y.trim()) : [x]))));
     if (rows.length < 2 && (rows[0]?.length ?? 0) < 2) return; e.preventDefault(); e.stopPropagation();
     const next = [...items];
     rows.forEach((r, k) => { let it = next[i + k] ?? empty(); r.slice(0, MOST_ANSWERS + 1 - box).forEach((x, j) => { it = box + j ? withPlace(it, box + j - 1, x.slice(0, ANSWER), null, withPart) : withWords(it, 'c', x.slice(0, LONG)); }); next[i + k] = it; });
-    put(next);
+    once.step(next.slice(0, most));
   };
   return (
-    <div className="mini-words mini-quiz-rows">
+    <div className="mini-words mini-quiz-rows" data-rows="" onKeyDownCapture={once.onKeyDownCapture}>
       <ReadySets game={game} onChange={onChange} />
       <p className="hint">Type a question, its right answer and up to three wrong ones. Use ___ for a gap. Without wrong answers, right answers from your other questions are used. You can also paste from a spreadsheet: the question, the right answer, then the wrong ones.</p>
       <ol ref={list}>
@@ -58,12 +61,12 @@ export function QuizFields({ game, onChange, space, most }: Fields) {
           const box = (n: number, label: string) => {
             const name = `${label}${n > 1 ? ` ${n - 1}` : ''}, question ${i + 1}`, side = n ? 'w' : 'c', k = n ? n - 1 : 0, words = n ? parts[k] ?? '' : x.c;
             return <>
-              <CardField tools="marks" lazy label={name} placeholder={label} name={name} fieldAttrs={{ 'data-part': n ? (n === 1 ? 'right' : 'wrong') : 'c', 'data-one-line': '' }} doc={n ? placeDoc(x, k) : keptDoc(x, 'c')} text={words} onChange={(doc, text) => type(i, n, doc, text)} onKey={(e) => key(e, i, n)} />
+              <CardField tools="marks" lazy ownUndo label={name} placeholder={label} name={name} fieldAttrs={{ 'data-part': n ? (n === 1 ? 'right' : 'wrong') : 'c', 'data-one-line': '' }} doc={n ? placeDoc(x, k) : keptDoc(x, 'c')} text={words} onChange={(doc, text) => type(i, n, doc, text)} onKey={(e) => key(e, i, n)} />
               {(!n || words.trim() || pictureAt(x, 'w', k)) && <PictureOf item={x} game={game.game} side={side} k={k} name={n ? words.trim() || label.toLowerCase() : `question ${i + 1}`} space={space} onChange={(it) => swap(i, it)} />}
             </>;
           };
           return (
-            <li key={i}>
+            <li key={i} data-row="">
               <span className="mini-n" aria-hidden="true">{i + 1}</span>
               <span className="mini-pair">
                 <span className="mini-box is-question" onPasteCapture={(e) => paste(e, i, 0)}>{box(0, 'Question')}</span>
@@ -75,12 +78,13 @@ export function QuizFields({ game, onChange, space, most }: Fields) {
                 ))}
                 {wrong && <span className="mini-unfair" role="status">{wrong}</span>}
               </span>
-              <button type="button" className="mini-x" aria-label={`Delete question ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
+              <button type="button" className="mini-x" data-row-remove="" tabIndex={-1} aria-label={`Delete question ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
             </li>
           );
         })}
       </ol>
-      <button type="button" className="btn small-btn" disabled={items.length >= most} onClick={add}><UiIcon name="plus" size={14} /> Add a question</button>
+      <button type="button" className="btn small-btn" data-row-add="" disabled={items.length >= most} onClick={add}><UiIcon name="plus" size={14} /> Add a question</button>
+      {left && <p className="hint mini-left">{left}</p>}
       {items.length >= most && <p className="hint">A game holds {most} questions.</p>}
     </div>
   );

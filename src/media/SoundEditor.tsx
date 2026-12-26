@@ -726,7 +726,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         addSource(id, d, name);
         const clips = [{ id: newId(), src: id, a: 0, b: d.length / rate, at: head, gain: 1, fx: '' as VoiceFx, fadeIn: 0, fadeOut: 0 }];
         // The empty track a new recording starts with takes the first sound, and its name.
-        if (source.blank && !hasSound) setTitle((now) => (now === source.name ? name : now));
+        if (source.blank && !hasSound) { setTitle((now) => (now === source.name ? name : now)); if (name && name !== 'Recording') named.current = true; }
         edit((x) => {
           const empty = x.tracks.find((t) => t.kind === 'voice' && !t.clips.length && t.id !== take?.track && !x.lines.some((l) => (l.track ?? x.tracks[0].id) === t.id));
           if (empty) return { ...x, tracks: x.tracks.map((t) => (t === empty ? { ...t, name: /^Speaker \d+$/.test(t.name) ? name : t.name, clips } : t)) };
@@ -1418,9 +1418,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
-  // Save, and Ctrl S. The first time it asks only what to call it, unless the teacher has named it already. A recording
+  // Save, and Ctrl S. The first time it asks only what to call it, unless the teacher has named it already or it is an
+  // uploaded file, which keeps its own name (Name in the bar changes it). A recording
   // that lessons use says where the new one goes before it takes the old one's place.
-  const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording');
+  const named = useRef(!!replace || !!source.title || !!draft && draft.title !== 'Recording' || !!source.file && source.name !== 'Recording');
   const saveNew = async () => {
     if (!named.current) {
       const name = (await askText('What should it be called?', title === 'Recording' ? '' : title, { ok: 'Save', check: (v) => (v.trim() ? '' : 'Give it a name, so you can find it again.') }))?.trim();

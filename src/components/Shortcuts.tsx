@@ -46,6 +46,7 @@ const PLACES: Place[] = [
       [['Mod+Shift+8'], 'Bulleted list'],
       [['Mod+Shift+7'], 'Numbered list'],
       [['Tab', 'Shift+Tab'], 'Indent or outdent a list item'],
+      [['Alt+F10'], 'From a field in the settings to its formatting bar, then the arrow keys. Esc goes back'],
       [['Shift+Enter'], 'New line in the same paragraph'],
       [['Mod+Z'], 'Undo'],
       [['Mod+Shift+Z', 'Mod+Y'], 'Redo'],

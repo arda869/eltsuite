@@ -4,6 +4,7 @@ import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { ClassDoc, Item } from '../lib/classes';
 import { isOnline, type Presence } from '../lib/presence';
+import { itemAverage, itemResult, useItemAnswers } from '../lib/reports';
 import { theme } from '../lib/themes';
 import { ago, useRecentWork } from '../lib/activity';
 import { Avatar } from './avatars';
@@ -24,6 +25,13 @@ function usePresenceAll(ids: string[]) {
   return map;
 }
 
+// Worked out as Reports does it, where the line leads: each learner's result on the whole lesson, then their average.
+function Average({ classId, item }: { classId: string; item: Item }) {
+  const answers = useItemAnswers(classId, item.id, item.type === 'exam');
+  const v = itemAverage([...new Set(answers.map((a) => a.learnerUid))].map((uid) => itemResult(item, answers.filter((a) => a.learnerUid === uid))));
+  return v === null ? null : <span className="ch-pct" title="The average so far">{v}%</span>;
+}
+
 export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items: Record<string, Item[]> }) {
   const ids = classes.map((c) => c.id);
   const presence = usePresenceAll(ids);
@@ -34,13 +42,12 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
     .sort((a, b) => a.name.localeCompare(b.name));
   const day = recent.filter((a) => Date.now() - a.at < 7 * 86400000);
   // One line for each lesson: who worked on it and how it went, not a line for every answer.
-  const lessons = new Map<string, { classId: string; itemId?: string; title: string; at: number; people: string[]; ids: Set<string>; pcts: number[]; handed: boolean }>();
+  const lessons = new Map<string, { classId: string; itemId?: string; title: string; at: number; item?: Item; people: string[]; ids: Set<string>; handed: boolean }>();
   for (const a of day) {
     const item = (items[a.classId ?? ''] ?? []).find((i) => i.id === a.itemId);
     const k = `${a.classId}/${a.itemId ?? a.where}`;
-    const g = lessons.get(k) ?? { classId: a.classId ?? '', itemId: a.itemId, title: item?.title ?? a.where ?? 'A lesson', at: a.at, people: [], ids: new Set<string>(), pcts: [], handed: true };
+    const g = lessons.get(k) ?? { classId: a.classId ?? '', itemId: a.itemId, item, title: item?.title ?? a.where ?? 'A lesson', at: a.at, people: [], ids: new Set<string>(), handed: true };
     if (!g.ids.has(a.learnerId ?? '')) { g.ids.add(a.learnerId ?? ''); g.people.push((a.name ?? 'A learner').split(' ')[0]); }
-    if (a.pct != null) g.pcts.push(a.pct);
     if (a.kind !== 'submit') g.handed = false;
     lessons.set(k, g);
   }
@@ -63,7 +70,7 @@ export function LearnerActivity({ classes, items }: { classes: ClassDoc[]; items
       {[...lessons.values()].slice(0, 5).map((g) => (
         <Link key={g.classId + (g.itemId ?? g.title)} to={`/class/${g.classId}?tab=reports`} style={{ ['--accent' as string]: theme(cls(g.classId)?.themeColor).accent }}>
           <span><b>{g.title}</b><small>{who(g.people)} {g.handed ? 'handed it in' : 'worked on it'}</small><small>{classes.length > 1 ? `${cls(g.classId)?.name} · ` : ''}{ago(g.at)}</small></span>
-          {g.pcts.length > 0 && <span className="ch-pct" title="The average so far">{Math.round(g.pcts.reduce((n, v) => n + v, 0) / g.pcts.length)}%</span>}
+          {g.item && <Average classId={g.classId} item={g.item} />}
         </Link>
       ))}
     </section>

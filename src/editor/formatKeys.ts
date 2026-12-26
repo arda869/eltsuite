@@ -1,6 +1,6 @@
 import { Extension, textblockTypeInputRule, type Editor } from '@tiptap/core';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
-import { TEXT_COLORS } from './TextColor';
+import { textColorsOf } from './TextColor';
 
 // Keys every rich editor shares that no extension of its own gives (Clear text formatting, Ctrl+\),
 // and the commands the menus and these keys run, so both do the same thing.
@@ -34,7 +34,7 @@ export const greyWords = (words: string) => ({ node }: { node: { content: { size
 export function textColourItems(editor: Editor): DocumentMenuItem[] {
   const now = editor.isActive('textColor') ? (editor.getAttributes('textColor').color as string) : '';
   return [
-    ...TEXT_COLORS.map((c) => ({ label: c.label, checked: now === c.key, run: () => { editor.chain().focus().setMark('textColor', { color: c.key }).run(); } })),
+    ...textColorsOf(editor).map((c) => ({ label: c.label, checked: now === c.key, run: () => { editor.chain().focus().setMark('textColor', { color: c.key }).run(); } })),
     'sep',
     { label: 'Normal colour', checked: !now, run: () => { editor.chain().focus().unsetMark('textColor').run(); } },
   ];

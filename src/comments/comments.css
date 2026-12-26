@@ -40,7 +40,9 @@
 .cx-chip.on { border-color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
 .cx-chip:disabled { cursor: default; }
 .cx-reb { position: relative; display: inline-flex; }
-.cx-faces { position: absolute; z-index: 3; top: 34px; right: -30px; display: flex; gap: 0; padding: 4px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 12px 28px -10px rgba(40, 30, 20, .4); animation: cx-pop .16s cubic-bezier(.2, .9, .3, 1.2); transform-origin: 80% 0; }
+/* Over everything (FloatBy), so a short conversation doesn't cut it off. */
+.cx-faces { padding: 4px; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 12px 28px -10px rgba(40, 30, 20, .4); animation: cx-pop .16s cubic-bezier(.2, .9, .3, 1.2); transform-origin: 80% 0; }
+.cx-faces > span { display: flex; }
 .cx-faces button { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; transition: transform .12s; }
 .cx-faces button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .cx-faces button:hover e-moji { transform: scale(1.15); }

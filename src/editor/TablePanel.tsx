@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Select } from '../components/Select';
 import { TEXT_COLORS } from '../lib/textColours';
+import { textColorsOf } from './TextColor';
 import { cellCss, FITS, LINE_WEIGHTS, PALETTE, reactCss, resolveTable, TABLE_STYLES, tone, type Fit, type Line, type LineStyle, type TableLike } from '../lib/tableModel';
 import { registerElement, useElementChoice, type ElementProps } from './elementKinds';
 import { PCheck, PFold, PSection, PSeg } from './ElementPanel';
@@ -25,7 +26,7 @@ export function PColour({ label, value, rows, set, custom, none = 'No colour' }:
   );
 }
 const CELL_ROWS = PALETTE.map((row) => row.map((c) => ({ ...c, css: tone(c.key)! })));
-const INK_ROWS = [TEXT_COLORS.filter((c) => !['navy', 'rose', 'orange', 'grey'].includes(c.key)).map((c) => ({ key: c.key, label: c.label, css: c.c }))];
+const inkRows = (colours: typeof TEXT_COLORS) => [colours.filter((c) => !['navy', 'rose', 'orange', 'grey'].includes(c.key)).map((c) => ({ key: c.key, label: c.label, css: c.c }))];
 const LINE_ROWS = [[['ink', 'Black'], ['grey-4', 'Grey'], ['line', 'Light grey'], ['white', 'White'], ['accent-4', 'Class colour'], ['accent-3', 'Class colour, medium'], ['sky-4', 'Blue'], ['rose-4', 'Red']].map(([key, label]) => ({ key, label, css: tone(key)! }))];
 
 /** A length in centimetres. It is set when the teacher leaves the box or presses Enter. */
@@ -102,7 +103,7 @@ function TablePanel({ editor, node }: ElementProps) {
         </div>
       </PFold>
       <PFold name="table words" title="Words" now={`${word(ACROSS, across)}, ${word(DOWN, down).toLowerCase()}`}>
-        <PColour label="Text colour" value={value('ink')} rows={INK_ROWS} set={(k) => setCells(editor, { ink: k || null })} none="Usual colour" />
+        <PColour label="Text colour" value={value('ink')} rows={inkRows(textColorsOf(editor))} set={(k) => setCells(editor, { ink: k || null })} none="Usual colour" />
         <PSeg label="Across the cell" value={across as 'left'} options={ACROSS} set={(v) => setCells(editor, { align: v })} />
         <PSeg label="Up and down the cell" value={down as 'top'} options={DOWN} set={(v) => setCells(editor, { valign: v })} />
         <PSeg label="Room around the words" value={pad as 'normal'} options={[['tight', 'Tight'], ['normal', 'Normal'], ['roomy', 'Roomy']] as never} set={(v) => setTable(editor, (v as string) === 'tight' ? { padY: 3, padX: 6 } : (v as string) === 'roomy' ? { padY: 14, padX: 18 } : { padY: null, padX: null })} />

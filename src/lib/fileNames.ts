@@ -15,6 +15,12 @@ const lockRef = async (s: FileScope) => {
   return doc(db, 'fileNamespaces', Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, '0')).join(''));
 };
 class RetryNames extends Error {}
+/** Two files in one folder can't have the same name: a new file, a copy or a moved one gets a number, a new name typed for a file is refused. */
+export class NameTaken extends Error {
+  constructor(name: string) { super(`Another file in this folder is already called “${name}”. Choose a different name. This one keeps the name it had.`); }
+}
+/** What to say when a file couldn't be given its new name. */
+export const nameFailed = (e: unknown) => (e instanceof NameTaken ? e.message : 'We couldn’t change the name just now. Check your connection and try again. Your work is still here.');
 // The namespace version is read BEFORE listing legacy files. A simultaneous create/rename/move
 // changes it in the same transaction as the file, forcing a fresh list instead of a duplicate.
 export async function writeNamedFile(ref: DocumentReference, scope: FileScope, requested: string, patch: DocumentData, create = false, suffix = false) {
@@ -30,7 +36,7 @@ export async function writeNamedFile(ref: DocumentReference, scope: FileScope, r
       media.docs.filter((d) => d.ref.path !== ref.path && !d.data().deletedAt && (d.data().folder || '') === (scope.path || '')).forEach((d) => used.add(normalFileName(String(d.data().name || 'Untitled'))));
     }
     const name = suffix ? uniqueFileName(title, used) : title;
-    if (used.has(normalFileName(name))) throw new Error(`“${title}” is already in this folder. Choose another name.`);
+    if (used.has(normalFileName(name))) throw new NameTaken(title);
     try {
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(lock);

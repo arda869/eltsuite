@@ -21,7 +21,7 @@ const gapOf = (more: (t: string) => Record<string, unknown> = () => ({})) => (t:
 const FROM_WORDS: Record<string, (t: string) => JSONContent> = {
   gap: gapOf(),
   lettergap: gapOf((t) => ({ letters: true, pattern: makePattern(t, false) })),
-  wordform: gapOf(() => ({ stem: 'WORD' })),
+  wordform: gapOf(() => ({ stem: null })),
   drop: (t) => { const d = newDropGap(); return { ...d, attrs: { ...d.attrs, id: newId(), answer: t } }; },
   dropdown: choiceOf('dropdown'),
   radio: choiceOf('radio'),

@@ -19,6 +19,7 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
+import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
@@ -42,6 +43,7 @@ import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
+import { typedIn } from '../minigames/kinds';
 import { miniGroup, miniGroups, miniName, playable, type MiniGroup } from '../minigames/model';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
@@ -185,8 +187,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const loading = app === 'media' ? archive === null || projects === null || (tab === 'shared' && shares === null) : mine === null || withMe === null || ((tab === 'mine' || tab === 'recent') && !lists[tab].length && ((app === 'collab' && lib === null) || (app === 'lessons' && inClass === null)));
   const s = q.trim().toLowerCase();
   const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.media ? (e.media.is === 'video' ? 'Video' : 'Recording') : e.doc?.mini ? miniName(e.doc.mini.game) : KIND_LABEL[e.kind as DocKind]);
-  // How many of a minigame's words are ready to play.
-  const wordsIn = (e: Entry) => { const n = e.doc?.mini ? playable(e.doc.mini.items).length : 0; return !e.doc?.mini ? '' : n ? (n === 1 ? '1 word' : `${n} words`) : 'No words yet'; };
+  // How many of a minigame's words (or sentences, or questions) are ready to play.
+  const wordsIn = (e: Entry) => { const m = e.doc?.mini; if (!m) return ''; const n = playable(m.items, m.game).length, [one, more] = typedIn(m.game); return n ? `${n} ${n === 1 ? one : more}` : `No ${more} yet`; };
   const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
   const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : found;
@@ -274,7 +276,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const remove = (d: SharedDoc) => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), say(`delete “${d.title}”`));
   const rename = async (d: SharedDoc) => {
     const name = (await askText('What should it be called?', d.title))?.trim();
-    if (name && name !== d.title) await renameDoc(d.id, name).catch(say('rename that'));
+    if (name && name !== d.title) await renameDoc(d.id, name).catch((e) => void tell(nameFailed(e)));
   };
   const copy = async (d: SharedDoc) => {
     setBusy(`Copying “${d.title}”…`);
@@ -288,7 +290,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     try {
       if (item) await archiveUpdate(uid, item, { name });
       else if (project) await saveProject(uid, project.id, { ...project.project, title: name.slice(0, 160) });
-    } catch { void tell('We couldn’t rename that just now. Check your connection and try again.'); }
+    } catch (e) { void tell(nameFailed(e)); }
   };
   // Deleting: a recording or a finished video goes to My Files' recycle bin, with Undo. When lessons use
   // it, they are named first. A video being made has no bin, so it always asks.

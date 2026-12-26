@@ -107,6 +107,11 @@ test('typing the name of any card or kind finds it first', () => {
   assert.deepEqual(wrong, []);
 });
 
+test('“sound” finds a recording first, then the sounds of English; “sounds” is the card of that name', () => {
+  assert.deepEqual(hitsFor('sound').slice(0, 2).map(nameOf), ['Sound or video', 'Sounds']);
+  assert.equal(nameOf(hitsFor('sounds')[0]), 'Sounds');
+});
+
 test('after the very name come names that start with the words, then the rest', () => {
   for (const c of ADD_CARDS) {
     if (!realKinds(c).length || c.name.length < 6) continue;

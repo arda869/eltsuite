@@ -9,4 +9,6 @@ export function playFrom(r: unknown): MiniPlay | null {
   return m && typeof m === 'object' && m.a && typeof m.a === 'object' ? { ...m, k: String(m.k ?? ''), go: Number(m.go) || 1, s: Number(m.s) || 0, e: Number(m.e) || 0 } : null;
 }
 export const asAnswer = (play: MiniPlay) => ({ mini: play });
+/** Whether a play was finished, this time or before. */
+export const hasFinished = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.d || p.bs !== undefined); };
 export const hasPlayed = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.b || !!p.d || Object.values(p.a).some((m) => m.r || m.x || m.n || m.h || m.p)); };

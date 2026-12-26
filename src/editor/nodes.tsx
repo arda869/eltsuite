@@ -269,10 +269,45 @@ function GapView(p: NodeViewProps) {
           {preview}
         </span>
       )}
-      {node.attrs.stem && <span className="wf-stem" contentEditable={false}>{node.attrs.stem}</span>}
+      {(node.attrs.stem || node.attrs.stem === null) && <StemWord p={p} leave={leave} />}
     </NodeViewWrapper>
   );
 }
+
+// Word formation: the word in capitals beside the gap is typed where it stands. Emptied there, its place stays (null)
+// for another word; emptied in Settings, the gap is an ordinary one again ('').
+function StemWord({ p, leave }: { p: NodeViewProps; leave: () => void }) {
+  const stem = String(p.node.attrs.stem ?? '');
+  const [value, setValue] = useState(stem);
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setValue(stem); }, [stem, focused]);
+  if (!p.editor.isEditable) return stem ? <span className="wf-stem" contentEditable={false}>{stem}</span> : null;
+  return (
+    <span className={'wf-stem wf-stem-edit' + (value ? '' : ' is-empty')} contentEditable={false}>
+      <span className="wf-stem-under" aria-hidden="true">{value.toUpperCase() || STEM_HINT}</span>
+      <input
+        className="wf-stem-in"
+        value={value}
+        aria-label="Word to change, in capitals beside the gap"
+        placeholder={STEM_HINT}
+        enterKeyHint="done"
+        autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
+        onFocus={() => {
+          setFocused(true);
+          const pos = p.getPos();
+          if (typeof pos === 'number') p.editor.commands.setNodeSelection(pos); // its settings show, as for the gap itself
+        }}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => { setValue(e.target.value); updateKeep(p, { stem: e.target.value.trim().toUpperCase() || null }); }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); leave(); }
+          if (e.key !== 'Escape') e.stopPropagation();
+        }}
+      />
+    </span>
+  );
+}
+const STEM_HINT = 'word to change';
 
 // A gap's Settings: the answer rules, help, and word formation under More.
 export function GapPanel({ editor, node, pos, update }: ElementProps) {
@@ -293,13 +328,13 @@ export function GapPanel({ editor, node, pos, update }: ElementProps) {
       }
       help={<PNotes attrs={node.attrs} update={update} />}
       more={<PField label="Word formation: the stem word" value={node.attrs.stem ?? ''} placeholder="For example, DECIDE" aria="Stem word, for example DECIDE" set={(v) => update({ stem: v.toUpperCase() })} />}
-      moreOpen={!!node.attrs.stem}
+      moreOpen={!!node.attrs.stem || node.attrs.stem === null}
     />
   );
 }
 
 registerElement('gap', {
-  name: (n) => (n.attrs.stem ? 'Word formation' : 'Gap'),
+  name: (n) => (n.attrs.stem || n.attrs.stem === null ? 'Word formation' : 'Gap'),
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
@@ -321,7 +356,7 @@ export const Gap = Node.create({
       id: { default: null },
       answers: { default: [] },
       caseSensitive: { default: false },
-      stem: { default: '' }, // word formation: the word in capitals beside the gap
+      stem: { default: '' }, // word formation: the word in capitals beside the gap; null until it is written
       example: { default: false }, // an example: the answer is shown and it is not marked
       letters: { default: false }, // one short line per letter
       firstLetter: { default: false }, // with letter lines: show the first letter of each word
@@ -528,7 +563,7 @@ function ChoiceView(p: NodeViewProps) {
     filled.map((o, i) => (
       <span key={i} data-i={options.indexOf(o)} className={isRight(i) ? 'c-opt right' : 'c-opt'}>
         {display === 'letters' && <span className="c-letter">{LETTERS[i]}</span>}
-        {display === 'radio' && <span className="c-radio" />}
+        {display === 'radio' && <span className="c-radio" data-letter={LETTERS[i]} />}
         <AttrWords attrs={node.attrs} field={`options.${options.indexOf(o)}`} text={o} />
         {display === 'dropdown' && i < filled.length - 1 && <span className="c-sep">/</span>}
       </span>
@@ -552,7 +587,7 @@ function ChoiceView(p: NodeViewProps) {
             <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
               {!node.attrs.noCorrectAnswer && display !== 'dropdown' && (
                 <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onMouseDown={(e) => e.preventDefault()} onClick={() => mark(i)}>
-                  {display === 'radio' ? <span className="c-radio" /> : LETTERS[i]}
+                  {display === 'radio' ? <span className="c-radio" data-letter={LETTERS[i]} /> : LETTERS[i]}
                 </button>
               )}
               <span className="c-opt-in-wrap" ref={(el) => { inputs.current[i] = el; }}>
@@ -596,7 +631,7 @@ function ChoiceView(p: NodeViewProps) {
 }
 
 // Multiple choice's Settings: more than one answer, and feedback.
-export function ChoicePanel({ node, update }: ElementProps) {
+export function ChoicePanel({ editor, node, update }: ElementProps) {
   const options: string[] = node.attrs.options ?? [];
   const multi = !!node.attrs.multi;
   const correctList: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
@@ -605,7 +640,7 @@ export function ChoicePanel({ node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options where they are. Enter for the next option. Choose the right one with Mark the answer.' : 'Type the options where they are. Enter for the next option. Click a letter to mark it correct.'}</PHint>
+          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options where they are. Enter for the next option.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options where they are. Enter for the next option. Choose the right one with Mark the answer.' : 'Type the options where they are. Enter for the next option. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>

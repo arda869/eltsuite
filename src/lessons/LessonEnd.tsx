@@ -89,7 +89,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
                 {todo.map(({ t, end }) => (
                   <li key={t.id}>
                     <Link to={`/learn/${item.id}?task=${encodeURIComponent(t.id)}`}>
-                      <span className="le-t">{t.title}</span>
+                      <span className="le-t">{t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`}</span>
                       <span className="hint">{endLabel(end)}</span>
                       <Chevron side />
                     </Link>

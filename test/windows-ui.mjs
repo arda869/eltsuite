@@ -145,7 +145,7 @@ try {
   // The title says it all, so there is no small line above it.
   await share.getByRole('heading', { name: /^Share “/ }).waitFor();
   assert.equal(await share.locator('.win-kicker').count(), 0);
-  const add = share.getByRole('combobox', { name: 'Add colleagues, learners and classes' });
+  const add = share.getByRole('combobox', { name: 'Add colleagues and learners' });
   await add.click();
   await share.getByRole('listbox').waitFor();
   await shot(p, '5.03-share-search');
@@ -209,12 +209,16 @@ try {
   await chat.getByRole('combobox', { name: 'Search names' }).waitFor();
   await chat.getByRole('button', { name: /Notes to self/ }).waitFor();
   await chat.locator('.wpp-opt').first().waitFor();
-  await chat.locator('.wpp-opt').first().click();
-  await chat.getByText('1 chosen').waitFor();
+  // Pressing a person opens the chat with them, so choosing and counting are in Make a group.
+  await chat.getByRole('button', { name: /Make a group/ }).click();
+  const group = p.getByRole('dialog', { name: 'New group' });
+  await group.getByText('Choose at least two people').waitFor();
+  for (let i = 0; i < 2; i++) await group.locator('.wpp-opt').nth(i).click();
+  await group.getByText('2 people and you').waitFor();
   await shot(p, '5.03-new-message');
   await tabStaysInside(p, 10);
   await p.keyboard.press('Escape');
-  await chat.waitFor({ state: 'detached' });
+  await group.waitFor({ state: 'detached' });
   assert.equal(await newButton.evaluate((el) => el === document.activeElement), true, 'Focus goes back to New');
   pass('New chat: people grouped by class, chosen count, Escape, focus back');
 
@@ -375,7 +379,6 @@ try {
   await addTask.getByRole('button', { name: 'New task', exact: true }).waitFor();
   await shot(p, '5.03-add-a-task');
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
-  await addTask.getByRole('button', { name: 'Import a task', exact: true }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
   const importSteps = importTask.getByRole('tab');
   assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Review task and key']);

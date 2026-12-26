@@ -31,7 +31,11 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
 
   useEffect(() => {
     if (!user) return;
-    allTeacherClasses(user.uid).then((all) => setClasses(all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid) && (kind === 'task' || c.id !== fromClass)).map((c) => ({ id: c.id, name: c.name, detail: [c.level, c.learnerCount ? `${c.learnerCount} ${c.learnerCount === 1 ? 'learner' : 'learners'}` : ''].filter(Boolean).join(' · ') }))));
+    allTeacherClasses(user.uid).then((all) => {
+      const list = all.filter((c) => c.status !== 'deleted' && canEdit(c, user.uid) && (kind === 'task' || c.id !== fromClass)).map((c) => ({ id: c.id, name: c.name, detail: [c.level, c.learnerCount ? `${c.learnerCount} ${c.learnerCount === 1 ? 'learner' : 'learners'}` : ''].filter(Boolean).join(' · ') }));
+      setClasses(list);
+      if (kind === 'lesson' && list.length === 1) setToClass((cur) => cur || list[0].id); // only one place it can go
+    });
   }, [user, kind, fromClass]);
   useEffect(() => {
     if (kind !== 'task' || !toClass) return;

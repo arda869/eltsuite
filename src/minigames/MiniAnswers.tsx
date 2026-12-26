@@ -1,27 +1,17 @@
 import { kindOf } from './kinds';
 import type { MiniGame } from './model';
+import { many, miniProgress } from './report';
 import { ClosetFor, Worn } from './Worn';
-import { COMPUTER, hasPlayed, rightCount, rowsOf, scoreOf, wordsOf, type MiniPlay, type MiniRow } from './rules';
+import { COMPUTER, rowsOf, type MiniPlay, type MiniRow } from './rules';
 import './mini-answers.css';
 
 // What was answered in a minigame, for a teacher while it is played and for anyone who looks back at it. It reads the
 // same facts for every game (rules.ts, kinds.ts), so a new game needs nothing here.
 
+export { miniProgress };
 const STATE: Record<MiniRow['state'], string> = { right: 'Right', wrong: 'Not right', now: 'On this one now', waiting: 'Not reached yet' };
-/** “3 rounds”. */
-const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one : more}`;
 /** How a word stands, in the colours of the dots: right first time, right after more tries, not got. */
 const lookOf = (r: MiniRow) => (r.state === 'right' && r.tries > 1 ? 'later' : r.state);
-
-/** “5 of 8 · 90 points”: how far they are and what they have. */
-export function miniProgress(game: MiniGame, play: MiniPlay | null): string {
-  if (!play || !hasPlayed({ mini: play })) return '';
-  const n = scoreOf(play, game), { talk, noun, progress } = kindOf(game.game);
-  if (progress) return `${play.d ? 'Finished: ' : ''}${progress(game, play)}`;
-  // People talk and nothing is right or wrong: how far they are, and how often it went round.
-  if (talk) return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${many(wordsOf(game).length, noun)} · ${many(rowsOf(game, play).reduce((s, r) => s + r.placed, 0), talk)}`;
-  return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${wordsOf(game).length} right · ${n} ${n === 1 ? 'point' : 'points'}`;
-}
 
 /** One dot a word, in the order they are asked. */
 export function MiniDots({ game, play }: { game: MiniGame; play: MiniPlay | null }) {

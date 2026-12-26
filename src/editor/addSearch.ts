@@ -36,6 +36,7 @@ const nameRank = (typed: string, ...names: string[]) => Math.max(0, ...names.map
 // Pinned words settle ties (“video” is Sound or video, not a video in a line).
 const PINS: Record<string, string[]> = {
   video: ['card:sound-or-video'], line: ['card:writing'], photo: ['card:picture'], 'word bank': ['kind:drop'],
+  sound: ['card:sound-or-video', 'card:sounds'],
   listen: ['card:sound-or-video', 'card:dictation'], listening: ['card:sound-or-video', 'card:dictation'],
   cloze: ['card:gap-fill'], flashcard: ['card:flashcards'], note: ['goto:teacher-s-notes'], picture: ['card:picture'],
   'speaking pair': ['card:speaking-prompt'], table: ['card:table'], heading: ['card:heading'],

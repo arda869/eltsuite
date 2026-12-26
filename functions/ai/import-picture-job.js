@@ -4,7 +4,7 @@ import {HttpsError} from 'firebase-functions/v2/https';
 import {Timestamp} from 'firebase-admin/firestore';
 import {importTaskHash} from './import-review.js';
 import {IMPORT_TYPE_BY_KIND} from './import-types.js';
-import {validate,canPlan} from './contract.js';
+import {validate} from './contract.js';
 import {jpegSize} from './material-contract.js';
 import {usageContext,chargeFeature} from './feature-usage.js';
 import {mediaReservation} from './media-contract.js';
@@ -17,11 +17,11 @@ export function pictureRecipe(value){
  return {spec,id:importTaskHash(spec)};
 }
 const result=(id,data)=>({pictureId:id,status:data.status,preview:data.jpeg??'',qualityPassed:data.qualityPassed===true,summary:data.summary??'',issues:data.issues??[]});
-export async function rebuildPicture(req,{db,uid,cls,apiKey,model}){
+export async function rebuildPicture(req,{db,uid,place,apiKey,model}){
  const d=req.data;if(typeof d.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(d.requestId))throw new HttpsError('invalid-argument','Choose an import.');
  let recipe;try{recipe=pictureRecipe(d.picture);}catch(e){throw new HttpsError('invalid-argument',e.message);}
  const {spec,id}=recipe,job=db.doc(`aiPrivate/${uid}/jobs/${d.requestId}`),j=await job.get();
- if(j.get('action')!=='rebuild'||j.get('classId')!==d.classId||j.get('status')!=='completed'||j.get('expiresAt')?.toMillis()<Date.now())throw new HttpsError('failed-precondition','Rebuild the source before recreating its illustrations.');
+ if(j.get('action')!=='rebuild'||!place.holds(j)||j.get('status')!=='completed'||j.get('expiresAt')?.toMillis()<Date.now())throw new HttpsError('failed-precondition','Rebuild the source before recreating its illustrations.');
  const ref=job.collection('pictures').doc(id),old=await ref.get();
  if(d.action==='rebuildPictureStatus')return result(id,old.exists?old.data():{status:'notStarted'});
  if(old.exists)return result(id,old.data());
@@ -32,9 +32,9 @@ export async function rebuildPicture(req,{db,uid,cls,apiKey,model}){
  const policy=await usageContext(db,req.auth),month=new Date().toISOString().slice(0,7),budget=db.doc((policy.isAdmin?'aiAdminBudgets/':'aiBudgets/')+month),deadline=Date.now()+350000;
  const imageModel=await liveMediaModelFor('import_picture','gpt-image-2.5-flare',{db});
  const acquired=await db.runTransaction(async tx=>{
-  const [p,b,c,u,a,g]=await Promise.all([tx.get(ref),tx.get(budget),tx.get(cls.ref),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
+  const [p,b,u,a,g]=await Promise.all([tx.get(ref),tx.get(budget),tx.get(db.doc(`users/${uid}`)),tx.get(db.doc(`accounts/${uid}`)),tx.get(db.doc(`aiPilot/${uid}`))]);
   if(p.exists)return false;
-  if(!canPlan(uid,u.data(),a.data(),c.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
+  if(!await place.open(tx,uid,u.data(),a.data())||g.get('enabled')!==true)throw new HttpsError('permission-denied','Your teaching access changed.');
   await chargeFeature(tx,db,policy,'lessonImage');
   const r=mediaReservation({kind:'image',model:imageModel},b.get('committedMicroUsd')??0,Date.now(),policy.isAdmin);
   tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});tx.create(ref,{status:'running',spec,createdAt:Timestamp.now(),reservedMicroUsd:r.amount});return true;

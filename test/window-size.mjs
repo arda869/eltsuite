@@ -100,7 +100,7 @@ export function openers({ p, B, demo, menu }) {
       if (is.some((n, i) => Math.abs(n - was[i]) > 1)) throw Error('Make a label moves or resizes the window: ' + JSON.stringify({ was, is })); return wn(); },
     'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
     'Chart': async () => { await insert('Chart'); await wn().waitFor(); return wn(); },
-    'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByText('New task', { exact: true }).click(); await p.getByRole('button', { name: 'Import a task' }).last().click(); await rest(p, 500); return wn(); },
+    'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByRole('tab', { name: 'Import a task' }).click(); await rest(p, 500); return wn(); },
     'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };

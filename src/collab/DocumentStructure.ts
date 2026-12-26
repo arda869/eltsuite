@@ -1,5 +1,5 @@
 import { Extension, Node, mergeAttributes, type Editor } from '@tiptap/core';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state';
 import { INDENT_STEP, indentCss, indentsOf, type Indents } from './indents';
 
 export const PageBreak = Node.create({
@@ -140,10 +140,26 @@ export const DocumentIndent = Extension.create({
         return changeIndent(this.editor, 1) || this.editor.isActive('listItem') || this.editor.isActive('taskItem');
       },
       'Shift-Tab': () => !this.editor.isActive('table') && changeIndent(this.editor, -1),
-      'Mod-Enter': () => this.editor.chain().focus().insertContent({ type: 'docPageBreak' }).run(),
+      'Mod-Enter': () => insertPageBreak(this.editor),
     };
   },
 });
+
+// On an empty line the break goes above it, so the line itself starts the new page with the cursor in it. (Put in its
+// place, the break was left chosen, and the next letter wrote over it.) In the last line there is always a line after.
+export function insertPageBreak(editor: Editor) {
+  const { selection, schema } = editor.state, { $from } = selection, type = schema.nodes.docPageBreak;
+  if (selection.empty && $from.parent.isTextblock && !$from.parent.content.size && $from.depth && $from.node(-1).canReplaceWith($from.index(-1), $from.index(-1), type))
+    return editor.chain().focus().command(({ tr }) => { tr.insert($from.before(), type.create()).scrollIntoView(); return true; }).run();
+  return editor.chain().focus().insertContent({ type: 'docPageBreak' }).command(({ tr }) => {
+    const at = tr.selection;
+    if (!(at instanceof NodeSelection) || at.node.type !== type) return true;
+    const { $to } = at;
+    if (!$to.nodeAfter) tr.insert($to.pos, schema.nodes.paragraph.create());
+    tr.setSelection(Selection.near(tr.doc.resolve($to.pos), 1)).scrollIntoView();
+    return true;
+  }).run();
+}
 
 // Split at the caret and move the remaining blocks into the new section without flattening them.
 export function insertDocumentSection(editor: Editor, columns: number) {

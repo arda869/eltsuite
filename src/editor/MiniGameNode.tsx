@@ -20,9 +20,10 @@ function Setup({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
   const needs = miniNeeds(game);
   return <>
     <PSection title={miniSection(game.game)}>
-      {needs && <p className="hint">{needs}</p>}
       <MiniWords game={game.items.length ? game : { ...game, items: newMini().items }} onChange={change} space={classId} />
       <MiniSoundFields game={game} onChange={change} space={classId} />
+      {/* Under the boxes: it comes and goes while somebody types, and would move them. */}
+      {needs && <p className="hint">{needs}</p>}
     </PSection>
     <PSection title="Game">
       <MiniOptions game={game} onChange={change} first={<PField label="Title" value={game.title} placeholder={miniName(game.game)} set={(title) => change({ ...game, title })} />} />

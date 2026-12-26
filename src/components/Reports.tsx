@@ -6,7 +6,7 @@ import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
-import { addAttendance, correctAttendance, isIn, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, correctAttendance, isIn, itemAverage, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -23,7 +23,7 @@ import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
 import { tell } from '../lib/ask';
 
-// What learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
+// How minigames went, and what learners put in surveys and on boards, which have no marks (LearnersShared.tsx).
 const LearnersShared = lazy(() => import('./LearnersShared').then((m) => ({ default: m.LearnersShared })));
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
@@ -137,8 +137,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   };
   const itemReport = (item: Item): Report => {
     const rs = roster.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) }));
-    const withPct = rs.filter((x) => x.r.pct !== null);
-    const mean = withPct.length ? Math.round(withPct.reduce((s2, x) => s2 + (x.r.pct ?? 0), 0) / withPct.length) : null;
+    const mean = itemAverage(rs.map((x) => x.r));
     return {
       title: item.title,
       context: `${c.name} · ${typeName(item)}`,
@@ -407,7 +406,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                 </>
               );
             })()}
-          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
+          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={answers} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
         </>
       )}
 

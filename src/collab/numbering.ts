@@ -43,6 +43,8 @@ export function numberTree<T>(root: T, r: Reader<T>, head: HeadScheme | null): N
   const all: { t: T; level: number; num: unknown; title: boolean }[] = [];
   const visit = (t: T, path: { n: number; label: string }[], scheme: Scheme | null) => {
     const type = r.type(t), a = r.attrs(t);
+    // Each tab counts from 1, as it does on screen, with or without its name as a heading.
+    if (type === 'docPageBreak' && a.tabStart) { all.push({ t, level: 1, num: null, title: true }); last.length = 0; return; }
     if (type === 'heading') { all.push({ t, level: Math.min(6, Math.max(1, Number(a.level) || 1)), num: a.headNum, title: !!a.tabTitle }); if (a.tabTitle) last.length = 0; return; }
     if (type === 'orderedList') {
       const level = path.length, own = isScheme(a.scheme) ? a.scheme : scheme, before = last[level];

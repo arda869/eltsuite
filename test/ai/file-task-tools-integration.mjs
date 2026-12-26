@@ -52,10 +52,19 @@ assert.equal(answers.result.entries.length, 1);
 await call({ action: 'fileTaskAiApply', requestId: 'answers' });
 assert.deepEqual(splitKey((await file.collection('tasks').doc('first').get()).get('content')).key.missing.answers, ['went']);
 
+// The teacher's own formatted instruction and notes, beside their plain words.
+const formatted = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'formatted' }] }] };
+await file.collection('tasks').doc(added.taskId).update({ instrDoc: formatted });
+await file.collection('taskNotes').doc(added.taskId).set({ doc: formatted }, { merge: true });
+const wordsBefore = (await file.collection('tasks').doc(added.taskId).get()).get('instructions');
+const notesBefore = (await file.collection('taskNotes').doc(added.taskId).get()).get('text') ?? '';
 const edit = await call({ action: 'fileTaskAiDraft', mode: 'edit', taskId: added.taskId, requestId: 'edit', direction: 'Make the title clearer.' });
 assert.equal(edit.result.title, 'A memorable day');
 await call({ action: 'fileTaskAiApply', requestId: 'edit' });
 assert.equal((await file.collection('tasks').doc(added.taskId).get()).get('title'), 'A memorable day');
+const editedTask = await file.collection('tasks').doc(added.taskId).get(), editedNotes = await file.collection('taskNotes').doc(added.taskId).get();
+assert.deepEqual(editedTask.get('instrDoc'), editedTask.get('instructions') === wordsBefore ? formatted : null, 'A formatted instruction stays only while its words do');
+assert.deepEqual(editedNotes.get('doc'), editedNotes.get('text') === notesBefore ? formatted : undefined, 'Formatted notes stay only while their words do');
 
 const version = await call({ action: 'fileTaskAiDraft', mode: 'differentiate', taskId: 'first', requestId: 'version', variantLabel: 'Supported' });
 assert.equal(version.status, 'completed');

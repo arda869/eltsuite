@@ -53,9 +53,10 @@ const teachingOrder = (a: HubActivity, b: HubActivity) => (Number(a.number) || 9
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const STOP = new Set(['the', 'and', 'for', 'with', 'activity', 'activities', 'lesson', 'about']);
 const termsOf = (query: string) => plain(query.replace(/\b[ABCabc][12]\b/g, ' ')).split(/[^\p{L}\p{N}]+/u).filter(term => term.length > 1 && !STOP.has(term));
-const haystack = (a: HubActivity) => plain([a.title, a.focus, a.aim ?? '', a.summary, a.description ?? '', a.interaction, ...a.tags].join(' '));
+// What its collection is for finds it too: “speaking” finds Uncontrolled Practice.
+const haystack = (a: HubActivity, of?: { title: string; promise: string }) => plain([a.title, a.focus, a.aim ?? '', a.summary, a.description ?? '', a.interaction, ...a.tags, of?.title ?? '', of?.promise ?? ''].join(' '));
 /** Every word must be there; “conditionals” finds “conditional” too. */
-const matchesWords = (a: HubActivity, terms: string[]) => { const words = haystack(a); return terms.every(term => words.includes(term) || (term.length > 3 && term.endsWith('s') && words.includes(term.slice(0, -1)))); };
+const matchesWords = (a: HubActivity, terms: string[], of?: { title: string; promise: string }) => { const words = haystack(a, of); return terms.every(term => words.includes(term) || (term.length > 3 && term.endsWith('s') && words.includes(term.slice(0, -1)))); };
 const TIMES = [{ v: 'short', label: 'Up to 15 min', ok: (m: number) => m > 0 && m <= 15 }, { v: 'mid', label: '16 to 30 min', ok: (m: number) => m > 15 && m <= 30 }, { v: 'long', label: 'Over 30 min', ok: (m: number) => m > 30 }];
 const MEDIUMS = [{ v: 'screen', label: 'On screen' }, { v: 'paper', label: 'On paper' }];
 const ANY = '__any';
@@ -232,7 +233,7 @@ export function ResourceHubPage() {
     && (!route.time || !!TIMES.find(time => time.v === route.time)?.ok(item.minutes))
     && (!route.group || grouping(item.interaction) === route.group)
     && (!route.medium || mediumOf(item) === 'Screen and Paper' || (route.medium === 'screen' ? mediumOf(item) === 'Screen' : mediumOf(item) === 'Paper'));
-  const wordMatches = scope.filter(item => passes(item) && (!terms.length || matchesWords(item, terms)));
+  const wordMatches = scope.filter(item => passes(item) && (!terms.length || matchesWords(item, terms, collectionOf(item))));
   const atLevel = level ? wordMatches.filter(item => suitsLevel(item.level, level)) : wordMatches;
   const otherLevels = level && terms.length ? wordMatches.filter(item => !suitsLevel(item.level, level)) : [];
   const filtering = FILTERS.some(key => !!value(key)) || terms.length > 0 || !!typedLevel;
@@ -275,15 +276,15 @@ export function ResourceHubPage() {
 
   // Results for a search, the filters, Saved, In my classes, Recently opened, a list or a collection.
   const results = (empty: ReactNode) => {
-    const what = [query.trim() ? `“${query.trim()}”` : '', level ? `at ${level}` : ''].filter(Boolean).join(' ');
+    const what = `${query.trim() ? ` for “${query.trim()}”` : ''}${level ? ` at ${level}` : ''}`;
     const count = atLevel.length;
     if (!count && !otherLevels.length) return filtering ? <div className="hb-empty" role="status">
       <h2>Nothing matches yet</h2>
-      <p>No activities here match {what || 'these filters'}. Try a language point such as “past simple”, or clear the filters.</p>
+      <p>We couldn’t find an activity{what || ' with these filters'}. Try a language point such as “past simple”, or clear the filters.</p>
       <button type="button" className="hb-btn" onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}>Clear the filters</button>
     </div> : empty;
     return <>
-      {filtering && <p className="hb-found" role="status">{count === 1 ? '1 activity' : `${count} activities`}{what ? ` for ${what}` : ''} · <button type="button" className="hb-link" onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}>Clear</button></p>}
+      {filtering && <p className="hb-found" role="status">{count === 1 ? '1 activity' : `${count} activities`}{what} · <button type="button" className="hb-link" onClick={() => change(Object.fromEntries([...FILTERS, 'q'].map(key => [key, ''])))}>Clear</button></p>}
       {count > 0 && items(sorted(atLevel))}
       {otherLevels.length > 0 && <section className="hb-also" aria-labelledby="hb-also"><h2 id="hb-also">Also about {query.trim() ? `“${query.trim()}”` : 'this'}, at other levels</h2>{items(sorted(otherLevels))}</section>}
     </>;

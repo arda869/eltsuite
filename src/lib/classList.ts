@@ -13,6 +13,14 @@ export const isTaught = (i: Pick<Item, 'type' | 'schedule'>, now = Date.now()) =
 export const nextLesson = (items: Item[], now = Date.now()): Item | undefined =>
   items.filter((i) => i.type === 'lesson' && i.schedule?.at && !isTaught(i, now)).sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
 
+// What is in a class, on its card when no lesson has a time. Self-practice (and an old exam) is not a lesson, but a class
+// with some isn't empty.
+export function countWords(items: Pick<Item, 'type'>[]): string {
+  const lessons = items.filter((i) => i.type === 'lesson').length, exams = items.filter((i) => i.type === 'exam').length, self = items.length - lessons - exams;
+  if (lessons) return `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}, none planned`;
+  return [self && `${self} self-practice`, exams && `${exams} ${exams === 1 ? 'exam' : 'exams'}`].filter(Boolean).join(' · ') || 'No lessons yet';
+}
+
 // How many lessons a finished topic had: every lesson in it is taught and nothing in it is still due.
 // 0 when the topic isn't finished.
 export function allTaught(items: Item[], now = Date.now()): number {

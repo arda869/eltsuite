@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { askedOf, creditsOf, seenNow, raised, wardrobeOf } from './dress';
-import { kindOf, type Ctx } from './kinds';
+import { kindOf, typedIn, type Ctx } from './kinds';
 import { JustGone } from './JustGone';
 import { MiniAsk } from './MiniAsk';
 import { IN_FILE } from '../offline/inFile';
-import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
+import { lookOf, miniName, miniSection, type MiniGame, type MiniLook, type MiniResult } from './model';
 import { PlainGame } from './PlainGame';
 import { Coin, QuizCard } from './QuizCard';
 import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, goOn, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, steered, tidy, timeLeft, wordsOf, type MiniAnswer, type MiniPlay } from './rules';
@@ -65,6 +65,8 @@ const clockWords = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s %
 const withGaps = (t: string) => t.split(/(?<=^|\s)…(?=$|[\s.,?;:])/).flatMap((x, i) => (i ? [<span key={i} className="mini-gap"><b className="mini-said">gap</b></span>, x] : [x]));
 const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NOBODY: MiniPerson[] = [];
+/** The pictures with no words of their own in them. In the others the signs are blurred, so nobody takes them for the teacher's words. */
+const WORDLESS = new Set(['potato:young', 'potato:adult', 'track:young', 'track:adult', ...['ladder', 'double'].flatMap((k) => ['young', 'adult', 'simple'].map((l) => `${k}:${l}`))]);
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
 const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
@@ -422,7 +424,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const problem = kind.problem?.(game.items);
   if (learner && (problem || !words.length)) return <div className="mini-outer"><p className="mini-none">This game isn’t ready yet. Your teacher is still making it.</p></div>;
   if (problem) return <div className="mini-outer"><p className="mini-none">{problem}</p></div>;
-  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' ? `No ${kind.noun[1]} yet. Add some, and the game appears here.` : 'No words yet. Add words and clues, and the game appears here.'}</p></div>;
+  if (!words.length) return <div className="mini-outer"><p className="mini-none">{kind.plain === 'classic' || typedIn(game.game)[0] !== 'word' ? `No ${typedIn(game.game)[1]} yet. Add some, and the game appears here.` : `No words yet. Add ${miniSection(game.game).toLowerCase()}, and the game appears here.`}</p></div>;
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
   // On a tall screen the answers stand under the picture as far as there is room, not over it.
   const answers: CSSProperties = shape.how === 'tall' ? { ...frame, height: Math.max(shape.frame.h, shape.h - shape.frame.y - (flat ? 8 : 60)) } : frame;
@@ -437,7 +439,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}${kind.card ? ' is-quiz' : ''}`} data-game={game.game} data-look={look} data-keys={byKey || undefined} tabIndex={-1} onPointerUpCapture={wake} onPointerDownCapture={() => setByKey(false)} onKeyDownCapture={(e) => { if (!notForGame(e) && e.key !== 'Shift') setByKey(true); }} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { const t = e.target as Element, gone = !e.relatedTarget && (!t.isConnected || t.matches(':disabled')); within.current = gone || e.currentTarget.contains(e.relatedTarget); if (gone) window.setTimeout(() => stay.current()); }} role="group" aria-label={title}
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, ...(shape.card ? { '--cx': `${shape.card.x}px`, '--cy': `${shape.card.y}px`, '--cw': `${shape.card.w}px` } : {}), '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
-        <div className={'mini-back' + (playing ? ' is-soft' : '')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
+        <div className={'mini-back' + (playing ? ' is-soft' : WORDLESS.has(`${game.game}:${look}`) ? '' : ' is-signs')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
