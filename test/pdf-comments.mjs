@@ -41,6 +41,7 @@ await p.getByRole('radio', { name: 'Comment on the page' }).click();
 await p.mouse.click(pgbox.x + pgbox.width * 0.55, pgbox.y + pgbox.height * 0.205);
 await p.waitForTimeout(400);
 await p.keyboard.type('Ask learners where Lisbon is first.'); await p.keyboard.press('Enter'); await p.waitForTimeout(1200);
+await p.locator('.cx-dot').click(); await p.locator('.cx-pop').waitFor();
 console.log('pins:', await p.locator('.cx-dot').count(), '| thread:', (await p.locator('.cx-pop').innerText().catch(() => '-')).replace(/\s+/g, ' ').slice(0, 120));
 await p.locator('.cx-pop textarea').fill('Good idea. Use the map on page 2.'); await p.keyboard.press('Enter'); await p.waitForTimeout(1000);
 assert.equal(await p.locator('.cx-pop .cx-one').count(), 2, 'a comment and its reply');
