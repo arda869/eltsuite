@@ -116,14 +116,15 @@ async function deleteChosen(s, BASE) {
     localStorage.mockfs = JSON.stringify(fs);
   }, { d, kinds, tasks });
   await T.setViewportSize({ width: 1440, height: 900 }); await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`);
-  const edit = T.getByRole('button', { name: 'Edit task' }), page = T.locator('.lesson-task-surface .ProseMirror').first();
-  await edit.or(page).first().waitFor({ timeout: 30000 }); await T.waitForTimeout(800); if (await edit.count()) await edit.click();
+  const edit = T.getByRole('button', { name: 'Edit task' });
   for (const k of kinds) {
     await T.locator('.task-pick', { hasText: `Kind ${k}` }).first().click(); await until(T, `${k} is not open`, async () => (await T.locator('.lesson-task-surface .ProseMirror > .react-renderer').first().getAttribute('class')).includes(`node-${tasks[kinds.indexOf(k)].content[1].type}`));
     const parts = T.locator('.lesson-task-surface .ProseMirror').first().locator('> *'), block = T.locator('.lesson-task-surface .ProseMirror > .react-renderer').first();
-    await block.locator('.ar-rest').first().waitFor(); assert.equal(await parts.count(), 3);
+    // A lesson that has begun opens a task to look at; “Edit task” opens it to change.
+    await until(T, `${k}: the block is not there to choose`, async () => { if (await edit.isVisible()) await edit.click(); return block.locator('.ar-rest').first().isVisible(); }, 30000);
+    const was = await parts.count();
     await block.click({ position: { x: 60, y: 20 } }); await T.keyboard.press('Delete');
-    await until(T, `${k}: Delete did not remove the block`, async () => await parts.count() === 2, 5000);
+    await until(T, `${k}: Delete did not remove the block`, async () => await parts.count() === was - 1, 5000);
     assert.equal(await T.getByRole('dialog').count(), 0, `${k}: Delete asked about something else`);
   }
   calm(s);
