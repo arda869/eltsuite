@@ -54,7 +54,7 @@
 /* A task being taught lets nothing in it be pressed; these two are the teacher’s own. */
 .mini .mf-tools .mini-pill { pointer-events: auto; }
 
-.mini-final:has(> .mf-tools) .mf-top { padding-inline: 100px; }
+.mini-final:has(> .mf-tools) .mf-top { padding-inline: 100px; min-height: 54px; }
 
 /* What is drawn round it. */
 .mf-dress { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
