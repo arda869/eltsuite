@@ -97,7 +97,7 @@ export function MiniWords({ game, onChange, space }: Fields & { space?: string }
     const name = part === 'w' ? word : clue;
     return (
       <span className="mini-box" data-side={part} onPasteCapture={(e) => paste(e, i, part)}>
-        <CardField tools="marks" lazy label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
+        <CardField tools="marks" lazy label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part, 'data-one-line': '' }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
         {space !== undefined && !(odd && part === 'w') && pictureIn(game.game, part) && !many(x, part) && <PictureOf item={x} game={game.game} side={part} k={partsIn(game.game, part, x)[0]?.k ?? 0} name={nameOf(x, i, part)} space={space} onChange={(it) => swap(i, it)} />}
       </span>
     );

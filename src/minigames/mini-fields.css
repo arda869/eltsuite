@@ -23,9 +23,13 @@ html:root .mini-box .instr-editor p.is-empty::before { color: var(--muted); font
 .mini-unfair { padding: 8px 12px; border-top: 1px solid var(--hair); font: 13px/1.4 var(--sans); color: var(--muted); }
 .mini-marks i { min-width: 0; padding: 0 12px; font: 500 13px/30px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* What is said about a picture, in the picture window. */
-.mini-about { display: flex; flex-direction: column; gap: 12px; }
-.mini-about .field { display: flex; flex-direction: column; gap: 4px; }
-.mini-about .hint { margin: -4px 0 0; }
+.aw-opts .mini-about { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, auto); align-items: start; gap: 4px 16px; }
+.aw-opts .mini-about .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.aw-opts .mini-about .hint { grid-row: 3; grid-column: 1; margin: 0; }
+.aw-opts .mini-about > .field:first-of-type { grid-row: 2; grid-column: 1; }
+.aw-opts .mini-about > .field ~ .field { grid-row: 2; grid-column: 2; }
+.aw-opts .mini-about-now { grid-row: 1; grid-column: 1 / -1; padding-bottom: 8px; }
+@media (max-width: 640px) { .aw-opts .mini-about { display: flex; flex-direction: column; align-items: stretch; gap: 8px; } }
 .mini-about-now { display: flex; align-items: center; gap: 12px; }
 html:root .mini-about-now img { width: auto; max-width: 96px; height: 60px; margin: 0; border-radius: 8px; object-fit: contain; }
 .mini-x { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 3px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }

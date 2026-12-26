@@ -242,6 +242,9 @@ const ToneIcon = ({ d }: { d: string }) => (
 );
 
 // One icon button, the same in a lesson's tools and in Collab's; IPA and word stress are in it.
+/** Set on a field that holds one line of words and nothing larger (`fieldAttrs`). */
+export const ONE_LINE = 'data-one-line';
+export const oneLine = (editor: Editor) => !editor.isDestroyed && editor.view.dom.hasAttribute(ONE_LINE);
 export function ProsodyTool({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [looks, setLooks] = useState<Looks>(DEFAULT_LOOKS);
@@ -335,6 +338,8 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), addStress(editor))}>
                 <span className="pro-ic">Oo</span> Word stress
               </button>
+              {/* A field of one line (a minigame’s word) has no room for a card or a chart. */}
+              {!oneLine(editor) && <>
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent(newPhonCard('sound')).run())}>
                 <span className="pro-ic">æ</span> Sound card
               </button>
@@ -344,6 +349,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
               <button type="button" className="pro-b" onMouseDown={keep} onClick={() => (setOpen(false), editor.chain().focus().insertContent([{ type: 'paragraph', content: [newPhonChart()] }, { type: 'paragraph' }]).run())}>
                 <span className="pro-ic">▦</span> Phonemic chart
               </button>
+              </>}
             </span>
           </span>
           <span className="pro-sec">
