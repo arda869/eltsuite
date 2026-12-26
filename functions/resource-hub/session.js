@@ -8,6 +8,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { mergeKey, splitKey } from '../ai/import-question-core.js';
+import { countTry } from '../learning/tries.js';
 import { documentKey, ownerOf } from '../collab/owner.js';
 import { cleanName, newCode, uniqueName } from '../quiz/engine.js';
 
@@ -23,6 +24,7 @@ export const KEEP_MS = 30 * DAY;
 export const MAX_SEATS = 100;
 const MAX_TASKS = 60;
 const JOIN_WINDOW_MS = 10 * MINUTE;
+const SEATS_AT_ONCE = 100;
 export const MAX_JOINS_PER_ADDRESS = 240;
 const LEARNER_DOMAIN = 'learners.lesson-lit.firebaseapp.com';
 const LAYOUTS = ['two', 'two-wide', 'media'];
@@ -355,16 +357,54 @@ const backPage = (back, text) => { const page = /^(pdf-page:\d+:)(.+)$/.exec(tex
 
 // ------------------------------------------------------------------ join
 
-async function limitJoins(db, address, now) {
+async function limitJoins(db, address, name, now) {
   // A whole school can share one address, so a full class fits, while guesses at codes run out.
-  const ref = db.doc(`resourceLessonJoinLimits/${await sha256(address)}`);
-  await db.runTransaction(async tx => {
-    const prior = await tx.get(ref);
-    const same = prior.exists && prior.get('windowStart') > now - JOIN_WINDOW_MS;
-    const from = same ? prior.get('windowStart') : now, count = same ? (prior.get('count') ?? 0) + 1 : 1;
-    if (count > MAX_JOINS_PER_ADDRESS) fail('resource-exhausted', 'Too many people are trying to join from here. Wait a few minutes, then try again.');
-    tx.set(ref, { windowStart: from, count, expiresAt: new Date(from + JOIN_WINDOW_MS) });
+  const window = Math.floor(now / JOIN_WINDOW_MS);
+  if (await countTry(db, `resourceLessonJoinLimits/${await sha256(`${address}|${window}`)}`, name, new Date((window + 2) * JOIN_WINDOW_MS)) > MAX_JOINS_PER_ADDRESS)
+    fail('resource-exhausted', 'Too many people are trying to join from here. Wait a few minutes, then try again.');
+}
+
+// People join in the same second. Those who come while one write is on its way go in together in the next, so the
+// last of a full class waits a moment and not for everybody before them.
+const seats = new Map();
+function takeSeat(db, classId, person, check) {
+  const line = seats.get(classId) ?? { waiting: [], busy: false };
+  seats.set(classId, line);
+  return new Promise((ok, no) => {
+    line.waiting.push({ ...person, check, ok, no });
+    if (!line.busy) void seatThem(db, classId, line);
   });
+}
+async function seatThem(db, classId, line) {
+  line.busy = true;
+  while (line.waiting.length) {
+    const group = line.waiting.splice(0, SEATS_AT_ONCE);
+    try {
+      const said = await db.runTransaction(tx => seatGroup(db, tx, classId, group), { maxAttempts: 10 });
+      group.forEach((person, i) => (said[i].error ? person.no(said[i].error) : person.ok(said[i])));
+    } catch (error) { group.forEach(person => person.no(error)); }
+  }
+  seats.delete(classId);
+}
+/** What each of them gets: a name and the lesson, or why not. */
+async function seatGroup(db, tx, classId, group) {
+  const ref = db.doc(`classes/${classId}`), snap = await tx.get(ref), codes = db.doc(`classCodes/${snap.data()?.classCode ?? 'none'}`);
+  const roster = [...((await tx.get(codes)).data()?.roster ?? [])], first = roster.length, at = FieldValue.serverTimestamp();
+  const said = group.map(person => {
+    try {
+      const c = person.check(snap, roster.length - first), name = uniqueName(person.name, roster.map(one => one.name));
+      roster.push({ id: person.learnerId, name });
+      tx.set(db.doc(`classes/${classId}/learners/${person.learnerId}`), { displayName: name, authUid: person.uid, createdAt: at });
+      tx.set(db.doc(`classes/${classId}/members/${person.uid}`), { learnerId: person.learnerId, displayName: name });
+      tx.set(db.doc(`users/${person.uid}`), { role: 'learner', classId, learnerId: person.learnerId, displayName: name });
+      return { itemId: c.session.itemId, name };
+    } catch (error) { return { error }; }
+  });
+  if (roster.length > first) {
+    tx.update(codes, { roster });
+    tx.update(ref, { learnerCount: (snap.data().learnerCount ?? 0) + roster.length - first });
+  }
+  return said;
 }
 
 async function join(db, data, now, context) {
@@ -372,15 +412,15 @@ async function join(db, data, now, context) {
   if (!/^\d{6}$/.test(code)) fail('invalid-argument', 'Type the six numbers of the lesson code.');
   const cleaned = cleanName(data.name);
   if (cleaned.error) fail('invalid-argument', String(data.name ?? '').trim() ? 'Choose a different name.' : 'Type your name.');
-  if (context.ip) await limitJoins(db, context.ip, now);
+  if (context.ip) await limitJoins(db, context.ip, cleaned.name, now);
   const claim = await codeRef(db, code).get();
   if (!claim.exists || (claim.get('expiresAt') ?? 0) <= now) fail('not-found', 'We can’t find a lesson with that code. Check the number on your teacher’s screen.');
   if (claim.get('runId')) return { legacy: true }; // a lesson started before this version: it finishes on its own screen
   const classId = idOf(claim.get('classId'), 'lesson'), ref = db.doc(`classes/${classId}`);
-  const check = snap => {
+  const check = (snap, more = 0) => {
     const c = snap.data(), session = c?.session;
     if (!c || c.status !== 'session' || !session || session.code !== code || session.endedAt || session.expiresAt <= now || session.codeExpiresAt <= now) fail('not-found', 'This lesson has ended.');
-    if ((c.learnerCount ?? 0) >= MAX_SEATS) fail('resource-exhausted', 'This lesson is full. Tell your teacher.');
+    if ((c.learnerCount ?? 0) + more >= MAX_SEATS) fail('resource-exhausted', 'This lesson is full. Tell your teacher.');
     return c;
   };
   check(await ref.get());
@@ -388,20 +428,7 @@ async function join(db, data, now, context) {
   const learnerId = randomId(12), uid = randomId(28), password = randomId(48), email = `l_${learnerId}@${LEARNER_DOMAIN}`;
   await context.identities.createUser({ uid, email, password, displayName: cleaned.name });
   try {
-    let itemId = '', name = '';
-    await db.runTransaction(async tx => {
-      const c = check(await tx.get(ref));
-      const codes = db.doc(`classCodes/${c.classCode}`);
-      const roster = (await tx.get(codes)).data()?.roster ?? [];
-      itemId = c.session.itemId;
-      name = uniqueName(cleaned.name, roster.map(one => one.name));
-      const at = FieldValue.serverTimestamp();
-      tx.set(db.doc(`classes/${classId}/learners/${learnerId}`), { displayName: name, authUid: uid, createdAt: at });
-      tx.set(db.doc(`classes/${classId}/members/${uid}`), { learnerId, displayName: name });
-      tx.set(db.doc(`users/${uid}`), { role: 'learner', classId, learnerId, displayName: name });
-      tx.update(codes, { roster: [...roster, { id: learnerId, name }] });
-      tx.update(ref, { learnerCount: (c.learnerCount ?? 0) + 1 });
-    });
+    const { itemId, name } = await takeSeat(db, classId, { name: cleaned.name, learnerId, uid }, check);
     return { email, password, classId, itemId, name };
   } catch (error) {
     await context.identities.deleteUser(uid).catch(() => {});

@@ -36,6 +36,12 @@
       "indexes": []
     },
     {
+      "collectionGroup": "joinLookupLimits",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "resourceLessonJoinLimits",
       "fieldPath": "expiresAt",
       "ttl": true,
