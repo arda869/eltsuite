@@ -102,7 +102,7 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
     if (result?.fields[to] === false && to !== previous) { setNudge('You tried that way. Try another way.'); return; }
     const hadFocus = !!wrap.current?.contains(document.activeElement);
     send({ type: 'mazeStep', itemId: to });
-    if (hadFocus) requestAnimationFrame(() => wrap.current?.focus());
+    if (hadFocus) window.setTimeout(() => wrap.current?.focus());
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const want = keyWays[e.key] ?? (notForGame(e) ? undefined : { w: keyWays.ArrowUp, a: keyWays.ArrowLeft, s: keyWays.ArrowDown, d: keyWays.ArrowRight }[e.key.toLowerCase()]); if (!want || !live) return;

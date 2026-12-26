@@ -6177,6 +6177,15 @@ const J = {
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
     await menu(); await choose('Copy…'); await choose('In this class');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
+    // A second list has the keyboard as soon as it is there: a key pressed at once chooses the row it is on.
+    await menu();
+    const second = await p.evaluate(async () => {
+      const item = (name) => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((x) => x.textContent.trim().startsWith(name));
+      item('Copy…').click(); for (let i = 0; i < 20 && !item('To another class…'); i++) await Promise.resolve();
+      item('To another class…').focus(); await new Promise((r) => setTimeout(r, 100)); return document.activeElement?.textContent ?? '';
+    });
+    if (!/^To another class/.test(second)) throw Error('The second list gave the keyboard to another row: ' + second);
+    await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
     await menu(); await choose('Copy…'); await choose('To another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share…');

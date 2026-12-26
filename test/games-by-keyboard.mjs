@@ -11,6 +11,8 @@ import { chromium } from 'playwright';
 
 const PORT = Number(process.env.GAMES_PORT || 6461), BASE = process.env.BASE_URL || `http://localhost:${PORT}`, ONLY = (process.env.ONLY ?? '').toLowerCase().split(',').filter(Boolean), SHOTS = process.env.SHOTS;
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+const SLOW = Number(process.env.SLOW) || 1; // SLOW=4 makes the browser four times slower, like the machines the release is tested on.
+const FRAME = Number(process.env.FRAME) || 0; // FRAME=300 draws about three pictures a second, like a computer with no graphics card.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let server = null;
 if (!process.env.BASE_URL) {
@@ -39,7 +41,9 @@ const focus = (p, inside = '.mini, .ca, .pk') => p.evaluate((inside) => {
 const held = async (p, when) => { let f; for (let i = 0; i < 12; i++) { f = await focus(p); if (f.in && f.seen) return f; await p.waitForTimeout(50); } assert.ok(f.in, `${when}: the keyboard is not in the game any more but on ${f.what}`); assert.fail(`${when}: nothing shows where the keyboard is (${f.what})`); };
 const open = async (path, { look, calm = false, plain = false, size = [1000, 760], scale = 1 } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: calm ? 'reduce' : 'no-preference', deviceScaleFactor: scale }), p = await ctx.newPage();
+  if (SLOW > 1) await (await ctx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: SLOW });
   p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); p.setDefaultTimeout(45000);
+  if (FRAME) await p.addInitScript((ms) => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => { const id = setTimeout(() => raf(f), ms); return id; }; window.cancelAnimationFrame = clearTimeout; }, FRAME);
   await p.addInitScript(([plain]) => {
     window.__miniQuality = 0; if (plain) window.__miniPlain = true;
     // No listening here: what is said aloud can be typed.
@@ -215,7 +219,7 @@ check('tap', 'noughts', async () => {
   for (let n = 0; ; n++) {
     await until(p, async () => (await isOver(p)) || /Your turn/.test(await clue(p)), 'the learner’s turn'); if (await isOver(p)) break; if (!n) await axe(p, 'the board');
     const list = await until(p, async () => { const h = await hits(p); return h.length && h; }, 'the squares'), one = list[Math.floor(list.length / 2)], was = await count(p); await choose(p, one.name, n % 2 ? 'arrows' : 'number'); await p.locator('.mini-ask').waitFor();
-    const word = await clue(p), right = PAST.find((x) => x[0] === word)[1].split('|'); await says(p, word, was);
+    const word = await until(p, async () => { const c = await clue(p); return PAST.some((x) => x[0] === c) && c; }, 'the verb of the square'), right = PAST.find((x) => x[0] === word)[1].split('|'); await says(p, word, was);
     if (await p.locator('.mini-ask input').count()) { await until(p, async () => /^input/.test((await focus(p)).what), 'the box to have the keyboard'); await held(p, 'the box'); await p.keyboard.type(right[0]); await press(p, 'Enter'); }
     else await press(p, 'abc'[(await askBtns(p)).findIndex((x) => x.trim() === right[0])]);
     await says(p, /is right|^Finished/, was); await held(p, 'an answer');
@@ -343,7 +347,7 @@ for (const plain of [false, true]) {
     for (const side of ['a', 'b']) {
       if (side === 'a') {
         await toGrid(); await held(p, 'a square'); for (let i = 0; i < 70 && !(await shipAt()); i++) await press(p, i % 9 === 8 ? 'ArrowDown' : Math.floor(i / 9) % 2 ? 'ArrowLeft' : 'ArrowRight'); assert.ok(await shipAt(), 'the arrows never come to a ship');
-        const was = await count(p); await press(p, 'Enter'); await says(p, 'Now move the ship', was); const from = await cellIn(); for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { await press(p, k); await p.waitForTimeout(120); if ((await cellIn()) !== from) break; } assert.notEqual(await cellIn(), from, 'the ship does not move'); await held(p, 'a ship moved'); await press(p, 'Escape'); await says(p, 'back where it was', was);
+        const was = await count(p); await press(p, 'Enter'); await says(p, 'Now move the ship', was); const from = await cellIn(); for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) { await press(p, k); for (let i = 0; i < 20 && (await cellIn()) === from; i++) await p.waitForTimeout(50); if ((await cellIn()) !== from) break; } assert.notEqual(await cellIn(), from, 'the ship does not move'); await held(p, 'a ship moved'); await press(p, 'Escape'); await says(p, 'back where it was', was);
       }
       await tabTo(p, 'Start'); await press(p, 'Enter'); await until(p, () => game(p, (g, side) => g.s.grid.ships.ready[side], side), 'the ships to be ready'); await held(p, 'the ships placed');
     }

@@ -104,7 +104,7 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
     return best;
   };
   // With the keyboard: picked up, the end of the line has the keyboard; Escape puts the tile back.
-  const take = (id: string) => { if (!canPlace) return; const on = picked !== id; setPicked(on ? id : ''); if (on) requestAnimationFrame(() => table.current?.querySelector<HTMLElement>('.dm-end:not(:disabled)')?.focus({ preventScroll: true })); };
+  const take = (id: string) => { if (!canPlace) return; const on = picked !== id; setPicked(on ? id : ''); if (on) window.setTimeout(() => table.current?.querySelector<HTMLElement>('.dm-end:not(:disabled)')?.focus({ preventScroll: true })); };
   const back = (e: ReactKeyboardEvent) => { if (e.key !== 'Escape' || !picked) return; e.preventDefault(); e.stopPropagation(); const at = hand.indexOf(picked); setPicked(''); table.current?.querySelectorAll<HTMLElement>('.dm-in-hand')[at]?.focus({ preventScroll: true }); };
   const place = (id: string, end: 'start' | 'end') => {
     setPending({ id, end, at: Date.now() }); setPicked('');

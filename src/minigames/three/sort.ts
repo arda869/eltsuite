@@ -135,6 +135,7 @@ export function sorting(stage: Stage, dress: (stage: Stage, plan: Plan) => Yard)
       wait = 0;
       if (mark.r || mark.x) { if (!trip?.ok) send(right(), true); }
       else if ((mark.n ?? 0) > (before.n ?? 0)) send(groupAt(groups, mark.w?.[mark.w.length - 1] ?? ''), false);
+      hits(); // At once, not with the next picture: a truck that can't be chosen now takes no press.
     },
     press: (id) => { if (id.startsWith('group')) choose(Number(id.slice(5))); },
     drag: (id, x, y, done) => {

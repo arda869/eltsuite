@@ -77,10 +77,12 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
       menu.removeEventListener('pointermove', over);
       menu.removeEventListener('wheel', wheel);
       // Back to where the cursor was, unless the click that closed the menu put it somewhere else.
-      const el = back.current;
+      const el = back.current, had = document.activeElement;
       back.current = null;
       window.setTimeout(() => {
         const now = document.activeElement;
+        // A second list has come in its place and the keyboard is already on one of its rows: it stays there.
+        if (now !== had && menu.isConnected && menu.contains(now)) return;
         if (el?.isConnected && (!now || now === document.body || menu.contains(now) || !now.isConnected)) refocus(el);
       }, 0);
     };

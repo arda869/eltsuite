@@ -52,7 +52,7 @@ export function sort(s: Sheet): World {
   const parcel = () => { const w = words[index].w; return s.piece('parcel|' + w, [-PARCEL.w / 2, -PARCEL.h / 2, PARCEL.w / 2, PARCEL.h / 2], (c) => { const { w: W, h: H } = PARCEL; c.rect(-W / 2, -H / 2, W, H, C.clay, 8, 3).rect(-W / 2, -H / 2, W, 18, C.brick, 8, 0); for (const k of [-1, 1]) c.rect(k * (W / 2 - 42) - 11, -H / 2, 22, H, C.yellow, 0, 1); c.rect(-W / 2 + 26, -H / 2 + 20, W - 52, H - 38, C.cream, 7, 1).words(w, 0, 1, W - 84, H - 50, { most: 60, lines: 2 }); }); };
   return {
     load: (i, from, mark) => { wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null; at = [2000, LINE]; big = 1; if (mark.r || mark.x) send(right(), true); },
-    change: (mark, before) => { wait = 0; if (mark.r || mark.x) { if (!trip?.ok) send(right(), true); } else if ((mark.n ?? 0) > (before.n ?? 0)) send(groupAt(groups, mark.w?.[mark.w.length - 1] ?? ''), false); },
+    change: (mark, before) => { wait = 0; if (mark.r || mark.x) { if (!trip?.ok) send(right(), true); } else if ((mark.n ?? 0) > (before.n ?? 0)) send(groupAt(groups, mark.w?.[mark.w.length - 1] ?? ''), false); hits(); /* At once, not with the next picture: a box that can't be chosen now takes no press. */ },
     press: (id) => { if (id.startsWith('group')) choose(Number(id.slice(5))); },
     drag: (id, x, y, done) => {
       if (id !== 'parcel' || trip) return; const X = x * 1000, Y = y * 750, on = boxes.findIndex((b) => Math.abs(X - b.x) < b.w / 2 && Math.abs(Y - b.y) < b.h / 2 + 15);

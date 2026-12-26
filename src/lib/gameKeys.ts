@@ -57,14 +57,15 @@ export function useGameKeys(root: RefObject<HTMLElement | null>, on: boolean, he
       if (!inside || (now && now !== document.body && now !== el)) return;
       if (was?.isConnected && usable(was)) was.focus({ preventScroll: true }); else if (now !== el) el.focus({ preventScroll: true });
     };
-    const soon = () => { if (inside && !frame) frame = requestAnimationFrame(keep); };
+    // Straight after the page has changed, not with the next picture: on a slow computer that is much later, and the keys pressed until then would be lost.
+    const soon = () => { if (inside && !frame) frame = window.setTimeout(keep); };
     const came = (e: FocusEvent) => { inside = true; const t = e.target as HTMLElement; if (t !== el) last.current = { el: t, at: t.getBoundingClientRect() }; };
     const went = (e: FocusEvent) => { if (e.relatedTarget ? !el.contains(e.relatedTarget as Node) : false) inside = false; else soon(); };
     // A press with a mouse or a finger is never followed by a jump of the keyboard.
     const pressed = () => { inside = false; };
     const watch = new MutationObserver(soon); watch.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'tabindex'] });
     el.addEventListener('focusin', came); el.addEventListener('focusout', went); document.addEventListener('pointerdown', pressed, true);
-    return () => { cancelAnimationFrame(frame); watch.disconnect(); el.removeEventListener('focusin', came); el.removeEventListener('focusout', went); document.removeEventListener('pointerdown', pressed, true); };
+    return () => { window.clearTimeout(frame); watch.disconnect(); el.removeEventListener('focusin', came); el.removeEventListener('focusout', went); document.removeEventListener('pointerdown', pressed, true); };
   }, [root, here]);
   return (e: KeyboardEvent) => {
     const el = e.currentTarget as HTMLElement;
