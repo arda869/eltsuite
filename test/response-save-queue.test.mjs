@@ -37,6 +37,20 @@ test('rapid task switching keeps independent saves and the latest same-task revi
   queue.dispose();
 });
 
+test('an answer changed again at the same moment as a save still goes', async () => {
+  const sent = [], going = [], store = storage();
+  const queue = new ResponseSaveQueue('class:lesson:u', (b, responses) => new Promise(resolve => { sent.push(responses); going.push(resolve); }), () => {}, store, () => 1000);
+  queue.update(base('a'), { q: 'first', r: 'kept' });
+  const done = queue.flush('a');
+  queue.update(base('a'), { q: 'final', r: 'kept' });
+  going[0]();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(sent, [{ q: 'first', r: 'kept' }, { q: 'final' }]);
+  going[1]();
+  assert.equal(await done, true);
+  queue.dispose();
+});
+
 test('failed and offline saves keep a local draft until retry succeeds', async () => {
   const store = storage();
   let fail = true;
