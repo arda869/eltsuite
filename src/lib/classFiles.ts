@@ -94,11 +94,12 @@ export function useHandIns(uid?: string) {
       await Promise.all(
         classes.map(async (c) => {
           const [fs, ls] = await Promise.all([getDocs(collection(db, 'classes', c.id, 'files')).catch(() => null), getDocs(collection(db, 'classes', c.id, 'learners')).catch(() => null)]);
-          const names = new Map((ls?.docs ?? []).map((d) => [d.id, String(d.data().displayName ?? 'Learner')]));
+          // A file says who sent it by their account; older ones by their place in the class.
+          const names = new Map((ls?.docs ?? []).flatMap((d) => [d.id, d.data().authUid].filter(Boolean).map((k) => [String(k), String(d.data().displayName ?? 'Learner')])));
           for (const d of fs?.docs ?? []) {
             const v = d.data();
             if (typeof v.name !== 'string' || 'part' in v) continue;
-            out.push({ classId: c.id, className: c.name, learner: names.get(String(v.learnerId)) ?? 'Learner', id: d.id, name: v.name, type: String(v.type ?? ''), size: Number(v.size) || 0, parts: Number(v.parts) || 1, at: v.createdAt?.toMillis?.() ?? 0 });
+            out.push({ classId: c.id, className: c.name, learner: names.get(String(v.learnerId)) ?? names.get(String(v.owner)) ?? 'Learner', id: d.id, name: v.name, type: String(v.type ?? ''), size: Number(v.size) || 0, parts: Number(v.parts) || 1, at: v.createdAt?.toMillis?.() ?? 0 });
           }
         }),
       );

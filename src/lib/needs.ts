@@ -45,6 +45,10 @@ export function answerNeeds(a: NeedsAnswer, item: NeedsItem | null | undefined):
   return { mark: !!a.checked && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
 }
 
+/** The files in one answer that still wait for a mark. */
+export const filesToMark = (a: NeedsAnswer): string[] => (a.toMark ?? []).filter((id) => !isMarked(a.marks?.[id]))
+  .flatMap((id) => ((a.responses as Record<string, { files?: { id: string }[] } | undefined> | undefined)?.[id]?.files ?? []).map((f) => f.id));
+
 // Whether the stored flag should change: true or false to write, null to leave it.
 export function waitingChange(a: NeedsAnswer, item: NeedsItem | null | undefined): boolean | null {
   if (!item) return null;

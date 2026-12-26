@@ -959,7 +959,7 @@ export function MediaArchive() {
       if (due && due >= today0 && due < today0 + 7 * 864e5) return { reason: `Due ${ahead(due, now)} · ${e.cls.className}`, at: due, soon: true };
       return { reason: dated(`Added to ${e.cls.className}`, e.at), at: e.at, soon: false };
     }
-    if (e.hand) return { reason: dated(`${e.hand.learner} handed it in`, e.at), at: e.at, soon: false };
+    if (e.hand) return { reason: dated(`${e.hand.learner} added it`, e.at), at: e.at, soon: false };
     if (e.doc) {
       const made = e.doc.createdAt?.toMillis?.() ?? 0;
       const withOthers = Object.entries(e.doc.members ?? {}).some(([k, m]) => k !== uid && m.role === 'edit');

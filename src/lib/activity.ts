@@ -74,7 +74,7 @@ export function useLearnerTimeline(classId: string, uid: string, learnerId: stri
           return { at: a.firstAt, kind: 'live' as const, title: `In the live lesson, ${mins} min`, where: items.find((i) => i.id === a.itemId)?.title ?? 'a lesson', itemId: a.itemId };
         })],
         ['files', async () => (await getDocs(query(collection(db, 'classes', classId, 'files'), where('owner', '==', uid)))).docs.map((d) => d.data() as { name?: string; taskId?: string; createdAt?: unknown }).filter((f) => f.name) // without a name it is a part of a file
-          .map((f) => ({ at: ms(f.createdAt), kind: 'file' as const, title: 'Sent a file', where: f.name, taskId: f.taskId }))],
+          .map((f) => ({ at: ms(f.createdAt), kind: 'file' as const, title: 'Added a file', where: f.name, taskId: f.taskId }))],
         ['discussion posts', async () => (await httpsCallable<{ classId: string; learnerId: string; learnerUid: string }, { entries: Activity[] }>(getFunctions(app, 'us-central1'), 'learnerDiscussionTimeline')({ classId, learnerId, learnerUid: uid })).data.entries],
       ];
       const got = await Promise.allSettled(read.map(([, f]) => f()));

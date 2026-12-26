@@ -142,6 +142,7 @@ type Props = {
   taskId?: string;
   boardMe?: BoardMe; // who is posting on message boards
   teacherMarks?: Record<string, Mark>; // teacher's marks on long answers
+  notSentUntil?: string; // learners: the button that hands in the files they have added, or 'parts' when each part has its own
   versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
   liveHere?: boolean; // learners: the teacher is teaching this lesson now
@@ -275,7 +276,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, versions, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -1371,7 +1372,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           <div key={key} data-bk={key} className="task-upload">
             {before(node, node.attrs as UploadAttrs)}
             <UploadBox classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} keep={filesKept(versions?.[id] ?? [])} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
-            {changing(id) ? stillThere(id) : markOf(node)}
+            {changing(id) ? stillThere(id) : notSentUntil && isAnswered(responses[id]) ? <p className="hint">{notSentUntil === 'parts' ? 'Not handed in yet. Your teacher gets this when you’ve checked every part.' : `Not handed in yet. Press “${notSentUntil}” when you’re ready.`}</p> : markOf(node)}
           </div>
         );
       }
