@@ -114,6 +114,7 @@ export const JOB_MODEL = {
   speaking_feedback: 'gpt-6.1-sol', // test both
   speaking_marks: 'gpt-6.1-sol', // test both; suggests a mark for each criterion, which the teacher can change
   writing_feedback: 'gpt-6.1-sol', // test both; a draft the teacher reads, changes and gives
+  pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
 };
 
@@ -160,6 +161,7 @@ const actions = [
   ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
   ['speaking_marks', 'Speaking marks', 'Suggest a mark for each criterion after a conversation.', 'suite'],
   ['writing_feedback', 'Writing feedback', 'Draft feedback on a learner’s writing for the teacher to check.', 'suite'],
+  ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);

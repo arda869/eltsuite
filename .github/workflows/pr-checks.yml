@@ -253,6 +253,8 @@ jobs:
         run: node test/classes-needs-ui.mjs
       - name: Learners find their answers when they go back to a lesson (Firebase simulated)
         run: node test/learner-answers-return-ui.mjs
+      - name: Pronunciation, from the teacher's page to a learner's second try (Firebase and speech service simulated)
+        run: node --test test/pronunciation.test.mjs test/pronunciation-ipa.test.mjs test/pronunciation-check.test.mjs && node test/pronunciation-ui.mjs
       - name: Learners go on writing while the teacher changes the task (Firebase simulated)
         run: node test/edit-while-answering-ui.mjs
       - name: Two teachers change one task, and a right answer put right marks saved scores again (Firebase simulated)

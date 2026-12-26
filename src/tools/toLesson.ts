@@ -8,7 +8,8 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { addTask, newId } from '../lib/tasks';
 import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
-import { talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
+import { sayNode, type SaySound } from '../pronunciation/model';
+import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { figureNode, figureTask, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -23,12 +24,28 @@ export async function pictureInto(space: string, from: string, src?: string): Pr
   return `media:${to.id}`;
 }
 
+/** The example sounds kept with a practice go to the class too. One that has gone is left out. */
+export async function soundsInto(space: string, from: string, sounds: SaySound[]): Promise<SaySound[]> {
+  const all = await Promise.all(sounds.map(async (s) => {
+    const was = (await getDoc(mediaDoc(from, s.media))).data();
+    if (!was?.data) return null;
+    const to = doc(mediaCol(space));
+    await setDoc(to, { data: was.data, type: was.type ?? 'audio/mpeg', size: was.size ?? 0, createdAt: serverTimestamp() });
+    return { ...s, media: to.id };
+  }));
+  return all.filter((s): s is SaySound => !!s);
+}
+
 /** The task a file becomes, and the item in it that is the file's copy. */
-export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent | undefined, way: Way, picture?: (src?: string) => Promise<string | undefined>): Promise<{ title: string; instructions: string; content: JSONContent; nodeId: string }> {
+export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent | undefined, way: Way, picture?: (src?: string) => Promise<string | undefined>, sounds?: (s: SaySound[]) => Promise<SaySound[]>): Promise<{ title: string; instructions: string; content: JSONContent; nodeId: string }> {
   const out = (instructions: string, content: JSONContent[], nodeId: string) => ({ title, instructions, content: { type: 'doc', content: [...content, { type: 'paragraph' }] }, nodeId });
   if (kind === 'talk') {
     const node = talkNode(title, talkOf(tool));
     return out('Talk to the AI partner.', [node], node.attrs.id);
+  }
+  if (kind === 'say') {
+    const a = sayIn(tool), node = sayNode({ ...a, title: '', sounds: await (sounds ?? (async (s) => s))(a.sounds) }, newId());
+    return out(a.pairs.length ? 'Listen to the words and say them. Then record the sentence.' : 'Say the sentence, then record it.', [node], node.attrs.id);
   }
   if (kind === 'write') {
     const w = writeOf(tool), src = await (picture ?? (async (s) => s))(w.picture), node = writingNode(w);
@@ -48,7 +65,7 @@ export type Place = { classId: string; className: string; item: { id: string; ti
  *  the conversation yet. */
 export async function addToLesson(d: SharedDoc, kind: ToolKind, tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
-  const { nodeId, ...task } = await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src));
+  const { nodeId, ...task } = await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
   let itemId = place.item?.id ?? '';
   let taskId = '';
   if (itemId) {

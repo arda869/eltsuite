@@ -35,6 +35,7 @@ Prices reviewed 3 November 2026 in `functions/costs/pricing.js`, with official O
 | lessonAudio | background prepared recordings, including each utterance |
 | speakingPractice | server-observed live conversation plus separate transcription cost |
 | speakingFeedback | speakingTask feedback |
+| pronunciation | one recording listened to for a teacher (speech service by the second, unconfirmed price), and its words |
 
 Free Wikimedia downloads, token-count preflights, provider readiness checks, status polling and local stem separation are not fabricated as paid AI generations. Existing allowance policies remain independent of monetary records. An internal check belongs to its enclosing feature, not a new user use.
 

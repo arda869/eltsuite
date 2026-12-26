@@ -9,7 +9,7 @@ import type { MakingApp, StartTemplate } from './types';
 // My Files' own row: a blank lesson, a blank document and a PDF first, then some of each app's templates.
 // More templates has all of them, under the app each belongs to.
 
-const PLACE: Record<MakingApp, string> = { lessons: 'Lessons', collab: 'Collab documents', pdf: 'Pages for PDF', minigames: 'Minigames', writing: 'Writing tasks', maps: 'Maps', charts: 'Charts', talks: 'AI conversations' };
+const PLACE: Record<MakingApp, string> = { lessons: 'Lessons', collab: 'Collab documents', pdf: 'Pages for PDF', minigames: 'Minigames', writing: 'Writing tasks', maps: 'Maps', charts: 'Charts', talks: 'AI conversations', pronunciation: 'Pronunciation practices' };
 const PICKS: [MakingApp, string][] = [['collab', 'plan'], ['lessons', 'reading'], ['pdf', 'writing'], ['lessons', 'speaking'], ['collab', 'meeting'], ['lessons', 'grammar'], ['minigames', 'town'], ['collab', 'letter'], ['pdf', 'lined'], ['collab', 'scheme']];
 
 export function MyFilesRow({ onUploadPdf }: { onUploadPdf: () => void }) {

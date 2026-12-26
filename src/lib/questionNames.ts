@@ -9,7 +9,7 @@ import { shownAnswers } from './keptPlaces';
 // 3, so in words they are its first and second answer), and something with
 // no number in the task (files to hand in, a game) has its own word, so “Question 3” is one thing only.
 export type QuestionName = { short: string; long: string };
-const WORDS: Record<string, string> = { reflect: 'Reflect', upload: 'Files', tt: 'Table', miniGame: 'Game' };
+const WORDS: Record<string, string> = { reflect: 'Reflect', upload: 'Files', pronunciation: 'Pronunciation', tt: 'Table', miniGame: 'Game' };
 
 export function questionNames(content: JSONContent | null | undefined): Record<string, QuestionName> {
   const doc = content ?? null, qs = questionIds(doc), q0 = numberQuestions(doc), { numbers, lines } = q0;

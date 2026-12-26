@@ -45,7 +45,7 @@ test('task picker exposes every editor question command, classroom response and 
  const visit=n=>{if(ts.isObjectLiteralExpression(n)){const props=Object.fromEntries(n.properties.filter(ts.isPropertyAssignment).filter(p=>ts.isIdentifier(p.name)&&ts.isStringLiteral(p.initializer)).map(p=>[p.name.text,p.initializer.text]));if(props.group==='Questions')keys.push(props.key);}ts.forEachChild(n,visit);};visit(source);
  for(const key of keys)assert.ok(IMPORT_TYPES.some(t=>t.kind===(key==='calendar-q'?'calendar':key)),key+' is an importable editor question');
  // Explicit list includes commands written over multiple lines and prevents a new type being missed.
- const expected=['gap','lettergap','wordform','radio','dropdown','truefalse','notgiven','match','drop','bank','order','collab','upload','writing','reflect','peer','board','postits',...['fix','categorise','transform','highlight','sentences','label','odd','gapped','matching','speaking','dictation','pairs','crossword','wordsearch'].map(k=>'pq-'+k),'survey','drawcard','wheel','boxes'];
+ const expected=['gap','lettergap','wordform','radio','dropdown','truefalse','notgiven','match','drop','bank','order','collab','upload','writing','reflect','peer','board','postits',...['fix','categorise','transform','highlight','sentences','label','odd','gapped','matching','speaking','dictation','pairs','crossword','wordsearch'].map(k=>'pq-'+k),'survey','drawcard','wheel','boxes','pronunciation'];
  for(const key of expected){assert.ok(editor.includes("key: '"+key+"'"),key+' exists in editor');assert.ok(IMPORT_TYPES.some(t=>t.kind===(key==='calendar-q'?'calendar':key)),key+' is importable');}
  assert.ok(keys.length>20);
 });

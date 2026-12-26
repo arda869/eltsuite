@@ -104,6 +104,7 @@ const LearnerHome = lazy(() => import('./pages/LearnerHome').then((m) => ({ defa
 const LearnerRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.LearnerRecap })));
 const SharedRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.SharedRecap })));
 const LearnerDiscussion = lazy(() => import('./pages/LearnerDiscussion').then((m) => ({ default: m.LearnerDiscussion })));
+const SayCheck = lazy(() => import('./pronunciation/SayCheck').then((m) => ({ default: m.SayCheck })));
 const MinigamePage = lazy(() => import('./pages/MinigamePage').then((m) => ({ default: m.MinigamePage })));
 const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ default: m.ListenPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
@@ -385,6 +386,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/discuss/:tid" element={<LearnerOnly><LearnerDiscussion /></LearnerOnly>} />
           <Route path="/r/:token" element={<SharedRecap />} />
           <Route path="/p/:code" element={<ListenPage />} />
+          <Route path="/pronunciation/check/:classId/:itemId/:taskId/:nodeId" element={<TeacherOnly><AppGate app="classes"><SayCheck /></AppGate></TeacherOnly>} />
           <Route path="/g/:code" element={<MinigamePage />} />
           <Route path="/play/:classId/:mediaId" element={<PlayPage />} />
           <Route path="/library" element={<TeacherOnly><LibraryPage /></TeacherOnly>} />
@@ -405,6 +407,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />
           <Route path="/ai-conversation/check/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
           <Route path="/ai-conversation" element={<TeacherOnly><AppGate app="files"><AppFiles key="talks" app="talks" /></AppGate></TeacherOnly>} />
+          <Route path="/pronunciation" element={<TeacherOnly><AppGate app="files"><AppFiles key="pronunciation" app="pronunciation" /></AppGate></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppGate app="collab"><AppFiles app="collab" /></AppGate></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppGate app="files"><AppFiles app="reading" /></AppGate></TeacherOnly>} />

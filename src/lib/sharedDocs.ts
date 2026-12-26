@@ -60,7 +60,7 @@ export type SharedDoc = {
   textSize?: number; // a Collab document made since they start at 10.5 pt (collab/documentLayout.ts); older files have none
   start?: number; // a document made from a Word file: parts of the text it starts with
   mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
-  tool?: ToolContent; // a map, a chart, an AI conversation or a writing task (src/tools)
+  tool?: ToolContent; // a map, a chart, an AI conversation, a writing task or a pronunciation practice (src/tools)
   used?: Record<string, UsedIn>; // the lessons it has been added to, by task
   createdBy?: string;
   searchAt?: number; // when its words for search (index/text) last changed
@@ -72,7 +72,7 @@ const col = collection(db, 'sharedDocs');
 export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
 export type DocKind = 'game' | 'minigame' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
-export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
+export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 // What a file is called until its teacher names it.
 const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
 export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; tool?: ToolContent }) {

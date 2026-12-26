@@ -16,7 +16,7 @@ export const STILL_SWITCHES_COLLAB = ['radio', 'dropdown', 'multi', 'truefalse',
   'tt-custom', 'tt-analysis', 'tt-plan', 'tt-observe', 'tt-loop', 'tt-rehearsal', 'tt-exam', 'tt-reflection', 'x timeline', 'x diagram'];
 // Kinds a Collab document does not hold (its page has no such element).
 export const NOT_IN_COLLAB = [
-  'clock', 'upload', 'board', 'postits', 'drawboard', 'collab', 'flashdeck', 'speaking',
+  'clock', 'upload', 'board', 'postits', 'drawboard', 'collab', 'flashdeck', 'speaking', 'pronunciation',
   'activity board', 'activity bingo', 'activity taboo', 'activity dominoes', 'activity memory', 'activity findSomeone', 'activity survey', 'activity cue', 'activity strips', 'activity ranking',
   'x subTask', 'x mediaBrief', 'x mention', 'x activityRef', 'x bankLink', 'x columnBreak', 'x pdfBlock',
 ];

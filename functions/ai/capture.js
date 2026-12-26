@@ -8,7 +8,7 @@ import { warn } from 'firebase-functions/logger';
 // ELT_AI_CAPTURE_RATE (0 to 1, default 0.25), and at most 40 per job.
 const seen = new Map();
 // Learners' own work is never copied: the privacy notice says so (src/public/Trust.tsx).
-const LEARNERS_WORK = new Set(['speaking_feedback', 'speaking_marks', 'writing_feedback', 'learningReport']);
+const LEARNERS_WORK = new Set(['speaking_feedback', 'speaking_marks', 'writing_feedback', 'pronunciation_wording', 'learningReport']);
 export function captureOn() {
   return process.env.ELT_AI_CAPTURE === 'on';
 }

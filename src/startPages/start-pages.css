@@ -124,3 +124,5 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 .mk-media-card { fill: var(--paper); stroke: color-mix(in srgb, var(--app) 26%, var(--hair)); stroke-width: 1; }
 .mk-media-line { fill: none; stroke: var(--hair-strong); stroke-width: 3; stroke-linecap: round; }
 :root[data-theme='dark'] .mk-media { --mk-deep: color-mix(in srgb, var(--app) 80%, #fff); }
+.mk-begin.is-pronunciation b { font-size: 104px; line-height: 1.3; white-space: pre-line; }
+.mk-begin.is-pronunciation u { text-decoration-color: var(--app); text-decoration-thickness: 10px; text-underline-offset: 16px; }

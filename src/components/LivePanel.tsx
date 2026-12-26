@@ -14,8 +14,10 @@ import type { Signal } from '../lib/session';
 import { Icon } from '../editor/Icons';
 import { UiIcon } from './UiIcon';
 import { TaskRenderer } from './TaskRenderer';
+import { SayReview } from '../pronunciation/SayReview';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { isMarkedByHand } from '../lib/questions';
+import { isMarked } from '../lib/needs';
 import { tell } from '../lib/ask';
 import { useWithGiven } from '../lib/examMarks';
 import type { ExamScope } from '../lib/exam';
@@ -29,7 +31,6 @@ import { addAnnotation, removeAnnotation, replyTo, DEFAULT_CODES, type Annotatio
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
 import { Link } from 'react-router-dom';
-import { isMarked } from '../lib/needs';
 import { criteriaOf, markFrom, markShown, outOf } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
@@ -532,6 +533,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(answer.responses?.[q.id])), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
+              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/pronunciation/check/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <div key={q.id} className="mark-block">

@@ -15,7 +15,7 @@ const KINDS: [FeedbackKind, string, string][] = [
   ['mark', 'A mark or a level', 'Against all the criteria, like an exam.'],
 ];
 
-export function FeedbackChoice({ kind, areas, value, onChange, disabled }: {
+export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking }: {
   /** Which guides to offer. */
   kind: GuideKind;
   /** The areas offered first; the teacher can type their own. */
@@ -23,6 +23,8 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled }: {
   value: Choice;
   onChange: (next: Choice) => void;
   disabled?: boolean;
+  /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. */
+  marking?: { about: string; note: string };
 }) {
   const id = useId();
   const [other, setOther] = useState('');
@@ -37,7 +39,8 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled }: {
   return (
     <div className="wlb">
       <div className="wlb-part"><span id={id + 'k'}>What learners get back</span>
-        <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{about}</small></button>)}</div>
+        <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'k'}>{KINDS.map(([k, name, about]) => <button key={k} type="button" role="radio" aria-checked={value.kind === k} disabled={disabled} onClick={() => set({ kind: k })}><b>{name}</b><small>{k === 'mark' && marking ? marking.about : about}</small></button>)}</div>
+        {value.kind === 'mark' && marking && <p>{marking.note}</p>}
       </div>
       {value.kind === 'areas' && <div className="wlb-part"><span id={id + 'a'}>What to comment on, up to three</span>
         <div className="wlb-chips" role="group" aria-labelledby={id + 'a'}>
@@ -45,7 +48,7 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled }: {
           {!full && <input value={other} maxLength={60} disabled={disabled} aria-label="Something else to comment on" placeholder="Something else…" onChange={(e) => setOther(e.target.value)} onBlur={add} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />}
         </div>
       </div>}
-      {value.kind === 'mark' && <div className="wlb-part"><span id={id + 'g'}>How you mark</span>
+      {value.kind === 'mark' && !marking && <div className="wlb-part"><span id={id + 'g'}>How you mark</span>
         <div className="wlb-cards" role="radiogroup" aria-labelledby={id + 'g'}>
           {rows.map((r) => <button key={r.guide.id} type="button" role="radio" aria-checked={now?.id === r.guide.id} disabled={disabled} onClick={() => set({ guide: guideForTask(r.guide) })}><b>{r.guide.name}</b><small>{r.about}</small></button>)}
           {/* A guide that is a colleague's, or was deleted: the task keeps its criteria. */}

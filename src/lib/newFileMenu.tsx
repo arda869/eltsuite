@@ -14,5 +14,6 @@ export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void): Menu
   { label: 'Map', drawn: <FileIcon kind="map" size={22} />, onClick: () => make('map') },
   { label: 'Chart', drawn: <FileIcon kind="chart" size={22} />, onClick: () => make('chart') },
   { label: 'AI conversation', drawn: <FileIcon kind="talk" size={22} />, onClick: () => make('talk') },
+  { label: 'Pronunciation practice', drawn: <FileIcon kind="say" size={22} />, onClick: () => make('say') },
   { label: 'Reading Journal', drawn: <FileIcon kind="pd" size={22} />, onClick: () => make('pd') },
 ];

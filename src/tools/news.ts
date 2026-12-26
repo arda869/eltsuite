@@ -16,11 +16,13 @@ export async function countTexts(use: UsedIn): Promise<WriteCount> {
   const out = { waiting: 0, given: 0 };
   for (const a of s.docs.map((x) => x.data() as NeedsAnswer)) {
     if (!a.checked || !a.toMark?.includes(use.nodeId)) continue;
-    if (isMarked(a.marks?.[use.nodeId])) out.given++; else out.waiting++;
+    // Sent again after feedback: it waits once more.
+    if (isMarked(a.marks?.[use.nodeId]) && a.corrections?.[use.nodeId]?.status !== 'resubmitted') out.given++; else out.waiting++;
   }
   return out;
 }
 export const writeLine = (name: string, c: WriteCount) => (c.waiting ? `${name}, ${texts(c.waiting)} to read` : c.given ? `${name}, all given back` : '');
+export const sayLine = (name: string, c: WriteCount) => (c.waiting ? `${name}, ${c.waiting} to check` : c.given ? `${name}, all sent back` : '');
 /** How many of a conversation's learners wait for the teacher to check their feedback. */
 async function countChecks(use: UsedIn): Promise<number> {
   return (await getDocs(query(collection(db, 'classes', use.classId, 'feedbackChecks'), where('taskKey', '==', `talk_${use.nodeId}`), where('state', '==', 'waiting')))).size;
@@ -31,11 +33,11 @@ export function useToWait(d: SharedDoc): { to: string; words: string } | null {
   useEffect(() => {
     let on = true;
     setFound(null);
-    if (d.kind === 'write' || d.kind === 'talk') void (async () => {
+    if (d.kind === 'write' || d.kind === 'talk' || d.kind === 'say') void (async () => {
       for (const u of uses) {
         const n = await (d.kind === 'talk' ? countChecks(u) : countTexts(u).then((c) => c.waiting)).catch(() => 0);
         if (!n) continue;
-        if (on) setFound(d.kind === 'talk' ? { to: `/ai-conversation/check/${u.classId}/${u.nodeId}`, words: `${n} to check` } : { to: `/writing-feedback/read/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`, words: `${texts(n)} to read` });
+        if (on) setFound(d.kind === 'talk' ? { to: `/ai-conversation/check/${u.classId}/${u.nodeId}`, words: `${n} to check` } : d.kind === 'say' ? { to: `/pronunciation/check/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`, words: `${n} to check` } : { to: `/writing-feedback/read/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`, words: `${texts(n)} to read` });
         return;
       }
     })();
@@ -54,7 +56,7 @@ export async function talkLine(use: UsedIn): Promise<string> {
 /** A line for each file with something to say, by file. The others say where they are used. */
 export function useToolNews(docs: SharedDoc[] | null, kind?: ToolKind): Record<string, string> {
   const [lines, setLines] = useState<Record<string, string>>({});
-  const mine = kind === 'write' || kind === 'talk' ? (docs ?? []).filter((d) => d.kind === kind && usesOf(d.used).length).slice(0, 40) : [];
+  const mine = kind === 'write' || kind === 'talk' || kind === 'say' ? (docs ?? []).filter((d) => d.kind === kind && usesOf(d.used).length).slice(0, 40) : [];
   const key = mine.map((d) => d.id + usesOf(d.used).map((u) => u.taskId).join()).join('|');
   useEffect(() => {
     let on = true;
@@ -62,7 +64,7 @@ export function useToolNews(docs: SharedDoc[] | null, kind?: ToolKind): Record<s
       const uses = usesOf(d.used).slice(0, 5);
       let line = '';
       for (const u of uses) {
-        const said = await (kind === 'talk' ? talkLine(u) : countTexts(u).then((c) => writeLine(u.className, c))).catch(() => '');
+        const said = await (kind === 'talk' ? talkLine(u) : countTexts(u).then((c) => (kind === 'say' ? sayLine : writeLine)(u.className, c))).catch(() => '');
         // Texts to read come before anything that is finished.
         if (said && (!line || / to (read|check)$/.test(said))) line = said;
         if (/ to (read|check)$/.test(line)) break;

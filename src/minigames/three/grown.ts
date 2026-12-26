@@ -9,7 +9,6 @@ import type { Stage } from './stage';
 /** Muted colours that cream letters are easy to read on. */
 export const DEEP = ['#8c2f3f', '#1f5f63', '#8a5a1c', '#2f4c82', '#643f74', '#2f6646', '#8a4426'];
 const glow = (kit: Kit, c: string, by: number) => kit.mat(c, { rough: 1, coat: 0, glow: c, glowBy: by });
-const lamp = (stage: Stage, c: string, power: number, p: V3, far: number) => { const l = new T.PointLight(c, power, far, 1.7); l.position.set(...p); stage.scene.add(l); return l; };
 const plain = (kit: Kit, w: number, h: number, d: number) => kit.keep(new T.BoxGeometry(w, h, d));
 /** It stands where one of our friends does in the other look, so it answers the same calls. */
 const asPal = (g: T.Group): Pal => Object.assign(g, { arms: () => {}, look: () => {}, blink: () => {} }) as Pal;

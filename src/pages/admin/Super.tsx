@@ -1,5 +1,8 @@
 import { WinActions } from '../../components/Window';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
+import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
+import { askReady } from '../../pronunciation/checks';
 import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
 import { VoicePreviews } from './VoicePreviews';
@@ -573,6 +576,9 @@ export function SuperApps({ d }: { d: SuperData }) {
       <Panel title="Recording online lessons">
         <LessonRecordingSwitches />
       </Panel>
+      <Panel title="Pronunciation feedback">
+        <PronunciationSwitch />
+      </Panel>
       <Panel title="Rooms in online lessons">
         <LessonScreenSwitch />
       </Panel>
@@ -638,6 +644,24 @@ function LessonRecordingSwitches() {
           <Switch on={s.solo === true} onChange={(v) => save({ solo: v })} label="Teachers with no organisation can record" />
         </Setting>
       )}
+      {error && <span className="error" role="alert">{error}</span>}
+    </>
+  );
+}
+
+// Suggested feedback on learners' recordings. Without it teachers listen and write their own.
+function PronunciationSwitch() {
+  const [on, setOn] = useState<boolean | null>(null), [error, setError] = useState(''), [ready, setReady] = useState<boolean | null>(null);
+  useEffect(() => onSnapshot(doc(db, 'admin', 'pronunciation'), (s) => setOn(s.data()?.on === true), () => setError('We couldn’t read this setting just now. Check your connection.')), []);
+  useEffect(() => { let here = true; setReady(null); if (on) void askReady().then((r) => here && setReady(r.ready), () => {}); return () => { here = false; }; }, [on]);
+  const save = (v: boolean) => (setError(''), void setDoc(doc(db, 'admin', 'pronunciation'), { on: v, at: serverTimestamp() }, { merge: true }).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
+  return (
+    <>
+      <p className="hint">While this is on, a recording goes to Microsoft’s speech service when a teacher asks for a suggestion. Microsoft charges for each minute. Teachers check every suggestion before learners see it.</p>
+      <Setting title="Suggest feedback on recordings" about="Listening, recording and feedback from teachers work without it.">
+        <Switch on={on === true} onChange={save} label="Suggest feedback on recordings" />
+      </Setting>
+      {on && ready === false && <span className="hint" role="status">The speech service has no key yet, so teachers don’t see suggestions. Add its key and region to the server’s secrets.</span>}
       {error && <span className="error" role="alert">{error}</span>}
     </>
   );

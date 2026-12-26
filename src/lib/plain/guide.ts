@@ -45,7 +45,7 @@ const GROUPS: [string, (f: Form) => boolean][] = [
   ['TEXTS AND BOXES', (f) => ['textBox', 'reveal', 'subTask', 'dialogue', 'picturePanels', 'cueCards', 'dictCut'].includes(f.type)],
   ['DIAGRAMS AND FIGURES', (f) => ['diagram', 'chart', 'map', 'timeline', 'calendar', 'clock'].includes(f.type)],
   ['PICTURES, SOUND AND LINKS', (f) => ['picture', 'media', 'inlineMedia', 'mediaBrief', 'linkCard'].includes(f.type)],
-  ['WRITING TOGETHER, OPINIONS AND REFLECTION', (f) => ['board', 'drawBoard', 'collab', 'upload', 'speakingPractice', 'survey', 'reflect'].includes(f.type)],
+  ['WRITING TOGETHER, OPINIONS AND REFLECTION', (f) => ['board', 'drawBoard', 'collab', 'upload', 'speakingPractice', 'pronunciation', 'survey', 'reflect'].includes(f.type)],
   ['LAYOUT', (f) => ['columnBreak', 'docPageBreak', 'orderedList'].includes(f.type)],
   ['INSIDE A SENTENCE', (f) => ['stress', 'ipa', 'phonChart', 'phonCard', 'subst', 'icon', 'sym', 'plink'].includes(f.type) || f.type.startsWith('mark:')],
 ];

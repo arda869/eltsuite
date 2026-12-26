@@ -17,7 +17,7 @@ const EDITOR_TO_IMPORT = {
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
   'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-balloon': 'minigame', 'mini-fruit': 'minigame', 'mini-sort': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame', 'mini-train': 'minigame', 'mini-bugs': 'minigame', 'mini-echo': 'minigame', 'mini-noughts': 'minigame', 'mini-odd': 'minigame', 'mini-missing': 'minigame', 'mini-track': 'minigame',
-  flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
+  flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', pronunciation: 'pronunciation', dialogue: 'dialogue', textbox: 'boxedText',
   ...Object.fromEntries(['box', 'exam', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
   ipa: 'ipa', stress: 'stress', subst: 'subst', phonchart: 'phonchart', phoncard: 'phoncard', phonhow: 'phoncard',

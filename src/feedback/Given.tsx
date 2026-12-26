@@ -21,7 +21,7 @@ export function TaskList({ task, talk }: { task: TaskCheck; talk?: boolean }) {
 }
 /** One plain sentence for the learner, and nothing when the task is done. */
 export function TaskTip({ children }: { children: string }) { return children ? <p className="gfb-tip"><b>The task</b> {children}</p> : null; }
-export function TryNext({ children }: { children: ReactNode }) { return <div className="gfb-next"><b>Try this next</b><p>{children}</p></div>; }
+export function TryNext({ children, title = 'Try this next' }: { children: ReactNode; title?: string }) { return <div className="gfb-next"><b>{title}</b><p>{children}</p></div>; }
 
 /** Their own words: what was good, and what to say in another way. */
 export type Said = { quote: string } | { quote: string; better: string; why?: string };

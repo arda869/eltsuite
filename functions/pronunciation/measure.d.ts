@@ -1,0 +1,12 @@
+import type { Analysis, WordHeard } from './rules.js';
+export type Quality = { ok: boolean; problem: '' | 'empty' | 'quiet' | 'noisy' | 'cut' | 'short' | 'long'; from: number; to: number; seconds: number };
+export const RATE: number, LONGEST: number;
+export function frames(samples: Float32Array, rate?: number): number[];
+export function quality(samples: Float32Array, rate?: number, words?: number): Quality;
+export function bars(samples: Float32Array, count: number, from?: number, to?: number): number[];
+export function strengthOf(samples: Float32Array, start: number, end: number, rate?: number): number;
+export function measureWords(analysis: Pick<Analysis, 'words'>, samples: Float32Array, rate?: number): Analysis;
+export function strongestOf(words: WordHeard[], before?: Set<number>): Analysis['strongest'];
+export function wavOf(samples: Float32Array, rate?: number): Uint8Array<ArrayBuffer>;
+export function readWav(bytes: Uint8Array): { samples: Float32Array; rate: number };
+export function toRate(samples: Float32Array, from: number, to?: number): Float32Array;

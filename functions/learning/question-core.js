@@ -426,7 +426,7 @@ var turnAll = (content, responses, change) => {
 var standing = (content, responses) => turnAll(content, responses, (t, id, r) => t(id, t(id, r, "shown"), "stored"));
 
 // src/lib/questions.ts
-var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pq", "tt", "calendar", "clock", "miniGame"];
+var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pronunciation", "pq", "tt", "calendar", "clock", "miniGame"];
 var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show") && !(n.type === "miniGame" && !(n.attrs?.mini?.items ?? []).some((i) => i?.w?.trim()));
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
@@ -478,7 +478,7 @@ var reflectAnswered = (r) => {
   const v = r;
   return !!v.ratings && Object.values(v.ratings).some((x) => typeof x === "number" ? x > 0 || x === 0 : Array.isArray(x) ? x.length > 0 : typeof x === "string" && !!x.trim());
 };
-var isMarkedByHand = (q) => q.type === "writing" || q.type === "upload";
+var isMarkedByHand = (q) => q.type === "writing" || q.type === "upload" || q.type === "pronunciation";
 var isLetters = (r) => !!r && typeof r === "object" && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
 var isAnswered = (r) => !!r && typeof r === "object" && !Array.isArray(r) && "files" in r ? (r.files?.length ?? 0) > 0 : !!r && typeof r === "object" && !Array.isArray(r) && "pick" in r ? Array.isArray(r.pick) ? r.pick.length > 0 : typeof r.pick === "number" : !!r && typeof r === "object" && !Array.isArray(r) && "mini" in r ? hasPlayed(r) : !!r && typeof r === "object" && !Array.isArray(r) && "cal" in r ? calAnswered(r) : isLetters(r) ? Object.values(r).some((x) => String(x ?? "").trim()) : !!r && typeof r === "object" && !Array.isArray(r) && "ratings" in r ? reflectAnswered(r) : !!(r !== void 0 && !(r && typeof r === "object" && !Array.isArray(r) && !textOf(r)) && r !== void 0 && r !== null && r !== "" && !(Array.isArray(r) && (r.length === 0 || r.every((x) => x === -1 || x === null))));
 var matchWant = (entry, r) => {

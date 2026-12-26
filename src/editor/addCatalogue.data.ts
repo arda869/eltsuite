@@ -2258,6 +2258,33 @@ export const CARD_DATA: AddCardData[] = [
   ]
  },
  {
+  "id": "pronunciation",
+  "group": "words",
+  "name": "Pronunciation",
+  "line": "Learners say words and record a sentence.",
+  "who": "",
+  "paper": "",
+  "onPaper": "The words, the sentence and the questions.",
+  "words": [
+   "pronunciation practice",
+   "record",
+   "say it",
+   "speaking",
+   "sounds",
+   "accent",
+   "stress",
+   "voice"
+  ],
+  "old": [],
+  "kinds": [
+   {
+    "key": "pronunciation",
+    "name": "Pronunciation",
+    "line": "Learners say words and record a sentence."
+   }
+  ]
+ },
+ {
   "id": "minimal-pairs",
   "group": "words",
   "name": "Minimal pairs",

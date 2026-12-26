@@ -26,7 +26,7 @@ export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
 
-export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pq', 'tt', 'calendar', 'clock', 'miniGame'] as const;
+export const QUESTION_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'order', 'writing', 'reflect', 'upload', 'pronunciation', 'pq', 'tt', 'calendar', 'clock', 'miniGame'] as const;
 export const isQuestion = (n: JSONContent) => !!n.attrs?.id && !n.attrs?.example && (QUESTION_TYPES as readonly string[]).includes(n.type ?? '') && !(n.type === 'pq' && n.attrs?.kind === 'speaking') && !(n.type === 'tt' && n.attrs?.mode !== 'complete') && !(n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read') && !(n.type === 'clock' && n.attrs?.mode === 'show') && !(n.type === 'miniGame' && !(n.attrs?.mini?.items ?? []).some((i: { w?: string } | null) => i?.w?.trim())); // a game with no words yet asks nothing
 export function questionAcceptsTypedAnswer(type: string): boolean {
  return ['gap','writing','tt','pq:fix','pq:transform','pq:dictation','pq:crossword'].includes(type);
@@ -384,7 +384,7 @@ const reflectAnswered = (r: Response) => {
 /** Nothing to check by itself: writing, opinions and forms go to the teacher. Their button says “Hand in”. */
 export const isHandedIn = (q: { type: string }) => isMarkedByHand(q) || q.type === 'reflect' || q.type === 'tt';
 /** The teacher reads or opens it and gives it a mark: writing, and files handed in. */
-export const isMarkedByHand = (q: { type: string }) => q.type === 'writing' || q.type === 'upload';
+export const isMarkedByHand = (q: { type: string }) => q.type === 'writing' || q.type === 'upload' || q.type === 'pronunciation';
 
 /** A crossword's answer: the letters by square, "row,column". */
 const isLetters = (r: Response) => !!r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).some((k) => /^\d+,\d+$/.test(k));
@@ -465,7 +465,7 @@ export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
     got += s.got;
     max += s.max;
   }
-  return { score: got, total: max, hasWriting: qs.some((q) => q.type === 'writing' || q.type === 'reflect' || q.type === 'upload') };
+  return { score: got, total: max, hasWriting: qs.some((q) => isMarkedByHand(q) || q.type === 'reflect') };
 }
 
 /** A piece of writing that is clearly shorter than its teacher asked for (under four fifths), if there is one. */

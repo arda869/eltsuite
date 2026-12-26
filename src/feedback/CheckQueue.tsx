@@ -20,9 +20,9 @@ export function nextRow(rows: CheckRow[], id: string): CheckRow | undefined {
   return [...rows.slice(at + 1), ...rows.slice(0, Math.max(0, at))].find((r) => r.state !== 'given');
 }
 
-export function CheckQueue({ rows: all, one, many, open, onOpen, onSend, own, aside, tools, children }: {
+export function CheckQueue({ rows: all, one, many, open, onOpen, onSend, own, aside, tools, still = 'Still to read', children }: {
   rows: CheckRow[]; /** “conversation” */ one: string; /** “conversations” */ many: string;
-  open: string | null; onOpen: (id: string | null) => void; /** Rejects when they weren't sent. */ onSend: (ids: string[]) => Promise<void>; /** The teacher can also write it all themselves, with no draft. */ own?: boolean;
+  /** Those with nothing to send yet. */ still?: string; open: string | null; onOpen: (id: string | null) => void; /** Rejects when they weren't sent. */ onSend: (ids: string[]) => Promise<void>; /** The teacher can also write it all themselves, with no draft. */ own?: boolean;
   /** Beside the list: the class summary. */ aside?: ReactNode; /** Above the list: a button that asks for first drafts. */ tools?: ReactNode; /** The open one, to read and change. */ children?: ReactNode;
 }) {
   // Those to look at first come first, here and when going through them one by one.
@@ -55,7 +55,7 @@ export function CheckQueue({ rows: all, one, many, open, onOpen, onSend, own, as
   const groups: [string, CheckRow[]][] = [
     ['Look at these first', rows.filter((r) => r.state === 'waiting' && r.reasons.length > 0 && !r.opened)],
     ['Ready to send', ready],
-    ['Still to read', rows.filter((r) => r.state === 'none')],
+    [still, rows.filter((r) => r.state === 'none')],
     ['Sent', rows.filter((r) => r.state === 'given')],
   ];
   return (

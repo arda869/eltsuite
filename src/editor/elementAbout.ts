@@ -81,6 +81,7 @@ export const ABOUT: Record<string, string> = {
   writing: 'A long answer with a word count and an optional model answer. You mark it, with a Cambridge-style or custom rubric if you like, and correction codes.',
   collab: 'A shared document, written live like Google Docs: the whole class together, each group, or each learner and then their group. Learners edit, suggest changes or comment; you lock, accept and see who wrote what.',
   upload: 'Learners hand in files: a photo of their work, a Word or PowerPoint file, a recording or a short video. You choose which kinds, how large and how many, and open each one when you mark.',
+  pronunciation: 'Words to tell apart, a sentence to record and questions to talk about. Learners record again after your feedback.',
   speaking: 'A private AI conversation for every learner, with a teacher-set time limit, live monitoring and feedback focused on your lesson.',
   'pq-speaking': 'A speaking card with photos, questions and a timer, for pairs or solo.',
   survey: 'Ratings, faces, choices, ranking or open answers. Anonymous if you want. Results as live charts you can share.',

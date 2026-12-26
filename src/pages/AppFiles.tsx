@@ -75,12 +75,13 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   maps: { name: 'Map maker', kinds: ['map'], color: APP_COLOUR.maps, empty: 'The maps you make will appear here. Choose one above to start.' },
   charts: { name: 'Chart maker', kinds: ['chart'], color: APP_COLOUR.charts, empty: 'The charts you make will appear here. Choose one above to start.' },
   talks: { name: 'AI conversation', kinds: ['talk'], color: APP_COLOUR.talks, empty: 'The conversations you make will appear here. Choose a situation above to start.' },
+  pronunciation: { name: 'Pronunciation', kinds: ['say'], color: APP_COLOUR.pronunciation, empty: 'The practices you make will appear here, with how many recordings are waiting for you. Choose one above to start.' },
   media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Recordings and videos you make or add to My Files will appear here. Choose New to make one.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', writing: 'Filter these writing tasks', maps: 'Filter these maps', charts: 'Filter these charts', talks: 'Filter these conversations', media: 'Filter this list' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', writing: 'My writing tasks', maps: 'My maps', charts: 'My charts', talks: 'My conversations', media: 'My Files' };
-const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', writing: 'Make a writing task', maps: 'Make a map', charts: 'Make a chart', talks: 'Make a conversation', media: 'Make a recording or a video' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', writing: 'Filter these writing tasks', maps: 'Filter these maps', charts: 'Filter these charts', talks: 'Filter these conversations', pronunciation: 'Filter these practices', media: 'Filter this list' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', writing: 'My writing tasks', maps: 'My maps', charts: 'My charts', talks: 'My conversations', pronunciation: 'My practices', media: 'My Files' };
+const MAKE: Record<MakingApp | 'media', string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', writing: 'Make a writing task', maps: 'Make a map', charts: 'Make a chart', talks: 'Make a conversation', pronunciation: 'Make a pronunciation practice', media: 'Make a recording or a video' };
 /** Media Editor's ways to start, in the New menu. */
 const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
 /** Extra tools: what is in one file, the blank card, and what the ready-made ones are called. */
@@ -89,6 +90,7 @@ const TOOLS: Record<ToolApp, { kind: ToolKind; make: string; blank: [string, str
   maps: { kind: 'map', make: 'New map', blank: ['Blank map', 'Draw it yourself'] },
   charts: { kind: 'chart', make: 'New chart', blank: ['Blank chart', 'Type your own figures'] },
   talks: { kind: 'talk', make: 'New conversation', blank: ['Your own situation', 'You choose what happens'], things: 'situations' },
+  pronunciation: { kind: 'say', make: 'New practice', blank: ['Your own words', 'Type words or a sentence'] },
 };
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');

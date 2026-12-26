@@ -15,14 +15,14 @@ import type { StartTemplate } from './types';
 
 const withSet = (t: Extract<StartTemplate, { app: 'minigames' }>) => { const g = newMini(t.game); return { ...g, items: t.items, settings: { ...g.settings, ...t.settings } }; };
 
-const KIND: Record<StartTemplate['app'], DocKind> = { lessons: 'lesson', collab: 'doc', pdf: 'pdf', minigames: 'minigame', maps: 'map', charts: 'chart', talks: 'talk', writing: 'write' };
-const toolIn = (t: StartTemplate): ToolContent | undefined => (t.app === 'maps' || t.app === 'charts' ? { figure: t.figure() } : t.app === 'talks' ? { talk: t.talk } : t.app === 'writing' ? { write: t.write } : undefined);
+const KIND: Record<StartTemplate['app'], DocKind> = { lessons: 'lesson', collab: 'doc', pdf: 'pdf', minigames: 'minigame', maps: 'map', charts: 'chart', talks: 'talk', writing: 'write', pronunciation: 'say' };
+const toolIn = (t: StartTemplate): ToolContent | undefined => (t.app === 'maps' || t.app === 'charts' ? { figure: t.figure() } : t.app === 'talks' ? { talk: t.talk } : t.app === 'writing' ? { write: t.write } : t.app === 'pronunciation' ? { say: t.say } : undefined);
 
 /** Makes a new file from a template and returns its id. Nothing half made is left in the teacher's files. */
 export async function makeFromTemplate(t: StartTemplate, owner: { uid: string; name: string }, mode: LessonMode = 'online'): Promise<string> {
   // Read first: a page that can't be drawn never makes a file.
   const bytes = t.app === 'pdf' ? await pagePdf(t.draw) : null;
-  const id = await newSharedDoc(owner, KIND[t.app], t.name, '', t.app === 'lessons' ? { standaloneLesson: true, mode } : t.app === 'minigames' ? { mini: withSet(t) } : { tool: toolIn(t) });
+  const id = await newSharedDoc(owner, KIND[t.app], t.app === 'pronunciation' ? t.title : t.name, '', t.app === 'lessons' ? { standaloneLesson: true, mode } : t.app === 'minigames' ? { mini: withSet(t) } : { tool: toolIn(t) });
   try {
     if (t.app === 'lessons') {
       if (t.style) await updateDoc(doc(db, 'sharedDocs', id), { lessonStyle: t.style });

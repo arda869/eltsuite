@@ -7,7 +7,7 @@ import './check.css';
 // “For your next lesson”: the most common mistakes in a class for one task, with who made them. It is counted here from the
 // feedback that is already there (functions/ai/class-mistakes.js). It names learners, so only a teacher's page shows it.
 
-export function ClassMistakes({ rows, many, onOpen }: { /** One for each piece of work, from feedback made already. */ rows: MistakeRow[]; /** “texts”, “conversations”, “recordings”. */ many: string; /** Opens one learner's work. */ onOpen?: (uid: string) => void }) {
+export function ClassMistakes({ rows, many, what = 'The most common mistakes', onOpen }: { /** What it lists, when they aren’t mistakes. */ what?: string; /** One for each piece of work, from feedback made already. */ rows: MistakeRow[]; /** “texts”, “conversations”, “recordings”. */ many: string; /** Opens one learner's work. */ onOpen?: (uid: string) => void }) {
   const [open, setOpen] = useState<string | null>(null), [more, setMore] = useState(false), [board, setBoard] = useState(false);
   const found = classMistakes(rows, { examples: 4 }), shown = more ? found : found.slice(0, 4), learners = new Set(rows.map((r) => r.uid)).size;
   if (!rows.length) return null;
@@ -15,7 +15,7 @@ export function ClassMistakes({ rows, many, onOpen }: { /** One for each piece o
   return (
     <section className="cmk" aria-label="For your next lesson">
       <h2>For your next lesson</h2>
-      <p>{found.length ? `The most common mistakes, from ${rows.length} ${rows.length === 1 ? many.replace(/s$/, '') : many}. Only you see this.` : `No mistakes were noted in ${rows.length === 1 ? 'this ' + many.replace(/s$/, '') : `these ${rows.length} ${many}`}.`}</p>
+      <p>{found.length ? `${what}, from ${rows.length} ${rows.length === 1 ? many.replace(/s$/, '') : many}. Only you see this.` : `No mistakes were noted in ${rows.length === 1 ? 'this ' + many.replace(/s$/, '') : `these ${rows.length} ${many}`}.`}</p>
       {shown.length > 0 && <ol>{shown.map((m) => {
         const on = open === m.label;
         return (

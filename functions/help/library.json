@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.tools-listening.1",
+  "version": "2026-12-26.tools-listening-say.1",
   "articles": [
     {
       "id": "navigation",
@@ -1404,6 +1404,40 @@
       "related": [
         "writing",
         "speaking-ai"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-26",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "pronunciation-practice",
+      "category": "Learners and teaching",
+      "title": "Pronunciation: practise words, record and get feedback",
+      "questions": [
+        "How do learners practise pronunciation?",
+        "How do I check learners’ recordings?",
+        "What do the symbols under How it sounded mean?",
+        "Why does a symbol look wrong for my learner’s sound?"
+      ],
+      "keywords": "pronunciation practise say words minimal pairs record sentence sounds stress ipa phonemic symbols joined up connected speech recording feedback mark accent",
+      "summary": "Learners listen to words, say them with a partner, then record a sentence. You listen, write what to work on and send it.",
+      "steps": [
+        "In Pronunciation, choose a card or Your own words. Type the words to tell apart and the sentence learners record. Record the examples yourself, or make them with AI voices and listen to each one first.",
+        "Choose what learners get back: general feedback, feedback on certain areas, or a mark or a level. A mark counts the words you chose that are in the sentence, never the accent.",
+        "Choose Add to a lesson. Learners can listen, compare and record again without waiting for you.",
+        "Open the practice’s file and choose “to check”, or See everyone’s recordings beside a learner’s answer in the lesson. Learners read your feedback only when you send it.",
+        "How it sounded is only for you. It shows each phrase the way it is usually said, with ‿ where words join and | at a pause, and the main stress in bold. Careful speech is as usual as joined-up speech, so a learner who doesn’t join words isn’t wrong.",
+        "When suggested feedback is switched on, it also shows roughly how the recording sounded. These symbols are approximate. We only know English sounds, so a sound from another language shows as the nearest English one. Choose Change the symbols to write what you hear."
+      ],
+      "source": "src/pronunciation/SayForm.tsx; src/pronunciation/SayCheck.tsx; src/pronunciation/SayIpa.tsx; functions/pronunciation/ipa.js",
+      "href": "/pronunciation",
+      "action": "Open Pronunciation",
+      "app": "pronunciation",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "check-feedback",
+        "reports"
       ],
       "benefit": "",
       "reviewedAt": "2026-12-26",

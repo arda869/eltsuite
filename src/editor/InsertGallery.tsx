@@ -828,6 +828,7 @@ Object.assign(PREVIEW, {
  'inline-video':()=> <span className="gl-video-preview"><span>▶</span><small>0:32 ━━━━━━ 1:45</small></span>,
  pdf:()=> <Box label="PDF worksheet" tone="grey"><Sent><b>1</b> Read and choose.</Sent><Line w="80%" faint/><Sent><b>2</b> Tell your partner.</Sent></Box>,
  speaking:()=> <span className="gl-col"><Chip>What would you choose?</Chip><Sent>◖ ▂ ▅ ▇ ▃ ▆ ▂ ◗</Sent><Chip pen>Start speaking · 2:00</Chip></span>,
+ pronunciation:()=> <span className="gl-col"><Sent>They <b><u>live</u></b> near the station.</Sent><Sent>◖ ▂ ▅ ▇ ▃ ▆ ▂ ◗</Sent><Chip pen>Record</Chip></span>,
  phonchart:()=> <Grid cols={5} cells={['iː','ɪ','ʊ','uː','e','ə','ɜː','ɔː','æ','ʌ','ɑː','ɒ','p','b','t']} />,
  phoncard:()=> <Box label="Sound card" tone="sky"><Sent><b>/ʃ/</b> ship · shop · wish</Sent><Speaker/></Box>,
  phonhow:()=> <Box label="Make the sound" tone="sky"><Sent>/θ/ · thin</Sent><Sent>Tongue between your teeth.</Sent><Speaker/></Box>,

@@ -1,0 +1,191 @@
+/* Pronunciation (src/pronunciation): what a learner does, the teacher's checking page, and the form. In a lesson it takes the
+   class's colour. */
+.sy, .sy-check, .sy-form { --sy: color-mix(in srgb, var(--accent) 72%, #000); }
+.sy { margin: calc(12px * var(--dn-space, 1)) 0; padding: calc(24px * var(--dn-space, 1)) 24px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); color: var(--ink); }
+.sy .sy-title { margin: 0 0 16px; font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
+.sy h4 { margin: 0 0 4px; font: 600 18px/24px var(--serif); }
+.sy > p, .sy-row, .sy-note { margin: 0 0 16px; font: 400 15px/24px var(--sans); }
+.sy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+.sy .sy-note { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 20px; }
+.sy-poor { flex-basis: 100%; margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, #b9762b 14%, var(--paper)); font: 500 14px/20px var(--sans); }
+.sy :focus-visible, .sy-check :focus-visible { outline: 2px solid var(--accent-text, var(--sy)); outline-offset: 2px; }
+
+.sy .sy-steps { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 0 0 24px; padding: 0 0 16px; border-bottom: 1px solid var(--hair); list-style: none; }
+.sy-steps li { margin: 0; padding: 0; }
+.sy-steps li::before, .sy-steps li::marker { content: none; }
+.sy-steps button { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; border: 0; border-radius: 16px; background: none; color: var(--muted); font: 500 13px/24px var(--sans); white-space: nowrap; cursor: pointer; }
+.sy-steps button:disabled { cursor: default; }
+.sy-steps span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); font-weight: 700; }
+.sy-steps .on button { color: var(--ink); font-weight: 700; }
+.sy-steps .on span { background: var(--sy); color: #fff; }
+.sy-steps .done span { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); color: var(--ink); }
+
+.sy-play { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--sy, var(--accent)); color: #fff; cursor: pointer; }
+.sy-play[aria-busy='true'] { opacity: .6; }
+.sy-said { flex-basis: 100%; font: 400 13px/20px var(--sans); color: var(--muted); }
+.sy .sy-hear { margin: 0; padding: 0; list-style: none; }
+.sy-hear li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; padding: 12px 0; border-top: 1px solid var(--hair); }
+.sy-hear li::before { content: none; }
+.sy-hear li > span[role='group'] { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: 1 1 200px; }
+.sy-hear span button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 4px 8px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 600 18px/24px var(--serif); cursor: pointer; overflow-wrap: anywhere; }
+.sy-hear span .on { border-color: var(--sy); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.sy-hear span .not { border-style: dashed; background: var(--surface); }
+.sy-hear small { flex: 0 1 152px; font: 400 13px/20px var(--sans); color: var(--muted); }
+
+.sy-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.sy-cards > * { padding: 16px 8px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: center; font: 600 22px/28px var(--serif); overflow-wrap: anywhere; }
+.sy-cards > button { cursor: pointer; }
+.sy-cards > .on { border-color: var(--sy); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+
+.sy-say, .sy > .sy-say { margin: 0 0 16px; font: 500 22px/36px var(--serif); overflow-wrap: anywhere; }
+.sy-say u, .sy-heard u { text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.sy-sound { display: flex; align-items: center; gap: 16px; margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); }
+.sy-sound > div { flex: 1; min-width: 0; }
+.sy-sound header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font: 600 14px/20px var(--sans); }
+.sy-sound small { font: 400 13px/20px var(--sans); color: var(--muted); }
+.sy-wave { display: flex; gap: 6px; overflow: hidden; }
+.sy-wave > span { flex: 1 1 0; min-width: 0; }
+.sy-wave i { display: flex; align-items: center; gap: 2px; height: 44px; }
+.sy-wave s { flex: 1; min-width: 1px; max-width: 5px; border-radius: 2px; background: var(--hair-strong); }
+.sy-wave .on s { background: var(--sy); }
+.sy-wave.is-plain s { max-width: 7px; }
+.sy-wave em { display: block; font: 400 14px/20px var(--serif); white-space: nowrap; }
+.sy-wave .on em { font-weight: 600; }
+.sy-wave em.try { text-decoration: underline wavy #c0692b 1px; text-underline-offset: 3px; }
+
+.sy-rec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0; }
+.sy-rec > button { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 50%; background: #b93a30; color: #fff; cursor: pointer; transition: box-shadow .1s; }
+.sy-rec > button:disabled { opacity: .5; cursor: default; }
+.sy-rec > span:not(.sr-only) { flex: 1 1 160px; }
+.sy-rec b, .sy-rec small { display: block; font: 600 16px/24px var(--sans); }
+.sy-rec small { font: 400 14px/20px var(--sans); color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .sy-rec > button { transition: none; } }
+.sy .sy-tries { margin: 0; padding: 0; list-style: none; }
+.sy-tries li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 40px; margin: 0; padding: 8px 12px; border-radius: 12px; font: 400 14px/20px var(--sans); }
+.sy-tries li::before { content: none; }
+.sy-tries .on { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.sy-tries small { color: var(--muted); font-size: 13px; }
+.sy-tries .btn, .sy-sent { margin-left: auto; }
+.sy-sent { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+
+.sy .gfb-band, .sy .gfb-next { margin: 0 0 16px; }
+.sy-point { display: block; }
+.sy-point + .sy-point { margin-top: 8px; }
+.sy .sy-heard { margin: 0 0 16px; font: 400 16px/24px var(--serif); }
+.sy-heard b { display: block; font: 600 14px/20px var(--sans); }
+.sy-score { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin: 0 0 16px; }
+.sy-score div { padding: 8px 4px; border-radius: 8px; background: color-mix(in srgb, #c0692b 14%, var(--paper)); text-align: center; font: 600 16px/24px var(--serif); overflow-wrap: anywhere; }
+.sy-score .ok { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.sy-score dd { display: grid; place-items: center; min-height: 20px; margin: 0; font: 500 13px/20px var(--sans); }
+.sy-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; font: 400 14px/20px var(--sans); color: var(--muted); }
+.sy-foot .btn { margin-left: auto; }
+.sy .sy-asks { margin: 0 0 16px; padding-left: 20px; font: 400 16px/28px var(--serif); }
+@media (max-width: 480px) { .sy { padding: 16px; } .sy .sy-steps { justify-content: flex-start; } .sy-steps li:not(.on) button { font-size: 0; gap: 0; } .sy-steps li:not(.on) span { font-size: 13px; } .sy-sound { gap: 12px; padding: 12px; } .sy-wave em { font-size: 12px; } .sy-say { font-size: 20px; line-height: 32px; } }
+
+/* The form: a file's page and the lesson editor's pane */
+.sy-form { display: flex; flex-direction: column; gap: 16px; }
+.sy-form .field { margin: 0; }
+.sy-form textarea { resize: vertical; }
+.sy-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); gap: 16px; }
+.sy-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sy-part > span { font: 500 13px/20px var(--sans); }
+.sy-hint { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
+.sy-hint.is-ask { color: var(--wrong); }
+.sy-pairs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sy-pairs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; margin: 0; }
+.sy-pairs li::before { content: none; }
+.sy-pairs input { min-width: 0; font-family: var(--serif); }
+.sy-starts { display: flex; flex-wrap: wrap; gap: 8px; }
+.sy-voices { display: flex; flex-direction: column; gap: 8px; }
+.sy-voices ul { margin: 0; padding: 0; list-style: none; }
+.sy-voices li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0; border-bottom: 1px solid var(--hair); font: 400 14px/20px var(--sans); }
+.sy-voices li::before { content: none; }
+.sy-voices li > span { flex: 1; min-width: 0; }
+.sy-voices li b { display: block; font: 600 15px/20px var(--serif); }
+.sy-voices li small { color: var(--muted); font-size: 13px; }
+.sy-voices .sy-play { width: 32px; height: 32px; }
+
+/* The teacher's checking page */
+.sy-check.chw { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 1000px) { .sy-check.chw { grid-template-columns: minmax(0, 1fr); } }
+.sy-check h2 { margin: 0 0 8px; font: 600 20px/28px var(--serif); }
+.sy-check h3 { margin: 24px 0 12px; font: 600 16px/24px var(--sans); }
+.sy-only { padding: 24px; border-radius: 24px; background: color-mix(in srgb, var(--accent) 9%, var(--paper)); }
+.sy-review { display: flex; flex-direction: column; min-width: 0; }
+.sy-review > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.sy-review > header h2 { margin: 0; }
+.sy-off { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--surface); font: 400 14px/20px var(--sans); }
+.sy-sug { margin: 0 0 12px; padding: 16px; border: 1px solid var(--hair); border-left: 4px solid var(--sy); border-radius: 12px; }
+.sy-sug.try { border-left-color: #c0692b; }
+.sy-sug.is-out { opacity: .7; }
+.sy-sug > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font: 600 14px/20px var(--sans); }
+.sy-sug em { font-style: normal; color: #9a4f1c; }
+.sy-sug > p { margin: 8px 0 12px; font: 400 16px/24px var(--serif); }
+.sy-sug > textarea { width: 100%; margin: 8px 0 12px; box-sizing: border-box; font: 400 16px/24px var(--serif); resize: vertical; }
+.sy-sug > footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.sy-marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.sy-marks li { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; font: 600 16px/24px var(--serif); }
+.sy-marks li::before { content: none; }
+.sy-send { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); font: 400 14px/20px var(--sans); }
+.sy-send label { display: flex; align-items: center; gap: 8px; }
+.sy-send p { flex-basis: 100%; margin: 0; color: var(--muted); }
+.sy-only section { margin-top: 16px; font: 400 14px/20px var(--sans); }
+.sy-only section > b { display: block; margin-bottom: 8px; font-weight: 600; }
+.sy-only ul { margin: 0; padding: 0; list-style: none; }
+.sy-only li { margin: 0; padding: 8px 0; border-top: 1px solid var(--hair); }
+.sy-only li::before { content: none; }
+.sy-only li > * { display: block; }
+.sy-only small { font-size: 13px; color: var(--muted); }
+.sy-line { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+.sy-line span { flex: 1; min-width: 0; text-align: center; }
+.sy-line i { display: grid; place-items: start center; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--accent) 45%, var(--paper)); font-style: normal; }
+.sy-line span:last-child i { background: var(--sy); color: #fff; }
+.sy-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.sy-pair > span { display: flex; align-items: center; gap: 8px; }
+
+/* How it looks where learners' work is marked beside other work */
+.mark-paper .sy-review h2 { display: none; }
+
+/* A starting card's picture, on the start page */
+.sy-pic b { font: 600 24px/32px var(--serif); }
+.sy-pic b > span { display: block; }
+.sy-pic u { text-decoration-color: var(--app, var(--accent)); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+
+/* The recording in IPA, for the teacher */
+.sy-ipa { margin: 8px 0 16px; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; }
+.sy-ipa > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sy-check .sy-ipa h3, .sy-ipa h3 { margin: 0; font: 600 14px/20px var(--sans); }
+.sy-ipa header small { flex: 1; color: var(--muted); font: 400 13px/20px var(--sans); }
+.sy-ipa ul { margin: 0; padding: 0; list-style: none; }
+.sy-ipa li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.sy-ipa li::before { content: none; }
+.sy-ipa .sy-play { width: 36px; height: 36px; }
+.sy-ipa-words { display: flex; flex-wrap: wrap; margin: 0 0 4px -4px; }
+.sy-ipa-words button { padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 400 16px/28px var(--serif); cursor: pointer; }
+.sy-ipa-words button:hover { background: var(--surface); }
+.sy-ipa-words button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.sy-ipa dl { margin: 0; }
+.sy-ipa dl > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: baseline; }
+.sy-ipa dt { color: var(--muted); font: 400 13px/28px var(--sans); }
+.sy-ipa dd { margin: 0; }
+.sy-ipa-line { font: 400 17px/28px var(--ipa-font); overflow-wrap: anywhere; }
+.sy-ipa-line .on { padding: 2px 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+.sy-ipa-line .main { font-weight: 600; }
+.sy-ipa-line em { font-style: normal; color: var(--muted); }
+.sy-ipa-line .sy-diff { color: #9a4f1c; font-weight: 700; text-decoration: underline 2px; text-underline-offset: 4px; }
+.sy-ipa .sy-hint { margin: 12px 0 0; }
+.sy-ipa-edit { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; }
+.sy-ipa-edit label { display: flex; flex-direction: column; gap: 4px; font: 500 14px/20px var(--sans); }
+.sy-ipa-edit input { font: 400 17px/28px var(--ipa-font); }
+.sy-ipa-edit footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.sy-only .sy-ipa-small { display: block; margin: 4px 0; color: var(--muted); font: 400 13px/20px var(--sans); }
+.sy-ipa-small > span { display: block; }
+.sy-ipa-small .sy-ipa-line { color: var(--ink); font-size: 14px; line-height: 24px; }
+@media (max-width: 560px) { .sy-ipa dl > div { grid-template-columns: 1fr; } .sy-ipa dt { line-height: 20px; } }
+/* The practice's own page: what learners see stays beside a long list of words. */
+@media (min-width: 901px) { .xt-two:has(.sy-form) > aside > header { position: sticky; top: 16px; z-index: 1; } .xt-two:has(.sy-form) > aside > .sy { position: sticky; top: 72px; } }
+/* On a phone there is room for the words they practise, not for all of them. */
+@media (max-width: 720px) { .sy-wave > span:not(.on) em { visibility: hidden; } .sy-wave > span { overflow: visible; } .sy-ipa header small { flex: 1 0 100%; order: 3; } .sy-ipa > header h3 { flex: 1; } }
+.sy-wave { padding-bottom: 4px; }
+.sy-marks .btn { font-family: var(--sans); font-weight: 500; }
+.sy-review .gfb-band + .gfb-next, .sy-review .sy-score + .gfb-next, .sy-review .gfb-band + .sy-score { margin-top: 12px; }

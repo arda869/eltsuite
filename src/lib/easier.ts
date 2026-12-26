@@ -7,7 +7,7 @@ import { isQuestion } from './questions';
 const some = (n: JSONContent, test: (n: JSONContent) => boolean): boolean => test(n) || !!n.content?.some((c) => some(c, test));
 const asks = (n: JSONContent) => some(n, isQuestion);
 /** A question that stands on lines of its own, so it can go without leaving a hole in a text. */
-const ALONE = ['mcq', 'choice', 'match', 'order', 'writing', 'upload', 'pq', 'tt'];
+const ALONE = ['mcq', 'choice', 'match', 'order', 'writing', 'upload', 'pronunciation', 'pq', 'tt'];
 const alone = (n: JSONContent) => (n.type === 'listItem' && asks(n)) || (isQuestion(n) && ALONE.includes(n.type ?? ''));
 
 function each(n: JSONContent, test: (n: JSONContent) => boolean, out: JSONContent[] = []): JSONContent[] {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deleteLearnerIdentityForClass } from './delete.js';
 
-function fixture({ teacher = 'teacher', coTeachers = {}, profile = { role: 'learner', classId: 'class', learnerId: 'learner' }, learner = { authUid: 'learner-uid' } } = {}) {
+function fixture({ teacher = 'teacher', coTeachers = {}, profile = { role: 'learner', classId: 'class', learnerId: 'learner' }, learner = { authUid: 'learner-uid' }, kept = [] } = {}) {
   const docs = new Map([
     ['classes/class', { teacherId: teacher, coTeachers }],
     ...(learner ? [['classes/class/learners/learner', learner]] : []),
@@ -11,19 +11,24 @@ function fixture({ teacher = 'teacher', coTeachers = {}, profile = { role: 'lear
   const db = { doc: path => ({ get: async () => {
     const data = docs.get(path);
     return { exists: !!data, data: () => data, get: field => data?.[field] };
-  } }), collection: path => ({ where: (field, op, value) => ({ get: async () => ({
-    docs: checks.filter(c => path === 'classes/class/feedbackChecks' && op === '==' && c[field] === value).map(c => ({ ref: { delete: async () => { checks.splice(checks.indexOf(c), 1); } } })),
-  }) }) }) };
-  const deleted = [], checks = [{ uid: 'learner-uid', at: 1 }, { uid: 'learner-uid', at: 2 }, { uid: 'another-uid', at: 3 }];
+  } }), collection: path => { const find = (...is) => ({ where: (field, _is, value) => find(...is, [field, value]), get: async () => ({ docs: kept.filter(d => d.in === path && is.every(([f, v]) => d[f] === v)).map(d => ({ ref: { delete: async () => { gone.push(d.id); } } })) }) }); return find(); } };
+  const deleted = [], gone = [];
   const identities = { deleteUser: async uid => { deleted.push(uid); } };
-  return { db, identities, deleted, checks, request: { uid: 'teacher', token: {} }, data: { classId: 'class', learnerId: 'learner' } };
+  return { db, identities, deleted, gone, request: { uid: 'teacher', token: {} }, data: { classId: 'class', learnerId: 'learner' } };
 }
 
 test('class teacher can delete the matching learner identity', async () => {
   const f = fixture();
   assert.deepEqual(await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data), { deleted: true });
   assert.deepEqual(f.deleted, ['learner-uid']);
-  assert.deepEqual(f.checks, [{ uid: 'another-uid', at: 3 }], 'their feedback waiting to be checked goes too, and nobody else’s');
+});
+
+test('their voice recordings and what was suggested about them go too, and nobody else’s', async () => {
+  const f = fixture({ kept: [
+    { in: 'classes/class/files', id: 'voice', owner: 'learner-uid', use: 'say' }, { in: 'classes/class/files', id: 'essay', owner: 'learner-uid' }, { in: 'classes/class/files', id: 'other', owner: 'someone', use: 'say' },
+    { in: 'classes/class/sayChecks', id: 'check', learnerUid: 'learner-uid' }, { in: 'classes/class/sayChecks', id: 'theirs', learnerUid: 'someone' }, { in: 'classes/class/feedbackChecks', id: 'talk', uid: 'learner-uid' }, { in: 'classes/class/feedbackChecks', id: 'their talk', uid: 'someone' }] });
+  await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data);
+  assert.deepEqual(f.gone.sort(), ['check', 'talk', 'voice']);
 });
 
 test('a co-teacher can remove a learner in their class', async () => {
@@ -57,8 +62,8 @@ test('a mismatched account profile cannot be deleted', async () => {
 });
 
 test('a real authentication deletion failure stops the database cleanup', async () => {
-  const f = fixture();
+  const f = fixture({ kept: [{ in: 'classes/class/feedbackChecks', id: 'talk', uid: 'learner-uid' }] });
   f.identities.deleteUser = async () => { throw Error('service unavailable'); };
   await assert.rejects(() => deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data), /service unavailable/);
-  assert.equal(f.checks.length, 3);
+  assert.deepEqual(f.gone, []);
 });

@@ -14,11 +14,13 @@ import { useMedia } from '../lib/useMedia';
 import { AddToLesson } from './AddToLesson';
 import { TOOL, chartOf, mapOf, newTalk, newWrite, type ToolKind } from './model';
 import { downloadFigure, printTool } from './output';
+import { newSay } from '../pronunciation/model';
 import { useToWait } from './news';
 import { useTool } from './useTool';
 import './tools.css';
 
 const TalkFile = lazy(() => import('./TalkFile'));
+const SayFile = lazy(() => import('./SayFile'));
 const WriteFile = lazy(() => import('./WriteFile'));
 
 // A map, a chart, a conversation or a writing task on a page of its own. It saves by itself. Its buttons are in the bar:
@@ -26,7 +28,7 @@ const WriteFile = lazy(() => import('./WriteFile'));
 
 export function ToolFile({ d, title, canEdit, mine, slot, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; mine: boolean; slot: HTMLElement | null; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const kind = d.kind as ToolKind;
-  const { tool, change, status, save } = useTool(d, () => (kind === 'map' ? { figure: blankMap() } : kind === 'chart' ? { figure: blankChart() } : kind === 'talk' ? { talk: newTalk() } : { write: newWrite() }));
+  const { tool, change, status, save } = useTool(d, () => (kind === 'map' ? { figure: blankMap() } : kind === 'chart' ? { figure: blankChart() } : kind === 'talk' ? { talk: newTalk() } : kind === 'say' ? { say: newSay() } : { write: newWrite() }));
   const [adding, setAdding] = useState(false);
   const small = useMedia('(max-width: 720px)');
   const withClasses = useAppOn()('classes');
@@ -48,6 +50,7 @@ export function ToolFile({ d, title, canEdit, mine, slot, onTitle, onRename }: {
       ) : (
         <Suspense fallback={<p className="xt-wait" role="status">One moment…</p>}>
           {kind === 'talk' ? <TalkFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />
+            : kind === 'say' ? <SayFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />
             : <WriteFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />}
         </Suspense>
       )}
