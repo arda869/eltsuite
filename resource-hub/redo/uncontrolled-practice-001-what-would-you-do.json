@@ -646,20 +646,6 @@
            "content": [
             {
              "type": "text",
-             "text": "Ask learners if they have ever missed a stop or bought the wrong thing by mistake."
-            }
-           ]
-          }
-         ]
-        },
-        {
-         "type": "listItem",
-         "content": [
-          {
-           "type": "paragraph",
-           "content": [
-            {
-             "type": "text",
              "text": "Give each pair card A only. They read it and tell each other the two biggest problems. Check the facts: How much money do you have? When is your class? When do you want to move in?"
             }
            ]
@@ -702,7 +688,7 @@
            "content": [
             {
              "type": "text",
-             "text": "Monitor. Check that learners use would, and the past simple after if. Note any common problems."
+             "text": "Monitor. Check that learners say If we stayed …, we’d …, not If we would stay. Note any common problems."
             }
            ]
           }
@@ -1445,7 +1431,7 @@
   "prep": "Print and cut",
   "mode": "Face-to-face and online",
   "energy": 1,
-  "description": "A pairwork speaking activity with two real stories. Each pair gets one story on seven cards: the situation, then six decisions. They turn over one card at a time, say what they would do and why, and agree on one choice. At the end they find out what really happened.",
+  "description": "A pairwork speaking activity with two real stories. Each pair gets one story on eight cards: the situation, six decisions and the end. They turn over one card at a time, say what they would do and why, and agree on one choice. Then they meet a pair with the other story, and find out what really happened.",
   "leadIn": "Ask learners if they have ever missed a stop, or bought the wrong thing by mistake. What did they do next?"
  }
 }
