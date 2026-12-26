@@ -3,6 +3,7 @@ import { noteSpace, useAccount, useSpaceLimit } from '../lib/admin';
 import { useArchive } from '../lib/archive';
 import { useMyDocs } from '../lib/sharedDocs';
 import { formatBytes } from '../lib/archive';
+import { spaceParts } from '../lib/spaceParts';
 
 // The space this account uses, out of the plan's space: the full breakdown. My Files' Home shows a short
 // summary and links here (“See what uses space”).
@@ -13,16 +14,17 @@ export function StorageCard({ uid }: { uid: string }) {
   // Lessons are measured a few times an hour (scripts/space.mjs) and count too.
   const acct = useAccount(uid);
   const lessonBytes = acct?.lessonBytes ?? 0;
-  const media = (k: string) => items.filter((i) => i.kind === k && !i.deletedAt).reduce((s, i) => s + (i.size || 0) * (1 + Object.keys(i.copies ?? {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length ?? 0), 0);
+  const { total, ...of } = spaceParts(items, mine ?? [], lessonBytes);
   const parts: [string, number, string][] = [
-    ['Pictures', media('image'), 'k-image'],
-    ['Recordings', media('audio'), 'k-audio'],
-    ['Videos', media('video'), 'k-video'],
-    ['Lessons', lessonBytes, 'k-lesson'],
-    ['Collab documents', (mine ?? []).filter((d) => !d.deletedAt).reduce((s, d) => s + (d.size ?? 0), 0), 'k-docs'],
-    ['Recycle bin', items.filter((i) => i.deletedAt).reduce((n, i) => n + (i.size || 0) * (1 + Object.keys(i.copies || {}).filter((c) => c !== i.home?.classId).length) + (i.thumb?.length || 0), 0) + (mine || []).filter((d) => d.deletedAt).reduce((n, d) => n + (d.size || 0), 0), 'k-bin'],
+    ['Pictures', of.pictures, 'k-image'],
+    ['Recordings', of.recordings, 'k-audio'],
+    ['Videos', of.videos, 'k-video'],
+    ['Lessons', of.lessons, 'k-lesson'],
+    ['Collab documents', of.documents, 'k-docs'],
+    ['PDFs', of.pdfs, 'k-pdf'],
+    ['Other files', of.others, 'k-file'],
+    ['Recycle bin', of.bin, 'k-bin'],
   ];
-  const total = parts.reduce((s, p) => s + p[1], 0);
   const counted = total - lessonBytes; // what noteSpace keeps: lessons are counted by the server
   const ready = useArchive(uid, true) !== null && mine !== null;
   useEffect(() => void (ready && noteSpace(uid, counted)), [ready, uid, counted]);

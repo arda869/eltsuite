@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('vite/package.json'))('esbuild');
 const out = await mkdtemp(join(tmpdir(), 'app-colours-'));
-await build({ entryPoints: ['src/lib/lessonStyle.ts', 'src/components/suiteIcons.ts'], outbase: 'src', bundle: true, format: 'esm', platform: 'node', outdir: out });
+await build({ entryPoints: ['src/lib/lessonStyle.ts', 'src/components/suiteIcons.ts', 'src/lib/appTint.ts'], outbase: 'src', bundle: true, format: 'esm', platform: 'node', outdir: out });
 const { strongAccent, contrastWithWhite } = await import(pathToFileURL(join(out, 'lib/lessonStyle.js')).href);
 
 // Every colour an app or place is given: the app list, Home's, and the places in routeApp.ts.
@@ -41,4 +41,21 @@ test('white text on every app’s deep shade reaches 4.5:1', () => {
 test('the deep shade keeps the app’s colour where it already reads', () => {
   // A colour that already passes is used as it is, so the bar and its button still look like the app.
   for (const c of colours) if (contrastWithWhite(c) >= 4.6) assert.equal(strongAccent(c), c);
+});
+
+// ELT Suite's own page keeps its colour when an editor that opened over it closes.
+test('an editor opened over a page gives the page its colour back', async () => {
+  const { wearAppColour } = await import(pathToFileURL(join(out, 'lib/appTint.js')).href);
+  const style = new Map(), dataset = {};
+  globalThis.document = { documentElement: { dataset, style: { setProperty: (k, v) => style.set(k, v), removeProperty: (k) => style.delete(k) } } };
+  const offFiles = wearAppColour('#2f6f9f'), files = JSON.stringify([...style]);
+  const offMedia = wearAppColour('#3f7a50');
+  assert.equal(style.get('--app-c'), '#3f7a50');
+  offMedia(); offMedia();
+  assert.equal(JSON.stringify([...style]), files); assert.equal(dataset.appBar, '');
+  // Going from one page to another, in either order, leaves the new one's.
+  const offNext = wearAppColour('#c8764a'); offFiles();
+  assert.equal(style.get('--app-c'), '#c8764a');
+  offNext();
+  assert.equal(style.size, 0); assert.ok(!('appBar' in dataset));
 });

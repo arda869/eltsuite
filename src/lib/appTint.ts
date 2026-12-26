@@ -30,17 +30,31 @@ export function toolsMix(color: string): number {
   return Math.round(lo * 1000) / 1000;
 }
 
-/** Puts an app's colour on the page root, for the bar and the start page's side list; returns how to take it off. */
+const worn: { color: string }[] = [];
+/** Puts an app's colour on the page root, for the bar and the start page's side list; returns how to take it off.
+    An editor opened over a page wears its own on top, and the page's comes back when it closes. */
 export function wearAppColour(color: string): () => void {
-  const root = document.documentElement;
-  root.style.setProperty('--app-c', color);
-  root.style.setProperty('--app-deep', strongAccent(color));
-  root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
-  root.dataset.appBar = '';
+  const mine = { color };
+  worn.push(mine);
+  show();
   return () => {
+    const at = worn.indexOf(mine);
+    if (at < 0) return;
+    worn.splice(at, 1);
+    show();
+  };
+}
+function show() {
+  const root = document.documentElement, color = worn[worn.length - 1]?.color;
+  if (!color) {
     root.style.removeProperty('--app-c');
     root.style.removeProperty('--app-deep');
     root.style.removeProperty('--tools-mix');
     delete root.dataset.appBar;
-  };
+    return;
+  }
+  root.style.setProperty('--app-c', color);
+  root.style.setProperty('--app-deep', strongAccent(color));
+  root.style.setProperty('--tools-mix', `${(toolsMix(color) * 100).toFixed(1)}%`);
+  root.dataset.appBar = '';
 }

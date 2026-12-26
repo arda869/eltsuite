@@ -107,3 +107,81 @@ export async function filesSelect(s, b, base, axe, out) {
   await item('Alpha notes', f).tap({ position: { x: 90, y: 20 } }); await f.waitForURL('**/doc/*'); await f.locator('.ProseMirror').waitFor();
   await c.close();
 }
+
+// What My Files says and offers about each file: added or made, who can open it, what uses space, where a deleted
+// one was; and an uploaded sound's editor leaves everything as it found it.
+export async function filesTold(s, base, sound) {
+  const { p } = s; await p.setViewportSize({ width: 1366, height: 860 });
+  const menu = p.getByRole('menu').last(), item = (n) => p.locator('[data-sel]').filter({ hasText: n }).first();
+  const rows = async () => { await p.locator('.ctx-l').first().waitFor(); return p.locator('.ctx-l').allInnerTexts(); };
+  const change = (patch) => p.evaluate((x) => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k in x) fs[k] = { ...fs[k], ...x[k] }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, patch);
+  const ids = await p.evaluate(async () => {
+    const { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { addFolder } = await import('/src/lib/archive.ts'), me = { uid: 'teacher1', name: 'Arda' }, ids = {};
+    await addFolder('teacher1', 'Unit 3');
+    for (const [kind, name, path] of [['doc', 'Shared notes'], ['pdf', 'Handout'], ['file', 'Marks.xlsx'], ['lesson', 'First lesson'], ['lesson', 'Second lesson'], ['doc', 'Old notes', 'Unit 3'], ['pdf', 'Old handout']]) ids[name] = await newSharedDoc(me, kind, name, path ?? '');
+    return ids;
+  });
+  const KB = 1024, doc = (n) => 'sharedDocs/' + ids[n];
+  await change({
+    [doc('Shared notes')]: { size: 2 * KB, members: { 't-lena': { role: 'edit', name: 'Lena Park', kind: 'teacher' } }, memberIds: ['t-lena'] },
+    [doc('Handout')]: { size: 31 * KB }, [doc('Marks.xlsx')]: { size: 5 * KB, uploadStatus: 'ready' },
+    [doc('Old notes')]: { size: 3 * KB, deletedAt: Date.now() }, [doc('Old handout')]: { size: 48 * KB, deletedAt: Date.now() },
+    'accounts/teacher1': { org: 'o1', lessonBytes: 9 * KB }, 'orgs/o1': { name: 'Harbour School', adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda' } }, drives: {} },
+    'sharedFolders/drive-demo': { owner: 'teacher1', ownerName: 'Harbour School', name: 'Exam practice', org: 'o1', members: {}, memberIds: [] },
+  });
+
+  // Uploaded files were added; a document was made.
+  await p.goto(base + '/my-files'); await item('Handout').waitFor();
+  for (const [n, says] of [['Handout', /You added it/], ['Marks.xlsx', /You added it/], ['First lesson', /You made it/]]) { const t = await item(n).innerText(); assert.match(t, says, n + ': ' + t); }
+
+  // The same + New in My Files and in a school folder, without what can't be kept there. Nothing is cut off, and each row has its picture.
+  await p.getByRole('button', { name: '+ New', exact: true }).click(); const mine = await rows(); await p.keyboard.press('Escape');
+  await p.goto(base + '/my-files?library=drive-demo'); await p.locator('.ma-main h1', { hasText: 'Exam practice' }).waitFor();
+  await p.getByRole('button', { name: '+ New', exact: true }).click();
+  assert.deepEqual(await rows(), mine.filter((r) => !['New folder', 'Upload files…', 'Recording', 'Video'].includes(r)));
+  assert.deepEqual(await menu.getByRole('menuitem').evaluateAll((all) => all.filter((e) => !e.querySelector('svg') || [...e.querySelectorAll('span')].some((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflow === 'hidden')).map((e) => e.innerText)), []);
+  if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/school-new.png' });
+  await menu.getByRole('menuitem', { name: 'Flashcards', exact: true }).click(); await p.waitForURL('**/doc/*');
+
+  // Shared by me: a document has what a lesson has, and taking the last person away takes it off the list.
+  await p.goto(base + '/my-files?show=shared&by=me'); await item('Shared notes').click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Who can open it…', exact: true }).click();
+  const share = p.getByRole('dialog', { name: /Shared notes/ }); await share.getByText('Lena Park').first().waitFor();
+  if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/who.png' });
+  await share.getByRole('button', { name: /What Lena Park can do/ }).click(); await p.getByRole('menuitem', { name: /Remove/ }).or(p.getByRole('option', { name: /Remove/ })).first().click();
+  await p.waitForFunction((k) => !JSON.parse(localStorage.getItem('mockfs'))[k].memberIds.length, doc('Shared notes'));
+  await p.keyboard.press('Escape'); await item('Shared notes').waitFor({ state: 'detached' });
+
+  // What uses space: every file under what it is, and what is deleted for good no longer counted.
+  const legend = async () => { await p.goto(base + '/settings#set-pictures-and-storage'); await p.locator('.st-card .ma-legend').waitFor(); await p.locator('.st-card .ma-legend', { hasText: '31 KB' }).waitFor(); return Object.fromEntries((await p.locator('.st-card .ma-legend > span').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean))); };
+  let l = await legend(); const bin = parseInt(l['Recycle bin']);
+  assert.equal(l.PDFs, '31 KB'); assert.equal(l['Collab documents'], '2 KB'); assert.notEqual(l['Other files'], '0'); assert.match(l.Lessons, /KB/);
+  if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/space.png' });
+  // The recycle bin says where each file was.
+  await p.goto(base + '/my-files?show=bin'); await p.locator('.file-bin-list li', { hasText: 'Old notes' }).getByText(/From My Files › Unit 3 ·/).waitFor();
+  if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/bin.png' });
+  await p.getByRole('button', { name: 'Permanently delete Old handout' }).click(); await p.getByRole('button', { name: 'Delete permanently', exact: true }).last().click();
+  await p.locator('.file-bin-list li', { hasText: 'Old handout' }).waitFor({ state: 'detached' });
+  l = await legend(); assert.equal(bin - parseInt(l['Recycle bin']), 48, 'the file deleted for good is off the recycle bin’s figure');
+
+  // A lesson can't take the name of another in its folder, and says so.
+  await p.goto(base + '/doc/' + ids['Second lesson']); const name = p.getByRole('textbox', { name: 'Title', exact: true }); await name.click(); await name.fill('First lesson'); await p.keyboard.press('Enter');
+  await p.getByRole('dialog').or(p.getByRole('alertdialog')).filter({ hasText: 'already called “First lesson”' }).waitFor();
+  assert.equal(await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k].title, doc('Second lesson')), 'Second lesson');
+  await p.keyboard.press('Escape'); await name.click(); await name.fill('Third lesson'); await p.keyboard.press('Enter');
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k].title === 'Third lesson', doc('Second lesson'));
+
+  // An uploaded sound opens its editor. Left either way, My Files is as it was, with nothing over it.
+  await p.goto(base + '/my-files?show=files'); await item('Handout').waitFor();
+  const look = () => p.evaluate(() => { const r = document.documentElement, b = [...document.querySelectorAll('.ma-add .btn')].at(-1); return [...['--app-c', '--app-deep', '--tools-mix'].map((k) => r.style.getPropertyValue(k)), 'appBar' in r.dataset, getComputedStyle(b).backgroundColor].join(' '); });
+  const was = await look();
+  for (const leave of ['Discard recording', 'Save and leave']) {
+    await p.locator('.ma input[type=file]:not([accept])').first().setInputFiles({ name: 'Station.wav', mimeType: 'audio/wav', buffer: sound });
+    const ed = p.getByRole('dialog', { name: 'Recording editor' }); await ed.locator('.sx-tl').waitFor({ timeout: 30000 }); await ed.locator('.sx-name').fill('Station platform');
+    await ed.locator('.ed-mark .suite-icon').click(); await p.getByRole('button', { name: leave, exact: true }).click();
+    if (leave === 'Save and leave') await p.waitForTimeout(500);
+    await ed.waitFor({ state: 'detached', timeout: 30000 }); await p.waitForTimeout(400);
+    assert.equal(await p.getByRole('dialog').count(), 0, leave + ' leaves a window open'); assert.equal(await look(), was, leave + ' leaves My Files without its colours');
+  }
+  await item('Station platform').waitFor(); if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/left.png' });
+}

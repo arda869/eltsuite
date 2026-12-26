@@ -60,7 +60,7 @@ for (const t of teachers.docs) {
   // An organisation past its space in all (as measured last time) stops new uploads for all its teachers.
   const orgOver = !!o && Number(o.usage?.bytes ?? 0) > Number(o.limitGb ?? 50) * GB;
   const over = used > gb * GB || orgOver;
-  if (a.over === over && Math.abs((a.usedBytes ?? 0) - used) < 100_000 && Math.abs((a.lessonBytes ?? 0) - lessons) < 50_000) continue;
+  if (a.over === over && a.lessonBytes !== undefined && Math.abs((a.usedBytes ?? 0) - used) < 100_000 && Math.abs((a.lessonBytes ?? 0) - lessons) < 50_000) continue;
   await db.collection('accounts').doc(uid).set({ over, usedBytes: used, lessonBytes: lessons, measuredAt: FieldValue.serverTimestamp() }, { merge: true });
   changed++;
 }
