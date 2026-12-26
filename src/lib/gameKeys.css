@@ -1,0 +1,15 @@
+/* The keyboard in a game: a ring in ink on whatever has it, and round the game while its answer is on its way. */
+:is(.ca, .pk) :is(button, [role=button], [role=slider], [data-lift], summary, .ca-spot-interactive, .ca-mz-board):not(.mini, .mini *):focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: 2px; box-shadow: 0 0 0 2px var(--paper, #fff); }
+:is(.ca, .pk):focus { outline: none; }
+:is(.ca, .pk)[tabindex='-1']:focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: -3px; }
+.ca [data-lifted] { background: var(--tint-strong); box-shadow: 0 6px 16px rgba(38, 36, 32, .22); }
+/* A letter in a word snake or a word search, over whatever colour the snake is. */
+.snk-ch:focus-visible { outline: none; }
+.snk-ch:focus-visible .snk-hit { stroke: #262420; stroke-width: 3; paint-order: stroke; }
+.pq-ws-cell:focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: -3px; z-index: 2; }
+.ca-keys { display: block; margin-top: 6px; font-size: .82em; color: var(--muted, #66615b); }
+@media (hover: none) and (pointer: coarse) { /* A letter in a word snake or a word search, over whatever colour the snake is. */
+.snk-ch:focus-visible { outline: none; }
+.snk-ch:focus-visible .snk-hit { stroke: #262420; stroke-width: 3; paint-order: stroke; }
+.pq-ws-cell:focus-visible { outline: 3px solid var(--ink, #262420); outline-offset: -3px; z-index: 2; }
+.ca-keys { display: none; } }

@@ -1,3 +1,5 @@
+import { notForGame } from '../lib/gameKeys';
+import { keyed } from '../minigames/together';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { isBlankMaze, mazeFinish, mazeGrid, mazeStart, type ActivityConfig, type ActivityItem, type MazeWay } from './model';
 import { SOUND_TURNS, TURN_WORDS, headingOf, turnOf, type MazeSound } from './maze';
@@ -103,12 +105,12 @@ function MazePlay({ c, s, person, teacher, canAct, send, body }: Props) {
     if (hadFocus) requestAnimationFrame(() => wrap.current?.focus());
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const want = keyWays[e.key]; if (!want || !live) return;
+    const want = keyWays[e.key] ?? (notForGame(e) ? undefined : { w: keyWays.ArrowUp, a: keyWays.ArrowLeft, s: keyWays.ArrowDown, d: keyWays.ArrowRight }[e.key.toLowerCase()]); if (!want || !live) return;
     e.preventDefault();
     const way = ways.find(w => w.dx === want[0] && w.dy === want[1]);
     const arrow = way && wrap.current?.querySelector<HTMLButtonElement>(`[data-way="${way.dx},${way.dy}"]`);
     // On a narrow screen the arrows give way to buttons under the maze: the key then goes straight there.
-    if (way) { if (arrow?.offsetParent) arrow.focus(); else go(way); }
+    if (way) { if (arrow?.offsetParent) arrow.focus(); else { keyed(wrap.current?.querySelector(`[data-square="${way.to}"]`)); go(way); } }
     else setNudge(`${grid.walled ? 'There is a wall that way' : 'You can’t go that way'}.${list ? ` You can ${list}.` : ''}`);
   };
   const look = (i: number) => {

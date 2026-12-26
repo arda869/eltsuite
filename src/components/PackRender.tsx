@@ -1,3 +1,4 @@
+import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -827,6 +828,7 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (done) return;
+      keyed(e.currentTarget);
       if (start === null) { setStart(i); setHover(i); tapped.current = true; } else finish(i);
       return;
     }
@@ -917,6 +919,7 @@ function Snake({ id, data, value, onChange, result, locked, num, hideAnswers }: 
   const { pts, h, step, rows } = snakePoints(letters.length, narrow);
   const [start, setStart] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [at, setAt] = useState(0); // the letter the Tab key goes to
   const tapped = useRef(false);
   const done = !!result || !!locked;
   const placed: { start: number; word: string }[] = result?.k.placed ?? [];
@@ -969,8 +972,13 @@ function Snake({ id, data, value, onChange, result, locked, num, hideAnswers }: 
                 onPointerDown={(e) => { e.preventDefault(); (e.target as Element).releasePointerCapture?.(e.pointerId); down(i); }}
                 onPointerEnter={() => start !== null && setHover(i)}
                 onPointerUp={() => up(i)}
-                role="button" tabIndex={done ? -1 : 0} aria-label={`Letter ${i + 1}: ${ch}`}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (start === null) { setStart(i); setHover(i); tapped.current = true; } else finish(i); } }}>
+                role="button" tabIndex={done || i !== at ? -1 : 0} aria-label={`Letter ${i + 1}: ${ch}`}
+                onFocus={() => setAt(i)} onKeyDown={(e) => {
+                  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); keyed(e.currentTarget); if (start === null) { setStart(i); setHover(i); tapped.current = true; } else finish(i); }
+                  else if (e.key === 'Escape' && start !== null) { e.stopPropagation(); setStart(null); setHover(null); tapped.current = false; }
+                  else if (step) { e.preventDefault(); const to = Math.max(0, Math.min(letters.length - 1, i + step)); if (start !== null) setHover(to); (e.currentTarget.parentElement?.children[to] as SVGGElement | undefined)?.focus(); }
+                }}>
                 <circle r={step * 0.5} className="snk-hit" />
                 <text y={step * 0.27}>{ch}</text>
               </g>

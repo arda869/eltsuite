@@ -197,14 +197,14 @@ function Hangman(props: PairStageProps) {
     <div className="ca-tg-hang-main">
       <Gallows wrong={hg.wrong.length} lives={lives} />
       <div className="ca-tg-hang-word">
-        <div className="ca-tg-letters" data-typed-item={item ? `${item.id}:title` : undefined} aria-label={playing ? `The word: ${hg.pattern.map(ch => ch === ' ' ? 'space' : ch || 'blank').join(', ')}` : wordOf(item)}>
+        <div className="ca-tg-letters" role="img" data-typed-item={item ? `${item.id}:title` : undefined} aria-label={playing ? `The word: ${hg.pattern.map(ch => ch === ' ' ? 'space' : ch || 'blank').join(', ')}` : wordOf(item)}>
           {hg.pattern.map((ch, n) => ch === ' ' ? <span key={n} className="ca-tg-space" aria-hidden="true" /> : <span key={n} className={`ca-tg-letter ${ch ? 'on' : ''}`} aria-hidden="true">{ch}</span>)}
         </div>
         {item?.picture?.src ? <div className="ca-tg-clue-pic">{picture(item.picture)}</div> : null}
         <p className="ca-tg-clue">{clue ? <>Clue: <span data-typed-item={`${item!.id}:clue`}>{clue}</span> </> : null}<span>{playing ? `${plural(left, 'wrong guess', 'wrong guesses')} left.` : outcome}</span></p>
         <div className="ca-tg-keys" role="group" aria-label={teacher || learnerPlays ? 'Choose a letter' : 'Suggest a letter'}>{ALPHABET.map(l => {
           const tried = hg.guessed.includes(l), bad = hg.wrong.includes(l), count = teacher ? tally[l] ?? 0 : 0;
-          return <button key={l} type="button" className={`ca-tg-key ${tried ? (bad ? 'bad' : 'good') : ''} ${mine === l ? 'mine' : ''} ${count ? 'asked' : ''}`} aria-pressed={!teacher && !learnerPlays ? mine === l : undefined}
+          return <button key={l} type="button" aria-keyshortcuts={l.toUpperCase()} className={`ca-tg-key ${tried ? (bad ? 'bad' : 'good') : ''} ${mine === l ? 'mine' : ''} ${count ? 'asked' : ''}`} aria-pressed={!teacher && !learnerPlays ? mine === l : undefined}
             aria-label={`${l}${tried ? (bad ? ', not in the word' : ', in the word') : ''}${count ? `, suggested by ${count}` : ''}`} disabled={!canAct || !playing || tried} onClick={() => play(l)}>{l}{count > 0 && <small>{count}</small>}</button>;
         })}</div>
       </div>
@@ -213,7 +213,7 @@ function Hangman(props: PairStageProps) {
     {!playing && <p className="ca-pair-end" role="status">{outcome}{hg.done ? ' That was the last word.' : ''}</p>}
     <div className="ca-pair-foot"><p>{teacher ? (mode === 'class' ? `${IN_FILE ? 'Ask learners for a letter, then choose it.' : 'Learners suggest a letter on their phones; you choose which one to play.'}${Object.keys(tally).length ? ` Suggested: ${Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${l} (${n})`).join(', ')}.` : ''}` : mode === 'groups' ? 'Each group plays its own word. Anyone in the group can choose a letter.' : 'Each learner plays alone.') : `${plural(won, 'word')} guessed so far.`}</p>
       {teacher && playing && <><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'hangShow', at: hg.at })}>Show the word</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'hangSkip', at: hg.at })}>Skip</button></>}
-      {canMoveOn && <button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'hangNext', at: hg.at })}>Next word</button>}
+      {canMoveOn && <button type="button" className="btn primary" aria-keyshortcuts="Space" disabled={!canAct} onClick={() => send({ type: 'hangNext', at: hg.at })}>Next word</button>}
     </div>
     {hg.results.length > 0 && <ol className="ca-tg-turns" aria-label="Words so far">{hg.results.map(r => {
       const it = c.items.find(i => i.id === r.item);

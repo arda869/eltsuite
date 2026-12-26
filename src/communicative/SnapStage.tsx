@@ -18,7 +18,7 @@ export function Snap({ c, s, selfId, teacher, canAct, send }: Props) {
   const lastText = !last ? '' : last.ok
     ? `${nameOf(last.by)} won the pile${last.cards?.length === 2 ? `: ${last.cards[0]} and ${last.cards[1]}` : ''}.`
     : `${nameOf(last.by)} called Snap, but the cards don’t match.${last.penalty === 'card' ? ` ${last.by === selfId && !teacher ? 'You give' : 'They give'} a card back.` : last.penalty === 'wait' ? ` ${last.by === selfId && !teacher ? 'You sit' : 'They sit'} out until someone wins the pile.` : ''}`;
-  const card = (text: string | undefined, label: string, isTop: boolean) => <div className={`sn-card ${isTop ? 'top' : ''} ${text ? '' : 'empty'}`} aria-label={text ? `${label}: ${text}` : label}>
+  const card = (text: string | undefined, label: string, isTop: boolean) => <div role="group" className={`sn-card ${isTop ? 'top' : ''} ${text ? '' : 'empty'}`} aria-label={text ? `${label}: ${text}` : label}>
     {text ? <span className="sn-word">{text}</span> : <span className="sn-none">{isTop ? 'The next card turns over here' : ''}</span>}
   </div>;
   if (s.phase === 'revealed') return <SnapGroups c={c} />;
@@ -29,9 +29,9 @@ export function Snap({ c, s, selfId, teacher, canAct, send }: Props) {
       {card(under?.text, 'Card underneath', false)}
       {card(top?.text, top ? 'New card' : 'The first card turns over here', true)}
     </div>
-    {!teacher && <button type="button" className="btn primary sn-snap" disabled={!canAct || pile.length < 2 || out} onClick={() => send({ type: 'snap', at: turned })}>Snap</button>}
+    {!teacher && <button type="button" className="btn primary sn-snap" aria-keyshortcuts="S" disabled={!canAct || pile.length < 2 || out} onClick={() => send({ type: 'snap', at: turned })}>Snap</button>}
     {teacher && pile.length >= 2 && <p className="hint sn-teacher-note">{under && top && sameGroup(c, under.text, top.text) ? 'These two match. The first learner to call Snap wins the pile.' : 'These two don’t match.'}</p>}
-    {left > 0 ? <button type="button" className={`btn sn-turn ${myTurn && !teacher ? 'mine' : ''}`} disabled={!canAct || !myTurn} onClick={() => send({ type: 'snapTurn' })}>
+    {left > 0 ? <button type="button" className={`btn sn-turn ${myTurn && !teacher ? 'mine' : ''}`} aria-keyshortcuts="T" disabled={!canAct || !myTurn} onClick={() => send({ type: 'snapTurn' })}>
       {teacher ? `Turn over the next card${turner ? ` for ${turner.name}` : ''}` : myTurn ? 'Turn over the next card' : `${turner?.name ?? 'The next player'} turns the next card`}
     </button> : <p className="sn-done" role="status">{s.phase === 'ended' ? 'Every card has turned over.' : 'That was the last card.'}</p>}
     <p className="sn-status" role="status">{out ? 'You sit out until someone wins the pile.' : lastText || `${left} ${left === 1 ? 'card' : 'cards'} left in the deck.`}</p>

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { keyed } from '../minigames/together';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import './dominoes.css';
 
 // Dominoes that feel like the real game, in the ELT Suite look. The line of tiles lies on a felt
@@ -102,6 +103,9 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
     }
     return best;
   };
+  // With the keyboard: picked up, the end of the line has the keyboard; Escape puts the tile back.
+  const take = (id: string) => { if (!canPlace) return; const on = picked !== id; setPicked(on ? id : ''); if (on) requestAnimationFrame(() => table.current?.querySelector<HTMLElement>('.dm-end:not(:disabled)')?.focus({ preventScroll: true })); };
+  const back = (e: ReactKeyboardEvent) => { if (e.key !== 'Escape' || !picked) return; e.preventDefault(); e.stopPropagation(); const at = hand.indexOf(picked); setPicked(''); table.current?.querySelectorAll<HTMLElement>('.dm-in-hand')[at]?.focus({ preventScroll: true }); };
   const place = (id: string, end: 'start' | 'end') => {
     setPending({ id, end, at: Date.now() }); setPicked('');
     onPlace(id, end);
@@ -148,9 +152,9 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
   const ghostFace = pending ? faceOf(pending.id) : null;
   const target = drag?.over ?? null;
   return (
-    <div className="dm" ref={table} style={{ ['--dm-l' as string]: `${L}px`, ['--dm-t' as string]: `${T}px` }}>
+    <div className="dm" ref={table} onKeyDown={back} style={{ ['--dm-l' as string]: `${L}px`, ['--dm-t' as string]: `${T}px` }}>
       <div className="dm-head">{title}{status}</div>
-      <div className="dm-felt" style={{ height: height + 32 }} aria-label="The line of tiles on the table">
+      <div className="dm-felt" data-keys="" style={{ height: height + 32 }} aria-label="The line of tiles on the table">
         {line.map((id, n) => {
           const f = faceOf(id); const slot = slots[n + 1];
           return f ? <Tile key={id} data-flip={id} face={f} v={slot.v} flip={slot.flip} className="dm-on-table" style={{ left: 16 + slot.x, top: 16 + slot.y }} /> : null;
@@ -164,14 +168,14 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
             : <button key={end} type="button" className={`dm-end ${slot.v ? 'is-v' : ''} ${hot ? 'hot' : ''} ${target === end ? 'pull' : ''}`} style={{ left: 16 + slot.x, top: 16 + slot.y }} disabled={!canPlace || !picked} onClick={() => picked && place(picked, end)} aria-label={end === 'start' ? 'Put your tile at the start of the line' : 'Put your tile at the end of the line'}><span>{end === 'start' ? 'Start' : 'End'}</span></button>;
         })}
       </div>
-      <div className="dm-tray" aria-label="Your tiles">
+      <div className="dm-tray" data-keys="" aria-label="Your tiles">
         {hand.length ? hand.map((id, i) => {
           const f = faceOf(id); if (!f) return null;
           const hidden = pending?.id === id || drag?.id === id;
           return <Tile key={id} data-flip={hidden ? undefined : id} face={f} role="button" tabIndex={canPlace ? 0 : -1} aria-pressed={picked === id}
             className={`dm-in-hand ${picked === id ? 'picked' : ''} ${shaking === id ? 'shake' : ''} ${hidden ? 'hidden' : ''} ${canPlace ? 'can' : ''}`}
             style={{ ['--i' as string]: i, ['--n' as string]: hand.length }}
-            onPointerDown={down(id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(picked === id ? '' : id); } }} />;
+            onPointerDown={down(id)} onClick={(e) => { if (e.detail === 0) take(id); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); keyed(e.currentTarget); take(id); } }} />;
         }) : <p className="dm-empty">{empty}</p>}
       </div>
       {drag && (() => { const f = faceOf(drag.id); return f ? <div ref={floating} className="dm-floating" style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, transform: reduce ? undefined : `rotate(${drag.tilt}deg) scale(1.06)` }}><Tile face={f} className={drag.over ? 'will-snap' : ''} /></div> : null; })()}

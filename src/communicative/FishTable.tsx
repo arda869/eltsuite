@@ -118,7 +118,7 @@ export default function FishTable({ hand: held, ...rest }: Props) {
     {p.items.map((i) => <Load key={i.id} item={i} classId={p.classId} paper={p.look === 'simple'} onImage={onImage} />)}
     <div className="gft-portraits" ref={portraits} aria-hidden="true">{p.seats.map((x) => x.person && <span key={x.id} data-face={x.id}><PlayerPiece player={x.person} colour={x.colourNo} size={64} /></span>)}</div>
     {ready && <>
-      <ul role="list" className="gft-seats" aria-label={p.hand ? 'The other players' : 'Players'}>{p.seats.map((x) => places[x.id] && <li key={x.id} data-seat={x.id} style={at(places[x.id])}>
+      <ul role="list" className="gft-seats" data-keys="" aria-label={p.hand ? 'The other players' : 'Players'}>{p.seats.map((x) => places[x.id] && <li key={x.id} data-seat={x.id} style={at(places[x.id])}>
         {x.press ? <button type="button" className="mini-hit gft-hit" aria-pressed={x.asked} aria-label={x.label} onClick={() => { sounds.current?.play('tap'); x.press!(); }} /> : <span className="mini-said">{x.label}</span>}</li>)}</ul>
       <div className="mini-tools">
         {p.pause && <button type="button" className="mini-pill mini-round" aria-label={p.pause.on ? 'Carry on' : 'Pause'} title={p.pause.on ? 'Carry on' : 'Pause'} onClick={() => p.pause!.set(!p.pause!.on)}><Icon d={p.pause.on ? PLAY : PAUSE} fill /></button>}
@@ -127,10 +127,10 @@ export default function FishTable({ hand: held, ...rest }: Props) {
       </div>
       <div className="gft-top" style={at(l.plate)}>{p.plate && <div className="mini-plate">{p.plate}</div>}</div>
       {p.bubble && <div className={`gft-talk ${speaker ? 'from-seat' : 'from-me'}`} style={at(l.talk)}><Bubble key={p.bubble.key} x={tail - l.talk.x} room={l.talk.w}>{p.bubble.node}</Bubble></div>}
-      {p.extra && <div className="gft-talk gft-extra" style={at(l.talk)}>{p.extra}</div>}
-      {p.hand && n > 0 && <ul role="list" className="gft-hand" aria-label="Your cards" data-point-none>{p.hand.map((c, i) => <li key={c.item.id} style={{ left: spots[i].x, top: spots[i].y, width: spots[i].w, height: spots[i].w * 1.4, zIndex: i === chosenAt ? 2 : 1 }}>
+      {p.extra && <div className="gft-talk gft-extra" data-keys="" style={at(l.talk)}>{p.extra}</div>}
+      {p.hand && n > 0 && <ul role="list" className="gft-hand" data-keys="" aria-label="Your cards" data-point-none>{p.hand.map((c, i) => <li key={c.item.id} style={{ left: spots[i].x, top: spots[i].y, width: spots[i].w, height: spots[i].w * 1.4, zIndex: i === chosenAt ? 2 : 1 }}>
         <button type="button" className="mini-hit gft-hit" aria-pressed={i === chosenAt} aria-disabled={!c.press || undefined} aria-label={c.label} onClick={(e) => press(c, spots[i].w, e)} />
-        {i === chosenAt && p.minis.length > 0 && <span className="gft-minis" role="group" aria-label="What you need">{p.minis.map((m) => { const k = c.rest.findIndex((r) => r.item.id === m.item.id); return k < 0 ? null : <button key={m.item.id} type="button" className="mini-hit gft-hit" aria-label={m.item.title} aria-pressed={m.on} style={{ left: `${MINI.x[k] * 100}%`, top: `${MINI.y * 100}%`, width: `${MINI.w * 100}%` }} onClick={() => { sounds.current?.play('tap'); m.press(); }} />; })}</span>}
+        {i === chosenAt && p.minis.length > 0 && <span className="gft-minis" data-keys="" role="group" aria-label="What you need">{p.minis.map((m) => { const k = c.rest.findIndex((r) => r.item.id === m.item.id); return k < 0 ? null : <button key={m.item.id} type="button" className="mini-hit gft-hit" aria-label={m.item.title} aria-pressed={m.on} style={{ left: `${MINI.x[k] * 100}%`, top: `${MINI.y * 100}%`, width: `${MINI.w * 100}%` }} onClick={() => { sounds.current?.play('tap'); m.press(); }} />; })}</span>}
       </li>)}</ul>}
       <div className="gft-acts" style={at(l.acts)}>{p.acts}</div>
     </>}

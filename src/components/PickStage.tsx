@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PickState } from '../lib/questions';
+import { useGameKeys } from '../lib/gameKeys';
 
 // Learner view of a "draw a card" activity: a pile of cards, a wheel, or boxes to open.
 
@@ -71,6 +72,8 @@ export function PickStage({ look = 'graphite', motif, mode, repeat, titles, rich
     onDraw({ h: [...state.h, c], b: box === undefined ? state.b : [...state.b, box] });
   }
 
+  const root = useRef<HTMLDivElement>(null), gameKeys = useGameKeys(root, canDraw, true);
+
   const common = { busy, setBusy, revealed, setRevealed, animKey };
   const result =
     shown !== undefined ? (
@@ -80,7 +83,7 @@ export function PickStage({ look = 'graphite', motif, mode, repeat, titles, rich
     ) : null;
 
   return (
-    <div className={'pk pk-' + mode + ' look-' + look} style={pickVars(look, motif) as React.CSSProperties}>
+    <div ref={root} tabIndex={-1} onKeyDown={gameKeys} role="group" aria-label={{ cards: 'Draw a card', wheel: 'Spin the wheel', boxes: 'Open a box' }[mode]} className={'pk pk-' + mode + ' look-' + look} style={pickVars(look, motif) as React.CSSProperties}>
       {mode === 'cards' && <Deck {...common} n={n} remaining={remaining} repeat={repeat} canDraw={canDraw} onDraw={() => draw()} current={current} result={result} />}
       {mode === 'wheel' && <Wheel {...common} titles={titles} drawn={repeat ? [] : drawn} current={current} canDraw={canDraw && remaining > 0} onSpin={() => draw()} result={result} />}
       {mode === 'boxes' && <Boxes {...common} n={n} repeat={repeat} opened={state.b} lastBox={state.b[state.b.length - 1]} canDraw={canDraw && remaining > 0} onOpen={(b) => draw(b)} result={result} />}
@@ -168,7 +171,7 @@ function Deck({ n, remaining, repeat, canDraw, onDraw, current, result, animKey,
   return (
     <div className="pk-table">
       <div className="pk-deck-col">
-        <button ref={deckRef} type="button" className={'pk-deck' + (empty ? ' empty' : '') + (canDraw && !empty ? ' can' : '')} disabled={!canDraw || empty || busy} onClick={onDraw} aria-label={empty ? 'No cards left' : 'Draw a card'}>
+        <button ref={deckRef} type="button" aria-keyshortcuts="Space" className={'pk-deck' + (empty ? ' empty' : '') + (canDraw && !empty ? ' can' : '')} disabled={!canDraw || empty || busy} onClick={onDraw} aria-label={empty ? 'No cards left' : 'Draw a card'}>
           {empty ? (
             <span className="pk-empty">
               <span className="pk-empty-mark" aria-hidden="true">✦</span>
@@ -276,7 +279,7 @@ function Wheel({ titles, drawn, current, canDraw, onSpin, result, animKey, setBu
             return <circle key={'p' + i} className="pk-peg" cx={x} cy={y} r="3" />;
           })}
         </svg>
-        <button type="button" className="pk-hub" disabled={!canDraw || busy} onClick={onSpin}>
+        <button type="button" className="pk-hub" aria-keyshortcuts="Space" disabled={!canDraw || busy} onClick={onSpin}>
           {busy ? '' : 'Spin'}
         </button>
       </div>
@@ -310,7 +313,7 @@ function Boxes({ n, repeat, opened, lastBox, canDraw, onOpen, result, animKey, s
   const isOpen = (b: number) => (repeat ? b === lastBox : opened.includes(b));
   return (
     <div className="pk-boxes-layout">
-      <div className="pk-boxes" style={{ ['--cols' as string]: Math.min(n, n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5) }}>
+      <div className="pk-boxes" data-keys="" style={{ ['--cols' as string]: Math.min(n, n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5) }}>
         {[...Array(n)].map((_, b) => {
           const open = isOpen(b) && opening !== b;
           const anim = opening === b;

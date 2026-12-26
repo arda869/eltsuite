@@ -213,7 +213,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     doing = <div className={`gf-won${self ? ' self' : ''}`}>
       <h4>{!self && w && <SeatDisc seat={w} s={s} colours={colours} size={40} />}{self ? 'You win this round' : `${w ? nameOf(w) : 'Somebody'} wins this round`}</h4>
       <div className="gf-won-cards" role="img" aria-label={`The four cards: ${fishSetOf(c.items, f.set).map(i => i.title).join(', ')}`}>{fishSetOf(c.items, f.set).map((i, n) => <span key={i.id} style={vars({ '--i': n })}><FishCard item={i} classId={classId} labels={labels} /></span>)}</div>
-      {(me || teacher) && <button type="button" className="btn primary gf-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
+      {(me || teacher) && <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
     </div>;
   } else if (step === 'wait') doing = <p className="gf-line">The game starts when there are enough players.</p>;
   else if (building) {
@@ -221,13 +221,13 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const shown = maybe.length ? maybe.map(id => item(id)).filter((i): i is ActivityItem => !!i) : choices;
     doing = <div className="gf-build">
       <p className="gf-line"><b>Your turn.</b> {maybe.length ? 'Which one do you mean?' : !pickedItem ? 'Choose a card from your hand.' : !wanted ? 'Which one do you need?' : !who ? 'Who will you ask?' : talk ? <>Ask {firstNameOf(who)} for it.</> : <>Ask {firstNameOf(who)} out loud. Then tap.</>}</p>
-      {shown.length > 0 && <div className="gf-choices" role="group" aria-label={maybe.length ? 'Which one do you mean?' : 'What you need'}>{shown.map(i => <button type="button" key={i.id} className={`gf-choice${want === i.id && !maybe.length ? ' on' : ''}`} aria-label={i.title} aria-pressed={want === i.id} disabled={!canAct} onClick={() => { if (maybe.length) meant(i.id, to); else { setTell(''); setHelp(0); setWant(i.id); } }}><FishPicture item={i} classId={classId} />{labels && fishArt(i) && <span>{i.title}</span>}</button>)}</div>}
+      {shown.length > 0 && <div className="gf-choices" data-keys="" role="group" aria-label={maybe.length ? 'Which one do you mean?' : 'What you need'}>{shown.map(i => <button type="button" key={i.id} className={`gf-choice${want === i.id && !maybe.length ? ' on' : ''}`} aria-label={i.title} aria-pressed={want === i.id} disabled={!canAct} onClick={() => { if (maybe.length) meant(i.id, to); else { setTell(''); setHelp(0); setWant(i.id); } }}><FishPicture item={i} classId={classId} />{labels && fishArt(i) && <span>{i.title}</span>}</button>)}</div>}
       {help > 0 && wanted && <p className="gf-question" role="status">{help === 1 ? <small>It starts like this: <b>{firstLetters(wanted.title)}</b></small> : fishQuestion(c, wanted)}</p>}
       {/* The other ways in stand beside speaking: help with the word, and typing. */}
       <div className="gf-acts">
         {talk && !byHand && <TalkButton label={who && wanted ? `Tap and ask ${firstNameOf(who)}` : 'Tap and ask'} instead="type" disabled={!canAct || saying} onCannot={() => setTyping(true)} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardAsk} />}
         {byHand && <form className="gf-type" onSubmit={e => { e.preventDefault(); if (typed.trim()) { warm(); heardAsk([typed]); } }}><input value={typed} onChange={e => setTyped(e.target.value)} maxLength={120} autoComplete="off" autoCapitalize="sentences" spellCheck={false} placeholder={`${words.ask}…`} aria-label="Type your question" /><button type="submit" className="btn primary" disabled={!canAct || !typed.trim()}>Ask</button></form>}
-        {ready && (!talk || help > 1) && <button type="button" className={`btn gf-go${talk ? '' : ' primary'}`} disabled={!canAct} onClick={() => { warm(); ask(to, want); }}>Ask {firstNameOf(who)}</button>}
+        {ready && (!talk || help > 1) && <button type="button" className={`btn gf-go${talk ? '' : ' primary'}`} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); ask(to, want); }}>Ask {firstNameOf(who)}</button>}
         {wanted && !maybe.length && help < 2 && <button type="button" className="gf-link" onClick={() => setHelp(help + 1)}>{help ? 'Show me the question' : 'Help me'}</button>}
         {talk && canHear() && <button type="button" className="gf-link" onClick={() => setTyping(v => !v)}>{typing ? 'Speak instead' : 'Type instead'}</button>}
       </div>
@@ -235,8 +235,8 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     </div>;
   } else if (mine && step === 'answer') doing = <div className="gf-build">
     <div className="gf-acts">
-      <button type="button" className="btn gf-go" disabled={!canAct} onClick={() => answerWith(true)}>{words.yes}</button>
-      <button type="button" className="btn gf-go" disabled={!canAct} onClick={() => answerWith(false)}>{words.no}</button>
+      <button type="button" className="btn gf-go" disabled={!canAct} aria-keyshortcuts="Y 1" onClick={() => answerWith(true)}>{words.yes}</button>
+      <button type="button" className="btn gf-go" disabled={!canAct} aria-keyshortcuts="N 2" onClick={() => answerWith(false)}>{words.no}</button>
       {talk && canHear() && <TalkButton label="Tap to answer" disabled={!canAct || saying} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardAnswer} />}
       {listen && <button type="button" className="gf-link" onClick={() => setPeek(true)}>See the picture</button>}
     </div>
@@ -244,14 +244,14 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   </div>;
   else if (mine && step === 'please') doing = <div className="gf-build">
     <div className="gf-acts">
-      <button type="button" className="btn primary gf-go" disabled={!canAct} onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button>
+      <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button>
       {talk && canHear() && <TalkButton label="Tap and say it" disabled={!canAct || saying} onStart={() => { aloud.current?.stop(); warm(); setTell(''); }} onHeard={heardPlease} />}
     </div>
     <p className="gf-tell" role="status">{tell || (talk && canHear() ? 'Say it, or tap it.' : 'Say it, then tap it.')}</p>
   </div>;
   else if (mine && step === 'give') doing = <div className="gf-build">
     <p className="gf-line">Now give {asked ? firstNameOf(asked) : 'them'} one of your cards.</p>
-    {pickedItem ? <button type="button" className="btn primary gf-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button> : <p className="gf-tell">Choose one from your hand.</p>}
+    {pickedItem ? <button type="button" className="btn primary gf-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button> : <p className="gf-tell">Choose one from your hand.</p>}
   </div>;
   else if (mover) doing = <div className="gf-build">
     <p className="gf-line">{step === 'answer' ? <><b>{nameOf(mover)}</b> is answering.</> : step === 'please' ? <><b>{nameOf(mover)}</b> asks for it politely.</> : step === 'give' ? <><b>{nameOf(mover)}</b> is choosing a card to give back.</> : <><b>{nameOf(mover)}</b> is choosing what to ask for.</>}</p>
@@ -276,22 +276,22 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
     const say3 = tell || (note ? `You can say: “${note}”` : '');
     const acts = <>
       {say3 && <p className="gft-tell" role="status">{say3}</p>}
-      {step === 'won' && (me || teacher) && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
+      {step === 'won' && (me || teacher) && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishDeal' }); }}>Deal again</button>}
       {building && <>
         {talk && !byHand && speak3(who && wanted ? `Ask ${firstNameOf(who)}` : 'Tap and ask', heardAsk, 'type')}
         {byHand && <form className="gft-type" onSubmit={e => { e.preventDefault(); if (typed.trim()) { warm(); heardAsk([typed]); } }}><input value={typed} onChange={e => setTyped(e.target.value)} maxLength={120} autoComplete="off" autoCapitalize="sentences" spellCheck={false} placeholder={`${words.ask}…`} aria-label="Type your question" /><button type="submit" className="mini-go" disabled={!canAct || !typed.trim()}>Ask</button></form>}
-        {ready && (!talk || help > 1) && <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => { warm(); ask(to, want); }}>Ask {firstNameOf(who)}</button>}
+        {ready && (!talk || help > 1) && <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); ask(to, want); }}>Ask {firstNameOf(who)}</button>}
         {wanted && !maybe.length && help < 2 && <button type="button" className="mini-other" onClick={() => setHelp(help + 1)}>{help ? 'Show me the question' : 'Help me'}</button>}
         {talk && canHear() && <button type="button" className="mini-other" onClick={() => setTyping(v => !v)}>{typing ? 'Speak instead' : 'Type instead'}</button>}
       </>}
       {mine && step === 'answer' && <>
         {talk && canHear() && speak3('Tap to answer', heardAnswer)}
         {listen && <button type="button" className="mini-other gft-peek" onClick={() => setPeek(true)}>See the picture</button>}
-        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(true)}>{words.yes}</button>
-        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => answerWith(false)}>{words.no}</button>
+        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Y 1" onClick={() => answerWith(true)}>{words.yes}</button>
+        <button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="N 2" onClick={() => answerWith(false)}>{words.no}</button>
       </>}
-      {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
-      {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
+      {mine && step === 'please' && <>{talk && canHear() && speak3('Tap and say it', heardPlease)}<button type="button" className={talk ? 'mini-other' : 'mini-go'} disabled={!canAct} aria-keyshortcuts="Space" onClick={() => please()}>{about ? fishPlease(about) : 'Can I have it, please?'}</button></>}
+      {give && pickedItem && <button type="button" className="mini-go" disabled={!canAct} aria-keyshortcuts="Space" onClick={() => { warm(); send({ type: 'fishGive', card: picked }); }}>Give this card</button>}
       {!mine && mover && !me && !teacher && <p className="gft-tell">You get cards at the next deal.</p>}
       {!mine && slow && me && mover && !mover.computer && <button type="button" className="mini-other" disabled={!canAct} onClick={() => send({ type: 'fishHelp', n: f.n })}>{helpLabel(f, mover)}</button>}
     </>;
@@ -320,7 +320,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   const places = PLACES[me ? 'mine' : 'all'][others.length] ?? [], askedNow = building ? to : f.ask?.to, asking = building ? want : f.ask && selfAsks ? f.ask.card : '';
   return <div className={`gf${building && wanted && !to ? ' asking' : ''}${me ? '' : ' watching'}`} ref={root} onPointerDownCapture={alone && drive ? warm : undefined} onKeyDownCapture={alone && drive ? warm : undefined}>
     <div className="gf-in"><div className="gf-table">
-      <ul role="list" className="gf-others" data-n={others.length} aria-label={me ? 'The other players' : 'Players'}>{others.map((x, n) => <li key={x.id} data-seat={x.id} data-place={places[n]} className={`${mover?.id === x.id ? 'now' : ''}${askedNow === x.id ? ' to' : ''}`}>
+      <ul role="list" className="gf-others" data-keys="" data-n={others.length} aria-label={me ? 'The other players' : 'Players'}>{others.map((x, n) => <li key={x.id} data-seat={x.id} data-place={places[n]} className={`${mover?.id === x.id ? 'now' : ''}${askedNow === x.id ? ' to' : ''}`}>
         {building ? <button type="button" className="gf-seat" aria-pressed={to === x.id} aria-label={`Ask ${firstNameOf(x)}`} disabled={!canAct} onClick={() => { setTo(x.id); setTell(''); }}>{seatBody(x)}</button> : <div className="gf-seat">{seatBody(x)}</div>}
       </li>)}</ul>
       <div className="gf-middle">{bubble}{gentle}{doing}</div>

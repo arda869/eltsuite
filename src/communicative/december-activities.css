@@ -31,7 +31,7 @@
 .ca-agreement-card .ca-agree { display: flex; gap: 0; padding-left: 4px; }
 .ca-agreement-card .ca-agree > span { margin-left: -4px; border: 2px solid var(--paper); outline: 2px solid var(--hair-strong); border-radius: 50%; width: 32px; height: 32px; display: grid; place-items: center; }
 .ca-agreement-card .ca-agree > .yes { outline-color: var(--right); }
-.ca-agreement-card .ca-agree > .wait { opacity: .45; }
+.ca-agreement-card .ca-agree > .wait { outline-style: dashed; filter: grayscale(1); }
 .ca-agreement-card .avatar-photo { aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
 .ca .ca-bingo .ca-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; overflow-wrap: anywhere; word-break: normal; padding: 8px; position: relative; }
 .ca-cell[role="button"] { cursor: pointer; }

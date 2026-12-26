@@ -27,7 +27,7 @@ export function Die3D({ face, rollKey, onRoll, disabled, label }: { face: number
   const spinX = turns.current * 360;
   const spinY = turns.current * 720;
   return (
-    <button type="button" className="bp-die" disabled={disabled} onClick={onRoll} aria-label={label}>
+    <button type="button" className="bp-die" aria-keyshortcuts="Space" disabled={disabled} onClick={onRoll} aria-label={label}>
       <span className="bp-tray" aria-hidden="true" />
       <span key={turns.current} className={'bp-toss' + (turns.current ? ' go' : '')}>
         <span className="bp-die-shadow" />

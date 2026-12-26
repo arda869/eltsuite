@@ -1,3 +1,4 @@
+import { keyed } from '../../minigames/together';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import type { MiniLook } from '../../minigames/model';
 import { Sounds, type Sound } from '../../minigames/sound';
@@ -86,7 +87,8 @@ export default function GridTable(given: Props) {
   const move = (e: PointerEvent<HTMLDivElement>) => { const h = hold.current; if (!h || h.id !== e.pointerId) return; const c = under(e); if (!c || c === h.now) return; h.now = c; setAim(c); p.press.move?.(c); };
   const up = (e: PointerEvent<HTMLDivElement>, off = false) => { const h = hold.current; if (!h || h.id !== e.pointerId) return; hold.current = null; setAim(null); if (!off) { setFocus(h.now); p.press.up?.(h.now, h.now !== h.from); } };
   const key = (e: KeyboardEvent<HTMLButtonElement>, id: string) => {
-    if (p.press.key?.(id, e.key)) { e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (p.press.key?.(id, e.key)) { e.preventDefault(); e.stopPropagation(); keyed(e.currentTarget, e.key.startsWith('Arrow') ? { moved: true } : null); return; }
     const [r, c] = cellAt(id), go = { ArrowUp: [foot ? 1 : -1, 0], ArrowDown: [foot ? -1 : 1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]; if (!go) return;
     e.preventDefault(); const next = cellId(Math.max(0, Math.min(rows - 1, r + go[0])), Math.max(0, Math.min(cols - 1, c + go[1]))); setFocus(next); root.current?.querySelector<HTMLButtonElement>(`[data-cell="${inGame(next)}"]`)?.focus();
   };
