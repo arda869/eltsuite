@@ -13,7 +13,7 @@ const line = (t: string, more: Partial<Run> = {}): Block => ({ kind: 'p', runs: 
 type Marks = (nodes: JSONContent[]) => Run[];
 const picture = (src: string, alt: string, mm: number): Run => ({ pic: { src, size: 's', mm, label: '', alt } });
 /** Words on paper as the game shows them: their picture, then the words with their marks. */
-const worn = (t: string, d: Dress | undefined, marks: Marks, mm = 20): Run[] => [...(d?.pic ? [picture(d.pic, d.alt ?? (d.only ? t : ''), mm), ...(d.only || !t ? [] : [{ t: ' ' }])] : []), ...(d?.pic && d.only ? [] : d?.nodes ? marks(d.nodes) : t ? [{ t }] : [])];
+const worn = (t: string, d: Dress | undefined, marks: Marks, mm = 20, under = false): Run[] => [...(d?.pic ? [picture(d.pic, d.alt ?? (d.only ? t : ''), mm), ...(d.only || !t ? [] : [{ t: under ? '\n' : ' ' }])] : []), ...(d?.pic && d.only ? [] : d?.nodes ? marks(d.nodes) : t ? [{ t }] : [])];
 /** Answers to choose from: a plain list as before, or each one with its marks and its picture. */
 const between = (list: string[], dress: (t: string) => Dress | undefined, marks: Marks, by: string): Run[] => list.flatMap((t, i): Run[] => [...(i ? [{ t: by }] : []), ...worn(t, dress(t), marks, 14)]);
 const has = (d?: Dress) => !!(d?.pic || d?.nodes);
@@ -40,7 +40,7 @@ function board(g: MiniGame, before: number, look: Wardrobe | null, marks: Marks)
     const cells = Array.from({ length: size }, (_, y) => Array.from({ length: size }, (_, x): Run[] => {
       const it = all[promptAt(all.length, seedFor(g), S, b, y * size + x)], a = answerOf(it.c), asked = askedOf('noughts', it, it.w, look), opts = [...a.options].sort((p, q) => p.localeCompare(q, 'en')); n++;
       key.push(`${n} ${a.how === 'say' ? '(learners’ own answer)' : a.right.join(' / ')}`);
-      return [{ num: n }, ...(asked ? [{ t: ' ' }, ...worn(it.w, asked, marks, 16)] : [{ t: ' ' + it.w }]), ...(a.how === 'choose' ? (opts.some((o) => has(look?.c(o))) ? [{ t: '\n' }, ...between(opts, (o) => look?.c(o), marks, ' · ')] : [{ t: `\n${opts.join(' · ')}`, italic: true }]) : [])];
+      return [{ num: n }, ...(asked ? [{ t: ' ' }, ...worn(it.w, asked, marks, 16, true)] : [{ t: ' ' + it.w }]), ...(a.how === 'choose' ? (opts.some((o) => has(look?.c(o))) ? [{ t: '\n' }, ...between(opts, (o) => look?.c(o), marks, ' · ')] : [{ t: `\n${opts.join(' · ')}`, italic: true }]) : [])];
     }));
     blocks.push({ kind: 'table', board: size, rows: cells.map((r) => r.map((c) => c.map((x) => x.t ?? '').join('').trim())), cells, structure: cells.map((r) => r.map(() => ({ header: false, colspan: 1, rowspan: 1 }))) });
   }
@@ -56,7 +56,7 @@ function sets(g: MiniGame, before: number, look: Wardrobe | null, marks: Marks):
   if (reasons.length > 1) blocks.push({ kind: 'box', label: '', words: reasons });
   all.forEach((it, i) => {
     const n = before + i + 1, set = shownSet(it, i, seed), odd = set.filter((x) => x.odd);
-    blocks.push({ kind: 'p', runs: [{ num: n }, ...set.flatMap((x): Run[] => [...(x.p ? [{ t: ' ' }, { pic: { src: x.p, size: 's', mm: 20, label: '', alt: x.w } }] : []), ...(look?.w(x.w)?.nodes ? [{ t: '\u2003' }, ...marks(look.w(x.w)!.nodes!), { t: '\u2003' }] : [{ t: `\u2003${x.w}\u2003` }])])] });
+    blocks.push({ kind: 'p', runs: [{ num: n }, ...set.flatMap((x): Run[] => [...(x.p ? [{ t: ' ' }, { pic: { src: x.p, size: 's', mm: 20, label: '', alt: x.w } }] : []), ...(look?.w(x.w)?.nodes ? [{ t: x.p ? ' ' : '\u2003' }, ...marks(look.w(x.w)!.nodes!), { t: '\u2003' }] : [{ t: `${x.p ? ' ' : '\u2003'}${x.w}\u2003` }])])] });
     if (why) blocks.push({ kind: 'lines', n: 0, count: 1 });
     answers.push({ n, text: odd.map((x) => (x.why && why ? `${x.w} (${x.why.replace(/[.\s]+$/, '')})` : x.w)).join(' / ') });
   });
