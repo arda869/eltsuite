@@ -215,9 +215,10 @@ export function LearnerLesson() {
     const u2 = onSnapshot(doc(db, 'classes', classId, 'items', itemId), (s) => {
       setItem(s.exists() ? { id: s.id, ...(s.data() as Omit<Item, 'id'>) } : null);
       setItemLoadState(s.exists() ? 'ready' : 'missing');
-    }, () => {
+    }, (e) => {
       setItem(null);
-      setItemLoadState('error');
+      // Open a moment ago and not theirs to read now: the teacher has hidden it.
+      setItemLoadState((was) => was === 'ready' && e.code === 'permission-denied' ? 'missing' : 'error');
     });
     // A stalled listener must not leave an old lesson link on a loading screen forever.
     const timeout = window.setTimeout(() => setItemLoadState((state) => state === 'loading' ? 'error' : state), 15000);
@@ -1120,7 +1121,7 @@ export function LearnerLesson() {
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
                 <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
-                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? `Ask your teacher.${keptHere ? ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.' : ''}` : 'Check your internet, then try again.'}
+                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}{keptHere && ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.'}
                 </NotHere>
               </div>
             ) : tasksLoading ? (

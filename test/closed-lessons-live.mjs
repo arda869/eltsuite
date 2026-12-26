@@ -57,7 +57,7 @@ async function closedExam(s, BASE) {
   if (process.env.SMOKE_SHOT) await T.screenshot({ path: process.env.SMOKE_SHOT });
   await box.getByRole('button', { name: 'Cancel', exact: true }).click(); assert.equal((await item()).locked, false); assert.ok(await gap.isVisible());
   await menu('Hide from learners'); await box.getByRole('button', { name: 'Hide it', exact: true }).waitFor(); await box.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await T.locator('.topic-head, .cw-topic, section').filter({ hasText: 'Tests' }).getByRole('button', { name: /^More for Tests/ }).first().click(); await T.getByRole('menuitem', { name: /^Lock/ }).click();
+  await T.getByRole('button', { name: 'More for the topic Tests', exact: true }).click(); await T.getByRole('menuitem', { name: /^Lock/ }).click();
   await box.getByRole('button', { name: 'Lock it', exact: true }).waitFor(); await box.getByRole('button', { name: 'Cancel', exact: true }).click();
   assert.equal((await store(T, `${C}/topics/tests`))[`${C}/topics/tests`].locked, false);
 
