@@ -1,4 +1,4 @@
-import { climbOf, FIRST, pileOf, prizesFor, safeFor, stepOf } from './prizeRules';
+import { climbOf, goLength, FIRST, pileOf, prizesFor, safeFor, stepOf } from './prizeRules';
 import type { World, WorldApi } from './world';
 
 // What the drawings of Top prize and Double or nothing show, for every look: how far up somebody is, or how many coins they have.
@@ -9,7 +9,7 @@ const near = (a: number, b: number, dt: number, calm: boolean, speed = 5) => (ca
 
 export type ClimbView = { /** The step being played for. */ at: number; /** The step they stand on: -1 is the ground. It moves there. */ on: number; /** The step they are going to. */ to: number; done: number; money: number; /** Seconds since the last right answer. */ won: number; just: boolean; falling: boolean };
 export function climber(api: WorldApi) {
-  const c = api.now(), steps = c ? climbOf(c.game, c.play).steps : 10, prizes = prizesFor(steps), safe = safeFor(steps);
+  const steps = goLength(api.game) || 10, prizes = prizesFor(steps), safe = safeFor(steps);
   const v: ClimbView = { at: 0, on: -1, to: -1, done: 0, money: 0, won: 9, just: false, falling: false }; let ready = false;
   return { v, steps, prizes, safe, world: none, tick: (dt: number) => {
     const c = api.now(); if (!c) return ready; const n = climbOf(c.game, c.play), to = n.out ? n.safeAt : n.done - 1;

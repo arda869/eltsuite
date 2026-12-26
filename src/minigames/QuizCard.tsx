@@ -67,7 +67,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, s
     <div ref={root} className={'mini-quiz' + (c.ended ? (q.got ? ' is-got' : ' is-missed') : '')} style={{ '--row': high + 'px', '--pic': Math.round(Math.max(56, tallness * (tall ? 0.2 : 0.26))) + 'px' } as CSSProperties}>
       <section className="mini-quiz-card" style={place(card)} aria-label="Question and answers">
         <div className={'mini-quiz-ask' + (asked?.pic ? ' has-pic' : '')} data-long={q.ask.length > 70 || undefined}><div>{asked ? <Dressed text={q.ask} d={asked} plain={<span>{gaps(q.ask)}</span>} pale={closet?.pale} onLook={onLook} /> : gaps(q.ask)}</div></div>
-        <p className="mini-quiz-note" data-how={c.ended ? (q.got ? 'got' : 'missed') : undefined}>{c.ended && <Mark ok={q.got} />}<span>{note}</span></p>
+        <p className="mini-quiz-note" data-how={c.ended ? (q.got ? 'got' : 'missed') : undefined}>{c.ended && <Mark ok={q.got} />}<span>{counting && shape.how === 'tall' ? 'Put your hands up. Count them for each answer.' : note}</span></p>
         <div className="mini-quiz-answers" role="group" aria-label="Answers" data-cols={tall ? 1 : 2}>
           {q.options.map((o, i) => {
             const gone = q.gone.includes(o.w), right = c.ended && o.w === q.right, bad = c.ended && o.w === q.wrong, off = !on || gone || counting, by = votes.filter((v) => v.c === 'a:' + o.w);

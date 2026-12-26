@@ -49,6 +49,8 @@ export function fieldUsesRow(wrap: HTMLElement | null): boolean {
   const o = owner;
   if (!wrap || !o || !o.isConnected) return false;
   if (o.contains(wrap)) return !wrap.closest('.ca-editor-node, .pick-node');
+  // The words of a minigame are typed in its settings, beside the task (src/minigames/MiniFields.tsx).
+  if (wrap.closest('.mini-words')) return true;
   return !!wrap.closest('.frame-head') && !!wrap.closest('.frame-inner')?.contains(o);
 }
 

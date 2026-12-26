@@ -8,6 +8,7 @@ const load = async (contents) => { const out = await build({ stdin: { contents, 
 const D = await load("export * from './dress'; export { playable, wholeItems } from './model'; export { questionOf, gatesOf } from './dashRules';");
 const t = (text, ...marks) => ({ type: 'text', text, ...(marks.length ? { marks: marks.map((m) => (typeof m === 'string' ? { type: m } : m)) } : {}) });
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
+const bold = (text) => t(text, 'bold');
 const PIC = 'media:cat1', PIC2 = 'media:dog1';
 const texts = (nodes) => nodes.map((n) => n.text ?? n.type).join('');
 
@@ -84,4 +85,51 @@ test('a picture is put in its place, and taken out, with what is said about it',
   assert.deepEqual(D.partsIn('odd', 'w', { w: 'apple, , *carrot', c: '' }), [{ w: 'apple', k: 0 }, { w: 'carrot', k: 2 }]); assert.deepEqual(D.partsIn('noughts', 'c', { w: 'x', c: 'went / had gone' }), [{ w: 'went / had gone', k: 0 }]);
   const dress = (k, about) => D.wardrobeOf({ game: k, items: [{ w: 'cat', c: 'A pet', p: [PIC], ...(about ? { about: { w0: about } } : {}) }] }).w('cat');
   assert.equal(dress('popup').only, undefined, 'a picture with its word'); assert.equal(dress('popup', { words: false }).only, true); assert.equal(dress('missing').only, true, 'as it always was'); assert.equal(dress('missing', { words: true }).only, undefined);
+});
+
+test('what is typed keeps its marks: words, a short document and the odd one’s star', () => {
+  const it = D.withWords({ w: '', c: '' }, 'w', 'photo', doc(bold('photo')));
+  assert.equal(it.w, 'photo'); assert.deepEqual(D.keptDoc(it, 'w'), doc(bold('photo')));
+  assert.equal(D.keptDoc({ ...it, w: 'photos' }, 'w'), null);
+  assert.deepEqual(D.withWords(it, 'w', 'photo'), { w: 'photo', c: '' });
+  assert.equal(D.docWords(D.shortDoc(doc(bold('photo'), t('graph')), 7)), 'photogr');
+  const set = D.withWords({ w: '', c: '' }, 'w', 'cat, dog, bus', doc(bold('cat'), t(', '), bold('dog'), t(', '), bold('bus')));
+  const odd = D.markOdd(set, 2);
+  assert.equal(odd.w, 'cat, dog, *bus'); assert.ok(D.richLine(odd, 'w'), 'its formatting stays');
+  assert.equal(D.markOdd(odd, 2).w, 'cat, dog, bus');
+});
+
+test('two questions with the same words keep their own pictures', () => {
+  const items = [{ w: 'What is it?', c: 'cat', p: ['media:cat'] }, { w: 'What is it?', c: 'dog', p: ['media:dog'] }], look = D.wardrobeOf({ game: 'noughts', items });
+  assert.deepEqual(items.map((i) => D.askedOf('noughts', i, i.w, look).pic), ['media:cat', 'media:dog']);
+});
+
+test('a stress mark waits until the word is over, its picture does not', () => {
+  const it = { ...D.withWords({ w: '', c: 'pho-TO-gra-pher' }, 'w', 'photographer', doc(bold('photographer'))), p: ['media:one'] }, d = D.wardrobeOf({ game: 'drums', items: [it] }).w('photographer');
+  assert.deepEqual(D.seenNow(d), { pic: 'media:one', alt: undefined, only: undefined }); assert.ok(D.seenNow(d, true).nodes);
+});
+
+test('whose pictures they are is said once', () => {
+  let it = D.withPicture({ w: 'cat', c: '' }, 'w', 0, 'media:a', { credit: 'A. Person, CC BY 4.0' }); it = D.withPicture(it, 'c', 0, 'media:b', { credit: 'A. Person, CC BY 4.0' });
+  assert.deepEqual(D.creditsOf({ items: [it, { w: 'dog', c: '' }] }), ['A. Person, CC BY 4.0']);
+});
+
+test('a player with the link gets the formatting and the pictures, and nothing else that was saved beside them', async () => {
+  const { forGuest } = await import('../functions/minigames/play.js');
+  const it = { ...D.withWords({ w: '', c: '' }, 'w', 'cat', { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'cat', marks: [{ type: 'bold' }, { type: 'textColor', attrs: { color: 'red', secret: { a: 1 } } }], note: 'x' }] }] }), cp: ['media:abc'], about: { c0: { alt: 'A cat', words: true, note: 'x' }, w4: { alt: 'none' } }, private: 'x' };
+  const got = forGuest({ game: 'popup', items: [it, { w: 'dog', c: '', p: ['javascript:1'] }] }, 'Pets');
+  assert.deepEqual(got.items, [{ w: 'cat', c: '', cp: ['media:abc'], about: { c0: { alt: 'A cat', words: true } }, rich: { w: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'cat', marks: [{ type: 'bold' }, { type: 'textColor', attrs: { color: 'red' } }] }] }] } } }]);
+  assert.ok(D.richLine(got.items[0], 'w'));
+  assert.deepEqual(forGuest({ game: 'popup', items: [{ w: 'lamp', c: 'It gives light.' }] }, '').items, [{ w: 'lamp', c: 'It gives light.' }]);
+});
+
+test('on paper: pictures and marks beside the words, and a plain game prints as before', async () => {
+  const { minigameOnPaper } = await load("export { minigameOnPaper } from './paper';"), print = (game, items) => minigameOnPaper({ mini: { game, title: '', items, settings: { time: 0, lives: 3, shuffle: true, sound: true } } }, 0, (n) => n.map((x) => ({ t: x.text, bold: !!x.marks })));
+  const plain = [{ w: 'went | goed', c: 'She … home.' }, { w: 'saw | seed', c: 'I … it.' }], runs = (p) => p.blocks.flatMap((x) => x.runs ?? x.cells?.flat(2) ?? []);
+  assert.ok(runs(print('track', plain)).some((r) => r.options?.includes('went')));
+  const all = runs(print('track', [{ ...D.withWords(plain[0], 'c', plain[0].c, doc(t('She '), bold('…'), t(' home.'))), cp: ['media:home'], about: { c0: { alt: 'A house', credit: 'A. Person' } } }, plain[1]]));
+  assert.ok(all.some((r) => r.pic?.src === 'media:home' && r.pic.alt === 'A house')); assert.ok(all.some((r) => r.t === '…' && r.bold)); assert.equal(all.filter((r) => r.options).length, 2);
+  const squares = Array.from({ length: 9 }, (_, i) => ({ w: 'What is it?', c: 'a' + i, p: ['media:p' + i] }));
+  assert.equal(new Set(runs(print('noughts', squares)).flatMap((r) => (r.pic ? [r.pic.src] : []))).size, 9, 'each square has its own picture');
+  assert.match(print('popup', [{ w: 'a', c: 'b' }]).blocks[0].runs[0].t, /played on screen/);
 });

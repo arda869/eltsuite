@@ -117,7 +117,7 @@ function write(g: CanvasRenderingContext2D, nodes: JSONContent[], x: number, y: 
       const main = has(b, 'sstress'), colour = c ? tint(textColor(String(c.color)) ?? ink) : main?.s === 'size' && main.l === 'main' ? accent : ink;
       if (k?.k === 'drop' || (main?.l === 'weak' && main.s !== 'dot')) g.globalAlpha = 0.65;
       text(b.t, X, Y, fontOf(b, hand, z), colour);
-      if (hand.round && boldly(b)) { g.strokeStyle = colour; g.lineWidth = z * 0.055; g.strokeText(b.t, X, Y); }
+      if (hand.round && boldly(b)) { g.strokeStyle = colour; g.lineWidth = z * hand.round; g.strokeText(b.t, X, Y); }
       g.globalAlpha = 1;
     });
     // Over and under them.
@@ -192,7 +192,7 @@ const loaded = (url: string) => new Promise<HTMLImageElement | null>((yes) => { 
 /** Everything a game's worlds need to draw its dressed words: the pictures here, and the typefaces they are written in. Nothing for a plain game. */
 export async function dressFor(game: MiniGame, look: 'young' | 'adult' | 'simple', picture: (src: string) => Promise<string>): Promise<Dresser | null> {
   const w = wardrobeOf(game); if (!w) return null;
-  const faces = look === 'simple' ? ['500 40px Fraunces', '800 40px Fraunces', 'italic 500 40px Fraunces'] : look === 'adult' ? ['500 40px Karla', '800 40px Karla', 'italic 500 40px Karla'] : [], pics = new Map<string, HTMLImageElement>();
+  const faces = look === 'simple' ? ['400 40px Fraunces', '600 40px Fraunces', 'italic 400 40px Fraunces'] : look === 'adult' ? ['400 40px Karla', '800 40px Karla', 'italic 400 40px Karla'] : [], pics = new Map<string, HTMLImageElement>();
   // A picture on a sign: a clue's own is on the plate, not in the world.
   await Promise.all([...[...faces, '700 40px Karla', '600 40px Karla'].map((f) => document.fonts?.load(f).catch(() => null)), document.fonts?.load(`400 40px ${IPA}`, 'ʃə').catch(() => null), ...w.pics.map((src) => picture(src).then(loaded).then((i) => { if (i) pics.set(src, i); }, () => {}))]);
   return dresser(w, pics);

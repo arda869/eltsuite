@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 // The rules of Top prize and Double or nothing: the answers, the steps, the helps, the pile, and playing it together.
-const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/prizeRules.ts'; export { noteOf } from './src/minigames/prizeKinds.ts'; export { newMini, playable } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { minigameOnPaper } from './src/minigames/paper.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', write: false, platform: 'node', loader: { '.webp': 'dataurl', '.css': 'empty' } });
+const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/prizeRules.ts'; export { noteOf } from './src/minigames/prizeKinds.ts'; export { newMini, playable } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { placeDoc, unfair, withPlace } from './src/minigames/dress.ts'; export { minigameOnPaper } from './src/minigames/paper.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', write: false, platform: 'node', loader: { '.webp': 'dataurl', '.css': 'empty' } });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
 const lines = (n) => Array.from({ length: n }, (_, i) => ({ w: `right${i} | bad${i} | wrong${i} | no${i}`, c: `Question ${i} ___` }));
 const mini = (game, items = lines(10), settings = {}) => ({ ...m.newMini(game), items, settings: { ...m.newMini(game).settings, shuffle: false, lives: 0, ...settings } });
@@ -94,4 +94,12 @@ test('ready-made sets: five for each, over the levels, each question with one ri
 });
 test('on paper: every question with its answers to circle, and an answer key', () => {
   for (const k of ['ladder', 'double']) { const r = m.minigameOnPaper({ mini: mini(k, lines(12)) }, 3); assert.equal(r.count, 12); assert.equal(r.answers[0].n, 4); assert.equal(r.answers[0].text, 'right0'); assert.equal(r.blocks[1].runs.find((x) => x.options).options.length, 4); assert.match(JSON.stringify(r.blocks[0]), /Circle the right answer/); }
+});
+test('formatting is kept with each answer in its place, and typing in one box leaves the others', () => {
+  const bold = (t) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t, marks: [{ type: 'bold' }] }] }] });
+  let it = { w: 'went | goes | gone', c: 'We ___ home.' };
+  it = m.withPlace(it, 1, 'goes', bold('goes'), m.withPart); assert.equal(it.w, 'went | goes | gone'); assert.deepEqual(m.placeDoc(it, 1), bold('goes')); assert.equal(m.placeDoc(it, 0), null); assert.equal(m.unfair('ladder', it), 'formatting');
+  it = m.withPlace(it, 0, 'had gone', null, m.withPart); assert.equal(it.w, 'had gone | goes | gone'); assert.deepEqual(m.placeDoc(it, 1), bold('goes'));
+  it = m.withPlace(it, 3, 'a/b', bold('a|b'), m.withPart); assert.equal(it.w, 'had gone | goes | gone | a/b'); assert.deepEqual(m.placeDoc(it, 3), bold('a/b')); assert.deepEqual(m.placeDoc(it, 1), bold('goes'));
+  it = m.withPlace(it, 1, 'goes', null, m.withPart); it = m.withPlace(it, 3, 'a/b', null, m.withPart); assert.ok(!it.rich, 'plain words keep a document');
 });

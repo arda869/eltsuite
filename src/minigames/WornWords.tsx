@@ -16,5 +16,5 @@ export default function WornWords({ nodes, pale }: { nodes: JSONContent[]; pale?
     if (n.type !== 'text') { parts[parts.length - 1].push(n); continue; }
     n.text!.split(GAP).forEach((text, i) => { if (i) parts.push([]); if (text) parts[parts.length - 1].push({ ...n, text, ...(marks ? { marks } : {}) }); });
   }
-  return <span className="mini-marks" data-marks={raised(nodes) || undefined}>{parts.map((p, i) => <span key={i}>{i > 0 && <span className="mini-gap"><b className="mini-said">gap</b></span>}<RichInline nodes={p} /></span>)}</span>;
+  return <span className="mini-ink" data-marks={raised(nodes) || undefined}>{parts.map((p, i) => <span key={i}>{i > 0 && <span className="mini-gap"><b className="mini-said">gap</b></span>}<RichInline nodes={p} /></span>)}</span>;
 }

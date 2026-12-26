@@ -29,7 +29,7 @@ import { offlineLearnerScript, offlineMediaModes } from './scriptPolicy';
 
 const MOST = 200 * 1024 * 1024;
 const OUR_SPACE = /^(blob:|media:|private-activity:|activity-picture:|comparison-picture:)/;
-const PICTURE_KEYS = ['src', 'image', 'url'];
+const PICTURE_KEYS = ['src', 'image', 'url', 'p', 'cp']; // p and cp: beside a minigame’s words
 const DATA = /^data:(image|audio|video)\//;
 /** Stops the download, with words for the teacher. Anything else that goes wrong only leaves one thing out. */
 class CantDownload extends Error {}

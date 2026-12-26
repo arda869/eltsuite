@@ -33,7 +33,7 @@ const picOver = (W: number, H: number) => Math.round(clamp(Math.min(W * 0.24, H 
 export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0, flat = false, air = 0, pic = false, line = 1.2, own = false }: Wants = {}): Shape {
   if (own) return cardShape(w, h, safe);
   if (flat) return paperShape(w, h, letters, safe, { upright, ear, word, air, pic, line });
-  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900;
+  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900 + (pic ? 180 : 0);
   const pt = pic ? picOver(W, H) : 0, tallPlate = overPlate(letters, W, clamp(H * 0.2, 60, 130), ear, pt, line), top = 60 + tallPlate.h + 14, foot = 60;
   const tw = Math.min(W, ((H - top - foot) * 4) / 3), uw = upright ? Math.min(W, ((H - top - foot) * 3) / 4) : 0;
   const col = Math.round(clamp(W * 0.27, 168, 320)), ps = pic ? Math.round(clamp(H * 0.26, 56, col - 40)) : 0, sidePlate = plateFor(letters, col - 16, H - 176 - (ps ? ps + 8 : 0), W < 760 ? 20 : 28, word, line), sw = Math.min(W - col, (H * 4) / 3);
@@ -78,8 +78,9 @@ function cardShape(w: number, h: number, safe: Edges): Shape {
     return made('tall', { x, y: y + foot, w: W, h: H - foot }, { x, y: y + 52, w: W, h: s }, frame(x, y + foot, W, s), { x, y: y + H - row, w: W, h: row });
   }
   if (side) {
+    // The scene stands a little up from the helps, on its own ground.
     const col = Math.round(clamp(W * 0.33, 190, 360)), s = Math.round(Math.min(col * 0.356, H - 160)), foot = H - 56;
-    return made('side', { x: x + col, y, w: W - col, h: H }, { x, y: y + 52, w: col, h: H - 52 }, frame(x, y + foot, col, Math.max(60, s)), { x, y: y + foot, w: col, h: 56 }, col);
+    return made('side', { x: x + col, y, w: W - col, h: H }, { x, y: y + 52, w: col, h: H - 52 }, frame(x, y + foot - Math.max(0, Math.round((foot - 52 - s) * 0.4)), col, Math.max(60, s)), { x, y: y + foot, w: col, h: 56 }, col);
   }
   const s = Math.round(Math.max(110, Math.min(W / 2.807, H * SCENE_FOOT, H - 300)));
   return made('wide', { x, y: y + s, w: W, h: H - s }, { x, y, w: W, h: s }, frame(x, y + s, W, s), { x: x + 16, y: y + 68, w: 160, h: Math.max(44, s - 76) });

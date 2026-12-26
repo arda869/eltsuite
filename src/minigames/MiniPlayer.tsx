@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { askedOf, raised, wardrobeOf } from './dress';
+import { askedOf, creditsOf, seenNow, raised, wardrobeOf } from './dress';
 import { kindOf, type Ctx } from './kinds';
 import { MiniAsk } from './MiniAsk';
 import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
@@ -179,6 +179,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
+  const thanks = useMemo(() => creditsOf(game).join('; '), [game]);
   const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, clues = useMemo(() => { const all = closet.look ? words.map((w) => askedOf(game.game, w, kind.ask(w), closet.look)) : [], up = Math.max(0, ...all.map((d) => raised(d?.nodes))); return { pic: all.some((d) => d?.pic) && !(kind.shown && state !== 'plain'), line: [1.2, 1.8, 2.4][up] }; }, [words, closet, state === 'plain']), word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ own: !!kind.card, upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0, ...clues }), [upright, ear, word, kind.plain, flat, clues, kind.card]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
@@ -378,7 +379,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   useEffect(() => { if (playing && kind.plate && plate) setSaid(plate); }, [playing, plate]); // eslint-disable-line react-hooks/exhaustive-deps
   const lateWord = !!asked && !!moment?.ended && !kind.plate && !!closet.look?.w(kind.answer(asked))?.late, reads = lateWord ? kind.answer(asked!) : plate;
   // What was asked, as its teacher dressed it. What would give the answer away waits until it is over.
-  const worn = !asked ? undefined : lateWord ? closet.look!.w(reads) : ((d) => (d?.late && !moment?.ended ? undefined : d))(askedOf(game.game, asked, plate, closet.look));
+  const worn = !asked ? undefined : lateWord ? closet.look!.w(reads) : seenNow(askedOf(game.game, asked, plate, closet.look), !!moment?.ended);
   const panel = playing && ctx ? kind.panel?.(ctx) ?? null : null, note = playing && ctx && !panel ? kind.note?.(ctx) ?? '' : '', facts = playing && ctx ? kind.facts?.(ctx) ?? [] : [], signs = facts.some((f) => f.icon);
   useEffect(() => { if (mark?.x && asked && !kind.plate) setSaid(`The answer is ${stop(kind.answer(asked))}`); }, [mark?.x]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -457,6 +458,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           <p className="mini-how">{kind.touch} <span className="mini-keys">{kind.keys}</span></p>
           {kind.listen && !still && <p className="mini-ears">{loud ? 'This game needs sound. Turn yours up.' : 'This game needs sound, and yours is off.'}</p>}
           {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : sound}</div>}
+          {thanks && <p className="mini-thanks">Pictures: {thanks}</p>}
         </div></div>}
         {state === 'loading' && <div className="mini-cover" role="status"><div className="mini-wait">One moment…</div></div>}
         {playing && play?.z && <div className="mini-cover"><div className="mini-card" role="dialog" aria-label="Paused">

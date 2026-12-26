@@ -3,6 +3,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, type DocumentReference } f
 import { db } from '../lib/firebase';
 import { familyOf, isVariant } from '../lib/groups';
 import { mediaDoc } from '../lib/media';
+import type { MiniGame } from '../minigames/model';
 import type { Task } from '../lib/tasks';
 import { getResourceDraft, publishResource, saveResourceDraft, validateResource, type HubEditorSection, type HubResourceDraft, type HubResourceEdition } from './hubEditorData';
 
@@ -30,6 +31,8 @@ async function carryPictures(content: JSONContent, owner: string, title: string)
   const find = (node: JSONContent) => {
     const src = node.attrs?.src;
     if (['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:')) ids.add(src.slice(6));
+    // A minigame keeps its pictures beside its words (src/minigames/dress.ts).
+    if (node.type === 'miniGame') for (const item of (node.attrs?.mini as MiniGame | null)?.items ?? []) for (const own of [...(item.p ?? []), ...(item.cp ?? [])]) if (own?.startsWith('media:')) ids.add(own.slice(6));
     node.content?.forEach(find);
   };
   find(content);
@@ -43,6 +46,10 @@ async function carryPictures(content: JSONContent, owner: string, title: string)
   const swap = (node: JSONContent): JSONContent => {
     const src = node.attrs?.src;
     const next = ['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
+    if (next.type === 'miniGame' && Array.isArray((next.attrs?.mini as MiniGame | null)?.items)) {
+      const mini = next.attrs!.mini as MiniGame, own = (list: string[]) => list.map(p => (p?.startsWith('media:') && data.get(p.slice(6))) || p);
+      return { ...next, attrs: { ...next.attrs, mini: { ...mini, items: mini.items.map(item => ({ ...item, ...(item.p ? { p: own(item.p) } : {}), ...(item.cp ? { cp: own(item.cp) } : {}) })) } } };
+    }
     return next.content ? { ...next, content: next.content.map(swap) } : next;
   };
   return swap(content);

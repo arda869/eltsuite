@@ -1,6 +1,6 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/core';
-import { altOf, askedOf, wardrobeOf, type Dress, type Side, type Wardrobe } from './dress';
+import { altOf, askedOf, seenNow, wardrobeOf, type Dress, type Side, type Wardrobe } from './dress';
 import type { MiniGame, MiniItem } from './model';
 import { loadFrom } from './voice';
 import './worn.css';
@@ -18,8 +18,8 @@ const Words = lazy(() => import('./WornWords'));
 export function WornPic({ src, alt, onLook }: { src: string; alt: string; /** It can be seen larger. */ onLook?: (url: string, alt: string) => void }) {
   const closet = useContext(MiniCloset), [url, setUrl] = useState('');
   useEffect(() => { let on = true; setUrl(''); if (src) void closet?.picture(src).then((u) => { if (on) setUrl(u); }).catch(() => {}); return () => { on = false; }; }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!url) return alt ? <span className="mini-pic is-coming"><b className="mini-unseen">{alt}</b></span> : null;
-  return onLook ? <button type="button" className="mini-pic" aria-label={alt ? `${alt}. See it larger` : 'See the picture larger'} title="See it larger" onClick={() => onLook(url, alt)}><img src={url} alt="" /></button> : <img className="mini-pic" src={url} alt={alt} />;
+  if (!url) return alt ? <span className="mini-shot is-coming"><b className="mini-unseen">{alt}</b></span> : null;
+  return onLook ? <button type="button" className="mini-shot" aria-label={alt ? `${alt}. See it larger` : 'See the picture larger'} title="See it larger" onClick={() => onLook(url, alt)}><img src={url} alt="" /></button> : <img className="mini-shot" src={url} alt={alt} />;
 }
 /** These words, dressed like this. `plain`: how they are written without their marks. */
 export function Dressed({ text, d, plain, pale, onLook }: { text: string; d: Dress; plain?: ReactNode; pale?: boolean; onLook?: (url: string, alt: string) => void }) {
@@ -30,7 +30,7 @@ export function Dressed({ text, d, plain, pale, onLook }: { text: string; d: Dre
  * seen here now (Odd one out, What’s missing), so its own is never shown when that isn't given. */
 export function Worn({ text, side, over, given }: { text: string; side?: Side; over?: boolean; given?: { pic?: string } }) {
   const closet = useContext(MiniCloset), found = (side && closet?.look?.[side](text)) || closet?.look?.any(text);
-  let d = found && (!found.late || over) ? found : undefined;
+  let d = seenNow(found, over);
   if (d?.given && !given && !over) d = d.nodes ? { nodes: d.nodes } : undefined;
   if (given) d = given.pic ? { ...d, pic: given.pic, only: false } : d?.nodes ? { nodes: d.nodes } : undefined;
   // In a list of answers a picture always has its words with it.

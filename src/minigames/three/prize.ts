@@ -43,6 +43,8 @@ export function stairsWorld(stage: Stage): World {
   // Clouds: some behind, some that hide the feet of the steps.
   const cm = kit.cloudMat('#ffffff', 0.25); for (const [x, y, z, w] of [[-8, 4.4, -9, 2.1], [7.6, 4.6, -10, 2], [-9.5, -0.6, -7, 2.4], [10.5, 0.2, -8, 2.6], [-1.4, 4.9, -11, 1.8]]) { const c = kit.cloud(cm, w); c.position.set(x, y, z); scene.add(c); }
   for (let i = 0; i < 11; i++) { const c = kit.cloud(cm, 1.7); c.position.set(-10 + i * 2, -3.5 + (i % 2) * 0.18, 1.35 + (i % 3) * 0.2); scene.add(c); }
+  // Under them it is all cloud, so nothing is seen to end in the air.
+  const under = mesh(kit.box(80, 30, 0.2, 0.05), kit.mat('#f6fafe', { rough: 1, coat: 0, glow: '#e4eef8', glowBy: 0.55 }), 0, -18.42, 1.5); under.castShadow = under.receiveShadow = false; scene.add(under);
   const hero = kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f9bff' }); hero.scale.setScalar(0.94); scene.add(hero);
   const fun = kit.confetti(44); scene.add(fun);
   return { ...world, tick: (dt, now) => {

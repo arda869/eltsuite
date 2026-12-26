@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { FileName } from '../components/FileName';
 import { SaveState, type SaveStatus } from '../components/SaveState';
 import { SidePaneLayout, usePanels } from '../components/SidePane';
+import { ToolRowContext } from '../editor/toolRow';
 import { db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { MiniOptions, MiniWords, miniNeeds } from './MiniFields';
@@ -16,6 +17,7 @@ import './mini-file.css';
 // A minigame's page: the game large in the middle, its words and settings on the right. It saves on its own.
 // The file's name is the game's title, so there is one of them.
 
+const MiniTools = lazy(() => import('./MiniTools'));
 type Tab = 'words' | 'game' | 'link';
 /** Whatever was kept, made whole. */
 const whole = (m?: Partial<MiniGame>): MiniGame => ({ ...newMini(), ...m, settings: { ...MINI_SETTINGS, ...m?.settings } });
@@ -24,6 +26,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
   const [local, setLocal] = useState<MiniGame | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
+  const [row, setRow] = useState<HTMLElement | null>(null);
   const panels = usePanels('ll.miniPanels', 1100);
   const game = local ?? whole(d.mini);
 
@@ -61,12 +64,13 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
   const play = { title, ...(JSON.parse(shown) as Omit<MiniGame, 'title'>) };
   const needs = miniNeeds(play);
   const space = 'doc:' + d.id;
-  const toWords = () => {
+  const toWords = (tries = 20) => {
     setTab('words');
     if (!panels.right) panels.toggleRight();
     window.setTimeout(() => {
-      const boxes = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.mini-pair :is(input, textarea)')];
-      (boxes.find((b) => !b.value.trim()) ?? boxes[0])?.focus();
+      const boxes = [...document.querySelectorAll<HTMLElement>('.mini-pair [data-part]')];
+      if (!boxes.length && tries) { toWords(tries - 1); return; }
+      (boxes.find((b) => !b.textContent?.trim()) ?? boxes[0])?.focus();
     }, 60);
   };
 
@@ -83,7 +87,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
             <div className="mini-needs">
               <strong>{canEdit ? 'Add your words to play' : 'No game here yet'}</strong>
               <span>{canEdit ? needs : 'It will appear here when its owner adds the words.'}</span>
-              {canEdit && <button type="button" className="btn primary" onClick={toWords}>Add words</button>}
+              {canEdit && <button type="button" className="btn primary" onClick={() => toWords()}>Add words</button>}
             </div>
           </div>
         ) : <MiniPlayer key={shown} game={play} fill space={space} />}
@@ -92,7 +96,8 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
   );
   if (!canEdit) return <div className="mini-file side-pane-shell">{stage}</div>;
   return (
-    <div className="mini-file side-pane-shell">
+    <ToolRowContext.Provider value={row}><div className="mini-file side-pane-shell">
+      <Suspense fallback={<div className="lesson-tools-row mini-tools-row" />}><MiniTools row={setRow} /></Suspense>
       <SidePaneLayout panels={panels} label="Game settings" tabs={[['words', miniTab(game.game)], ['game', 'Game'], ...(mine ? [['link', 'Link'] as [Tab, string]] : [])]} tab={tab} onTab={setTab}
         pane={tab === 'words' ? <><MiniWords game={game} onChange={change} space={space} /><MiniSoundFields game={game} onChange={change} space={space} /></> : tab === 'link' && mine ? <MiniLink place={{ docId: d.id }} uid={uid} title={title} game={game.game} needs={miniNeeds(game)} before={save} /> : (
           <MiniOptions game={game} onChange={change} first={onRename && (
@@ -101,6 +106,6 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, onTitle, onRen
         )}>
         {stage}
       </SidePaneLayout>
-    </div>
+    </div></ToolRowContext.Provider>
   );
 }
