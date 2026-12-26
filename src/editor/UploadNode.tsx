@@ -75,7 +75,7 @@ function FileRow({ classId, f, onRemove }: { classId: string; f: SentFile; onRem
   );
 }
 
-export function UploadBox({ classId, a, value, onChange, disabled, sample }: { classId: string; a: UploadAttrs; value?: UploadAnswer; onChange?: (v: UploadAnswer) => void; disabled?: boolean; sample?: boolean }) {
+export function UploadBox({ classId, itemId, a, value, onChange, disabled, sample }: { classId: string; itemId?: string; a: UploadAttrs; value?: UploadAnswer; onChange?: (v: UploadAnswer) => void; disabled?: boolean; sample?: boolean }) {
   const files = value?.files ?? [];
   const [busy, setBusy] = useState<{ name: string; p: number }[]>([]);
   const [error, setError] = useState('');
@@ -114,7 +114,7 @@ export function UploadBox({ classId, a, value, onChange, disabled, sample }: { c
       }
       setBusy((b) => [...b, { name: f.name, p: 0 }]);
       try {
-        const sent = await sendFile(classId, uid, '', '', f, (p) => setBusy((b) => b.map((x) => (x.name === f.name ? { ...x, p } : x))));
+        const sent = await sendFile(classId, uid, '', '', f, (p) => setBusy((b) => b.map((x) => (x.name === f.name ? { ...x, p } : x))), itemId);
         onChange({ files: [...latest.current, sent] });
         latest.current = [...latest.current, sent];
       } catch {

@@ -105,6 +105,16 @@ try {
   await assertSucceeds(set(ref(leo, `${at}/c/l-leo/r/t1/q1`), said('leo')));
   await assertFails(get(ref(mia, `${at}/c/l-leo`)));
   await assertSucceeds(set(ref(owner, `${at}/c/l-leo/r/t1/q1`), said('teacher')));
+  // The lesson closed: no copy of the task takes a learner's answer until it opens again. What is there can still be read.
+  const shut = (v) => env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), `${at}/shut`), v); });
+  await assertFails(set(ref(mia, `${at}/shut`), null));
+  await shut(true);
+  await assertFails(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('mia')));
+  await assertFails(set(ref(leo, `${at}/c/l-leo/r/t1/q1`), said('leo')));
+  await assertSucceeds(get(ref(mia, `${at}/c/g-1`)));
+  await assertSucceeds(set(ref(mia, 'copies/c1/t2/c/l-mia/r/t2/q1'), said('mia')));
+  await shut(null);
+  await assertSucceeds(set(ref(mia, `${at}/c/g-1/r/t1/q1`), said('mia')));
   // Checked: the group can read it and nobody in it can change it, or say it is checked themselves.
   await assertFails(set(ref(mia, `${at}/c/g-1/done/t1`), { by: 'mia', at: 1 }));
   await env.withSecurityRulesDisabled(async ctx => { await set(ref(ctx.database(), `${at}/c/g-1/done/t1`), { by: 'mia', at: 1 }); });

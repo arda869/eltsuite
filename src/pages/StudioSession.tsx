@@ -18,7 +18,7 @@ import { useUnloadWarning } from '../media/unsavedWork';
 import { KeptTakes, useKeptTakes, type KeptTake } from '../media/keptTakes';
 import { NSelect } from '../components/Select';
 import { SoundEditor, type SoundSource } from '../media/SoundEditor';
-import { openChat, sendMsg, setQuiet, type Chat, type Person } from '../lib/chat';
+import { chatError, openChat, sendMsg, setQuiet, type Chat, type Person } from '../lib/chat';
 import { createSession } from '../lib/studio';
 import { useDirectory } from '../lib/directory';
 import { Avatar, PeoplePicker, showToast, Window, type PersonOption } from '../components/Window';
@@ -475,7 +475,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
       onClose();
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t start the session. Try again.');
+      setErr(chatError(e, 'We couldn’t start the session. Try again.'));
       setBusy(false);
     }
   };

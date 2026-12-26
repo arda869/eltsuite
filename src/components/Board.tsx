@@ -133,6 +133,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
     setBusy(true);
     try {
       await addPost(me.classId, key, {
+        ...(me.itemId ? { itemId: me.itemId } : {}),
         text: t,
         byUid: me.uid,
         byName: attrs.anonymous && !me.teacher ? '' : me.name,

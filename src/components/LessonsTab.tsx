@@ -6,6 +6,7 @@ import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTIC
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, dayAndTime, nextLesson, topicForNew } from '../lib/classList';
 import { ask, tell } from '../lib/ask';
+import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
@@ -54,6 +55,11 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const open = `/class/${c.id}/lesson/${item.id}`;
   const say = (text: string) => { setMsg(text); };
   useEffect(() => { if (!msg) return; const t = window.setTimeout(() => setMsg(''), 8000); return () => window.clearTimeout(t); }, [msg]);
+  // Closing a lesson while learners are writing an exam in it says so first.
+  const close = async (patch: { hidden?: boolean; locked?: boolean }) => {
+    if ((patch.hidden || patch.locked) && !(await mayClose(c.id, [item], patch.locked ? 'Lock' : 'Hide'))) return;
+    save(patch, 'change it');
+  };
   const save = (patch: Partial<Omit<Item, 'id'>>, what: string) => void updateItem(c.id, item.id, patch).catch(() => failed(what));
 
   // Move up or down within its topic by swapping order with the neighbour.
@@ -92,8 +98,8 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
     { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
-    { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => save({ hidden: !item.hidden }, 'change it') },
-    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => save({ locked: !item.locked }, 'change it') },
+    { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', onClick: () => void close({ hidden: !item.hidden }) },
+    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) },
     'sep',
     ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
     { label: 'Move up', icon: 'moveUp', disabled: at <= 0, onClick: () => move(-1) },
@@ -240,12 +246,13 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const topicMenu = (t: Topic, list: Item[]) => (b: HTMLElement, rename: () => void): MenuItem[] => {
     const n = sortedTopics.findIndex((x) => x.id === t.id);
     const save = (patch: Partial<Omit<Topic, 'id'>>) => void updateTopic(c.id, t.id, patch).catch(() => failed('change the topic'));
+    const close = async (patch: { hidden?: boolean; locked?: boolean }) => { if (!(patch.hidden || patch.locked) || (await mayClose(c.id, list, patch.locked ? 'Lock' : 'Hide'))) save(patch); };
     return [
       { label: 'Add to this topic…', icon: 'plus', onClick: () => { b.focus(); add(b, t.id); } },
       { label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(rename, 0) },
       'sep',
-      { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'eye' : 'hide', onClick: () => save({ hidden: !t.hidden }) },
-      { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', hint: t.locked ? undefined : 'Everything in it', onClick: () => save({ locked: !t.locked }) },
+      { label: t.hidden ? 'Show to learners' : 'Hide from learners', icon: t.hidden ? 'eye' : 'hide', onClick: () => void close({ hidden: !t.hidden }) },
+      { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', hint: t.locked ? undefined : 'Everything in it', onClick: () => void close({ locked: !t.locked }) },
       'sep',
       { label: 'Move up', icon: 'moveUp', disabled: n <= 0, onClick: () => moveTopic(t, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: n >= sortedTopics.length - 1, onClick: () => moveTopic(t, 1) },

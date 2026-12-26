@@ -8,6 +8,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, validateTurns } from './contract.js';
+import { topicLetsIn } from '../learning/assessment.js';
 import { liveStage } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
@@ -77,6 +78,7 @@ export const speakingTask = onCall(options,async req=>{
     const config=validateActivity(snap.data()), day=new Date().toISOString().slice(0,10);
     const lesson=config.lessonId?await db.doc(`classes/${d.classId}/items/${config.lessonId}`).get():null;
     if(!teacher&&lesson&&(!lesson.exists||lesson.get('hidden')===true||lesson.get('locked')===true))throw new HttpsError('permission-denied','This lesson is not available for speaking practice.');
+    if(!teacher&&lesson&&!await topicLetsIn(db.doc(`classes/${d.classId}`),lesson))throw new HttpsError('permission-denied','This lesson is not available for speaking practice.');
     const lessonFocus=lesson?.get('speakingFocus');
     try{config.focus=selectFocus(config,d.focusChoice,lessonFocus);}catch(e){throw new HttpsError('failed-precondition',e.message);}
     const routed = await prepareSpeakingSession(config, { db });

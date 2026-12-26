@@ -206,3 +206,19 @@ test('a draft from before answers had their own time still comes back, and the o
   assert.deepEqual(newerOnly({ q: { h: 1, b: 2 } }, { edits: { q: 1 }, known: { q: { h: 0, b: 1 } }, held: true }, { q: { b: 1, h: 0 } }, 9).left, []);
   queue.dispose();
 });
+
+test('answers a closed lesson didn’t take are known to be waiting, also after the page is opened again, until they are in', async () => {
+  const disk = storage(); Object.defineProperty(disk, 'length', { get: () => disk.data.size }); disk.key = i => [...disk.data.keys()][i] ?? null;
+  let open = false; const saved = [];
+  const save = async (b, responses) => { if (!open) throw Object.assign(Error('closed'), { code: 'permission-denied' }); saved.push([b.taskId, responses]); };
+  const queue = new ResponseSaveQueue('class:lesson:u', save, () => {}, disk);
+  assert.deepEqual(queue.waiting(), []);
+  queue.update(base('a'), { q: 'last words' }); assert.equal(await queue.flush('a'), false);
+  assert.deepEqual(queue.waiting(), ['a']); queue.dispose();
+  disk.setItem('ll.answerDraft:class:other:u:z', JSON.stringify({ responses: { q: 'x' }, updatedAt: 1 }));
+  const again = new ResponseSaveQueue('class:lesson:u', save, () => {}, disk);
+  assert.deepEqual(again.waiting(), ['a'], 'only this lesson’s');
+  open = true; assert.deepEqual(again.draft('a', base('a')), { q: 'last words' }); assert.equal(await again.flush('a'), true);
+  assert.deepEqual(saved, [['a', { q: 'last words' }]]); assert.deepEqual(again.waiting(), []);
+  again.dispose();
+});

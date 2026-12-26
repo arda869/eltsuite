@@ -573,7 +573,7 @@ export function LearnerLesson() {
     const to = block.attrs.pairing === 'teacher' ? pairs[learnerId] : a.peer;
     if (!to) return;
     window.clearTimeout(fbTimer.current);
-    keepWaiting(localStorage, { classId, f: { taskId: base.taskId, blockId: id, from: learnerId, fromName: profile?.role === 'learner' ? profile.displayName : '', fromUid: user.uid, to, ratings: a.ratings ?? {} } });
+    keepWaiting(localStorage, { classId, f: { taskId: base.taskId, itemId, blockId: id, from: learnerId, fromName: profile?.role === 'learner' ? profile.displayName : '', fromUid: user.uid, to, ratings: a.ratings ?? {} } });
     fbTimer.current = window.setTimeout(sendWaiting, 900);
   }
 
@@ -766,6 +766,17 @@ export function LearnerLesson() {
       setSubmittingExam(false);
     }
   }
+  // A closed lesson takes no answers. What was written in that moment, or without a connection, is kept on this device
+  // and goes in when the lesson is open again: here at once, or the next time it is opened. An exam's own rules decide
+  // for its answers, so only one that is running sends them.
+  const closedNow = !!item?.locked, takes = !!item && !closedNow && !tasksLoading && !!user && (item.type === 'exam' ? examState === 'running' : true);
+  const examTaskIds = rawTasks.filter((t) => t.exam).map((t) => t.id).join();
+  useEffect(() => {
+    if (!takes || !user) return;
+    for (const id of saves.waiting()) if (rawTasks.some((t) => t.id === id && !t.exam)) saves.draft(id, { learnerUid: user.uid, learnerId, itemId, taskId: id });
+    saves.reconnect();
+  }, [takes, saves, examTaskIds, rawTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keptHere = (closedNow || itemUnavailable) && saves.waiting().length > 0;
   const savesRefused = examState === 'running' && saves.refused();
   useEffect(() => {
     if (examState === 'running' && (left === 0 || savesRefused)) void submitNow(true);
@@ -826,8 +837,8 @@ export function LearnerLesson() {
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
         : <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />)}
       {NOTEBOOK && nbMe && <NotebookDrawer open={nbOpen} onClose={() => (setNbOpen(false), setNbPrefill(null), setNbFocus(null))} classId={classId} c={c} me={nbMe} items={nbItems.filter((i) => !i.topicId || nbTopics.some((t) => t.id === i.topicId))} topics={nbTopics} prefill={nbPrefill} onPrefillDone={() => setNbPrefill(null)} focus={nbFocus} context={{ itemId, taskId: current }} />}
-      {liveHere && race && user && learnerId && <RacePhone classId={classId} race={race} uid={user.uid} learnerId={learnerId} />}
-      {liveHere && live?.poll && user && <PollCard classId={classId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
+      {liveHere && race && user && learnerId && <RacePhone classId={classId} itemId={itemId} race={race} uid={user.uid} learnerId={learnerId} />}
+      {liveHere && live?.poll && user && <PollCard classId={classId} itemId={itemId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
       <div className={'lesson-layout learner' + panels.cls}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
@@ -870,7 +881,14 @@ export function LearnerLesson() {
         </div>
         {item?.locked && (
           <div className="locked-lesson">
-            <strong>This lesson is locked.</strong> Your teacher will open it soon.
+            {examState === 'running' ? <>
+              <strong>Your teacher has closed this exam for now.</strong>{' '}
+              {keptHere ? 'What you wrote last is kept on this device. Stay on this page.' : 'What you wrote is saved.'}{' '}
+              {left !== null ? `Your time is still running: ${fmt(left)}. When it ends, we hand in your exam.` : 'You can go on when your teacher opens it again.'}
+            </> : examState === 'submitted' ? <><strong>Your exam is handed in.</strong> The lesson is closed for now.</> : <>
+              <strong>This lesson is closed for now.</strong> Your teacher can open it again.
+              {keptHere && ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.'}
+            </>}
           </div>
         )}
         {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
@@ -1022,11 +1040,11 @@ export function LearnerLesson() {
                   selfId={learnerId}
                   received={received}
                   boardMe={user && profile?.role === 'learner' ? { classId, taskId: current, itemId, uid: user.uid, name: profile.displayName, selfId: learnerId, people: classmates, practice: isSelfPractice(item?.type) } : undefined}
-                  onSharedReset={(pickId) => drawShared(classId, current, pickId, [], [], (shared[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
+                  onSharedReset={(pickId) => drawShared(classId, itemId, current, pickId, [], [], (shared[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                   onOpenTask={openLinkedTask}
                   taskState={linkedTaskState}
-                  onSharedDraw={(pickId, next, seq) => drawShared(classId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
+                  onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
                 /></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
@@ -1102,7 +1120,7 @@ export function LearnerLesson() {
             itemUnavailable ? (
               <div className="frame-inner" role="alert">
                 <NotHere title={itemLoadState === 'missing' ? 'You can’t open this lesson now' : 'We couldn’t open this lesson'} home={!session && itemLoadState === 'missing'} action={itemLoadState !== 'missing' && <button className="btn primary" type="button" onClick={() => window.location.reload()}>Try again</button>}>
-                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? 'Ask your teacher.' : 'Check your internet, then try again.'}
+                  {outOfClass ? tr(NOT_IN_CLASS) : itemLoadState === 'missing' ? `Ask your teacher.${keptHere ? ' What you wrote last is kept on this device. Come back here when the lesson is open, and we’ll save it.' : ''}` : 'Check your internet, then try again.'}
                 </NotHere>
               </div>
             ) : tasksLoading ? (

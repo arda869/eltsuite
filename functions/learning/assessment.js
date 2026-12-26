@@ -26,6 +26,13 @@ export async function topicLetsIn(root, item, now = Date.now()) {
   return live.get('itemId') === item.id && (live.get('updatedAt')?.toMillis?.() ?? 0) > now - 3 * 3600_000;
 }
 
+/** Whether a learner's lesson takes answers now: it isn't hidden or locked, and its topic lets it in. `task` too, when there is one. */
+export async function lessonTakes(root, item, task = null, now = Date.now()) {
+  if (!item.exists || item.get('hidden') || item.get('locked')) return false;
+  if (task && (!task.exists || task.get('hidden') || task.get('locked'))) return false;
+  return topicLetsIn(root, item, now);
+}
+
 // A task's content, key and class picks: what is needed to score it for anybody.
 export async function readTask(root, taskRef, t) {
   const content = t.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : t.content;
@@ -207,6 +214,9 @@ export async function resubmitCorrectionForLearner(db, auth, data, now = Date.no
     const answer = await tx.get(answerRef);
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('learnerId') !== member.get('learnerId')) throw denied();
     const correction = answer.get('corrections')?.[questionId];
+    const itemRef = root.collection('items').doc(String(answer.get('itemId')));
+    const [item, task] = await Promise.all([itemRef.get(), itemRef.collection('tasks').doc(taskId).get()]);
+    if (!await lessonTakes(root, item, task, now)) throw new HttpsError('failed-precondition', 'This lesson is closed for now. Your teacher can open it again.');
     if (correction?.status !== 'open') throw new HttpsError('failed-precondition', 'The teacher has not asked for a correction to this answer.');
     tx.update(answerRef, { [`corrections.${questionId}`]: { ...correction, status: 'resubmitted', at: now }, waiting: true });
     return { saved: true };
@@ -340,9 +350,9 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
   const member = await root.collection('members').doc(uid).get();
   if (!member.exists) throw denied();
   const exam = await readExam(root, scope, data.itemId);
-  if (!exam.settings || exam.item.get('hidden') || exam.item.get('locked')
-      || (!exam.whole && (exam.task.get('hidden') || exam.task.get('locked')))) throw denied();
-  if (action === 'start' && !await topicLetsIn(root, exam.item, now)) throw denied();
+  if (!exam.settings) throw denied();
+  // A closed exam can't be started. One that has started can still be handed in, so a lock never costs a learner their paper.
+  if (action === 'start' && !await lessonTakes(root, exam.item, exam.whole ? null : exam.task, now)) throw denied();
   const runRef = root.collection('examRuns').doc(`${scope}_${uid}`);
   const result = await db.runTransaction(async tx => {
     const existing = await tx.get(runRef);

@@ -46,7 +46,7 @@ export class ResponseSaveQueue {
     /** Given the answers changed here only. Answers it gives back are newer ones from another device, kept in place of these. */
     private readonly save: (base: ResponseBase, responses: Responses, change: SaveChange) => Promise<void | Responses>,
     private readonly changed: () => void,
-    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage,
+    private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & Partial<Pick<Storage, 'key' | 'length'>> = localStorage,
     private readonly now: () => number = Date.now,
     /** Told about answers of this device that gave way to newer ones: the words as they were here. */
     private readonly gaveWay: (taskId: string, mine: Responses) => void = () => {},
@@ -78,6 +78,15 @@ export class ResponseSaveQueue {
       this.schedule(taskId);
       return parsed.responses;
     } catch { return null; }
+  }
+  /** The tasks with answers kept on this device that the database doesn't have: written without a connection, or as the
+   *  lesson was closed. */
+  waiting(): string[] {
+    const found = new Set([...this.entries.keys()].filter(id => this.hasUnsaved(id))), start = this.key('');
+    try {
+      for (let i = 0; i < (this.storage.length ?? 0); i++) { const k = this.storage.key?.(i); if (k?.startsWith(start) && k.length > start.length) found.add(k.slice(start.length)); }
+    } catch { /* What can't be read isn't sent. */ }
+    return [...found];
   }
   /** `changed`: the answers this change is about. Without it, those that differ from what was here. */
   update(base: ResponseBase, responses: Responses, changed?: string[]) {

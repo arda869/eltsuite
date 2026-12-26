@@ -83,7 +83,7 @@
               "r": {
                 "$version": {
                   "$question": {
-                    ".write": "auth != null && (root.child('copies').child($classId).child($task).child('who').child(auth.uid).val() === $copy || $copy === 'l-' + auth.uid) && newData.exists() && !root.child('copies').child($classId).child($task).child('c').child($copy).child('done').child($version).exists()",
+                    ".write": "auth != null && (root.child('copies').child($classId).child($task).child('who').child(auth.uid).val() === $copy || $copy === 'l-' + auth.uid) && newData.exists() && !root.child('copies').child($classId).child($task).child('c').child($copy).child('done').child($version).exists() && !root.child('copies').child($classId).child($task).child('shut').exists()",
                     ".validate": "newData.hasChildren(['v', 'b', 't']) && newData.child('v').isString() && newData.child('v').val().length <= 100000 && newData.child('b').val() === auth.uid && newData.child('t').isNumber()"
                   }
                 }

@@ -5,6 +5,7 @@ import { db } from './firebase';
 // Peer feedback a learner has chosen (or been asked) to send to a classmate.
 export type SentFeedback = {
   taskId: string;
+  itemId?: string; // the lesson it is in: a closed one takes no new feedback
   blockId: string;
   from: string; // giver learnerId
   fromName: string;

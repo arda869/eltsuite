@@ -11,6 +11,7 @@ try {
     const db = ctx.firestore();
     await setDoc(doc(db, 'classes', 'class1'), { teacherId: 'teacher' });
     await setDoc(doc(db, 'classes', 'class1', 'members', 'learner'), { learnerId: 'L1' });
+    await setDoc(doc(db, 'classes', 'class1', 'items', 'item1'), { type: 'flashcards', hidden: false, locked: false });
     await setDoc(doc(db, 'classes', 'class1', 'members', 'other'), { learnerId: 'L2' });
   });
   const learner = env.authenticatedContext('learner').firestore();

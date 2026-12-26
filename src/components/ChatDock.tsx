@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { autoFocusOk } from '../lib/keys';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { withShownNames, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, openChat, type Chat, type Person } from '../lib/chat';
+import { withShownNames, chatError, isSelf, chatTitle, chime, isQuiet, markGot, unreadIn, useChats, openChat, type Chat, type Person } from '../lib/chat';
 import { useTeacherClasses } from '../lib/coteach';
 import { useDirectory, whoLine } from '../lib/directory';
 import { strongAccent } from '../lib/lessonStyle';
@@ -445,8 +445,8 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     setError('');
     try {
       onOpen(await openChat(dir.me, [p]));
-    } catch {
-      setError('We couldn’t open this chat just now. Check your connection and try again.');
+    } catch (e) {
+      setError(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
     } finally {
       setBusy('');
     }

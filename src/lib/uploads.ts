@@ -47,16 +47,16 @@ export async function shrinkPhoto(f: File): Promise<File> {
   }
 }
 
-export async function sendFile(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void): Promise<SentFile> {
+export async function sendFile(classId: string, owner: string, learnerId: string, taskId: string, f: File, onProgress?: (p: number) => void, /** The lesson it is sent in: a closed one takes no new files. */ itemId = ''): Promise<SentFile> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const ref = doc(collection(db, 'classes', classId, 'files'));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
   for (let k = 0; k < parts; k++) {
     const chunk = bytes.subarray(k * PART, (k + 1) * PART);
-    await setDoc(fileRef(classId, `${ref.id}_p${k}`), { owner, part: k, data: toBase64(chunk) });
+    await setDoc(fileRef(classId, `${ref.id}_p${k}`), { owner, part: k, data: toBase64(chunk), ...(itemId ? { itemId } : {}) });
     onProgress?.((k + 1) / (parts + 1));
   }
-  const rec = { owner, learnerId, taskId, name: f.name, type: f.type || 'application/octet-stream', size: bytes.length, parts, createdAt: serverTimestamp() };
+  const rec = { owner, learnerId, taskId, ...(itemId ? { itemId } : {}), name: f.name, type: f.type || 'application/octet-stream', size: bytes.length, parts, createdAt: serverTimestamp() };
   await setDoc(ref, rec);
   onProgress?.(1);
   return { id: ref.id, name: f.name, type: rec.type, size: bytes.length, parts };
