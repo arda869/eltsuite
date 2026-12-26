@@ -17,6 +17,8 @@ export type Cover = {
   colour?: string;
   /** Exam Prep: what the paper has in it. */
   counts?: { parts: number; questions: number };
+  /** What is opening. A game’s cover has the game’s own picture under it. */
+  what?: 'lesson' | 'game';
 };
 
 export const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -53,7 +55,7 @@ export function coverHtml(c: Cover): string {
   const n = c.counts, count = n ? [`${n.parts} ${n.parts === 1 ? 'part' : 'parts'}`, n.questions ? `${n.questions} ${n.questions === 1 ? 'question' : 'questions'}` : ''].filter(Boolean).join(' · ') : '';
   const words = `<div class="cv-words">${c.kicker ? `<div class="cv-k">${e(c.kicker)}</div>` : ''}<div class="cv-t" data-size="${sizeOf(c.title)}"><span id="offline-cover-title">${e(c.title)}</span></div>${c.style === 'exam' && count ? `<div class="cv-n">${count}</div>` : ''}${c.by ? `<div class="cv-by">${e(c.by)}</div>` : ''}</div>`;
   const inside = c.style === 'exam' ? `<div class="cv-paper">${art}${LOGO}${words}</div>` : c.style === 'young' ? `${art}<div class="cv-plate">${OWL}${words}</div>` : art + words;
-  return `<div id="offline-loading" class="cv cv-${c.style}" style="--cv-a:${/^#[0-9a-f]{6}$/i.test(c.colour ?? '') ? c.colour : '#d98f63'};--cv-s:${strongAccent(c.colour ?? '#d98f63')}"><div class="cv-ground"></div>${c.style === 'exam' ? '' : LOGO}${inside}<div class="cv-foot"><span id="offline-loading-message" class="cv-say" role="status">Opening your lesson…</span><span class="cv-line" aria-hidden="true"><i id="offline-loading-bar"></i></span></div></div>`;
+  return `<div id="offline-loading" class="cv cv-${c.style}" style="--cv-a:${/^#[0-9a-f]{6}$/i.test(c.colour ?? '') ? c.colour : '#d98f63'};--cv-s:${strongAccent(c.colour ?? '#d98f63')}"><div class="cv-ground"></div>${c.style === 'exam' ? '' : LOGO}${inside}<div class="cv-foot"><span id="offline-loading-message" class="cv-say" role="status">Opening your ${c.what ?? 'lesson'}…</span><span class="cv-line" aria-hidden="true"><i id="offline-loading-bar"></i></span></div></div>`;
 }
 
 const EASE = 'cubic-bezier(.22,.8,.3,1)';

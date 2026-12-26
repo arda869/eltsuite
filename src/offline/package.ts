@@ -4,6 +4,7 @@ import type { Density } from '../lib/worksheet';
 import type { LessonStyle } from '../lib/lessonStyle';
 import type { YoungIconSetting } from '../lessons/young';
 import type { JSONContent } from '@tiptap/react';
+import type { MiniGame, MiniLook } from '../minigames/model';
 
 // What a downloaded lesson carries (made in export.ts, read in player.tsx).
 
@@ -52,6 +53,24 @@ export type OfflinePackage = {
   textScale?: number;
   displayTheme?: 'light' | 'dark';
   reading?: { font?: string; contrast?: boolean; focus?: boolean; letter?: number; line?: number };
+};
+
+/** What a game downloaded on its own carries (made in gameExport.ts, read in src/offline/game). */
+export type GamePackage = {
+  /** Made for this file only: the game going on, and the best score, are kept on this device under it. */
+  id: string;
+  title: string;
+  /** What the game is called: “Word bridge”. */
+  name: string;
+  made: string;
+  look: MiniLook;
+  credit: { by: string; note: string };
+  /** Its picture, by game and look, for the screen it starts from. */
+  games: Record<string, string>;
+  /** A minigame, as a link to play gives it (forGuest). Its pictures and recordings are named by their place in the file. */
+  mini?: MiniGame;
+  /** Or a game with cards or boards: the element of the lesson, played against the computer. */
+  table?: JSONContent;
 };
 
 /** Pictures and recordings stand in the file on their own, once each, and the lesson points at them. */

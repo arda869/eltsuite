@@ -1,0 +1,6 @@
+/* A game downloaded on its own (shell.tsx): the page is the game's, so it never scrolls. */
+html, body { height: 100%; overscroll-behavior: none; }
+html:root .mini-guest.is-playing { height: 100vh; height: 100dvh; }
+/* The table of Go fish and the boards fill the place a minigame has. */
+.mini-stage > .ca { box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.mini-best { margin: 0; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import type { MiniLook } from '../minigames/model';
 import { Sounds, type Sound } from '../minigames/sound';
 import { MINI_WHOLE } from '../minigames/together';
