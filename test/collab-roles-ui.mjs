@@ -75,7 +75,7 @@ const cases = {
   },
   'a comment sent offline that was refused: its words are still somewhere': async (arda, lena, start) => {
     const id = await start({ lena: 'comment' });
-    await lena.off(); await lena.p.keyboard.press('Control+Alt+m'); await lena.p.getByRole('textbox', { name: 'Your comment' }).fill('Could we leave later?'); await lena.p.keyboard.press('Enter');
+    await lena.off(); await lena.p.keyboard.press('Control+Alt+m'); await lena.p.getByRole('textbox', { name: 'Write a comment' }).fill('Could we leave later?'); await lena.p.keyboard.press('Enter');
     await setRole(id, 'lena', null); await wait(800); await lena.on();
     await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'), 40000); await wait(3000);
     assert.ok(!(await screen(lena.p)).includes('Your words are still here') || (await lena.p.getByText('Could we leave later?').count()) > 0, 'the page says the words are there, and they aren’t');

@@ -616,7 +616,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const dom = editor.view.dom as HTMLElement;
     const click = (e: MouseEvent) => {
       const m = (e.target as HTMLElement).closest?.('[data-comment]');
-      if (m && window.getSelection()?.isCollapsed !== false) setActiveComment(m.getAttribute('data-comment'));
+      if (m) window.setTimeout(() => { if (window.getSelection()?.isCollapsed !== false) setActiveComment(m.getAttribute('data-comment')); }); // words still chosen from before are let go of just after the press
     };
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM') { e.preventDefault(); commentNow.current(); }

@@ -42,7 +42,7 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
   return (
     <div className="cx-write" onClick={(e) => e.stopPropagation()}>
       <div className="cx-box">
-        <textarea ref={box} rows={1} value={value} aria-label={label} placeholder={label} enterKeyHint="send" aria-expanded={n > 0} aria-controls={n ? list : undefined} aria-activedescendant={n && (who.length || on) ? `${list}-${at}` : undefined}
+        <textarea ref={box} rows={1} value={value} aria-label={label} placeholder={label} enterKeyHint="send" aria-autocomplete="list" aria-controls={n ? list : undefined} aria-activedescendant={n && (who.length || on) ? `${list}-${at}` : undefined}
           onFocus={() => setHere(true)} onBlur={() => { setHere(false); place.setTyping(null); }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onChange={(e) => { onChange(e.target.value); setCaret(e.target.selectionStart); setOn(0); setShut(''); place.setTyping(e.target.value.trim() ? note : null); }}

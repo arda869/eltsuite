@@ -54,7 +54,7 @@ try {
   await assertSucceeds(updateDoc(doc(reviewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.reviewer': deleteField() }));
   await assertFails(updateDoc(doc(reviewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.owner': deleteField() }));
   await assertFails(updateDoc(doc(reviewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.editor': 'heart' }));
-  await assertFails(updateDoc(doc(reviewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.reviewer': 'heart', done: true }));
+  await assertFails(updateDoc(doc(reviewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.reviewer': 'heart', done: false }));
   await assertFails(updateDoc(doc(viewer, 'sharedDocs', id, 'comments', 'by-editor'), { 're.viewer': 'heart' }));
   await assertFails(updateDoc(doc(stranger, 'sharedDocs', id, 'comments', 'by-editor'), { 're.stranger': 'heart' }));
 
