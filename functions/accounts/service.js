@@ -86,7 +86,7 @@ export async function processDeletion(db, identities, realtime, uid) {
       if (lessonCode) await dropLessonCode(db, lessonCode, claim => claim.get('classId') === c.id);
       await purge(c.ref);
     }
-    for (const collection of ['sharedDocs', 'sharedFolders', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessions']) {
+    for (const collection of ['sharedDocs', 'sharedFolders', 'guides', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessions']) {
       for (const item of (await db.collection(collection).where('owner', '==', uid).get()).docs) {
         const key = collection === 'sharedDocs' && item.get('docKey')?.replace(/[.#$[\]]/g, '_');
         if (key && await ownsWords(db, realtime, key, { id: item.id, owner: uid, createTime: item.createTime })) await realtime.ref('collab/' + key).remove();

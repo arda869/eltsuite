@@ -1,3 +1,4 @@
+import { cleanFeedback, feedbackMissing } from '../ai/feedback-choice.js';
 export function validateActivity(d) {
   for (const [key, max] of [['title',120],['scenario',1500],['learnerRole',200],['partnerRole',200],['level',30]]) {
     if (typeof d?.[key] !== 'string' || !d[key].trim() || d[key].length > max) throw Error(`Add ${key} within ${max} characters.`);
@@ -11,7 +12,10 @@ export function validateActivity(d) {
   if(!Array.isArray(focusOptions)||focusOptions.length>4||(feedbackMode==='learner'&&!focusOptions.length)||focusOptions.some(s=>typeof s!=='string'||!s.trim()||s.length>300)||new Set(focusOptions.map(s=>s.trim().toLowerCase())).size!==focusOptions.length)throw Error('Add one to four different feedback choices, up to 300 characters each.');
   const lessonId=typeof d.lessonId==='string'?d.lessonId:'';
   if((lessonId&&!/^[\w-]{1,100}$/.test(lessonId))||(feedbackMode==='lesson'&&!lessonId))throw Error('Open this task in a lesson to use its focus.');
-  return {...Object.fromEntries(['title','scenario','learnerRole','partnerRole','level','seconds'].map(k=>[k,d[k]])),focus,feedbackMode,focusOptions:focusOptions.map(s=>s.trim()),lessonId};
+  // What learners get back. An older conversation has no choice, and stays as it was.
+  const feedback=cleanFeedback(d.feedback),lack=feedback?feedbackMissing(feedback):'';
+  if(lack)throw Error(lack);
+  return {...Object.fromEntries(['title','scenario','learnerRole','partnerRole','level','seconds'].map(k=>[k,d[k]])),focus,feedbackMode,focusOptions:focusOptions.map(s=>s.trim()),lessonId,...(feedback?{feedback}:{})};
 }
 export function selectFocus(config, choice, lessonFocus) {
   if(config.feedbackMode==='learner') {
