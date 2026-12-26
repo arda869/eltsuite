@@ -161,6 +161,18 @@ recounted every 15 minutes by `scripts/space.mjs`; call minutes come from Daily 
 which also pauses the organisation's class rooms past the limit (`video.paused`); the rules stop new
 calls (`callRooms`), new teachers joining and codes being made past the limits.
 
+## Two teachers in one task, and marking again
+
+The editor saves a task through `src/lib/saveTogether.ts`: a transaction that looks at what is there first. What two
+teachers (or two tabs) changed goes together (`taskMerge.ts`: questions, paragraphs, title, instruction); the same part
+changed by both saves nothing until the teacher chooses, and the one not chosen goes to Version history. A colleague's
+saves come into the open task by themselves (`src/editor/bringIn.ts`). `save` on a task names its last save. Who is
+changing what is in the lesson's `private/editing` (`editingNow.ts`), said beside the lesson's name.
+
+When an answer key changes, `functions/learning/remark.js` waits until it has settled and marks saved scores again
+with `resultOf`. It writes only what marking wrote, never answers, hand marks or comments; an exam's scores stay in
+`examMarks` until released. The teacher hears it through the lesson's `private/remarked` (`src/lib/remarked.ts`).
+
 ## Pictures
 
 A picture is added from one window everywhere (`src/editor/Picture.tsx`): My Files, Upload, Make a
