@@ -13,7 +13,7 @@ import MapEditor from '../figures/MapEditor';
 import { blankChart, blankMap, cloneFigure } from '../figures/figureTemplates';
 import type { Figure } from '../figures/figures';
 import { DEFAULT_CODES, type Annotation } from '../lib/annotations';
-import { AREAS, writeOf, type WriteContent } from './model';
+import { AREAS, ownName, writeOf, type WriteContent } from './model';
 import { figureNode, writingNode } from './nodes';
 import type { HalfProps } from './TalkFile';
 import { NameField } from './TalkFile';
@@ -52,7 +52,7 @@ export default function WriteFile({ d, title, tool, canEdit, onChange, onTitle, 
     { label: 'One of my charts or maps…', icon: 'files', onClick: () => setMine(true) },
   ]);
   const form = !canEdit ? null : <>
-    <NameField {...{ title, onTitle, onRename }} />
+    <NameField {...{ title, onTitle, onRename }} own={() => ownName('write', tool)} />
     <label className="field"><span>What learners read</span><textarea rows={4} value={w.prompt} maxLength={4000} placeholder="Write the task here." onChange={(e) => set({ prompt: e.target.value })} /></label>
     <div className="xt-adds">
       {w.picture ? <><button type="button" className="btn" onClick={() => setPicking(true)}><UiIcon name="picture" size={16} /> Change the picture</button><button type="button" className="btn" onClick={() => set({ picture: '', pictureAlt: '', pictureCredit: '' })}>Take the picture out</button></> : <button type="button" className="btn" onClick={() => setPicking(true)}><UiIcon name="picture" size={16} /> Add a picture</button>}

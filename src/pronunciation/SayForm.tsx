@@ -17,7 +17,7 @@ const parts = (w: string) => (w.toLowerCase().replace(/e$/, '').match(/[aeiouy]+
 const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
 
 export function SayForm({ value: a, space, onChange, name, disabled }: { value: SayAttrs; /** Where its sounds are kept: a class, or a file. */ space: string; onChange: (p: Partial<SayAttrs>) => void; /** The Name or Title field. */ name?: ReactNode; disabled?: boolean }) {
-  const id = useId(), cards = cardsFor(a.language), empty = !a.text.trim() && !a.pairs.length;
+  const id = useId(), list = useRef<HTMLUListElement>(null), cards = cardsFor(a.language), empty = !a.text.trim() && !a.pairs.length;
   const areas = areasFor(a.language).map((x) => x.name), words = [...new Set(wordsOf(a.text).map((w) => w.word))];
   const wantsStress = Object.keys(a.stress).length > 0 || (a.feedback.kind === 'areas' && a.feedback.areas.some((x) => areaByName(x)?.id === 'stress')), long = words.filter((w) => parts(w) > 2);
   const pair = (i: number, p: Partial<{ a: string; b: string }>) => onChange({ pairs: a.pairs.map((x, j) => (j === i ? { ...x, ...p } : x)) });
@@ -32,11 +32,11 @@ export function SayForm({ value: a, space, onChange, name, disabled }: { value: 
       </div>
       {empty && !disabled && <div className="sy-part"><span id={id + 's'}>Start from</span><div className="sy-starts" role="group" aria-labelledby={id + 's'}>{cards.map((c) => <button key={c.id} type="button" className="btn small-btn" onClick={() => { const made = newSay(c.id); onChange({ ...made, language: a.language, feedback: a.feedback, title: a.title || made.title }); }}>{c.name}</button>)}</div><p className="sy-hint">Or write your own words below.</p></div>}
       <div className="sy-part"><span id={id + 'p'}>Words to tell apart</span>
-        {a.pairs.length > 0 && <ul className="sy-pairs" aria-labelledby={id + 'p'}>{a.pairs.map((p, i) => <li key={i}>
+        {a.pairs.length > 0 && <ul ref={list} className="sy-pairs" aria-labelledby={id + 'p'}>{a.pairs.map((p, i) => <li key={i}>
           <input value={p.a} maxLength={40} disabled={disabled} aria-label={`Words ${i + 1}, the first word`} placeholder="sit" onChange={(e) => pair(i, { a: e.target.value })} />
           <input value={p.b} maxLength={40} disabled={disabled} aria-label={`Words ${i + 1}, the second word`} placeholder="seat" onChange={(e) => pair(i, { b: e.target.value })} />
           <button type="button" className="icon-btn" aria-label={`Take out ${p.a || 'these words'}${p.b ? ` and ${p.b}` : ''}`} disabled={disabled} onClick={() => onChange({ pairs: a.pairs.filter((_, j) => j !== i) })}><UiIcon name="close" size={16} /></button></li>)}</ul>}
-        {!disabled && a.pairs.length < 12 && <div><button type="button" className="btn small-btn" onClick={() => onChange({ pairs: [...a.pairs, { a: '', b: '' }] })}><UiIcon name="plus" size={16} /> Add two words</button></div>}
+        {!disabled && a.pairs.length < 12 && <div><button type="button" className="btn small-btn" onClick={() => { onChange({ pairs: [...a.pairs, { a: '', b: '' }] }); requestAnimationFrame(() => list.current?.querySelector<HTMLInputElement>('li:last-child input')?.focus()); }}><UiIcon name="plus" size={16} /> Add two words</button></div>}
       </div>
       <label className="field"><span>What learners record</span><textarea rows={2} value={a.text} maxLength={400} disabled={disabled} placeholder="They live near the station, but they leave early." onChange={(e) => onChange({ text: e.target.value })} /></label>
       {words.length > 1 && <label className="field"><span>The word that matters most</span><NSelect aria-label="The word that matters most" value={words.includes(a.main) ? a.main : ''} disabled={disabled} onChange={(e) => onChange({ main: e.target.value })}><option value="">None</option>{words.map((w) => <option key={w} value={w}>{w}</option>)}</NSelect></label>}
