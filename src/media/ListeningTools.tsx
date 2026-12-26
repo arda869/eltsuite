@@ -1,3 +1,4 @@
+import { AiButton } from '../components/AiMark';
 import './listening.css';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -51,7 +52,7 @@ function useVoices(p: Project, sources: Record<string, Float32Array>, rate: numb
   }, [need, peaks, sources, rate]);
 }
 
-export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker, onEven, onRepeats, onShorten, onSlower }: {
+export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker, onEven, onRepeats, onShorten, onSlower, onAgain }: {
   p: Project;
   heard: { project: Project; sources: Record<string, Float32Array> };
   rate: number;
@@ -62,6 +63,7 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
   onRepeats: (how: 'line' | number) => void;
   onShorten: (pauses: Span[], keep: number) => void;
   onSlower: () => void;
+  /** Only where AI voices speak. */ onAgain?: () => void;
 }) {
   const points = pausePoints(p), voices = p.tracks.filter((t) => canEven(t) && t.clips.some((c) => c.src !== 'silence'));
   const spoken = spokenLines(p).length > 0;
@@ -104,6 +106,10 @@ export function ListeningTools({ p, heard, rate, levels, onMarker, onOpenMarker,
           <button type="button" className="btn small-btn" disabled={!pauses?.length} onClick={() => pauses && onShorten(pauses, keep)}>{pauses?.length ? `Shorten ${pauses.length} ${pauses.length === 1 ? 'pause' : 'pauses'}` : 'Shorten pauses'}</button>
           <span className="hint" role="status">{!pauses ? 'Looking for pauses…' : pauses.length ? '' : 'None that long'}</span>
         </span>
+      </>)}
+      {onAgain && fold('again', 'Another way of speaking', '', <>
+        <span className="hint">The same words, said another way. It is a new recording, and this one stays as it is.</span>
+        <AiButton type="button" className="btn small-btn lt-fit" onClick={onAgain}>Make it again as…</AiButton>
       </>)}
       {fold('slower', 'Slower version', '', <>
         <span className="hint">For a lower level. It is a new recording, and this one stays as it is.</span>

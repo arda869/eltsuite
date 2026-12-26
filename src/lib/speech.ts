@@ -2,8 +2,9 @@ import { spoken } from '../../functions/emoji/teaching.js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 import { liveCallable } from '../ai/live/run';
+import type { Way } from '../../functions/speech/ways.js';
 export const SPEECH_VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse', 'alloy', 'ballad', 'echo', 'shimmer'];
-export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string };
+export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string; way?: Way };
 export type SpeechTake = { samples: Float32Array; rate: number; transcript: string };
 export type SpeechVoice = { id: string; label: string; previewURL?: string; nativeAccent?: string };
 export type SpeechVoiceOptions = { provider: 'OpenAI' | 'ElevenLabs' | 'Google Cloud'; model: string; voices: SpeechVoice[]; supportsAccent: boolean; supportsDirections: boolean };
@@ -34,5 +35,5 @@ export async function transcribeRecording(samples: Float32Array, rate: number) {
   return response.data.segments;
 }
 
-type DialogueBrief = {situation:string;focus:string;level:string;turns:number;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext};
+type DialogueBrief = {situation:string;focus:string;level:string;turns:number;way:Way;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext};
 export const draftDialogue = liveCallable<DialogueBrief,{lines:{speaker:string;text:string;direction:string}[]}>('recordingDialogue',{timeout:240000});

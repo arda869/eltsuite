@@ -4,6 +4,7 @@ import { validateSpeech } from './contract.js';
 import { generateSpeech } from './provider.js';
 import { authorizeTeacher, reserveSpeech } from './access.js';
 import { getVoiceConfiguration } from './voices.js';
+import { getFirestore } from 'firebase-admin/firestore';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 export { recordingTranscript } from './transcribe.js';
 export const recordingVoiceOptions = onCall({ region: 'us-central1', secrets: [], maxInstances: 3, concurrency: 4, timeoutSeconds: 30, memory: '256MiB' }, async req => {

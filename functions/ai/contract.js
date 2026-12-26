@@ -1,3 +1,4 @@
+import { isWay } from '../speech/ways.js';
 import { sourceSchema } from './research.js';
 // Shared, dependency-free validation for the pilot. Never trust model or browser output.
 export const methods = ['Recommend', 'PPP', 'TTT', 'Task-based', 'Guided discovery', 'Text-based', 'Skills'];
@@ -78,9 +79,10 @@ export function validateBrief(b, training = false) {
   if (!(training ? ['Foundation','Developing','Experienced','Mixed experience'] : ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).includes(b.level) || !(training?['Recommend','Experiential input','Exam preparation','Reflective practice','Workshop']:methods).includes(b.methodology)) throw Error('Choose a level and approach.');
   if (!Number.isInteger(b.duration) || b.duration < 15 || b.duration > 180) throw Error('Choose 15–180 minutes.');
   if (b.topic !== undefined && (typeof b.topic !== 'string' || b.topic.length > 2000)) throw Error('Shorten the optional topic.');
+  if (b.listeningWay !== undefined && !isWay(b.listeningWay)) throw Error('Choose how people speak in a listening.');
   const additionalObjectives = b.additionalObjectives ?? [];
   if (!Array.isArray(additionalObjectives) || additionalObjectives.some(x => typeof x !== 'string' || x.length > 2000) || additionalObjectives.join('').length > 12000) throw Error('Keep additional objectives within 12,000 characters.');
-  return { ...(additionalObjectives.length?{additionalObjectives: additionalObjectives.map(x=>x.trim()).filter(Boolean)}:{}), topic: b.topic || '', objectives: b.objectives, context: b.context, level: b.level, methodology: b.methodology, duration: b.duration };
+  return { ...(additionalObjectives.length?{additionalObjectives: additionalObjectives.map(x=>x.trim()).filter(Boolean)}:{}), topic: b.topic || '', objectives: b.objectives, context: b.context, level: b.level, methodology: b.methodology, duration: b.duration, ...(b.listeningWay !== undefined ? { listeningWay: b.listeningWay } : {}) };
 }
 export function checkSequence(value, duration) {
   if (value.stages.reduce((sum, s) => sum + s.minutes, 0) !== duration) throw Error('Stage timings must add up to the lesson duration.');

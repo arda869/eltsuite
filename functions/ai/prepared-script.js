@@ -1,9 +1,11 @@
 import {createHash} from 'node:crypto';
 import {HttpsError} from 'firebase-functions/v2/https';
+import {takeId} from './listening-again.js';
+import {turnStarts} from '../speech/way-mix.js';
 import {FieldValue,Timestamp} from 'firebase-admin/firestore';
-export function preparedScript(lines,durations){
+export function preparedScript(lines,durations,starts){
  let at=0;
- return (lines??[]).map((line,i)=>{const seconds=durations?.[i];const timed=Number.isFinite(seconds)&&seconds>=0;const row={t:timed?at:null,text:String(line.text??'').trim(),...(line.speaker?{who:String(line.speaker)}:{}),...(timed?{e:at+seconds}:{})};if(timed)at+=seconds+.25;return row;}).filter(line=>line.text);
+ return (lines??[]).map((line,i)=>{const seconds=durations?.[i];if(starts)at=starts[i];const timed=Number.isFinite(seconds)&&seconds>=0;const row={t:timed?at:null,text:String(line.text??'').trim(),...(line.speaker?{who:String(line.speaker)}:{}),...(timed?{e:at+seconds}:{})};if(timed)at+=seconds+.25;return row;}).filter(line=>line.text);
 }
 // Called only after lessonAssistant checks the caller's teaching access to the class.
 // Recover supplied words from the matching saved generation, never transcribe or regenerate audio.
@@ -44,13 +46,13 @@ export async function restorePreparedScript(db,uid,classId,mediaId){
  if(!asset)throw new HttpsError('not-found','The original script could not be located automatically. Add a transcript in Media Editor; your audio is unchanged.');
  const lines=asset.get('lines')??[],durations=[];
  for(let i=0;i<lines.length;i++){
-  const take=await asset.ref.collection('takes').doc(String(i)).get();
+  const take=await asset.ref.collection('takes').doc(takeId(asset.get('round'),i)).get();
   const parts=take.get('parts');if(!Number.isInteger(parts)||parts<1||parts>100){durations.length=0;break;}
   const chunks=await take.ref.collection('parts').get();
   if(chunks.size!==parts){durations.length=0;break;}
   durations.push(chunks.docs.reduce((n,p)=>n+Buffer.byteLength(p.get('data')??'','base64'),0)/48000);
  }
- const script=preparedScript(lines,durations.length===lines.length?durations:undefined);
+ const script=durations.length===lines.length?preparedScript(lines,durations,asset.get('way')?turnStarts(durations,lines,asset.get('plain')?'natural':asset.get('way')):undefined):preparedScript(lines);
  if(!script.length)throw new HttpsError('not-found','This recording has no saved script. Add a transcript in Media Editor.');
  const retained=await db.runTransaction(async tx=>{const [current,privateDoc]=await Promise.all([tx.get(ref),tx.get(privateRef)]);if(!current.exists)throw new HttpsError('not-found','The recording was removed.');const existing=privateDoc.get('script');if(!existing?.length)tx.set(privateRef,{script,aiGenerated:true,updatedAt:Timestamp.now()});if(current.get('script')?.length)tx.update(ref,{script:FieldValue.delete()});return existing?.length?existing:script;});
  return {restored:true,script:retained};

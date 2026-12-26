@@ -19,6 +19,8 @@ import { resourceHubImportDraft, resourceHubImportStatus } from './resource-impo
 import { generateChecked } from './recovery.js';
 import { taskMediaContext, taskMediaGuidance, checkTaskMediaPlan, prepareActivityAssets } from './task-media.js';
 import { mediaRequests, mediaInstructions } from './media-contract.js';
+import { listeningAgain, listeningFacts } from './listening-again.js';
+import { scriptRules } from '../speech/ways.js';
 import { collectMemories, selectedMemories } from './memories.js';
 import { contentReviewStandard } from './pedagogy.js';
 import { dailyGlobalUsage } from './allowance.js';
@@ -87,14 +89,16 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if(j.get('classId')!==d.classId||j.get('action')!=='activities'||j.get('status')!=='completed')fail('Prepare activities first.');
     if(d.action==='retryMedia'){
       if(!id(d.assetId))fail('Choose an asset.');
-      await db.runTransaction(async tx=>{const ref=job.collection('media').doc(d.assetId),asset=await tx.get(ref);
+      if(d.listeningWay!==undefined&&j.get('createdItemId'))fail('This lesson is made already. Open the recording in Media Editor.');
+      if(d.listeningWay!==undefined)await listeningAgain(db,job.collection('media').doc(d.assetId),d.listeningWay,fail);
+      else       await db.runTransaction(async tx=>{const ref=job.collection('media').doc(d.assetId),asset=await tx.get(ref);
         const stale=['running','queued'].includes(asset.get('status'))&&Date.now()-((asset.get('startedAt')??asset.get('createdAt'))?.toMillis()??Date.now())>600000;
         if(asset.get('status')!=='failed'&&!stale)fail('This asset is already prepared or still running.');
         tx.update(ref,{status:'queued',error:''});
       });
     }
     const media=await job.collection('media').get();
-    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'Preparation was interrupted. Retry this asset.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??''}))};
+    return {...(d.action==='resumeActivities'?{creationType:j.get('creationType')??'lesson',activities:readGenerationResult(j.data()).activities,plan:j.get('sourcePlan'),brief:j.get('brief')??null,createdItemId:j.get('createdItemId')??''}:{}),media:media.docs.map(m=>({id:m.id,kind:m.get('kind'),title:m.get('title'),status:['running','queued'].includes(m.get('status'))&&Date.now()-((m.get('startedAt')??m.get('createdAt'))?.toMillis()??Date.now())>600000?'failed':m.get('status'),completedLines:m.get('completedLines')??0,totalLines:m.get('lines')?.length??0,error:m.get('error')||'Preparation was interrupted. Retry this asset.',mediaId:m.get('mediaId')??'',alt:m.get('alt')??'',credit:m.get('credit')??'',...listeningFacts(m.data())}))};
   }
   if (d.action === 'create') {
     if (!id(d.sourceRequestId)) fail('Prepare activities first.');
@@ -161,6 +165,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (!['outline', 'plan', 'activities'].includes(d.action) || !id(d.requestId)) fail('Choose a generation action.');
   if (!model.value()) throw new HttpsError('failed-precondition', 'Choose a model on the server before enabling generation.');
   try { checkModel(model.value()); } catch (e) { throw new HttpsError('failed-precondition', e.message); }
+  const way=brief.listeningWay,wayRules=way?'\n'+scriptRules(way):'';
   let revision;try{revision=revisionInput(d,brief,cls.get('kind')==='training');}catch(e){fail(e.message);}
   if(revision&&d.action==='plan'){d.outline=outlineFromPlan(revision.current);d.approved=true;}
   if (d.action === 'plan') {
@@ -248,7 +253,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
     if(payload.approvedOutline){payload.approvedOutline={...payload.approvedOutline};delete payload.approvedOutline.sourceEvidence;}
     if(payload.approvedPlan){payload.approvedPlan={...payload.approvedPlan};delete payload.approvedPlan.sourceEvidence;}
     let revisionSummary=resumed?.revisionSummary??'';
-    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: undefined, model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for self-practice (homework or practice) use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':'')) },
+    const first = resumed?{value:resumed[d.action],usage:resumed.usage??[]}:await generateChecked({generate,deadline:generationDeadline,repairTimeoutMs:d.action==='activities'?300000:90000, args: { apiKey: undefined, model: model.value(), schema: revision?revisionSchema:contract.schema, timeoutMs:Math.min(d.action==='activities'?300000:180000,generationDeadline-Date.now()), name: revision?'lesson_revision':d.action, input: revision?{brief,creationType,classMedia:payload.classMedia,currentDraft:payload.currentDraft,requestedChanges:revision.instructions,classProfile:payload.classProfile,trainingProfile:payload.trainingProfile,sourceEvidence:sources}:{...(d.action==='activities'?conversionInput(payload,contract.input.approvedStageSlots):payload),...contract.input}, instructions: taskMediaGuidance+'\n'+(revision?editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions:(d.action === 'activities' ? activityInstructions + (cls.get('kind')==='training'?trainingInstructions+trainingActivityInstructions:'') : (cls.get('kind')==='training'?trainingInstructions:teachingInstructions) + '\n' + mediaInstructions + '\nUse the main and additional learning objectives as priorities. Choose a suitable situation from the context; a topic is optional.\nCreation type is authoritative: for self-practice (homework or practice) use independent instructions. Use class profile and evidence when supplied; never invent evidence. Keep outlines concise.') + (revision?'\n'+revisionInstructions:contract.instructions)+(d.action==='activities'?'\nConvert the approved material faithfully. Do not add new factual claims or replace supplied texts. sourceAttributions are references for the already reviewed material; the full evidence is checked in the subsequent editorial pass.':''))+(d.action==='activities'?wayRules:'') },
       decode: value => {
         const revised=revision?applyRevision(revision.current,value,revision.schema):null;
         if(revision)revisionSummary=value.summary;
@@ -284,14 +289,14 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
           liveStage('check');
           const {reply,notes}=takeNotes(await generate(withNotes({apiKey:undefined,model:model.value(),schema:reviewSchema,name:'review',timeoutMs:Math.min(120000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile: payload.classProfile,trainingProfile:payload.trainingProfile,...(revision?{requestedChanges:revision.instructions}:{}),[d.action]:value},
-          instructions:`${editorialStandard}\n${contentReviewStandard}\nReturn exactly one evidence-based check for each of these 11 criteria: ${criteria}. This is a pre-media review: planned assets must have complete specifications/scripts, but do not claim to have inspected generated files.`},isLive())));
+          instructions:`${editorialStandard}\n${contentReviewStandard}\nReturn exactly one evidence-based check for each of these 11 criteria: ${criteria}. This is a pre-media review: planned assets must have complete specifications/scripts, but do not claim to have inspected generated files.${d.action==='activities'?wayRules:''}`},isLive())));
           found=notes;return reply;
         },
         repair: async (value,review,remaining) => {
           liveStage('change');for(const line of reviewNotes(found))liveNote(line,'found');
           const revised=await generate({apiKey:undefined,model:model.value(),schema:revisionSchema,name:'editorial_repair',timeoutMs:Math.min(180000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile:payload.classProfile,requestedChanges:revision?.instructions??'Repair every reported editorial defect while keeping all correct content.',currentDraft:value,editorialReview:review},
-          instructions:editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions+'\nRepair all reported defects and criteria below 4. Use targeted replacements. Preserve approved stage IDs, order, titles, aims, participation patterns and minutes. Preserve all correct content and source attributions. Fix dependent answer keys and scripts together. Do not merely claim a fix in notes.'});
+          instructions:editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions+'\nRepair all reported defects and criteria below 4. Use targeted replacements. Preserve approved stage IDs, order, titles, aims, participation patterns and minutes. Preserve all correct content and source attributions. Fix dependent answer keys and scripts together. Do not merely claim a fix in notes.'+(d.action==='activities'?wayRules:'')});
           try {const patched=applyRevision(value,revised.value,schema);return {...revised,value:d.action==='plan'?preserveStageContract(patched,revision?revision.current:d.outline,revision?['id','minutes']:undefined):patched};} catch(cause) {const error=new GenerationError('editorial_patch');error.detail=String(cause.message||'Invalid replacement').slice(0,500);error.usage=revised.usage;throw error;}
         },
         check: value => {
@@ -323,7 +328,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
       const settled = settleBudget(b.get('committedMicroUsd'), j.get('reservedMicroUsd')-(j.get('retainedMicroUsd')??0), result.usage);
       const assets=d.action==='activities'?await prepareActivityAssets(tx,{db,uid,cls},mediaRequests(result.activities)):[];
       tx.update(budget, { committedMicroUsd: settled.balance });
-      for(const asset of assets)tx.create(job.collection('media').doc(asset.id),{...asset,classId:d.classId,createdAt:Timestamp.now()});
+      for(const asset of assets)tx.create(job.collection('media').doc(asset.id),{...asset,...(way&&asset.kind==='audio'&&!asset.existing?{way}:{}),classId:d.classId,createdAt:Timestamp.now()});
       tx.update(job, { status: 'completed', checkpointJson:FieldValue.delete(),checkpointReservedMicroUsd:FieldValue.delete(),model: model.value(), costMicroUsd: settled.cost, ...encodeGenerationResult(result) });
     });
     return result;

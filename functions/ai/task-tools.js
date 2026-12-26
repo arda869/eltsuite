@@ -11,6 +11,9 @@ import { generate } from './provider.js';
 import { activitySchema, activityInstructions, checkActivities, nativeTask, taskCreationSchema, taskCreationCatalogue } from './activities.js';
 import { taskMediaContext, checkTaskMediaPlan, prepareActivityAssets, taskMediaGuidance } from './task-media.js';
 import { mediaRequests } from './media-contract.js';
+import { listeningAgain, listeningFacts } from './listening-again.js';
+import { isWay } from '../speech/ways.js';
+import { scriptRules } from '../speech/ways.js';
 import { trainingActivityInstructions, trainingActivitySchema } from './training.js';
 import { contentReviewStandard } from './pedagogy.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
@@ -94,7 +97,9 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   }
   if(d.action==='taskToolsRetryMedia') {
    if(!id(d.assetId))fail('Choose a media asset.');
-   const ref=job.collection('media').doc(d.assetId);const a=await ref.get();
+   const ref=job.collection('media').doc(d.assetId);
+   if(d.listeningWay!==undefined){if(old.appliedTaskId)fail('This task is in the lesson already. Open the recording in Media Editor.');await listeningAgain(db,ref,d.listeningWay,fail);return {status:'completed'};}
+   const a=await ref.get();
    if(!a.exists||!(a.get('status')==='failed'||['queued','running'].includes(a.get('status'))&&Date.now()-((a.get('startedAt')??a.get('createdAt'))?.toMillis?.()??Date.now())>600000))fail('This asset is already prepared or still running.');
    await ref.update({status:'queued',error:'',retriedAt:Timestamp.now()});return {status:'completed'};
   }
@@ -102,7 +107,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const result=readGenerationResult(old),media=await job.collection('media').get();
   const assets=media.docs.map(s=>({id:s.id,...s.data()}));
   if(result.activity&&!result.edited){result.activity.preparedMedia=assets.filter(a=>a.status==='ready').map(a=>({kind:a.kind,title:a.title,alt:a.alt??'',credit:a.credit??'',existing:a.existing===true,mediaId:a.mediaId}));result.native=previewNative(result);}
-  if(d.action==='taskToolsStatus')return {status:'completed',result,media:assets.map(a=>({id:a.id,title:a.title,status:['queued','running'].includes(a.status)&&Date.now()-((a.startedAt??a.createdAt)?.toMillis?.()??Date.now())>600000?'failed':a.status,error:a.error||'Preparation was interrupted. Retry this asset.'}))};
+  if(d.action==='taskToolsStatus')return {status:'completed',result,media:assets.map(a=>({id:a.id,title:a.title,status:['queued','running'].includes(a.status)&&Date.now()-((a.startedAt??a.createdAt)?.toMillis?.()??Date.now())>600000?'failed':a.status,error:a.error||'Preparation was interrupted. Retry this asset.',...listeningFacts(a)}))};
   if(result.ideas)fail('Choose an idea and generate the activity before applying it.');
   if(old.appliedTaskId)return {applied:true,taskId:old.appliedTaskId};
   if(assets.some(a=>a.status!=='ready'))fail('Wait for the activity images and recordings to finish before adding it.');
@@ -158,6 +163,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  if(!['answers','differentiate','next','edit'].includes(d.mode)||!['ideas','generate'].includes(d.step))fail('Choose a lesson tool.');
  if(typeof d.direction!=='string'||d.direction.length>2500)fail('Use a direction up to 2,500 characters.');
  if(d.mode==='edit'&&(d.step!=='generate'||!d.direction.trim()))fail('Describe the changes you want first.');
+ const way=d.step==='generate'&&['next','differentiate'].includes(d.mode)?d.listeningWay??undefined:undefined;
+ if(way&&!isWay(way))fail('Choose how people speak in a listening.');
  const all=await sources(item),selected=all.find(t=>t.id===d.taskId);
  if(!selected&&(['differentiate','edit'].includes(d.mode)||d.mode==='answers'&&d.scope!=='lesson'))fail('Select an activity first.');
  const scope=d.mode==='answers'&&d.scope==='lesson'?all:d.mode==='next'?all.filter(t=>!t.family||t.family===t.id):[selected];
@@ -201,6 +208,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   if(input.isFirstActivity)instructions+='\nThis lesson has no previous activities. Create a self-contained first activity using the teacher direction, lesson title, level and class goals. Supply all input and instructions it needs. Use any supplied classMedia when relevant. Do not assume the class has covered it before. Offer two distinct appropriate starting points when asked for ideas.';
   if(input.includeImage)instructions+='\nThe teacher requested a picture learners will use in this activity. Include exactly one image in mediaPlan. Use an existing Resources picture only when its metadata fits the task; otherwise request a new illustration or licensed photograph. Give learners a concrete action with the image. Do not claim the picture is already prepared; it must finish preparing before the activity is added.';
   instructions+='\n'+taskMediaGuidance;
+  if(way)instructions+='\n'+scriptRules(way);
   const checkValue=value=>{
    if(d.mode==='edit')applyTaskTextEdits(selected,value);
    else if(d.mode==='answers'){const seen=new Set();for(const e of value.entries){const m=missing.find(x=>x.taskId===e.taskId&&x.questionId===e.questionId);if(!m||seen.has(e.taskId+':'+e.questionId))throw Error('Return only missing answers, once per question.');seen.add(e.taskId+':'+e.questionId);checkedKey(taskQuestions(scope.find(t=>t.id===e.taskId).content).get(e.questionId),JSON.parse(e.answerJson));}}
@@ -232,7 +240,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved'),checked.usage);
    tx.update(budget,{committedMicroUsd:settled.balance});
    tx.update(job,{status:'completed',...encodeGenerationResult(result),completedAt:Timestamp.now()});
-   for(const asset of media)tx.create(job.collection('media').doc(asset.id),{...asset,classId:d.classId,createdAt:Timestamp.now()});
+   for(const asset of media)tx.create(job.collection('media').doc(asset.id),{...asset,...(way&&asset.kind==='audio'&&!asset.existing?{way}:{}),classId:d.classId,createdAt:Timestamp.now()});
    return media.map(({id,title,status})=>({id,title,status}));
   });
   return {status:'completed',result,media};

@@ -2,6 +2,7 @@ import { encodeMp3 } from '../lib/audioEncode';
 import { decodeSound, toMono } from '../lib/sound';
 import { loadManifest, saveSound, soundUrl } from '../lib/archive';
 import type { Project } from '../lib/mix';
+import { ROOM, roomSound } from '../../functions/speech/ways.js';
 
 // A saved recording keeps its tracks. Next to the mixed sound everyone plays, the file keeps every
 // raw sound its clips use (each its own media, saved once) and the project: tracks, clips, script
@@ -30,7 +31,7 @@ export function mp3Delay(rate: number): Promise<number> {
 
 // The raw sounds the clips use, which are not saved yet; then the project as text for the file.
 export async function saveTracks(classId: string, p: Project, sources: Record<string, Float32Array>, names: Record<string, string>, rate: number, saved: Map<string, TrackRef>, onProgress?: (q: number) => void): Promise<string> {
-  const used = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((id) => id !== 'silence' && sources[id]);
+  const used = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((id) => id !== 'silence' && id !== ROOM && sources[id]);
   const todo = used.filter((id) => !saved.has(id));
   const delay = todo.length ? await mp3Delay(rate) : 0;
   let done = 0;
@@ -72,5 +73,7 @@ export async function openProject(saved: SavedProject, onProgress?: (q: number) 
   }));
   const sources: Record<string, Float32Array> = {}, names: Record<string, string> = {};
   for (const [r, d] of loaded) { sources[r.id] = d; names[r.id] = r.name; }
+  // The room behind a Fast and messy listening is made here, not kept.
+  if (saved.project.tracks.some((t) => t.clips.some((c) => c.src === ROOM))) { sources[ROOM] = roomSound(rate); names[ROOM] = 'Room sound'; }
   return { project: saved.project, sources, names, refs: saved.sources, rate };
 }

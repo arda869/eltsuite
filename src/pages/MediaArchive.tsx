@@ -1,3 +1,4 @@
+import { WAY_NAMES } from '../../functions/speech/ways.js';
 import { keyHint } from '../lib/keys';
 import { FileFacts } from './FileFacts';
 import { newFileRows } from '../lib/newFileMenu';
@@ -1598,6 +1599,12 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
             <dd>{fmtTime(item.duration)}</dd>
           </>
         ) : null}
+        {item.way && (
+          <>
+            <dt>How people speak</dt>
+            <dd>{WAY_NAMES[item.way]}</dd>
+          </>
+        )}
         <dt>Used in</dt>
         <dd>
           {classes ? (

@@ -1,0 +1,18 @@
+export type Way = 'careful' | 'natural' | 'messy';
+export type Turn = { who: string; text: string; seconds?: number };
+export const WAYS: Way[];
+export const DEFAULT_WAY: Way;
+export const WAY_NAMES: Record<Way, string>;
+export const ROOM: 'room';
+export const ROOM_LEVEL: number;
+export function isWay(way: unknown): way is Way;
+export function scriptRules(way?: Way): string;
+export function delivery(way?: Way): string;
+export function voiceSettings(way?: Way): { speed: number; stability: number } | null;
+export function plainWords(text: string): string;
+export function messyWords(text: string, n?: number): string;
+export function wordsFor(text: string, way: Way, n?: number): string;
+export function sameFillers(text: string): string;
+export function turnGaps(turns: Turn[], way?: Way): number[];
+export function roomSound(rate: number, seconds?: number): Float32Array;
+export function wayTitle(title: string, way: Way, line?: number): string;

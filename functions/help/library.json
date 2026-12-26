@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.admin-hub-co-teachers.1",
+  "version": "2026-12-26.listening-ways.1",
   "articles": [
     {
       "id": "navigation",
@@ -2250,6 +2250,38 @@
       "benefit": "",
       "reviewedAt": "2026-11-01",
       "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
+      "id": "listening-ways",
+      "title": "Choose how people speak in a listening",
+      "keywords": "careful natural fast and messy speed slow clear connected speech weak forms hesitation overlap talking over each other background noise room sound again version decoding listening audio ai voices",
+      "summary": "When AI makes a listening, choose Careful, Natural or Fast and messy. You can make the same words again in another way. Level is a separate choice.",
+      "steps": [
+        "Choose How people speak in Make speech, in Make a task with AI, or in the brief for a lesson. Careful is slow and clear. Natural joins words together. In Fast and messy, people hesitate and talk over each other.",
+        "Listen to Fast and messy before you add it. If a voice is hard to follow, choose Make it again.",
+        "To say a recording another way, open it in Media Editor. Under Sound, open Another way of speaking and choose Make it again as… For one line, choose the line, then Make it again as…",
+        "This makes a new recording with the way in its name, such as “At the station (Careful)”. The first one stays as it is.",
+        "To make Fast and messy easier, open Sound. Set Talking over each other to Less or Off, and Room sound to Quieter or Off. Then save."
+      ],
+      "href": "/media",
+      "action": "Open Media Editor",
+      "source": "src/media/WayChoice.tsx; src/media/MakeAgain.tsx; src/ai/ListeningCheck.tsx",
+      "app": "media",
+      "requiresPilot": false,
+      "requiresAi": true,
+      "related": [
+        "ai-audio",
+        "audio-dialogue"
+      ],
+      "benefit": "Learners can hear the same words said slowly, naturally and as in a real conversation.",
+      "category": "Audio and songs",
+      "questions": [
+        "How do I make a listening slower or faster?",
+        "How do I make the same recording in another way?",
+        "Can people talk over each other in a listening?"
+      ],
+      "reviewedAt": "2026-12-26",
+      "verification": "Source reviewed; tried with stand-in voices, not real ones."
     },
     {
       "id": "recording-transcript",

@@ -91,7 +91,7 @@ export function slower(p: Project, speed: number, src: (id: string) => string): 
   return {
     ...p,
     tracks: p.tracks.map((t): Track => ({ ...t, clips: t.clips.map((c) => ({ ...c, src: isSilence(c) ? c.src : src(c.src), a: s(c.a), b: s(c.b), at: s(c.at), fadeIn: s(c.fadeIn), fadeOut: s(c.fadeOut) })) })),
-    lines: p.lines.map((l) => ({ ...l, a: s(l.a), b: s(l.b) })),
+    lines: p.lines.map((l) => ({ ...l, a: s(l.a), b: s(l.b), ...(l.ai ? { ai: { ...l.ai, src: src(l.ai.src) } } : {}) })),
     ...(p.markers ? { markers: p.markers.map((m): Marker => ({ ...m, t: s(m.t) })) } : {}),
   };
 }
