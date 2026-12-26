@@ -28,7 +28,7 @@ import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { useMistakes } from '../lib/mistakes';
-import { usePresenceBeat } from '../lib/presence';
+import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
 import { AnnouncementCards } from '../components/LiveExtras';
 import { LiveWho } from '../components/LiveWho';

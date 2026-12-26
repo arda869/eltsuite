@@ -103,7 +103,7 @@ import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
 import { isSelfPractice } from '../lib/itemKind';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { shutBy, type Shut } from '../lib/lessonOpen';
-import { usePresenceBeat } from '../lib/presence';
+import { usePresenceBeat } from '../lib/presenceBeat';
 import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { chooseLevel, familyOf, isVariant, roomOf, useGroupSets, useMyLevels, useTaskBodies } from '../lib/groups';
