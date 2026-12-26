@@ -77,7 +77,7 @@ test('a mark by criteria is out of all of them together, for the learner as for 
   assert.equal(M.outOf({ rubric: 'custom', points: 5, criteria: [{ name: 'Content', max: 5 }, { name: 'Language', max: 5 }] }), 10);
   assert.equal(M.outOf({ rubric: 'cambridge', points: 5 }), 20);
   assert.deepEqual([M.outOf({ rubric: 'none', points: 8 }), M.outOf(undefined)], [8, 5]);
-  assert.match(readFileSync('src/components/TaskRenderer.tsx', 'utf8'), /teacherMarks\[id\]\.max \?\? outOf\(node\.attrs\)/);
+  assert.match(readFileSync('src/components/TaskRenderer.tsx', 'utf8'), /given\.max \?\? outOf\(node\.attrs\)/);
 });
 
 test('a dash on its own is not a word, and a jumbled sentence still keeps it', () => {

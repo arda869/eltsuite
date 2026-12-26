@@ -10525,7 +10525,7 @@ const J = {
     }, { C, itemId, uid });
     const record = () => store(`examMarks/i_kept_${uid}`), answer = (n) => store(`answers/kept-${n}_${uid}`);
     const reports = async () => { await back(); await p.goto(`${BASE}/class/${classId}?tab=reports`); };
-    const give = async (score, name) => { await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); await p.locator('.rp-marks button', { hasText: name }).first().click(); await p.getByLabel(/^Mark, out of/).fill(score); await p.keyboard.press('Escape'); };
+    const give = async (score, name) => { await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); await p.locator('.rp-marks button', { hasText: name }).first().click(); await p.getByLabel(/^Mark, out of/).fill(score); await p.getByRole('dialog').last().getByRole('button', { name: /^(Done|Next)$/ }).click(); await p.keyboard.press('Escape'); };
     await back(); await p.goto(`${BASE}/class/${classId}`);
     await until(async () => (await record())?.given?.['kept-a']?.marks?.wa?.comment === 'From before.', 'the older comment beside the exam');
     if ((await answer('a')).marks) throw Error('A comment on an exam is on the learner’s answer before the results.');
@@ -10636,7 +10636,7 @@ const J = {
     await comment.fill('Lovely ending.');
     await other({ score: 9, max: 10, comment: '' });
     await until(async () => (await mark())?.score === 9, 'the other teacher’s mark');
-    await p.keyboard.press('Escape');
+    await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     await until(async () => (await mark())?.comment === 'Lovely ending.', 'the comment');
     if ((await mark()).score !== 9) throw Error('A comment took the other teacher’s mark away.');
     // Two different marks: nothing is saved over the other until this teacher has chosen.
@@ -10644,7 +10644,7 @@ const J = {
     await open();
     await box.fill('5');
     await other({ score: 8, max: 10, comment: 'Good range.' });
-    await p.keyboard.press('Escape');
+    await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
     const asked = p.locator('.ask', { hasText: 'Another teacher marked' });
     await asked.waitFor({ timeout: 15000 });
     const text = await asked.innerText();

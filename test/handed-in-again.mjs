@@ -28,13 +28,14 @@ async function newVersion(s, BASE) {
   const box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Try again', exact: true });
   const toMark = async () => { await T.goto(`${BASE}/class/${d.classId}?tab=reports`); await T.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); };
   const open = async (words) => { await toMark(); await T.locator('.rp-marks button').filter({ hasText: words }).first().click(); await T.locator('.mark-box').waitFor(); };
+  const done = () => T.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   await M.goto(`${BASE}/learn/home?task=home-0`); await box.fill('Dear Anna, I goed to Izmir.');
   await handIn.click(); await again.waitFor();
 
   // Marked, with a note on a word.
   await open('At home');
   await T.getByLabel(/^Mark, out of/).fill('7'); await T.getByLabel('A comment for the learner').fill('Check the past.');
-  await T.keyboard.press('Escape'); await until(T, 'the mark is not saved', async () => (await work(0)).marks?.w?.score === 7);
+  await done(); await until(T, 'the mark is not saved', async () => (await work(0)).marks?.w?.score === 7);
   const uid = (await work(0)).learnerUid;
   await T.evaluate(async ({ d, uid }) => {
     const { addAnnotation } = await import('/src/lib/annotations.ts');
@@ -75,7 +76,7 @@ async function newVersion(s, BASE) {
     const { doc, updateDoc, getFirestore } = await import('/test/mock/firestore.ts');
     await updateDoc(doc(getFirestore(), `classes/${d.classId}/answers/home-0_${uid}`), { 'responses.w': 'A third letter.', 'earlier.w': [{ response: 'x', submittedAt: 1, at: Date.now() }] });
   }, { d, uid });
-  await T.waitForTimeout(500); await T.keyboard.press('Escape');
+  await T.waitForTimeout(500); await done();
   await T.getByText('handed in a new version while you were marking', { exact: false }).waitFor();
   assert.equal((await work(0)).marks?.w, undefined, 'a mark landed on words the teacher had not read'); await T.getByRole('button', { name: 'Got it', exact: true }).click();
 
@@ -90,6 +91,40 @@ async function newVersion(s, BASE) {
   await M.waitForTimeout(300);
   assert.ok(JSON.stringify(await M.evaluate((id) => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => k.endsWith('/' + id)), id)) !== '[]', 'the file the teacher has was deleted');
   await toMark(); await T.locator('.rp-marks button').filter({ hasText: 'first.txt' }).first().waitFor();
+  await M.close();
+}
+
+async function sentWithDone(s, BASE) {
+  const { p: T, ctx, demo: d } = s, C = `classes/${d.classId}/`, answers = `${C}answers/sent-`;
+  await practice(T, d, 'sent', [letter, poster, { title: 'A line and a letter', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'I ' }, { type: 'gap', attrs: { id: 'g' } }, { type: 'text', text: ' it.' }] }, ...letter.content], key: { g: { kind: 'gap', answers: ['like'] } } }]);
+  const M = await asLearner(ctx, BASE), work = async (n) => (await store(M, answers + n))[0], handIn = M.getByRole('button', { name: 'Hand in', exact: true });
+  M.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
+  await M.goto(`${BASE}/learn/sent?task=sent-0`); await M.locator('.writing-q textarea').fill('My first letter.'); await handIn.click(); await until(M, 'not handed in', async () => (await work(0)).checked);
+  const box = T.getByLabel(/^Mark, out of/), comment = T.getByLabel('A comment for the learner'), row = T.locator('.rp-marks button').filter({ hasText: 'My first letter.' });
+  const toMark = async () => { await T.goto(`${BASE}/class/${d.classId}?tab=reports`); await T.getByRole('tab', { name: /^To mark/ }).click({ timeout: 30000 }); };
+  const done = () => T.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click(), drafts = async () => (await store(T, C + 'examMarks/t_sent-0~'))[0]?.given ?? {};
+  // Closed without Done: kept for the teacher, with nothing of it on the learner's answer, and still to mark.
+  await toMark(); await row.click(); await box.fill('6'); await comment.fill('Half a comm'); await T.keyboard.press('Escape');
+  await until(T, 'the draft is not kept', async () => (await drafts()).w?.mark.comment === 'Half a comm');
+  assert.deepEqual([(await work(0)).marks ?? {}, (await work(0)).waiting], [{}, true], 'a mark went to the learner before Done');
+  await toMark(); await row.click(); await until(T, 'the draft does not come back', async () => (await comment.inputValue()) === 'Half a comm' && (await box.inputValue()) === '6');
+  await comment.fill('A whole comment.'); await done();
+  await until(T, 'Done did not send the mark', async () => (await work(0)).marks?.w?.comment === 'A whole comment.' && (await work(0)).marks.w.score === 6 && !(await work(0)).waiting);
+  await until(T, 'the draft stays after Done', async () => !Object.keys(await drafts()).length);
+  await M.locator('.t-mark').filter({ hasText: 'A whole comment.' }).waitFor();
+
+  // A file is not handed in until the learner says so, and every place agrees.
+  const home = T.locator('main'), card = home.getByText('Mia Chan handed in mine.txt'), file = T.locator('.rp-marks button').filter({ hasText: 'mine.txt' });
+  await M.goto(`${BASE}/learn/sent?task=sent-1`); await M.locator('.task-upload input[type=file]').first().setInputFiles({ name: 'mine.txt', mimeType: 'text/plain', buffer: Buffer.from('mine') });
+  await M.getByText('Not handed in yet. Press “Hand in” when you’re ready.').waitFor(); await until(M, 'the file is not saved', async () => (await work(1))?.responses?.u?.files?.length === 1);
+  await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await home.getByText('handed in mine.txt').count(), 0, 'Home says a file is handed in before it is');
+  await handIn.click(); await until(M, 'the file is not handed in', async () => (await work(1)).checked); assert.equal(await M.getByText('Not handed in yet', { exact: false }).count(), 0);
+  await T.goto(`${BASE}/`); await card.waitFor(); await toMark(); await file.first().click(); await box.fill('4'); await done(); await until(T, 'the file is not marked', async () => (await work(1)).marks?.u?.score === 4);
+  await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await card.count(), 0, 'the card stays after the file is marked');
+
+  // Nothing written: nothing is said about writing.
+  await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: 'Question 1', exact: true }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click();
+  const foot = M.locator('.frame-foot .score'); await foot.getByText('correct', { exact: false }).waitFor(); assert.doesNotMatch(await foot.innerText(), /writing|handed in/i);
   await M.close();
 }
 
@@ -139,5 +174,6 @@ async function gapsAndFoot(s, BASE) {
 
 export const againJourneys = {
   'Try again keeps a learner’s writing and files, and a new version goes back to the teacher with the old mark beside it': newVersion,
+  'A mark reaches the learner with Done, and a file is handed in when the learner says so: Home, To mark and the learner agree': sentWithDone,
   'A learner’s gaps by keyboard, and the foot of a task on a phone: offline, handed in and opened again': gapsAndFoot,
 };
