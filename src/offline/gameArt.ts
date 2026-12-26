@@ -1,4 +1,7 @@
 import type { MiniGame, MiniLook } from '../minigames/model';
+import { kindOf } from '../minigames/kinds';
+import { SCENE_FOOT } from '../minigames/shape';
+import '../minigames/minigames.css';
 import type { WorldApi } from '../minigames/world';
 import { fetched } from './pack';
 
@@ -23,6 +26,8 @@ async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => P
   if (!canDraw(look === 'simple')) throw Error('It can’t be drawn on this device.');
   const [{ ctxOf, newPlay, momentOf }, simple, world] = await Promise.all([import('../minigames/rules'), look === 'simple' ? import('../minigames/flat/engine') : null, look === 'simple' ? null : import('../minigames/three/engine')]);
   const dress = await import('../minigames/dressDraw').then((m) => m.dressFor(game, look, picture)).catch(() => null);
+  // The letters its signs are written in. A letter that comes later would be missing from the picture.
+  await Promise.all(['40px "Lilita One"', '700 40px Karla', '600 40px Fraunces'].map((f) => document.fonts.load(f).catch(() => [])));
   const canvas = canvasOf(), play = newPlay('cover', 0), room = { w: W, h: H, frame: { x: 0, y: 0, w: W, h: H } }, off = () => {};
   let at = 0;
   const api: WorldApi = {
@@ -37,7 +42,8 @@ async function drawn(game: MiniGame, look: MiniLook, picture: (src: string) => P
     for (; at < 1.6; at += 1 / 30) made.world.tick(1 / 30, at);
     made.resize(room);
     // Read at once: a 3D picture is gone from its canvas when the browser has shown it.
-    const out = canvasOf(); out.getContext('2d')!.drawImage(canvas, 0, 0, W, H);
+    // A game whose question is on a card has nothing in the foot of its frame, where the card stands.
+    const high = kindOf(game.game).card ? Math.round(H * SCENE_FOOT) : H, out = canvasOf(W, high); out.getContext('2d')!.drawImage(canvas, 0, 0);
     return out;
   } finally { made.dispose(); }
 }

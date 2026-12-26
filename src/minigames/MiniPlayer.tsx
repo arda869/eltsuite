@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { askedOf, creditsOf, seenNow, raised, wardrobeOf } from './dress';
 import { kindOf, type Ctx } from './kinds';
 import { MiniAsk } from './MiniAsk';
+import { IN_FILE } from '../offline/inFile';
 import { lookOf, miniName, type MiniGame, type MiniLook, type MiniResult } from './model';
 import { PlainGame } from './PlainGame';
 import { Coin, QuizCard } from './QuizCard';
@@ -428,7 +429,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
               onClick={(e) => { if (e.detail === 0) world.current?.press(h.id); }}>{h.votes?.length ? <span className="mini-votes">{h.votes.map((n, k) => <i key={k}>{n}</i>)}</span> : null}</button>
           ))}</div>
         </div>}
-        {playing && kind.card && ctx && <QuizCard ctx={ctx} shape={shape} running={running} plain={state === 'plain'} aloud={!learner || people.length > 1 || people.some((p) => p.teacher)} reply={act.reply} sound={(n) => sounds.current!.play(n)} say={setSaid} onLook={(url, alt) => setLarge({ url, alt })} />}
+        {playing && kind.card && ctx && <QuizCard ctx={ctx} shape={shape} running={running} plain={state === 'plain'} aloud={!IN_FILE && (!learner || people.length > 1 || people.some((p) => p.teacher))} reply={act.reply} sound={(n) => sounds.current!.play(n)} say={setSaid} onLook={(url, alt) => setLarge({ url, alt })} />}
         {playing && state === 'plain' && !kind.card && play && moment && <div className="mini-frame mini-plain" style={covered && shape.how !== 'tall' ? { ...frame, height: view.h } : frame}><PlainGame game={game} play={play} moment={moment} ctx={ctx!} act={act} ready={running} hurry={rushEnds(game, play, moment.i)} sound={(n) => sounds.current!.play(n)} listen={listen} read={readOut} me={me} people={people} now={g} /></div>}
         {playing && running && state === 'world' && kind.steers && <div className="mini-frame mini-steer" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           {STEERS.map(([to, name, d]) => <button key={to} type="button" className={'mini-pill mini-round is-' + to} aria-label={name} title={name} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); world.current?.move?.(to); }} onClick={(e) => { if (e.detail === 0) world.current?.move?.(to); }}><Icon d={d} /></button>)}
