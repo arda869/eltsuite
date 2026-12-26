@@ -16,7 +16,7 @@ const EDITOR_TO_IMPORT = {
   gap: 'gap', lettergap: 'lettergap', wordform: 'wordform', radio: 'radio', dropdown: 'dropdown', truefalse: 'truefalse',
   notgiven: 'notgiven', match: 'match', drop: 'drop', order: 'order', writing: 'writing', reflect: 'reflect', peer: 'peer',
   upload: 'upload', board: 'board', postits: 'postits', drawboard: 'drawboard', collab: 'collab', survey: 'survey',
-  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-balloon': 'minigame', 'mini-fruit': 'minigame', 'mini-sort': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame', 'mini-train': 'minigame', 'mini-bugs': 'minigame', 'mini-echo': 'minigame', 'mini-noughts': 'minigame', 'mini-odd': 'minigame', 'mini-missing': 'minigame', 'mini-track': 'minigame',
+  'mini-bridge': 'minigame', 'mini-popup': 'minigame', 'mini-maze': 'minigame', 'mini-balloon': 'minigame', 'mini-fruit': 'minigame', 'mini-sort': 'minigame', 'mini-safari': 'minigame', 'mini-drums': 'minigame', 'mini-potato': 'minigame', 'mini-train': 'minigame', 'mini-bugs': 'minigame', 'mini-echo': 'minigame', 'mini-noughts': 'minigame', 'mini-odd': 'minigame', 'mini-missing': 'minigame', 'mini-track': 'minigame', 'mini-ladder': 'minigame', 'mini-double': 'minigame',
   flashdeck: 'flashdeck', drawcard: 'drawcard', wheel: 'wheel', boxes: 'boxes', speaking: 'speaking', dialogue: 'dialogue', textbox: 'boxedText',
   ...Object.fromEntries(['box', 'exam', 'notebook', 'sticky', 'email', 'browser', 'message', ...READING_LOOKS].map((style) => ['read-' + style, 'boxedText'])),
   info: 'boxedText', heading: 'heading', list: 'list', numbered: 'list', quote: 'quote', reveal: 'reveal', table: 'table',
@@ -345,7 +345,7 @@ test('a classroom game comes in ready to play, and says what is missing', async 
   const { importRequirements } = await import('../ai/import-elements.js');
   const make = (game, ...items) => ({ ...newImportElement('minigame', 'Play the game.'), data: { game, title: '', items: items.map(([word, clue = '']) => ({ word, clue })) } });
   const ready = importRequirements([make('bridge', ['tea', 'A hot drink.'])]), things = ['a cup', 'a key', 'a map', 'a pen', 'a hat', 'a coin'].map((w) => [w]);
-  for (const element of [make('noughts', ['go', 'went'], ['Say your name.']), make('odd', ['ham, *cup, egg', 'You can’t eat it.']), make('missing', ...things), make('track', ['is | are', 'She … tired.'], ['are | is', 'We … early.'])]) {
+  for (const element of [make('noughts', ['go', 'went'], ['Say your name.']), make('odd', ['ham, *cup, egg', 'You can’t eat it.']), make('missing', ...things), make('track', ['is | are', 'She … tired.'], ['are | is', 'We … early.']), ...['ladder', 'double'].map((g) => make(g, ['is | are | am', 'She … tired.'], ['are | is', 'We … early.'], ['am | is', 'I … late.']))]) {
     assert.deepEqual(checkImportElements([element], false), []);
     assert.deepEqual(importRequirements([element]), ready, element.data.game);
   }
@@ -353,6 +353,7 @@ test('a classroom game comes in ready to play, and says what is missing', async 
   for (const set of ['ham, cup, egg', '*ham, egg', '*ham, *cup, *egg']) assert.match(importRequirements([make('odd', [set, ''])]).join(' '), /a star before the odd one/, set);
   assert.match(importRequirements([make('track', ['is | are', 'She … tired.'])]).join(' '), /at least 2 words/);
   assert.match(importRequirements([make('track', ['is | are', 'She … tired.'], ['are | is'])]).join(' '), /a clue for each word/);
+  assert.match(importRequirements([make('ladder', ['is | are', 'She … tired.'], ['are | is', 'We … early.'])]).join(' '), /at least 3 words/);
   assert.match(importRequirements([make('missing', ...things.slice(0, 5))]).join(' '), /at least 6 words/);
 });
 

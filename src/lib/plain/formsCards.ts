@@ -247,9 +247,11 @@ const pick = (mode: string, n: string, also: string[]): Form => ({
 });
 
 // ---- Minigames
+const QUIZ_EG = 'is / are / am / be = She … at home.\nwent / goes / gone / going = We … to the beach yesterday.\nmuch / many / few / lots = How … milk is there?';
 const MINI_EG: Partial<Record<MiniKind, [string, string]>> = {
   bridge: ['kitchen = You cook in this room.\nwindow = You open it to let air in.', 'learners spell the word'], popup: ['kitchen = You cook in this room.\nwindow = You open it to let air in.\ngarden = Flowers grow here.', 'a word and its clue: at least 3'],
   sort: ['apple = fruit\ncarrot = vegetable\npear = fruit\nonion = vegetable', 'a word, then its group: two to four groups'], track: ['is / are / am = She … at home.\ngo / goes = They … to school.', 'the right answer first, then wrong ones, then the question'],
+  ladder: [QUIZ_EG, 'the right answer first, then up to three wrong ones, then the question: at least 3, ten is best'], double: [QUIZ_EG, 'the right answer first, then up to three wrong ones, then the question: at least 3'],
   safari: ['ship = sheep\nlive = leave', 'the word learners hear, then a similar one'], drums: ['banana = ba-NA-na\nphotographer = pho-TO-gra-pher', 'a word, then its syllables with the strong one in capitals'],
   potato: ['Things in a kitchen = a spoon\nCold places = Iceland', 'a topic, and an answer if you like'], train: ['I have never been to Spain.\nShe is going to call you later.', 'a sentence on each line'],
   bugs: ['She goes to work by bus. = She go to work by bus.\nI’m good at maths. = I’m good in maths.', 'the right sentence, then the same with a mistake'], echo: ['We met at the station.\nIt was raining all day.', 'a sentence on each line'],
@@ -261,11 +263,11 @@ const miniSettings: Setting[] = [
   M('seconds', 'time', 'number', { read: (t) => secondsOf(t), also: ['time'] }), M('lives', 'lives', 'number'), M('mixed up', 'shuffle', 'flag', { also: ['shuffle'] }), M('sound', 'sound', 'flag'), M('hurry', 'rush', 'flag'),
   M('level', 'level', { easy: 0, fair: 1, hard: 2 }), M('squares across', 'size', 'number'), M('in a row to win', 'row', 'number'), M('a wrong answer gives the square away', 'give', 'flag'), M('games', 'best', 'number'),
   M('seconds for each', 'each', 'number'), M('reason', 'why', { 'not asked': 0, choose: 1, say: 2 }), M('the computer plays too', 'computer', 'flag'), M('rounds', 'rounds', 'number'), M('answer by', 'by', { choosing: 0, typing: 1, saying: 2 }),
-  M('frame', 'frame', 'text'), M('pace', 'pace', { calm: 0, normal: 1, fast: 2 }), M('things on the tracks', 'blocks', { none: 0, some: 1, many: 2 }), M('keep capitals', 'capitals', 'flag'), M('plays', 'plays', 'number'), M('things on the tray', 'things', 'number'), M('seconds to look', 'see', 'number'), M('what happens', 'change', 'number'),
+  M('frame', 'frame', 'text'), M('pace', 'pace', { calm: 0, normal: 1, fast: 2 }), M('things on the tracks', 'blocks', { none: 0, some: 1, many: 2 }), M('keep capitals', 'capitals', 'flag'), M('learners can keep the money', 'keep', 'flag'), M('plays', 'plays', 'number'), M('things on the tray', 'things', 'number'), M('seconds to look', 'see', 'number'), M('what happens', 'change', 'number'),
   { n: 'look', p: 'mini.look', t: { 'young learners': 'young', 'older learners': 'adult' } }, { n: 'done as an example', p: 'example', t: 'flag' },
 ];
-// Two games keep several words in one: they are written with “/”, as everywhere else.
-const MINI_SIGN: Partial<Record<MiniKind, string>> = { track: ' | ', odd: ', ' };
+// Some games keep several words in one: they are written with “/”, as everywhere else.
+const MINI_SIGN: Partial<Record<MiniKind, string>> = { track: ' | ', ladder: ' | ', double: ' | ', odd: ', ' };
 const mini = (k: MiniKind, name: string): Form => {
   const n = k === 'odd' ? 'odd one out game' : name.toLowerCase(), [eg, tell] = MINI_EG[k] ?? MINI_EG.popup!;
   return {

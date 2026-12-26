@@ -414,4 +414,116 @@ might | must | mustn’t = Take a coat. It … rain later.
 in case | despite | during = Take an umbrella … it rains.
 hadn’t eaten | didn’t eat | wouldn’t eat = I wouldn’t feel ill now if I … so much last night.
 provided | unless | even = You can borrow it … that you bring it back.`),
+  // Top prize: ten questions, from easy to hard. The first answer is the right one; the others are mixed in.
+  set('ladder', 'first-english', 'A1', 'First steps', 'Be, have, can and short questions', `
+am | is | are | be = My name’s Rosa and I ___ from Chile.
+is | are | am | be = This ___ my brother, Leo.
+has | have | having | haves = My sister ___ a small black dog.
+can | is | does | has = Tom ___ swim, but he can’t dive.
+in | on | at | to = My birthday is ___ June.
+Where | Who | What | When = ___ do you live? In Oslo.
+these | this | that | it = Are ___ your keys?
+doesn’t | don’t | isn’t | aren’t = She ___ like coffee.
+some | any | a | an = There are ___ apples on the table.
+How much | How many | How old | How long = ___ is this jacket? Forty euros.`, { shuffle: false }),
+  set('ladder', 'past', 'A2', 'Back in time', 'Past forms', `
+went | goed | go | gone = We ___ to the cinema last night.
+was | were | is | did = It ___ very cold yesterday.
+didn’t | don’t | wasn’t | haven’t = I ___ see you at the party last night.
+Did | Do | Was | Have = ___ you sleep well last night?
+bought | buyed | buy | brought = She ___ a new phone last week.
+were | was | are | did = Where ___ you at six o’clock?
+was cooking | have cooked | cook | am cooking = I ___ dinner when the lights went out.
+heard | hear | was hearing | have heard = We were watching TV when we ___ a loud noise.
+used to | use to | was used | usually = My grandad ___ live on a farm.
+while | during | until | for = He read a book ___ he was waiting for the bus.`, { shuffle: false }),
+  set('ladder', 'mixed', 'B1', 'A bit of everything', 'Mixed grammar', `
+better | gooder | more good | best = This café is ___ than the one near work.
+has lived | lives | is living | lived = She ___ in Lisbon since 2019.
+for | since | during | from = We’ve known each other ___ ten years.
+who | which | whose | what = That’s the man ___ helped me with my bags.
+should | must to | ought | have = You look tired. You ___ go to bed early.
+is made | makes | is making | made = This cheese ___ in France.
+will | am going | would | do = The phone’s ringing. I ___ answer it.
+said | told | spoke | asked = Marta ___ that she was busy.
+had | would have | have | having = If I ___ more time, I’d learn to cook.
+used to | use to | am used | was using = There ___ be a park here, but now it’s a car park.`, { shuffle: false }),
+  set('ladder', 'words', 'B1', 'The right word', 'Words that are often mixed up', `
+borrow | lend | give | rent = Can I ___ your pen for a minute?
+journey | travel | travels | travelling = It was a long ___, so we slept on the train.
+advice | advise | advices | suggest = She gave me some good ___ about the interview.
+remind | remember | memorise | forget = Please ___ me to call the dentist.
+miss | lose | drop | waste = Hurry up, or we’ll ___ the bus.
+quite | quiet | quit | quietly = The film was ___ good, but a little long.
+recipe | receipt | menu | prescription = I need the ___ for that chocolate cake.
+fun | funny | enjoy | amused = We had a lot of ___ at the beach.
+sensible | sensitive | sensational | sense = Be ___ and take a coat. It’s cold.
+actually | actual | eventually | truthful = He looks young, but he’s ___ sixty.`, { shuffle: false }),
+  set('ladder', 'upper', 'B2', 'All the way up', 'Mixed grammar and vocabulary', `
+despite | although | however | even = We went for a walk ___ the rain.
+hadn’t left | don’t leave | wouldn’t leave | haven’t left = If we ___ so late, we would have caught the train.
+must have | must | can have | would = The lights are off. They ___ gone out.
+being asked | to be asked | be asked | been asked = I don’t mind ___ personal questions.
+not to touch | don’t touch | to not touching | not touch = The guard told us ___ the paintings.
+whose | who’s | who | which = She’s the author ___ books are in every airport.
+to have been stolen | to be stealing | that it was stolen | stole = The painting is thought ___ in the 1970s.
+have I | I have | did I | had = Never ___ seen so many people in one place.
+as long as | unless | in case | until = You can use my car ___ you drive carefully.
+came up with | came down with | caught up with | put up with = In the end, Dana ___ a clever plan.`, { shuffle: false }),
+  // Double or nothing
+  set('double', 'daily-life', 'A1', 'Every day', 'The present simple', `
+gets | get | getting | is get = Lena ___ up at seven.
+don’t | doesn’t | aren’t | isn’t = We ___ work on Sundays.
+Do | Does | Are | Is = ___ you like tea?
+drinks | drink | drinking | is drink = My dad ___ coffee every morning.
+goes | go | gos | going = Ben ___ to school by bus.
+Does | Do | Is | Are = ___ your sister play tennis?
+have | has | having | are = They ___ lunch at one o’clock.
+never | ever | no | not = I ___ eat meat. I don’t like it.
+on | in | at | to = We play football ___ Saturdays.
+doesn’t | don’t | isn’t | not = He ___ watch TV in the morning.`),
+  set('double', 'comparing', 'A2', 'Bigger and better', 'Comparatives and superlatives', `
+bigger | more big | biggest | big = Your room is ___ than mine.
+the oldest | the older | oldest | more old = This is ___ house in the street.
+than | that | then | as = My bag is heavier ___ yours.
+worse | badder | worst | more bad = The weather today is ___ than yesterday.
+more expensive | expensiver | most expensive | expensive = Flying is usually ___ than going by coach.
+as | so | than | like = Sam is as tall ___ his father.
+the best | the better | best | the most good = It was ___ meal of the whole holiday.
+easier | more easy | easiest | easyer = The second test was much ___.
+less | fewer | least | little = This phone is ___ expensive than that one.
+the furthest | the further | the most far | far = Neptune is ___ planet from the sun.`),
+  set('double', 'verb-patterns', 'B1', 'What comes next?', 'Verbs with to or -ing', `
+to help | helping | help | helped = She offered ___ me.
+going | to go | go | gone = I enjoy ___ for long walks.
+to buy | buying | buy | bought = We decided ___ the smaller car.
+making | to make | make | made = Please avoid ___ any noise.
+being | to be | be | been = He doesn’t mind ___ on his own.
+to finish | finishing | finish | finished = I hope ___ this today.
+stay | to stay | staying | stayed = Mum let us ___ up late.
+opening | to open | open | opened = Would you mind ___ the window?
+to post | posting | post | posted = Don’t forget ___ the letter on your way home.
+meeting | to meet | meet | met = I’m looking forward to ___ your parents.`),
+  set('double', 'prepositions', 'B1', 'Small words', 'Prepositions after verbs and adjectives', `
+at | in | on | for = I’m not very good ___ drawing.
+for | to | of | at = We waited ___ the bus for an hour.
+on | of | in | from = It depends ___ the weather.
+in | on | for | about = Are you interested ___ history?
+of | from | for | about = My little brother is afraid ___ spiders.
+for | from | of | about = This town is famous ___ its bridge.
+about | on | for | with = Don’t worry ___ the test.
+from | with | of | at = Your answer is different ___ mine.
+with | to | at | for = I agree ___ you.
+to | for | at | with = She’s married ___ a doctor.`),
+  set('double', 'phrasal-verbs', 'B2', 'Up, off and out', 'Phrasal verbs', `
+put off | put up | put out | put down = They ___ the match because of the snow.
+ran out of | ran into | ran over | ran away = We ___ milk, so I went to the shop.
+turned down | turned up | turned into | turned over = She ___ the job because the pay was too low.
+get on with | get over | get by | get away with = Do you ___ your new neighbours?
+gave up | gave in | gave out | gave away = He ___ smoking three years ago.
+look into | look after | look up to | look forward to = The police will ___ the matter.
+broke down | broke off | broke into | broke out = Our car ___ on the motorway.
+carry on | carry out | carry off | carry over = Sorry to stop you. Please ___.
+taken over | taken after | taken off | taken up = The company was ___ by a bigger one.
+make up for | make out | make up | make do = I bought her flowers to ___ being late.`),
 ];

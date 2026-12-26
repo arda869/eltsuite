@@ -10,7 +10,7 @@ import { naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { Sounds } from './sound';
 import { loadFrom, MiniVoice, SAYS, saidIn, type Load } from './voice';
 import type { Hit, Move, World, WorldApi } from './world';
-import { MINI_WHOLE } from './together';
+import { MINI_WHOLE, keyed } from './together';
 import { Dressed, MiniCloset, pictureFrom, Worn, WornClue, type Closet } from './Worn';
 import { canDraw } from '../lib/canDraw';
 import { pictureOf } from './worlds';
@@ -328,7 +328,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (!running || over || typing) return;
     // What stands on a card of its own says which keys press it.
     const mine = /^[1-9a-z]$/i.test(e.key) ? root.current!.querySelector<HTMLElement>(`.mini-quiz [data-key~="${e.key.toLowerCase()}"]`) : null;
-    if (mine) { e.preventDefault(); if (!e.repeat && mine.getAttribute('aria-disabled') !== 'true') { mine.dispatchEvent(new CustomEvent('mini-keyed', { bubbles: true })); mine.click(); } return; }
+    if (mine) { e.preventDefault(); if (!e.repeat && mine.getAttribute('aria-disabled') !== 'true') { keyed(mine); mine.click(); } return; }
     if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement).closest('.mini-quiz')) { e.preventDefault(); return; }
     const press = hits.find((h) => h.key === e.key), w = world.current, on = document.activeElement as HTMLElement | null;
     if (press) { e.preventDefault(); w?.press(press.id); return; }

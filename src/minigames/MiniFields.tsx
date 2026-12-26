@@ -4,6 +4,7 @@ import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { ClassicOptions, OddMarks, PictureOf, ReadySets, withPictures } from './ClassicFields';
 import { gatesOf } from './dashRules';
+import { QuizFields } from './QuizFields';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { MINI_GAMES, MINI_LOOKS, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
@@ -22,6 +23,7 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   const need = MINI_GAMES.find((x) => x.k === g.game)!, have = playable(g.items, g.game).length;
   const [word, clue] = miniLabels(g.game).map((l) => l.toLowerCase());
   if (g.game === 'odd' && have < need.min) return g.items.some((i) => i.w.trim()) ? 'Each set needs three things or more, with the odd one marked.' : 'Odd one out needs a set of three things or more.';
+  if (kindOf(g.game).card && have < need.min) return `${need.name} needs ${need.min} questions, each with its right answer.${have ? ` You have ${have}.` : ''}`;
   if (need.one && have < need.min) return `${need.name} needs ${need.min} ${word}s or more.${have ? ` You have ${have}.` : ''}`;
   if (have < need.min) return `${need.name} needs ${need.min === 1 ? need.optional ? `a ${word}` : `a ${word} with its ${clue}` : `${need.min} ${word}s, each with ${clue.endsWith('s') ? '' : /^[aeiou]/.test(clue) ? 'an ' : 'a '}${clue}`}.${have ? ` You have ${have}.` : ''}`;
   if (g.game === 'track') { const one = playable(g.items, 'track').find((i) => gatesOf({ ...g, title: '', settings: MINI_SETTINGS }, i, '').filter(Boolean).length < 2); if (one) return `Give “${one.w}” a wrong answer too, like this: ${one.w} | …`; }
@@ -30,7 +32,10 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
 }
 
 /** space: where the game's pictures are kept (media.ts). Without it, none can be added. */
-export function MiniWords({ game, onChange, space }: Fields & { space?: string }) {
+export function MiniWords(p: Fields & { space?: string }) {
+  return kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} /> : <WordList {...p} />;
+}
+function WordList({ game, onChange, space }: Fields & { space?: string }) {
   const { items } = game;
   const [word, clue] = miniLabels(game.game), low = word.toLowerCase();
   // A sentence needs more room than a word.
@@ -151,7 +156,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       {/* The game's own hurry (Word bridge crumbles), where it has one. */}
       {rush && <div><label className="switch-row"><span>{rush.name}</span><input type="checkbox" role="switch" checked={s.rush !== false} aria-describedby={line + 'r'} onChange={(e) => set({ rush: e.target.checked })} /></label><p className="hint" id={line + 'r'}>{rush.hint}</p></div>}
       <MiniSentenceFields game={game} onChange={onChange} />
-      {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
+      {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>
     </div>
   );

@@ -75,11 +75,11 @@ function cardShape(w: number, h: number, safe: Edges): Shape {
   const made = (how: Shape['how'], card: Box, scene: Box, f: Box, helps: Box, col = 0): Shape => ({ how, w, h, card, scene, frame: f, helps, plate: { w: card.w, h: card.h }, text: 20, pic: 0, col, low: H < 330 });
   if (tall) {
     const s = Math.round(Math.min(W * 0.356, H * 0.22)), foot = 50 + s, row = 60;
-    return made('tall', { x, y: y + foot, w: W, h: H - foot - row }, { x, y: y + 52, w: W, h: s }, frame(x, y + foot, W, s), { x, y: y + H - row, w: W, h: row });
+    return made('tall', { x, y: y + foot, w: W, h: H - foot }, { x, y: y + 52, w: W, h: s }, frame(x, y + foot, W, s), { x, y: y + H - row, w: W, h: row });
   }
   if (side) {
-    const col = Math.round(clamp(W * 0.33, 190, 360)), s = Math.round(Math.min(col * 0.356, H - 210)), foot = Math.round(H - 92 + (H < 330 ? 30 : 0));
-    return made('side', { x: x + col, y, w: W - col, h: H }, { x, y: y + 52, w: col, h: H - 52 }, frame(x, y + foot, col, Math.max(60, s)), { x, y: y + H - 92, w: col, h: 92 }, col);
+    const col = Math.round(clamp(W * 0.33, 190, 360)), s = Math.round(Math.min(col * 0.356, H - 160)), foot = H - 56;
+    return made('side', { x: x + col, y, w: W - col, h: H }, { x, y: y + 52, w: col, h: H - 52 }, frame(x, y + foot, col, Math.max(60, s)), { x, y: y + foot, w: col, h: 56 }, col);
   }
   const s = Math.round(Math.max(110, Math.min(W / 2.807, H * SCENE_FOOT, H - 300)));
   return made('wide', { x, y: y + s, w: W, h: H - s }, { x, y, w: W, h: s }, frame(x, y + s, W, s), { x: x + 16, y: y + 68, w: 160, h: Math.max(44, s - 76) });

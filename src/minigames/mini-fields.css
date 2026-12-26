@@ -72,3 +72,15 @@ html:root .mini-code .btn { width: 100%; height: 36px; min-height: 36px; padding
 .mini-link :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mini-link td small { display: block; font-size: 13px; color: var(--muted); }
 .mini-link section .btn { align-self: flex-start; }
+
+/* A question with a box for each answer (QuizFields.tsx). */
+.mini-quiz-rows > ol { gap: 16px; }
+.mini-box { display: flex; align-items: flex-start; min-width: 0; }
+.mini-box + .mini-box { border-top: 1px solid var(--hair); }
+.mini-box > svg { flex: none; margin: 10px 0 0 12px; fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.mini-box.is-right > svg { stroke: #23703f; }
+.mini-box textarea { flex: 1 1 0; min-width: 0; }
+.mini-box:not(.is-question) textarea { font-weight: 400; padding-left: 8px !important; }
+html:root .mini-box.is-question [data-part='c'] { border-top: 0; font-weight: 600; }
+.mini-box .mini-pic { flex: none; margin: 0; border: 0; border-radius: 0; background: none; }
+.mini-box.is-question .mini-pic { border-right: 1px solid var(--hair); }

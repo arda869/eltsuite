@@ -24,6 +24,8 @@ import noughts from './noughts.webp';
 import odd from './odd.webp';
 import missing from './missing.webp';
 import track from './track.webp';
+import ladder from './ladder.webp';
+import double from './double.webp';
 import trainAdult from './train-adult.webp';
 import bugsAdult from './bugs-adult.webp';
 import echoAdult from './echo-adult.webp';
@@ -31,6 +33,8 @@ import noughtsAdult from './noughts-adult.webp';
 import oddAdult from './odd-adult.webp';
 import missingAdult from './missing-adult.webp';
 import trackAdult from './track-adult.webp';
+import ladderAdult from './ladder-adult.webp';
+import doubleAdult from './double-adult.webp';
 import bridgeSimple from './bridge-simple.webp';
 import popupSimple from './popup-simple.webp';
 import mazeSimple from './maze-simple.webp';
@@ -47,20 +51,22 @@ import noughtsSimple from './noughts-simple.webp';
 import oddSimple from './odd-simple.webp';
 import missingSimple from './missing-simple.webp';
 import trackSimple from './track-simple.webp';
+import ladderSimple from './ladder-simple.webp';
+import doubleSimple from './double-simple.webp';
 
 // A picture of each game's world, 4:3 (960 by 720) like the game's own frame, without its score and clue: on the start page, in My Files and
 // behind a game that isn't ready to play yet. Each game has one for each look; a new game needs all three.
 export const WORLDS: Record<MiniKind, string> = {
-  bridge, popup, maze, balloon, fruit, sort, safari, drums, potato, train, bugs, echo, noughts, odd, missing, track, ladder: popup, double: popup,
+  bridge, popup, maze, balloon, fruit, sort, safari, drums, potato, train, bugs, echo, noughts, odd, missing, track, ladder, double,
 };
 const ADULT: Record<MiniKind, string> = {
   bridge: bridgeAdult, popup: popupAdult, maze: mazeAdult, balloon: balloonAdult, fruit: fruitAdult, sort: sortAdult,
-  noughts: noughtsAdult, odd: oddAdult, missing: missingAdult, track: trackAdult, ladder: popupAdult, double: popupAdult,
+  noughts: noughtsAdult, odd: oddAdult, missing: missingAdult, track: trackAdult, ladder: ladderAdult, double: doubleAdult,
   train: trainAdult, bugs: bugsAdult, echo: echoAdult, safari: safariAdult, drums: drumsAdult, potato: potatoAdult,
 };
 const SIMPLE: Record<MiniKind, string> = {
   bridge: bridgeSimple, popup: popupSimple, maze: mazeSimple, balloon: balloonSimple, fruit: fruitSimple, sort: sortSimple,
-  noughts: noughtsSimple, odd: oddSimple, missing: missingSimple, track: trackSimple, ladder: popupSimple, double: popupSimple,
+  noughts: noughtsSimple, odd: oddSimple, missing: missingSimple, track: trackSimple, ladder: ladderSimple, double: doubleSimple,
   train: trainSimple, bugs: bugsSimple, echo: echoSimple, safari: safariSimple, drums: drumsSimple, potato: potatoSimple,
 };
 /** The game in this look: its grown-up world, or the one in cut paper. */

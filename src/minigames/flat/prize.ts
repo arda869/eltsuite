@@ -1,49 +1,45 @@
-import { CARD, PRIZES, SAFE, SPOT, full, quiz, short, type Quiz } from '../prize';
+import { full, short, stepsFor } from '../prizeRules';
+import { along, between, climber, HEAPS, piles } from '../prizeScene';
 import type { World } from '../world';
 import { friend } from './parts';
 import { C, scatter, shake, type Cutter, type Sheet } from './sheet';
 
 // Top prize and Double or nothing, simple: cut paper.
 
-const CHIP = [C.red, C.teal, C.yellow, C.purple];
-/** The four answers on strips of paper, along the front. */
-function answers(s: Sheet, q: Quiz) {
-  s.put(s.piece('card', [-900, -10, 900, 900], (c) => c.rect(-890, 0, 1780, 890, C.card, 0, 3)), 500, CARD * 750);
-  q.options.forEach((o, i) => {
-    const x = SPOT(i).x * 1000, y = SPOT(i).y * 750, bad = q.tried.includes(o), good = q.over && o === q.answer;
-    s.put(s.piece('ans' + good + bad, [-230, -50, 230, 50], (c) => c.rect(-226, -46, 452, 92, good ? C.moss : bad ? '#f3c4b1' : C.cream, 14, 2)), x, y); s.words(o, x + 26, y, 356, 78, { most: 46, lines: 2, struck: bad });
-    s.put(s.piece('chip' + i, [-26, -26, 26, 26], (c) => c.disc(0, 0, 25, CHIP[i], 1).words('abcd'[i], 0, -1, 40, 40, { sans: true, most: 30, colour: i === 2 ? C.ink : C.cream })), x - 184, y);
-  });
-}
-const helps = (s: Sheet) => ['50:50', 'Ask the class', 'Clue'].forEach((w, i) => s.put(s.piece('help' + i, [-78, -24, 78, 24], (c) => c.rect(-76, -23, 152, 46, [C.purple, C.pine, C.hot][i], 23, 2).words(w, 0, 0, 128, 34, { sans: true, most: 21, colour: C.cream, lines: 1 })), 78, 96 + i * 42, { size: 0.76 }));
+/** A small star at the point of a flag: these coins are safe. */
+const STAR = Array.from({ length: 10 }, (_, i): [number, number] => { const a = (i / 10) * 6.2832 - 1.5708, r = i % 2 ? 4 : 9.5; return [55 + Math.cos(a) * r, -44 + Math.sin(a) * r]; });
 const cup = (c: Cutter, x: number, y: number, k: number) => c.at(x, y, () => { c.strip('M-34-86C-74-92-66-40-22-40M34-86C74-92 66-40 22-40', C.gold, 9, 1).cut('M-40-96H40C40-50 26-26 8-20V-6H26V8H-26V-6H-8V-20C-26-26-40-50-40-96Z', C.yellow, 2).cut('M0-96H40C40-50 26-26 8-20V-6H26V8H0Z', C.gold, 0).rect(-34, 8, 68, 18, C.plum, 4, 1); }, { size: k });
 
 /** A mountain with a path. Flags show the prizes, and a fox climbs to the cup. */
 export function ladder(s: Sheet): World {
-  const { q, world } = quiz(s.api), P: [number, number][] = [[232, 330], [372, 334], [512, 326], [652, 308], [556, 262], [428, 250], [322, 224], [440, 186], [560, 172], [532, 128]];
+  const { v, steps, prizes, safe, world, tick } = climber(s.api), START: [number, number] = [104, 346], ALL: [number, number][] = [[232, 330], [372, 334], [512, 326], [652, 308], [556, 262], [428, 250], [322, 224], [440, 186], [560, 172], [532, 128]], at = stepsFor(steps), place = (i: number) => (i < 0 ? START : ALL[at[Math.min(steps - 1, i)]]);
   const scene = (c: Cutter) => {
     c.fill(C.sky).sun(858, 116, 40).cloud(300, 84, 0.55).cloud(740, 70, 0.5).cloud(940, 210, 0.6);
     c.poly([[640, 400], [860, 176], [1100, 400]], C.dusk, 1).poly([[-160, 400], [60, 210], [290, 400]], C.dusk, 1).poly([[-20, 400], [60, 210], [290, 400]], '#97c3cb', 0);
     const peak: [number, number][] = [[90, 420], [270, 262], [360, 206], [486, 104], [584, 116], [680, 200], [770, 270], [930, 420]];
-    c.poly(peak, C.leaf, 3).poly([[570, 420], [606, 300], [548, 214], [574, 115], [584, 116], [680, 200], [770, 270], [930, 420]], C.wood, 0);
+    c.rect(c.all.l - 10, 400, c.all.r - c.all.l + 20, c.all.b, C.leaf, 0, 0).poly(peak, C.leaf, 3).poly([[570, 420], [606, 300], [548, 214], [574, 115], [584, 116], [680, 200], [770, 270], [930, 420]], C.wood, 0);
     c.poly([[424, 154], [486, 104], [584, 116], [636, 161], [600, 152], [572, 176], [534, 152], [496, 180], [464, 152]], C.cream, 1);
-    const way = (g: Path2D | CanvasRenderingContext2D) => P.forEach(([x, y], i) => { if (!i) return g.moveTo(x, y); const [a, b] = P[i - 1]; g.quadraticCurveTo((a + x) / 2 + (i === 4 ? 70 : i === 7 ? -50 : 0), (b + y) / 2 + 7, x, y); });
+    const way = (g: Path2D | CanvasRenderingContext2D) => ALL.forEach(([x, y], i) => { if (!i) { g.moveTo(START[0], START[1] + 8); return g.quadraticCurveTo(170, 352, x, y); } const [a, b] = ALL[i - 1]; g.quadraticCurveTo((a + x) / 2 + (i === 4 ? 70 : i === 7 ? -50 : 0), (b + y) / 2 + 7, x, y); });
     c.strip(way, C.sand, 17, 1).strip(way, C.clay, 2.5, 0, [2, 10]);
     for (const [x, y, k] of [[172, 350, 0.55], [790, 336, 0.6], [838, 352, 0.7], [712, 270, 0.4], [300, 292, 0.4]]) c.pine(x, y, k);
     cup(c, 532, 106, 0.62);
   };
   return { ...world, tick: (dt, now) => {
-    if (!q.ready) return; const at = Math.min(9, q.at + (q.over && q.won < 9 ? 1 : 0)); s.scene('mountain', scene);
-    P.slice(0, 9).forEach(([x, y], i) => { if (i === at) return; const got = i < at, safe = SAFE.includes(i), dye = got ? C.yellow : safe ? C.lilac : C.cream; s.put(s.piece('flag' + i + got, [-50, -66, 60, 14], (c) => { c.disc(0, 2, 15, C.kraft, 1, 8).strip('M0 0V-58', C.brick, 5, 1).cut('M0-62H72L60-44 72-26H0Z', dye, 1).words(short(PRIZES[i]), 32, -44, 52, 28, { sans: true, most: 21, lines: 1 }); }), x - 4, y, { size: 0.68 }); });
-    const [x, y] = P[at], Y = y - 40 - (s.api.calm ? 0 : Math.abs(Math.sin(now * 2.6)) * 6);
-    s.put(s.piece('fox', [-100, -110, 100, 130], (c) => { friend(c, 'fox', 116); c.cut('M-48 52Q0 78 48 52L44 74Q0 96-44 74Z', C.teal, 1); }), x, Y, { size: 0.36 });
-    s.put(s.label(full(PRIZES[at]), 150, 44, { snug: true, most: 25, fill: C.yellow, sh: 2 }), x + 82, y - 48); helps(s); answers(s, q); q.won += dt; if (q.over) s.bits(x, y - 50, q.won);
+    if (!tick(dt)) return; s.scene('mountain', scene); const calm = s.api.calm, stand = Math.round(v.on);
+    prizes.forEach((p, i) => {
+      if (i === stand && i === v.to) return; const [x, y] = place(i), got = i < v.done, next = i === v.at && !got, star = safe.includes(i), top = i === steps - 1;
+      if (top) { if (next) s.put(s.label(full(p), 150, 40, { snug: true, most: 24, fill: C.yellow, sh: 2 }), x + 112, y - 28); return; }
+      s.put(s.piece(['flag', p, got, next].join(), [-50, -66, 66, 14], (c) => { c.disc(0, 2, 15, C.kraft, 1, 8).strip('M0 0V-58', C.brick, 5, 1).cut('M0-62H78L66-44 78-26H0Z', got || next ? C.yellow : star ? C.lilac : C.cream, 1).words(short(p), star ? 26 : 32, -44, star ? 38 : 52, 28, { sans: true, most: 21, lines: 1 }); if (star) c.poly(STAR, C.hot, 0); }), x - 4, y, { size: next ? 0.86 + (calm ? 0 : Math.sin(now * 3) * 0.03) : 0.68 });
+    });
+    const [x, y0] = between(place, v.on, v.falling ? 0 : -34), y = y0 - 40 - (calm || v.falling ? 0 : Math.abs(Math.sin(now * 2.6)) * 6);
+    s.put(s.piece('fox', [-100, -110, 100, 130], (c) => { friend(c, 'fox', 116); c.cut('M-48 52Q0 78 48 52L44 74Q0 96-44 74Z', C.teal, 1); }), x, y, { size: 0.36, turn: v.falling ? -0.25 : 0 });
+    if (v.money) s.put(s.label(full(v.money), 150, 44, { snug: true, most: 25, fill: C.yellow, sh: 2 }), x + 82, y - 8); if (v.won < 2) s.bits(x, y, v.won);
   } };
 }
 
 /** Jars on a shelf. The coins in them double. */
 export function double(s: Sheet): World {
-  const { q, world } = quiz(s.api), LINE = 338, J = [[196, 56, 1], [270, 66, 2], [354, 80, 4], [456, 100, 8], [582, 126, 16], [776, 164, 32]] as const;
+  const { v, world, tick } = piles(s.api), LINE = 338, J = [[196, 56, 1], [270, 66, 2], [354, 80, 4], [456, 100, 8], [582, 126, 16], [776, 164, 32]] as const;
   const jar = (w: number, h: number) => (g: CanvasRenderingContext2D) => { const r = w * 0.16; g.roundRect(-w / 2, -h, w, h, [r * 1.5, r * 1.5, r, r]); };
   const piece = (c: Cutter, w: number, n: number, ghost: boolean) => {
     const h = w * 1.3, R = 10.2; if (ghost) { c.strip(jar(w, h), C.cream, 5, 0, [14, 13]); c.strip((g) => g.roundRect(-w * 0.36, -h - 18, w * 0.72, 16, 5), C.cream, 5, 0, [12, 11]); }
@@ -59,10 +55,18 @@ export function double(s: Sheet): World {
     for (let x = l, n = 0; x < r; x += 250) for (let k = 0; k < 5; k++, n++) { const t = (k + 0.5) / 5, X = x + 250 * t, Y = 66 + 2 * t * (1 - t) * 38; c.poly([[X - 15, Y], [X + 15, Y], [X, Y + 30]], [C.red, C.yellow, C.purple, C.cream, C.peach][n % 5], 1); }
   };
   return { ...world, tick: (dt, now) => {
-    if (!q.ready) return; s.scene('shelf', scene); const lost = q.tried.length > 0 && !q.over, n = 100 * 2 ** q.at;
-    J.forEach(([x, w, k], i) => { const ghost = i === 5, h = w * 1.3; s.put(s.piece('jar' + i + lost, [-w / 2 - 8, -h - 34, w / 2 + 8, 10], (c) => piece(c, w, lost && !ghost ? 0 : k, ghost)), x, LINE, { turn: i === 4 ? shake(q.won, s.api.calm) * 0.03 : 0 }); if (i < 4) s.put(s.label(full(n / 2 ** (4 - i)), w * 0.92, 25, { snug: true, most: 17, sh: 1 }), x, LINE - h * 0.6); });
-    s.put(s.label(full(n), 118, 38, { snug: true, most: 27, fill: C.yellow, sh: 2 }), J[4][0], LINE - J[4][1] * 1.3 * 0.72); s.put(s.label(full(n * 2), 140, 40, { snug: true, most: 28, sh: 2 }), J[5][0], LINE - J[5][1] * 1.3 * 0.72);
-    s.put(s.piece('by2', [-34, -34, 34, 34], (c) => c.disc(0, 0, 32, C.red, 2).words('×2', 0, -1, 50, 50, { sans: true, most: 32, colour: C.cream })), 676, 286, { size: s.api.calm ? 0.74 : 0.74 + Math.sin(now * 3) * 0.04 });
-    answers(s, q); q.won += dt; if (q.over) s.bits(J[4][0], 200, q.won, { colours: [C.yellow, C.gold] });
+    if (!tick(dt)) return; s.scene('shelf', scene); const calm = s.api.calm, xs = J.map(([x]) => x), [, nw, k] = J[v.at + 1], X = xs[HEAPS - 1], w = J[v.at][1], over = (w: number) => (w > 120 ? 0.72 : 1);
+    // A large jar has room for its label.
+    s.put(s.piece('next' + v.at, [-nw / 2 - 8, -nw * 1.3 - 34, nw / 2 + 8, 10], (c) => piece(c, nw, k, true)), xs[HEAPS], LINE);
+    v.up.forEach((up, i) => {
+      if (up < 0.05) return; const [, w, k] = J[i], h = w * 1.3, x = along(xs, v.place[i]);
+      // A jar that is lost gets smaller and is gone.
+      s.put(s.piece('jar' + i, [-w / 2 - 8, -h - 34, w / 2 + 8, 10], (c) => piece(c, w, k, false)), x, LINE, { size: 0.3 + 0.7 * up, turn: i === v.at ? shake(v.won, calm) * 0.03 : 0 });
+      if (i < v.at) s.put(s.label(full(v.pile / 2 ** (v.at - i)), Math.max(44, w * 0.92), 25, { snug: true, most: 17, sh: 1 }), x, LINE - h * 0.6);
+    });
+    s.put(s.label(full(v.pile), 150, 40, { snug: true, most: 27, fill: C.yellow, sh: 2 }), X, LINE - w * 1.3 * over(w) - (over(w) < 1 ? 0 : 42));
+    s.put(s.label(full(v.pile * 2), 170, 40, { snug: true, most: 28, sh: 2 }), xs[HEAPS], LINE - nw * 1.3 * over(nw) - (over(nw) < 1 ? 0 : 42));
+    s.put(s.piece('by2', [-34, -34, 34, 34], (c) => c.disc(0, 0, 32, C.red, 2).words('×2', 0, -1, 50, 50, { sans: true, most: 32, colour: C.cream })), (X + w / 2 + xs[HEAPS] - nw / 2) / 2, LINE - 40, { size: calm ? 0.74 : 0.74 + Math.sin(now * 3) * 0.04 });
+    if (v.won < 2) s.bits(X, 200, v.won, { colours: [C.yellow, C.gold] });
   } };
 }

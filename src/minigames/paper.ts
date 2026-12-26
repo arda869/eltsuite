@@ -2,7 +2,10 @@ import type { JSONContent } from '@tiptap/core';
 import type { Block, Run } from '../lib/worksheet';
 import { answerOf, asksFrom, bareThing, besideOf, boardOf, BY, GAP, promptAt, sentenceFor, setOf, shownSet, trayAt, WHY, whyOf } from './classicRules';
 import { gatesOf, linesIn, questionOf } from './dashRules';
+import { pictureAt } from './dress';
+import { kindOf } from './kinds';
 import { MINI_SETTINGS, miniName, newMini, playable, wholeItems, type MiniGame } from './model';
+import { optionsOf, rightOf } from './prizeRules';
 
 export type MiniPaper = { blocks: Block[]; /** How many questions it numbers. */ count: number; /** Its lines of the answer key, by the question they start from. */ answers: { n: number; label?: string; text: string }[] };
 const line = (t: string, more: Partial<Run> = {}): Block => ({ kind: 'p', runs: [{ t, ...more }] });
@@ -13,7 +16,7 @@ const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + 
  *  scan can stand here too (worksheet.ts prints whatever this gives). `before`: how many questions the task has had. */
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0): MiniPaper {
   const had = attrs?.mini as MiniGame | null, mini: MiniGame = { ...newMini(), ...had, items: wholeItems(had?.items), settings: { ...MINI_SETTINGS, ...had?.settings } };
-  const name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before) : mini.game === 'odd' ? sets(mini, before) : mini.game === 'missing' ? tray(mini, before) : mini.game === 'track' ? choices(mini, before) : null;
+  const name = miniName(mini.game), title = mini.title.trim(), made = mini.game === 'noughts' ? board(mini, before) : mini.game === 'odd' ? sets(mini, before) : mini.game === 'missing' ? tray(mini, before) : mini.game === 'track' || kindOf(mini.game).card ? choices(mini, before) : null;
   return made ?? { blocks: [line(`${title ? `${title} (${name})` : name} is played on screen.`, { italic: true })], count: 0, answers: [] };
 }
 
@@ -51,11 +54,11 @@ function sets(g: MiniGame, before: number): MiniPaper | null {
 }
 
 function choices(g: MiniGame, before: number): MiniPaper | null {
-  const all = linesIn(g, null), seed = seedFor(g), answers: MiniPaper['answers'] = []; if (!all.length) return null;
+  const quiz = !!kindOf(g.game).card, all = quiz ? playable(g.items, g.game) : linesIn(g, null), seed = seedFor(g), answers: MiniPaper['answers'] = []; if (!all.length) return null;
   const blocks: Block[] = [line('Circle the right answer.')];
   all.forEach((it, i) => {
-    const n = before + i + 1, { right } = questionOf(it), pic = it.p?.[0];
-    blocks.push({ kind: 'p', runs: [{ num: n }, ...(pic ? [{ t: ' ' }, { pic: { src: pic, size: 's' as const, mm: 20, label: '', alt: '' } }] : []), ...(it.c ? [{ t: ' ' + it.c }] : []), { t: '   ' }, { options: gatesOf(g, it, seed + i).flatMap((x) => (x ? [x.w] : [])) }] });
+    const n = before + i + 1, right = quiz ? rightOf(it) : questionOf(it).right, pic = quiz ? pictureAt(it, 'c') : it.p?.[0], from = quiz ? optionsOf(g, it, seed + i) : gatesOf(g, it, seed + i);
+    blocks.push({ kind: 'p', runs: [{ num: n }, ...(pic ? [{ t: ' ' }, { pic: { src: pic, size: 's' as const, mm: 20, label: '', alt: '' } }] : []), ...(it.c ? [{ t: ' ' + it.c }] : []), { t: '   ' }, { options: from.flatMap((x) => (x ? [x.w] : [])) }] });
     answers.push({ n, text: right });
   });
   return { blocks, count: all.length, answers };
