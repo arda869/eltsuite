@@ -94,7 +94,8 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       hidden: !!t.hidden,
       locked: !!t.locked,
       ...(isVersion ? { family: refs[mainIndex].id, variant: t.variant || String.fromCharCode(65 + family.indexOf(index)) } : {}),
-      ...(isVersion && !isOtherVersion ? { variants: family.slice(1).map(position => refs[position].id), dist: { mode: 'same', sameId: ref.id } } : {}),
+      // Nobody has chosen who gets which version yet: everyone has the first, and partners get different ones in groups.
+      ...(isVersion && !isOtherVersion ? { variants: family.slice(1).map(position => refs[position].id) } : {}),
       ...(isOtherVersion && !file ? { restricted: true, allowed: [] } : {}),
       ...(t.layout && t.layout !== 'single' ? { layout: t.layout } : {}),
       ...(t.anchor ? { anchor: t.anchor } : {}),

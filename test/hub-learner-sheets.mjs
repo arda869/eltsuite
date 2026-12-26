@@ -90,6 +90,25 @@ try {
   const inClass = await page.evaluate(() => [...document.querySelector('.prv-frame:not(.getting-ready)').contentDocument.querySelectorAll('.page')].map((p) => ({ letter: p.querySelector('.band h1 .vsign')?.textContent ?? '', beside: p.querySelectorAll('.ex-head .vsign').length, a: /Only A reads/.test(p.textContent), b: /Only B reads/.test(p.textContent) })).filter((p) => p.a || p.b));
   assert.deepEqual(inClass, [{ letter: 'A', beside: 0, a: true, b: false }, { letter: 'B', beside: 0, a: false, b: true }]);
   pass('a class it was added to prints the same two sheets');
+
+  // Taught live: the teacher only says "In groups", and partners get different sheets, the same letter in every task.
+  await page.goto(`${base}/class/${placed.c}/lesson/${placed.i}`);
+  await page.locator('.mode-btn').click(); await page.getByRole('menuitemradio', { name: /Teaching/ }).click(); await page.locator('.live-panel').waitFor({ timeout: 20000 });
+  for (const title of ['Step 1', 'Step 2']) {
+    await page.locator('.task-list :is(.task-pick, button)', { hasText: title }).first().click(); await page.locator('.task-frame .task-title', { hasText: title }).waitFor();
+    await page.locator('.cp-way').first().click(); await page.getByRole('option', { name: /^In groups/ }).first().click();
+    await page.waitForFunction(({ c, i, title }) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6 && v.title === title).every(([, v]) => v.interaction === 'groups' && v.allowed?.length), { ...placed, tasks: undefined, title }, { timeout: 15000 });
+  }
+  await shot('5-live');
+  const who = await page.evaluate(({ c, i }) => {
+    const fs = JSON.parse(localStorage.mockfs), tasks = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6 && /^Step/.test(v.title)).map(([k, v]) => ({ id: k.split('/')[5], ...v }));
+    const main = tasks.find((t) => t.dist), groups = fs[`classes/${c}/groupSets/${main.dist.groupSetId}`].groups;
+    return { groups: groups.map((g) => g.members), sheets: ['Step 1', 'Step 2'].map((s) => ['Learner A', 'Learner B'].map((v) => [...tasks.find((t) => t.title === s && t.variant === v).allowed].sort())) };
+  }, placed);
+  assert.deepEqual(who.sheets[0], who.sheets[1], 'a learner keeps one letter all through the lesson');
+  for (const g of who.groups) assert.ok(who.sheets[0].every((of) => g.some((id) => of.includes(id))), 'each pair has both sheets between them');
+  assert.equal(who.sheets[0][0].filter((id) => who.sheets[0][1].includes(id)).length, 0);
+  pass('taught live in groups, partners get different sheets and keep their letter');
   assert.deepEqual(errors, []);
   console.log(`${checks} checks passed.`);
 } finally { await browser?.close(); server?.kill(); }

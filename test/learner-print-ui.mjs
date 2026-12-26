@@ -112,7 +112,7 @@ try {
     await axeOurs(teacher, 'class settings, printing');
     if (shots) await teacher.screenshot({ path: `${shots}/note2-class-settings-printing.png` });
   });
-  await teacher.waitForFunction((p) => JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[p].printing) === JSON.stringify({ learners: true, key: false }), classPath);
+  await teacher.waitForFunction((p) => { const saved = JSON.parse(localStorage.getItem('mockfs'))[p].printing; return saved?.learners === true && !saved.key; }, classPath); // only what changed is saved, so the key may not be there
 
   // Mia gets the Print button without reloading, changes an answer, and prints.
   await printBtn.waitFor();
