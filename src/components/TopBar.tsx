@@ -111,16 +111,17 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
 function AppsList({ onPick, current }: { onPick: () => void; current?: string }) {
   const apps = useSuiteApps();
   if (apps.length < 2) return null;
-  return (
-    <div className="menu-apps-list is-tiles" role="group" aria-label="Apps">
-      {apps.map((a) => (
+  const tools = apps.filter((a) => a.group === 'tools');
+  const tiles = (list: typeof apps, size: number) => list.map((a) => (
         <Link key={a.k} role="menuitem" className={'menu-link menu-app' + (a.k === current ? ' is-here' : '')} aria-current={a.k === current ? 'page' : undefined} to={a.to!} onClick={onPick} onMouseEnter={a.warm} onFocus={a.warm} data-tip={a.about}>
-          <AppLogo k={a.k} size={52} />
+          <AppLogo k={a.k} size={size} />
           <span>{a.name}</span>
         </Link>
-      ))}
-    </div>
-  );
+      ));
+  return <>
+    <div className="menu-apps-list is-tiles" role="group" aria-label="Apps">{tiles(apps.filter((a) => a.group !== 'tools'), 52)}</div>
+    {tools.length > 0 && <div className="menu-tools"><p id="menu-tools-h" aria-hidden="true">Extra tools</p><div className="menu-apps-list is-tiles is-tools" role="group" aria-label="Extra tools">{tiles(tools, 44)}</div></div>}
+  </>;
 }
 
 // One menu at the top is open at a time; a click outside or Escape closes it.

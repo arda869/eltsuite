@@ -8,7 +8,7 @@ import { useArchive } from '../lib/archive';
 import { isImageFile, pictureOfDoc, pictureOfItem } from '../lib/pictures';
 import { useChats } from '../lib/chat';
 import { chatMessages } from './chatWords';
-import { SUITE_APPS } from '../components/AppGrid';
+import { SUITE_APPS, switchOf } from '../components/AppGrid';
 import { useOrgs, useSuper, useTeachers } from '../lib/admin';
 import { useColleagues } from '../lib/sharing';
 import { usePublishedHubResources } from '../resourceHub/usePublishedHubResources';
@@ -41,7 +41,7 @@ const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' 
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
 const OLD_NAMES: Record<string, string> = { timetable: 'Timetable Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const APP_OF_KIND: Record<string, string> = { doc: 'collab', pdf: 'pdf', lesson: 'lessons', minigame: 'minigames' };
-const DOC_ICON: Record<string, string> = { doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
+const DOC_ICON: Record<string, string> = { map: 'maps', chart: 'charts', talk: 'talks', write: 'writing', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
   ['Settings', '/settings', 'Your name, picture, password, appearance, notifications and more'],
@@ -264,7 +264,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     // What is in an app that is off for this teacher isn't found either (components/AppGate).
     const has = (...apps: string[]) => !teacher || apps.some((k) => appOn(k));
-    for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(a.k)) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
+    for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       if (has('timetable')) out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Calendar', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });
       for (const [t, to, about] of SETTINGS) out.push({ key: 'set:' + t, group: 'Settings', title: t, sub: t === 'Settings' ? about : 'Settings', keys: about, to, icon: 'settings' });

@@ -10,5 +10,9 @@ export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void): Menu
   { label: 'Collab document', drawn: <FileIcon kind="doc" size={22} />, onClick: () => make('doc') },
   { label: 'Flashcards', drawn: <FileIcon kind="flash" size={22} />, onClick: () => make('flash') },
   { label: 'Minigame', drawn: <FileIcon kind="minigame" size={22} />, onClick: () => make('minigame') },
+  { label: 'Writing task', drawn: <FileIcon kind="write" size={22} />, onClick: () => make('write') },
+  { label: 'Map', drawn: <FileIcon kind="map" size={22} />, onClick: () => make('map') },
+  { label: 'Chart', drawn: <FileIcon kind="chart" size={22} />, onClick: () => make('chart') },
+  { label: 'AI conversation', drawn: <FileIcon kind="talk" size={22} />, onClick: () => make('talk') },
   { label: 'Reading Journal', drawn: <FileIcon kind="pd" size={22} />, onClick: () => make('pd') },
 ];

@@ -1,11 +1,15 @@
 import type { LessonStyle } from '../lib/lessonStyle';
 import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
+import type { Figure } from '../figures/figures';
+import type { TalkContent, WriteContent } from '../tools/model';
 import type { JSONContent } from '@tiptap/react';
 
 // What the start pages can make. The same record draws the preview and makes the file, so a preview is
 // always the real first page of what opens.
 
-export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames';
+export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames' | ToolApp;
+/** Extra tools that have ready-made things to start from. */
+export type ToolApp = 'writing' | 'maps' | 'charts' | 'talks';
 type Base = {
   id: string;
   name: string;
@@ -19,7 +23,12 @@ export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] }
 export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
 /** Words and clues ready to play, and the game they open in. */
 export type WordSetTemplate = Base & { app: 'minigames'; level: string; game: MiniKind; items: MiniItem[]; settings?: Partial<MiniSettings> };
-export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate;
+export type FigureTemplate<K extends 'maps' | 'charts'> = Base & { app: K; figure: () => Figure };
+/** `say`: what the partner says first, on the card. */
+export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; talk: TalkContent };
+/** `open`: how the task begins, on the card. */
+export type WriteTemplate = Base & { app: 'writing'; level: string; open: string; write: WriteContent };
+export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | FigureTemplate<'maps'> | FigureTemplate<'charts'> | TalkTemplate | WriteTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */
 export type PageDrawing = {

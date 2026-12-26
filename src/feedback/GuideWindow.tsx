@@ -35,18 +35,18 @@ export function GuideWindow({ kind, guide, org, admin, onSaved, onDeleted, onClo
     try { await deleteGuide(guide.id); onDeleted(guide.id); } catch { setError('We couldn’t delete the guide just now. Check your connection and try again.'); setBusy(false); }
   };
   return (
-    <Window title={guide ? 'Change this guide' : 'Your own guide'} size="md" steady outsideCloses={false} onClose={onClose} closeDisabled={busy} bodyClassName="fg"
-      note={error ? <span className="fg-err" role="alert">{error}</span> : undefined}
+    <Window title={guide ? 'Change this guide' : 'Your own guide'} size="md" steady outsideCloses={false} onClose={onClose} closeDisabled={busy} bodyClassName="gdw"
+      note={error ? <span className="gdw-err" role="alert">{error}</span> : undefined}
       actions={<>{guide && <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>Delete the guide</button>}<button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button></>}>
       <label className="field"><span>Name</span><input value={name} maxLength={80} placeholder={kind === 'write' ? 'Our B2 essay' : 'Our B2 speaking'} onChange={(e) => setName(e.target.value)} /></label>
       <label className="field"><span>The mark is</span><NSelect value={scale} aria-label="The mark is" onChange={(e) => setScale(e.target.value as Guide['scale'])}><option value="points">All the marks added up</option><option value="bands">A band: the average of the marks</option></NSelect></label>
       <div className="field"><span>Criteria</span>
-        <ul className="fg-rows">{rows.map((r, i) => <li key={i}>
+        <ul className="gdw-rows">{rows.map((r, i) => <li key={i}>
           <label className="field"><span>Criterion {i + 1}</span><input value={r.name} maxLength={60} placeholder={['Ideas', 'Organisation', 'Language'][i] ?? ''} onChange={(e) => set(i, { name: e.target.value })} /></label>
           <label className="field"><span>Out of</span><input type="number" min={1} max={20} value={r.max || ''} aria-label={`Criterion ${i + 1} is out of`} onChange={(e) => set(i, { max: Math.min(20, Math.max(0, Math.round(Number(e.target.value)))) })} onBlur={() => !r.max && set(i, { max: 5 })} /></label>
           <button type="button" className="icon-btn" aria-label={`Take out criterion ${i + 1}`} disabled={rows.length < 2} onClick={() => setRows((l) => l.filter((_, j) => j !== i))}><UiIcon name="x" size={16} /></button>
-          <label className="field fg-looks"><span>What you look for</span><textarea rows={2} value={r.looks} maxLength={300} onChange={(e) => set(i, { looks: e.target.value })} /></label>
-          {kind !== 'write' && isHeard(r.name) && <p className="hint fg-looks">You mark this one: it has to be heard.</p>}
+          <label className="field gdw-looks"><span>What you look for</span><textarea rows={2} value={r.looks} maxLength={300} onChange={(e) => set(i, { looks: e.target.value })} /></label>
+          {kind !== 'write' && isHeard(r.name) && <p className="hint gdw-looks">You mark this one: it has to be heard.</p>}
         </li>)}</ul>
         {rows.length < 8 && <button type="button" className="btn small-btn" onClick={() => setRows((l) => [...l, blank()])}><UiIcon name="plus" size={16} /> Add a criterion</button>}
       </div>

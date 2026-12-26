@@ -53,6 +53,15 @@ html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app));
 .mk-tile:has(> .mk-world) { padding: 0; }
 .mk-world, .mk-world img { display: block; width: 100%; height: 100%; }
 .mk-world img { object-fit: cover; }
+.mk-figure { display: grid; padding: 90px 28px 0; }
+.mk-figure canvas { display: block; width: 100%; height: auto; }
+.mk-begin { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; width: 100%; height: 770px; padding: 70px 70px 56px; background: color-mix(in srgb, var(--app) 14%, #fff); color: #262420; text-align: left; }
+.mk-begin i { align-self: flex-start; padding: 0 32px; border-radius: 40px; background: #fff; font: 600 48px/80px var(--sans); }
+.mk-begin b { font: 600 72px/1.4 var(--serif); }
+.mk-begin.is-writing b { font: 400 56px/1.4 var(--serif); }
+.mk-voice { display: flex; align-items: center; gap: 16px; height: 84px; }
+.mk-voice s { width: 16px; border-radius: 8px; background: var(--app); }
+.mk-ruled { height: 64px; background: repeating-linear-gradient(transparent 0 28px, color-mix(in srgb, var(--app) 50%, transparent) 28px 32px); }
 .mk-words { height: 100%; color: #262420; }
 .mk-words img { display: block; width: 100%; height: 330px; object-fit: cover; object-position: 50% 60%; }
 .mk-words p { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 28px 48px 8px; font: 600 34px/1.2 var(--sans); }

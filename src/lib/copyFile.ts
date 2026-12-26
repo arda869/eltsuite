@@ -24,7 +24,7 @@ export async function copyFile(d: SharedDoc, me: { uid: string; name: string }, 
   const id = to ? await newDocInFolder(to, me, d.kind, { ltype: d.ltype, title, ...lessonOrigin }) : await newSharedDoc(me, d.kind, title, '', lessonOrigin);
   const made = (await getDoc(doc(db, 'sharedDocs', id))).data() as SharedDoc;
   const src = d as SharedDoc & { flash?: unknown; pd?: unknown; citeStyle?: string; size?: number };
-  const extra = Object.fromEntries(Object.entries({ flash: src.flash, mini: d.mini, pd: src.pd, citeStyle: src.citeStyle, ltype: d.ltype, mode: d.mode, lessonStyle: d.lessonStyle, density: d.density, start: d.start, size: src.size, file: src.file }).filter(([, v]) => v !== undefined));
+  const extra = Object.fromEntries(Object.entries({ flash: src.flash, mini: d.mini, tool: d.tool, pd: src.pd, citeStyle: src.citeStyle, ltype: d.ltype, mode: d.mode, lessonStyle: d.lessonStyle, density: d.density, start: d.start, size: src.size, file: src.file }).filter(([, v]) => v !== undefined));
   if (Object.keys(extra).length) await updateDoc(doc(db, "sharedDocs", id), extra as Record<string, string>);
   // The comments stay with the original, so their marks do too.
   if (words) await writeState(made.docKey, (await import('../collab/commentPlaces')).withoutComments(words));
