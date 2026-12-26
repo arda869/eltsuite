@@ -176,7 +176,10 @@ const journeys = {
     assert.equal(await live.locator('.ai-live-sheet').count(), 0, 'no page');
     assert.doesNotMatch(await live.innerText(), /first draft|You gave a reason|next step/i, 'no feedback before it is finished');
     await shot(page, 'learner');
-    await page.locator('.speak-feedback').getByText('You gave a reason for your choice using because.').waitFor();
+    // The teacher checks it first: the learner hears that it is on its way, and reads none of it yet.
+    await page.locator('.speak-held').getByText('Your teacher will check your feedback first').waitFor();
+    assert.equal(await page.locator('.speak-feedback').count(), 0, 'no feedback before the teacher has checked it');
+    assert.doesNotMatch(await page.locator('body').innerText(), /You gave a reason for your choice/, 'and none of its words');
     await context.close();
   },
   async 'Every other AI feature shows its work in the same card'() {

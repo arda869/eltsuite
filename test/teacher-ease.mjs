@@ -44,7 +44,10 @@ try {
     await p.evaluate(() => { const e = document.querySelector('.frame-body .ProseMirror').editor; e.chain().insertContentAt(e.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
     await p.waitForFunction(() => !!document.activeElement?.closest('.frame-body .ProseMirror'));
     await p.keyboard.type('/information gap', { delay: 20 });
-    await p.waitForTimeout(900); await shot('gap-search'); await p.locator('.slash').getByText(/Information gap/i).first().waitFor({ timeout: 5000 });
+    await p.waitForTimeout(900); await shot('gap-search'); await p.locator('.slash').getByText(/Information gap/i).first().waitFor({ timeout: 5000 }).catch(async (e) => {
+      // What was there instead, to tell a slow computer from a lost cursor.
+      throw Error(`${e.message}\n   ${await p.evaluate(() => { const x = document.activeElement, d = document.querySelector('.frame-body .ProseMirror'); return `cursor in ${x?.tagName}.${x?.className}; the task ends “${d?.innerText.slice(-80)}”`; })}`);
+    });
     await p.keyboard.press('Enter');
     const text = () => p.locator('.frame-body .ProseMirror').first().innerText();
     const card = p.locator('.frame-body .ProseMirror').getByText('The film', { exact: true }).first(); await card.waitFor();
