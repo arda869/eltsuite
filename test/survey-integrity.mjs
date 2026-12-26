@@ -4,6 +4,7 @@ import { register } from 'node:module';
 
 const fakes = {
   'firebase-functions/v2/https': `export class HttpsError extends Error { constructor(code, message) { super(message); this.code = code; } } export const onCall = (_opts, fn) => fn;`,
+  'firebase-admin/database': `export const getDatabaseWithUrl = () => null;`,
   'firebase-admin/firestore': `export const getFirestore = () => null; export const FieldValue = { serverTimestamp: () => 123 };`,
 };
 register('data:text/javascript,' + encodeURIComponent(`const f=${JSON.stringify(fakes)};export async function resolve(s,c,n){if(f[s])return{url:'data:text/javascript,'+encodeURIComponent(f[s]),shortCircuit:true};return n(s,c);}`));

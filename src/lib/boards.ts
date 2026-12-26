@@ -5,6 +5,7 @@ import { db } from './firebase';
 // Messages on a message board or notes on a post-it wall, shared live with the class.
 export type Post = {
   id: string;
+  itemId?: string; // the lesson it is in: a closed one takes no new posts
   text: string;
   byUid: string;
   byName: string; // empty when the board is anonymous

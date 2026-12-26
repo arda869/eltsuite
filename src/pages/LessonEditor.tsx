@@ -37,6 +37,7 @@ import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
 import { ask, askChoice, tell } from '../lib/ask';
+import { mayCloseTask } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, usePresenterNotes } from '../components/PresenterNotes';
@@ -264,6 +265,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
+  // Hiding or locking a task that is an exam learners are writing now says so first.
+  const closeTask = async (t: Task, patch: { hidden?: boolean; locked?: boolean }) => {
+    if ((patch.hidden || patch.locked) && item && !(await mayCloseTask(classId, item, t, patch.locked ? 'Lock' : 'Hide'))) return;
+    await setTaskFlags(classId, itemId, t.id, patch);
+  };
   // The lesson's type (lib/lessonMode): online, with devices or with printouts; null for self-practice and
   // older exams, which keep every option.
   const lessonMode = file ? modeOfItem(file) : modeOfItem(item);
@@ -913,11 +919,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       else if (e.key === 'R') (revealN < 0 ? hideAnswers() : revealAll());
       else if (e.key === 'r') (revealN < 0 || revealN >= qCount ? hideAnswers() : revealNext());
       else if ((e.key === 'h' || e.key === 'H') && task) {
-        if (e.shiftKey) setTaskFlags(classId, itemId, task.id, { hidden: !task.hidden });
+        if (e.shiftKey) void closeTask(task, { hidden: !task.hidden });
         else hideAnswers();
       }
       else if (e.key === 'c' || e.key === 'C') panels.toggleRight();
-      else if ((e.key === 'l' || e.key === 'L') && task) setTaskFlags(classId, itemId, task.id, { locked: !task.locked });
+      else if ((e.key === 'l' || e.key === 'L') && task) void closeTask(task, { locked: !task.locked });
       else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > serverNow()) ? stopTimer() : timerByKey());
       else if (e.key === 'a' || e.key === 'A') setAnnouncing(true);
       else if (e.key === 'n' || e.key === 'N') notesPane.toggle();
@@ -1591,8 +1597,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return [
       ...(!teachingHere ? [{ label: others ? 'Versions…' : 'Make Version B', icon: 'groups', onClick: onIt(others ? 'versions' : 'make') }] : []),
       ...(!isFile ? [{ label: 'Who sees this…', icon: 'person', onClick: onIt('who') }, 'sep' as const,
-        { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: 'eye', onClick: () => void setTaskFlags(classId, itemId, t.id, { hidden: !t.hidden }) },
-        { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void setTaskFlags(classId, itemId, t.id, { locked: !t.locked }) }] : []),
+        { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: 'eye', onClick: () => void closeTask(t, { hidden: !t.hidden }) },
+        { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void closeTask(t, { locked: !t.locked }) }] : []),
       ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows(t)] : []),
       ...(!teachingHere ? ['sep' as const, ...(!isVariant(t) ? copyRows(t) : []), { label: 'Delete', icon: 'trash', danger: true, onClick: () => void remove(t) }] : []),
     ];
@@ -2347,10 +2353,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 )}
                 {t.kind !== 'section' && !preview && !viewer && (
                   <span className="row-actions">
-                    {!isFile && <><button type="button" className={'row-act' + (t.hidden ? ' on' : '')} title={t.hidden ? tr('Show to learners') : tr('Hide from learners')} aria-label={t.hidden ? tr('Show to learners') : tr('Hide from learners')} onClick={() => setTaskFlags(classId, itemId, t.id, { hidden: !t.hidden })}>
+                    {!isFile && <><button type="button" className={'row-act' + (t.hidden ? ' on' : '')} title={t.hidden ? tr('Show to learners') : tr('Hide from learners')} aria-label={t.hidden ? tr('Show to learners') : tr('Hide from learners')} onClick={() => void closeTask(t, { hidden: !t.hidden })}>
                       {t.hidden ? EYE_OFF : EYE}
                     </button>
-                    <button type="button" className={'row-act' + (t.locked ? ' on' : '')} title={t.locked ? 'Unlock' : tr('Lock · learners see it but can’t open it')} aria-label={t.locked ? 'Unlock' : 'Lock'} onClick={() => setTaskFlags(classId, itemId, t.id, { locked: !t.locked })}>
+                    <button type="button" className={'row-act' + (t.locked ? ' on' : '')} title={t.locked ? 'Unlock' : tr('Lock · learners see it but can’t open it')} aria-label={t.locked ? 'Unlock' : 'Lock'} onClick={() => void closeTask(t, { locked: !t.locked })}>
                       {t.locked ? LOCK : UNLOCK}
                     </button></>}
                     {!teachingHere && !isVariant(t) && (
@@ -2551,8 +2557,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onOpenNotebook={(id) => (setNbFocus(id), setNbOpen(true))}
                     shared={preview ? undefined : sharedPicks}
                     pickTogether={pickWayNow === 'class'}
-                    onSharedDraw={(pickId, next, seq) => drawShared(classId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
-                    onSharedReset={(pickId) => drawShared(classId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
+                    onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
+                    onSharedReset={(pickId) => drawShared(classId, itemId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   /></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">

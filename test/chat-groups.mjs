@@ -6,12 +6,15 @@ import { groupWith, groupWithout, managesGroup } from '../src/lib/groupMembers.t
 import { lastAfter, reopenedAt } from '../src/lib/chatLast.ts';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
-const env = await initializeTestEnvironment({ projectId: 'demo-chat-groups', firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+// Until the date in the rules a page opened before adding went through the server (test/who-may-write.mjs) still adds by itself.
+const rules = readFileSync('firestore.rules', 'utf8').replace('timestamp.date(2027, 1, 15)', 'timestamp.date(2100, 1, 1)');
+const env = await initializeTestEnvironment({ projectId: 'demo-chat-groups', firestore: { rules } });
 try {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     for (const t of ['ana', 'ben', 'cem', 'dee']) await setDoc(doc(db, 'users', t), { role: 'teacher' });
-    await setDoc(doc(db, 'chats', 'team'), { kind: 'group', title: 'Team', createdBy: 'ana', classId: null, members: ['ana', 'ben', 'cem'], names: { ana: 'Ana', ben: 'Ben', cem: 'Cem' }, roles: { ana: 'teacher', ben: 'teacher', cem: 'teacher' }, lastAt: 1 });
+    await setDoc(doc(db, 'classes', 'c1'), { teacherId: 'ana' });
+    await setDoc(doc(db, 'chats', 'team'), { kind: 'group', title: 'Team', createdBy: 'ana', classId: 'c1', members: ['ana', 'ben', 'cem'], names: { ana: 'Ana', ben: 'Ben', cem: 'Cem' }, roles: { ana: 'teacher', ben: 'teacher', cem: 'teacher' }, lastAt: 1 });
   });
   const as = (who) => doc(env.authenticatedContext(who, { email: `${who}@example.com`, email_verified: true }).firestore(), 'chats', 'team');
   const now = async () => (await getDoc(as('ana'))).data();
@@ -25,7 +28,7 @@ try {
   if (g.members.join() !== 'ana,ben,dee' || g.names.dee !== 'Dee' || 'cem' in g.names) throw Error('The group does not hold exactly the people in it.');
 
   // A learner can join a group that began with teachers only.
-  await assertFails(updateDoc(as('ana'), { ...groupWith(g, [mia]), classId: 'c1' }));
+  await assertFails(updateDoc(as('ana'), { ...groupWith(g, [mia]), classId: 'c2' }));
   await assertSucceeds(updateDoc(as('ana'), groupWith(g, [mia])));
   g = await now();
 

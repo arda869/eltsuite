@@ -1,6 +1,6 @@
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
+import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
@@ -8,7 +8,7 @@ import { serverNow } from './serverTime';
 import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
-import { groupWith, groupWithout, managesGroup } from './groupMembers';
+import { groupWithout, managesGroup } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
@@ -141,13 +141,22 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const id = 'dm_' + [...members].sort().join('_');
     const ref = doc(col, id);
     const s = await getDoc(ref).catch(() => null);
-    if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' });
+    // The rules let a teacher start one with a learner of theirs or a colleague. The server looks at the rest:
+    // a teacher they share a class with, for one. It says no in words when it is neither.
+    if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' }).catch((e: { code?: string }) => {
+      if (me.role !== 'teacher' || e?.code !== 'permission-denied') throw e;
+      return serverChat({ me: me.name, people: named(people.slice(1)) });
+    });
     else await showAgain({ ...(s.data() as Chat), id }, me.key);
     return id;
   }
-  const r = await addDoc(col, { ...base, kind: 'group', title: title.trim() || people.map((p) => p.name.split(' ')[0]).join(', ') });
-  return r.id;
+  return serverChat({ me: me.name, title: title.trim(), people: named(people.slice(1)) });
 }
+// Groups, and adding people to one: the server looks at each person first (functions/messaging/start.js).
+const named = (people: Person[]) => people.map((p) => ({ key: p.key, name: p.name, classId: p.classId ?? null }));
+const serverChat = async (data: { chatId?: string; me?: string; title?: string; people: ReturnType<typeof named> }) => (await httpsCallable<typeof data, { id: string }>(getFunctions(app, 'us-central1'), 'startChat')(data)).data.id;
+/** Why a chat couldn't be started, when it is because of who it was with; otherwise the usual words. */
+export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' ? (e as Error).message : usual);
 /** The class's own chat, named after it, with its learners: the one already there (with anyone who joined since), or a new one. */
 export async function openClassChat(me: Person, c: { id: string; name: string }, learners: Person[]): Promise<string> {
   const mine = await getDocs(query(col, where('members', 'array-contains', me.key)));
@@ -159,7 +168,7 @@ export async function openClassChat(me: Person, c: { id: string; name: string },
   return there.id;
 }
 // Only the teacher who started the group can (managesGroup). The class a group belongs to never changes.
-export const addToGroup = (c: Chat, people: Person[]) => updateDoc(doc(col, c.id), groupWith(c, people));
+export const addToGroup = (c: Chat, people: Person[]) => serverChat({ chatId: c.id, people: named(people) });
 export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id), groupWithout(c, key));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.

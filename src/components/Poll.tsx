@@ -69,7 +69,7 @@ function PollNow({ classId, poll, here }: { classId: string; poll: NonNullable<L
 }
 
 // Learner: the poll slides up; it goes away once answered (or when the teacher closes it).
-export function PollCard({ classId, poll, me }: { classId: string; poll?: LiveState['poll']; me: { uid: string; learnerId: string; name: string } }) {
+export function PollCard({ classId, itemId, poll, me }: { classId: string; itemId: string; poll?: LiveState['poll']; me: { uid: string; learnerId: string; name: string } }) {
   const [hidden, setHidden] = useState('');
   if (!poll || hidden === poll.id) return null;
   return (
@@ -80,7 +80,7 @@ export function PollCard({ classId, poll, me }: { classId: string; poll?: LiveSt
           ×
         </button>
       </span>
-      {poll.open ? <LearnerSurvey classId={classId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} me={me} /> : <span className="hint">The poll is closed.</span>}
+      {poll.open ? <LearnerSurvey classId={classId} itemId={itemId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} me={me} /> : <span className="hint">The poll is closed.</span>}
     </div>
   );
 }

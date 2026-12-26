@@ -54,7 +54,7 @@ function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, 
   const add = () => {
     if (!adding || !draft.trim()) { setAdding(null); return; }
     const ev = { id: newId(), day: adding.day, time: adding.time, text: draft.trim().slice(0, 200) };
-    if (shared && me) void addPost(me.classId, key, { text: ev.text, byUid: me.uid, byName: me.name, teacher: !!me.teacher, ...({ day: ev.day, time: ev.time } as object) } as never);
+    if (shared && me) void addPost(me.classId, key, { ...(me.itemId ? { itemId: me.itemId } : {}), text: ev.text, byUid: me.uid, byName: me.name, teacher: !!me.teacher, ...({ day: ev.day, time: ev.time } as object) } as never);
     save({ ...v, e: [...v.e, ev] });
     setAdding(null); setDraft('');
   };

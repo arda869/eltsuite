@@ -11,10 +11,10 @@ import './race.css';
 // to their flashcard record for these cards, labelled as a race answer (evidence.ts): it moves
 // nothing else, so it never counts as recall on their own. On one device for each team, nothing
 // is saved to the learner signed in: the turns are the team's.
-export function RacePhone({ classId, race, uid, learnerId }: { classId: string; race: RaceState; uid: string; learnerId: string }) {
+export function RacePhone({ classId, itemId, race, uid, learnerId }: { classId: string; itemId: string; race: RaceState; uid: string; learnerId: string }) {
   const mine = teamOf(race, learnerId);
   const saves = race.who === 'own' && !!mine;
-  const at = saves ? { path: ['classes', classId, 'deckProgress', deckDocId(race.deckKey, uid)], extra: { uid, learnerId, deckKey: race.deckKey } } : null;
+  const at = saves ? { path: ['classes', classId, 'deckProgress', deckDocId(race.deckKey, uid)], extra: { uid, learnerId, deckKey: race.deckKey, itemId } } : null;
   const study = useProgress(`deck.${race.deckKey}`, at, saves ? 'own' : 'group');
   const q = race.qs[race.i];
   const k = qKey(race.i);

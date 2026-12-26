@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
-import { chatTitle, useChats, type Chat, type Person } from '../lib/chat';
+import { chatError, chatTitle, useChats, type Chat, type Person } from '../lib/chat';
 import { callOn, clearRing, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
@@ -200,7 +200,7 @@ const joinCall = (c: Chat, me: Person) => { const on = callOn(c); if (on) openCa
 /** The same calls as rows of a person's or a chat's menu. chat: the chat with them, made if there isn't one yet. */
 export function callRows(c: Chat | undefined, me: Person, open: string | undefined, chat: () => Promise<Chat>): MenuItem[] {
   if (callOn(c)) return open === c!.id ? [] : [{ label: 'Join the call', icon: 'phone', onClick: () => joinCall(c!, me) }];
-  const go = (kind: CallKind) => () => void chat().then((x) => callChat(x, me, kind), () => tell('We couldn’t start the call. Try again.'));
+  const go = (kind: CallKind) => () => void chat().then((x) => callChat(x, me, kind), (e) => tell(chatError(e, 'We couldn’t start the call. Try again.')));
   return [{ label: 'Audio call', icon: 'phone', onClick: go('audio') }, { label: 'Video call', icon: 'video', onClick: go('video') }];
 }
 

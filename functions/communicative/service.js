@@ -1,6 +1,7 @@
 import {projectPictures,readActivityPicture,rehomePictures} from './pictures.js';
 import { compareVersions } from './comparison.js';
 import { runCalendarPair } from './calendarPair.js';
+import { topicLetsIn } from '../learning/assessment.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
@@ -26,6 +27,7 @@ async function access(db, auth, data) {
   const teacher = teacherOf(classSnap.data(), auth.uid);
   const canOpenTask=!task.get('restricted') || (task.get('allowed') ?? []).includes(member.get('learnerId'));
   if (!teacher && (!member.exists || item.get('hidden') || item.get('locked') || task.get('hidden') || task.get('locked') || (!canOpenTask && data.op !== 'picture'))) throw deny();
+  if (!teacher && !await topicLetsIn(root, item)) throw deny();
   if (!teacher && (item.get('type') === 'exam' || task.get('exam'))) throw deny();
   return { root, taskRef, teacher, canOpenTask, itemType: item.get('type'), context:{classId,itemId,taskId,activityId}, run: root.collection('activities').doc(`${taskId}_${activityId}`), uid: auth.uid };
 }

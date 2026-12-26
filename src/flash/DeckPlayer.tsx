@@ -142,7 +142,7 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse }: { deck: Deck | nu
 // lesson file) is kept only while it is open.
 // title is the name learners know the cards by in the class (the item's title; the set's name in a
 // lesson). closed says why learners can't open the cards now (hidden or locked), so no reminder is sent.
-export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, preview, title, closed, view }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string; view?: 'progress' | 'learner' }) {
+export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher, preview, title, closed, view }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; /** The lesson the set is in, unless it is an item of its own. */ itemId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string; view?: 'progress' | 'learner' }) {
   const { user, profile } = useAuth();
   const use = useOf(useIn);
   const [own, setTab] = useState<'progress' | 'learner'>('progress');
@@ -161,7 +161,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, teacher, previe
   const uid = user?.uid;
   const learner = profile?.role === 'learner' && !teacher && !preview;
   const learnerId = learner ? profile.learnerId : '';
-  const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey } } : null;
+  const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey, ...(itemId ? { itemId } : {}) } } : null;
   const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
   const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || view ? undefined : deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;

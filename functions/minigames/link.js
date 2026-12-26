@@ -9,6 +9,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanName } from '../quiz/engine.js';
 import { isCode, newCode } from '../media/lesson-code.js';
+import { topicLetsIn } from '../learning/assessment.js';
 import { MOST_ITEMS, forGuest, gameIn, isId, text } from './play.js';
 import { accountGone } from '../media/public-media.js';
 import { teachesIn } from '../media/places.js';
@@ -51,7 +52,7 @@ async function read(db, place) {
     if (!c.exists || c.get('status') === 'deleted' || !i.exists || !t.exists) return null;
     const content = t.get('restricted') ? (await task.collection('private').doc('body').get()).get('content') : t.get('content');
     const game = gameIn(content, place.gameId);
-    return game && { game, title: game.title || t.get('title') || '', owner: c.get('teacherId'), look: c.get('lessonStyle') === 'young' ? 'young' : 'adult', teaches: uid => teachesIn(c.data(), uid), locked: !!(i.get('locked') || t.get('locked')) };
+    return game && { game, title: game.title || t.get('title') || '', owner: c.get('teacherId'), look: c.get('lessonStyle') === 'young' ? 'young' : 'adult', teaches: uid => teachesIn(c.data(), uid), locked: !!(i.get('locked') || t.get('locked')) || !await topicLetsIn(cls, i) };
   }
   const file = await db.doc(`sharedDocs/${place.docId}`).get();
   if (!file.exists || Number(file.get('deletedAt')) > 0 || file.get('purgeRequestedAt') || file.get('purgingAt')) return null;

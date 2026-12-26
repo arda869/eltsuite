@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { copyText } from '../../lib/copyText';
 import { useAuth } from '../../lib/auth';
-import { chatTitle, openChat, useChats, type Chat, type Person } from '../../lib/chat';
+import { chatError, chatTitle, openChat, useChats, type Chat, type Person } from '../../lib/chat';
 import { callLinkUrl, callOn, callStartError, makeCallLink, openCall, startChatCall, takeRoom, type CallKind } from '../../lib/calls';
 import { useDirectory } from '../../lib/directory';
 import { tell } from '../../lib/ask';
@@ -37,7 +37,7 @@ export function useCalls() {
       if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
       return true;
     } catch (e) {
-      void tell(callStartError(e, 'We couldn’t start the call. Try again.'));
+      void tell(chatError(e, callStartError(e, 'We couldn’t start the call. Try again.')));
     } finally {
       setCalling('');
     }

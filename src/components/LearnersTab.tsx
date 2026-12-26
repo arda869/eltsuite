@@ -25,7 +25,7 @@ import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
 import { useAuth } from '../lib/auth';
 import { useMyOrg, useSuper } from '../lib/admin';
-import { openChat, sendMsg, type Chat } from '../lib/chat';
+import { chatError, openChat, sendMsg, type Chat } from '../lib/chat';
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
@@ -178,10 +178,10 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const message = async (l: Learner) => {
     if (!user) return;
     try {
-      const id = await openChat({ key: user.uid, name: profile?.displayName || user.displayName || 'Teacher', role: 'teacher' }, [{ key: l.authUid, name: l.displayName, role: 'learner' }]);
+      const id = await openChat({ key: user.uid, name: profile?.displayName || user.displayName || 'Teacher', role: 'teacher' }, [{ key: l.id, name: l.displayName, role: 'learner', classId: c.id, authUid: l.authUid }]);
       navigate(`/people?c=${encodeURIComponent(id)}`);
-    } catch {
-      void tell(`We couldn’t open your chat with ${l.displayName}. Try again.`);
+    } catch (e) {
+      void tell(chatError(e, `We couldn’t open your chat with ${l.displayName}. Try again.`));
     }
   };
   const seeAs = (l: Learner) => isSuper

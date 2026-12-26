@@ -450,6 +450,12 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { owner: c.teacherId } };
   }
   // The server's own code, over the stand-in database: what it refuses is refused here too.
+  if (name === 'startChat') {
+    const [{ startChatFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/start.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser;
+    try { return { data: await startChatFor(adminDb as never, { uid: me?.uid, token: { email: me?.email, email_verified: true } } as never, d as never, Date.now()) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };

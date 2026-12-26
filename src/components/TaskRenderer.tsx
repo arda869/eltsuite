@@ -1343,7 +1343,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         const id = String(node.attrs?.id ?? '');
         return (
           <div key={key} data-bk={key} className="task-upload">
-            <UploadBox classId={classId ?? ''} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
+            <UploadBox classId={classId ?? ''} itemId={boardMe?.itemId ?? itemId} a={node.attrs as UploadAttrs} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)} />
             {markOf(node)}
           </div>
         );
@@ -1373,7 +1373,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         );
       }
       case 'flashDeck':
-        return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} teacher={teacher || !!boardMe?.teacher} />;
+        return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} itemId={boardMe?.itemId ?? itemId} teacher={teacher || !!boardMe?.teacher} />;
       case 'survey':
         return (
           <SurveyBlock

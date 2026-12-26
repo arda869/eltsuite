@@ -23,7 +23,7 @@ export function useLearnCopies(o: Input) {
   const copyId = place ?? learnerCopy(uid);
   const live = o.on && place !== undefined && !!uid;
   const { ready, data, pointers } = useCopy(o.classId, main, copyId, live);
-  const typing = useCopyAnswers({ classId: o.classId, taskId: main, copyId: live ? copyId : '', versionId: version, uid, saved: data?.r?.[version] });
+  const typing = useCopyAnswers({ classId: o.classId, taskId: main, copyId: live ? copyId : '', versionId: version, uid, saved: data?.r?.[version], ready });
   const { move, point } = useBeHere(o.classId, main, copyId, o.me, live);
 
   // On their own: what they write goes to the copy, and what the teacher writes there comes to them.

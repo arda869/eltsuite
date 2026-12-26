@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get, onDisconnect, onValue, ref, remove, runTransaction, set, update } from 'firebase/database';
 import { rtdb } from './firebase';
-import { answerKeyOf, mergeAnswer, questionOf, type Places, type Saved } from './copies';
+import { answerKeyOf, isLearnerCopy, mergeAnswer, questionOf, type Places, type Saved } from './copies';
 import type { Pointed, Selected } from './pointAt';
 import type { Response, Responses } from './questions';
 import type { MiniPlace } from '../minigames/together';
@@ -13,6 +13,7 @@ import type { MiniPlace } from '../minigames/together';
 //   copies/{class}/{task}/c/{copy}/p/{uid}     who is in the copy now, where they are typing, and what they
 //                                              are pointing at (h) or have selected (t)
 //   copies/{class}/{task}/c/{copy}/done/{version}   the group has checked it; written by the server
+//   copies/{class}/{task}/shut                 the lesson is hidden or locked, so no copy takes answers; written by the server
 // A learner reads and writes only the copy they are in. {task} is always the main task of its versions.
 
 /** Someone in a copy now. q, i, s: the question, which of its boxes, and the place in the text. */
@@ -109,7 +110,7 @@ export function useCopy(classId: string, taskId: string, copyId: string, on = tr
  * Typing in a copy. What this person types shows at once and stays until the database has it, so a slower
  * change from someone else never takes it off the screen; both are then put together (mergeAnswer).
  */
-export function useCopyAnswers(o: { classId: string; taskId: string; copyId: string; versionId: string; uid: string; saved: Record<string, Saved> | undefined; onFail?: () => void }) {
+export function useCopyAnswers(o: { classId: string; taskId: string; copyId: string; versionId: string; uid: string; saved: Record<string, Saved> | undefined; /** Whether the copy has loaded. */ ready?: boolean; onFail?: () => void }) {
   const at = o.classId && o.taskId && o.copyId && o.versionId ? `${base(o.classId, o.taskId)}/c/${o.copyId}/r/${o.versionId}` : '';
   const [mine, setMine] = useState<{ at: string; values: Record<string, { v: Response; n: number }> }>({ at, values: {} });
   const local = mine.at === at ? mine.values : NONE;
@@ -124,11 +125,18 @@ export function useCopyAnswers(o: { classId: string; taskId: string; copyId: str
   shown.current = responses;
   const fail = useRef(o.onFail);
   fail.current = o.onFail;
-  const write = useCallback((q: string, next: Response) => {
+  // What is written in a shared copy is kept on this device until the copy has it: a closed lesson takes no answers, and
+  // the page may go while there is no connection. It is put into the copy when that opens again. On their own, the lesson
+  // keeps a learner's answers itself.
+  const turns = useRef<Record<string, number>>({});
+  const keptAt = at && !isLearnerCopy(o.copyId) ? `ll.copyDraft:${o.uid}:${at}` : '';
+  const write = useCallback((q: string, next: Response, was?: { from: unknown }) => {
     if (!at) return;
-    const from = shown.current[q], turn = ++n.current;
+    const from = (was ? was.from : shown.current[q]) as Response, turn = ++n.current;
     shown.current = { ...shown.current, [q]: next };
     setMine((m) => ({ at, values: { ...(m.at === at ? m.values : {}), [q]: { v: next, n: turn } } }));
+    turns.current[q] = turn;
+    if (keptAt) keepWord(keptAt, q, { from, v: next, t: Date.now() });
     const settle = () => setMine((m) => {
       if (m.at !== at || m.values[q]?.n !== turn) return m;
       const { [q]: _gone, ...rest } = m.values; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -138,11 +146,30 @@ export function useCopyAnswers(o: { classId: string; taskId: string; copyId: str
       let theirs: unknown;
       try { theirs = cur ? JSON.parse(cur.v) : undefined; } catch { theirs = undefined; }
       return { v: JSON.stringify(mergeAnswer(from, next, theirs) ?? null), b: o.uid, t: Date.now() };
-    }).then(settle, () => { settle(); fail.current?.(); });
-  }, [at, o.uid]);
+    }).then(() => { settle(); if (keptAt && turns.current[q] === turn) keepWord(keptAt, q, null); }, () => { settle(); fail.current?.(); });
+  }, [at, keptAt, o.uid]);
+  const ready = !!keptAt && o.ready !== false;
+  useEffect(() => {
+    if (ready) for (const [q, w] of Object.entries(keptWords(keptAt))) write(q, w.v, { from: w.from });
+  }, [ready, keptAt, write]);
   return { responses, write, settled: !Object.keys(local).length };
 }
 const NONE: Record<string, { v: Response; n: number }> = {};
+type KeptWord = { from?: unknown; v: Response; t: number };
+const KEPT_MS = 14 * 24 * 3600_000;
+function keptWords(key: string): Record<string, KeptWord> {
+  try { return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, KeptWord>).filter(([, w]) => Date.now() - w.t < KEPT_MS)); } catch { return {}; }
+}
+function keepWord(key: string, q: string, w: KeptWord | null) {
+  try {
+    const all = keptWords(key), first = all[q];
+    if (!w && !first) return;
+    delete all[q];
+    // Tried again and refused again: it is still against what the copy had the first time.
+    if (w) all[q] = first ? { ...w, from: first.from, t: first.t } : w;
+    if (Object.keys(all).length) localStorage.setItem(key, JSON.stringify(all)); else localStorage.removeItem(key);
+  } catch { /* Nothing can be kept on this device. */ }
+}
 
 /** Says this person is in the copy, where they are typing and what they point at, until they leave it. */
 export function useBeHere(classId: string, taskId: string, copyId: string, me: Me | null, on: boolean) {

@@ -3,7 +3,7 @@ import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where, typ
 import { db } from './firebase';
 
 // A "draw a card" activity played together: one shared pile for the whole class.
-export type SharedPick = { taskId: string; pickId: string; h: number[]; b: number[]; seq: number; by: string; at?: Timestamp };
+export type SharedPick = { taskId: string; itemId?: string; pickId: string; h: number[]; b: number[]; seq: number; by: string; at?: Timestamp };
 
 export const pickRef = (classId: string, taskId: string, pickId: string) => doc(db, 'classes', classId, 'picks', `${taskId}_${pickId}`);
 
@@ -21,6 +21,6 @@ export function useSharedPicks(classId: string, taskId: string) {
   return picks;
 }
 
-export async function drawShared(classId: string, taskId: string, pickId: string, h: number[], b: number[], seq: number, by: string) {
-  await setDoc(pickRef(classId, taskId, pickId), { taskId, pickId, h, b, seq, by, at: serverTimestamp() });
+export async function drawShared(classId: string, itemId: string, taskId: string, pickId: string, h: number[], b: number[], seq: number, by: string) {
+  await setDoc(pickRef(classId, taskId, pickId), { taskId, itemId, pickId, h, b, seq, by, at: serverTimestamp() });
 }

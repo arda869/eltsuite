@@ -288,7 +288,7 @@ export function LearnerSurvey({ classId, surveyId, questions: saved, anonymous, 
       onDone?.();
     } catch (error) {
       const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
-      setSendError(code.includes('permission-denied') ? 'You need to be in this class to send an answer.' : 'Your answers weren’t sent. Please check your connection and try again.');
+      setSendError(code.includes('failed-precondition') || code.includes('permission-denied') ? 'We couldn’t send your answers. This lesson may be closed for now. Your answers are kept on this device, so you can send them when your teacher opens it again.' : 'Your answers weren’t sent. Please check your connection and try again.');
     } finally {
       setBusy(false);
     }

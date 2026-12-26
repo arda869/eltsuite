@@ -52,7 +52,7 @@ export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }
       <main className="deck-page">
         <h1 className="sr-only">{item.title}</h1>
         {item.locked
-          ? <div className="ma-empty"><strong>These cards are locked</strong><span className="hint">You can open them when your teacher unlocks them.</span></div>
+          ? <div className="ma-empty"><strong>These cards are closed for now</strong><span className="hint">You can go on when your teacher opens them again. What you practised is kept.</span></div>
           : <>
             {item.due && <p className="deck-when">Practise by {day(item.due)}</p>}
             <DeckPlayer deck={item.deck ?? null} use={item.deckUse ?? null} deckKey={'i_' + item.id} classId={c?.id} />

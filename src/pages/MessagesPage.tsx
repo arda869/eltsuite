@@ -22,7 +22,7 @@ import { chatDraft } from '../lib/drafts';
 import { tickOf, type Tick } from '../lib/chat';
 import { managesGroup, mixesClasses } from '../lib/groupMembers';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { withShownNames, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
+import { withShownNames, chatError, isSelf, taskPartsOf, addToGroup, blocksIn, chatTitle, deleteWithUndo, undoDelete, editMsg, isEmptyContent, leaveGroup, markRead, mentionsOf, openChat, plainOf, react, QUICK_REACTS, WORD_REACTS, renameGroup, sendMsg, setTyping, saveAnswer, useAnswers, enterSendOn, type ChatAnswer, useChats, useMessageHistory, useTyping, chime, AFTER, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs, type Chat, type Msg, type Person } from '../lib/chat';
 import { useDirectory, type Directory } from '../lib/directory';
 import { mergeKey, questionIds, scoreTask, splitKey, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
@@ -116,7 +116,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
       onOpen(await openChat(dir.me, people, people.length > 1 ? title.trim() || whole || '' : ''));
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t start the chat. Check your connection and try again.');
+      setErr(chatError(e, 'We couldn’t start the chat. Check your connection and try again.'));
       setBusy(false);
     }
   };
@@ -795,7 +795,7 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
       onClose();
     } catch (e) {
       console.error(e);
-      setErr('We couldn’t add them just now. Check your connection and try again.');
+      setErr(chatError(e, 'We couldn’t add them just now. Check your connection and try again.'));
       setBusy(false);
     }
   };

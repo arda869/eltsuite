@@ -13,7 +13,7 @@ import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { chatDraft } from '../../lib/drafts';
-import { chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -179,8 +179,8 @@ function People() {
       const id = await openChat(me, [p]);
       setQ('');
       openC(id);
-    } catch {
-      setError('We couldn’t open this chat just now. Check your connection and try again.');
+    } catch (e) {
+      setError(chatError(e, 'We couldn’t open this chat just now. Check your connection and try again.'));
     } finally {
       setBusy('');
     }
