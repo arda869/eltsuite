@@ -42,8 +42,8 @@ export function useMove() {
   return { off, onPointerDown, style: off.x || off.y ? { transform: `translate(${off.x}px, ${off.y}px)` } : undefined };
 }
 
-// Clicks in these are not "outside": drop-down lists and tooltips open in their own layer.
-const INSIDE = '.sel-list, .tip-float, .wn-back';
+// Clicks in these are not "outside": menus, drop-down lists and tooltips open in their own layer.
+const INSIDE = '.sel-list, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
 
 export function Pop({ at, onClose, label, className = '', children, width = 360 }: { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -84,7 +84,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
     };
     const key = (e: KeyboardEvent) => {
       // Escape closes an open drop-down first, then the card.
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.wn-back:not(.wn-hidden), .sel-list')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.wn-back:not(.wn-hidden), .sel-list, .ctx-menu')) return;
       e.preventDefault();
       close.current();
     };

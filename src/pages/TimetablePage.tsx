@@ -9,7 +9,7 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, isNow, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, isNow, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind, type Undo } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
@@ -20,10 +20,10 @@ import { joinClassVideo } from '../components/VideoCall';
 import { tell } from '../lib/ask';
 import { keyHint } from '../lib/keys';
 import { IconBtn, UiIcon } from '../components/UiIcon';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type ClassDoc } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
-import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, VIEWS, type View } from './timetable/dates';
+import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
@@ -161,6 +161,7 @@ function Week() {
   const [grouping, setGrouping] = useState<{ classId: string; back: { ev: GridEv; at: Anchor } | null } | null>(null);
   const [more, setMore] = useState<{ day: number; list: GridEv[]; at: Anchor } | null>(null);
   const [editing, setEditing] = useState<Partial<Session> | null>(null);
+  const [isNew, setIsNew] = useState(false); // from New: no day or time was chosen for it
   const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
   const [help, setHelp] = useState(false);
   const [scope, setScope] = useState<ScopeReq | null>(null);
@@ -209,7 +210,8 @@ function Week() {
   const colorOf = (o: Occurrence) => (o.s.kind === 'class' ? theme(cls(o.s.classId)?.themeColor).accent : 'var(--ink)');
   const itemOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
   // The class, or, when the session is named after its class, its lesson.
-  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? (cls(o.s.classId)?.name === o.s.title ? itemOf(o.s)?.title ?? '' : cls(o.s.classId)?.name ?? '') : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
+  const lessonLine = (o: Occurrence) => (o.s.itemId ? itemOf(o.s)?.title ?? '' : o.end > Date.now() ? 'No lesson yet' : '');
+  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? (cls(o.s.classId)?.name === o.s.title ? lessonLine(o) : cls(o.s.classId)?.name ?? '') : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
   const shown = (o: Occurrence) => !hidden.includes(o.s.kind === 'meeting' ? 'meetings' : o.s.classId ?? '');
 
   const { from, to, days } = span(view, anchor);
@@ -260,10 +262,17 @@ function Week() {
     return n;
   });
   const say = (text: string, undo?: Toast['undo']) => setToast({ id: Date.now(), text, undo: undo && (() => (sync.wake(), Promise.resolve(undo()).catch((e) => (console.error(e), tell('We couldn’t put it back just now. Check your connection and try again.'))))) });
-  const fresh = (): Partial<Session> => {
-    const classId = (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
-    return { kind: active.length ? 'class' : 'meeting', start: niceStart(anchor), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
+  // The time offered for a new session on a day, from when its class usually meets.
+  const offered = (day: number, classId?: string | null) => {
+    const starts = classId ? [...occurrences(sessions, day - 90 * 864e5, day + 90 * 864e5), ...loneIn(day - 90 * 864e5, day + 90 * 864e5)].filter((o) => o.s.classId === classId).map((o) => o.start) : [];
+    return niceStart(day, (d) => usualMinutes(starts, d));
   };
+  const newFor = () => (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
+  const fresh = (): Partial<Session> => {
+    const classId = newFor();
+    return { kind: active.length ? 'class' : 'meeting', start: offered(anchor, classId), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
+  };
+  const addNew = () => (closeAll(), setIsNew(true), setEditing(fresh()));
   // Just added: Undo takes it out again. A lesson it was made for goes back to the date it had.
   const added = (title: string, s: Session) => {
     const had = itemOf(s)?.schedule ?? null;
@@ -326,6 +335,28 @@ function Week() {
       setHold(null);
     }
   };
+  // Choosing the lesson on a session's card: for that date only, whatever repeats, and the card stays.
+  const giveLesson = async (ev: GridEv, at: Anchor, item: { id: string; title: string }) => {
+    const { s, week, start } = ev.o;
+    sync.wake();
+    try {
+      let now: Session = { ...s, itemId: item.id }, undo: Undo;
+      if (isSeries(s)) {
+        const one = { ...copyOf(s), start, itemId: item.id }, made = await replaceOccurrence(s, week, one);
+        now = { ...one, id: made.id };
+        undo = made.undo;
+      } else undo = await saveSession(now);
+      setPicked((p) => (p?.ev.key === ev.key ? { at, ev: { ...ev, key: isSeries(s) ? now.id + ':0' : ev.key, o: { ...ev.o, s: now, week: isSeries(s) ? 0 : week } } } : p));
+      say(`Lesson for ${shortDay(start)}: “${item.title}”`, async () => (setPicked(null), await undo()));
+    } catch (e) {
+      console.error(e);
+      void tell('We couldn’t save that just now. Check your connection and try again.');
+    }
+  };
+  const chooseLesson = (el: HTMLElement, ev: GridEv, at: Anchor) => {
+    const lessons = (items[ev.o.s.classId ?? ''] ?? []).filter((i) => i.type === 'lesson');
+    openMenuAt(el, lessons.length ? lessons.map((i) => ({ label: i.title, icon: 'task', onClick: () => void giveLesson(ev, at, i) })) : [{ label: 'No lessons yet. Open the class to make one', icon: 'classes', onClick: () => navigate(`/class/${ev.o.s.classId}`) }]);
+  };
   // Taking a session out: at once, with Undo. A weekly one asks which.
   const takeOut = async (ev: GridEv) => {
     const s = ev.o.s;
@@ -366,7 +397,7 @@ function Week() {
       n: () => go(1),
       k: () => go(-1),
       p: () => go(-1),
-      c: () => (closeAll(), setEditing(fresh())),
+      c: addNew,
       ...Object.fromEntries(VIEWS.map((v) => [v.key, () => setView(v.k)])),
       ...(target ? { e: () => target.edit && edit(target), Delete: () => void takeOut(target), Backspace: () => void takeOut(target) } : {}),
       // Inside a card, the card handles Escape itself (an open drop-down closes first).
@@ -386,8 +417,11 @@ function Week() {
     return () => (window.removeEventListener('keydown', first, true), window.removeEventListener('keydown', h));
   }, []);
 
-  const onCreate = (start: number, end: number, at: Anchor) => (setPicked(null), setMore(null), setPending({ start, end, at }));
-  const onPick = (ev: GridEv, at: Anchor) => (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at }));
+  // The second click of a double click on Add or Save lands on the hours behind, once the box has gone: it does nothing.
+  const savedAt = useRef(0);
+  const doubled = () => Date.now() - savedAt.current < 500;
+  const onCreate = (start: number, end: number, at: Anchor) => void (doubled() || (setPicked(null), setMore(null), setPending({ start, end, at })));
+  const onPick = (ev: GridEv, at: Anchor) => void (doubled() || (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at })));
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
     const go = sessionGo(ev.o.s, itemOf(ev.o.s), teachesOnline(ev.o));
@@ -414,7 +448,7 @@ function Week() {
       <h1 className="ttb-sr">Calendar</h1>
       <main className={'ttb' + (drawer ? ' drawer' : '')}>
         <aside className="ttb-side" aria-label="Days and calendars">
-          <button type="button" className="ttb-new" onClick={() => (closeAll(), setDrawer(false), setEditing(fresh()))}>
+          <button type="button" className="ttb-new" onClick={() => (setDrawer(false), addNew())}>
             <UiIcon name="plus" size={20} />
             New
           </button>
@@ -503,13 +537,13 @@ function Week() {
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid days={days} evs={evs} reveal={reveal} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' ? (
-              <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = niceStart(d); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = niceStart(d); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
+              <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = offered(d, newFor()); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = offered(d, newFor()); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : (
               <Schedule from={from} to={to} evs={evs} picked={pickedKey} dir={dir} onPick={onPick} onDay={(d) => (jump(d), setView('day'))} />
             )}
           </div>
         </section>
-        <button type="button" className="ttb-fab" aria-label="New" onClick={() => (closeAll(), setEditing(fresh()))}>
+        <button type="button" className="ttb-fab" aria-label="New" onClick={addNew}>
           <UiIcon name="plus" size={24} />
         </button>
       </main>
@@ -526,6 +560,7 @@ function Week() {
             onlineFor={meetsOnline}
             onDone={(t, s) => {
               sync.wake();
+              savedAt.current = Date.now();
               setPending(null);
               if (s.classId) (setLastClass(s.classId), store.set('class', s.classId));
               added(t, s);
@@ -554,6 +589,7 @@ function Week() {
             onStart={() => (setPicked(null), start(picked.ev.o))}
             onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${ps.itemId}`)}
             onGroups={() => (setPicked(null), setGrouping({ classId: ps.classId!, back: picked }))}
+            onLesson={(el) => chooseLesson(el, picked.ev, picked.at)}
             onEdit={() => edit(picked.ev)}
             onDelete={() => void takeOut(picked.ev)}
           />
@@ -577,9 +613,11 @@ function Week() {
           items={items}
           me={me}
           of={of ?? undefined}
-          onClose={() => (setEditing(null), setOf(null))}
+          startFor={isNew ? (classId) => offered(anchor, classId) : undefined}
+          onClose={() => (setEditing(null), setOf(null), setIsNew(false))}
           onSaved={(t, st, s, undo) => {
             sync.wake();
+            savedAt.current = Date.now();
             if (st < from || st >= to) jump(startOfDay(st));
             setReveal(st);
             if (editing.classId) (setLastClass(editing.classId), store.set('class', editing.classId));

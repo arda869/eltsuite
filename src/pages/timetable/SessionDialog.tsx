@@ -24,7 +24,8 @@ const wallText = (hm: string) => {
 const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];
 
 // of: a repeating session being changed, opened on one of its times: that one on its own, or all of them.
-export function SessionDialog({ init, of, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: { s: Session; week: number; start: number; which: 'one' | 'all' }; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+// startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
+export function SessionDialog({ init, of, startFor, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: { s: Session; week: number; start: number; which: 'one' | 'all' }; startFor?: (classId: string) => number; classes: ClassDoc[]; items: Record<string, { id: string; title: string; type: string }[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -42,6 +43,14 @@ export function SessionDialog({ init, of, classes, items, me, onClose, onSaved }
   const pickDate = (v: string) => {
     setDate(v);
     if (v && rep?.freq === 'week' && week.days?.length) setRepNow({ ...rep, days: followDay(week.days, week.date, v) });
+  };
+  const [timed, setTimed] = useState(false); // the day or time was set by the teacher
+  const pickClass = (v: string) => {
+    set({ classId: v, itemId: null });
+    if (timed || !startFor) return;
+    const now = toFields(startFor(v), tz);
+    pickDate(now.date);
+    setTime(now.time);
   };
   const [guests, setGuests] = useState<Guest[]>(init.guests ?? []);
   const [busy, setBusy] = useState(false);
@@ -158,7 +167,7 @@ export function SessionDialog({ init, of, classes, items, me, onClose, onSaved }
           <div className="ttb-two">
             <div className="field">
               <span>Class</span>
-              <Select label="Class" value={s.classId ?? ''} options={classes.map((x) => ({ v: x.id, label: x.name }))} onChange={(v) => set({ classId: v, itemId: null })} placeholder="Choose a class" />
+              <Select label="Class" value={s.classId ?? ''} options={classes.map((x) => ({ v: x.id, label: x.name }))} onChange={pickClass} placeholder="Choose a class" />
             </div>
             <div className="field">
               <span>Lesson to teach</span>
@@ -181,11 +190,11 @@ export function SessionDialog({ init, of, classes, items, me, onClose, onSaved }
         <div className="ttb-when">
           <label className="field">
             <span>Day</span>
-            <input type="date" value={date} onChange={(e) => pickDate(e.target.value)} required />
+            <input type="date" value={date} onChange={(e) => (setTimed(true), pickDate(e.target.value))} required />
           </label>
           <label className="field">
             <span>Starts</span>
-            <input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} required />
+            <input type="time" step={300} value={time} onChange={(e) => (setTimed(true), setTime(e.target.value))} required />
           </label>
           <div className="field">
             <span>How long</span>

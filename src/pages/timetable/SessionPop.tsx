@@ -30,7 +30,7 @@ const names = (list: Presence[]) => {
   return first.length < 2 ? first.join('') : first.length < 5 ? `${first.slice(0, -1).join(', ')} and ${first[first.length - 1]}` : `${first.slice(0, 3).join(', ')} and ${first.length - 3} more`;
 };
 
-function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title: ReactNode; sub?: ReactNode; act?: string; onAct?: () => void; actLabel?: string }) {
+function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title: ReactNode; sub?: ReactNode; act?: string; onAct?: (el: HTMLElement) => void; actLabel?: string }) {
   return (
     <li>
       <UiIcon name={icon} size={18} />
@@ -39,7 +39,7 @@ function Line({ icon, title, sub, act, onAct, actLabel }: { icon: string; title:
         {sub && <span>{sub}</span>}
       </span>
       {act && (
-        <button type="button" className="btn small-btn" onClick={onAct} aria-label={actLabel}>
+        <button type="button" className="btn small-btn" onClick={(e) => onAct?.(e.currentTarget)} aria-label={actLabel}>
           {act}
         </button>
       )}
@@ -68,13 +68,14 @@ type Props = {
   onStart: () => void;
   onOpenLesson: () => void;
   onGroups: () => void;
+  onLesson: (el: HTMLElement) => void; // choose the lesson for this date
   onEdit: () => void;
   onDelete: () => void;
 };
 
 // A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
 // video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
-export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onEdit, onDelete }: Props) {
+export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete }: Props) {
   const s = o.s;
   const isClass = s.kind === 'class';
   const people = isClass ? [] : [s.owner, ...(s.attendees ?? [])].filter((k) => k && k !== uid);
@@ -110,7 +111,7 @@ export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learn
       </div>
       <ul className="ttb-lines">
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
-        {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onEdit} />}
+        {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
         {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
         {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room is on its way'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
