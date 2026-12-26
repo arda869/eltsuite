@@ -98,6 +98,11 @@ try {
   await axeOurs(teacher, 'Classes list');
   if (shots) await teacher.screenshot({ path: `${shots}/3.08-classes-list-counts.png` });
 
+  // The count opens the class with its work to mark in front.
+  await waits.first().click();
+  await teacher.locator('.rp-views').getByRole('tab', { name: /^To mark/, selected: true }).waitFor();
+  await teacher.locator('.rp-marks button').filter({ hasText: 'Mia Chan' }).waitFor();
+
   // The class page: each row's kind, progress, what to mark and who is here now.
   await teacher.goto(`${base}/class/${demo.classId}`);
   const row = teacher.locator(`#item-${ITEM}`);
