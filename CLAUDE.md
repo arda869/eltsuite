@@ -252,7 +252,8 @@ Colleagues off its parts are not shown. The Messages button in the top bar opens
 A Collab document's tabs are separate shared texts in the same Y.Doc (`src/collab/tabs.ts`): the first
 tab is the existing `default` fragment, others are `tab-<id>`, listed in the `tabList` array. Learners
 who can open a document see its tabs. Downloads, Print and the folder export include every tab
-(`allTabsJSON`). Version history snapshots the open tab. Page setup (`src/collab/PageSetup.tsx`) keeps
+(`allTabsJSON`); Word, PDF and Print can also take this tab only. Tab names are headings there only when
+several tabs have been named; “Tab 1” never is. Version history snapshots the open tab. Page setup (`src/collab/PageSetup.tsx`) keeps
 exact margins per side (`layout.margin`, px at 96 per inch) and a page colour (`layout.pageColour`);
 `marginsOf` falls back to the old presets. Every control in a toolbar row has one height.
 
