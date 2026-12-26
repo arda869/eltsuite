@@ -351,6 +351,15 @@ The mix is kept up to date in a worker (`src/lib/liveMix.ts`, `src/media/useLive
 changes is added up again, and it matches `mixdown` in `mix.ts`. The count of three, the microphone check and the
 script to read are shared parts (`src/media/TakeCheck.tsx`), as is the effects list (`EffectMenu.tsx`).
 
+## How people speak in a listening
+
+Every listening made with AI has one of three ways: Careful, Natural (chosen to start with) or Fast and messy
+(`functions/speech/ways.js`, shared by the server and the browser; `WayChoice.tsx` is the one choice). A way sets the
+script rules, what each voice is told and the turns (`way-mix.js`, `speechTimeline.ts`). It is kept as `way` on the
+sound, and an older one has none: never guess it. “Make it again as…” (`MakeAgain.tsx`, `src/lib/remake.ts`) always
+makes a new recording. Fast and messy is heard before it goes into a lesson (`src/ai/ListeningCheck.tsx`), its overlaps
+and room sound can be turned down or off under Sound, and if voices can’t overlap people take turns and the screen says so.
+
 ## Listening tools for recordings
 
 `src/lib/listening.ts` (markers, gaps to repeat, shorter pauses, the slower copy), `loudness.ts`, `stretch.ts`

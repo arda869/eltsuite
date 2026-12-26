@@ -5,6 +5,7 @@ export async function mockLessonTools(d:any) {
  if(d.action==='taskToolsIdeas')d={...d,mode:'next',step:'ideas',requestId:d.requestId||'prepared-ideas'};
  const all=jobs(),path=['classes',d.classId,'items',d.itemId,'tasks'];
  if(d.action==='taskToolsStatus')return {data:all[d.requestId]};
+ if(d.action==='taskToolsRetryMedia'){const job=all[d.requestId],a=job.media.find((x:any)=>x.id===d.assetId);localStorage.setItem('mockListeningAgain',JSON.stringify(d));Object.assign(a,{way:d.listeningWay,plain:false,round:(a.round??0)+1});localStorage.setItem('mockLessonToolJobs',JSON.stringify(all));return {data:{status:'completed'}};}
  if(d.action==='taskToolsApply') {
   const job=all[d.requestId];if(!job)throw Error('No draft');
   if(job.mode==='answers'){for(const e of job.result.entries){const ref=doc(db,...path,e.taskId,'private','key');const old=(await getDoc(ref)).data()??{};await setDoc(ref,{...old,[e.questionId]:e.key});}return {data:{applied:true,taskId:job.taskId}};}
@@ -31,5 +32,8 @@ export async function mockLessonTools(d:any) {
   for(const t of tasks){const k=(await getDoc(doc(db,...path,t.id,'private','key'))).data()??{};for(const [qid,key]of Object.entries(k))if((key as any).kind==='gap'&&!(key as any).answers?.length)entries.push({taskId:t.id,questionId:qid,key:{kind:'gap',answers:['went']},reason:'The sentence refers to yesterday.'});}
   result={entries,issues:[]};
  }else result={activity:{title:d.mode==='differentiate'?'Supported past tense':'Our next plan',instructions:'Choose the correct word.'},native:{content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Yesterday I '},{type:'choice',attrs:{id:'new-choice',options:['went','go'],correct:-1}},{type:'text',text:' to the park.'}]}]},key:{'new-choice':{kind:'mcq',correct:0}},notes:'Keep the same aim.'}};
- const reply={status:'completed',result,media:[],mode:d.mode,taskId:d.taskId};all[d.requestId]=reply;localStorage.setItem('mockLessonToolJobs',JSON.stringify(all));return {data:reply};
+ // A prepared recording, set by a test: it speaks the way that was asked for.
+ localStorage.setItem('mockLessonToolWay',d.listeningWay??'');
+ const media=d.step!=='ideas'&&localStorage.getItem('mockLessonToolMedia')?JSON.parse(localStorage.getItem('mockLessonToolMedia')!).map((a:any)=>({...a,way:d.listeningWay})):[];
+ const reply={status:'completed',result,media,mode:d.mode,taskId:d.taskId};all[d.requestId]=reply;localStorage.setItem('mockLessonToolJobs',JSON.stringify(all));return {data:reply};
 }

@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { WAYS, delivery, messyWords, plainWords, ROOM_LEVEL, roomSound, scriptRules, turnGaps, voiceSettings, wayTitle, wordsFor } from '../../functions/speech/ways.js';
-import { mixTurns, turnStarts } from '../../functions/speech/way-mix.js';
-import { checkedWay } from '../../functions/speech/way-access.js';
+import { mixTurns, putTogether, tracksOf, turnStarts } from '../../functions/speech/way-mix.js';
+import { listeningAgain, listeningFacts, takeId } from '../../functions/ai/listening-again.js';
 import { speechInstructions, validateSpeech } from '../../functions/speech/contract.js';
 import { dialogueInstructions } from '../../functions/speech/dialogue.js';
 import { googleSpeechBody } from '../../functions/speech/google.js';
 import { generateOpenAISpeech } from '../../functions/speech/openai-tts.js';
 import { generateElevenSpeech } from '../../functions/speech/elevenlabs.js';
 import { generateSpeech } from '../../functions/speech/provider.js';
-import { generateLessonSpeechTake } from '../../functions/ai/media-worker.js';
+import { generateLessonSpeechTake, savePrepared, saveTakes } from '../../functions/ai/media-worker.js';
 import { preparedScript } from '../../functions/ai/prepared-script.js';
 import { taskCreationGuidance } from '../../functions/ai/creation-guidance.js';
 import { validateBrief } from '../../functions/ai/contract.js';
@@ -124,15 +124,30 @@ test('a new version is named after its way, once', () => {
   assert.equal(wayTitle('At the station', 'careful'), 'At the station (Careful)'); assert.equal(wayTitle('At the station (Careful)', 'messy'), 'At the station (Fast and messy)');
   assert.equal(wayTitle('At the station (Careful)', 'natural', 2), 'At the station, line 2 (Natural)'); assert.equal(wayTitle('At the station (part 1)', 'natural'), 'At the station (part 1) (Natural)'); assert.equal(wayTitle(' ', 'careful'), 'Recording (Careful)');
 });
-test('Fast and messy needs the switch or a super admin; the others are for everyone', async () => {
-  const db = (on, supers = []) => ({ doc: (path) => ({ get: async () => ({ exists: supers.includes(path), get: (k) => path === 'admin/listening' && k === 'messy' ? on : undefined }) }) });
-  const auth = { uid: 't', token: { email: 'maya@example.com', email_verified: true } };
-  for (const way of ['careful', 'natural', undefined]) assert.equal(await checkedWay(db(undefined), auth, way), way);
-  await assert.rejects(checkedWay(db(undefined), auth, 'messy'), /isn’t available yet/); await assert.rejects(checkedWay(db(false), auth, 'messy'));
-  assert.equal(await checkedWay(db(true), auth, 'messy'), 'messy'); assert.equal(await checkedWay(db(false, ['superAdmins/maya@example.com']), auth, 'messy'), 'messy');
-  await assert.rejects(checkedWay(db(true), auth, 'shouting'), /how people speak/);
+test('a listening not yet in a lesson can be made again, with the same words and takes of its own', async () => {
+  const fail = (m) => { throw Error(m); };
+  const run = async (data, way) => { let wrote; await listeningAgain({ runTransaction: (f) => f({ get: async () => ({ exists: !!data, get: (k) => data[k] }), update: (_, x) => { wrote = x; } }) }, {}, way, fail); return wrote; };
+  const asset = { kind: 'audio', status: 'ready', way: 'messy', round: 1, mediaId: 'm', lines: [{ speaker: 'A', text: 'Um, the train leaves at nine.' }] };
+  const calm = await run(asset, 'natural'); assert.deepEqual(calm.lines, [{ speaker: 'A', text: 'The train leaves at nine.' }]); assert.deepEqual([calm.way, calm.round, calm.status, calm.plain], ['natural', 2, 'queued', false]);
+  assert.equal((await run(asset, 'messy')).lines[0].text, asset.lines[0].text);
+  for (const bad of [{ ...asset, status: 'running' }, { ...asset, existing: true }, { ...asset, kind: 'image' }, { ...asset, way: undefined }]) await assert.rejects(run(bad, 'natural'), /can’t be made again/);
+  await assert.rejects(run(asset, 'x'), /how people speak/);
+  assert.equal(takeId(undefined, 3), '3'); assert.equal(takeId(2, 3), '2_3');
+  assert.deepEqual(listeningFacts(asset), { mediaId: 'm', way: 'messy', plain: false, round: 1 }); assert.deepEqual(listeningFacts({ kind: 'image', status: 'ready', mediaId: 'x' }), {});
 });
 test('a lesson brief keeps the way only when it has one', () => {
   const brief = { objectives: 'Listen for times', context: 'A station', level: 'B1', methodology: 'PPP', duration: 60 };
   assert.equal(validateBrief({ ...brief, listeningWay: 'careful' }).listeningWay, 'careful'); assert.equal('listeningWay' in validateBrief(brief), false); assert.throws(() => validateBrief({ ...brief, listeningWay: 'x' }), /how people speak/);
+});
+test('a lesson’s tracks are kept: words only where teachers read, and only for the sound they were made for', async () => {
+  const docs = {}, db = { collection: (c) => ({ doc: (id) => db.doc(`${c}/${id}`) }), doc: (path) => ({ path, set: async (x) => { docs[path] = x; } }), batch: () => { const all = []; return { set: (r, x) => all.push([r, x]), commit: async () => all.forEach(([r, x]) => { docs[r.path] = x; }) }; } };
+  const lines = [{ speaker: 'A', text: 'I think we should—' }, { speaker: 'B', text: 'Go now, I know.' }], takes = [Buffer.alloc(96000), Buffer.alloc(96000)], { starts, pcm } = putTogether(takes, lines, 'messy');
+  const meta = { kind: 'audio', title: 'Station', way: 'messy', lines, script: [], v: 7, tracks: tracksOf({ lines, durations: [2, 2], starts, voices: ['marin', 'cedar'], way: 'messy', classId: 'c', mediaId: 'm' }) };
+  await saveTakes(db, 'c', 'm', takes, meta); await savePrepared(db, 'c', 'm', pcm, meta);
+  assert.equal(docs['classes/c/media/m'].way, 'messy'); assert.equal(docs['classes/c/media/m'].v, 7); assert.equal(docs['classes/c/mediaScripts/m_tracks'].v, 7);
+  assert.equal(docs['classes/c/media/m_t1'].kind, 'audio'); assert(docs['classes/c/media/m_t1_p0'].data);
+  assert.deepEqual(JSON.parse(docs['classes/c/mediaScripts/m_tracks'].project).sources.map((x) => x.mediaId), ['m_t0', 'm_t1']);
+  for (const [path, x] of Object.entries(docs)) if (path.includes('/media/')) assert(!('project' in x) && !('script' in x), 'learners can read this');
+  // A listening with no way is saved as it always was.
+  await savePrepared(db, 'c', 'old', pcm, { kind: 'audio', title: 'Old', lines, script: [] }); assert.equal('way' in docs['classes/c/media/old'], false); assert.equal('v' in docs['classes/c/media/old'], false);
 });
