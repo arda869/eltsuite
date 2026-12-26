@@ -1,4 +1,4 @@
-import { dayDiff } from '../lib/days';
+import { dayDiff, daysAgo } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
@@ -50,8 +50,7 @@ const ago = (ms: number) => {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  return d === 1 ? 'yesterday' : `${d} days ago`;
+  return daysAgo(ms);
 };
 
 // Everything you can make, in the Make menu, and the app it is made in.
