@@ -9,7 +9,7 @@ import { fitsOnPage, footRoom, notPlaced, placeAt, wordStamps, type Place, type 
 import { StampSvg } from './HeaderTool';
 import { maskOf } from './larger';
 import type { Gaps } from './MakeGaps';
-import { Ic, Panel, Seg, apart, useStack } from './ui';
+import { Ic, Panel, Seg, apart, toView, useStack } from './ui';
 
 // Explain words: click a word, write what it means, then put them all on the page.
 type How = 'foot' | 'end';
@@ -56,7 +56,7 @@ export function useExplain({ of, words, put, pageOp, empty, active }: { of: Copy
         else if ((await askChoice(`There’s no room for the words at the foot of ${say(none)}. Put all the words on a new page at the end?`, { ok: 'Make a new page' })) === 'ok') await onEnd(ready);
       }
       // They are at the foot, often off the screen: show them.
-      for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 100)); const at = document.querySelector('.wds-layer > [data-words]'); if (at) { at.scrollIntoView({ block: how === 'end' ? 'start' : 'end', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); break; } }
+      for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 100)); if (document.querySelector('.wds-layer > [data-words]')) { toView('.wds-layer > [data-words]'); break; } }
     } catch (e) { console.error('explain', e); void tell('We couldn’t put the words on the page just now. Try again. Your words are still here.'); } finally { setBusy(false); }
   };
   const clear = async () => { if (await ask(`Remove the words and their meanings from the ${words?.end != null ? 'page at the end' : 'foot of the page'}?`)) await leave(undefined, 'The words are off the page.'); };

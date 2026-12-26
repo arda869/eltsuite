@@ -141,7 +141,7 @@ const liftPlugin = () => new Plugin<number | null>({
 /** Whether a part has its own bar here (`skip`: kinds this editor gives tools of its own). */
 export const hasElementBar = (type: string, skip: readonly string[] = []) => !!elementKind(type) && !skip.includes(type);
 
-export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[] }) {
+export function ElementBar({ editor, host, space, skip = [], still = false }: { editor: Editor; host: HTMLElement | null; space: string; skip?: readonly string[]; /** Items stay where they are: a box on a PDF is moved, not what is in it. */ still?: boolean }) {
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   useLayoutEffect(() => {
     BAR_EDITORS.add(editor);
@@ -535,7 +535,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
   }, [node, pos, kind]);
 
   // Pointing at an element in a line shows its strip; pressing the strip chooses it or drags it.
-  const pointed = hover && (
+  const pointed = hover && !still && (
     <div className="el-strip" style={{ top: hover.top, left: hover.left, height: hover.height }} data-tip="Drag to move · click to choose" onPointerDown={(e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -744,7 +744,7 @@ export function ElementBar({ editor, host, space, skip = [] }: { editor: Editor;
     </div>
   );
   // Its six dots: drag them to move it, click them for the menu.
-  const rail = place?.rail && (
+  const rail = !still && place?.rail && (
     <div ref={railRef} className={'el-rail' + (block || listed ? '' : ' is-inline')} style={{ top: place.rail.top, left: place.rail.left, height: place.rail.height, visibility: place.hide ? 'hidden' : undefined }} onMouseDown={keep}>
       {grip}
     </div>

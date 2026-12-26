@@ -20,8 +20,8 @@ function loadEngine() {
 }
 
 const FACE_CSS = `
-:host { all: initial; display: block; }
-.pf-sheet { --accent: var(--pf-accent, #d98f63); font: 10.2pt/1.5 Fraunces, Georgia, serif; color: #262420; }
+:host { all: initial; display: block; font-size: var(--pf-size, medium); }
+.pf-sheet { --accent: var(--pf-accent, #d98f63); font: var(--pf-size, 10.2pt)/1.5 Fraunces, Georgia, serif; color: #262420; }
 .pf-sheet .cols { columns: 1 !important; column-count: 1 !important; width: auto !important; height: auto !important; padding: 0 !important; margin: 0 !important; }
 .pf-sheet .unit { margin: 0 !important; break-inside: auto; }
 .pf-sheet .ex-body { margin-left: 0 !important; padding-left: 0 !important; }
@@ -30,6 +30,8 @@ const FACE_CSS = `
 `;
 
 function paperFace(view: ReturnType<NodeViewRenderer>, props: NodeViewRendererProps): ReturnType<NodeViewRenderer> {
+  // Before the page has been put in place, an element has no view yet; it is asked for again a moment later.
+  if (!view.dom) return view;
   const host = document.createElement('div');
   host.className = 'pf-host';
   const paper = document.createElement('div');

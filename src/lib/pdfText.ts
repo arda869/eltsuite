@@ -9,7 +9,7 @@ export type LayerWord = { t: string; x: number; y: number; w: number; h: number;
 // Every word on the page and where it sits, in CSS pixels from the top left of the host. Words that
 // are hidden, or outside the host (cut off by the page edge), are left out. The host may sit in
 // another document (the worksheet's hidden frame).
-export function textLayerWords(host: HTMLElement, /** the host shows this much more on its right */ more = 0): LayerWord[] {
+export function textLayerWords(host: HTMLElement, /** the host shows this much more on its right */ more = 0, /** where the words are, when they are in a part drawn apart from the page */ inside: Node = host): LayerWord[] {
   const doc = host.ownerDocument;
   const view = doc.defaultView ?? window;
   const box = host.getBoundingClientRect(), out: LayerWord[] = [];
@@ -19,7 +19,7 @@ export function textLayerWords(host: HTMLElement, /** the host shows this much m
     if (!hidden.has(el)) hidden.set(el, view.getComputedStyle(el).visibility === 'hidden');
     return hidden.get(el)!;
   };
-  const walker = doc.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('style,script,template') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  const walker = doc.createTreeWalker(inside, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement?.closest('style,script,template') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
   const range = doc.createRange();
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
     if (isHidden(node.parentElement)) continue;

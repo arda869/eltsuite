@@ -22,6 +22,10 @@ import { HighlightTool } from '../editor/Highlight';
 import { ProsodyTool } from '../editor/Prosody';
 import { SymbolTool } from '../editor/Symbols';
 import { DefinitionPop } from '../editor/Definition';
+import { SeesAnswers } from './learnerBox';
+import { ElementBar } from '../editor/ElementBar';
+import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
+import { Guard, drawSafely, safeNodes } from '../editor/drawSafely';
 import { tell } from '../lib/ask';
 import { keyLabel, keyHint } from '../lib/keys';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
@@ -73,7 +77,7 @@ import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
 import { useZoom } from './screen/useZoom';
-import { Ic, Panel, useWide } from './screen/ui';
+import { Ic, Panel, toView, useWide } from './screen/ui';
 import './edit/edit.css';
 import './screen/screen.css';
 
@@ -81,7 +85,7 @@ import './screen/screen.css';
 // changes live. The boxes hold anything a lesson can: text, IPA, gaps, choices.
 
 const PdfDocument = Document.extend({ content: 'pdfBlock' });
-const NODES = [...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock];
+const NODES = safeNodes([...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock]);
 
 type Slots = { menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null; toolSlot?: HTMLElement | null };
 type Props = { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** Who has the file, and how somebody named with @ in a comment hears of it. */ known?: FileTalk['known']; onNamed?: FileTalk['onNamed']; /** What File does with the file itself. */ fileRows?: FileRows } & Slots;
@@ -148,6 +152,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         NewerGuard,
       ],
       editable: canEdit,
+      onBeforeCreate: ({ editor: e }) => drawSafely(e),
       editorProps: { attributes: { class: 'pdf-doc', spellcheck: 'true', 'aria-label': 'Notes on the PDF' } },
     },
     [session],
@@ -222,7 +227,9 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     return () => window.removeEventListener('keydown', key);
   }, [editor, canEdit]);
   const teacher = profile?.role === 'teacher';
-  const cmds = useMemo(() => docCommands().filter((c) => teacher || (!c.key.startsWith('tt-') && c.key !== 'cite')), [teacher]);
+  const cmds = useMemo(() => docCommands().filter((c) => teacher || (!c.key.startsWith('tt-') && c.key !== 'cite' && (d.owner === me.uid || c.group !== 'Questions'))), [teacher, d.owner, me.uid]);
+  // Answers are for teachers, and for whoever made the file. Anyone else sees the questions without them.
+  const sees = teacher || d.owner === me.uid;
   const slash = useSlash(editor, cmds, false, true, () => true);
   // Search (Ctrl+F): matches on every page, stepped through with Enter.
   const [findOpen, setFindOpen] = useState(false);
@@ -381,7 +388,8 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     finally { setPageBusy(''); }
   };
   const canvases = () => Array.from(stage?.querySelectorAll<HTMLElement>('.pdf-page') ?? []);
-  const goPage = (i: number) => canvases()[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Only the pages move: the screen round them has its bars, which must stay where they are.
+  const goPage = (i: number) => { const c = canvases()[i]; if (c && stage) stage.scrollBy({ top: c.getBoundingClientRect().top - stage.getBoundingClientRect().top, behavior: 'smooth' }); };
   const goHit = (k: number) => {
     if (!hits.length) return;
     const n = (k + hits.length) % hits.length;
@@ -389,7 +397,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     setHitAt(n);
     goPage(hits[n].page);
     // Then bring the lit words into view, once the page is drawn.
-    window.setTimeout(() => document.querySelector('.pdff .pdf-hit-on')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 700);
+    window.setTimeout(() => toView('.pdf-hit-on'), 700);
   };
   const B = (label: React.ReactNode, on: boolean, run: () => void, tip: string, disabled = false) => (
     <button type="button" className={'ne-btn' + (on ? ' on' : '')} data-tip={tip} aria-label={tip} aria-pressed={on} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={run}>
@@ -430,7 +438,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         }
       }
       const more = hasHeader(setup.header) || !!setup.words;
-      let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: !hasKey || showKey, ocr: words, asItIs: !more });
+      let bytes = await annotatedPdf(await loadPdf(src, '', revNow), editor, { answers: sees && (!hasKey || showKey), ocr: words, asItIs: !more });
       if (more) bytes = stillPictures(bytes, await (await import('./edit/client')).finishPdf(bytes, null, [...headerStamps(setup.header, pages, undefined, await edgesOf(fileRef, pages, te.edits)), ...wordStamps(setup.words, pages)]));
       if (how === 'download') savePdf(bytes, d.title || 'PDF');
       else openForPrint(bytes);
@@ -512,7 +520,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
     { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: keyHint('Mod+F'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
-    ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined, true).map((m) => (m === 'sep' ? m : row(m))) : []), ...(canEdit ? [{ label: 'Question', icon: 'question', items: questionItems(pick).map(row) }, { label: 'Shape', icon: 'shape', items: shapeItems(editor, pick).map(row) }] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
+    ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map(row) : []), ...(canEdit && sees ? [{ label: 'Question', icon: 'question', items: questionItems(pick).map(row) }] : []), ...(canEdit ? [{ label: 'Shape', icon: 'shape', items: shapeItems(editor, pick).map(row) }] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
     ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('words'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
     ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read all the scanned pages', icon: 'script', disabled: reading.on !== null && !reading.long, run: reading.start }] : [])] }] : []),
@@ -535,7 +543,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
     : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
     : toolOn || placingComment ? <ToolPanel editor={editor} colours={wide} placing={placingComment} onClose={rest} />
-    : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : null;
+    : inBox && canEdit ? <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /></ElementTabs></section> : null;
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); } }} />;
   const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' || saved === 'refused' || saved === 'closed' ? 'problem' : saved;
   return (
@@ -543,7 +551,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
       {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
-      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
+      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} asks={sees} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
       <div className="pds-body">
         <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small={!wide} />
@@ -552,7 +560,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
             <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
               {!pages.length && !missing && <div className="pdff-skel-pages" aria-hidden="true"><span className="sk-page" /></div>}
               {missing && !pages.length && <div className="dp-msg" role="alert">We couldn’t find the pages of this PDF. Its upload may not have finished. Upload the PDF again in the PDF app.</div>}
-              <EditorContent editor={editor} />
+              <SeesAnswers.Provider value={sees}><EditorContent editor={editor} /></SeesAnswers.Provider>
               {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} edges={edges} />}
               {pages.length > 0 && <WordsLayer words={setup.words} pages={pages} />}
               {pages.length > 0 && open === 'words' && <PickLayer s={explain} gaps={gaps} pages={pages} />}
@@ -599,6 +607,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save it to your device, then upload it.')); } }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
+      {canEdit && sees && <><Guard quiet what={editor.state.selection}><ElementBar editor={editor} host={stage} space={'doc:' + d.id} skip={OWN_TOOLS} still /></Guard>{!side && <ElementPaneOpener open={() => setDrawer(true)} />}</>}
       {canEdit && <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />}
       <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
@@ -658,6 +667,8 @@ function ReadingNote({ r, change, left, all, close }: { r: ScanReading; change: 
     </div>
   );
 }
+// The PDF itself has the bar over the pages; its boxes have the pane.
+const OWN_TOOLS = ['pdfBlock'];
 const NO_PAGES: number[] = [];
 const NONE: PageSize[] = [];
 const AB_COPIES = [['a', 'Learner A', ''], ['b', 'Learner B', '']] as const;

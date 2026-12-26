@@ -339,7 +339,8 @@ registerElement('gap', {
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
     { type: 'button', label: 'Add a gap', quick: true, tip: 'Another gap just after this one', run: () => addGapAfter(editor, pos, node) },
-    { type: 'button', label: 'Word box', quick: true, tip: 'A box with the words for the gaps, above the text', run: () => wordBoxForGaps(editor) },
+    // Only where a box can stand above the text (not on a PDF's page, which has word boxes of its own).
+    ...(!editor.schema.nodes.textBox || editor.state.doc.canReplaceWith(0, 0, editor.schema.nodes.textBox) ? [{ type: 'button' as const, label: 'Word box', quick: true, tip: 'A box with the words for the gaps, above the text', run: () => wordBoxForGaps(editor) }] : []),
   ],
   Panel: GapPanel,
 });
