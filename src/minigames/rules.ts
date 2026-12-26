@@ -28,14 +28,14 @@ export type MiniSteer = { t: number; u: string; v: unknown };
 /** One play. k: what its order comes from. go: which play this is, from 1. a: a mark for each word, by its place in
  * the list. s: the server's time at game second 0, moved on by each pause. z: the server's time it was paused at.
  * e: game seconds when it was last saved. m: what is being steered. d: finished. b: most words right in an earlier play.
- * j: which side each person is on, in a game with sides. */
-export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; j?: Record<string, Side> };
+ * bs: the best score of the plays finished before this one. j: which side each person is on, in a game with sides. */
+export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side> };
 /** What a player answers with, as it happens. */
 export type MiniAnswer = { index: number; word: string; ok: boolean; said: string; tries: number };
 
 export const newPlay = (seed: string, now: number, before?: MiniPlay | null): MiniPlay => {
   const best = before ? Math.max(before.b ?? 0, rightCount(before)) : 0;
-  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(best ? { b: best } : {}) };
+  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(best ? { b: best } : {}), ...(before && (before.d || before.bs !== undefined) ? { bs: Math.max(before.bs ?? 0, before.d ? scoreOf(before) : 0) } : {}) };
 };
 /** What everything in this play is worked out from. */
 export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}`;
