@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { PNG } from 'pngjs';
-import { finish, placesIn, problemWith, readDrawing } from '../scripts/hub-put-pictures.mjs';
+import { MAX_TASK, finish, placesIn, problemWith, readDrawing } from '../scripts/hub-put-pictures.mjs';
 
 /** A black square in the middle of a page of one colour. */
 const drawing = (size, paper = 255, ink = size / 2) => { const png = new PNG({ width: size, height: size }); for (let i = 0; i < size * size; i++) { const x = i % size, y = (i / size) | 0, on = Math.abs(x - size / 2) < ink / 2 && Math.abs(y - size / 2) < ink / 2; png.data.set([on ? 0 : paper, on ? 0 : paper, on ? 0 : paper, 255], i * 4); } return PNG.sync.write(png); };
@@ -36,4 +36,10 @@ test('a finished worksheet has every picture, keeps every word and stays small e
     assert.deepEqual(text, sheet);
   }
   assert.throws(() => finish(sheets.find(([n]) => n === '016')[1], [], () => one), /no picture in the list/);
+});
+
+test('no task in a finished worksheet is larger than the Hub takes', () => {
+  assert.ok(MAX_TASK < Number(readFileSync('src/resourceHub/hubEditorData.ts', 'utf8').match(/textLength\(section\.content\) > ([\d_]+)/)[1].replaceAll('_', '')));
+  for (const f of readdirSync('resource-hub/prepared').filter((f) => f.endsWith('.json')))
+    for (const t of JSON.parse(readFileSync(`resource-hub/prepared/${f}`, 'utf8')).lesson.tasks) assert.ok(JSON.stringify(t.content).length <= MAX_TASK, `${f}: ${t.title}`);
 });

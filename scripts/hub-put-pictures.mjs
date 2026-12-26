@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 
 export const MAX_BYTES = 900_000; // A published edition must be under 1,000,000 bytes, with its Hub details.
+export const MAX_TASK = 290_000; // The Hub refuses a section, which is one task, of more than 300,000 characters.
 const TONES = 16, PER_MM = [10, 8, 6.5];
 
 /** A drawing as black, white and greys, without its empty edges: { w, h, px: 0–255 }. */
@@ -77,7 +78,7 @@ export function finish(sheet, entries, drawingOf) {
     const empty = [...places].filter(([, n]) => n.type === 'picture' && !n.attrs.src);
     if (empty.length) throw Error(`These places have no picture in the list: ${empty.map(([id]) => id).join(', ')}`);
     const text = JSON.stringify(done, null, 1) + '\n';
-    if (Buffer.byteLength(JSON.stringify(done)) <= MAX_BYTES) return text;
+    if (Buffer.byteLength(JSON.stringify(done)) <= MAX_BYTES && done.lesson.tasks.every((t) => JSON.stringify(t.content).length <= MAX_TASK)) return text;
   }
   throw Error('Its pictures are too large together, even at their smallest');
 }

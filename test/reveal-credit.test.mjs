@@ -19,10 +19,8 @@ test('our own material never says we don’t review it', () => {
   assert.match(creditWords(me, 'some').note, /^Some of this material comes from the ELT Suite Resource Hub\. The rest is the work of Ada/);
   assert.match(creditWords({ name: '' }, 'all').note, /The teacher may have changed it/);
 });
-test('worksheet 001 keeps each ending in a reveal box, without the names of the people it happened to', () => {
-  const file = readFileSync('resource-hub/prepared/uncontrolled-practice-001-what-would-you-do.json', 'utf8');
-  const boxes = JSON.parse(file).lesson.tasks.flatMap((t) => t.content.content.filter((n) => n.type === 'reveal'));
-  assert.equal(boxes.length, 2);
-  for (const b of boxes) assert.notEqual(b.attrs.paper, 'page');
-  assert.match(JSON.stringify(boxes), /The real traveller.*The real buyer/);
+test('worksheet 001 keeps what really happened off the learners’ cards, in the teacher’s notes, without real people’s names', () => {
+  const { tasks } = JSON.parse(readFileSync('resource-hub/prepared/uncontrolled-practice-001-what-would-you-do.json', 'utf8')).lesson;
+  assert.doesNotMatch(JSON.stringify(tasks.map((t) => [t.title, t.instructions, t.content])), /real (traveller|buyer)|really happened/);
+  assert.match(JSON.stringify(tasks.map((t) => t.notes)), /the real traveller was 19.*the real buyer went to an auction/);
 });

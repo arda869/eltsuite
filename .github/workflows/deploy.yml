@@ -55,7 +55,7 @@ jobs:
       - name: Every game played with only the keyboard (Firebase simulated)
         timeout-minutes: 20
         run: |
-          case ${{ matrix.lane }} in 1) only=choose,move,type;; 2) only=tap,table,page,plain;; 3) only=lesson;; 4) only=young,adult;; esac
+          case ${{ matrix.lane }} in 1) only=choose,move,type;; 2) only=tap,table,page,plain;; 3) only=lesson,adult;; 4) only=young;; esac
           ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   deploy:
