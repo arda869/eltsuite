@@ -360,6 +360,13 @@ try {
     assert.ok(Math.abs((await runExamForLearner(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed', action: 'submit', ifOver: true })).now - Date.now()) < MIN, 'and it hears the right time');
     await started(5 * MIN + 20_000); await say('xa', { a1: 'one', a2: 'to' });
     await started(6 * MIN + 5_000); await denied('words written long after the end', () => say('xa', { a1: 'one', a2: 'two' }));
+    // A mark a teacher is still writing on any task waits there too (src/lib/markDrafts.ts): only teachers read or write it.
+    const draft = (by, uid = 'teacher') => doc(by, `classes/c1/examMarks/t_lesson~${uid}_learner`), writes = (comment, uid = 'teacher') => ({ scope: `t_lesson~${uid}`, learnerUid: 'learner', learnerId: 'one', itemId: 'lesson', given: { w: { mark: { score: null, comment }, was: null, version: 0 } } });
+    await setDoc(draft(teacher), writes('Half a comm')); await setDoc(draft(teacher), writes('Half a comment.'), { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
+    await denied('learner cannot read a mark being written', () => getDoc(draft(learner)));
+    await denied('learner cannot write one', () => setDoc(draft(learner, 'learner'), writes('Mine', 'learner')));
+    await setDoc(draft(teacher), { ...writes(''), given: {} }, { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
+    await admin.doc('classes/c1/examMarks/t_lesson~teacher_learner').delete();
     await denied('learner cannot mark their own exam', () => setDoc(doc(learner, 'classes/c1/examMarks/i_timed_learner'), { tasks: {} }));
     // The learner never came back: opening the class hands the exam in with what is saved, and marks it.
     await assert.rejects(() => settleExam(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed' }), { code: 'permission-denied' });

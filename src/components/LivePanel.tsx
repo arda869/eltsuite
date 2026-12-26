@@ -23,6 +23,7 @@ import { useWithGiven } from '../lib/examMarks';
 import type { ExamScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
 import { giveMark } from '../lib/giveMarks';
+import { keepDrafts, readDrafts } from '../lib/markDrafts';
 import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
 import { setCorrection, type Correction, type Mark } from '../lib/tasks';
@@ -292,10 +293,10 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
       {top}
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
-        about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={<>
+        about={taskName || 'This task'} task={writingOnly(content) ? asks : undefined} actions={(send) => <>
           {copies?.copies?.list.some((x) => x.id === `l-${detail.authUid}`) && <button type="button" className="btn" onClick={() => { setDetail(null); copies.open(`l-${detail.authUid}`); }}>Open {shortName(detail.displayName, everyone)}’s copy</button>}
           {exam?.reopen && exam.handedIn.includes(detail.id) && detail.authUid && <ReopenExam classId={classId} {...exam.reopen} uid={detail.authUid} name={shortName(detail.displayName, everyone)} onOpened={() => setDetail(null)} />}
-          <button type="button" className="btn primary" onClick={() => setDetail(null)}>Done</button>
+          <button type="button" className="btn primary" onClick={() => { send(); setDetail(null); }}>Done</button>
         </>}
         note={qs.some(isMarkedByHand) && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
       {people}
@@ -477,7 +478,7 @@ function MarkInput({ out, score, readOnly, onChange }: { out: number; score: num
 }
 
 // One learner's answers for the task, with marking for long answers: while teaching, and from what waits to be marked (MarkWork.tsx).
-export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; actions?: React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
+export function AnswerWindow({ classId, taskId, learner, group, answer: savedAnswer, content: saved, answerKey: savedKey, onClose, onSpotlight, codes, annotations, about, task, note, actions }: { about?: string; task?: string; note?: React.ReactNode; /** `send` gives the learner the marks written here: for Done and Next. */ actions?: (send: () => void) => React.ReactNode; classId: string; taskId: string; learner: Learner; /** The work of a whole group: marks, comments and codes go to each of them. */ group?: Group; answer?: AnswerDoc; content: JSONContent | null; answerKey: AnswerKey; onClose: () => void; onSpotlight?: (qid: string, text: string) => void; codes: Code[]; annotations: Annotation[] }) {
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(savedKey), [savedKey]);
   const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
   // While a learner changes writing or files, what they handed in is the version to mark.
@@ -495,10 +496,43 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const s = scoreQuestion(answerKey[q.id], answer.responses?.[q.id]);
     return { got: acc.got + s.got, max: acc.max + s.max };
   }, { got: 0, max: 0 }) : { got: 0, max: 0 };
-  // Marks still being written are kept when the teacher goes on to the next piece or closes the window.
-  const unsaved = useRef(new Set<string>()), saveNow = useRef<(qid: string) => Promise<void>>(async () => {});
-  useEffect(() => () => { unsaved.current.forEach((qid) => void saveNow.current(qid).catch((e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); })); }, []);
-  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => { if (!unsaved.current.has(qid)) { was.current[qid] = answer?.marks?.[qid] ?? null; read.current[qid] = versionOf(answer, qid); } unsaved.current.add(qid); setDraft(next); };
+  // What is still being written is this teacher's alone (markDrafts.ts) until they press Done: it stays when they close the window.
+  const unsaved = useRef(new Set<string>()), lead = [...uids].sort()[0] ?? '', timer = useRef(0), kept = useRef(false);
+  const keepNow = useRef(() => {});
+  keepNow.current = () => {
+    window.clearTimeout(timer.current); timer.current = 0;
+    if (!answer || !lead) return;
+    const now = Object.fromEntries([...unsaved.current].map((qid) => [qid, { mark: draft[qid], was: was.current[qid] ?? null, version: read.current[qid] ?? 0 }]));
+    if (!kept.current && !Object.keys(now).length) return;
+    kept.current = Object.keys(now).length > 0;
+    void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t keep the mark you were writing. Check your connection, then open the work and write it again.'); });
+  };
+  useEffect(() => () => { if (timer.current) keepNow.current(); }, []);
+  useEffect(() => {
+    if (!lead) return;
+    let on = true;
+    void readDrafts({ classId, taskId, learnerUid: lead }).then((found) => {
+      if (!on) return;
+      const mine = Object.entries(found).filter(([qid]) => !unsaved.current.has(qid));
+      kept.current ||= mine.length > 0;
+      // A newer version was handed in since: the words stay for the teacher to look at, and the points don't.
+      const next = Object.fromEntries(mine.map(([qid, d]) => [qid, d.version === versionOf(answer, qid) ? d.mark : { score: null, comment: d.mark.comment }]));
+      for (const [qid, d] of mine) { unsaved.current.add(qid); read.current[qid] = versionOf(answer, qid); was.current[qid] = d.version === read.current[qid] ? d.was : answer?.marks?.[qid] ?? null; }
+      if (mine.length) setDraft((d) => ({ ...d, ...next }));
+    }, (e) => console.error(e));
+    return () => { on = false; };
+  }, [classId, taskId, lead]); // eslint-disable-line react-hooks/exhaustive-deps
+  const change = (next: (d: Record<string, Mark>) => Record<string, Mark>, qid: string) => {
+    if (!unsaved.current.has(qid)) { was.current[qid] = answer?.marks?.[qid] ?? null; read.current[qid] = versionOf(answer, qid); }
+    unsaved.current.add(qid); setDraft(next);
+    window.clearTimeout(timer.current); timer.current = window.setTimeout(() => keepNow.current(), 600);
+  };
+  // Done, or Next: now the learner gets it. The draft goes once the mark is in, or is kept on this device to be sent.
+  const send = () => {
+    window.clearTimeout(timer.current); timer.current = 0;
+    const given = [...unsaved.current].map(save);
+    if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); });
+  };
   async function save(qid: string) {
     if (!answer) return;
     unsaved.current.delete(qid);
@@ -507,9 +541,8 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
     await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
-  saveNow.current = save;
   return (
-    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions}
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" onClose={onClose} contained note={note} actions={actions?.(send)}
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {task && <p className="mark-task">{task}</p>}

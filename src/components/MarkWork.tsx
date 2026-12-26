@@ -45,16 +45,16 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   const scope = loaded?.id === piece.taskId ? examScope(piece.item, { ...loaded.exam, id: piece.taskId, title: loaded.title } as Task) : null;
   const handedIn = scope?.kind === 'item' ? answers.some((a) => a.taskId === EXAM_MARKER && a.itemId === piece.item.id && a.learnerUid === piece.learner.authUid && a.examSubmittedMs) : answer.checked;
   const reopen = scope && handedIn && piece.learner.authUid ? <ReopenExam classId={c.id} scope={scope} itemId={piece.item.id} uid={piece.learner.authUid} name={piece.learner.displayName.split(' ')[0]} onOpened={onClose} /> : null;
-  const move = list.length > 1 ? <>
+  const move = (send: () => void) => (list.length > 1 ? <>
     {reopen}
     <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
-    <button type="button" className="btn primary" onClick={() => (at + 1 < list.length ? setAt(at + 1) : onClose())}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
-  </> : <>{reopen}<button type="button" className="btn primary" onClick={onClose}>Done</button></>;
+    <button type="button" className="btn primary" onClick={() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); }}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
+  </> : <>{reopen}<button type="button" className="btn primary" onClick={() => { send(); onClose(); }}>Done</button></>);
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
   const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} your mark when you ${piece.item.type === 'exam' && (!piece.item.examReleased || answer.examHeld) ? 'release the results' : `press ${next}`}.`;
   const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
   if (error || loaded?.id !== piece.taskId) return (
-    <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>
+    <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move(() => {})}>
       {error ? <p role="alert">We couldn’t open this piece of work just now. The learner’s work is safe. <button type="button" className="btn link" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p> : <Loader label="Opening the work" />}
     </Window>
   );
