@@ -82,7 +82,6 @@ const ownFiles={name:'offline-files',enforce:'pre',transform(code,id){
 }};
 /** Only the styles of what the player can show, in a file of its own name: a rule goes when a class in it is named nowhere in the player. */
 const ownStyles=name=>({name:'offline-styles',enforce:'post',generateBundle(_,bundle){
-  if(process.env.OFFLINE_SIZES)for(const f of Object.values(bundle))if(f.type==='chunk')console.log(Object.entries(f.modules).map(([k,v])=>[v.renderedLength,k.replace(/.*\/(src|node_modules)\//,'')]).sort((a,b)=>b[0]-a[0]).slice(0,60).map(x=>x.join(' ')).join('\n'));
   const js=Object.values(bundle).filter(f=>f.type==='chunk').map(f=>f.code).join('\n'),names=new Set(js.match(/[A-Za-z][\w-]*/g));
   const used=selector=>[...selector.replace(/:not\((?:[^()]|\([^()]*\))*\)/g,'').matchAll(/\.(-?[A-Za-z_][\w-]*)/g)].every(([,name])=>names.has(name)||/^(is|has|mini|gg|gf|gft)-/.test(name));
   for(const file of Object.values(bundle)){
