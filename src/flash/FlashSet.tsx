@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
-import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { addCard, addCards, configOf, patchCards, plainOf, putCard, removeCard, reorder, saveConfig, setCell, sizeOfCards, tagsOf, useCards, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
@@ -32,10 +31,12 @@ import { wordStats, type LearnerRecord } from './classReport';
 import { mediaValue, useRecorder } from './fields';
 import { Full } from './Full';
 import { ImportCards, printCards } from './ImportPrint';
-import { MODES, StudyHub, studyOptions, type Mode } from './Modes';
+import { MODES, StudyHub, studyOptions, type ClassRecord, type Mode } from './Modes';
 import { placeOf, withPlace, type Part } from './places';
-import { PictureCredits, ShareDialog, useSharedIn } from './SetPage';
+import { PictureCredits, ShareDialog, useNoteShared, useSharedIn, type SharedIn } from './SetPage';
+import { RaceWhere } from './RaceWhere';
 import { PractiseSession, sessionReady } from './Session';
+import { AddToLesson } from '../tools/AddToLesson';
 
 import { known, learning, play, sidesOf, strengthOf, targetFirst, useProgress, type Accent } from './study';
 import { CLASSES, noteFor, type Note } from './suggest';
@@ -56,16 +57,19 @@ function useSmall() {
 const keep = { get: (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* fine */ } } };
 
 // How well the classes that have the set know each word: each learner's record of it, all classes together.
-function useClassRecords(shared: { classId: string; itemId: string }[]): LearnerRecord[] {
-  const [rows, setRows] = useState<Record<string, LearnerRecord[]>>({});
+function useClassRecords(shared: SharedIn[]): ClassRecord[] {
+  const [rows, setRows] = useState<Record<string, ClassRecord[]>>({});
+  // Each class's own names for its learners. The name saved with a record stands in until they are here.
+  const [names, setNames] = useState<Record<string, string>>({});
   const key = shared.map((s) => `${s.classId}/${s.itemId}`).join(',');
   useEffect(() => {
     setRows({});
     const stops = shared.map((s) => onSnapshot(query(collection(db, 'classes', s.classId, 'deckProgress'), where('deckKey', '==', `i_${s.itemId}`)),
-      (snap) => setRows((r) => ({ ...r, [`${s.classId}/${s.itemId}`]: snap.docs.map((d) => ({ cards: (d.data().cards ?? {}) as LearnerRecord['cards'] })) })), () => {}));
+      (snap) => setRows((r) => ({ ...r, [`${s.classId}/${s.itemId}`]: snap.docs.map((d) => { const x = d.data(); return { id: `${s.itemId}/${d.id}`, itemId: s.itemId, className: s.className, who: `${s.classId}/${x.learnerId}`, name: String(x.name || 'Learner'), at: Number(x.updatedAt ?? 0), cards: (x.cards ?? {}) as LearnerRecord['cards'] }; }) })), () => {}));
+    for (const id of new Set(shared.map((s) => s.classId))) void getDocs(collection(db, 'classes', id, 'learners')).then((snap) => setNames((n) => ({ ...n, ...Object.fromEntries(snap.docs.filter((d) => d.data().displayName).map((d) => [`${id}/${d.id}`, String(d.data().displayName)])) })), () => {});
     return () => stops.forEach((stop) => stop());
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return useMemo(() => Object.values(rows).flat(), [rows]);
+  return useMemo(() => Object.values(rows).flat().map((r) => ({ ...r, name: names[r.who] ?? r.name })), [rows, names]);
 }
 
 export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, onSharePeople }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; sharing: boolean; setSharing: (v: boolean) => void; onSharePeople?: () => void }) {
@@ -73,9 +77,9 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
   const shared = useSharedIn(d.id);
+  useNoteShared(d, shared, d.owner === auth.currentUser?.uid);
   const study = useProgress(d.id);
   const { progress } = study;
-  const navigate = useNavigate();
   const [local, setLocal] = useState<FlashConfig | null>(null);
   const cur = local ?? cfg;
   const now = useRef({ cfg: cur, cards: cards ?? [] });
@@ -93,7 +97,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [picFor, setPicFor] = useState<string | null>(null);
   const [importing, setImporting] = useState<'' | 'list' | 'quizlet'>('');
   const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
-  const [open, setOpen] = useState<'' | 'practise' | 'wall' | Mode>('');
+  const [open, setOpen] = useState<'' | 'practise' | 'wall' | 'race' | Mode>('');
+  const [placing, setPlacing] = useState(false);
   const aiOn = useAiPilot();
   const small = useSmall();
   const [row, setRow] = useState<HTMLElement | null>(null);
@@ -331,7 +336,6 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const add = () => { setQ(''); point('new', 'word'); };
 
   const modeItem = (m: Mode, label: string): DocumentMenuItem => ({ label, icon: MODES.find((x) => x.k === m)!.icon, disabled: !cards.length || (m === 'match' && cards.length < 2), run: () => setOpen(m) });
-  const race = () => (shared.length ? navigate(`/class/${shared[0].classId}/lesson/${shared[0].itemId}`) : void tell('To race with these cards, share the set with a class first. Then teach live, open Tools and choose Flashcards race.'));
   const accents: [Accent, string][] = [['en-GB', 'British voice'], ['en-US', 'American voice'], ['en-AU', 'Australian voice']];
   const setAccent = (a: Accent) => { keep.set('ll.flashStudy', JSON.stringify({ ...studyOptions(), accent: a })); redraw(); };
   const practiseMenu: DocumentMenuItem[] = [
@@ -340,7 +344,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     'sep',
     modeItem('flashcards', 'Flashcards'), modeItem('learn', 'Learn'), modeItem('write', 'Write'), modeItem('spell', 'Spell'), modeItem('review', 'Review'),
     'sep',
-    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: race, keys: ['game', 'compete'] },
+    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: () => setOpen('race'), keys: ['game', 'compete'] },
   ];
   const menus: { label: string; items: DocumentMenuItem[] }[] = canEdit ? [
     { label: 'File', items: [
@@ -420,7 +424,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
           <input ref={file} type="file" hidden accept="audio/*" onChange={(e) => { const f = e.target.files?.[0], c = cardRef.current; e.target.value = ''; if (f && c) void mediaValue('audio', f).then((v) => v && put(c, 'audio', v)); }} />
         </div>
       )}
-      <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
+      <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, records, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
         <main className="fl-main" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           {!canEdit && finding && <span className="fl-find solo"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} /></span>}
           {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">Cards appear here when the set’s owner adds them.</span></div>
@@ -459,11 +463,13 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       })()}
       {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={importing === 'quizlet'} onClose={() => setImporting('')} />}
       {ai && canEdit && <Suspense fallback={null}>{ai === 'ask' ? <AskAi setId={d.id} onClose={() => setAi('')} /> : <FillAi setId={d.id} cfg={cur} cards={cards} onClose={() => setAi('')} />}</Suspense>}
-      {sharing && <ShareDialog set={d.id} title={d.title} onClose={() => setSharing(false)} />}
+      {sharing && <ShareDialog set={d.id} title={d.title} onResults={() => showPane('practise')} onClose={() => setSharing(false)} />}
+      {open === 'race' && <RaceWhere d={d} onAdd={() => { setOpen(''); setPlacing(true); }} onClose={() => setOpen('')} />}
+      {placing && <AddToLesson d={d} onClose={() => setPlacing(false)} />}
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}
-      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} /></Full>}
+      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} learners={records} /></Full>}
     </div>
     </ToolRowContext.Provider>
   );

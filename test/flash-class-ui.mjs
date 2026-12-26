@@ -13,6 +13,10 @@
 //     each learner's answers saved as race answers and shown in the teacher's progress view
 //   9 Race turns on one device for each team are not added to the learner signed in
 //   10 Only learners who are in the lesson are put in teams, and one who joins later goes into a team
+//   11 A set shared with a class says so, with its results, and shows the learners who study it and where it is used
+//   12 Race in class, from the set, leads to the race's window in a lesson taught live, or says what to do first
+//   13 Turning a card with Space leaves the cursor on neither answer, and every key still works
+//   14 The play button for the teacher's own recording can be seen, in light and dark
 // Run: node test/flash-class-ui.mjs               (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-class-ui.mjs --only=remind (cases whose name includes the words)
 //      node test/flash-class-ui.mjs --shots=DIR   (also saves screenshots of each finished state in DIR)
@@ -806,6 +810,140 @@ const cases = {
       assert.deepEqual((await teams.allInnerTexts()).map((t) => t.split(' ')[0]), ['Mia', 'Leo']);
       await shot(s.p, 'race-learner-joined-later');
     } finally { await mia.close(); await leo?.close(); await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c); }
+  },
+  async '11 Sharing a set says so with its results, and the set shows its learners and where it is used'(s) {
+    const set = await seedSet(s.p, 'Travel words', TRAVEL), c = s.demo.classId;
+    await s.p.goto(`${base}/doc/${set}`);
+    await s.p.locator('.fl-row[data-card]').first().waitFor({ timeout: 60000 });
+    await s.p.getByRole('tab', { name: 'Practise', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
+    const win = s.p.getByRole('dialog', { name: /^Share “Travel words”/ });
+    await win.getByRole('checkbox', { name: /^Demo class/ }).click();
+    await win.getByRole('button', { name: 'Share with Demo class', exact: true }).click();
+    const said = s.p.getByRole('status').filter({ hasText: 'Shared with Demo class.' });
+    await said.waitFor();
+    await said.getByRole('button', { name: 'See the results', exact: true }).waitFor();
+    // Without opening the set again: the class is there, then its learner, as soon as they have practised.
+    const results = s.p.getByRole('link', { name: /^Demo class.*See the results/ });
+    await results.waitFor({ timeout: 5000 });
+    await shot(s.p, 'share-said');
+    const item = (await results.getAttribute('href')).split('/').pop();
+    await saveRecord(s.p, c, 'i_' + item, 'Mia', right2('c0'));
+    const mia = s.p.locator('.st-who li', { hasText: 'Mia' });
+    await mia.waitFor();
+    assert.match(clean(await mia.innerText()), /Demo class 1 known/);
+    await s.p.getByText('1 learner has practised.').waitFor();
+    await accessible(s.p, 'The Practise tab of a set', '.fl-pane');
+    await results.scrollIntoViewIfNeeded(); await shot(s.p, 'share-who-studies');
+    // The Flashcards list says where it is used.
+    await s.p.goto(`${base}/flashcards`);
+    await s.p.locator('.af-row', { hasText: 'Travel words' }).filter({ hasText: 'Demo class' }).waitFor();
+    await shot(s.p, 'share-used-in');
+    // The link in the message opens the results.
+    await s.p.goto(`${base}/doc/${set}`);
+    await s.p.locator('.fl-row[data-card]').first().waitFor();
+    await s.p.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Share', exact: true }).hover();
+    await s.p.getByRole('menuitem', { name: 'With a class…', exact: true }).click();
+    await win.getByRole('checkbox', { name: /^Demo class/ }).click();
+    await win.getByRole('button', { name: 'Share with Demo class', exact: true }).click();
+    await said.getByRole('button', { name: 'See the results', exact: true }).click();
+    await s.p.waitForURL(new RegExp(`/class/${c}/lesson/`));
+    await s.p.locator('.deck-page').waitFor();
+  },
+  async '12 Race in class leads to the race in a lesson taught live, or says what to do first'(s) {
+    const set = await seedSet(s.p, 'Travel words', TRAVEL), c = s.demo.classId;
+    await giveSet(s, set, 'Travel words', { ways: ['flashcards'], who: 'individual', ask: 'back' });
+    const open = async () => {
+      await s.p.goto(`${base}/doc/${set}`);
+      await s.p.locator('.fl-row[data-card]').first().waitFor({ timeout: 60000 });
+      await s.p.getByRole('menuitem', { name: 'Practise', exact: true }).click();
+      await s.p.getByRole('menuitem', { name: 'Race in class', exact: true }).click();
+      return s.p.getByRole('dialog', { name: 'Race in class' });
+    };
+    let win = await open();
+    await win.getByText('A race runs while you teach a lesson live, so the cards need to be in a lesson.').waitFor();
+    await shot(s.p, 'race-no-lesson');
+    await win.getByRole('button', { name: 'Add to a lesson', exact: true }).click();
+    const add = s.p.getByRole('dialog', { name: 'Add to a lesson' });
+    await add.getByRole('radio', { name: /^New lesson/ }).click();
+    await add.getByRole('button', { name: 'Add to lesson', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Open the lesson', exact: true }).waitFor();
+    win = await open();
+    await win.getByRole('radio', { name: /^Travel words\s*Demo class/ }).waitFor();
+    await accessible(s.p, 'Race in class', '[role="dialog"]');
+    await shot(s.p, 'race-which-lesson');
+    await win.getByRole('button', { name: 'Teach live', exact: true }).click();
+    const race = s.p.getByRole('dialog', { name: 'Flashcards race' });
+    await race.getByRole('button', { name: 'Start the race', exact: true }).waitFor({ timeout: 60000 });
+    await shot(s.p, 'race-set-up');
+    assert.equal((await fsOf(s.p))[`classes/${c}/live/state`]?.teaching, true, 'the lesson is live');
+    await race.getByRole('button', { name: 'Start the race', exact: true }).click();
+    await s.p.locator('.race-screen').waitFor();
+    assert.equal((await raceNow(s.p, c)).phase, 'lobby');
+    await s.p.evaluate(async (c) => { const { endRace } = await import('/src/flash/raceLive.ts'); await endRace(c); }, c);
+  },
+  async '13 Turning a card with Space leaves the cursor on neither answer, and every key still works'(s) {
+    const set = await seedSet(s.p, 'Travel words', TRAVEL);
+    await s.p.goto(`${base}/doc/${set}`);
+    await s.p.locator('.fl-row[data-card]').first().waitFor({ timeout: 60000 });
+    await s.p.locator('.fl-split').getByRole('button', { name: 'Practise', exact: true }).click();
+    const at = () => s.p.evaluate(() => document.activeElement.textContent.trim().startsWith('Still learning') && document.activeElement.tagName === 'BUTTON' ? 'Still learning' : document.activeElement.tagName === 'BUTTON' ? document.activeElement.textContent.trim() : '');
+    const learning = s.p.getByRole('button', { name: 'Still learning', exact: true }), left = s.p.locator('.fl-flip .fc');
+    const word = () => left.locator('.fc-face.front').innerText();
+    await s.p.getByRole('button', { name: 'Turn it over', exact: true }).waitFor();
+    assert.equal(await at(), 'Turn it over');
+    await s.p.keyboard.press('Space');
+    await learning.waitFor(); await s.p.waitForTimeout(100);
+    assert.equal(await at(), '', 'the cursor is on neither answer');
+    await shot(s.p, 'card-turned');
+    const first = await word();
+    await s.p.keyboard.press('Tab');
+    assert.equal(await at(), 'Still learning', 'Tab goes to the first answer');
+    await s.p.keyboard.press('Tab');
+    await s.p.keyboard.press('Enter');
+    await s.p.getByRole('button', { name: 'Turn it over', exact: true }).waitFor();
+    assert.notEqual(await word(), first, 'I know it, by keyboard, goes to the next card');
+    await s.p.keyboard.press('Space'); await learning.waitFor();
+    const second = await word();
+    await s.p.keyboard.press('1');
+    await s.p.getByRole('button', { name: 'Turn it over', exact: true }).waitFor();
+    assert.notEqual(await word(), second);
+    // The other way through the cards does the same.
+    await s.p.keyboard.press('Escape');
+    await s.p.getByRole('tab', { name: 'Practise', exact: true }).click();
+    await s.p.locator('.fl-way', { hasText: 'Flashcards' }).click();
+    const sort = s.p.locator('.st-sort-b.learn'), card = s.p.locator('.st-fc-card .fc'), pos = s.p.locator('.st-sort .fs-pos');
+    await sort.click();
+    await pos.filter({ hasText: /^2 \// }).waitFor();
+    await s.p.keyboard.press('Space');
+    await s.p.locator('.st-fc-card .fc.flipped').waitFor();
+    assert.notEqual(await at(), 'Still learning', 'the button pressed for the last card has no cursor');
+    // With the cursor on the card, Space turns it once.
+    await card.focus(); await s.p.keyboard.press('Space');
+    await s.p.locator('.st-fc-card .fc:not(.flipped)').waitFor({ timeout: 3000 });
+    await sort.focus(); await s.p.keyboard.press('Enter');
+    await pos.filter({ hasText: /^3 \// }).waitFor();
+  },
+  async '14 The play button for the teacher’s own recording can be seen, in light and dark'(s) {
+    const set = await seedSet(s.p, 'Travel words', TRAVEL);
+    await s.p.evaluate(async (set) => { const { withPlace } = await import('/src/flash/places.ts'); const { doc, getDoc, updateDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sharedDocs/' + set), { cfg, id } = withPlace((await getDoc(d)).data().flash, 'audio'); await updateDoc(d, { flash: cfg }); await updateDoc(doc({}, `sharedDocs/${set}/cards/c0`), { ['f.' + id]: 'data:audio/wav;base64,UklGRiQAAABXQVZF' }); }, set);
+    for (const theme of ['light', 'dark']) {
+      await s.p.evaluate((t) => localStorage.setItem('ll.theme', t), theme);
+      await s.p.goto(`${base}/doc/${set}`);
+      const row = s.p.locator('.fl-row[data-card]').first(); await row.waitFor({ timeout: 60000 }); await row.click();
+      const play = s.p.locator('.fl-pane .fs-media').getByRole('button', { name: 'Listen', exact: true }); await play.waitFor();
+      const seen = await play.evaluate((el) => {
+        const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true });
+        const lum = (col, under) => { g.fillStyle = under; g.fillRect(0, 0, 1, 1); g.fillStyle = col; g.fillRect(0, 0, 1, 1); const v = [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        let up = el.parentElement; while (up && /(, 0\)|transparent)$/.test(getComputedStyle(up).backgroundColor)) up = up.parentElement;
+        const page = getComputedStyle(up ?? document.body).backgroundColor, own = getComputedStyle(el), r = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        return { dark: document.documentElement.dataset.theme, icon: r(lum(own.color, page), lum(own.backgroundColor, page)), button: r(lum(own.backgroundColor, page), lum(page, page)) };
+      });
+      console.log('     ' + theme, JSON.stringify(seen));
+      assert.ok(seen.icon >= 3 && seen.button >= 3, `the play button in ${theme}: ${JSON.stringify(seen)}`);
+      await shot(s.p, 'play-' + theme);
+    }
   },
 };
 

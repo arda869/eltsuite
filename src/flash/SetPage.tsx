@@ -2,38 +2,53 @@ import { Chevron } from '../components/Chevron';
 import { CoverArt } from '../components/Covers';
 import { DateTimeField } from '../components/DateTimeField';
 import { UiIcon } from '../components/UiIcon';
-import { showToast, Window } from '../components/Window';
+import { Window } from '../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { theme } from '../lib/themes';
 import { useTeacherClasses } from '../lib/coteach';
 import { addItem, type Item } from '../lib/classes';
 import type { Card } from '../lib/flash';
+import type { SharedDoc } from '../lib/sharedDocs';
+import type { UsedIn } from '../tools/model';
+import { showDone } from '../components/UndoToast';
+import { useNavigate } from 'react-router-dom';
 import { takeDeck, useOf, type DeckUse } from './deck';
 import { DeckUseSettings, useInWords } from './DeckUseSettings';
 
 // Sharing a flashcard set with classes: where it is already, and the window that gives it to one.
 
-export type SharedIn = { classId: string; className: string; itemId: string; due: number | null };
+export type SharedIn = { classId: string; className: string; itemId: string; title: string; at: number; due: number | null };
 
 // The classes this set has been given to: flashcard items in the teacher's classes that copied it.
 export function useSharedIn(setId: string): SharedIn[] {
   const { user } = useAuth();
   const { classes } = useTeacherClasses(user?.uid);
-  const [rows, setRows] = useState<SharedIn[]>([]);
+  const [rows, setRows] = useState<Record<string, SharedIn[]>>({});
   const key = (classes ?? []).map((c) => c.id).join(',');
+  // Kept up to date, so a class the set has just been given to is there at once.
   useEffect(() => {
-    if (!classes?.length) { setRows([]); return; }
-    let stop = false;
-    void Promise.all(classes.map((c) => getDocs(query(collection(db, 'classes', c.id, 'items'), where('deck.setId', '==', setId))).then(
-      (s) => s.docs.map((d) => ({ classId: c.id, className: c.name, itemId: d.id, due: (d.data() as Item).due ?? null })),
-      () => [] as SharedIn[],
-    ))).then((l) => { if (!stop) setRows(l.flat()); });
-    return () => { stop = true; };
+    setRows({});
+    const stops = (classes ?? []).map((c) => onSnapshot(query(collection(db, 'classes', c.id, 'items'), where('deck.setId', '==', setId)), (s) => {
+      const list = s.docs.map((d) => { const x = d.data() as Item; return { classId: c.id, className: c.name, itemId: d.id, title: x.title, at: x.deck?.copiedAt ?? 0, due: x.due ?? null }; });
+      setRows((r) => (list.length || r[c.id]?.length ? { ...r, [c.id]: list } : r));
+    }, () => {}));
+    return () => stops.forEach((stop) => stop());
   }, [setId, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return rows;
+  return useMemo(() => Object.values(rows).flat(), [rows]);
+}
+
+/** The classes a set was given to are noted on its file, as the lessons it is added to are (toLesson.ts), so the
+ *  Flashcards list says where it is used. Sets shared before this are noted when their owner opens them. */
+export function useNoteShared(d: SharedDoc, shared: SharedIn[], owner: boolean) {
+  const missing = owner ? shared.filter((s) => !d.used?.[s.itemId]) : [], key = missing.map((s) => s.itemId).join();
+  useEffect(() => {
+    if (!key) return;
+    const note = (s: SharedIn): UsedIn => ({ classId: s.classId, className: s.className, itemId: s.itemId, lesson: s.title, taskId: s.itemId, nodeId: '', at: s.at });
+    void updateDoc(doc(db, 'sharedDocs', d.id), Object.fromEntries(missing.map((s) => [`used.${s.itemId}`, note(s)]))).catch(() => {});
+  }, [d.id, key]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // Who made the pictures that came from Wikimedia Commons, wherever the cards are listed.
@@ -45,7 +60,9 @@ export function PictureCredits({ cards }: { cards: Card[] }) {
 
 // Share a set with one or more classes. Each class gets a flashcards item with a copy of the cards, under its lessons,
 // so learners see it in To do while it's due. How it is used is the same part as on the class page.
-export function ShareDialog({ set, title, onClose }: { set: string; title: string; onClose: () => void }) {
+// onResults shows the classes that have the set, for a set shared with several at once.
+export function ShareDialog({ set, title, onResults, onClose }: { set: string; title: string; onResults: () => void; onClose: () => void }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { classes } = useTeacherClasses(user?.uid);
   const live = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]);
@@ -68,12 +85,13 @@ export function ShareDialog({ set, title, onClose }: { set: string; title: strin
     try {
       const deck = await takeDeck(set);
       const at = due ? new Date(due).getTime() : null;
+      let itemId = '';
       for (const id of pick) {
         const items = await getDocs(collection(db, 'classes', id, 'items'));
-        await addItem(id, null, title || 'Flashcards', items.size, 'flashcards', at, { deck, deckUse: use });
+        itemId = await addItem(id, null, title || 'Flashcards', items.size, 'flashcards', at, { deck, deckUse: use });
       }
-      showToast(`Shared with ${said}.`);
       onClose();
+      showDone(`Shared with ${said}.`, 'See the results', pick.length === 1 ? () => navigate(`/class/${pick[0]}/lesson/${itemId}`) : onResults);
     } catch {
       setError('We couldn’t share the set just now. Check your connection and try again.');
       setBusy(false);

@@ -67,7 +67,7 @@ export function usePracticeTime(study: Study, on: boolean) {
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scope = 'own', ask: askAs, title, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule; onClose?: () => void }) {
+export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes, at, scope = 'own', ask: askAs, title, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; learners?: ClassRecord[]; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule; onClose?: () => void }) {
   const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 && !ASKS.includes(modes[0]) ? modes[0] : null));
   // Opened straight into one way: closing that goes back to the set. After “All ways to study”, back to those.
@@ -212,7 +212,7 @@ export function StudyHub({ set, cfg, cards, owner, start = null, modes, at, scop
           </div>
         )}
       </section>
-      {owner && <WhoStudies set={set} total={cards.length} />}
+      {owner && <WhoStudies set={set} total={cards.length} learners={learners} />}
       {asked}
       {session && <PractiseSession cfg={cfg} cards={pool.length ? pool : cards} all={cards} study={study} opts={opts} ways={list.map((m) => m.k)} title={title} onClose={() => setSession(false)} />}
     </div>
@@ -304,7 +304,8 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
-      if (e.key === ' ') { e.preventDefault(); setFlip((f) => !f); }
+      // The card itself turns with Space too: with the cursor on it, that is once, not twice.
+      if (e.key === ' ') { e.preventDefault(); if (!(e.target as HTMLElement).closest('.fc')) setFlip((f) => !f); }
       else if (track && (e.key === '1' || e.key === 'ArrowLeft')) sort(false);
       else if (track && (e.key === '2' || e.key === 'ArrowRight')) sort(true);
       else if (!track && e.key === 'ArrowRight') next();
@@ -336,9 +337,10 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
       </div>
       {track ? (
         <div className="st-sort">
-          <button type="button" className="st-sort-b learn" onClick={() => sort(false)}><span className="st-sort-n">{round.learn.length}</span> Still learning</button>
+          {/* Pressed with the mouse, they leave the cursor where it was: Space goes on turning the card. */}
+          <button type="button" className="st-sort-b learn" onMouseDown={(e) => e.preventDefault()} onClick={() => sort(false)}><span className="st-sort-n">{round.learn.length}</span> Still learning</button>
           <span className="fs-pos">{i + 1} / {list.length}</span>
-          <button type="button" className="st-sort-b know" onClick={() => sort(true)}>I know it <span className="st-sort-n">{round.know.length}</span></button>
+          <button type="button" className="st-sort-b know" onMouseDown={(e) => e.preventDefault()} onClick={() => sort(true)}>I know it <span className="st-sort-n">{round.know.length}</span></button>
         </div>
       ) : (
         <div className="st-sort">
@@ -810,14 +812,17 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
 
 // ------------------------------------------------------------------ the owner's view of progress
 
-export function WhoStudies({ set, total }: { set: string; total: number }) {
-  const [rows, setRows] = useState<{ id: string; name: string; known: number; learning: number; said: number; helped: number; alone: number; at: number }[] | null>(null);
-  useEffect(() => onSnapshot(collection(db, 'sharedDocs', set, 'study'), (s) => setRows(s.docs.map((d) => {
-    const cards = (d.data().cards ?? {}) as Progress;
-    const m = summarise(cards, Object.keys(cards));
-    return { id: d.id, name: String(d.data().name || 'Someone'), known: m.known, learning: m.learning, said: m.confidence, helped: m.assisted, alone: m.unaided, at: Number(d.data().updatedAt || 0) };
-  }).sort((a, b) => b.at - a.at)), () => setRows([])), [set]);
-  if (!rows?.length) return null;
+/** A learner's record on a class's copy of the set (its results page has the rest). */
+export type ClassRecord = { id: string; itemId: string; className: string; who: string; name: string; at: number; cards: Progress };
+type Studying = { id: string; name: string; className?: string; at: number; known: number; learning: number; said: number; helped: number; alone: number };
+const studying = (r: Pick<Studying, 'id' | 'name' | 'className' | 'at'>, cards: Progress): Studying => { const m = summarise(cards, Object.keys(cards)); return { ...r, known: m.known, learning: m.learning, said: m.confidence, helped: m.assisted, alone: m.unaided }; };
+
+// Those who study the set itself (its owner and colleagues), and the learners of the classes it was given to.
+export function WhoStudies({ set, total, learners }: { set: string; total: number; learners?: ClassRecord[] }) {
+  const [own, setOwn] = useState<Studying[]>([]);
+  useEffect(() => onSnapshot(collection(db, 'sharedDocs', set, 'study'), (s) => setOwn(s.docs.map((d) => studying({ id: d.id, name: String(d.data().name || 'Someone'), at: Number(d.data().updatedAt || 0) }, (d.data().cards ?? {}) as Progress))), () => setOwn([])), [set]);
+  const rows = useMemo(() => [...own, ...(learners ?? []).map((r) => studying({ id: r.id, name: r.name, className: r.className, at: r.at }, r.cards))].sort((a, b) => b.at - a.at), [own, learners]);
+  if (!rows.length) return null;
   return (
     <section className="st-who" aria-labelledby="st-who-h">
       <h3 id="st-who-h">Who’s studying this set</h3>
@@ -826,7 +831,7 @@ export function WhoStudies({ set, total }: { set: string; total: number }) {
           <li key={r.id}>
             <span className="st-who-n">{r.name}</span>
             <span className="st-bar small" aria-hidden="true"><i className="k" style={{ width: `${(r.known / Math.max(1, total)) * 100}%` }} /><i className="l" style={{ width: `${(r.learning / Math.max(1, total)) * 100}%` }} /></span>
-            <span className="hint">{r.known} known · {r.learning} still learning<br />Said they know {r.said} · right with help {r.helped} · right on their own {r.alone}</span>
+            <span className="hint">{r.className && <>{r.className}<br /></>}{r.known} known · {r.learning} still learning<br />Said they know {r.said} · right with help {r.helped} · right on their own {r.alone}</span>
           </li>
         ))}
       </ul>

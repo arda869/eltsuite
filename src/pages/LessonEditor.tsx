@@ -295,6 +295,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [pollOpen, setPollOpen] = useState(false);
   const [copiesOpen, setCopiesOpen] = useState(false);
   const [raceOpen, setRaceOpen] = useState(false);
+  const [raceWanted, setRaceWanted] = useState(false);
   const [nbOpen, setNbOpen] = useState(false);
   const [nbPrefill, setNbPrefill] = useState<Prefill | null>(null);
   const [nbFocus, setNbFocus] = useState<string | null>(null);
@@ -515,6 +516,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const away = classmates.filter((m) => !online.some((p) => p.learnerId === m.id));
   // Flashcards race: the sets in this lesson, and the learners in it now.
   const race = useRace(isFile ? '' : classId);
+  useEffect(() => { if (raceWanted && teachingHere) { setRaceWanted(false); setRaceOpen(true); } }, [raceWanted, teachingHere]);
   const raceDecks = useMemo(() => decksIn(tasks), [tasks]);
   const racePeople = useMemo(() => inLesson.map((p) => ({ id: p.learnerId, name: p.name })).filter((p) => p.id), [inLesson]);
   const onTask = (taskId: string) => inLesson.filter((p) => p.taskId === taskId).length;
@@ -543,6 +545,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       return;
     }
     if (params.get('teach') === '1' && selected && live !== undefined && item !== undefined) {
+      if (params.get('race') === '1') setRaceWanted(true); // Race in class, from a flashcard set
       setParams({}, { replace: true });
       if (!teachingHere && !session?.endedAt && item?.type === 'lesson' && canTeachLive(lessonMode)) toggleTeaching();
       return;
