@@ -1,3 +1,4 @@
+import { inWords } from '../emoji/teaching.js';
 import {trackedFetch} from '../costs/fetch.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { countWithinBudget } from './token-count.js';
@@ -42,7 +43,7 @@ export async function generate({ apiKey, model: requestedModel, schema, name, in
   if (name === 'outline') instructions += '\n' + "OUTLINE ONLY: This response is a concise planning sketch, not the complete lesson. Outcomes must be observable learner actions, not context notes. Keep methodology and rationale brief. Each stage must include activityType (reading, listening, speaking, language discovery, vocabulary, pronunciation or writing plus the specific format), learnerAction (what learners actually do), material (the text, recording, pictures or role information), and outcome (what they decide, discover or produce). These concise fields must make the activity understandable before approval. Each stage title and aim is one short sentence; interaction is only the participation pattern, such as individual, pairs, groups or whole class. Do not put procedures, scripts, examples, questions, keys, role cards or teacher notes into interaction or other outline fields. The full-plan step will supply complete materials. This outline-specific scope takes precedence over requirements for complete materials in the general editorial standards.";
   if (name === 'plan') instructions += '\nUse approvedOutline as the authoritative sequence. Preserve every stage ID, order and minute value exactly. Do not add, remove or merge stages. Expand each stage with concise, complete teaching procedures and materials.';
   const defaultOutputTokens = name==='importKinds'?2000:['activities','review','editorial_repair','lesson_revision','rebuild','importRepair'].includes(name)?MAX_OUTPUT_TOKENS:12000;
-  const requestBody = { model, ...(effort === null ? {} : { reasoning: { effort } }), store: false, service_tier: 'default', prompt_cache_key: 'eltsuite:' + name, instructions, input: JSON.stringify(input), max_output_tokens: Number.isSafeInteger(maxOutputTokens)&&maxOutputTokens>0?Math.min(maxOutputTokens,MAX_OUTPUT_TOKENS):defaultOutputTokens,
+  const requestBody = { model, ...(effort === null ? {} : { reasoning: { effort } }), store: false, service_tier: 'default', prompt_cache_key: 'eltsuite:' + name, instructions, input: inWords(JSON.stringify(input)), max_output_tokens: Number.isSafeInteger(maxOutputTokens)&&maxOutputTokens>0?Math.min(maxOutputTokens,MAX_OUTPUT_TOKENS):defaultOutputTokens,
     text: { format: { type: 'json_schema', name, strict: true, schema: compactSchema(generationSchema(schema)) } } };
   requestBody.max_output_tokens = Math.min(requestBody.max_output_tokens, modelOutputLimit(model));
   let needsTokenCount=false;
@@ -54,7 +55,7 @@ export async function generate({ apiKey, model: requestedModel, schema, name, in
   // Keep the text/schema budget check separate from base64 transport size.
   if (sourceImages.length) {
     if(!['rebuild','importKinds','image_review','importSenseCheck','importRepair','importPictureCheck'].includes(name)||sourceImages.length>6||sourceImages.some(s=>typeof s!=='string'||!s.startsWith('data:image/jpeg;base64,'))||sourceImages.join('').length>2_700_000)throw Error('Invalid source page previews.');
-    requestBody.input=[{role:'user',content:[{type:'input_text',text:JSON.stringify(input)},...sourceImages.map(image_url=>({type:'input_image',image_url,detail:'high'}))]}];
+    requestBody.input=[{role:'user',content:[{type:'input_text',text:inWords(JSON.stringify(input))},...sourceImages.map(image_url=>({type:'input_image',image_url,detail:'high'}))]}];
   }
   // Explicit cache mode without breakpoints creates no cache writes and keeps
   // current OpenAI input tariffs within the reserved allowance.

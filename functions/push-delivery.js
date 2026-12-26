@@ -1,3 +1,4 @@
+import { allInWords } from './emoji/teaching.js';
 // Shared by the Firestore triggers and scheduled backup. FCM acceptance is not proof
 // the device displayed a notification. Never acknowledge a transient send failure.
 const ORIGINS = new Set(['https://eltsuite.com', 'https://learn.eltsuite.com']);
@@ -15,7 +16,8 @@ export function webpushFor(data, ttl, origin) {
     fcmOptions: { link: site + path },
   };
 }
-export async function sendDevices(devices, data, ttl, { send, remove, log = console.warn }) {
+export async function sendDevices(devices, given, ttl, { send, remove, log = console.warn }) {
+  const data = allInWords(given);
   let accepted = 0;
   let failed = 0;
   let removed = 0;

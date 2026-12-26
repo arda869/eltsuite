@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { stillLate } from '../../functions/learning/late.js';
 import { localDay } from './days';
 import { useEffect, useMemo, useState } from 'react';
@@ -129,7 +130,7 @@ export function csv(rows: (string | number)[][]) {
 }
 export function download(name: string, text: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv' }));
   a.download = name.replace(/[^\w\- ]+/g, '').trim() + '.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);

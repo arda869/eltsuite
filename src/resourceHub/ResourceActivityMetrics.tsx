@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { collection, getDocs, type Timestamp } from 'firebase/firestore';
@@ -36,7 +37,7 @@ const activityIdOf = (e: HubResourceEdition) => (e.resourceType === 'lesson' ? `
 const cell = (v: string | number) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 function downloadCsv(name: string, rows: (string | number)[][]) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  a.href = URL.createObjectURL(new Blob([inWords('﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n'))], { type: 'text/csv;charset=utf-8' }));
   a.download = name + '.csv';
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);

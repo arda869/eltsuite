@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -228,7 +229,7 @@ export function toCsv(questions: SurveyQ[], responses: SurveyResponse[], anonymo
 }
 export function downloadCsv(name: string, text: string) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
+  a.href = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv' }));
   a.download = name.replace(/[^\w\- ]+/g, '').trim() + '.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);

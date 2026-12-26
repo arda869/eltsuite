@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { allTabsJSON } from '../collab/tabs';
 import { layoutOf } from '../collab/runningStore';
@@ -302,7 +303,7 @@ async function flash(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
     ws.addImage(id, { tl: { col: 0, row: 0 }, ext: { width: Math.round((brand.w / brand.h) * 32), height: 32 } });
   }
   ws.getRow(1).height = 28;
-  ws.getCell(2, 1).value = d.title;
+  ws.getCell(2, 1).value = inWords(d.title);
   ws.getCell(2, 1).font = { bold: true, size: 15, name: 'Georgia' };
   ws.getCell(3, 1).value = `${cards.length} cards · front: ${cfg.front.map((k) => cfg.fields.find((f) => f.id === k)?.name).filter(Boolean).join(', ') || '…'}`;
   ws.getCell(3, 1).font = { color: { argb: 'FF8A847D' }, size: 10 };
@@ -314,13 +315,13 @@ async function flash(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
   const head = ws.getRow(4);
   fields.forEach((f, i) => {
     const c = head.getCell(i + 1);
-    c.value = f.name + (cfg.front.includes(f.id) ? ' (front)' : cfg.back.includes(f.id) ? ' (back)' : '');
+    c.value = inWords(f.name) + (cfg.front.includes(f.id) ? ' (front)' : cfg.back.includes(f.id) ? ' (back)' : '');
     c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF975F40' } };
   });
   cards.forEach((card, r) => {
     const row = ws.getRow(5 + r);
-    fields.forEach((f, i) => (row.getCell(i + 1).value = f.type === 'image' ? (card.f[f.id] ? '[picture]' : '') : plainOf(card.f[f.id] ?? null)));
+    fields.forEach((f, i) => (row.getCell(i + 1).value = f.type === 'image' ? (card.f[f.id] ? '[picture]' : '') : inWords(plainOf(card.f[f.id] ?? null))));
   });
   for (let i = 1; i <= n; i++) ws.getColumn(i).width = 28;
   return [{ name: safe(d.title) + '.xlsx', data: new Uint8Array((await wb.xlsx.writeBuffer()) as ArrayBuffer) }];
@@ -356,7 +357,7 @@ async function pdfFile(d: SharedDoc): Promise<OutFile[]> {
 function minigame(d: SharedDoc): OutFile[] {
   const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
   const rows = [miniLabels(d.mini?.game ?? ''), ...(d.mini?.items ?? []).filter((i) => i.w || i.c).map((i) => [i.w, i.c])];
-  return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')) }];
+  return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode(inWords('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'))) }];
 }
 // A lesson, as the Word worksheet teachers download from it.
 async function worksheet(title: string, tasks: ExportTask[], accent: string): Promise<OutFile[]> {

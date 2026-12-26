@@ -1,3 +1,4 @@
+import { emojiForTeacher } from '../emoji/book';
 import { isGuestTab, isProxyTab } from './proxy';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ready, setReady] = useState(false);
+  useEffect(() => emojiForTeacher(profile?.role === 'teacher'), [profile?.role]);
   // The email of someone whose teacher profile could not be created with an invitation.
   const [notInvited, setNotInvited] = useState('');
   const [notInvitedWhy, setNotInvitedWhy] = useState('');

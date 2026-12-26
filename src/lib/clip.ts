@@ -1,3 +1,5 @@
+import { ownOut } from '../emoji/copy';
+import { inWords } from '../../functions/emoji/teaching.js';
 import type { JSONContent } from '@tiptap/react';
 import { newId } from './tasks';
 
@@ -74,7 +76,7 @@ export function setClip(e: ClipboardEvent | React.ClipboardEvent, clip: Clip, te
 }
 export async function writeClip(clip: Clip, text: string) {
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([clipHtml(clip, '', text)], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+    await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([ownOut(clipHtml(clip, '', text))], { type: 'text/html' }), 'text/plain': new Blob([inWords(text)], { type: 'text/plain' }) })]);
     return true;
   } catch {
     // Older browsers: a copy event of our own.

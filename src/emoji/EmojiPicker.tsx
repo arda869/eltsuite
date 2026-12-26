@@ -8,6 +8,7 @@ import { useDismiss } from '../lib/useDismiss';
 import { bookNow, emojiBook, emojiTone, offered, recentEmoji, setEmojiTone, usedEmoji } from './book';
 import type { Emoji as Entry } from './data';
 import { Emoji } from './Emoji';
+import { TEACHING } from '../../functions/emoji/teaching.js';
 import { insertEmoji } from './EmojiText';
 import { toned } from './parse';
 import './emoji.css';
@@ -15,7 +16,7 @@ import './emoji.css';
 // The emoji picker: find one by name, or look through the groups. It is the same in every toolbar and for reactions.
 // Only the rows in sight are drawn, so the whole list opens at once.
 const COLS = 9, CAP = 28, ROW = 36, HIGH = 252;
-const FACE: Record<string, string> = { 'Recently used': '🕒', Faces: '🙂', People: '👋', 'Animals and nature': '🌿', 'Food and drink': '🍎', 'Travel and places': '🚗', Activities: '⚽', Things: '💡', Signs: '✅', Flags: '🚩' };
+const FACE: Record<string, string> = { 'Recently used': '🕒', Teaching: TEACHING.find((e) => e.id === 'teaching-my-hand-is-up')!.char, Faces: '🙂', People: '👋', 'Animals and nature': '🌿', 'Food and drink': '🍎', 'Travel and places': '🚗', Activities: '⚽', Things: '💡', Signs: '✅', Flags: '🚩' };
 const TONES = ['No skin tone', 'Light', 'Medium light', 'Medium', 'Medium dark', 'Dark'];
 type Row = { top: number; cap?: string; items: Entry[]; from: number };
 
@@ -36,7 +37,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
     };
     if (data && q.trim()) add('', data.searchEmoji(data.book, q).filter(offered));
     else if (data) {
-      add('Recently used', recent.flatMap((c) => data.book.char.get(c) ?? []));
+      add('Recently used', recent.flatMap((c) => data.book.char.get(c) ?? []).filter(offered));
       data.book.groups.forEach((name, g) => add(name, data.book.all.filter((e) => e.group === g && offered(e))));
     }
     return { rows, all, high: y, groups };

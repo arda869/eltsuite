@@ -1,5 +1,5 @@
 import type { Emoji } from './data';
-import { emojiBook, inMyTone, usedEmoji } from './book';
+import { emojiBook, inMyTone, offered, usedEmoji } from './book';
 import { closedName, nameBefore, smileyBefore } from './parse';
 
 // Typing a colon, wherever words are written. A place to write (rich text: EmojiText.ts; a plain box: fields.ts) says
@@ -40,7 +40,7 @@ export function typed(place: Place, enter = false) {
     leave(place);
     void emojiBook().then(({ book, byName }) => {
       const e = byName(book, closed.name);
-      if (e && place.before() === before) choose(place, closed.from, before.length, e);
+      if (e && offered(e) && place.before() === before) choose(place, closed.from, before.length, e);
     }).catch(() => {});
     return;
   }

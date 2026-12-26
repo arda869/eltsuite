@@ -1,3 +1,4 @@
+import { officeWords } from './officeWords';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
 import { refreshRefs, refTargets, refText, resolveRef, type RefAttrs } from './identity';
@@ -1508,7 +1509,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       ...(keyParas.length ? [{ properties: { type: SectionType.NEXT_PAGE, column: { count: 2, space: 500 }, page: { size: SIZES[opts.paper ?? 'A4'], margin: { top: 800, bottom: 1000, left: 1000, right: 1000 } } }, children: keyParas }] : []),
     ],
   });
-  return Packer.toBlob(doc);
+  return officeWords(await Packer.toBlob(doc));
 }
 const noBorders = { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } };
 

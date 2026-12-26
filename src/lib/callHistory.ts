@@ -1,3 +1,4 @@
+import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { db } from './firebase';
@@ -130,7 +131,7 @@ export function attendanceCsv(l: CallLog, now = Date.now()) {
   return [head, ...rows].map((r) => r.map(q).join(',')).join('\r\n');
 }
 export function downloadCsv(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([inWords('﻿' + text)], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.csv';

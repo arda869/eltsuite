@@ -1,3 +1,4 @@
+import { allInWords, inWords } from '../../functions/emoji/teaching.js';
 import { collection, doc, getDoc, getDocs, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { isActivityPicture, resolveActivityPicture } from '../communicative/privatePictures';
@@ -200,8 +201,8 @@ export async function makeOfflineFile(source: { doc?: SharedDoc; lesson?: ClassL
   const [[js, css], faces] = await Promise.all([Promise.all(['player.js', 'style.css'].map(part)), letters(all, style, person?.reading?.font === 'clear')]);
   const parts = ready.filter((t) => t.kind === 'task' && (!t.family || t.family === t.id));
   const html = offlineHtml({
-    data, assets, js, css: css.replace(/@font-face\s*\{[^}]*\}/g, ''), faces: faces.first, moreFaces: faces.rest,
-    cover: { title: data.title, kicker: [data.className, data.level].filter(Boolean).join(' · '), by: signed === 'Prepared' ? '' : signed, art: data.cover, style, colour, counts: { parts: parts.length, questions: parts.reduce((n, t) => n + questionCount(t.content), 0) } },
+    data: allInWords(data), assets, js, css: css.replace(/@font-face\s*\{[^}]*\}/g, ''), faces: faces.first, moreFaces: faces.rest,
+    cover: { title: inWords(data.title), kicker: inWords([data.className, data.level].filter(Boolean).join(' · ')), by: signed === 'Prepared' ? '' : signed, art: data.cover, style, colour, counts: { parts: parts.length, questions: parts.reduce((n, t) => n + questionCount(t.content), 0) } },
   });
   return { name: (lesson.title.replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 100) || 'Lesson') + '.html', html, warnings: gaps.map((g) => `${g.task} · ${g.what}`) };
 }

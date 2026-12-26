@@ -1,6 +1,7 @@
 // Reports as files: an Excel workbook, a well-set PDF (print or save), a Word document, or CSV.
 // Every report is a title, a few headline figures and a table.
 
+import { allInWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 
 export type Cell = string | number;
@@ -32,7 +33,8 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-export function saveCsv(r: Report) {
+export function saveCsv(report: Report) {
+  const r = allInWords(report);
   const cell = (v: Cell) => {
     const s = String(v ?? '');
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -40,7 +42,8 @@ export function saveCsv(r: Report) {
   save(new Blob(['﻿' + [r.columns, ...r.rows].map((x) => x.map(cell).join(',')).join('\n')], { type: 'text/csv' }), fileName(r, 'csv'));
 }
 
-export async function saveXlsx(r: Report, accent: string) {
+export async function saveXlsx(report: Report, accent: string) {
+  const r = allInWords(report);
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'ELT Suite';
@@ -131,7 +134,8 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7.5pt; color:
   w.document.close();
 }
 
-export async function saveDocx(r: Report, accent: string) {
+export async function saveDocx(report: Report, accent: string) {
+  const r = allInWords(report);
   const d = await import('docx');
   const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, AlignmentType, PageOrientation, HeadingLevel } = d;
   const hex = accent.replace('#', '').toUpperCase();

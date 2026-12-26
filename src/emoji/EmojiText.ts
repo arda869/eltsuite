@@ -4,9 +4,11 @@ import { closeHistory } from '@tiptap/pm/history';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from 'y-prosemirror';
+import { ownEmoji } from '../../functions/emoji/teaching.js';
 import { leave, look, PLACES, placeOf, typed, type Place } from './ask';
 import { hasEmoji, isEmoji, piecesOf } from './parse';
-import { want } from './pictures';
+import { ownClass, want } from './pictures';
+import { ownIn } from './copy';
 import './emoji.css';
 
 // Emoji in every rich text editor. The text holds the real characters; this only draws ours over them, so it is the
@@ -14,7 +16,7 @@ import './emoji.css';
 
 const KEY = new PluginKey<DecorationSet>('emoji');
 const OFF = new Set(['code', 'ipa', 'link', 'lessonLink', 'speechLink']);
-type Found = { from: number; to: number; code: string };
+type Found = { from: number; to: number; code: string; t: string };
 const seen = new WeakMap<PmNode, Found[]>(), NONE: Found[] = [];
 function inText(n: PmNode): Found[] {
   let got = seen.get(n);
@@ -23,7 +25,7 @@ function inText(n: PmNode): Found[] {
     if (hasEmoji(n.text!) && !n.marks.some((m) => m.type.name === 'code')) {
       let at = 0;
       got = [];
-      for (const p of piecesOf(n.text!)) { if (p.code) { want(p.code, p.t); got.push({ from: at, to: at + p.t.length, code: p.code }); } at += p.t.length; }
+      for (const p of piecesOf(n.text!)) { if (p.code) { want(p.code, p.t); got.push({ from: at, to: at + p.t.length, code: p.code, t: p.t }); } at += p.t.length; }
     }
     seen.set(n, got);
   }
@@ -31,7 +33,7 @@ function inText(n: PmNode): Found[] {
 }
 function draw(doc: PmNode) {
   const out: Decoration[] = [];
-  doc.descendants((n, pos) => { if (n.isText) for (const e of inText(n)) out.push(Decoration.inline(pos + e.from, pos + e.to, { nodeName: 'e-moji', class: 'e-' + e.code })); return !n.type.spec.code; });
+  doc.descendants((n, pos) => { if (n.isText) for (const e of inText(n)) out.push(Decoration.inline(pos + e.from, pos + e.to, { nodeName: 'e-moji', class: 'e-' + e.code + ownClass(e.t), ...(ownEmoji(e.t) ? { role: 'img', 'aria-label': ownEmoji(e.t)!.name } : {}) })); return !n.type.spec.code; });
   return out.length ? DecorationSet.create(doc, out) : DecorationSet.empty;
 }
 
@@ -70,7 +72,7 @@ export const EmojiText = Extension.create({
         decorations: (state) => KEY.getState(state),
         handleTextInput(view) { queueMicrotask(() => { const p = placeOf(view.dom); if (p && !view.isDestroyed && !view.composing) typed(p); }); return false; },
         // Chats and mail elsewhere show an emoji as a picture: what comes in is the emoji. Our own copies are left alone.
-        transformPastedHTML: (html) => html.includes('data-pm-slice') ? html : html.replace(/<img\b[^>]*?\balt="([^"]{1,40})"[^>]*>/gi, (img, alt: string) => (isEmoji(alt) ? alt : img)),
+        transformPastedHTML: (pasted) => { const html = ownIn(pasted); return html.includes('data-pm-slice') ? html : html.replace(/<img\b[^>]*?\balt="([^"]{1,40})"[^>]*>/gi, (img, alt: string) => (isEmoji(alt) ? alt : img)); },
         handleDOMEvents: {
           blur: (view) => { leave(placeOf(view.dom)); return false; },
           // A phone keyboard, or a word typed with an input method: what it wrote counts once it has finished.

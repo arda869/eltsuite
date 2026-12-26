@@ -1,3 +1,4 @@
+import { inWords } from '../functions/emoji/teaching.js';
 import { frame as brandedFrame, pad, h1 } from './email-layout.mjs';
 import { deliverPendingInvitations } from '../functions/notifications/invitation-delivery-logic.js';
 import { processReplyMailbox, postEmailReply } from './mail-replies.mjs';
@@ -28,7 +29,7 @@ const LEARN = await fetch('https://learn.eltsuite.com/version.json', { signal: A
 initializeApp({ credential: applicationDefault() });
 const db = getFirestore();
 const mail = nodemailer.createTransport(SMTP);
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const now = Date.now();
 
 // ------------------------------------------------------------------ the email body from the editor
@@ -144,7 +145,7 @@ for (const o of out.docs) {
         from: FROM,
         to: x.contactEmail,
         replyTo: replyTo(token),
-        subject: `${a.email.subject} [#${token}]`,
+        subject: `${inWords(a.email.subject)} [#${token}]`,
         html: frame(a.email.subject, block(a.email.content ?? { type: 'doc' }), `From ${esc(a.email.byName)} · ${esc(cls.name ?? 'your class')}. ${replyEnabled ? 'Reply to this email and your teacher gets it in ELT Suite.' : `Open <a href="${LEARN}" style="color:#b8744e">ELT Suite</a> to reply.`}`),
       });
       sent++;
@@ -312,12 +313,12 @@ if (R) {
         await mail.sendMail({
           from: FROM,
           to: g.email,
-          subject,
+          subject: inWords(subject),
           html: L.frame({ title: subject, preview: cancel ? 'This meeting is cancelled.' : `${owner} · ${when(s.start)} (${zoneName})`, body, footer: `You get this because ${L.esc(owner)} added ${L.esc(g.email)} to a meeting in ELT Suite.` }),
           icalEvent: {
             method,
             filename: cancel ? 'cancel.ics' : 'invite.ics',
-            content: ics({ uid: `${s.id}@eltsuite.com`, seq: cancel ? seq + 1 : seq, method, title: s.title || 'Meeting', description, location: s.online ? joinUrl : s.place ?? '', url: joinUrl, start: s.start, mins: s.mins, tz, rrule: rule, exdates, last: last ?? s.start + 365 * 864e5, organizer: { name: owner, email: fromAddr }, attendee: g }),
+            content: inWords(ics({ uid: `${s.id}@eltsuite.com`, seq: cancel ? seq + 1 : seq, method, title: s.title || 'Meeting', description, location: s.online ? joinUrl : s.place ?? '', url: joinUrl, start: s.start, mins: s.mins, tz, rrule: rule, exdates, last: last ?? s.start + 365 * 864e5, organizer: { name: owner, email: fromAddr }, attendee: g })),
           },
         });
       };

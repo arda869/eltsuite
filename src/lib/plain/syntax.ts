@@ -20,8 +20,9 @@ export const HOLDER = /\ue000(\d+)\ue001/;
 // Curly quotes can follow a “\” too.
 const CURLY = '“”';
 const isSign = '[\ue100-\ue181]', plainSign = (c: string) => { const n = c.charCodeAt(0) - ESC; return n < 0x80 ? String.fromCharCode(n) : CURLY[n - 0x80]; };
-/** Signs after a “\” become private characters, so nothing that takes the text apart sees them. */
-export const protect = (text: string) => text.replace(/[\ue000-\uf8ff]/g, '').replace(/\r\n?/g, '\n').replace(/\\([!-/:-@[-`{-~“”])/g, (_, c: string) => String.fromCharCode(ESC + (CURLY.includes(c) ? 0x80 + CURLY.indexOf(c) : c.charCodeAt(0))));
+/** Signs after a “\” become private characters, so nothing that takes the text apart sees them. Our own
+ *  emoji (ee10 to eeff) are private characters too, and stay. */
+export const protect = (text: string) => text.replace(/[\ue000-\uee0f\uef00-\uf8ff]/g, '').replace(/\r\n?/g, '\n').replace(/\\([!-/:-@[-`{-~“”])/g, (_, c: string) => String.fromCharCode(ESC + (CURLY.includes(c) ? 0x80 + CURLY.indexOf(c) : c.charCodeAt(0))));
 /** The text as it is meant. */
 export const signs = (text: string) => text.replace(new RegExp(isSign, 'g'), plainSign);
 /** The text as it was typed. */

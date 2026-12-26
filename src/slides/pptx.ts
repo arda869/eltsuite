@@ -1,5 +1,6 @@
 // Slides as a PowerPoint file: text boxes, tables, shapes, pictures and sound a teacher can change. Made on this
 // computer: nothing is sent anywhere. The library that writes the file is loaded only when one is made.
+import { inWords } from '../../functions/emoji/teaching.js';
 import type PptxGenJS from 'pptxgenjs';
 import { CARD, SLIDE, type Deck, type El, type Para, type Shape, type Slide, type TR } from './deck';
 import { embedFonts } from './fonts';
@@ -107,7 +108,7 @@ export async function deckPptx(deck: Deck): Promise<Uint8Array> {
     if (!first) kept.set(print, name); else { moved.set(name.slice('ppt/media/'.length), first.slice('ppt/media/'.length)); delete files[name]; }
   }
   if (moved.size) for (const name of Object.keys(files).filter((n) => n.endsWith('.rels'))) { const text = read(name); if (text.includes('../media/')) save(name, text.replace(/\.\.\/media\/([^"]+)"/g, (all, f: string) => (moved.has(f) ? `../media/${moved.get(f)}"` : all))); }
-  for (const name of Object.keys(files)) if (name.endsWith('/')) delete files[name];
+  for (const name of Object.keys(files)) { if (name.endsWith('/')) delete files[name]; else if (/\.xml$/.test(name)) { const x = read(name), y = inWords(x); if (y !== x) save(name, y); } }
   return zipSync(files, { level: 6 });
 }
 async function fingerprint(bytes: Uint8Array) {
