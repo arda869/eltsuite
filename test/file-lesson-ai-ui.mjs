@@ -143,6 +143,41 @@ try {
     assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), '60 minutes', 'failed retry retains duration');
     assert.equal(await reviewDialog.getByRole('alert').count(), 0, 'retry clears the previous failure');
   }
+  // Closed while it works: the ways to start stay, and a quiet line where the task will be opens the window again.
+  await page.evaluate(async () => {
+    const { db } = await import('/src/lib/firebase.ts');
+    const { doc, setDoc } = await import('/test/mock/firestore.ts');
+    await setDoc(doc(db, 'sharedDocs', 'closed-while-making'), { owner: 'teacher1', ownerName: 'Teacher', title: 'New lesson', kind: 'lesson', standaloneLesson: true, docKey: 'closed-key', members: {}, memberIds: [] });
+    const text = t => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
+    localStorage.setItem('fileAi.fixture', JSON.stringify({ waitMs: 9000, result: { title: 'Made while closed', instructions: 'Talk.', content: text('Talk about it.'), key: {}, notes: '' } }));
+  });
+  await page.goto(`${base}/doc/closed-while-making`);
+  await page.locator('.lesson-start__card').filter({ hasText: 'Make a task with AI' }).click();
+  await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
+  await reviewDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await reviewDialog.waitFor({ state: 'detached' });
+  const line = page.locator('.ai-draft-line');
+  await line.getByText('Your task is being made.').waitFor();
+  assert.equal(await line.count(), 1, 'one line, in one place');
+  assert.ok(await page.locator('.lesson-start .ai-draft-line').count(), 'the line is in the empty task the draft will fill');
+  assert.ok(await page.locator('.lesson-start__card').count() > 2, 'the ways to start stay until there is a task');
+  await line.getByRole('button', { name: 'Open' }).click();
+  await reviewDialog.waitFor();
+  await reviewDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.reload();
+  await line.getByText('Your task is ready to check.').waitFor({ timeout: 30000 });
+  await line.getByRole('button', { name: 'Open' }).click();
+  await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).click();
+  await page.locator('.task-row.on').filter({ hasText: 'Made while closed' }).waitFor();
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k => /^sharedDocs\/closed-while-making\/tasks\/[^/]+$/.test(k)).length === 1);
+  assert.equal(await line.count(), 0, 'the line goes once the task is there');
+  // The same line stands in the list when the lesson has tasks already.
+  await page.locator('.task-insert').last().locator('summary').click();
+  await page.getByRole('dialog', { name: 'Add a task' }).getByRole('tab', { name: 'Make a task with AI' }).click();
+  if (!await reviewDialog.isVisible()) await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: /Make a task with AI/ }).click();
+  await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
+  await reviewDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('.task-list > .ai-draft-line').getByText('Your task is being made.').waitFor();
   console.log('PASS standalone file AI menu, blank optional direction, reviewed draft, explicit Apply, and reloaded task/key (mock callable).');
 } finally {
   await browser.close();

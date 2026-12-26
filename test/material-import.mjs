@@ -39,7 +39,6 @@ try {
   await page.locator('.task-editor').waitFor();
   await page.locator('.task-insert').last().locator('summary').click();
   await page.getByRole('tab', { name: 'Import a task' }).click();
-  await page.getByRole('button', { name: 'Import a task' }).last().click();
   const dialog = page.getByRole('dialog', { name: 'Import a task' });
   await dialog.waitFor();
 

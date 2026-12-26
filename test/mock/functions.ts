@@ -781,7 +781,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const jobKey = `fileAi.job:${d.requestId}`;
     if (d.action === 'fileTaskAiDraft') {
       localStorage.setItem('fileAi.request', JSON.stringify(d));
-      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, error: fixture.error, applied: false }));
+      localStorage.setItem(jobKey, JSON.stringify({ result: fixture.result, error: fixture.error, applied: false, until: Date.now() + (fixture.waitMs ?? 0) }));
+      if (fixture.waitMs) return { data: { status: 'running', requestId: d.requestId } };
       if (fixture.error) {
         if (fixture.throwDraft) throw Error(fixture.error);
         return { data: { status: 'failed', error: fixture.error, requestId: d.requestId } };
@@ -792,6 +793,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!job) throw Error('Draft not found');
     if (d.action === 'fileTaskAiStatus') {
       localStorage.setItem('fileAi.statusChecks', String(Number(localStorage.getItem('fileAi.statusChecks') || '0') + 1));
+      if (Date.now() < job.until) return { data: { status: 'running' } };
       return { data: job.error ? { status: 'failed', error: job.error } : { status: 'completed', result: job.result } };
     }
     if (!job.applied) {
@@ -811,11 +813,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if(['rebuildPicture','rebuildPictureStatus'].includes(d.action)){const pictureId='a'.repeat(64),r={pictureId,status:'ready',preview:job.sourcePreviews[d.picture.sourceImage-1],qualityPassed:true,summary:'Source illustration details compared.',issues:[]};job.pictures[pictureId]=r;jobs[d.requestId]=job;localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:r};}
     if(d.action==='rebuildStatus')return {data:{...job,status:'completed'}};
     if(JSON.stringify(d.rebuilt.tasks)!==JSON.stringify(job.rebuilt.tasks)){job.rebuilt=d.rebuilt;jobs[d.requestId]=job;localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{rebuilt:d.rebuilt,checks:job.checks,needsReview:true}};}
-    const id=d.itemId||'import-'+d.requestId,taskId='import-task-'+d.requestId;
+    const id=d.fileId||d.itemId||'import-'+d.requestId,taskId='import-task-'+d.requestId;
     const {nativeTask}=await import('../../functions/ai/activities.js');
-    const {importPicturePlans,resolveImportPictures}=await import('../../functions/ai/import-pictures.js');const plans=importPicturePlans(d.rebuilt),assetUrls:Record<string,string>={};for(const plan of plans){if(plan.asset&&job.pictures[plan.asset]){assetUrls[plan.asset]='media:import_'+plan.asset;await setDoc(doc(db,'classes',d.classId,'media','import_'+plan.asset),{data:job.pictures[plan.asset].preview,type:'image/jpeg',public:false});}}
-    if(!d.itemId)await setDoc(doc(db,'classes',d.classId,'items',id),{type:job.creationType,title:d.rebuilt.title,topicId:null,order:20,hidden:true,locked:false,taskCount:d.rebuilt.tasks.length});
-    for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20,hidden:false,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId,'private','notes'),{text:n.notes});}
+    const {importPicturePlans,resolveImportPictures}=await import('../../functions/ai/import-pictures.js');const plans=importPicturePlans(d.rebuilt),assetUrls:Record<string,string>={};for(const plan of plans){if(plan.asset&&job.pictures[plan.asset]){assetUrls[plan.asset]='media:import_'+plan.asset;await setDoc(d.fileId?doc(db,'users','teacher1','media','import_'+plan.asset):doc(db,'classes',d.classId,'media','import_'+plan.asset),{data:job.pictures[plan.asset].preview,type:'image/jpeg',public:false});}}
+    // A lesson file in My Files: its answers are in the task, and it has no learners to hide it from.
+    if(d.fileId){const {mergeKey}=await import('../../src/lib/questions');for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'sharedDocs',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:mergeKey(resolveImportPictures(n.content,plans,assetUrls),n.key),order:20,hidden:false,locked:false});await setDoc(doc(db,'sharedDocs',id,'taskNotes',taskId+'_'+i),{text:n.notes});}}
+    else if(!d.itemId)await setDoc(doc(db,'classes',d.classId,'items',id),{type:job.creationType,title:d.rebuilt.title,topicId:null,order:20,hidden:true,locked:false,taskCount:d.rebuilt.tasks.length});
+    if(!d.fileId)for(const [i,t]of d.rebuilt.tasks.entries()){const n=nativeTask(t,i,taskId);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i),{kind:'task',title:t.title,instructions:t.instructions,content:resolveImportPictures(n.content,plans,assetUrls),order:20,hidden:true,locked:false});await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId+'_'+i,'private','key'),n.key);await setDoc(doc(db,'classes',d.classId,'items',id,'tasks',taskId,'private','notes'),{text:n.notes});}
     jobs[d.requestId]={...job,createdItemId:id,taskId:taskId+'_0'};localStorage.setItem('mockMaterialJobs',JSON.stringify(jobs));return {data:{createdItemId:id,taskId:taskId+'_0'}};
   }
   localStorage.setItem('mockAiLastRequest',JSON.stringify(d));

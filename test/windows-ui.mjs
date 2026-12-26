@@ -375,7 +375,6 @@ try {
   await addTask.getByRole('button', { name: 'New task', exact: true }).waitFor();
   await shot(p, '5.03-add-a-task');
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
-  await addTask.getByRole('button', { name: 'Import a task', exact: true }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
   const importSteps = importTask.getByRole('tab');
   assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Review task and key']);

@@ -19,19 +19,19 @@ export function TaskInsert({label,text,onChoose,onFound,ai=true,ownAi=false,hub=
   const [found,setFound] = useState<FoundTask|null>(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const pick = (kind: InsertKind) => { onOpenChange(false); onChoose(kind,placement); };
   const canFind = !!onFound && (classes || hub);
   const sources: AddSource<Source>[] = [
     { k: 'new', label: 'Start blank', icon: 'plus', about: 'Make a task or a section for your lesson.' },
     ...(ai ? [
       { k: 'ai' as const, label: 'Make a task with AI', icon: 'ai', about: 'Describe it. We make it for you to check.' },
-      { k: 'import' as const, label: 'Import a task', icon: 'upload', about: 'From a file, a photo or text you paste.' },
+      { k: 'import' as const, label: 'Import a task', icon: 'upload', about: 'From a file, a photo or text you paste.', act: () => pick('import') },
     ] : []),
     ...(ownAi ? [{ k: 'own' as const, label: 'Use your own AI', icon: 'paste', about: 'Bring back the answer from the AI chat you use.' }] : []),
     ...(canFind && classes ? [{ k: 'classes' as const, label: 'From another lesson', icon: 'classes', about: 'Any task from a lesson in your classes.' }] : []),
     ...(hub ? [{ k: 'hub' as const, label: 'From the Resource Hub', icon: 'bank', about: 'Ready-made activities, chosen for this class.' }] : []),
     ...(canFind ? [{ k: 'search' as const, label: 'Search', icon: 'search', about: classes ? 'Every lesson in your classes and the Resource Hub.' : 'Activities in the Resource Hub.' }] : []),
   ];
-  const pick = (kind: InsertKind) => { onOpenChange(false); onChoose(kind,placement); };
   const add = async () => {
     if (!found || !onFound || busy) return;
     setBusy(true); setError('');
