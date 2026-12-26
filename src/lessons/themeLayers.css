@@ -95,15 +95,20 @@
 .task-frame[data-lesson-style='exam'] .slash-opt.wrong { text-decoration: line-through; color: var(--x-muted) !important; }
 /* A–D: bold capitals, no circles; whole row is the target */
 .task-frame[data-lesson-style='exam'] .letter { border: 1.5px solid transparent !important; border-radius: 0 !important; background: none !important; color: var(--x-ink) !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; }
+/* Options in a list have a circle in the other styles; a paper test has their letters. */
+.task-frame[data-lesson-style='exam'] .radio { display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid transparent !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--x-ink) !important; font: 700 16px var(--exam-face) !important; }
+.task-frame[data-lesson-style='exam'] :is(.radio, .c-radio)::before { content: attr(data-letter); text-transform: uppercase; }
+.task-frame[data-lesson-style='exam'] .c-radio { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 0; background: none; box-shadow: none; font: 700 16px var(--exam-face); color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .c-opt.right .c-radio { background: #7f9c84; box-shadow: none; color: #fff; }
 .task-frame[data-lesson-style='exam'] .opt { border-left: 3px solid transparent; }
 .task-frame[data-lesson-style='exam'] .opt:hover { background: var(--x-soft); }
 .task-frame[data-lesson-style='exam'] .opt.on { border-left-color: var(--x-accent); background: var(--x-wash); }
-.task-frame[data-lesson-style='exam'] .opt.on .letter { border-color: var(--pen) !important; background: var(--pen) !important; color: #fff !important; }
-.task-frame[data-lesson-style='exam'] .opt.right .letter { border-color: var(--x-ink) !important; background: var(--x-ink) !important; color: #fff !important; }
+.task-frame[data-lesson-style='exam'] .opt.on :is(.letter, .radio) { border-color: var(--pen) !important; background: var(--pen) !important; color: #fff !important; }
+.task-frame[data-lesson-style='exam'] .opt.right :is(.letter, .radio) { border-color: var(--x-ink) !important; background: var(--x-ink) !important; color: #fff !important; }
 .task-frame[data-lesson-style='exam'] .opt.right > span:last-child { color: var(--x-ink) !important; font-weight: 700; }
 .task-frame[data-lesson-style='exam'] .opt.right > span:last-child::after { color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .opt.wrong > span:last-child { color: var(--x-muted) !important; }
-.task-frame[data-lesson-style='exam'] .opt.wrong .letter { color: var(--x-muted) !important; }
+.task-frame[data-lesson-style='exam'] .opt.wrong :is(.letter, .radio) { color: var(--x-muted) !important; }
 .task-frame[data-lesson-style='exam'] .opt input:focus-visible + :is(.letter, .radio) { outline: 3px solid var(--x-accent); outline-offset: 2px; }
 .task-frame[data-lesson-style='exam'] .mcq-q legend { font-family: var(--exam-face); font-size: 16px; display: flex; gap: .4em; }
 .task-frame[data-lesson-style='exam'] .mcq-q .opts { display: grid; }
@@ -118,16 +123,12 @@
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right > span:last-child::after { color: #fff !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.wrong { text-decoration: line-through; }
 /* A right answer the learner didn't choose: outlined, never filled in. */
-.task-frame[data-lesson-style='exam'] .opt.right.missed .letter { border: 1.5px dashed var(--x-ink) !important; background: none !important; color: var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .opt.right.missed .radio { border-style: dashed !important; box-shadow: none !important; }
+.task-frame[data-lesson-style='exam'] .opt.right.missed :is(.letter, .radio) { border: 1.5px dashed var(--x-ink) !important; background: none !important; color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed { background: none; color: var(--x-ink); outline: 1.5px dashed var(--x-ink); outline-offset: -5px; }
 .task-frame[data-lesson-style='exam'] :is(.d-truefalse, .d-tfng) .opt.right.missed > span:last-child { color: var(--x-ink) !important; }
 .task-frame[data-lesson-style='exam'] .slash-opt.right.missed { border-style: dashed !important; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) { gap: 0 !important; margin-left: 10px; }
 .task-frame[data-lesson-style='exam'] .inline-choice:is(.d-truefalse, .d-tfng) > .q-num { margin-right: 10px !important; }
-/* Radio rows */
-.task-frame[data-lesson-style='exam'] .radio { border: 1.5px solid var(--x-ink) !important; }
-.task-frame[data-lesson-style='exam'] .opt.on .radio { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 8px var(--x-ink) !important; }
 /* Matching: grey number cell joined to an answer cell (Part 7) */
 .task-frame[data-lesson-style='exam'] .match-left .match-item { border-radius: 0; }
 .task-frame[data-lesson-style='exam'] .match-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; }
@@ -330,7 +331,7 @@
     background: var(--paper) repeating-linear-gradient(var(--paper) 0 calc(1.6em * var(--dn-line, 1) - 1px), #55514b calc(1.6em * var(--dn-line, 1) - 1px) calc(1.6em * var(--dn-line, 1))) 0 10px local;
     color: var(--x-ink);
   }
-  :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] :is(.btn.primary:not(:disabled), .opt.right .letter, .pq-mm-opt.on) {
+  :root[data-theme='dark'] .task-frame[data-lesson-style='exam'] :is(.btn.primary:not(:disabled), .opt.right :is(.letter, .radio), .pq-mm-opt.on) {
     color: var(--paper) !important;
   }
 }
@@ -419,8 +420,7 @@
 .task-frame[data-lesson-style='exam'] .gap-input:focus { border-color: var(--x-strong) !important; }
 /* The chosen answer, in the class colour. */
 .task-frame[data-lesson-style='exam'] .opt.on { border-left-color: var(--x-strong); }
-.task-frame[data-lesson-style='exam'] .opt.on .letter { border-color: var(--x-strong) !important; background: var(--x-strong) !important; color: var(--x-on) !important; }
-.task-frame[data-lesson-style='exam'] .opt.on .radio { border-color: var(--x-strong) !important; box-shadow: inset 0 0 0 3px var(--paper, #fff), inset 0 0 0 8px var(--x-strong) !important; }
+.task-frame[data-lesson-style='exam'] .opt.on :is(.letter, .radio) { border-color: var(--x-strong) !important; background: var(--x-strong) !important; color: var(--x-on) !important; }
 .task-frame[data-lesson-style='exam'] .slash-opt.on { border-color: var(--x-strong) !important; }
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.on { border-color: var(--x-strong); background: var(--x-strong) !important; color: var(--x-on) !important; }
 .task-frame[data-lesson-style='exam'] .pq-mm-opt.right { border-color: var(--right); background: var(--right) !important; color: var(--x-on) !important; }
@@ -541,7 +541,11 @@
    the space between things are the regular ones: never set them for Exam Prep, only letters, lines and colours.
    Its boxes take their line from the space the thing already has. Check: test/exam-same-room.mjs. */
 .task-frame[data-lesson-style='exam'] .task-body .opt { padding-inline: 6px; margin-inline: -9px 0; }
-.task-frame[data-lesson-style='exam'] .task-body .letter { width: 22px !important; height: 22px !important; }
+.task-frame[data-lesson-style='exam'] .task-body :is(.letter, .radio) { width: 22px !important; height: 22px !important; }
+/* The letter that stands for a circle takes the circle's own room (15 px, 13 while it is written). */
+.task-frame[data-lesson-style='exam'] .task-body .radio { margin: -3.5px; }
+.task-frame[data-lesson-style='exam'] .task-body .in-row .radio { margin-left: 0; }
+.task-frame[data-lesson-style='exam'] .c-radio { margin: -3.5px; }
 .task-frame[data-lesson-style='exam'] .match-right { margin-block: -1px; padding: 0 14px !important; }
 .task-frame[data-lesson-style='exam'] .match-slot { width: 30px !important; height: 24px !important; box-sizing: border-box; }
 .task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { margin-left: -1px !important; }

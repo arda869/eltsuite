@@ -2165,6 +2165,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .level-tabs { align-self: flex-start; width: auto; } .level-tabs button { flex: none; } .board-tabs { align-self: flex-start; }
 
 /* Word formation: the stem word beside the gap */
+.wf-stem-edit { position: relative; cursor: text; }
+.wf-stem-under { visibility: hidden; white-space: pre; }
+.wf-stem .wf-stem-in { position: absolute; inset: 0; box-sizing: border-box; width: 100%; min-width: 0; min-height: 0; height: 100%; padding: 0 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: center; text-transform: uppercase; }
+.wf-stem-in::placeholder { color: inherit; opacity: .75; font-style: italic; font-weight: 400; text-transform: none; }
+.wf-stem-edit.is-empty .wf-stem-under { text-transform: none; font-style: italic; font-weight: 400; }
 .wf-stem { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--surface); font-family: var(--sans); font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); vertical-align: 0.12em; }
 .pop-stem { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .pop-stem input { font: inherit; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
