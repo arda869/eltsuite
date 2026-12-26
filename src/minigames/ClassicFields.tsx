@@ -6,6 +6,7 @@ import { BY, CHANGE, levelOf, roundsOf, SET, TRAY, WHY } from './classicRules';
 import { blocksOf, paceOf } from './dashRules';
 import { aboutAt, markOdd, partsIn, pictureAt, pictureIn, withPicture, type About, type Side } from './dress';
 import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
+import { ROUNDS } from './prizeRules';
 import { MINI_SETS, setGame } from './sets';
 import { loadFrom } from './voice';
 
@@ -104,6 +105,12 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
     {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There is always time to read. It gets a little quicker after right answers.')}
     {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'They come between the questions. Running into one costs stars, never a life.')}
     {pick('Questions', s.rounds ?? 0, [[0, 'All of them'], ...[5, 8, 10, 12, 15, 20].map((n): [number, string] => [n, String(n)])], (n) => set({ rounds: n }), 'One that goes wrong comes back later.')}
+  </>;
+  if (game.game === 'ladder') return <p className="hint">A go has up to ten questions. If you have more, the others come in the next go. Turn off shuffle to go from the first question to the last, so you can start easy and end hard.</p>;
+  if (game.game === 'double') return <>
+    {pick('Questions', s.rounds || ROUNDS.usual, [5, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }), 'If you have more, the others come in the next go. One that goes wrong comes back later.')}
+    <label className="switch-row"><span>Learners can keep the money</span><input type="checkbox" role="switch" checked={s.keep !== false} aria-describedby={id + 'k'} onChange={(e) => set({ keep: e.target.checked })} /></label>
+    <p className="hint" id={id + 'k'}>{s.keep !== false ? 'They can put their coins away before a hard question, and start a new pile.' : 'A wrong answer always takes the whole pile. The biggest pile counts.'}</p>
   </>;
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'It gets a little shorter with each set.' : '')}

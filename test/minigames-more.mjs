@@ -149,6 +149,8 @@ const oks = async (page) => (await log(page)).map((x) => x.ok), tries = async (p
 const wrongThenRight = (w, r) => async (page) => { await tap(page, w); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await tap(page, r); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); };
 const inTurn = (wrong, right) => async (page) => { await tap(page, wrong); await until(page, 'one try gone', async () => (await tries(page)) === '2 of 3 tries left'); for (const w of right) { await tap(page, w); await wait(350); } await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); };
 const say = async (page, word) => { const a = page.locator('.mini-ask'); await a.locator('input').fill(word); await a.getByRole('button', { name: 'Check' }).click(); };
+const QUIZ = 'is~are~am~be:She ___ ill.|are~is~am~be:We ___ late.|am~is~are~be:I ___ here.|is~are~am~be:It ___ cold.';
+const pick = async (page, word) => { const b = page.locator('.mini-quiz:not(.is-got):not(.is-missed) .mini-quiz-answers button').filter({ has: page.getByText(word, { exact: true }) }); await b.waitFor({ timeout: 30000 }); await wait(450); await b.click(); };
 const EVERY = {
   bridge: ['cat:It says miaow.', inTurn(/^a$/, [/^c$/, /^a$/, /^t$/])], popup: [PETS, wrongThenRight('dog', 'cat')], maze: [PETS, wrongThenRight('dog', 'cat')],
   balloon: [PETS, wrongThenRight('dog', 'cat')], fruit: [PETS, wrongThenRight('dog', 'cat')], sort: ['chair:Thing|tall:Not a thing|desk:Thing|slow:Not a thing', wrongThenRight('Not a thing', 'Thing')],
@@ -163,6 +165,9 @@ const EVERY = {
   // What has gone is one of these; any number of tries here.
   missing: ['a cup:|a plate:|an egg:|some bread:|a knife:|some milk:|a spoon:', async (page) => { await page.locator('.mini-ask input').waitFor({ timeout: 30000 }); await say(page, 'a lorry'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); for (const w of ['a cup', 'a plate', 'an egg', 'some bread', 'a knife', 'some milk', 'a spoon']) { const n = (await log(page)).length; await say(page, w); await until(page, 'an answer', async () => (await log(page)).length > n); if ((await oks(page)).at(-1)) return; } throw new Error('Nothing that was there is right.'); }, '', { lives: 0 }],
   track: ['', async (page) => { await tap(page, 'are'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await until(page, 'the next question', async () => /late/.test(await asked(page))); await tap(page, 'are'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }, `&items=${encodeURIComponent(JSON.stringify([{ w: 'is | are | am', c: 'She … ill.' }, { w: 'are | is | am', c: 'We … late.' }]))}`],
+  // A wrong answer ends Top prize, so the right one comes first. In Double or nothing the question comes back.
+  ladder: [QUIZ, async (page) => { await pick(page, 'is'); await until(page, 'the money', async () => /You have 500 coins/.test(await page.locator('.mini-quiz-note').innerText())); await until(page, 'the next question', async () => /late/.test(await page.locator('.mini-quiz-ask').innerText())); await pick(page, 'be'); await until(page, 'the end', async () => (await page.getByRole('dialog', { name: 'Your result' }).count()) === 1); assert.deepEqual((await oks(page)).filter((x) => x !== undefined), [true, false]); }],
+  double: [QUIZ, async (page) => { await pick(page, 'are'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await until(page, 'the next question', async () => /late/.test(await page.locator('.mini-quiz-ask').innerText())); await pick(page, 'are'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }],
 };
 for (const [kind, [words, run, more = '', keep = {}]] of Object.entries(EVERY)) await check(`simple look, ${kind}: opens in paper, and a wrong answer and a right one count`, {}, async (page) => {
   const asks = []; page.on('request', (r) => /three\.module|deps\/three|\/three\/engine/.test(r.url()) && asks.push(r.url()));
@@ -170,6 +175,24 @@ for (const [kind, [words, run, more = '', keep = {}]] of Object.entries(EVERY)) 
   assert.match(await page.locator('.mini-back img').getAttribute('src'), new RegExp(`${kind}-simple`), 'the picture behind the start');
   await page.getByRole('button', { name: 'Play', exact: true }).click(); await page.locator('.mini.is-on').waitFor({ timeout: 60000 }); assert.equal(await page.locator('.mini').getAttribute('data-look'), 'simple'); await page.locator('canvas.mini-canvas').waitFor();
   await run(page); assert.equal(await page.locator('canvas.mini-canvas').count(), 1, 'still in its world'); assert.deepEqual(asks, [], 'the 3D world is not fetched');
+});
+await check('ladder: Ask the class is counted with the keyboard, and only what was counted is shown', {}, async (page) => {
+  await page.goto(`${BASE}?game=ladder&look=simple&shuffle=0&words=${encodeURIComponent(QUIZ)}`); await page.getByRole('button', { name: 'Play', exact: true }).click(); await page.locator('.mini-quiz').waitFor({ timeout: 60000 }); await wait(500);
+  const at = () => page.evaluate(() => document.activeElement?.dataset?.point ?? ''), tab = async (to) => { for (let i = 0; i < 20 && (await at()) !== to; i++) await page.keyboard.press('Tab'); assert.equal(await at(), to); };
+  await tab('help-ask'); await page.keyboard.press(' '); await page.locator('.mini-quiz-count').waitFor(); assert.equal(await page.locator('.mini-quiz-hands').count(), 0);
+  for (const k of ['b', 'b', '4']) await page.keyboard.press(k); assert.deepEqual(await oks(page), [], 'a key answers while hands are counted');
+  await tab('counted'); await page.keyboard.press('Enter'); await page.locator('.mini-quiz-hands').first().waitFor(); await until(page, 'the focus is lost after counting', async () => (await at()) === 'a0'); assert.deepEqual(await page.locator('.mini-quiz-hands').allInnerTexts(), ['0', '2', '0', '1']); assert.equal(await at(), 'a0'); assert.match(await page.locator('.mini > [role=status]').innerText(), /Hands: A, 0\. B, 2\. C, 0\. D, 1/);
+  assert.equal(await page.locator('[data-point=help-ask]').getAttribute('aria-disabled'), 'true');
+});
+await check('double: the questions are set up in boxes, from the keyboard and from a spreadsheet, and the money can be kept or not', {}, async (page) => {
+  const items = () => page.evaluate(() => window.miniGame.items), box = (n, i = 1) => page.getByRole('textbox', { name: `${n}, question ${i}`, exact: true });
+  await page.goto(`${BASE}?game=double&fields=1&words=${encodeURIComponent('is:She ___ ill.')}`); await box('Question').waitFor({ timeout: 60000 });
+  await box('Question').fill('They ___ ill.'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+a'); await page.keyboard.type('are'); await page.keyboard.press('Enter'); await page.keyboard.type('is'); await page.keyboard.press('Enter'); await page.keyboard.type('a|m');
+  const [one] = await items(); assert.equal(one.c, 'They ___ ill.'); assert.equal(one.w.split(' | ').length, 3, one.w); assert.ok(one.w.startsWith('are | is | a'), one.w);
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); assert.equal((await items()).length, 2, 'Enter in the last box does not add a question');
+  await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'We ___ late.\tare\tis\tam\tbe\nI ___ here.\tam\tis'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  assert.deepEqual((await items()).slice(1), [{ w: 'are | is | am | be', c: 'We ___ late.' }, { w: 'am | is', c: 'I ___ here.' }]);
+  const keep = page.getByRole('switch', { name: 'Learners can keep the money' }).or(page.getByRole('checkbox', { name: 'Learners can keep the money' })); assert.ok(await keep.isChecked(), 'the money cannot be kept unless the teacher says so'); await keep.click(); assert.equal(await page.evaluate(() => window.miniGame.settings.keep), false);
 });
 // The three games round a table and on a grid have the same look, in the same paper.
 const ROOT = BASE.replace('/test/minigames.html', ''), table = async (page, path) => {

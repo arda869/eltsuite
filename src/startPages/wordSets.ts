@@ -7,7 +7,7 @@ import type { CardSetTemplate, WordSetTemplate } from './types';
 // set of words plays in every game with clues. In Speed sort the second part is a group. In the sentence games it is
 // a clue or the sentence with its mistakes; in the sound games similar words, the stress or an example.
 
-const NOUN: Partial<Record<MiniKind, string>> = { potato: 'topics', noughts: 'questions', odd: 'sets', missing: 'things', track: 'questions' };
+const NOUN: Partial<Record<MiniKind, string>> = { potato: 'topics', noughts: 'questions', odd: 'sets', missing: 'things', track: 'questions', ladder: 'questions', double: 'questions' };
 const aboutOf = (level: string, game: MiniKind, items: MiniItem[]) => `${level}, ${items.length} ${NOUN[game] ?? (miniGroup(game) === 'sentences' ? 'sentences' : 'words')}`;
 const set = (id: string, name: string, level: string, group: string, game: MiniKind, list: string): WordSetTemplate => {
   const items = list.trim().split('\n').map((l) => { const [w, c] = l.split(' = '); return { w: w.trim(), c: (c ?? '').trim() }; });

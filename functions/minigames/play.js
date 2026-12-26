@@ -23,7 +23,7 @@ const wordKey = value => text(value, 300);
 const ALONE = new Set(['potato', 'train', 'echo', 'noughts', 'odd', 'missing', 'track']);
 const PICTURES = 8; // the most one line can have
 const picture = value => (typeof value === 'string' && value.length <= 2000 && (/^media:[\w-]{1,150}$/.test(value) || /^https:\/\/[^\s"'<>]+$/.test(value)) ? value : '');
-const PICTURED = new Set(['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'train', 'echo']); // a picture can be the whole clue: CLUED in src/minigames/dress.ts
+const PICTURED = new Set(['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'train', 'echo', 'ladder', 'double']); // a picture can be the whole clue: CLUED in src/minigames/dress.ts
 const pictures = value => { const p = (Array.isArray(value) ? value.slice(0, PICTURES) : []).map(picture); return p.some(Boolean) ? p : null; };
 /** What a line's pictures show, and whether their words stand with them. */
 function about(value, had) {

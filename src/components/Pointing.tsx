@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { findPointed, findSelected, covers, pointAt, rectsOf, selectedIn, type Found, type Pointed } from '../lib/pointAt';
 import { boxOf, edgeOf, type Edge } from '../lib/pointEdge';
 import type { Here, Pointers, Say, Selecting } from '../lib/copyStore';
-import { MINI_WHOLE } from '../minigames/together';
+import { MINI_KEYED, MINI_WHOLE, type Keyed } from '../minigames/together';
 import './pointing.css';
 
 // Seeing what the others in the same copy point at and click, while a task is taught live. The thing itself
@@ -59,12 +59,19 @@ export function usePointing({ body, version, teacher, seen, point }: { body: Ref
     // Without a mouse: Enter or Space on a button, and the control reached with Tab.
     const middle = (t: Element) => { const r = t.getBoundingClientRect(); at = { t, x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     const click = (e: MouseEvent) => { if (e.detail === 0 && e.isTrusted) { middle(e.target as Element); say(true); } };
-    const focus = (e: FocusEvent) => { const t = e.target as Element; if (t.matches(':focus-visible') && !t.matches('input, textarea, [contenteditable=true]')) { middle(t); say(false); } };
+    // A game's own key, which presses nothing a browser would tell us of. The game says what it was on.
+    const keyed = (e: Event) => {
+      const d = (e as CustomEvent<Keyed | null>).detail; middle(e.target as Element);
+      if (d?.x !== undefined && d.y !== undefined) at = { ...at!, x: d.x, y: d.y };
+      if (!d?.moved) say(true); else if (!timer) timer = window.setTimeout(() => say(false), Math.max(0, EVERY - (Date.now() - lastAt)));
+    };
+    // A whole game that keeps the keyboard when a button goes is not a thing pointed at.
+    const focus = (e: FocusEvent) => { const t = e.target as Element; if (t.matches('[tabindex="-1"]:has(button)')) return; if (t.matches(':focus-visible') && !t.matches('input, textarea, [contenteditable=true]')) { middle(t); say(false); } };
     // Someone who types is shown by their typing cursor.
     const typed = (e: Event) => { if ((e.target as Element).matches('input:not([type=radio]):not([type=checkbox]):not([type=range]), textarea, [contenteditable=true]')) stop(); };
     const away = () => { if (doc.hidden) stop(); };
     frame.addEventListener('pointermove', move); frame.addEventListener('dragover', move); frame.addEventListener('pointerdown', press, true);
-    frame.addEventListener('click', click, true); frame.addEventListener('focusin', focus); frame.addEventListener('input', typed);
+    frame.addEventListener('click', click, true); frame.addEventListener(MINI_KEYED, keyed); frame.addEventListener('focusin', focus); frame.addEventListener('input', typed);
     frame.addEventListener('pointerleave', leave); doc.addEventListener('visibilitychange', away); doc.addEventListener('selectionchange', select);
     // A finger lifted is not someone leaving: what they tapped stays a moment.
     function leave(e: PointerEvent) { if (e.pointerType !== 'touch') stop(); }
@@ -72,7 +79,7 @@ export function usePointing({ body, version, teacher, seen, point }: { body: Ref
       stop(); window.clearTimeout(soon);
       if (chosen) point({ t: null }, version);
       frame.removeEventListener('pointermove', move); frame.removeEventListener('dragover', move); frame.removeEventListener('pointerdown', press, true);
-      frame.removeEventListener('click', click, true); frame.removeEventListener('focusin', focus); frame.removeEventListener('input', typed);
+      frame.removeEventListener('click', click, true); frame.removeEventListener(MINI_KEYED, keyed); frame.removeEventListener('focusin', focus); frame.removeEventListener('input', typed);
       frame.removeEventListener('pointerleave', leave); doc.removeEventListener('visibilitychange', away); doc.removeEventListener('selectionchange', select);
     };
   }, [body, version, teacher, seen, point]);

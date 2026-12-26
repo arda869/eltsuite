@@ -68,7 +68,7 @@ export function MinigamePage() {
       <main className="mini-guest is-playing">
         <h1 className="sr-only">{game.title || miniName(game.game)}</h1>
         <div className="mini-room"><div className="mini-stage">
-          <MiniPlayer game={game} fill load={load} onDone={done} aside={<div className="mini-sent" role="status">{said}{sent === 'no' && <button type="button" className="btn small-btn" onClick={() => void send()}>Try again</button>}</div>} />
+          <MiniPlayer game={game} fill learner load={load} onDone={done} aside={<div className="mini-sent" role="status">{said}{sent === 'no' && <button type="button" className="btn small-btn" onClick={() => void send()}>Try again</button>}</div>} />
         </div></div>
       </main>
     );

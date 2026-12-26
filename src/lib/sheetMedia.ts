@@ -1,6 +1,6 @@
 import { isActivityPicture, resolveActivityPicture } from '../communicative/privatePictures';
 import { learnOrigin } from './site';
-import { collectMedia, collectPictures, type MediaInfo, type MediaMap, type WsItem } from './worksheet';
+import { collectMedia, collectPictures, mediaNumbers, type MediaInfo, type MediaMap, type WsItem } from './worksheet';
 import { loadTeacherManifest } from './archive';
 import { audioUrl } from './media';
 import { shapeInner } from '../pdf/shapeDraw';
@@ -108,7 +108,7 @@ export async function sheetPictures(classId: string, items: WsItem[]): Promise<M
 // Sounds and videos: their titles, and their scripts for the answer key. A printed lesson has one QR code for all
 // of them (lessonCode.ts). A Collab document asks for a code for each instead (`codes`).
 export async function sheetSounds(classId: string, items: WsItem[], accentHex = '', codes = false): Promise<Record<string, MediaInfo>> {
-  const list = collectMedia(items);
+  const games = new Set(Object.values(mediaNumbers(items)).filter((m) => m.mini).map((m) => m.id)), list = collectMedia(items).filter((m) => !games.has(m.id));
   if (!list.length) return {};
   const accent = accentHex.replace('#', '');
   const out: Record<string, MediaInfo> = {};

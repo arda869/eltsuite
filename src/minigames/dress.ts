@@ -108,7 +108,7 @@ export type Place = { cut?: RegExp; /** The game shows it by itself, without its
 const WHOLE: Place = {}, PARTS = /\|/, LIST = /[,;/\n]+/;
 const PICTURES: Partial<Record<MiniKind, Partial<Record<Side, Place>>>> = {
   bridge: { c: WHOLE }, popup: { w: WHOLE, c: WHOLE }, maze: { w: WHOLE, c: WHOLE }, balloon: { w: WHOLE, c: WHOLE }, fruit: { w: WHOLE, c: WHOLE }, sort: { w: WHOLE, c: WHOLE },
-  track: { w: { cut: PARTS, alone: true }, c: WHOLE }, safari: { w: WHOLE, c: { cut: LIST } }, drums: { w: WHOLE }, potato: { w: WHOLE }, train: { c: WHOLE }, echo: { c: WHOLE }, bugs: { w: WHOLE },
+  track: { w: { cut: PARTS, alone: true }, c: WHOLE }, ladder: { w: { cut: PARTS, alone: true }, c: WHOLE }, double: { w: { cut: PARTS, alone: true }, c: WHOLE }, safari: { w: WHOLE, c: { cut: LIST } }, drums: { w: WHOLE }, potato: { w: WHOLE }, train: { c: WHOLE }, echo: { c: WHOLE }, bugs: { w: WHOLE },
   noughts: { w: WHOLE, c: { cut: PARTS } }, odd: { w: { cut: /[,|]/, alone: true } }, missing: { w: { alone: true } },
 };
 /** Whether a picture can stand in this field of this game, and how. */
@@ -142,6 +142,27 @@ export function withWords(it: MiniItem, side: Side, words: string, doc?: JSONCon
 }
 /** What a field is typed in: the document kept beside its words, or null when the words have changed since. */
 export const keptDoc = (it: MiniItem, side: Side): JSONContent | null => { const doc = it.rich?.[side]; return doc && plainOf(cleanNodes(doc)) === tidy(it[side]) ? doc : null; };
+/** A field of answers with the sign “|” between them, a document for each place, as they were typed. */
+function placesOf(it: MiniItem): JSONContent[][] | null {
+  const doc = keptDoc(it, 'w'); if (!doc) return null;
+  const out: JSONContent[][] = [[]];
+  for (const n of (doc.content ?? []).flatMap((p) => p.content ?? [])) {
+    if (n.type !== 'text') { out[out.length - 1].push(n); continue; }
+    n.text!.split('|').forEach((text, i) => { if (i) out.push([]); if (text) out[out.length - 1].push({ ...n, text }); });
+  }
+  const trim = (nodes: JSONContent[], end: boolean) => { const at = end ? nodes.length - 1 : 0, n = nodes[at]; if (n?.type !== 'text') return nodes; const text = n.text!.replace(end ? / $/ : /^ /, ''); return text === n.text ? nodes : nodes.flatMap((x, i) => (i !== at ? [x] : text ? [{ ...n, text }] : [])); };
+  return out.map((n, i) => { const from = i ? trim(n, false) : n; return i < out.length - 1 ? trim(from, true) : from; });
+}
+const paragraph = (content: JSONContent[]): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph', ...(content.length ? { content } : {}) }] });
+/** What one answer is typed in, with its marks, or null when it has none. */
+export const placeDoc = (it: MiniItem, k: number): JSONContent | null => { const n = placesOf(it)?.[k]; return n && marked(n) ? paragraph(n) : null; };
+/** An item with this answer in its place, the marks of every answer kept. `join`: how plain answers are written in a line. */
+export function withPlace(it: MiniItem, k: number, words: string, doc: JSONContent | null | undefined, join: (w: string, k: number, v: string) => string): MiniItem {
+  const w = join(it.w, k, words), had = placesOf(it); if (!doc && !had) return withWords(it, 'w', w);
+  const plain = w.split('|').map((x) => x.trim()), all = plain.map((t, i): JSONContent[] => (i === k ? doc ? (doc.content ?? []).flatMap((p) => p.content ?? []).map((n) => (n.type === 'text' ? { ...n, text: n.text!.replace(/\|/g, '/') } : n)) : t ? [{ type: 'text', text: t }] : [] : had?.[i] ?? (t ? [{ type: 'text', text: t }] : [])));
+  const line = all.flatMap((n, i): JSONContent[] => [...(i ? [{ type: 'text', text: ' | ' }] : []), ...n]);
+  return withWords(it, 'w', w, marked(cleanNodes(paragraph(line))) ? paragraph(line) : null);
+}
 /** A set with this thing marked as the odd one, or no longer, its formatting kept. */
 export function markOdd(it: MiniItem, k: number): MiniItem {
   const cut = oddCut(it.w), join = it.w.includes('|') ? ' | ' : ', ', on = (x: string) => x.trim().startsWith('*'), parts = it.w.split(cut), w = parts.map((x, i) => (i === k ? (on(x) ? '' : '*') + x.trim().replace(/^\*\s*/, '') : x.trim())).join(join), line = richLine(it, 'w');
@@ -153,7 +174,9 @@ export function markOdd(it: MiniItem, k: number): MiniItem {
 /** What stands beside an item's words, for a copy of it whose words were tidied. */
 export const besideWords = (it: MiniItem): Partial<MiniItem> => ({ ...(it.p?.some(Boolean) ? { p: it.p } : {}), ...(it.cp?.some(Boolean) ? { cp: it.cp } : {}), ...(it.about && Object.keys(it.about).length ? { about: it.about } : {}), ...(it.rich && (it.rich.w || it.rich.c) ? { rich: it.rich } : {}) });
 /** The games whose second column is a clue, which a picture can stand for on its own. */
-const CLUED: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'train', 'echo'];
+const CLUED: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit', 'track', 'ladder', 'double', 'train', 'echo'];
+/** Several answers typed together in the first column, the right one first. */
+const LISTED: MiniKind[] = ['track', 'ladder', 'double'];
 /** Its clue is a picture, with or without words. */
 export const picturedClue = (it: MiniItem, k?: MiniKind) => (!k || CLUED.includes(k)) && !!pictureAt(it, 'c');
 
@@ -171,6 +194,8 @@ export function unfair(k: MiniKind, it: MiniItem): '' | 'formatting' | 'pictures
   for (const s of sets) { if (s.length < 2) continue; if (s.some((d) => d.nodes) && !s.every((d) => d.nodes)) out = 'formatting'; if (s.some((d) => d.pic) && !s.every((d) => d.pic) && k !== 'odd') out = 'pictures'; }
   return out;
 }
+// Marks or a picture on one answer only would point at it, so they wait until every answer has some.
+export const UNFAIR: Record<string, string> = { '': '', formatting: 'Format every answer here, or the formatting won’t show. On one answer only, it would give the answer away.', pictures: 'Give every answer here a picture, or the pictures won’t show. On one answer only, it would give the answer away.' };
 type Said = { w: string; d: Dress };
 /** The parts of a field, each with how it is dressed. */
 function dressed(k: MiniKind, side: Side, it: MiniItem, cut = cutOf(k, side, it)): Said[] {
@@ -183,7 +208,7 @@ function dressed(k: MiniKind, side: Side, it: MiniItem, cut = cutOf(k, side, it)
 }
 /** The answers a teacher gave together, to choose between. */
 function choicesIn(k: MiniKind, it: MiniItem): Said[][] {
-  if (k === 'track' || k === 'odd') return [dressed(k, 'w', it)];
+  if (LISTED.includes(k) || k === 'odd') return [dressed(k, 'w', it)];
   if (k === 'noughts') return it.c.includes('|') ? [dressed(k, 'c', it)] : [];
   if (k === 'safari') return [[...dressed(k, 'w', it), ...dressed(k, 'c', it)]];
   return [];
@@ -202,7 +227,7 @@ export function wardrobeOf(game: Pick<MiniGame, 'game' | 'items'>): Wardrobe | n
     // Answers that stand together are the first to be hung, so what is fair for them is what is found.
     for (const s of choicesIn(k, it)) hang(k === 'noughts' ? 'c' : 'w', s.length > 1 ? fair(s.map((x) => x.d)).map((d, i) => ({ w: s[i].w, d })) : s);
     if (k === 'odd') { hang('c', dressed(k, 'c', it, /\s+\/\s+|\s*;\s*/)); continue; }
-    if (k !== 'track' && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true, ...(k === 'drums' ? { early: true } : {}) } : x.d })));
+    if (!LISTED.includes(k) && k !== 'safari') hang('w', dressed(k, 'w', it, k === 'train' || k === 'echo' || k === 'bugs' ? /\s+\/\s+/ : k === 'noughts' || k === 'missing' || k === 'sort' || k === 'potato' ? undefined : /\|/).slice(0, k === 'noughts' ? undefined : 1).map((x) => ({ w: x.w, d: late ? { ...x.d, late: true, ...(k === 'drums' ? { early: true } : {}) } : x.d })));
     if (!(k === 'noughts' && it.c.includes('|')) && k !== 'safari') hang('c', dressed(k, 'c', it).map((x) => (k === 'bugs' ? { w: x.w, d: { ...x.d, late: true } } : x)));
     // Hot potato reads its topic and its example in one line.
     if (k === 'potato') { const [w] = dressed(k, 'w', it), [c] = dressed(k, 'c', it); if (w && c && (w.d.nodes || c.d.nodes || w.d.pic)) hang('w', [{ w: `${w.w} (${c.w}…)`, d: { ...w.d, nodes: [...(w.d.nodes ?? [{ type: 'text', text: w.w }]), { type: 'text', text: ' (' }, ...(c.d.nodes ?? [{ type: 'text', text: c.w }]), { type: 'text', text: '…)' }] } }]); }

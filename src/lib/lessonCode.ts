@@ -4,15 +4,15 @@ import { learnOrigin } from './site';
 import { mediaNumbers, type LessonCode, type WsItem } from './worksheet';
 
 // The one QR code of a printed lesson. It opens a page (src/pages/ListenPage.tsx) with everything the print
-// calls Listening 1, Listening 2, Video 1… The server makes the code and keeps its list as printed
+// calls Listening 1, Listening 2, Video 1, Game 1… The server makes the code and keeps its list as printed
 // (functions/media/lesson-code.js); the same list printed again has the same code.
 
 /** The code for these pages, or null when there is nothing to play. Throws when the server can't make one. */
 export async function makeLessonCode({ classId, itemId, title, accent, items }: { classId: string; itemId: string; title: string; accent: string; items: WsItem[] }): Promise<LessonCode | null> {
   const list = Object.values(mediaNumbers(items)).filter((m) => m.taskId);
   if (!list.length || !hasLessonCode(classId)) return null;
-  const call = httpsCallable<{ classId: string; itemId: string; title: string; accent: string; items: { mediaId: string; taskId: string; title: string; video: boolean }[] }, { code: string }>(getFunctions(app, 'us-central1'), 'makeLessonCode');
-  const { code } = (await call({ classId, itemId, title, accent: accent.replace('#', ''), items: list.map((m) => ({ mediaId: m.id, taskId: m.taskId, title: m.title, video: m.video })) })).data;
+  const call = httpsCallable<{ classId: string; itemId: string; title: string; accent: string; items: ({ mediaId: string } | { gameId: string })[] }, { code: string }>(getFunctions(app, 'us-central1'), 'makeLessonCode');
+  const { code } = (await call({ classId, itemId, title, accent: accent.replace('#', ''), items: list.map((m) => ({ ...(m.mini ? { gameId: m.id } : { mediaId: m.id }), taskId: m.taskId, title: m.title, video: m.video })) })).data;
   return drawCode(`${learnOrigin()}/p/${code}`);
 }
 

@@ -16,7 +16,7 @@ const lookOf = (r: MiniRow) => (r.state === 'right' && r.tries > 1 ? 'later' : r
 /** “5 of 8 · 90 points”: how far they are and what they have. */
 export function miniProgress(game: MiniGame, play: MiniPlay | null): string {
   if (!play || !hasPlayed({ mini: play })) return '';
-  const n = scoreOf(play), { talk, noun, progress } = kindOf(game.game);
+  const n = scoreOf(play, game), { talk, noun, progress } = kindOf(game.game);
   if (progress) return `${play.d ? 'Finished: ' : ''}${progress(game, play)}`;
   // People talk and nothing is right or wrong: how far they are, and how often it went round.
   if (talk) return `${play.d ? 'Finished: ' : ''}${rightCount(play)} of ${many(wordsOf(game).length, noun)} · ${many(rowsOf(game, play).reduce((s, r) => s + r.placed, 0), talk)}`;

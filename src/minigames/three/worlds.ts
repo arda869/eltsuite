@@ -7,6 +7,7 @@ import { echoWorld, grottoWorld } from './echo';
 import { trainWorld, yardWorld } from './train';
 import { bridgeWorld } from './bridge';
 import { mazeWorld } from './maze';
+import { deckWorld, stairsWorld, treasureWorld, vaultWorld } from './prize';
 import { popupWorld } from './popup';
 import { drumsLook, drumsWorld } from './drums';
 import { cafeBoardWorld, gardenBoardWorld } from './noughts';
@@ -44,5 +45,7 @@ export const WORLDS: Partial<Record<MiniKind, WorldFile & { adult?: WorldFile }>
   noughts: { make: gardenBoardWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: cafeBoardWorld, glow: [0.35, 0.5, 1.6], around: 0.1 } },
   missing: { make: magicTableWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: hotelDeskWorld, glow: [0.35, 0.5, 1.4], around: 0.1 } },
   odd: { make: toyShelfWorld, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: galleryWorld, glow: [0.35, 0.5, 1.4], around: 0.1 } },
+  ladder: { make: stairsWorld, glow: [0.12, 0.45, 1.1], around: 0.2, adult: { make: deckWorld, glow: [0.35, 0.55, 1.3], around: 0.1 } },
+  double: { make: treasureWorld, glow: [0.12, 0.45, 1.1], around: 0.2, adult: { make: vaultWorld, glow: [0.35, 0.5, 1.4], around: 0.1 } },
   track: { make: islandsTrack, glow: [0.16, 0.45, 1.2], around: 0.2, adult: { make: riverTrack, glow: [0.42, 0.55, 1.5], around: 0.12 } },
 };

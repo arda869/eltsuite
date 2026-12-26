@@ -14,6 +14,7 @@ import { richWordOf, richWordsOf } from '../editor/richWords';
 import { CRITERIA, DEVELOPMENT_FORMS, OBSERVED, TT_KINDS, type TTKind, type TTField } from '../training/formDefinitions';
 import { studioDefinition } from '../collab/studioForms';
 import { credit, hubShare } from './brand';
+import { miniName } from '../minigames/model';
 import { minigameOnPaper } from '../minigames/paper';
 import type { TlAttrs } from '../editor/Timeline';
 import { cueAttrs, cueCardText, cueField } from './cueCards';
@@ -128,7 +129,7 @@ export type Block = { from?: JSONContent } & (
   | { kind: 'cue'; attrs: Record<string, unknown>; rich?: Record<string, Run[]> }
   | { kind: 'panels'; look: 'panels' | 'bubbles'; cols: number; panels: { badge: string; bubble: string; reply: boolean; blocks: Block[] }[] }
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null; labelRuns?: Run[] }[]; titleRuns?: Run[]; labelRuns?: (Run[] | null)[] }
-  | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean; /** Anyone may play, without an account: a minigame's link. */ guest?: boolean }
+  | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean; /** Anyone may play, without an account: a minigame's link. */ guest?: boolean; /** A minigame in a lesson: it is played from the lesson's QR code, never printed. */ mini?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] }
   // Keyed only: an activity, a game or something that lives on a screen, where it stands in the task, with what
   // it prints as, its cards and its answers. Paper keeps these apart from the blocks.
@@ -852,6 +853,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'miniGame':
       {
+        // Minigames don't print. A sheet says Game 1, and the lesson's one QR code opens it. A slide still shows its board.
+        const mini = a.mini as { title?: string; game?: string } | null;
+        if (!t.keyed) return void cur.push({ kind: 'media', id: String(a.id ?? ''), title: mini?.title?.trim() || miniName((mini?.game ?? 'bridge') as Parameters<typeof miniName>[0]), video: false, mode: 'none', mini: true });
         const game = minigameOnPaper(a, n, runsOf);
         cur.push(...game.blocks); answers.push(...game.answers);
         n += game.count; onPaper += game.count; marks += game.count;
@@ -1248,8 +1252,9 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         if (b.score) for (const l of scorePaperLines(b.score)) out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: l.heading ? { before: 160, after: 40 } : { after: 30 }, children: [new TextRun({ text: l.text, bold: !!l.heading, font: l.heading ? SANS : SERIF, ...(l.heading ? { size: S(16) } : {}) })] }));
       } else if (b.kind === 'media') {
         if (said.has(b)) continue;
-        const n = numbers[b.id];
-        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: (n?.label ?? (b.video ? 'Video' : 'Listening')) + '  ', bold: true, font: SANS, size: S(18), color: ACC_INK }), new TextRun({ text: n?.title ?? b.title, bold: true, font: SERIF })] }));
+        const n = numbers[b.id], own = b.mini ? opts.sounds?.[b.id] : undefined;
+        if (own?.png) out.push(new Paragraph({ keepNext: true, keepLines: true, children: [new ImageRun({ type: 'png', data: Uint8Array.from(atob(own.png.split(',')[1] ?? ''), (c) => c.charCodeAt(0)), transformation: { width: 82, height: 82 }, altText: { name: 'QR code', description: `Play ${b.title}`, title: 'Play' } }), new TextRun({ text: '   ' + own.url.replace(/^https?:\/\//, ''), font: SANS, size: S(14), color: '6F6A64' })] }));
+        out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: (n?.label ?? (b.mini ? 'Game' : b.video ? 'Video' : 'Listening')) + '  ', bold: true, font: SANS, size: S(18), color: ACC_INK }), new TextRun({ text: n?.title ?? b.title, bold: true, font: SERIF })] }));
       } else if (b.kind === 'draw') {
         if (b.prompt) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.prompt, font: SERIF })] }));
         const dash = { style: BorderStyle.DASHED, size: 4, color: 'B8B2AA' };
@@ -1431,10 +1436,11 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   if (opts.marks && grand) body.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 120 }, children: [new TextRun({ text: 'TOTAL', font: SANS, size: S(18), bold: true }), markRun(grand)] }));
   // The lesson's one QR code closes it: every recording and video opens from it.
   if (opts.code?.png && opts.qr !== false && Object.keys(numbers).length) {
+    const codeSays = codeHeading(Object.values(numbers));
     const bytes = Uint8Array.from(atob(opts.code.png.split(',')[1] ?? ''), (c) => c.charCodeAt(0));
     body.push(new Paragraph({ keepLines: true, border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'D6D3CD', space: 8 } }, spacing: { before: 280, after: 120 }, children: [
-      new ImageRun({ type: 'png', data: bytes, transformation: { width: 82, height: 82 }, altText: { name: 'QR code', description: 'Listen and watch: every recording and video in this lesson', title: 'Listen and watch' } }),
-      new TextRun({ text: '   Listen and watch  ', bold: true, font: SANS, size: S(20), color: '262420' }),
+      new ImageRun({ type: 'png', data: bytes, transformation: { width: 82, height: 82 }, altText: { name: 'QR code', description: `${codeSays}: everything to play in this lesson`, title: codeSays } }),
+      new TextRun({ text: `   ${codeSays}  `, bold: true, font: SANS, size: S(20), color: '262420' }),
       new TextRun({ text: opts.code.url.replace(/^https?:\/\//, ''), font: SANS, size: S(14), color: '6F6A64' }),
     ] }));
   }
@@ -1560,13 +1566,18 @@ export function collectMedia(items: WsItem[]): { id: string; mode: string; taskI
 // What there is to play in a printed lesson, in its order, each kind counted apart: Listening 1, Listening 2,
 // Video 1. One used again keeps its number. Its label is all that prints in the tasks: they all open from the
 // lesson's one QR code. Every print, the Paper view, the answer key and the Word file take their numbers here.
-export type MediaNumber = { id: string; label: string; title: string; video: boolean; taskId: string };
+/** What the QR code is for, as its heading: Listen, Listen and watch, Listen, watch and play. */
+export function codeHeading(list: { video: boolean; mini?: boolean }[]): string {
+  const all = [list.some((m) => !m.video && !m.mini) && 'listen', list.some((m) => m.video) && 'watch', list.some((m) => m.mini) && 'play'].filter(Boolean).join(', ').replace(/, (\w+)$/, ' and $1');
+  return all.charAt(0).toUpperCase() + all.slice(1);
+}
+export type MediaNumber = { id: string; label: string; title: string; video: boolean; taskId: string; /** A minigame. */ mini?: boolean };
 export function mediaNumbers(items: WsItem[]): Record<string, MediaNumber> {
   const out: Record<string, MediaNumber> = {};
   const tasks = new Map(collectMedia(items).map((m) => [m.id, m.taskId ?? '']));
-  let listening = 0, videos = 0;
+  let listening = 0, videos = 0, games = 0;
   const walk = (list: Block[]) => list.forEach((b) => {
-    if (b.kind === 'media' && !b.game && !out[b.id]) out[b.id] = { id: b.id, label: b.video ? `Video ${++videos}` : `Listening ${++listening}`, title: /^(listening|video)$/i.test(b.title.trim()) ? '' : b.title.trim(), video: b.video, taskId: tasks.get(b.id) ?? '' };
+    if (b.kind === 'media' && !b.game && !out[b.id]) out[b.id] = { id: b.id, label: b.mini ? `Game ${++games}` : b.video ? `Video ${++videos}` : `Listening ${++listening}`, ...(b.mini ? { mini: true } : {}), title: /^(listening|video)$/i.test(b.title.trim()) ? '' : b.title.trim(), video: b.video, taskId: tasks.get(b.id) ?? '' };
     if (b.kind === 'callout' || b.kind === 'subtask') walk(b.blocks);
     if (b.kind === 'panels') b.panels.forEach((p) => walk(p.blocks));
     if (b.kind === 'diagram') b.cells.forEach((cell) => walk(cell.blocks));

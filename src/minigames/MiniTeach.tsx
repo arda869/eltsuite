@@ -7,7 +7,7 @@ import type { TeachCopies } from '../lib/teachCopies';
 import { serverNow } from '../lib/serverTime';
 import { allDone, finalLines, latestPlay, type FinalEntry, type MiniFinal } from './final';
 import { kindOf } from './kinds';
-import { miniName, type MiniGame } from './model';
+import { MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame } from './model';
 import { hasPlayed, playFrom, scoreOf } from './rules';
 import type { MiniPlace } from './together';
 import { shortName } from '../lib/shortNames';
@@ -22,6 +22,7 @@ export function minisIn(content: JSONContent | null | undefined): JSONContent[] 
 }
 /** Those with a score to put on a leaderboard: a game where people talk has none. */
 const scored = (n: JSONContent) => !kindOf((n.attrs?.mini as MiniGame | null)?.game ?? 'bridge').talk;
+const gameOf = (n: JSONContent): MiniGame => { const m = (n.attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), ...m, items: wholeItems(m.items), settings: { ...MINI_SETTINGS, ...m.settings } }; };
 export const withMini = (n: JSONContent, id: string, attrs: Record<string, unknown>): JSONContent =>
   n.type === 'miniGame' && n.attrs?.id === id ? { ...n, attrs: { ...n.attrs, ...attrs } } : n.content ? { ...n, content: n.content.map((c) => withMini(c, id, attrs)) } : n;
 
@@ -58,14 +59,14 @@ export function MiniTools({ content, way, finals, onChange }: { content: JSONCon
 
 /** Keeps the leaderboards in the learners' copies in step with their games, while the teacher has the task open. */
 export function useMiniBoards({ classId, content, version, copies, on }: { classId: string; content: JSONContent | null | undefined; version: string; copies: TeachCopies; on: boolean }) {
-  const has = useMemo(() => minisIn(content).map((n) => ({ id: String(n.attrs?.id ?? ''), board: !!n.attrs?.board && scored(n) })), [content]);
+  const has = useMemo(() => minisIn(content).map((n) => ({ id: String(n.attrs?.id ?? ''), board: !!n.attrs?.board && scored(n), game: gameOf(n) })), [content]);
   const task = copies.main?.id ?? '', own = copies.copies?.way === 'own';
   const boards = useMemo(() => {
     if (!on || !own || !has.length) return '';
     const there = copies.copies!.list.filter((c) => isLearnerCopy(c.id) && (copies.data[c.id]?.p || copies.data[c.id]?.r));
-    const lines = Object.fromEntries(has.filter((h) => h.board).map(({ id }) => [id, there.flatMap((c) => {
+    const lines = Object.fromEntries(has.filter((h) => h.board).map(({ id, game }) => [id, there.flatMap((c) => {
       const r = readAnswers(copies.data[c.id]?.r?.[version])[id], play = playFrom(r);
-      return play && hasPlayed(r) ? [{ copy: c.id, n: shortName(c.name, copies.copies!.list.map((x) => x.name)), s: scoreOf(play) }] : [];
+      return play && hasPlayed(r) ? [{ copy: c.id, n: shortName(c.name, copies.copies!.list.map((x) => x.name)), s: scoreOf(play, game) }] : [];
     }).sort((a, b) => b.s - a.s || a.n.localeCompare(b.n))]));
     return JSON.stringify(Object.fromEntries(there.map((c) => [c.id, Object.keys(lines).length ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, l.map(({ copy, ...x }): MiniPlace => (copy === c.id ? { ...x, me: 1 } : x))])) : null])));
   }, [on, own, has, copies.copies, copies.data, version]);
@@ -82,7 +83,7 @@ const AFTER = 3000;
  * them by themselves; any teacher's screen can show and hide them. `inLesson`: the learners in the lesson now, by account. */
 export function useMiniFinals({ classId, content, copies, on, lead, inLesson }: { classId: string; content: JSONContent | null | undefined; copies: TeachCopies; on: boolean; lead: boolean; inLesson: string[] }): MiniFinalsTeach | null {
   const task = copies.main?.id ?? '', plan = copies.copies, apart = on && !!plan && plan.way !== 'class' && !!task;
-  const games = useMemo(() => minisIn(content).filter(scored).map((n) => ({ id: String(n.attrs?.id ?? ''), game: (n.attrs?.mini as MiniGame | null)?.game ?? 'bridge', final: n.attrs?.final !== false })), [content]);
+  const games = useMemo(() => minisIn(content).filter(scored).map((n) => ({ id: String(n.attrs?.id ?? ''), game: gameOf(n), final: n.attrs?.final !== false })), [content]);
   const now = useMemo(() => {
     if (!apart) return null;
     const names = plan!.list.flatMap((c) => c.people.map((p) => p.name)), there = plan!.list.filter((c) => c.id !== CLASS_COPY && copies.data[c.id]);
@@ -93,7 +94,7 @@ export function useMiniFinals({ classId, content, copies, on, lead, inLesson }: 
         return { copy: c.id, name: single ? shortName(c.name, names) : c.name, ...(single ? {} : { who: c.people.map((p) => shortName(p.name, names)) }), here: c.people.some((p) => !!data.p?.[p.uid]),
           answer: c.versions.map((v) => readAnswers(data.r?.[v])[g.id]).find((r) => playFrom(r)) };
       });
-      const lines = finalLines(g, all), kept = there.map((c) => copies.data[c.id].final?.[g.id]).filter((f): f is MiniFinal => !!f).sort((a, b) => b.t - a.t)[0] as MiniFinal | undefined;
+      const lines = finalLines(g.game, all), kept = there.map((c) => copies.data[c.id].final?.[g.id]).filter((f): f is MiniFinal => !!f).sort((a, b) => b.t - a.t)[0] as MiniFinal | undefined;
       return [g.id, { on: g.final, lines, kept, due: g.final && !kept?.up && allDone(all, lines, waiting, kept) }];
     })) };
   }, [apart, plan, copies.data, games, inLesson.join()]); // eslint-disable-line react-hooks/exhaustive-deps

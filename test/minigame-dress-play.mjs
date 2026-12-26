@@ -1,4 +1,4 @@
-// Formatting and pictures in a minigame's words: typed and added by a teacher in a lesson, printed, and seen by a learner who plays it.
+// Formatting and pictures in a minigame's words: typed and added by a teacher in a lesson, never printed, and seen by a learner who plays it.
 // A journey of test/smoke.mjs. On its own, with the test dev server running:
 //   BASE_URL=http://localhost:5197 node test/minigame-dress-play.mjs
 import assert from 'node:assert/strict';
@@ -46,12 +46,12 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await T.waitForTimeout(200); // The browser tells the editor of a new selection a moment later; nobody presses Ctrl+B sooner.
   await T.keyboard.press('Control+b'); await side.getByText('Format every answer here', { exact: false }).waitFor(); await T.keyboard.press('Control+b'); await side.getByText('Format every answer here', { exact: false }).waitFor({ state: 'detached' });
   await until(T, 'the task is not saved', () => T.evaluate((k) => { const t = JSON.parse(localStorage.mockfs)[k]; return /"cp"/.test(JSON.stringify(t.content)) && /"bold"/.test(JSON.stringify(t.content)); }, `classes/${d.classId}/items/${d.itemId}/tasks/dash`));
-  // On paper, both stand with the question.
+  // A minigame doesn't print: the sheet says Game 1, and the lesson's QR code opens it.
   await T.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await T.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click(); await T.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click();
   await T.getByRole('dialog', { name: 'Worksheet' }).waitFor();
-  const sheet = async () => { for (const f of T.frames().slice(1)) { const got = await f.evaluate(() => { const img = document.querySelector('.ex img[src^="data:image"], .ws img[src^="data:image"], img[alt="A small house with a red roof"]'); return img && { alt: img.alt, wide: img.naturalWidth, bold: [...document.querySelectorAll('b, strong')].some((b) => b.textContent.trim() === 'early'), text: document.body.innerText }; }).catch(() => null); if (got) return got; } return null; };
-  let paper; await until(T, 'the picture is not on paper', async () => { paper = await sheet(); return paper?.wide > 0; });
-  assert.equal(paper.alt, 'A small house with a red roof'); assert.ok(paper.bold, 'the formatting is not on paper'); assert.match(paper.text, /went/); await snap(T, 'dress-paper');
+  const sheet = async () => { for (const f of T.frames().slice(1)) { const got = await f.evaluate(() => { const text = document.body.innerText; return /Game 1/.test(text) && { text, pictures: document.querySelectorAll('img[alt="A small house with a red roof"]').length }; }).catch(() => null); if (got) return got; } return null; };
+  let paper; await until(T, 'the sheet does not say Game 1', async () => { paper = await sheet(); return !!paper; });
+  assert.equal(paper.pictures, 0, 'the game’s picture is on paper'); assert.doesNotMatch(paper.text, /went|home early/, 'the game’s words are on paper'); await snap(T, 'dress-paper');
   await T.keyboard.press('Escape'); await T.getByRole('dialog', { name: 'Worksheet' }).waitFor({ state: 'detached' });
   // A learner sees both, and their answer is the plain word.
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); await T.locator('.live-panel').waitFor();
@@ -63,5 +63,5 @@ export async function dressed({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await until(T, 'the answer is not there for the teacher', () => T.evaluate((c) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(c) && JSON.stringify(v).includes('goed')), `classes/${d.classId}/`)); await L.close();
 }
 
-export const dressJourneys = { 'Minigames: a formatted word and a picture, made in a lesson, played by a learner and printed': dressed };
+export const dressJourneys = { 'Minigames: a formatted word and a picture, made in a lesson, played by a learner and never printed': dressed };
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await runJourneys(dressJourneys);

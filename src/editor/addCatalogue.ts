@@ -30,7 +30,7 @@ export type AddGoTo = Omit<AddGoToData, 'host'> & { host: 'lesson' | 'document' 
 export const ADD_GROUPS = GROUP_DATA as AddGroup[];
 // Minigames: a card for each game there is, so a new game has its place here by itself.
 const MINI_CARDS: AddCard[] = MINI_GAMES.map((g) => ({
-  id: 'mini-' + g.k, group: 'minigames', name: g.name, line: g.line, who: '', paper: g.paper ? '' : 'Paper: a note', onPaper: g.paper ?? 'A line says it is played on screen.',
+  id: 'mini-' + g.k, group: 'minigames', name: g.name, line: g.line, who: '', paper: 'Paper: QR code', onPaper: 'Nothing of the game prints. The sheet says Game 1, and the lesson’s QR code opens it.',
   words: ['minigame', 'game', 'vocabulary', 'revision', ...(g.words ?? [])], old: [], kinds: [{ key: 'mini-' + g.k, name: g.name, line: g.line }],
 }));
 export const ADD_CARDS = [...(CARD_DATA as AddCard[]), ...MINI_CARDS];

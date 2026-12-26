@@ -49,7 +49,7 @@ import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { Sym } from '../editor/Symbols';
 import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
-import { flattenTask, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
+import { codeHeading, flattenTask, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -303,11 +303,11 @@ function block(b: Block): string {
     case 'media': {
       const info = SOUNDS[b.id];
       // A Collab document prints a code for each recording; a lesson has one code for them all, at its end.
-      if ((b.game || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game && !b.guest ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(b.guest ? info.url.replace(/^https?:\/\//, '') : info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
+      if ((b.game || b.mini || QR_ON) && info?.svg) return `<div class="qr-block"><span class="qr-code">${info.svg}</span><span class="qr-text"><span class="qr-kind">${b.game || b.mini ? 'Scan to play' : b.video ? 'Scan to watch' : 'Scan to listen'}</span><strong>${esc(b.title)}</strong>${b.game && !b.guest ? '<span>Sign in with your class account.</span>' : ''}<span class="qr-url">${esc(b.guest || b.mini ? info.url.replace(/^https?:\/\//, '') : info.url.replace(/^https?:\/\//, '').split('/')[0])}</span></span></div>`;
       // Said on the line of its instruction (mediaChips).
       if (LIFTED.has(b)) return '';
       const n = MEDIA_NO[b.id];
-      return `<p class="qr-plain"><span class="qr-kind">${b.video ? FILM : SOUND}${n?.label ?? (b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
+      return `<p class="qr-plain"><span class="qr-kind">${b.mini ? GAME : b.video ? FILM : SOUND}${n?.label ?? (b.mini ? 'Game' : b.video ? 'Video' : 'Listening')}</span>${n?.title || (!n && b.title) ? ` <strong>${esc(n?.title || b.title)}</strong>` : ''}</p>`;
     }
     case 'dict':
       return `<div class="dcut-wrap">${renderToStaticMarkup(createElement(DictCutout, { word: b.word, d: {...b.d,image:b.d.image?MEDIA[b.d.image]?.data??(b.d.image.startsWith('media:')?'':b.d.image):''} }))}</div>`;
@@ -589,6 +589,7 @@ let MEDIA_NO: Record<string, MediaNumber> = {};
 // A sound is a loudspeaker in a disc, a video a play sign on a screen: told apart by shape, so also in black and white.
 const SOUND = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M3.6 6.4v3.2h1.9l2.7 2.2V4.2L5.5 6.4z" fill="#fff"/><path d="M9.9 6.1a2.7 2.7 0 0 1 0 3.8M11.5 4.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="#fff" stroke-width="1.15" stroke-linecap="round"/></svg>';
 const FILM = '<svg viewBox="0 0 20 16" class="film" aria-hidden="true"><rect y="1" width="20" height="14" rx="3.4" fill="currentColor"/><path d="M7.8 4.8v6.4L13.2 8z" fill="#fff"/></svg>';
+const GAME = '<svg viewBox="0 0 20 16" class="film" aria-hidden="true"><rect y="1.5" width="20" height="13" rx="6.5" fill="currentColor"/><path d="M6 5.4v5.2M3.4 8h5.2" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="9.6" r="1.25" fill="#fff"/><circle cx="15.8" cy="6.4" r="1.25" fill="#fff"/></svg>';
 const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4" width="5.4" height="7" rx=".8" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M4.6 3.2V2.4a.8.8 0 0 1 .8-.8h3.8a.8.8 0 0 1 .8.8v5.4a.8.8 0 0 1-.8.8h-1.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>';
 // The recordings and videos of a task are named on the line of its instruction: “1 Listening 1 Listen to two
 // friends.” A sub-task names its own. With more than three, the line says from which to which, and each keeps its
@@ -596,15 +597,15 @@ const CARDS = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.2" y="3.4"
 let LIFTED = new Set<Block>();
 function mediaChips(blocks: Block[]) {
   type M = Extract<Block, { kind: 'media' }>;
-  const all = blocks.filter((b): b is M => b.kind === 'media' && !b.game && !(QR_ON && !!SOUNDS[b.id]?.svg));
-  const ids = [...new Set(all.map((b) => b.id))], named = ids.map((id) => MEDIA_NO[id]?.label ?? (all.find((b) => b.id === id)!.video ? 'Video' : 'Listening'));
+  const all = blocks.filter((b): b is M => b.kind === 'media' && !b.game && !((QR_ON || b.mini) && !!SOUNDS[b.id]?.svg));
+  const ids = [...new Set(all.map((b) => b.id))], named = ids.map((id) => MEDIA_NO[id]?.label ?? (all.find((b) => b.id === id)!.mini ? 'Game' : all.find((b) => b.id === id)!.video ? 'Video' : 'Listening'));
   if (!ids.length) return '';
-  const chip = (label: string) => `<span class="qr-plain qr-chip"><span class="qr-kind">${label.startsWith('Video') ? FILM : SOUND}${esc(label)}</span></span>`;
+  const chip = (label: string) => `<span class="qr-plain qr-chip"><span class="qr-kind">${label.startsWith('Game') ? GAME : label.startsWith('Video') ? FILM : SOUND}${esc(label)}</span></span>`;
   if (ids.length <= 3) {
     all.forEach((b) => LIFTED.add(b));
     return named.map(chip).join('');
   }
-  return ['Listening', 'Video'].map((kind) => {
+  return ['Listening', 'Video', 'Game'].map((kind) => {
     const nos = named.filter((l) => l.startsWith(kind)).map((l) => Number(l.replace(/\D/g, ''))).filter(Boolean);
     return !nos.length ? '' : chip(nos.length === 1 ? `${kind} ${nos[0]}` : nos.at(-1)! - nos[0] === nos.length - 1 ? `${kind} ${nos[0]}–${nos.at(-1)}` : `${kind} ${nos.join(', ')}`);
   }).join('');
@@ -1252,17 +1253,17 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const kicker = [opts.className, opts.level].filter(Boolean).join(' · ');
   // A published pack: no class name; the pack, “by ELT Suite” and the level on the chip.
   const packChip = pack ? `<div class="pchip" style="--pc:${packColour(opts.level, !!opts.mono)}">${level ? `<span class="lvl">${esc(level)}</span>` : ''}<span class="nm"><span class="pk">${esc(collectionName)}</span><span class="by">by ${MARK(opts.mono ? '#3b3833' : '#d98f63')}<b>ELT Suite</b></span></span></div>` : '';
-  // The lesson's one QR code: every recording and video opens from it. It closes the lesson, after the last task,
+  // The lesson's one QR code: every recording, video and minigame opens from it. It closes the lesson, after the last task,
   // with what there is to play. When only worksheets are printed, it is in the header of those with something to play.
-  const play = Object.values(MEDIA_NO), films = play.filter((m) => m.video).length, sounds = play.length - films;
-  const heading = films && sounds ? 'Listen and watch' : films ? 'Watch' : 'Listen';
+  const play = Object.values(MEDIA_NO), films = play.filter((m) => m.video).length, games = play.filter((m) => m.mini).length, sounds = play.length - films - games;
+  const heading = codeHeading(play);
   const address = opts.code?.url ? esc(opts.code.url.replace(/^https?:\/\//, '')) : '';
   const many = (n: number, one: string) => (n ? `${n} ${one}${n > 1 ? 's' : ''}` : '');
   const codeTile = opts.code && opts.qr !== false && play.length
-    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><span class="bq-t"><b>${heading}</b><span class="bq-n">${[many(sounds, 'recording'), many(films, 'video')].filter(Boolean).join(' · ')}</span><span class="bq-u">${address.replace('/p/', '<wbr>/p/') || 'Your code is made when you print'}</span></span></div>` : '';
+    ? `<div class="band-qr"><span class="qr-code">${opts.code.svg}</span><span class="bq-t"><b>${heading}</b><span class="bq-n">${[many(sounds, 'recording'), many(films, 'video'), many(games, 'game')].filter(Boolean).join(' · ')}</span><span class="bq-u">${address.replace('/p/', '<wbr>/p/') || 'Your code is made when you print'}</span></span></div>` : '';
   const codeEnd = (items: WsItem[]) => {
     const mine = Object.keys(mediaNumbers(items)).map((id) => MEDIA_NO[id]).filter(Boolean);
-    return !codeTile || !mine.length ? '' : `<div class="unit code-end"><span class="qr-code">${opts.code!.svg}</span><div class="ce-t"><b>${heading}</b><ul${mine.length > 4 ? ' class="two"' : ''}>${mine.map((m) => `<li><b>${m.video ? FILM : SOUND}${esc(m.label)}</b>${m.title ? ` ${esc(m.title)}` : ''}</li>`).join('')}</ul><span class="ce-u">${address || 'Your code is made when you print'}</span></div></div>`;
+    return !codeTile || !mine.length ? '' : `<div class="unit code-end"><span class="qr-code">${opts.code!.svg}</span><div class="ce-t"><b>${heading}</b><ul${mine.length > 4 ? ' class="two"' : ''}>${mine.map((m) => `<li><b>${m.mini ? GAME : m.video ? FILM : SOUND}${esc(m.label)}</b>${m.title ? ` ${esc(m.title)}` : ''}</li>`).join('')}</ul><span class="ce-u">${address || 'Your code is made when you print'}</span></div></div>`;
   };
   // head: a worksheet's number, its task and how many to print. The same band, with those above its title.
   // letter: whose version it is, as its circle after the title. On an activity's worksheet, the circle is by its number.

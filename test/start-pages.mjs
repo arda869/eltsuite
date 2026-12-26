@@ -171,7 +171,7 @@ export async function startPagesTemplates(s, base, axe, found, page) {
     } else if (page === 'minigames') {
       const want = await p.evaluate(async (id) => { const { TEMPLATES } = await import('/src/startPages/catalogue.ts'); return TEMPLATES.minigames.find((t) => t.id === id).items; }, t.id);
       await p.locator('.mini-pair').nth(want.length - 1).waitFor();
-      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: e.querySelector('[data-part=w]').innerText.trim(), c: e.querySelector('[data-part=c]')?.innerText.trim() ?? '' })));
+      const got = await p.locator('.mini-pair').evaluateAll((l) => l.map((e) => ({ w: (e.querySelector('[data-part=w]') ? [e.querySelector('[data-part=w]')] : [...e.querySelectorAll('[data-part=right], [data-part=wrong]')]).map((x) => x.innerText.trim()).filter(Boolean).join(' | '), c: e.querySelector('[data-part=c]')?.innerText.trim() ?? '' })));
       if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`${t.name}: its words aren’t all there.`);
       // In Noughts and crosses the second part is the answer, not a clue: expensive, more expensive.
       if (await p.locator('.mini').first().getAttribute('data-game') !== 'noughts' && want.some((x) => x.c.toLowerCase().split(/[^a-z]+/).includes(x.w.toLowerCase()))) throw Error(`${t.name}: a clue gives its word away.`);
