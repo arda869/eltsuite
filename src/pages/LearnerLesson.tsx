@@ -1085,7 +1085,7 @@ export function LearnerLesson() {
                         <span className="big">{Math.round(score * 10) / 10}</span> of {result.total} correct
                       </>
                     ) : null}
-                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span>}
+                    {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}{qs.some((q) => q.type === 'pronunciation') ? (result.total > 0 ? 'your teacher has your recording' : 'Your teacher has your recording') : result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
                 ) : (

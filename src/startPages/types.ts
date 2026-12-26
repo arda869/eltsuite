@@ -2,6 +2,7 @@ import type { LessonStyle } from '../lib/lessonStyle';
 import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
 import type { Figure } from '../figures/figures';
 import type { TalkContent, WriteContent } from '../tools/model';
+import type { SayAttrs } from '../pronunciation/model';
 import type { JSONContent } from '@tiptap/react';
 
 // What the start pages can make. The same record draws the preview and makes the file, so a preview is
@@ -9,7 +10,7 @@ import type { JSONContent } from '@tiptap/react';
 
 export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames' | ToolApp;
 /** Extra tools that have ready-made things to start from. */
-export type ToolApp = 'writing' | 'maps' | 'charts' | 'talks';
+export type ToolApp = 'writing' | 'maps' | 'charts' | 'talks' | 'pronunciation';
 type Base = {
   id: string;
   name: string;
@@ -28,7 +29,9 @@ export type FigureTemplate<K extends 'maps' | 'charts'> = Base & { app: K; figur
 export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; talk: TalkContent };
 /** `open`: how the task begins, on the card. */
 export type WriteTemplate = Base & { app: 'writing'; level: string; open: string; write: WriteContent };
-export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | FigureTemplate<'maps'> | FigureTemplate<'charts'> | TalkTemplate | WriteTemplate;
+/** `face`: the words on the card; the second part is underlined. `title`: the file's name. */
+export type SayTemplate = Base & { app: 'pronunciation'; level: string; face: [string, string?, string?]; title: string; say: Omit<SayAttrs, 'id'> };
+export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | FigureTemplate<'maps'> | FigureTemplate<'charts'> | TalkTemplate | WriteTemplate | SayTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */
 export type PageDrawing = {

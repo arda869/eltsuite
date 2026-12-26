@@ -48,7 +48,7 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
   const suggested = useSuggested(w)[last?.id ?? ''], can = useSuggestions(), chosen = markWords(a), marking = a.feedback.kind === 'mark';
   const written = useWritten(w)[last?.id ?? ''];
   const store = storeOf(classId, last?.id ?? '');
-  const [draft, setDraft] = useState<Draft>(blank), [changing, setChanging] = useState(false), [busy, setBusy] = useState<'' | 'suggest' | 'send'>(''), [error, setError] = useState(''), [exam, setExam] = useState(false), own = useRef(false);
+  const [draft, setDraft] = useState<Draft>(blank), [changing, setChanging] = useState(false), [busy, setBusy] = useState<'' | 'suggest' | 'send'>(''), [error, setError] = useState(''), [exam, setExam] = useState(false), own = useRef(false), [sending, setSending] = useState(false);
   useEffect(() => { let on = true; void inExam(w, itemId).then((x) => on && setExam(x)); return () => { on = false; }; }, [classId, itemId, taskId, answer.learnerUid]); // eslint-disable-line react-hooks/exhaustive-deps
   // What the teacher was writing is still here after they look at something else. A suggestion never replaces it.
   useEffect(() => {
@@ -62,9 +62,9 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
   const change = (p: Partial<Draft>) => setDraft((d) => { const next = { ...d, ...p }; own.current = true; try { localStorage.setItem(store, JSON.stringify(next)); } catch { /* the page keeps it */ } return next; });
   const point = (id: string, p: Partial<Point>) => change(id === 'clear' ? { clear: { ...draft.clear, ...p } } : { work: draft.work.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   const from: From = { classId, file: last }, ex = soundFor(a, ''), times = suggested?.times, lack = draftMissing(draft, chosen, marking), done = !!sent && !changing;
-  const ask = async () => { setBusy('suggest'); setError(''); own.current = false; localStorage.removeItem(store); try { const s = await suggest(w, last.id); if (!own.current) setDraft(draftOf(s, a)); } catch (e) { setError((e as { code?: string }).code?.match(/resource-exhausted|failed-precondition/) ? (e as Error).message : 'We couldn’t listen to this one just now. Please listen to it yourself, or try again.'); } setBusy(''); };
+  const ask = async () => { setBusy('suggest'); setSending(false); setError(''); own.current = false; localStorage.removeItem(store); try { const s = await suggest(w, last.id); if (!own.current) setDraft(draftOf(s, a)); } catch (e) { setError((e as { code?: string }).code?.match(/resource-exhausted|failed-precondition/) ? (e as Error).message : 'We couldn’t listen to this one just now. Please listen to it yourself, or try again.'); } setBusy(''); };
   const send = async () => {
-    setBusy('send'); setError('');
+    setBusy('send'); setSending(true); setError('');
     const back = backOf(draft, a, suggested, last.id, draft.again && !exam);
     try { for (const learnerUid of uids ?? [answer.learnerUid]) await sendBack({ ...w, learnerUid }, itemId, backs, back, answer.corrections?.[nodeId]?.status === 'resubmitted' || answer.corrections?.[nodeId]?.status === 'open'); localStorage.removeItem(store); own.current = false; setChanging(false); onSent?.(); }
     catch (e) { console.error(e); setError('We couldn’t send that just now. Check your connection and try again. Your words are still here.'); }
@@ -87,6 +87,7 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
         {suggested?.status === 'pending' && <p className="sy-off" role="status">Listening… You can write your own while you wait.</p>}
         {suggested?.poor && <p className="sy-off">We couldn’t hear this well, so we don’t suggest anything. Listen yourself, or ask for a new recording.</p>}
         {suggested?.status === 'failed' && !busy && <p className="sy-off">We couldn’t listen to this one. Please listen to it yourself. {can?.ready && <button type="button" className="btn small-btn" onClick={() => void ask()}>Try again</button>}</p>}
+        {error && !sending && <p className="sy-poor" role="alert">{error}</p>}
         {marking && <p className="sy-hint">The mark counts these words, never the accent. A word that isn’t in the recording isn’t counted.</p>}
         {marking && <ul className="sy-marks" aria-label="Which words were clear?">{chosen.map((word) => <li key={word}><span>{word}</span><span className="sy-starts" role="group" aria-label={word}>{([[true, 'Clear'], [false, 'Not yet'], [null, 'Not said']] as const).map(([v, label]) => <button key={label} type="button" className={'btn small-btn' + (draft.words[word] === v ? ' primary' : '')} aria-pressed={draft.words[word] === v} onClick={() => change({ words: { ...draft.words, [word]: v } })}>{label}</button>)}</span></li>)}</ul>}
         <Card point={draft.clear} name="This was clear" from={from} times={times} set={(p) => point('clear', p)} placeholder="“Live” and “station” were easy to understand." />
@@ -95,7 +96,7 @@ export function SayReview({ classId, itemId, taskId, nodeId, attrs, answer, uids
         <div className="sy-send">{!exam && <label><input type="checkbox" checked={draft.again} onChange={(e) => change({ again: e.target.checked })} /> Ask {who} to record again</label>}
           <button type="button" className="btn primary" disabled={!!busy || !!lack} onClick={() => void send()}>{busy === 'send' ? 'Sending…' : `Send to ${who}`}</button>{lack && <p>{lack}</p>}</div>
       </>}
-      {error && <p className="sy-poor" role="alert">{error}</p>}
+      {error && (sending || done) && <p className="sy-poor" role="alert">{error}</p>}
     </div>
   );
 }

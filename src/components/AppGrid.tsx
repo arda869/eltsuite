@@ -36,6 +36,7 @@ const APPS: App[] = [
   { k: 'maps', icon: 'mapmaker', group: 'tools', name: 'Map maker', about: 'Maps and plans for lessons and exam practice', to: '/map-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.maps },
   { k: 'charts', icon: 'chartmaker', group: 'tools', name: 'Chart maker', about: 'Charts and tables from your own figures', to: '/chart-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.charts },
   { k: 'talks', icon: 'aitalk', group: 'tools', name: 'AI conversation', about: 'Learners talk to an AI partner about a situation you choose', to: '/ai-conversation', teacher: true, needs: 'files', color: TOOL_COLOURS.talks },
+  { k: 'pronunciation', icon: 'pronounce', group: 'tools', name: 'Pronunciation', about: 'Learners practise saying words, then record a sentence for you', to: '/pronunciation', teacher: true, needs: 'files', color: TOOL_COLOURS.pronunciation },
 ];
 /** The switch an app goes by: an extra tool has none of its own. */
 export const switchOf = (k: string) => APPS.find((a) => a.k === k)?.needs ?? k;
@@ -57,7 +58,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'writing', 'maps', 'charts', 'talks'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'writing', 'maps', 'charts', 'talks', 'pronunciation'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -77,6 +78,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   maps: () => import('../pages/AppFiles'),
   charts: () => import('../pages/AppFiles'),
   talks: () => import('../pages/AppFiles'),
+  pronunciation: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),
   superadmin: () => import('../pages/AdminPage'),

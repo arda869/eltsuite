@@ -1,8 +1,7 @@
 // A learner's next recording, once the first is handed in. They needn't wait for their teacher: they can listen, compare and
 // record again straight away. After feedback, the teacher says whether another one is wanted. Nothing here uses AI.
 import { HttpsError } from 'firebase-functions/v2/https';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { onCall } from '../costs/callable.js';
+import { FieldValue } from 'firebase-admin/firestore';
 import { lessonTakes } from '../learning/assessment.js';
 
 export const valid = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(x);
@@ -37,5 +36,3 @@ export async function addTryForLearner(db, auth, data, now = Date.now()) {
     return { saved: true, file: sent };
   });
 }
-
-export const pronunciationTry = onCall({ region: 'us-central1', maxInstances: 10 }, request => addTryForLearner(getFirestore(), request.auth, request.data));

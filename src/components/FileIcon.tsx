@@ -4,7 +4,7 @@ import { FILE_LOOK, FOLD, iconMarkup, PAGE, tabIcon } from './suiteIcons';
 // One look for every kind of thing you keep: a pale page with a folded corner and its shape, in the colour
 // of the app that makes it. Folders are folders. Used in My Files, in shares and in messages.
 
-export type FileKind = 'game' | 'minigame' | 'map' | 'chart' | 'talk' | 'write' | 'lesson' | 'task' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file' | 'image' | 'audio' | 'video' | 'link' | 'media';
+export type FileKind = 'game' | 'minigame' | 'map' | 'chart' | 'talk' | 'write' | 'say' | 'lesson' | 'task' | 'doc' | 'slides' | 'flash' | 'pd' | 'pdf' | 'storyboard' | 'file' | 'image' | 'audio' | 'video' | 'link' | 'media';
 
 const lookOf = (kind: FileKind, sub?: string) => (kind === 'lesson' && sub && FILE_LOOK[sub]) || FILE_LOOK[kind] || FILE_LOOK.file;
 // `sub` is a lesson's type, or the ending of a file of any other kind (DOCX), which is written on its page

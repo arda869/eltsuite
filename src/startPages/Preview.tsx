@@ -7,7 +7,7 @@ import { PAGE_WORDS } from './pageWords';
 import { miniName, type MiniKind } from '../minigames/model';
 import { newWorld } from '../minigames/worlds';
 import { FigureCanvas } from '../figures/FigureCanvas';
-import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type FigureTemplate, type StartTemplate, type TalkTemplate, type WordSetTemplate, type WriteTemplate } from './types';
+import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type FigureTemplate, type SayTemplate, type StartTemplate, type TalkTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
 // will have; a document is the HTML it will start from; a page to write on is the same shapes as its PDF; a word set
@@ -90,10 +90,10 @@ function FigurePage({ t }: { t: FigureTemplate<'maps'> | FigureTemplate<'charts'
   return <div className="mk-figure"><FigureCanvas figure={figure} /></div>;
 }
 // A situation or a writing task: its level and how it begins.
-const WordsPage = ({ t }: { t: TalkTemplate | WriteTemplate }) => (
+const WordsPage = ({ t }: { t: TalkTemplate | WriteTemplate | SayTemplate }) => (
   <div className={'mk-begin is-' + t.app}>
-    <i>{t.level}</i><b>{t.app === 'talks' ? t.say : t.open}</b>
-    {t.app === 'talks' ? <span className="mk-voice">{[8, 16, 12, 24, 8, 16, 8].map((h, i) => <s key={i} style={{ height: h * 3.5 }} />)}</span> : <span className="mk-ruled" />}
+    <i>{t.level}</i><b>{t.app === 'talks' ? t.say : t.app === 'pronunciation' ? <>{t.face[0]}<u>{t.face[1]}</u>{t.face[2]}</> : t.open}</b>
+    {t.app === 'talks' ? <span className="mk-voice">{[8, 16, 12, 24, 8, 16, 8].map((h, i) => <s key={i} style={{ height: h * 3.5 }} />)}</span> : t.app === 'writing' && <span className="mk-ruled" />}
   </div>
 );
 /** A game's world, filling its card: a new minigame. */
@@ -113,7 +113,7 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
-        {t.app === 'maps' || t.app === 'charts' ? <FigurePage t={t} /> : t.app === 'talks' || t.app === 'writing' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
+        {t.app === 'maps' || t.app === 'charts' ? <FigurePage t={t} /> : t.app === 'talks' || t.app === 'writing' || t.app === 'pronunciation' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
       </span>
     </span>
   );

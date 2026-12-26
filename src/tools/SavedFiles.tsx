@@ -7,7 +7,7 @@ import type { Figure } from '../figures/figures';
 import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { TOOL, talkOf, toolMissing, writeOf, type ToolKind } from './model';
+import { TOOL, talkOf, sayIn, toolMissing, writeOf, type ToolKind } from './model';
 import '../feedback/feedback.css';
 import './tools.css';
 
@@ -27,13 +27,13 @@ export function useSavedFiles(kinds: Kinds): SharedDoc[] | null | 'error' {
   }, [user?.uid, kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;
 }
-const things: Record<ToolKind, string> = { map: 'maps', chart: 'charts', talk: 'conversations', write: 'writing tasks' };
+const things: Record<ToolKind, string> = { map: 'maps', chart: 'charts', talk: 'conversations', write: 'writing tasks', say: 'practices' };
 
 export function SavedFiles({ kinds, title, onPick, onClose }: { kinds: Kinds; title: string; onPick: (d: SharedDoc) => void; onClose: () => void }) {
   const list = useSavedFiles(kinds);
   const [chosen, setChosen] = useState('');
   const d = Array.isArray(list) ? list.find((x) => x.id === chosen) : undefined;
-  const line = (x: SharedDoc) => (x.kind === 'talk' ? talkOf(x.tool).scenario : x.kind === 'write' ? writeOf(x.tool).prompt : TOOL[x.kind as ToolKind].thing.replace(/^./, (c) => c.toUpperCase()));
+  const line = (x: SharedDoc) => (x.kind === 'talk' ? talkOf(x.tool).scenario : x.kind === 'write' ? writeOf(x.tool).prompt : x.kind === 'say' ? sayIn(x.tool).text : TOOL[x.kind as ToolKind].thing.replace(/^./, (c) => c.toUpperCase()));
   return (
     <Window title={title} size="md" steady onClose={onClose} actions={<button type="button" className="btn primary" disabled={!d} onClick={() => d && onPick(d)}>Use this one</button>}>
       {list === null ? <p className="xt-wait" role="status">One moment…</p> : list === 'error' ? <p className="xt-lack" role="alert">We couldn’t open your files just now. Check your connection and try again.</p>

@@ -25,7 +25,7 @@ function Line({ line, picked }: { line: LineWord[]; picked: Set<number> }) {
 const Typed = ({ pieces }: { pieces: Piece[] }) => <span className="sy-ipa-line" lang="en-fonipa">/{pieces.map((p, i) => (p.gap ? <span key={i}>{p.gap}</span> : p.bar ? <span key={i}>|</span> : <Segs key={i} segs={p.segs ?? []} />))}/</span>;
 
 function Row({ phrases, usual, heard, typed, picked, from, pick }: { phrases: Phrase[]; usual: LineWord[]; heard?: LineWord[] | null; typed?: Piece[]; picked: Set<number>; from: From; pick: (i: number) => void }) {
-  const { state, toggle } = usePlay(from), s = phrases[0].start, e = phrases.at(-1)!.end, words = phrases.flatMap((p) => p.words.map((w, k) => ({ w, i: p.from + k }))), name = words.map((x) => x.w).join(' ');
+  const { state, toggle } = usePlay(from), s = phrases[0].start, e = phrases.at(-1)!.end, words = phrases.flatMap((p) => p.words.map((w, k) => ({ w, i: p.from + k }))), name = words.map((x) => x.w).join(' ').replace(/[,.;:!?]+$/, '');
   return <li>
     {s !== undefined && e !== undefined ? <button type="button" className="sy-play" aria-label={state === 'on' ? 'Stop' : `Hear “${name}”`} onClick={() => void toggle({ s, e })}><UiIcon name={state === 'on' ? 'videoStop' : 'videoPlay'} size={16} /></button> : <span />}
     <div><p className="sy-ipa-words">{words.map((x) => <button key={x.i} type="button" aria-pressed={picked.has(x.i)} onClick={() => pick(x.i)}>{x.w}</button>)}</p>
@@ -48,7 +48,7 @@ export function HowItSounded({ a, where, fileId, from, sounds, written, about }:
     <header><h3>How it sounded</h3><small>Only you see this</small>{text === null && <button type="button" className="btn small-btn" onClick={start}>{written || any ? 'Change the symbols' : 'Type what you hear'}</button>}</header>
     <ul>{rows ? rows.map((r, i) => <Row key={i} phrases={r.phrases} usual={r.usual} typed={r.heard} {...{ picked, from, pick }} />) : phrases.map((p) => <Row key={p.from} phrases={[p]} usual={p.usual} heard={p.heard} {...{ picked, from, pick }} />)}</ul>
     {text !== null && <div className="sy-ipa-edit"><label>What you hear<input ref={input} lang="en-fonipa" value={text} spellCheck={false} maxLength={600} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void save(text); }} /></label>
-      <div onMouseDown={(e) => e.preventDefault()}><Chart accent="RP" onPick={add} marks={[['|', 'a pause']]} /></div>
+      <div onMouseDown={(e) => e.preventDefault()}><Chart accent="RP" onPick={add} marks={[['|', 'pause']]} /></div>
       <footer><button type="button" className="btn primary small-btn" disabled={busy} onClick={() => void save(text)}>{busy ? 'Saving…' : 'Save'}</button><button type="button" className="btn small-btn" onClick={() => setText(null)}>Cancel</button>{written && any && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void save('')}>Use what we heard</button>}</footer></div>}
     {error && <p className="sy-poor" role="alert">{error}</p>}
     <p className="sy-hint">{written ? 'You wrote this one. ' : any ? 'This is approximate. We only know English sounds, so a sound from another language shows as the nearest English one. ' : ''}Careful speech is as usual as joined-up speech.</p>

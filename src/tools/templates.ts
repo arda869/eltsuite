@@ -1,6 +1,8 @@
 import { CHART_PRESETS, MAP_PRESETS, cloneFigure } from '../figures/figureTemplates';
 import { newTalk, newWrite, type TalkContent, type WriteContent } from './model';
-import type { FigureTemplate, TalkTemplate, WriteTemplate } from '../startPages/types';
+import { CARDS } from '../../functions/pronunciation/areas.js';
+import { newSay } from '../pronunciation/model';
+import type { FigureTemplate, SayTemplate, TalkTemplate, WriteTemplate } from '../startPages/types';
 
 // What Extra tools can start from: the same maps and charts lessons offer, a few situations and a few writing tasks.
 
@@ -28,3 +30,7 @@ export const WRITE_TEMPLATES: WriteTemplate[] = [
   write('chart', 'Describe a chart', 'With a chart you can change', 'B2', 'The chart shows how people in five cities drink coffee and tea. Describe the main points…', { prompt: 'Describe the main points in the chart, and make comparisons.', minWords: 150, figure: cloneFigure(CHART_PRESETS.find((p) => p.id === 'grouped-bars')!.figure) }),
   write('review', 'A review', 'Say what you think and why', 'B1', 'Write a review of a café or restaurant you know. Would you go again?', { prompt: 'Write a review of a café or restaurant you know. Say what is good, what isn’t, and who would like it.', minWords: 140 }),
 ];
+
+/** What a practice's card shows: two of its words, or its sentence with the word that matters underlined. */
+const FACE: Record<string, [string, string?, string?]> = { ends: ['asked\nmonths'], main: ['I said ', 'two', ' tickets.'], stress: ['pho', 'to', 'graphy'] };
+export const SAY_TEMPLATES: SayTemplate[] = CARDS.map((c) => ({ app: 'pronunciation', id: c.id, name: c.name, about: c.about, group: 'Practices', level: c.level, face: FACE[c.id] ?? [c.pairs[0].join('\n')], title: c.title, say: newSay(c.id) }));

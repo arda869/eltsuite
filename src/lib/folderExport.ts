@@ -399,6 +399,7 @@ export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
     case 'chart':
     case 'talk':
     case 'write':
+    case 'say':
       return toolFile(d);
     case 'flash':
       return flash(d, brand);

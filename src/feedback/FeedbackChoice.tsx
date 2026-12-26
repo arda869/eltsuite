@@ -23,7 +23,7 @@ export function FeedbackChoice({ kind, areas, value, onChange, disabled, marking
   value: Choice;
   onChange: (next: Choice) => void;
   disabled?: boolean;
-  /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. False: there is no mark to choose. */
+  /** Marks that come from the task itself, not from a guide: pronunciation counts the chosen words. */
   marking?: { about: string; note: string };
 }) {
   const id = useId();

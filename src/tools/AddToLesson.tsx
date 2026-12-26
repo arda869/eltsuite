@@ -74,6 +74,7 @@ export function AddToLesson({ d, tool = d.tool, onClose }: { d: SharedDoc; /** W
   const lack = toolMissing(kind, tool);
   const picked = classes?.find((c) => c.id === classId);
   const note = kind === 'write' ? 'It goes in as a writing task. When learners hand in, their texts wait for you here and in the lesson.'
+    : kind === 'say' ? 'Your examples go in with it. When learners send their recordings, they wait for you here and in the lesson.'
     : kind === 'talk' ? 'Learners can start talking as soon as they can open the lesson.'
     : way === 'questions' ? (map ? 'The letters go in as questions. Write the answers in the lesson, so they can be checked.' : 'We make the questions from your figures. You can change them in the lesson.') : '';
   const go = async () => {

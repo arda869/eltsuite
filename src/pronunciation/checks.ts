@@ -54,10 +54,10 @@ export function useBefore(classId: string, learnerUid: string): Before[] {
   const [all, setAll] = useState<Before[]>([]);
   useEffect(() => { setAll([]); return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', learnerUid)), (s) => setAll(s.docs.flatMap((d) => {
     const a = d.data() as AnswerDoc;
-    return Object.entries(a.responses ?? {}).flatMap(([id, r]) => ((r as unknown as { files?: SentTry[] } | null)?.files ?? []).filter((f) => typeof f?.secs === 'number').map((f) => {
+    return Object.entries(a.responses ?? {}).flatMap(([id, r]) => { const files = (r as unknown as { files?: SentTry[] } | null)?.files ?? []; return typeof files[0]?.secs === 'number' ? files.map((f) => ({ id, f })) : []; }).map(({ id, f }) => {
       const words = a.marks?.[id]?.say?.find((b) => b.file === f.id)?.words;
       return { file: f, at: f.at ?? 0, ...(words?.length ? { right: words.filter((w) => w.ok).length, of: words.length, words: words.map((w) => w.word).join(' ') } : {}) };
-    }));
+    });
   }).sort((x, y) => x.at - y.at)), () => {}); }, [classId, learnerUid]);
   return all;
 }

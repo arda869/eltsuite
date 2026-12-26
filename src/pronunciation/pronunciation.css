@@ -68,7 +68,7 @@
 .sy-tries .btn, .sy-sent { margin-left: auto; }
 .sy-sent { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 
-.sy .gf-band, .sy .gf-next { margin: 0 0 16px; }
+.sy .gfb-band, .sy .gfb-next { margin: 0 0 16px; }
 .sy-point { display: block; }
 .sy-point + .sy-point { margin-top: 8px; }
 .sy .sy-heard { margin: 0 0 16px; font: 400 16px/24px var(--serif); }
@@ -92,7 +92,7 @@
 .sy-hint { margin: 0; font: 400 13px/20px var(--sans); color: var(--muted); }
 .sy-hint.is-ask { color: var(--wrong); }
 .sy-pairs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.sy-pairs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; margin: 0; }
+.sy-pairs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 8px; align-items: center; margin: 0; }
 .sy-pairs li::before { content: none; }
 .sy-pairs input { min-width: 0; font-family: var(--serif); }
 .sy-starts { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -199,3 +199,7 @@
 .sy-ipa-small > span { display: block; }
 .sy-ipa-small .sy-ipa-line { color: var(--ink); font-size: 14px; line-height: 24px; }
 @media (max-width: 560px) { .sy-ipa dl > div { grid-template-columns: 1fr; } .sy-ipa dt { line-height: 20px; } }
+/* The practice's own page: what learners see stays beside a long list of words. */
+@media (min-width: 901px) { .xt-two:has(.sy-form) > aside > header { position: sticky; top: 16px; z-index: 1; } .xt-two:has(.sy-form) > aside > .sy { position: sticky; top: 72px; } }
+/* On a phone there is room for the words they practise, not for all of them. */
+@media (max-width: 720px) { .sy-wave > span:not(.on) em { visibility: hidden; } .sy-wave > span { overflow: visible; } .sy-ipa header small { flex: 1 0 100%; order: 3; } .sy-ipa > header h3 { flex: 1; } }

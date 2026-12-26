@@ -1,16 +1,17 @@
 import type { ChartFigure, Figure, MapFigure } from '../figures/figures';
+import { newSay, sayMissing, sayOf, type SayAttrs } from '../pronunciation/model';
 import { cleanFeedback, feedbackMissing, newFeedback, type FeedbackChoice } from '../../functions/ai/feedback-choice.js';
 
-// The extra tools' files: a map, a chart, a situation to talk about with an AI partner, and a writing task. Each is a
+// The extra tools' files: a map, a chart, a situation to talk about with an AI partner, a writing task and a pronunciation practice. Each is a
 // file in My Files. Its content is in one field, `tool`, and a lesson always gets a copy of it.
 
-export type ToolKind = 'map' | 'chart' | 'talk' | 'write';
-export const TOOL_KINDS: ToolKind[] = ['write', 'map', 'chart', 'talk'];
+export type ToolKind = 'map' | 'chart' | 'talk' | 'write' | 'say';
+export const TOOL_KINDS: ToolKind[] = ['write', 'map', 'chart', 'talk', 'say'];
 export const isTool = (k: unknown): k is ToolKind => TOOL_KINDS.includes(k as ToolKind);
 
 export type TalkContent = { /** What learners get back. */ feedback: FeedbackChoice; scenario: string; learnerRole: string; partnerRole: string; level: string; seconds: number };
 export type WriteContent = { /** What learners get back. */ feedback: FeedbackChoice; prompt: string; minWords: number | null; level: string; /** “media:<id>” kept with the file, or a web address. */ picture?: string; pictureAlt?: string; pictureCredit?: string; figure?: Figure };
-export type ToolContent = { figure?: Figure; talk?: TalkContent; write?: WriteContent };
+export type ToolContent = { figure?: Figure; talk?: TalkContent; write?: WriteContent; say?: Omit<SayAttrs, 'id'> };
 /** A lesson that has a copy of this file. */
 export type UsedIn = { classId: string; className: string; itemId: string; lesson: string; taskId: string; nodeId: string; at: number };
 
@@ -22,6 +23,7 @@ export const newWrite = (): WriteContent => ({ feedback: newFeedback(), prompt: 
 /** Whatever was kept, made whole. */
 export const talkOf = (t?: ToolContent | null): TalkContent => ({ ...newTalk(), ...t?.talk, feedback: cleanFeedback(t?.talk?.feedback) ?? newFeedback() });
 export const writeOf = (t?: ToolContent | null): WriteContent => ({ ...newWrite(), ...t?.write, feedback: cleanFeedback(t?.write?.feedback) ?? newFeedback() });
+export const sayIn = (t?: ToolContent | null): SayAttrs => (t?.say ? sayOf(t.say) : { ...newSay(), id: '' });
 export const chartOf = (t?: ToolContent | null) => (t?.figure?.kind === 'chart' ? (t.figure as ChartFigure) : null);
 export const mapOf = (t?: ToolContent | null) => (t?.figure?.kind === 'map' ? (t.figure as MapFigure) : null);
 
@@ -30,6 +32,7 @@ export function toolMissing(kind: ToolKind, t?: ToolContent | null): string {
     const a = talkOf(t);
     return !a.scenario.trim() ? 'Write the situation first.' : !a.learnerRole.trim() || !a.partnerRole.trim() ? 'Say who the two people are first.' : feedbackMissing(a.feedback);
   }
+  if (kind === 'say') return sayMissing(sayIn(t));
   if (kind === 'write') {
     const a = writeOf(t);
     return !a.prompt.trim() ? 'Write the task first.' : feedbackMissing(a.feedback);
@@ -46,11 +49,12 @@ export function usedLine(used?: Record<string, UsedIn>): string {
   return `${all[0].className}, ${all[0].lesson}${rest ? ` and ${rest} more` : ''}`;
 }
 
-export const TOOL: Record<ToolKind, { app: 'writing' | 'maps' | 'charts' | 'talks'; name: string; to: string; thing: string }> = {
+export const TOOL: Record<ToolKind, { app: 'writing' | 'maps' | 'charts' | 'talks' | 'pronunciation'; name: string; to: string; thing: string }> = {
   write: { app: 'writing', name: 'Writing feedback', to: '/writing-feedback', thing: 'writing task' },
   map: { app: 'maps', name: 'Map maker', to: '/map-maker', thing: 'map' },
   chart: { app: 'charts', name: 'Chart maker', to: '/chart-maker', thing: 'chart' },
   talk: { app: 'talks', name: 'AI conversation', to: '/ai-conversation', thing: 'conversation' },
+  say: { app: 'pronunciation', name: 'Pronunciation', to: '/pronunciation', thing: 'pronunciation practice' },
 };
 
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */

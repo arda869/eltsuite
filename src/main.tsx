@@ -403,6 +403,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />
           <Route path="/ai-conversation" element={<TeacherOnly><AppGate app="files"><AppFiles key="talks" app="talks" /></AppGate></TeacherOnly>} />
+          <Route path="/pronunciation" element={<TeacherOnly><AppGate app="files"><AppFiles key="pronunciation" app="pronunciation" /></AppGate></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppGate app="collab"><AppFiles app="collab" /></AppGate></TeacherOnly>} />
           <Route path="/reading" element={<TeacherOnly><AppGate app="files"><AppFiles app="reading" /></AppGate></TeacherOnly>} />

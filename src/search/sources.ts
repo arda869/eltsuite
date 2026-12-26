@@ -41,7 +41,7 @@ const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' 
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
 const OLD_NAMES: Record<string, string> = { timetable: 'Timetable Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const APP_OF_KIND: Record<string, string> = { doc: 'collab', pdf: 'pdf', lesson: 'lessons', minigame: 'minigames' };
-const DOC_ICON: Record<string, string> = { map: 'maps', chart: 'charts', talk: 'talks', write: 'writing', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
+const DOC_ICON: Record<string, string> = { map: 'maps', chart: 'charts', talk: 'talks', write: 'writing', say: 'pronunciation', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
   ['Settings', '/settings', 'Your name, picture, password, appearance, notifications and more'],

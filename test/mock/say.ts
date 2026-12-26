@@ -10,7 +10,7 @@ export const mockSpeech = async () => {
   const mode = sessionStorage.getItem('mockSay');
   if (!mode) throw new NotSetUp();
   return { name: 'stand-in', async assess({ text }: { text: string }) {
-    let t = 0.3;
+    let t = 0.9;
     const words = wordsOf(text).map(({ word }) => {
       if (word === 'but') t += 0.4; // a pause at the comma
       const start = t, sounds = (SOUNDS[word] ?? word.split('')).map((expected) => {
@@ -22,4 +22,10 @@ export const mockSpeech = async () => {
     });
     return { service: 'stand-in', seconds: t, words };
   } };
+};
+
+// The server's file reads recordings with Node's Buffer, which a browser doesn't have.
+(globalThis as Record<string, unknown>).Buffer ??= {
+  from: (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)),
+  concat: (all: Uint8Array[]) => { const out = new Uint8Array(all.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of all) { out.set(x, at); at += x.length; } return out; },
 };

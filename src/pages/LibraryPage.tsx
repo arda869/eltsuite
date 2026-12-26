@@ -29,7 +29,7 @@ const NEW: { label: string; kind: DocKind; ltype?: LType; mode?: LessonMode; ico
   { label: 'Collab document', kind: 'doc', icon: 'discuss', hint: 'Written together, live' },
   { label: 'Flashcards', kind: 'flash', icon: 'pick', hint: 'A set of cards to study' },
   { label: 'Minigame', kind: 'minigame', icon: 'minigames', hint: 'A short game from words and clues' },
-  ...TOOL_KINDS.map((k) => ({ label: KIND_LABEL[k], kind: k as DocKind, icon: TOOL[k].app, hint: { write: 'Learners write, you give feedback', map: 'A map or a plan', chart: 'A chart or a table', talk: 'Learners talk to an AI partner' }[k] })),
+  ...TOOL_KINDS.map((k) => ({ label: KIND_LABEL[k], kind: k as DocKind, icon: TOOL[k].app, hint: { write: 'Learners write, you give feedback', map: 'A map or a plan', chart: 'A chart or a table', talk: 'Learners talk to an AI partner', say: 'Learners say words and record a sentence' }[k] })),
   { label: 'Reading Journal', kind: 'pd', icon: 'notebook', hint: 'Sources and notes for teachers' },
 ];
 
