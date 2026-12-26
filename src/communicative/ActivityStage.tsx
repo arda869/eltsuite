@@ -59,10 +59,10 @@ const vars = (v: Record<string, string | number>) => v as CSSProperties;
 const initials = (name: string) => name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export function Picture({ item }: { item: ActivityItem }) {
+export function Picture({ item, givesWay }: { item: ActivityItem; /** It is drawn smaller to leave the words their room (FitBox), and keeps its place while it loads. */ givesWay?: boolean }) {
   const src = useImageSrc(useContext(MediaClass), item.picture?.src ?? '');
   const layout = item.picture?.layout && item.picture.layout !== 'above' ? item.picture.layout : '';
-  const img = useRef<HTMLImageElement>(null);
+  const img = useRef<HTMLImageElement & HTMLSpanElement>(null);
   // The card holding the picture is marked, so its style needs no :has() rule. An unanchored one made
   // the browser restyle every element on the page at each change, which slowed opening any task.
   useLayoutEffect(() => {
@@ -71,7 +71,10 @@ export function Picture({ item }: { item: ActivityItem }) {
     card.dataset.pic = layout;
     return () => { delete card.dataset.pic; };
   }, [layout, src]);
-  return src ? <img ref={img} className={`ca-pic${layout && ` pl-${layout}`}`} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
+  const cls = `ca-pic${layout && ` pl-${layout}`}`, gives = givesWay ? '' : undefined;
+  // Its place is kept while it loads, so the card a learner is reading doesn't change under them.
+  if (!src && givesWay && item.picture?.src) return <span ref={img} className={cls} data-gives-way="" role="img" aria-label={item.picture.alt} />;
+  return src ? <img ref={img} className={cls} data-gives-way={gives} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }
 function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); if (!picture.src) return <p className="ca-spot-none">No picture yet. Add one at the right.</p>; return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
 function Useful({ text, item }: { text?: string; item?: ActivityItem }) {
@@ -368,7 +371,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
           <NSelect className="ca-deal-all" value="" disabled={busy} aria-label="Give everyone the same card" onChange={e => { if (e.target.value) send({ type: 'assign', assignments: Object.fromEntries(s.people.map(p => [p.id, [e.target.value]])) }); }}><option value="">Same card for everyone…</option>{c.items.map((item, n) => <option key={item.id} value={item.id}>{item.title || item.picture?.alt || `Card ${n + 1}`}</option>)}</NSelect>
         </span></div>
         {s.people.length ? <div className="ca-deal-rows">{s.people.map(p => <div key={p.id} className="ca-deal-row"><span className="avatar c" style={vars({ '--c': playerColour(colours[p.id]) })}>{initials(p.name)}</span><b className="ca-deal-name">{p.name}</b><span className="ca-deal-cards" role="radiogroup" aria-label={`Card for ${p.name}`}>{c.items.map((item, n) => { const on = s.assignments[p.id]?.[0] === item.id; return <button key={item.id} type="button" role="radio" aria-checked={on} className={`ca-deal-chip ${on ? 'on' : ''}`} disabled={busy} onClick={() => send({ type: 'assign', assignments: { ...s.assignments, [p.id]: [item.id] } })}><small>{item.cardType === 'secret' ? 'Secret' : item.cardType ?? 'Character'}</small>{item.title || item.picture?.alt || `Card ${n + 1}`}</button>; })}</span></div>)}</div> : <p className="hint">Learners appear here as they join. Then deal the cards.</p>}
-      </div>}{(() => { const one = c.items.length === 1 && (teacher || c.settings.sameCard); const face = (item: ActivityItem) => <div className="ca-cue"><span className="eyebrow accent">{item.cardType === 'secret' ? 'Secret objective' : item.cardType ?? 'Character'}</span><div className="ca-cue-title"><FieldWords item={item} field="title" text={item.title} classId={classId} /></div><div className="ca-cue-text"><Picture item={item}/>{renderItem ? renderItem(item) : <p><MainWords item={item} text={plainText(item.content)} classId={classId} /></p>}</div><Useful text={item.useful || c.settings.useful} item={item.useful ? item : undefined} /></div>; return <div className={'ca-cues' + (one ? ' ca-cues-one' : '')}>{c.items.map(item => one ? <div key={item.id} className="ca-cue-open">{face(item)}</div> : <Private key={item.id} label={teacher ? `${s.people.filter(p => s.assignments[p.id]?.includes(item.id)).map(p => p.name).join(', ') || 'Not assigned'} · ${item.cardType ?? 'character'}` : s.phase === 'revealed' ? undefined : 'Only you can see this'}>{face(item)}</Private>)}</div>; })()}</> : <Wait title="Your card is on its way">Your teacher will give you a role.</Wait>;
+      </div>}{(() => { const one = c.items.length === 1 && (teacher || c.settings.sameCard); const face = (item: ActivityItem) => <div className="ca-cue"><span className="eyebrow accent">{item.cardType === 'secret' ? 'Secret objective' : item.cardType ?? 'Character'}</span><div className="ca-cue-title"><FieldWords item={item} field="title" text={item.title} classId={classId} /></div><div className="ca-cue-text"><Picture item={item} givesWay/>{renderItem ? renderItem(item) : <p><MainWords item={item} text={plainText(item.content)} classId={classId} /></p>}</div><Useful text={item.useful || c.settings.useful} item={item.useful ? item : undefined} /></div>; return <div className={'ca-cues' + (one ? ' ca-cues-one' : '')}>{c.items.map(item => one ? <div key={item.id} className="ca-cue-open">{face(item)}</div> : <Private key={item.id} label={teacher ? `${s.people.filter(p => s.assignments[p.id]?.includes(item.id)).map(p => p.name).join(', ') || 'Not assigned'} · ${item.cardType ?? 'character'}` : s.phase === 'revealed' ? undefined : 'Only you can see this'}>{face(item)}</Private>)}</div>; })()}</> : <Wait title="Your card is on its way">Your teacher will give you a role.</Wait>;
       break;
     case 'ranking':
       inner = <>{ranked()}<Useful text={c.settings.useful} />{agreement}</>;

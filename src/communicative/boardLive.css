@@ -4,7 +4,8 @@
 .ca .ca-board-wrap.bg { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 16px; align-items: stretch; flex: 1; min-height: 0; }
 .ca .ca-board-wrap.bg > .as-side { position: static; min-width: 0; }
 .ca .ca-board-wrap.bg .bg-board { contain: size; display: grid; place-items: center; min-width: 0; min-height: 0; }
-.ca:not([data-fit]) .bg .bg-board { aspect-ratio: 3 / 2; }
+/* As wide as its column, never wider: beside a tall side its height alone would make it so, over the side. */
+.ca:not([data-fit]) .bg .bg-board { width: 100%; aspect-ratio: 3 / 2; }
 @media (max-width: 1360px) { .ca .ca-board-wrap.bg { grid-template-columns: minmax(0, 1fr) 256px; gap: 12px; } .ca .ca-board-wrap.bg > .as-side { padding: 12px; gap: 12px; } }
 
 /* The side: the die is the button. */

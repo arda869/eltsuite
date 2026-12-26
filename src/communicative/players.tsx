@@ -65,14 +65,21 @@ export function PlayersRow({ people, colours, activeId, selfId, max = 7, label =
  * The card in the middle of an activity: the question, prompt or card the learner is on, in large
  * type. `changeKey` changes when what it shows changes, and the card comes in softly.
  */
+/** Whether a prompt card's words are all inside the card, with its padding under them. */
+export function promptFits(words: HTMLElement) {
+  const card = words.parentElement!;
+  return words.offsetTop + words.scrollHeight <= card.clientHeight - (parseFloat(getComputedStyle(card).paddingBottom) || 0) + 1;
+}
+
 export function PromptCard({ kicker, number, numberLabel, icon, changeKey, children, quiet = false, guide = false }: { kicker?: ReactNode; number?: ReactNode; numberLabel?: string; icon?: ReactNode; changeKey?: string | number; children: ReactNode; quiet?: boolean; /** What to do now, in a calm size: the activity itself is the large thing. */ guide?: boolean }) {
   const text = useRef<HTMLDivElement>(null);
   // The words are as large as the card allows, and never smaller than a learner can read (14 px).
   useLayoutEffect(() => {
     const el = text.current; if (!el) return;
-    const fit = () => { for (const size of guide ? [18, 16, 15, 14] : [26, 23, 20, 18, 16, 15, 14]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1) break; } };
+    // What to do is a card as tall as its words, up to the room there is: it is the card that would be too small.
+    const fit = () => { for (const size of guide ? [18, 16, 15, 14] : [26, 23, 20, 18, 16, 15, 14]) { el.style.fontSize = size + 'px'; if ((guide ? promptFits(el) : el.scrollHeight <= el.clientHeight + 1) && el.scrollWidth <= el.clientWidth + 1) break; } };
     fit();
-    const ro = new ResizeObserver(fit); ro.observe(el);
+    const ro = new ResizeObserver(fit); ro.observe(el); if (guide && el.parentElement?.parentElement) ro.observe(el.parentElement.parentElement);
     return () => ro.disconnect();
   });
   return <div className={`prc-card ${quiet ? 'quiet' : ''} ${guide ? 'prc-guide' : ''}`} key={changeKey}>
@@ -206,6 +213,8 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
  * floor); content that still does not fit is shown a page at a time, with the page's number and arrows.
  * Off (a phone, a preview with no frame) it only keeps the 14 px floor and the page scrolls as usual.
  */
+/** The least height a picture that gives way to the words is drawn at. */
+export const LEAST_PICTURE = 120;
 export function FitBox({ on = true, className = '', children }: { on?: boolean; className?: string; children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(1), [page, setPage] = useState(0), [live, setLive] = useState(false);
@@ -235,7 +244,7 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
         }
       }
     };
-    const clear = () => { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; };
+    const clear = () => { i.style.zoom = ''; i.style.height = ''; i.style.columnWidth = ''; i.style.columnGap = ''; i.style.columnFill = ''; i.style.removeProperty('--pic-tall'); };
     const sign = () => `${o.clientHeight}:${o.clientWidth}:${Math.round(i.getBoundingClientRect().height)}:${i.childElementCount}:${i.textContent?.length ?? 0}`;
     const fit = () => {
       raf = 0;
@@ -254,6 +263,11 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
       const k = (o.offsetHeight && o.getBoundingClientRect().height / o.offsetHeight) || 1;
       const tall = () => i.getBoundingClientRect().height / k;
       let z = 1, n = 1;
+      // A picture beside words gives way first (a cue card): as tall as leaves room for them, never too small to see.
+      if (tall() > H + 1 && i.querySelector('[data-gives-way]')) {
+        const most = Math.max(...[...i.querySelectorAll<HTMLElement>('[data-gives-way]')].map(p => p.offsetHeight));
+        for (let h = Math.min(most, H); ; h -= 12) { i.style.setProperty('--pic-tall', Math.max(LEAST_PICTURE, h) + 'px'); if (tall() <= H + 1 || h <= LEAST_PICTURE) break; }
+      }
       if (tall() > H + 1) {
         z = Math.max(0.875, Math.min(1, H / tall())); i.style.zoom = String(z); floor(z);
         if (tall() > H + 1 && z > 0.875) { z = 0.875; i.style.zoom = String(z); floor(z); }

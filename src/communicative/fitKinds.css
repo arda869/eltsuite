@@ -46,6 +46,9 @@
 
 /* One cue card, the same for everyone: an open card, with no private band. */
 .ca-cue-open { border-radius: 16px; background: var(--paper); border: 1.5px solid var(--hair); padding: 16px 20px; }
+/* A cue card's picture is as tall as leaves its words on the same page (--pic-tall, FitBox). */
+.fb-on .ca-cue .ca-pic[data-gives-way] { width: min(100%, calc(var(--pic-tall, 100cqh) * 4 / 3)); }
+.fb-on .ca-cue .ca-pic.pl-beside[data-gives-way] { width: min(40%, calc(var(--pic-tall, 100cqh) * 4 / 3)); }
 .fb-on .ca-cues-one { max-width: 720px; margin-inline: auto; }
 /* In a small square the clue number keeps its corner and the letter moves clear of it. */
 .fb-on .ca-tg-cw .pq-cw-n { font-size: 8px; line-height: 1; top: 1px; left: 2px; }
