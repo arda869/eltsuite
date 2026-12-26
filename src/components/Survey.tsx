@@ -2,7 +2,7 @@ import { AttrWords } from '../communicative/richText';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useDraft } from '../lib/drafts';
 import { readSurveyDraft } from '../lib/surveyWork';
-import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, submitSurvey, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
+import { downloadCsv, FACES, optionsOf, PROFILE_KEY, shareResults, shownQuestions, shownResponses, submitSurvey, surveyAnswers, surveyCounts, summarise, summariseScored, THUMBS, toCsv, useMySurvey, useResponses, useSharedResults, type QResult, type SurveyAnswer, type SurveyQ, type Summary } from '../lib/survey';
 import { cleanProfiles, isScored, profileFor, rangeText, surveyScore, type SurveyProfile } from '../lib/surveyScore';
 import './survey-score.css';
 
@@ -226,6 +226,7 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId, more 
   const anonymous = !!attrs.anonymous;
   // A scored questionnaire: answers carry points and the total has a description.
   const profiles = isScored(attrs) ? cleanProfiles(attrs.profiles) : undefined;
+  // Each part turns the saved places of the choices into the ones shown, and back when it saves (lib/keptPlaces.ts).
   return (
     <section className="sv-block" data-point-own data-survey-id={attrs.id}>
       <span className="sv-head">
@@ -238,7 +239,8 @@ export function SurveyBlock({ attrs, classId, me, teacher, itemId, taskId, more 
   );
 }
 
-function PreviewSurvey({ questions, profiles, rich }: { questions: SurveyQ[]; profiles?: SurveyProfile[]; rich?: Record<string, unknown> }) {
+function PreviewSurvey({ questions: saved, profiles, rich }: { questions: SurveyQ[]; profiles?: SurveyProfile[]; rich?: Record<string, unknown> }) {
+  const questions = useMemo(() => shownQuestions(saved), [saved]);
   const [a, setA] = useState<Record<string, SurveyAnswer>>({});
   const total = profiles ? surveyScore(questions, a) : null;
   return (
@@ -257,13 +259,14 @@ function PreviewSurvey({ questions, profiles, rich }: { questions: SurveyQ[]; pr
   );
 }
 
-export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, itemId, taskId, more, onDone, profiles, rich }: { more?: boolean; /** The survey's own attributes, for questions with their marks. */ rich?: Record<string, unknown>; classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
+export function LearnerSurvey({ classId, surveyId, questions: saved, anonymous, me, itemId, taskId, more, onDone, profiles, rich }: { more?: boolean; /** The survey's own attributes, for questions with their marks. */ rich?: Record<string, unknown>; classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; me: Me; itemId?: string; taskId?: string; onDone?: () => void; profiles?: SurveyProfile[] }) {
   const { done, mine, score: savedScore } = useMySurvey(classId, surveyId, me.uid, anonymous);
+  const questions = shownQuestions(saved);
   // What is being answered stays until it is sent, also when the learner leaves the task or the page.
   const [draft, setDraft] = useDraft(`survey:${classId}:${surveyId}:${me.uid}`);
   const [sent, setSent] = useState<Record<string, SurveyAnswer> | null>(null);
-  const a = useMemo(() => readSurveyDraft(draft, questions) ?? sent ?? mine ?? {}, [draft, sent, mine]); // eslint-disable-line react-hooks/exhaustive-deps
-  const answer = (id: string, v: SurveyAnswer) => setDraft(JSON.stringify({ ...a, [id]: v }));
+  const a = useMemo(() => surveyAnswers(saved, readSurveyDraft(draft, saved) ?? sent ?? mine ?? {}, 'shown'), [draft, sent, mine, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answer = (id: string, v: SurveyAnswer) => setDraft(JSON.stringify(surveyAnswers(saved, { ...a, [id]: v }, 'stored')));
   const [editing, setEditing] = useState(!!draft && !anonymous);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -277,8 +280,9 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
     setBusy(true);
     setSendError('');
     try {
-      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers: a, more, ...(total?.complete ? { score: total.score } : {}) });
-      setSent(a);
+      const answers = surveyAnswers(saved, a, 'stored');
+      await submitSurvey(classId, { surveyId, itemId, taskId, anonymous, uid: me.uid, learnerId: me.learnerId, name: me.name, answers, more, ...(total?.complete ? { score: total.score } : {}) });
+      setSent(answers);
       setDraft('');
       setEditing(false);
       onDone?.();
@@ -304,7 +308,7 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
             Change my answers
           </button>
         )}
-        {shared && <ResultsView questions={questions} summary={shared} profiles={profiles} />}
+        {shared && <ResultsView questions={questions} summary={surveyCounts(saved, shared, 'shown')} profiles={profiles} />}
       </div>
     );
   return (
@@ -331,14 +335,14 @@ export function LearnerSurvey({ classId, surveyId, questions, anonymous, me, ite
   );
 }
 
-export function TeacherResults({ classId, surveyId, questions, anonymous, title, profiles }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; title: string; profiles?: SurveyProfile[] }) {
-  const responses = useResponses(classId, surveyId);
+export function TeacherResults({ classId, surveyId, questions: saved, anonymous, title, profiles }: { classId: string; surveyId: string; questions: SurveyQ[]; anonymous: boolean; title: string; profiles?: SurveyProfile[] }) {
+  const questions = shownQuestions(saved), responses = shownResponses(saved, useResponses(classId, surveyId));
   const shared = useSharedResults(classId, surveyId);
   const summary = profiles ? summariseScored(questions, responses, profiles) : summarise(questions, responses);
   // Keep shared results up to date while they are shown to the class.
-  const sig = JSON.stringify(summary);
+  const toShare = surveyCounts(saved, summary, 'stored'), sig = JSON.stringify(toShare);
   useEffect(() => {
-    if (shared) shareResults(classId, surveyId, summary).catch(() => {});
+    if (shared) shareResults(classId, surveyId, toShare).catch(() => {});
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="sv-teacher">
@@ -347,7 +351,7 @@ export function TeacherResults({ classId, surveyId, questions, anonymous, title,
           {responses.length} {responses.length === 1 ? 'answer' : 'answers'}
           {anonymous ? ' · anonymous' : ''}
         </span>
-        <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : summary)}>
+        <button type="button" className={'btn small-btn' + (shared ? ' on-accent' : '')} onClick={() => shareResults(classId, surveyId, shared ? null : toShare)}>
           {shared ? 'Shown to the class · hide' : 'Show results to the class'}
         </button>
         <button type="button" className="btn small-btn" disabled={!responses.length} onClick={() => downloadCsv(title, toCsv(questions, responses, anonymous, profiles))} data-tip="Opens in a spreadsheet">

@@ -71,13 +71,13 @@ jobs:
       - name: Lesson AI checks
         run: node --test test/ai/*.test.mjs test/survey-integrity.mjs
       - name: Copies, sharing, menus, sounds and PDFs keep working
-        run: node --test test/chat-privacy.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/drafts.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs
+        run: node --test test/chat-privacy.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/days.test.mjs test/drafts.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs
       - name: Recording and speaking checks
         run: node --test test/speech/*.test.mjs
       - name: Push registration and delivery regression checks
         run: node test/push-notifications.mjs
       - name: Invitation template and delivery checks
-        run: node test/invitation-emails.mjs && node test/invitation-delivery.mjs
+        run: node test/invitation-emails.mjs && node test/invitation-delivery.mjs && node --test functions/test/invite-code-names.mjs
       - name: Class email reply boundaries
         run: node --test test/mail-replies.mjs
       - name: Account email privacy and retry checks
@@ -121,7 +121,9 @@ jobs:
       - name: Live classroom security boundaries
         run: |
           node test/collab-access.mjs
-          npx --yes firebase-tools@14 emulators:exec --only database --project demo-phase2-security "node test/security-phase2-rtdb.mjs && node test/collab-comment-rules.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only database --project demo-phase2-security "node test/security-phase2-rtdb.mjs && node test/collab-comment-rules.mjs && node test/collab-suggest-rules.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.notebook.json --project demo-notebook "node test/collab-suggest-access.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore,database --config firebase.document-owner.json --project demo-document-owner "node test/document-owner.mjs"
       - name: Per-user AI allowance transactions and security
         run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-ai-allowances "node test/ai/feature-usage-integration.mjs && node test/ai/costs-integration.mjs"
       - name: Help assistant checks
@@ -174,6 +176,7 @@ jobs:
       - name: Collab like a word processor, out to Word and PDF and back (Firebase simulated)
         timeout-minutes: 10
         run: |
+          node scripts/sync-collab-shape.mjs --check
           node --test test/collab-*.test.mjs test/word-compare.test.mjs
           node test/collab-word-objects-ui.mjs
       - name: PDF OCR, repeated-match search and searchable download
@@ -311,7 +314,7 @@ jobs:
           . functions/.env.lesson-lit
           set +a
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteClass,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:openClassNotebook,functions:notebookLessonChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:convertVideo,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:flashcardDrafts,functions:lessonPlanDraft,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes,functions:minigameLink,functions:minigamePlay,functions:tidyMinigames,functions:mediaPage,functions:recordingBinned,functions:lessonRecording,functions:lessonSession,functions:tidyLessonSessions --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
+          npx --yes firebase-tools@14 deploy --only functions:saveSuggestions,functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:deleteClass,functions:deleteConversation,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:openClassNotebook,functions:notebookLessonChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:convertVideo,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:flashcardDrafts,functions:lessonPlanDraft,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:helpAssistant,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes,functions:minigameLink,functions:minigamePlay,functions:tidyMinigames,functions:mediaPage,functions:recordingBinned,functions:lessonRecording,functions:lessonSession,functions:tidyLessonSessions --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/assistant-deploy.log" || { echo '::error::Firebase did not confirm the assistant deployment completed.'; exit 1; }
           node scripts/check-learning-binding.mjs
           node functions/games/check-connection.mjs
@@ -410,6 +413,16 @@ jobs:
           grep -q 'Deploy complete!' "$RUNNER_TEMP/fn.log" || { echo '::error::Firebase did not confirm the server function deployment completed.'; exit 1; }
           node functions/notifications/check-binding.mjs
           node scripts/check-learning-binding.mjs
+
+      # People who can only suggest had a grant to write until the server checked their suggestions. This only says
+      # what working their access out again would change; it writes nothing. The step that writes comes in a release
+      # of its own, once these numbers have been looked at.
+      - name: What working out document access again would change (nothing is written)
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/collab-suggest-access.mjs
 
       - name: Deploy Firestore indexes and expiry policies
         env:

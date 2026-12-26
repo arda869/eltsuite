@@ -33,7 +33,10 @@ export async function voiceOverKept(s, base) {
   await p.keyboard.press('Space'); await kept(p).waitFor({ timeout: 30000 }); assert.equal((await names(p)).length, before);
   await p.reload(); await kept(p).waitFor({ timeout: 60000 });
   const [file] = await Promise.all([p.waitForEvent('download'), btn(kept(p), 'Download').click()]); assert.match(file.suggestedFilename(), /\.(webm|mp4|m4a|ogg)$/);
-  await btn(kept(p), 'Add it').click(); await kept(p).waitFor({ state: 'detached', timeout: 30000 }); assert.equal((await names(p)).length, before + 1);
+  await btn(kept(p), 'Add it').click(); await kept(p).waitFor({ state: 'detached', timeout: 30000 });
+  // It goes from there as soon as it is asked for, and is on the timeline once it has been sent.
+  for (let i = 0; i < 100 && (await names(p)).length === before; i++) await p.waitForTimeout(200);
+  assert.equal((await names(p)).length, before + 1); assert.equal(await kept(p).count(), 0);
 }
 
 export async function togetherKept(s, base) {

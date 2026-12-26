@@ -4,10 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 const stub = { name: 'stub', setup(b) {
-  b.onResolve({ filter: /lib\/firebase$|^firebase\/database$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+  b.onResolve({ filter: /lib\/firebase$|^firebase\/(database|functions)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
   b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ loader: 'js', contents: `
     const s = globalThis.__db, at = (p) => ({ p });
-    export const rtdb = {}, db = {}, auth = {};
+    export const rtdb = {}, db = {}, auth = {}, app = {};
     export const ref = (_, p) => at(p), child = (r, p) => at(r.p + '/' + p), serverTimestamp = () => 1, query = (r) => r, limitToLast = () => 0, orderByChild = () => 0, startAt = () => 0, orderByKey = () => 0, startAfter = () => 0;
     const snap = (v) => ({ val: () => v ?? null, exists: () => v != null, forEach: (f) => Object.entries(v ?? {}).forEach(([k, x]) => f({ key: k, val: () => x })) });
     export const get = async (r) => (s.reads.push(r.p), snap(s.read(r.p)));
@@ -15,6 +15,7 @@ const stub = { name: 'stub', setup(b) {
     export const set = async (r, v) => { if (s.offline) await new Promise(() => {}); s.write(r.p, v); };
     export const update = async (r, v) => { for (const [k, x] of Object.entries(v)) s.write(r.p + '/' + k, x); };
     export const remove = async (r) => s.write(r.p, null);
+    export const functions = {}, getFunctions = () => ({}), httpsCallable = () => async () => ({ data: { status: 'ok' } });
     export const runTransaction = async () => ({ committed: true });
     export const onValue = () => () => {}, onChildAdded = () => () => {}, onChildChanged = () => () => {}, onChildRemoved = () => () => {}, onDisconnect = () => ({ remove: async () => {}, set: async () => {} });
   ` }));

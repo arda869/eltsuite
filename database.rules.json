@@ -138,6 +138,9 @@
             ".write": "auth != null && auth.uid === $uid && (root.child('collabAccess').child($doc).child('read').child(auth.uid).val() === true || (root.child('collabAccess').child($doc).child('peer').child(auth.uid).val() === true && root.child('collab').child($doc).child('flags').child('shared').val() === true))"
           }
         },
+        "ids": {
+          ".write": false
+        },
         "init": {
           ".write": "auth != null && !data.exists() && root.child('collabAccess').child($doc).child('edit').child(auth.uid).val() === true"
         },

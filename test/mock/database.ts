@@ -1,4 +1,4 @@
-import { load, mutate, subscribe } from './store';
+import { load, mutate, serverSkew, serverTime, subscribe } from './store';
 type Ref = { path: string; limit?: number };
 export const limitToLast = (limit: number) => ({ limit });
 export const query = (r: Ref, ...constraints: { limit?: number }[]) => ({ ...r, ...Object.assign({}, ...constraints) });
@@ -30,7 +30,7 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
   let last = '';
   const fire = () => {
     // The stand-in is always connected.
-    const raw = r.path === '.info/connected' ? true : getAt(tree(), r.path) ?? null;
+    const raw = r.path === '.info/connected' ? true : r.path === '.info/serverTimeOffset' ? serverSkew() : getAt(tree(), r.path) ?? null;
     const v = r.limit && raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).slice(-r.limit)) : raw;
     const j = JSON.stringify(v);
     if (j === last) return;
@@ -51,7 +51,7 @@ export async function remove(r: Ref) {
   return set(r, null);
 }
 export const onDisconnect = () => ({ set: async () => {}, remove: async () => {}, update: async () => {}, cancel: async () => {} });
-export const serverTimestamp = () => Date.now();
+export const serverTimestamp = () => serverTime();
 export async function get(r: Ref) {
   const v = getAt(tree(), r.path) ?? null;
   return { val: () => (v === null ? null : JSON.parse(JSON.stringify(v))), exists: () => v !== null };

@@ -1,3 +1,4 @@
+import { dayDiff, daysAgo } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
@@ -38,10 +39,10 @@ const greeting = () => {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 };
-const dayOf = (ms: number) => Math.round((new Date(ms).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+const dayOf = (ms: number) => dayDiff(Date.now(), ms);
 const when = (ms: number) => {
   const days = dayOf(ms);
-  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', ...(days > 6 ? { day: 'numeric', month: 'short' } : {}) })}, ${time(ms)}`;
+  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', ...(days > 6 ? { day: 'numeric', month: 'short' } : {}) })}, ${time(ms)}`;
 };
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -49,8 +50,7 @@ const ago = (ms: number) => {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
-  const d = Math.round(h / 24);
-  return d === 1 ? 'yesterday' : `${d} days ago`;
+  return daysAgo(ms);
 };
 
 // Everything you can make, in the Make menu, and the app it is made in.
@@ -128,7 +128,7 @@ export function HomePage() {
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: c.title || c.members.filter((m) => m !== uid).map((m) => c.names[m]).join(', ') || 'Chat', sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
       ...(withClasses ? [...(hand ?? [])] : []).sort((a, b) => b.at - a.at).slice(0, 4).map((h) => ({ key: 'h' + h.classId + h.id, icon: 'upload', title: `${h.learner} handed in ${h.name}`, sub: `${h.className} · ${ago(h.at)}`, to: `/class/${h.classId}` })),
-      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} is due ${when(i.due!).replace(/, .*$/, '').toLowerCase()}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
+      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${i.due! < now ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
   }, [chats, hand, active, items, uid, withClasses]);
 

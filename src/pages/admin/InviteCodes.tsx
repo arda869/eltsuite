@@ -10,7 +10,7 @@ import { ask } from '../../lib/ask';
 import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
 import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
-import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, type InviteAccess, type InviteCode } from '../../lib/codes';
+import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, useCodeUses, type InviteAccess, type InviteCode } from '../../lib/codes';
 import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, plural, useNote } from './ui';
 import { setSignUpOpen, useSignUp } from '../../lib/signup';
 import { deleteInvitationRequest, inviteFromRequest, useInvitationRequests, type InvitationRequest } from '../../lib/invitationRequests';
@@ -54,6 +54,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   const { user, profile } = useAuth();
   const superView = !org; // Super Admin: every code, for any organisation
   const list = useCodes(true, org?.id ?? null);
+  const codeUses = useCodeUses(true, org?.id ?? null);
   const [access, setAccess] = useState<InviteAccess>({});
   const [editing, setEditing] = useState<{ code: string; access: InviteAccess } | null>(null);
   const [savingAccess, setSavingAccess] = useState(false);
@@ -113,7 +114,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
     );
   const remove = async (c: InviteCode) => {
     if (!(await ask(`Delete the code ${c.code}? Nobody can use it any more. Accounts already made with it stay. You can’t undo this.`, { ok: 'Delete code', danger: true }))) return;
-    await deleteCode(c.code).then(() => say(`${c.code} is deleted.`), () => say('We couldn’t delete that just now. Check your connection and try again.'));
+    await deleteCode(c).then(() => say(`${c.code} is deleted.`), () => say('We couldn’t delete that just now. Check your connection and try again.'));
   };
   const toggle = (c: InviteCode) => void setCodeOff(c.code, !c.off).then(() => say(c.off ? `${c.code} is on again.` : `${c.code} is turned off.`), () => say('We couldn’t change that code just now. Check your connection and try again.'));
   // Teachers who asked for an invitation on the public homepage (super admins only).
@@ -168,7 +169,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
         <thead><tr><th>Code</th><th>Who it’s for</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
         <tbody>
           {codes.map((c) => {
-            const st = codeState(c), people = Object.values(c.usedBy ?? {}).map((x) => x.name || x.email);
+            const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = codeUses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
             const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? (c.plan === 'teacher' ? 'Teacher plan' : 'Free plan') : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
             return (
               <tr key={c.code} className="still">

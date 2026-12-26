@@ -3,7 +3,7 @@
 // It runs on the server, so it never waits for a learner's browser, or for the teacher's laptop to stay open.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { isAnswered } from './question-core.js';
+import { isAnswered, standing } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { checkedFields, readTask, resultOf } from './assessment.js';
 
@@ -13,6 +13,12 @@ const same = (a, b) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 /** A short print of a set of answers, to see later whether the learner has changed them. */
 export const printOf = responses => { const s = JSON.stringify(plain(responses ?? {})); let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { a = (a * 33) ^ s.charCodeAt(i); b = (b * 31) ^ s.charCodeAt(i); } return `${s.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`; };
 const some = responses => Object.values(responses ?? {}).some(isAnswered);
+/** One set of answers over another. An answer to an option that has been taken out (src/lib/keptPlaces.ts) is no
+ *  answer, so it never takes the place of one that stands. */
+const over = (under, top, content) => {
+  const holds = standing(content, top), had = standing(content, under);
+  return { ...under, ...Object.fromEntries(Object.entries(top).filter(([k, v]) => !(isAnswered(v) && !isAnswered(holds[k]) && isAnswered(had[k])))) };
+};
 
 /** The answers in a copy, as they are saved for a learner (readAnswers in src/lib/copies.ts). */
 export function answersIn(saved) {
@@ -24,12 +30,12 @@ export function answersIn(saved) {
 }
 
 /** What to write for one learner, or null. Their own work is never changed: only an empty answer is filled, or one
- *  that came from a copy (`shared`) and is still as it came. */
-export function nextAnswer(mine, copy, theirs, done) {
-  if (!some(theirs)) return null;
+ *  that came from a copy (`shared`) and is still as it came. `content`: the task as it is saved now. */
+export function nextAnswer(mine, copy, theirs, done, content = null) {
+  if (!some(standing(content, theirs))) return null;
   const from = mine?.shared, own = mine?.responses ?? {};
   if (!from) {
-    if (mine?.checked || mine?.checkedParts?.length || (some(own) && !same(own, theirs))) return null;
+    if (mine?.checked || mine?.checkedParts?.length || (some(standing(content, own)) && !same(own, theirs))) return null;
     return { responses: theirs, check: !!done };
   }
   if (Object.keys(mine.marks ?? {}).length || Object.keys(mine.corrections ?? {}).length) return null;
@@ -42,7 +48,7 @@ export function nextAnswer(mine, copy, theirs, done) {
   if (mine.checkedParts?.length || (from.done && !(done?.at > from.done))) return null;
   const untouched = printOf(own) === from.print;
   // Another copy of the task adds to what they had. Changed since by the learner: only what is missing.
-  const responses = !untouched ? { ...theirs, ...own } : (from.seen ?? [from.copy]).every(c => c === copy) ? theirs : { ...own, ...theirs };
+  const responses = !untouched ? over(theirs, own, content) : (from.seen ?? [from.copy]).every(c => c === copy) ? theirs : over(own, theirs, content);
   const check = !!done && untouched;
   return same(responses, own) && !check ? null : { responses, check };
 }
@@ -54,7 +60,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now, know
   const people = [...new Set([...Object.keys(who), ...Object.keys(was)])];
   if (!people.length) return 0;
   const shared = place => typeof place === 'string' && (place === 'class' || place.startsWith('g-')) ? place : null;
-  const copies = {}, papers = {};
+  const copies = {}, papers = {}, bodies = {};
   // A group's name, so its work can be marked once, as the group's (src/lib/markWork.ts).
   let sets; const nameOf = async place => {
     sets ??= root.collection('groupSets').get();
@@ -79,6 +85,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now, know
       const name = done ? await nameOf(place) : '';
       const taskRef = root.collection('items').doc(item.id).collection('tasks').doc(task.id);
       const paper = done ? await (papers[task.id] ??= readTask(root, taskRef, t)) : null;
+      const content = paper ? paper.content : t.restricted ? await (bodies[task.id] ??= taskRef.collection('private').doc('body').get().then(b => b.get('content'))) : t.content;
       const agreed = done ? await agreedPairResponses(root, task.id, uid, paper.key) : {};
       const ref = root.collection('answers').doc(`${task.id}_${uid}`);
       await db.runTransaction(async tx => {
@@ -87,7 +94,7 @@ async function keepTask(db, realtime, classId, item, familyId, family, now, know
         // The copy they were in before this one is taken once, so it never goes over what came later.
         const seen = mine?.shared?.seen ?? [];
         if (place !== places.at(-1) && seen.includes(place)) return;
-        const next = nextAnswer(mine, place, theirs, done);
+        const next = nextAnswer(mine, place, theirs, done, content);
         if (!next) return;
         const fields = {
           responses: next.responses, shared: { copy: place, seen: [...new Set([...seen, place])], print: printOf(next.responses), ...(next.check ? { done: done.at, name } : {}) }, updatedAt: FieldValue.serverTimestamp(),

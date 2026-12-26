@@ -11,6 +11,13 @@ export type Who = { by: string; name: string; color: string };
 export type Caret = { node: PMNode; offset: number };
 export type Kept = { doc: PMNode; /** Something that isn’t words was left out. */ refused: boolean; at: (Caret | null)[] };
 
+/** Somebody’s mark on words they suggested, to keep when somebody else crosses those words out. (Words two people wrote
+ * at the same moment can carry both their marks: the first by id is the one that counts, here and in the server's check.) */
+export const overOf = (marks: readonly Mark[], ins: MarkType) => {
+  const m = marks.filter((x) => x.type === ins).sort((a, b) => (a.attrs.by < b.attrs.by ? -1 : 1))[0];
+  return m ? Object.fromEntries(Object.entries(m.attrs).filter(([, v]) => v !== null)) : null;
+};
+
 type Tok = { text: string; marks: readonly Mark[]; atom?: PMNode };
 const HOLDS = new Set(['doc', 'docSection', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
 const OWN_BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
@@ -28,9 +35,11 @@ export function keepAsSuggestion(was: PMNode, now: PMNode, who: Who, carets: Car
   const { suggestIns: ins, suggestDel: del, comment } = was.type.schema.marks as Record<string, MarkType>;
   const at: (Caret | null)[] = carets.map(() => null);
   let refused = false;
-  const mine = (t: Tok) => t.marks.some((m) => m.type === ins && m.attrs.by === who.by);
+  const mine = (t: Tok) => (t.atom && SPACES.has(t.atom.type.name) ? t.atom.attrs.sg === who.by : t.marks.some((m) => m.type === ins && m.attrs.by === who.by));
   const gone = (t: Tok) => t.marks.some((m) => m.type === del);
-  const put = (type: MarkType, t: Tok, block: boolean): Tok => (t.atom ? t : { ...t, marks: type.create({ ...who, ...(block ? { block: true } : {}) }).addToSet(t.marks.filter((m) => m.type !== ins && m.type !== del && (type === del || m.type !== comment))) });
+  const put = (type: MarkType, t: Tok, block: boolean): Tok => (t.atom
+    ? type === ins && SPACES.has(t.atom.type.name) ? { ...t, atom: t.atom.type.create({ ...t.atom.attrs, sg: who.by }) } : t
+    : { ...t, marks: type.create({ ...who, ...(block ? { block: true } : {}), ...(type === del ? { over: overOf(t.marks, ins) } : {}) }).addToSet(t.marks.filter((m) => m.type !== ins && m.type !== del && (type === del || m.type !== comment))) });
   const nodes = (b: PMNode, toks: Tok[]) => {
     const out: PMNode[] = [];
     for (let i = 0; i < toks.length;) {
@@ -53,7 +62,7 @@ export function keepAsSuggestion(was: PMNode, now: PMNode, who: Who, carets: Car
   });
 
   /** Words that all came from this person, or none at all, in plain paragraphs and lists. */
-  const free = (n: PMNode): boolean => (n.isTextblock ? OWN_BLOCKS.has(n.type.name) && cut(n).every((t) => mine(t) || (t.atom && SPACES.has(t.atom.type.name))) : OWN_BLOCKS.has(n.type.name) && n.childCount > 0 && kids(n).every(free));
+  const free = (n: PMNode): boolean => (n.isTextblock ? OWN_BLOCKS.has(n.type.name) && cut(n).every(mine) : OWN_BLOCKS.has(n.type.name) && n.childCount > 0 && kids(n).every(free));
   const kids = (n: PMNode) => Array.from({ length: n.childCount }, (_, i) => n.child(i));
 
   // New paragraphs, all marked as theirs. What isn’t words stays out.
@@ -109,15 +118,15 @@ export function keepAsSuggestion(was: PMNode, now: PMNode, who: Who, carets: Car
       pairs = out;
     }
     let i = 0, j = 0;
-    const keep = (to: number) => { for (; i < to; i++, j++) { if (!same(x[i].marks, y[j].marks)) { if (mine(x[i])) { toks.push(put(ins, y[j], !!x[i].marks.find((k) => k.type === ins)!.attrs.block)); placed[j] = toks.length - 1; continue; } refused = true; } toks.push(x[i]); placed[j] = toks.length - 1; } };
+    const keep = (to: number) => { for (; i < to; i++, j++) { if (!same(x[i].marks, y[j].marks)) { if (mine(x[i])) { toks.push(put(ins, y[j], !!x[i].marks.find((k) => k.type === ins)?.attrs.block)); placed[j] = toks.length - 1; continue; } refused = true; } toks.push(x[i]); placed[j] = toks.length - 1; } };
     for (const [[f, t], [g, h]] of pairs) {
       keep(f);
       j = g;
-      const near = x[f - 1] ?? x[t], all = !!near && mine(near) && !!near.marks.find((k) => k.type === ins)!.attrs.block;
+      const near = x[f - 1] ?? x[t], all = !!near && mine(near) && !!near.marks.find((k) => k.type === ins)?.attrs.block;
       for (; i < t; i++) {
         if (mine(x[i])) continue;
         // A picture or a note isn’t words: it can’t be crossed out, so it stays.
-        if (x[i].atom) { if (SPACES.has(x[i].atom!.type.name) && (!toks.length || mine(toks[toks.length - 1]) || (x[i + 1] && mine(x[i + 1])))) continue; refused = true; toks.push(x[i]); } else toks.push(gone(x[i]) ? x[i] : put(del, x[i], false));
+        if (x[i].atom) { refused = true; toks.push(x[i]); } else toks.push(gone(x[i]) ? x[i] : put(del, x[i], false));
       }
       const before = toks.length - 1;
       for (; j < h; j++) { if (y[j].atom && !SPACES.has(y[j].atom!.type.name)) refused = true; else toks.push(put(ins, y[j], all)); placed[j] = toks.length - 1; }

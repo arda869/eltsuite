@@ -14,7 +14,8 @@ import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
 import { createDemoClass } from '../lib/demo';
 import { CoverArt } from '../components/Covers';
 import { Loader } from '../components/Loader';
-import { acceptInvite, canEdit, declineInvite, emailKey, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
+import { ClassInvite } from '../components/ClassInvite';
+import { canEdit, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Window } from '../components/Window';
@@ -97,7 +98,6 @@ export function TeacherHome() {
   const canCreate = myOrg?.policy?.createClasses !== false || trainer; // a teacher trainer makes training classes
   const classes = mine.classes;
   const invites = useInvites(user?.email);
-  const [inviteMsg, setInviteMsg] = useState('');
   // Learners see their teacher's name in Messages.
   useEffect(() => {
     const n = user?.displayName;
@@ -235,25 +235,7 @@ export function TeacherHome() {
               <span className="eyebrow" style={{ fontSize: 11 }}>
                 You’re invited
               </span>
-              {invites.map((c) => {
-                const inv = c.invites?.[emailKey(user.email ?? '')];
-                return (
-                  <div key={c.id} className="row-between" style={{ gap: 10, flexWrap: 'wrap' }}>
-                    <span>
-                      <strong>{c.name}</strong> <span className="hint">· {inv?.by ?? 'A teacher'} invited you as {inv?.role === 'viewer' ? 'a viewer' : 'a co-teacher'}</span>
-                    </span>
-                    <span style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" className="btn small-btn" onClick={() => declineInvite(c, user.email ?? '').catch((e) => setInviteMsg((e as Error).message))}>
-                        Decline
-                      </button>
-                      <button type="button" className="btn small-btn primary" onClick={() => acceptInvite(c, { uid: user.uid, email: user.email ?? '', name: user.displayName || user.email?.split('@')[0] || 'Teacher' }).catch((e) => setInviteMsg((e as Error).message))}>
-                        Accept
-                      </button>
-                    </span>
-                  </div>
-                );
-              })}
-              {inviteMsg && <span className="error">{inviteMsg}</span>}
+              {invites.map((c) => <ClassInvite key={c.id} c={c} />)}
             </section>
           )}
 

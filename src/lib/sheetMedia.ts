@@ -4,7 +4,8 @@ import { collectMedia, collectPictures, type MediaInfo, type MediaMap, type WsIt
 import { loadTeacherManifest } from './archive';
 import { audioUrl } from './media';
 import { shapeInner } from '../pdf/shapeDraw';
-import { shortLink, type Art } from '../pdf/Art';
+import type { Art } from '../pdf/Art';
+import { shortLink } from '../pdf/shortLink';
 import { bakePicture } from '../editor/PicEdit';
 
 // Pictures and QR codes for a printed worksheet, used by the PDF export and the worksheet view in the

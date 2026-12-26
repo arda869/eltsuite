@@ -15,7 +15,8 @@ const db = {
     if (path === 'classes/c1/collabs/base') return { get: async () => ({ exists: true, data: () => registry }) };
     return { get: async () => ({ exists: false }) };
   },
-  collection: () => ({ where: () => ({ limit: () => ({ get: async () => ({ empty: true }) }) }) }),
+  collection: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }),
+  collectionGroup: () => ({ select: () => ({ get: async () => ({ docs: [] }) }) }),
 };
 const solo = await inlineDocumentAccess(db, 'c1', { ...registry, docKey: 'base' });
 assert.equal(solo['base~lA'].read.learnerA, true);
@@ -39,7 +40,18 @@ assert.equal(shared.read.viewer, true);
 assert.equal(shared.edit.viewer, undefined);
 assert.equal(shared.read.learnerA, true);
 assert.equal(shared.edit.learnerA, undefined);
-assert.deepEqual(await sharedDocumentAccess(db, { owner: 'teacher', deletedAt: 1 }), { read: {}, edit: {}, comment: {}, peer: {}, flags: {} });
+assert.deepEqual(await sharedDocumentAccess(db, { owner: 'teacher', deletedAt: 1 }), { read: {}, edit: {}, suggest: {}, comment: {}, peer: {}, peerSuggest: {}, flags: {} });
+// Somebody who can only suggest doesn't write the shared text themselves, however they came to it.
+const suggesting = await sharedDocumentAccess(db, { owner: 'teacher', members: { person: { role: 'suggest' }, visitor: { role: 'suggest', linkOnly: true }, learnerB: { role: 'edit' } }, classes: { c1: { role: 'suggest' } } });
+for (const uid of ['person', 'visitor', 'learnerA', 'learnerC']) assert.deepEqual(['read', 'edit', 'suggest', 'comment'].map(g => suggesting[g][uid]), [true, undefined, true, true], uid);
+assert.equal(suggesting.edit.learnerB, true, 'the most anybody was given counts');
+assert.equal(suggesting.edit.teacher, true); assert.equal(suggesting.suggest.teacher, undefined);
+for (const scope of ['class', 'group', 'solo']) {
+  const lesson = await inlineDocumentAccess(db, 'c1', { scope, modes: ['suggest', 'comment'], groupSet: 'first', docKey: 'base' }), own = lesson[{ class: 'base', group: 'base~gg1', solo: 'base~lA' }[scope]];
+  assert.equal(own.edit.learnerA, undefined); assert.equal(own.suggest.learnerA, true); assert.equal(own.edit.teacher, true);
+  assert.equal(own.peerSuggest.learnerB, scope === 'solo' ? true : undefined, 'and a group mate, in a document of one’s own');
+}
+assert.equal((await inlineDocumentAccess(db, 'c1', { scope: 'solo', modes: ['edit', 'comment'], groupSet: 'first', docKey: 'base' }))['base~lA'].peerSuggest.learnerB, undefined);
 const data = new Map();
 const realtime = { ref: path => ({ get: async () => ({ val: () => data.get(path) }), transaction: async fn => { const next = fn(data.get(path)); if (next === undefined) return { committed: false }; data.set(path, next); return { committed: true }; } }) };
 await syncInlineDocumentAccess(db, realtime, 'c1', 'base');
@@ -63,6 +75,7 @@ const oldPaused = new Promise(resolve => { oldReached = resolve; });
 const continueOld = new Promise(resolve => { resumeOld = resolve; });
 let pauseGroupGrant = true;
 const raceRealtime = { ref: path => ({
+  get: async () => ({ val: () => raceData.get(path) }),
   transaction: async fn => {
     if (path === 'collabAccess/base~gg1' && pauseGroupGrant) {
       pauseGroupGrant = false;

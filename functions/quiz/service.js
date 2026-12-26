@@ -14,7 +14,7 @@
 // ordinary task answer or an earlier game attempt.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { splitKey } from '../ai/import-question-core.js';
+import { shownContent, shownKey, splitKey } from '../ai/import-question-core.js';
 import { COUNTDOWN_MS, GRACE_MS, MAX_PLAYERS, SELF_READY_MS, cleanName, cleanResponses, findBlock, newCode, newToken, publicSlide, ranked, revealFor, scoreAnswer, slideLabel, slidesOf, uniqueName } from './engine.js';
 
 const fail = (code, message) => {
@@ -119,7 +119,9 @@ export async function quizService(db, rtdb, auth, data, now = Date.now()) {
   if (action === 'host') {
     const who = await caller(db, auth);
     if (!who?.teacher) fail('permission-denied', 'Sign in as a teacher to start a game.');
-    const src = await loadSource(db, who, data.source);
+    if ((await get(db, 'accounts/' + who.uid))?.suspended === true) fail('permission-denied', 'This account is suspended.');
+    // The game keeps its own copy, with every option where it is shown now.
+    const loaded = await loadSource(db, who, data.source), src = { ...loaded, content: shownContent(loaded.content), key: shownKey(loaded.key) };
     const slides = slidesOf(src.content, src.settings, src.sizes);
     if (!slides.length) fail('failed-precondition', 'This game has no questions that can be marked. Add a question, then try again.');
     const mode = data.mode === 'self' ? 'self' : 'live';

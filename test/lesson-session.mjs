@@ -46,6 +46,7 @@ class MemoryDB {
         && filters.every(([field, op, value]) => { const has = at(data, field); return op === '==' ? has === value : has !== undefined && has !== null && has <= value; })).map(([key]) => this.snap(key)) }),
     };
   }
+  collectionGroup(name) { return { select: () => ({ get: async () => ({ docs: [...this.rows.keys()].filter(key => key.split('/').at(-2) === name).map(key => this.snap(key)) }) }) }; }
   batch() { const work = []; return { set: (ref, v, o) => work.push(() => this.write(ref.path, v, o)), update: (ref, v) => work.push(() => ref.update(v)), delete: ref => work.push(() => ref.delete()), commit: async () => { for (const step of work) await step(); } }; }
   async runTransaction(run) { const work = []; const result = await run({ get: ref => ref.get(), set: (ref, v, o) => work.push(() => this.write(ref.path, v, o)), update: (ref, v) => work.push(() => ref.update(v)), delete: ref => work.push(() => ref.delete()) }); for (const step of work) await step(); return result; }
   async recursiveDelete(ref) { if (this.failDelete && ref.path.includes(this.failDelete)) { this.failDelete = ''; throw new Error('The connection dropped'); } for (const key of [...this.rows.keys()]) if (key === ref.path || key.startsWith(ref.path + '/')) this.rows.delete(key); }
@@ -57,6 +58,7 @@ class MemoryRealtime {
     return {
       get: async () => ({ val: () => { if (this.rows.has(path)) return copy(this.rows.get(path)); for (const [key, value] of this.rows) if (path.startsWith(key + '/')) return copy(at(value, path.slice(key.length + 1).replaceAll('/', '.'))) ?? null; return null; } }),
       set: async value => { this.rows.set(path, copy(value)); },
+      transaction: async change => { const next = change(copy(this.rows.get(path)) ?? null); if (next !== undefined) this.rows.set(path, copy(next)); return { committed: next !== undefined }; },
       remove: async () => { for (const key of [...this.rows.keys()]) if (key === path || key.startsWith(path + '/')) this.rows.delete(key); },
     };
   }
@@ -97,6 +99,7 @@ function world() {
   db.rows.set('users/anna/activityMedia/face-1', { type: 'image/png', size: 3, chunks: 1 });
   db.rows.set('users/anna/activityMedia/face-1/chunks/0', { data: 'data:image/png;base64,AA', bytes: 24 });
   realtime.rows.set('collab/story~t', { snap: 'starting text', aw: { someone: 1 } });
+  realtime.rows.set('collabAccess/story~t', { read: { anna: true } });
   const context = { realtime, identities };
   const call = (who, action, params = {}, now = T0, more = {}) => lessonSessionService(db, who, { action, ...params }, now, { ...context, ...more });
   return { db, realtime, identities, context, call };
@@ -127,6 +130,14 @@ test('starting makes a hidden class with the whole lesson, and nothing learners 
   assert.equal(realtime.rows.get(`classOwners/${classId}`), 'anna');
   assert.deepEqual(realtime.rows.get(`collab/story-${classId}~t`), { snap: 'starting text' }, 'a shared document starts from its starting text, fresh in every lesson');
   assert.ok(db.rows.get(`classes/${classId}/collabs/story-${classId}`));
+});
+
+test('the starting text of a shared document comes along only for a teacher who may read it', async () => {
+  const { db, realtime, call } = world();
+  db.rows.get('sharedDocs/file-1').members.ben = { role: 'edit' };
+  const { classId } = await call(ben, 'start', { fileId: 'file-1' });
+  assert.ok(db.rows.get(`classes/${classId}/collabs/story-${classId}`));
+  assert.equal(realtime.rows.has(`collab/story-${classId}~t`), false);
 });
 
 test('a shared editor teaches it too: the owner’s sounds, PDFs and pictures come along on the server', async () => {
@@ -298,6 +309,9 @@ test('clean-up ends what was left open, removes accounts after the grace, and de
   for (const node of ['sessions', 'copies']) realtime.rows.set(`${node}/${classId}`, { x: 1 });
   realtime.rows.set(`collab/story-${classId}~g1`, { snap: 'words' }); realtime.rows.set(`collabAccessIndex/story-${classId}`, { keys: { [`story-${classId}~g1`]: true } });
 
+  // A document of another class, listed in the lesson too, stays with that class.
+  db.rows.set(`classes/${classId}/collabs/class-words`, { scope: 'class' }); realtime.rows.set('collab/class-words', { snap: 'words' }); realtime.rows.set('collabAccessIndex/class-words', { owner: { record: 'classes/class-1', by: 'anna' }, keys: { 'class-words': true } });
+
   assert.deepEqual(await tidySessions(db, T0 + 1000, context), { ended: 0, guests: 0, deleted: 0, failed: 0 });
   const over = T0 + SESSION_MS;
   assert.equal((await tidySessions(db, over, context)).ended, 1);
@@ -318,7 +332,7 @@ test('clean-up ends what was left open, removes accounts after the grace, and de
   assert.deepEqual([...db.rows.keys()].filter(path => path.includes(classId)), []);
   assert.deepEqual([...realtime.rows.keys()].filter(path => path.includes(classId)), []);
   assert.deepEqual([...db.rows.keys()].filter(path => /^quiz|^classCodes|^resourceLessonCodes/.test(path)), []);
-  assert.ok(db.rows.has('classes/class-1')); assert.ok(db.rows.has('sharedDocs/file-1/tasks/t1')); assert.ok(realtime.rows.has('collab/story~t'));
+  assert.ok(db.rows.has('classes/class-1')); assert.ok(db.rows.has('sharedDocs/file-1/tasks/t1')); assert.ok(realtime.rows.has('collab/story~t')); assert.ok(realtime.rows.has('collab/class-words'));
 });
 
 test('the earlier service starts nothing new, and both are deployed with the clean-up', () => {

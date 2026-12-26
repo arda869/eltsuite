@@ -3,6 +3,7 @@ import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, wh
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
 import { newId } from './tasks';
+import { shownQuestions, surveyAnswers, surveyCounts } from './keptPlaces';
 import { FACES, THUMBS, isScoredType, optionsOf, profileCounts, profileFor, surveyScore, type SurveyProfile } from './surveyScore';
 
 // Class surveys and live polls. No right answers and no scores.
@@ -180,6 +181,9 @@ export function summarise(questions: SurveyQ[], responses: { answers: Record<str
   return out;
 }
 
+/** Answers as they are saved, turned to the questions' choices as they are shown (keptPlaces.ts). */
+export const shownResponses = <R extends { answers: Record<string, SurveyAnswer> }>(questions: SurveyQ[], responses: R[]): R[] => responses.map((r) => ({ ...r, answers: surveyAnswers(questions, r.answers, 'shown') }));
+
 /** A scored questionnaire's totals: one for each learner who answered every question with points. */
 export const responseScores = (questions: SurveyQ[], responses: { answers: Record<string, SurveyAnswer> }[]) => responses.map((r) => surveyScore(questions, r.answers)).filter((t) => t.complete).map((t) => t.score);
 /** The summary with how many learners fall in each score range added (counts only, never names). */
@@ -188,6 +192,7 @@ export function summariseScored(questions: SurveyQ[], responses: { answers: Reco
   return { ...summarise(questions, responses), [PROFILE_KEY]: { counts: [...counts, none], n: scores.length, ...(mean !== null ? { mean } : {}) } };
 }
 export { isScoredType };
+export { shownQuestions, surveyAnswers, surveyCounts };
 // Shared results: only counts and texts, never names.
 export const shareResults = (classId: string, surveyId: string, summary: Summary | null) => setDoc(doc(db, 'classes', classId, 'surveyResults', surveyId), { summary: summary ?? {}, shared: !!summary, at: serverTimestamp() });
 export function useSharedResults(classId: string, surveyId?: string) {

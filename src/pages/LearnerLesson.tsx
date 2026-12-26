@@ -23,7 +23,7 @@ import { openCallNow } from '../lib/calls';
 import { useLessonScreen } from '../lib/roomsSwitch';
 import { tr, useClassTerms } from '../lib/terms';
 import { LessonOver } from '../lessons/LessonOver';
-import { ask } from '../lib/ask';
+import { ask, tell } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
 import { refTargets, versionLetter } from '../lib/identity';
@@ -43,12 +43,14 @@ import { isProxyTab } from '../lib/proxy';
 import { collection } from 'firebase/firestore';
 import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
+import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { learnerPaper, learnerPrinting, paperAnswers } from '../lib/learnerPrint';
+import { shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
@@ -64,8 +66,10 @@ import {
   scoreTask,
   loadKey,
   questionIds, shortWriting,
+  saveChanged,
   saveResponses,
   tasksCol,
+  textOf,
   type AnswerDoc,
   type Mark,
   type Correction,
@@ -105,7 +109,7 @@ import { TaskRenderer } from '../components/TaskRenderer';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
 import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
-import { ResponseSaveQueue } from '../lib/responseSaveQueue';
+import { ResponseSaveQueue, sameAnswer } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { Chevron } from '../components/Chevron';
 import { useCloseGuard } from '../components/SaveState';
@@ -173,10 +177,19 @@ export function LearnerLesson() {
   const timer = useRef<number>();
   const dirty = useRef(false);
   const [, setSaveTick] = useState(0);
+  // An exam is often finished on another device, so each of its saves looks at what is there first.
+  const inExam = useRef(false);
   const saves = useMemo(() => new ResponseSaveQueue(
     `${classId}:${itemId}:${user?.uid ?? ''}`,
-    (base, value) => saveResponses(classId, base, value),
+    (base, value, change) => saveChanged(classId, base, value, { ...change, held: change.held || inExam.current }),
     () => setSaveTick(n => n + 1),
+    localStorage,
+    serverNow,
+    (_task, mine) => {
+      const words = Object.values(mine).map((r) => (typeof r === 'number' ? '' : textOf(r))).filter((w) => w.trim());
+      const one = Object.keys(mine).length === 1;
+      void tell(`You also changed ${one ? 'an answer' : 'some answers'} on another device. We kept ${one ? 'that one' : 'those'}.${words.length ? ' You wrote this here:' : ''}`, { list: words });
+    },
   ), [classId, itemId, user?.uid]);
   useEffect(() => {
     saves.activate();
@@ -352,15 +365,27 @@ export function LearnerLesson() {
   const revealN = revealedCount(live, itemId, current);
   const singles = revealedSingles(live, itemId, current);
   const [revealKey, setRevealKey] = useState<AnswerKey | null>(null);
+  const showing = revealN !== 0 || singles.length > 0;
+  useEffect(() => { setRevealKey(null); }, [showing, classId, itemId, current]);
+  // The teacher may put a right answer right while the answers are showing, or after a learner has checked: the
+  // answers are read again when the task changes, once the teacher pauses.
+  const changed = tasks.find((t) => t.id === current)?.updatedAt?.toMillis?.() ?? 0;
+  const lastSeen = useRef({ task: '', changed: 0 }), checkedNow = useRef(false);
+  checkedNow.current = ownChecked;
   useEffect(() => {
-    setRevealKey(null);
-    if ((!revealN && !singles.length) || !classId || !current) return;
+    const again = lastSeen.current.task === current && lastSeen.current.changed !== changed;
+    lastSeen.current = { task: current, changed };
+    if (!classId || !current || (!showing && !(again && checkedNow.current))) return;
     let active = true;
-    loadKey(classId, itemId, current)
-      .then((answerKey) => { if (active) setRevealKey(answerKey); })
-      .catch(() => { if (active) setRevealKey(null); });
-    return () => { active = false; };
-  }, [revealN !== 0 || singles.length > 0, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
+    const timer = window.setTimeout(() => {
+      loadKey(classId, itemId, current).then((answerKey) => {
+        if (!active) return;
+        if (showing) setRevealKey(answerKey);
+        if (checkedNow.current) setKey(answerKey);
+      }).catch(() => {});
+    }, again ? 600 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [showing, changed, classId, itemId, current]);
 
   // Load this learner's saved answers for the current task.
   useEffect(() => {
@@ -387,6 +412,11 @@ export function LearnerLesson() {
       setMarks(d?.marks ?? {});
       setCorrections(d?.corrections ?? {});
       setReadyAnswer(`${classId}:${current}:${user.uid}`);
+      if (!s.metadata.hasPendingWrites) {
+        // Answers from another device show here too, while this one is still saving its own.
+        const shown = saves.seen(current, d?.responses ?? {});
+        if (saves.hasUnsaved(current)) setResponses(shown);
+      }
       if (dirty.current || saves.hasUnsaved(current) || s.metadata.hasPendingWrites) return;
       setResponses(d?.responses ?? {});
       setChecked(!!d?.checked);
@@ -438,7 +468,7 @@ export function LearnerLesson() {
         const mine = t.id === current ? ownResponses : saves.latest(t.id) ?? (user ? ((await getDoc(answerRef(classId, t.id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {} : {});
         // The key only when the class allows it. Never for an exam task.
         const key = printing.key && !t.exam ? await loadKey(classId, itemId, t.id).catch(() => null) : null;
-        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper(t.content ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(t.content, mine) });
+        out.push({ id: t.id, ...(t.fromHub ? { fromHub: true } : {}), family: null, variant: null, print: t.print ?? null, ylIcon: t.ylIcon, title: t.title, instructions: t.instructions, instrDoc: t.instrDoc ?? null, layout: t.layout, kind: t.kind, exam: t.exam ?? null, content: learnerPaper((key ? t.content : shownContent(t.content)) ?? { type: 'doc' }, key ? (content) => mergeKey(content, key) : null), mine: paperAnswers(shownContent(t.content), shownAnswers(t.content, mine)) });
       }
       return { title: item?.title ?? 'Lesson', tasks: out };
     },
@@ -451,7 +481,7 @@ export function LearnerLesson() {
     const targets = refTargets(mains.filter((m) => m.kind === 'section' || seen.has(m.id))).map((rt) => ({ ...rt, id: tasks.find((x) => x.id === rt.id || x.family === rt.id)?.id ?? rt.id }));
     return { targets, versions: [] };
   }, [withBodies, tasks]);
-  useLearningTime(classId,itemId,current,user?.uid??'',learnerId,!!task&&!task.locked&&!checked&&!ended);
+  useLearningTime(classId,itemId,current,user?.uid??'',learnerId,!!task&&!task.locked&&!checked&&!ended,!!examScope(item,task));
   const index = tasks.findIndex((t) => t.id === current);
   const shared = useSharedPicks(classId, current);
   const classmates = useClassmates(c?.classCode);
@@ -521,7 +551,7 @@ export function LearnerLesson() {
     if (!base || !answerReady || task?.locked || checkingPart || examLockedRef.current || (checkedQuestionIds?.includes(id) && corrections[id]?.status !== 'open') || (checked && corrections[id]?.status !== 'open')) return;
     const next = { ...(saves.hasUnsaved(base.taskId) ? saves.latest(base.taskId) ?? responses : responses), [id]: v };
     setResponses(next);
-    saves.update(base, next);
+    saves.update(base, next, [id]);
     sendPeerFeedback(id, v);
   }
 
@@ -659,7 +689,7 @@ export function LearnerLesson() {
   const result = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(responses[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');
@@ -669,13 +699,17 @@ export function LearnerLesson() {
 
   // Exams: Start, a timer, no checking, locked after submitting, results when the teacher releases them.
   const scope = examScope(item, task);
-  const run = useMyRun(classId, scope?.id, user?.uid);
-  const [now, setNow] = useState(Date.now());
+  inExam.current = !!scope;
+  const [run, lookAtRun] = useMyRun(classId, scope?.id, user?.uid);
+  // The time is the server's, or a device whose clock is ahead would have less of it.
+  const offset = useServerOffset();
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
     if (!scope || !run || run.submittedMs) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(serverNow());
+    const t = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(t);
-  }, [scope?.id, run?.startMs, run?.submittedMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope?.id, run?.startMs, run?.submittedMs, offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = timeLeft(run, scope?.minutes ?? null, now);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (scope.released ? 'released' : 'submitted') : 'running';
   // An exam is done without the notebook.
@@ -688,8 +722,11 @@ export function LearnerLesson() {
   // The words that came too late go from the page too, so it shows what the teacher has.
   async function showHandedIn() {
     if (!user) return;
-    saves.letGo();
-    setExamCut(true);
+    const late = await Promise.all(Object.entries(saves.letGo()).map(async ([id, mine]) => {
+      const there = ((await getDoc(answerRef(classId, id, user.uid)).catch(() => null))?.data() as AnswerDoc | undefined)?.responses ?? {};
+      return Object.keys(mine).some((q) => !sameAnswer(mine[q], there[q]));
+    }));
+    setExamCut(late.some(Boolean));
     const kept = await getDoc(answerRef(classId, current, user.uid)).catch(() => null);
     if (kept) setResponses((kept.data() as AnswerDoc | undefined)?.responses ?? {});
   }
@@ -704,7 +741,7 @@ export function LearnerLesson() {
       const examTasks = scope.kind === 'item' ? tasks : task ? [task] : [];
       for (const examTask of examTasks) saves.draft(examTask.id, { learnerUid: user.uid, learnerId, itemId, taskId: examTask.id });
       const saved = scope.kind === 'item' ? await saves.flushAll() : await saves.flush(current);
-      const over = scope.minutes && run ? Date.now() - run.startMs - scope.minutes * 60000 : -1;
+      const over = scope.minutes && run ? serverNow() - run.startMs - scope.minutes * 60000 : -1;
       const refused = saves.refused();
       // The time is over and the last words can't be saved any more: the exam goes in with what is saved.
       const without = !saved && (refused || over > EXAM_GRACE_MS) && navigator.onLine;
@@ -713,8 +750,10 @@ export function LearnerLesson() {
         if (over >= 0) window.setTimeout(() => setExamTry((n) => n + 1), 3000);
         return;
       }
-      // Refused while this device still shows time: only the server's clock knows whether it is over.
-      if ((await submitExam(classId, scope.id, user.uid, itemId, refused && over < 0)) === null) {
+      // By itself, the exam goes in only when the time is over by the server's clock: this device's may be wrong,
+      // and the teacher may just have given more time.
+      if ((await submitExam(classId, scope.id, user.uid, itemId, auto || (refused && over < 0))) === null) {
+        if (auto && !refused) { window.setTimeout(() => setExamTry((n) => n + 1), 5000); return; }
         setCheckError('The exam was not handed in because some answers could not be saved. Reconnect and try again.');
         return;
       }
@@ -782,7 +821,7 @@ export function LearnerLesson() {
       </LearnerBar>
 
       <AnnouncementCards classId={classId} learnerId={learnerId} exam={examState === 'running'} />
-      {live?.liveQuiz && Date.now() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
+      {live?.liveQuiz && serverNow() - (live.liveQuiz.at || 0) < 4 * 3600 * 1000 && <LearnerQuizBanner quiz={live.liveQuiz} />}
       {item && !session && hasVideoRoom(modeOfItem(item)) && (callScreenOn && !callFailed && c && learnerId
         ? liveHere && <Safe onFail={() => { setCallFailed(true); setCallStrip(false); }}><LearnerCall c={c} live={live} itemId={itemId} uid={user?.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} openTask={(id) => { const t = entryFor(id); if (t && !t.locked) setCurrent(t.id); }} onStrip={setCallStrip} /></Safe>
         : <LearnerLiveVideo c={c} live={live} myRoomId={myRoom?.id} itemId={itemId} />)}
@@ -934,7 +973,7 @@ export function LearnerLesson() {
                       <dd>{tr('When your teacher shares them. You won’t see the answers before then.')}</dd>
                     </dl>
                     <p className="exam-note">When you hand it in{scope.minutes ? ' or the time is up' : ''}, your answers are locked.</p>
-                    <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => user && startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId)}>
+                    <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam just now. Check your connection and try again.')); }}>
                       Start the exam
                     </button>
                   </div>
@@ -999,7 +1038,7 @@ export function LearnerLesson() {
                     {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {numbered} answered
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
-                  <span className="hint" role="status">{tr(examCut ? 'Your time is up and your exam is handed in. The last words you wrote came too late to be saved. Tell your teacher.' : 'Handed in. Your teacher will share the results soon.')}</span>
+                  <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
                 ) : checked && key && showScore ? (

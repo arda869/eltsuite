@@ -8,7 +8,7 @@ import { db } from '../lib/firebase';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { tasksCol } from '../lib/tasks';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
-import { appendTasksFromImport, createLessonFromImport, visibleTaskCount } from '../lib/transfer';
+import { appendTasksFromImport, createLessonFromImport, visibleTaskCount, withOwnDocuments } from '../lib/transfer';
 import { Select } from '../components/Select';
 import type { HubActivity } from './catalog';
 import { learnerParts, tasksFor } from './resourceTasks';
@@ -76,7 +76,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       } else {
         const existing = await getDocs(tasksCol(selectedClass.id, itemId));
         const order = existing.docs.reduce((max, task) => Math.max(max, Number(task.data().order) || 0), -1) + 1;
-        await appendTasksFromImport(selectedClass.id, itemId, chosen, order);
+        await appendTasksFromImport(selectedClass.id, itemId, await withOwnDocuments(chosen), order);
         const existingVisible = existing.docs.filter(task => task.data().kind !== 'section' && !task.data().hidden).length;
         await updateItem(selectedClass.id, itemId, { taskCount: existingVisible + visibleTaskCount(chosen) });
       }

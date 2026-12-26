@@ -1,4 +1,4 @@
-import { load, mutate, subscribe } from './store';
+import { load, mutate, serverTime, subscribe } from './store';
 
 // In-memory (localStorage) Firestore stand-in for screenshots and multi-tab tests.
 type Data = Record<string, unknown>;
@@ -41,7 +41,7 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function apply(prev: unknown, v: unknown): unknown {
   if (v && typeof v === 'object' && SENT in (v as Data)) {
     const s = v as Data;
-    if (s[SENT] === 'ts') return { __ts: Date.now() };
+    if (s[SENT] === 'ts') return { __ts: serverTime() };
     if (s[SENT] === 'union') return [...(Array.isArray(prev) ? prev : []), ...(s.v as unknown[]).map(freeze).filter((x) => !(Array.isArray(prev) && prev.some((p) => eq(p, x))))];
     if (s[SENT] === 'remove') return (Array.isArray(prev) ? prev : []).filter((p) => !(s.v as unknown[]).some((x) => eq(freeze(x), p)));
     if (s[SENT] === 'inc') return ((prev as number) ?? 0) + (s.n as number);
@@ -158,6 +158,7 @@ async function beforeOperation(op: string, path: string) {
 export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); return snapDoc(r.path, all()[r.path]); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); return runQuery(q); }
 export const getDocFromServer = getDoc;
+export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];
@@ -174,7 +175,11 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
     next(s);
   };
   setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path)
-    .then(() => { ready = true; fire(); })
+    .then(() => {
+      // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
+      if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      ready = true; fire();
+    })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
   const unsubscribe = subscribe(fire);
   return () => { active = false; unsubscribe(); };
@@ -238,9 +243,10 @@ export function writeBatch() {
 }
 export async function runTransaction<T>(_db: unknown, fn: (t: unknown) => Promise<T>) {
   await beforeOperation('transaction', '');
-  const ops: ((s: Record<string, Data>) => void)[] = [];
-  const t = { get: getDoc, set: (r: DocRef, d: Data, o?: { merge?: boolean }) => (ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (ops.push(updOp(r, d)), t), delete: (r: DocRef) => (ops.push(delOp(r)), t) };
+  const ops: ((s: Record<string, Data>) => void)[] = [], sets: string[] = [];
+  const t = { get: getDoc, set: (r: DocRef, d: Data, o?: SetOptions) => (sets.push(r.path), ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (ops.push(updOp(r, d)), t), delete: (r: DocRef) => (ops.push(delOp(r)), t) };
   const out = await fn(t);
+  for (const path of sets) await beforeOperation('set', path);
   write(ops);
   return out;
 }

@@ -12,9 +12,9 @@ const schema = new K.Schema({
     doc: { content: 'block+' }, paragraph: { group: 'block', content: 'inline*', attrs: { textAlign: { default: null } }, toDOM: () => ['p', 0] }, heading: { group: 'block', content: 'inline*', attrs: { level: { default: 1 } } },
     bulletList: { group: 'block', content: 'listItem+' }, listItem: { content: 'paragraph block*' }, blockquote: { group: 'block', content: 'block+' },
     game: { group: 'block', atom: true, attrs: { words: { default: '' } } }, docPageBreak: { group: 'block', atom: true },
-    ...K.tableNodes({ tableGroup: 'block', cellContent: 'block+', cellAttributes: {} }), text: { group: 'inline' }, footnote: { group: 'inline', inline: true, atom: true, attrs: { text: { default: '' } } }, hardBreak: { group: 'inline', inline: true },
+    ...K.tableNodes({ tableGroup: 'block', cellContent: 'block+', cellAttributes: {} }), text: { group: 'inline' }, footnote: { group: 'inline', inline: true, atom: true, attrs: { text: { default: '' } } }, hardBreak: { group: 'inline', inline: true, attrs: { sg: { default: null } } },
   },
-  marks: { suggestIns: { attrs, inclusive: false, excludes: 'suggestDel' }, suggestDel: { attrs, inclusive: false, excludes: 'suggestIns' }, comment: { attrs: { id: { default: '' } }, inclusive: false, excludes: '' }, bold: {} },
+  marks: { suggestIns: { attrs, inclusive: false, excludes: 'suggestDel' }, suggestDel: { attrs: { ...attrs, over: { default: null } }, inclusive: false, excludes: 'suggestIns' }, comment: { attrs: { id: { default: '' } }, inclusive: false, excludes: '' }, bold: {} },
 });
 const N = schema.nodes, M = schema.marks, me = { by: 'me', name: 'Lena', color: '#a33' };
 const t = (s, ...marks) => schema.text(s, marks), p = (...c) => N.paragraph.create(null, c.map((x) => (typeof x === 'string' ? t(x) : x))), doc = (...c) => N.doc.create(null, c);
@@ -85,7 +85,9 @@ test('pasted lines are all marked, and go again as whole lines', () => {
   assert.equal(plain(settle(s, false)), 'One two.'); assert.equal(plain(settle(s, true)), 'One A\nB\nC.');
 });
 test('somebody else’s suggestion is never simply removed; your own is', () => {
-  const s = start(doc(p('A ', theirs('bob '), own('me '), 'z'))); assert.equal(read(run(s.apply(s.tr.setSelection(new K.AllSelection(s.doc))), K.deleteSelection).doc), '[-A bob z-]');
+  const s = start(doc(p('A ', theirs('bob '), own('me '), 'z'))); assert.equal(read(run(s.apply(s.tr.setSelection(new K.AllSelection(s.doc))), K.deleteSelection).doc), '[-A -][-bob -][-z-]');
+  // Turned down, somebody’s crossed-out suggestion is a suggestion again; everything turned down, it goes.
+  const c = run(s.apply(s.tr.setSelection(new K.AllSelection(s.doc))), K.deleteSelection), bob = K.listSuggestions(c.doc)[0]; assert.equal(read(c.apply(K.resolveSuggestion(c, bob, false)).doc), 'A {+bob +}z'); assert.equal(plain(settle(c, false)), 'A z'); assert.equal(plain(settle(c, true)), '');
 });
 test('editing and commenting are as they were', () => {
   let s = select(start(doc(p('The cat.')), 'edit'), 'cat', 0, 3); assert.equal(read(run(s, K.deleteSelection).doc), 'The .');

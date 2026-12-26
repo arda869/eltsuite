@@ -1,3 +1,4 @@
+import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
 import { isSelfPractice } from './itemKind';
 
@@ -38,7 +39,7 @@ export const dayAndTime = (at: number, now = Date.now()) => `${day(at, now)}, ${
 export function dateOnRow(i: Pick<Item, 'type' | 'schedule' | 'due'>, now = Date.now()): string {
   if (i.type === 'lesson') return i.schedule?.at ? day(i.schedule.at, now) : '';
   if (!i.due) return '';
-  const days = Math.round((new Date(i.due).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  const days = dayDiff(now, i.due);
   if (i.due < now) return `Was due ${day(i.due, now)}`;
   return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? new Date(i.due).toLocaleDateString('en-GB', { weekday: 'long' }) : day(i.due, now));
 }

@@ -1,3 +1,4 @@
+import { nearDay } from '../../lib/days';
 import { useState } from 'react';
 import { UiIcon } from '../../components/UiIcon';
 import { Empty, PageHead, Pills, millis } from './ui';
@@ -25,10 +26,7 @@ export function orgEvents(d: OrgData): Ev[] {
 const dayOf = (ms: number) => {
   const d = new Date(ms);
   const t = new Date();
-  const y = new Date(Date.now() - 864e5);
-  if (d.toDateString() === t.toDateString()) return 'Today';
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' });
+  return nearDay(ms) || d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === t.getFullYear() ? undefined : 'numeric' });
 };
 const ICON: Record<Ev['kind'], string> = { change: 'settings', people: 'person', classes: 'classes' };
 

@@ -2,6 +2,7 @@ import { currentOrg } from './admin';
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
+import { ownDocuments } from './ownDocuments';
 import { notesRef, tasksCol } from './tasks';
 import { packActivityPictures, unpackActivityPictures } from '../communicative/privatePictures';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
@@ -232,6 +233,8 @@ async function carry(space: string, toClass: string, values: unknown[]) {
 export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: string, toItem: string) {
   const space = 'share:' + sh.id, picture = async (id: string) => (await getDoc(mediaDoc(space, id)).catch(() => null))?.data();
   tasks = await unpackActivityPictures(tasks, toClass, picture);
+  const contents = await ownDocuments(tasks.map((t) => t.data.content));
+  tasks = tasks.map((t, i) => (t.data.content ? { ...t, data: { ...t.data, content: contents[i] } } : t));
   const map = await carry(space, toClass, tasks.map((t) => [t.data, t.key]));
   const existing = await getDocs(tasksCol(toClass, toItem));
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;

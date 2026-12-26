@@ -536,7 +536,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
     : toolOn || placingComment ? <ToolPanel editor={editor} colours={wide} placing={placingComment} onClose={rest} />
     : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : null;
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ fileId: d.id, list: comments, trail, rev: revNow, me, canWrite: canComment, canResolve: canEdit, owner: d.owner === me.uid }} />;
-  const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' ? 'problem' : saved;
+  const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' || saved === 'refused' || saved === 'closed' ? 'problem' : saved;
   return (
     <div className={'pdff pds' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '') + (wide ? '' : ' small')}>
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}

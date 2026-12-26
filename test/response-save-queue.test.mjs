@@ -37,6 +37,20 @@ test('rapid task switching keeps independent saves and the latest same-task revi
   queue.dispose();
 });
 
+test('an answer changed again at the same moment as a save still goes', async () => {
+  const sent = [], going = [], store = storage();
+  const queue = new ResponseSaveQueue('class:lesson:u', (b, responses) => new Promise(resolve => { sent.push(responses); going.push(resolve); }), () => {}, store, () => 1000);
+  queue.update(base('a'), { q: 'first', r: 'kept' });
+  const done = queue.flush('a');
+  queue.update(base('a'), { q: 'final', r: 'kept' });
+  going[0]();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(sent, [{ q: 'first', r: 'kept' }, { q: 'final' }]);
+  going[1]();
+  assert.equal(await done, true);
+  queue.dispose();
+});
+
 test('failed and offline saves keep a local draft until retry succeeds', async () => {
   const store = storage();
   let fail = true;
@@ -110,5 +124,85 @@ test('a save that is only held up isn’t taken for one that was turned down', a
   queue.update(base('a'), { q: 'x' });
   assert.equal(await queue.flush('a'), false);
   assert.equal(queue.refused(), false);
+  queue.dispose();
+});
+
+// Two devices: what the database holds, and one queue for each device, as saveChanged in src/lib/tasks.ts uses them.
+const { newerOnly } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+function devices(first) {
+  const there = { responses: { ...first }, at: 0 };
+  let clock = 0;
+  const device = (disk = storage()) => {
+    const d = { away: false, gaveWay: [], disk };
+    d.queue = new ResponseSaveQueue('class:exam:u', async (_base, responses, change) => {
+      if (d.away) throw Object.assign(new Error('away'), { code: 'unavailable' });
+      const { save, left } = newerOnly(responses, change, there.responses, there.at);
+      if (Object.keys(save).length) { there.responses = { ...there.responses, ...save }; there.at = ++clock; }
+      return Object.fromEntries(left.map(id => [id, there.responses[id]]));
+    }, () => {}, disk, () => ++clock, (_task, mine) => d.gaveWay.push(mine));
+    d.queue.seen('a', { ...there.responses });
+    d.type = (id, v) => d.queue.update(base('a'), { ...(d.queue.latest('a') ?? there.responses), [id]: v }, [id]);
+    return d;
+  };
+  return { there, device };
+}
+
+test('answers kept on a device that was away never go over newer ones from another device', async () => {
+  const { there, device } = devices({ a: 'went', b: 'sees' });
+  const laptop = device(), phone = device();
+  laptop.away = true;
+  laptop.type('c', 'eated');
+  assert.equal(await laptop.queue.flush('a'), false);
+  phone.type('b', 'saw'); await phone.queue.flush('a');
+  phone.type('c', 'ate'); await phone.queue.flush('a');
+  laptop.away = false;
+  assert.equal(await laptop.queue.flush('a'), true);
+  assert.deepEqual(there.responses, { a: 'went', b: 'saw', c: 'ate' });
+  assert.deepEqual(laptop.gaveWay, [{ c: 'eated' }], 'and the learner is told, with their words');
+  assert.equal(laptop.queue.latest('a').c, 'ate');
+  laptop.queue.dispose(); phone.queue.dispose();
+});
+
+test('an answer written later on the device that was away is the one kept, and one nobody else changed always goes in', async () => {
+  const { there, device } = devices({ a: 'went' });
+  const laptop = device(), phone = device();
+  laptop.away = true;
+  phone.type('b', 'see'); await phone.queue.flush('a');
+  laptop.type('b', 'saw'); laptop.type('c', 'ate');
+  await laptop.queue.flush('a');
+  phone.type('a', 'gone'); await phone.queue.flush('a');
+  // The page is closed and opened again: the draft still knows what was changed, and when.
+  laptop.queue.dispose();
+  const back = device(laptop.disk);
+  assert.equal(back.queue.draft('a', base('a')).c, 'ate');
+  back.queue.seen('a', { ...there.responses });
+  assert.equal(await back.queue.flush('a'), true);
+  assert.equal(there.responses.a, 'gone', 'the phone’s later answer stays');
+  assert.equal(there.responses.c, 'ate');
+  assert.deepEqual(back.gaveWay, [{ b: 'saw' }], 'the phone saved after it, so the learner is told about this one');
+  back.queue.dispose(); phone.queue.dispose();
+});
+
+test('while one device is typing, an answer from the other is shown and not put back', async () => {
+  const { there, device } = devices({ a: 'x', b: 'saw' });
+  const laptop = device(), phone = device();
+  laptop.type('a', 'xx');
+  phone.type('b', 'seen'); await phone.queue.flush('a');
+  assert.deepEqual(laptop.queue.seen('a', { ...there.responses }), { a: 'xx', b: 'seen' });
+  laptop.type('a', 'xxx');
+  await laptop.queue.flush('a');
+  assert.deepEqual(there.responses, { a: 'xxx', b: 'seen' });
+  assert.deepEqual(laptop.gaveWay, []);
+  laptop.queue.dispose(); phone.queue.dispose();
+});
+
+test('a draft from before answers had their own time still comes back, and the order of an answer’s parts is no change', async () => {
+  const disk = storage(), saved = [];
+  disk.setItem('ll.answerDraft:class:exam:u:a', JSON.stringify({ responses: { q: 'old draft' }, updatedAt: 5 }));
+  const queue = new ResponseSaveQueue('class:exam:u', async (_b, responses, change) => { saved.push([responses, change.edits, change.held]); }, () => {}, disk);
+  assert.deepEqual(queue.draft('a', base('a')), { q: 'old draft' });
+  await queue.flush('a');
+  assert.deepEqual(saved, [[{ q: 'old draft' }, { q: 5 }, true]]);
+  assert.deepEqual(newerOnly({ q: { h: 1, b: 2 } }, { edits: { q: 1 }, known: { q: { h: 0, b: 1 } }, held: true }, { q: { b: 1, h: 0 } }, 9).left, []);
   queue.dispose();
 });

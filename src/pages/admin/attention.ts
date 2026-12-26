@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/days';
 import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
 import { GB, daysSince, millis, plural } from './ui';
 
@@ -7,13 +8,12 @@ export type Attention = { k: string; n: number; title: string; text: string; go:
 
 export const WAIT_DAYS = 7;
 const names = (l: string[]) => (l.length <= 2 ? l.join(' and ') : `${l.slice(0, 2).join(', ')} and ${plural(l.length - 2, 'other')}`);
-const today = () => new Date().toISOString().slice(0, 10);
 
 // A teacher's classes: the ones they own and the ones they co-teach.
 export const teachesIn = (c: OrgClass, uid: string) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
 export const orgGbOf = (org: Org, uid: string) => org.teachers[uid]?.gb ?? org.perTeacherGb ?? 1;
 export const givenGb = (org: Org) => Object.keys(org.teachers).reduce((n, uid) => n + orgGbOf(org, uid), 0) + Object.values(org.drives ?? {}).reduce((n, d) => n + (d.quotaGb ?? 0), 0);
-export const classEnded = (c: OrgClass) => c.status === 'active' && !!c.dates?.end && c.dates.end < today();
+export const classEnded = (c: OrgClass) => c.status === 'active' && !!c.dates?.end && c.dates.end < localDay();
 
 export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<string, Account>, invites: OrgInvite[]): Attention[] {
   const out: Attention[] = [];

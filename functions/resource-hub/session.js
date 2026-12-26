@@ -8,6 +8,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { mergeKey, splitKey } from '../ai/import-question-core.js';
+import { documentKey, ownerOf } from '../collab/owner.js';
 import { cleanName, newCode, uniqueName } from '../quiz/engine.js';
 
 const ID = /^[A-Za-z0-9_-]{1,150}$/;
@@ -286,7 +287,9 @@ async function start(db, auth, data, now, context) {
     const fresh = `${key}-${classId}`;
     forward.set(key, fresh);
     documents.push([fresh, attrs, '']);
-    const template = (await context.realtime.ref(`collab/${key}~t`).get()).val();
+    // The starting text comes along when this teacher may read it where it is.
+    const reads = (await context.realtime.ref(`collabAccess/${key}~t/read/${uid}`).get()).val() === true;
+    const template = reads && (await context.realtime.ref(`collab/${key}~t`).get()).val();
     if (template) await context.realtime.ref(`collab/${fresh}~t`).set({ ...(template.u ? { u: template.u } : {}), ...(template.snap ? { snap: template.snap } : {}) });
   }
   const onward = text => {
@@ -326,7 +329,7 @@ async function start(db, auth, data, now, context) {
   const taskCount = tasks.filter(task => !task.hidden && (!task.family || (!seen.has(task.family) && seen.add(task.family)))).length;
   const title = String(file.title ?? '').trim().slice(0, 160) || 'Lesson';
   writes.push([db.doc(lesson), { topicId: null, type: 'lesson', title, order: 0, hidden: false, locked: false, taskCount, ...(file.mode ? { mode: file.mode } : {}), ...(file.density ? { density: file.density } : {}), ...(file.spelling ? { spelling: plain(file.spelling) } : {}), createdAt: at }]);
-  for (const [key, attrs, linked] of documents) writes.push([db.doc(`classes/${classId}/collabs/${key}`), { title: attrs.title || 'Shared document', kind: attrs.kind || 'doc', scope: attrs.scope || 'group', groupSet: '', modes: attrs.modes ?? ['edit'], fileDoc: linked, updatedAt: at }]);
+  for (const [key, attrs, linked] of documents) writes.push([db.doc(`classes/${classId}/collabs/${key}`), { title: attrs.title || 'Shared document', kind: attrs.kind || 'doc', scope: attrs.scope || 'group', groupSet: '', modes: attrs.modes ?? ['edit'], fileDoc: linked, start: attrs.start && !linked ? JSON.stringify(attrs.start).slice(0, 400_001).replace(/^.{400001}$/s, '') : '', textSize: attrs.textSize ?? null, updatedAt: at }]);
   await writeAll(db, writes, 20);
 
   const hashes = {};
@@ -534,7 +537,10 @@ export async function deleteSession(db, classId, context) {
   await removeGuests(db, classId, context);
   for (const entry of (await db.collection(`classes/${classId}/collabs`).get()).docs) {
     if (entry.get('fileDoc')) { await db.doc(`sharedDocs/${entry.get('fileDoc')}`).update({ [`classes.${classId}`]: FieldValue.delete() }).catch(() => {}); continue; }
-    const keys = Object.keys((await realtime.ref(`collabAccessIndex/${entry.id}/keys`).get()).val() ?? {});
+    // Only documents that began in this lesson go with it.
+    const kept = documentKey(entry.id) && await ownerOf(db, realtime, entry.id, { record: ref.path, by: snap.get('teacherId'), made: entry.createTime?.toMillis?.() ?? Date.now() });
+    if (kept?.owner.record !== ref.path) continue;
+    const keys = Object.keys(kept.keys ?? {});
     for (const key of new Set([entry.id, `${entry.id}~t`, ...keys])) if (key.startsWith(entry.id)) { await realtime.ref(`collab/${key}`).remove(); await realtime.ref(`collabAccess/${key}`).remove(); }
     await realtime.ref(`collabAccessIndex/${entry.id}`).remove();
   }

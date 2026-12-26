@@ -27,6 +27,13 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
   drawing.current = draw;
 
   const topOf = (n: number) => Math.max(0, (tops.current[n - 1] ?? 0) - EDGE);
+  const glide = (n: number) => {
+    const box = desk.current;
+    if (!box) return;
+    const top = Math.min(topOf(n), box.scrollHeight - box.clientHeight);
+    if (Math.abs(box.scrollTop - top) < 2) going.current = 0;
+    box.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
   const place = () => {
     const f = frame.current, d = f?.contentDocument, box = desk.current;
     if (!f || !d || !box) return;
@@ -57,7 +64,8 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
       box.scrollTop = down < 0 ? 0 : (tops.current[Math.min(seen, tops.current.length - 1)] ?? 0) + down * k;
       box.scrollLeft = (width - box.clientWidth) / 2;
     }
-    if (going.current) box.scrollTop = topOf(Math.min(going.current, all.length));
+    // Asked for again, not set: a glide already under way carries on past a place that is only set.
+    if (going.current) glide(Math.min(going.current, all.length));
     scale.current = k;
     setShown(k);
   };
@@ -121,7 +129,9 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
     return () => seen.disconnect();
   }, [zoom]);
 
-  const go = (n: number) => { going.current = n; desk.current?.scrollTo({ top: topOf(n), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const go = (n: number) => { going.current = Math.max(1, Math.min(pages, n)); glide(going.current); };
+  // The page on its way counts, so pressing Next three times quickly goes three pages on.
+  const turn = (by: number) => go((going.current || at) + by);
   const scrolled = () => {
     const box = desk.current;
     if (!box) return;
@@ -145,9 +155,9 @@ export function PrintPreview({ draw, on, none = 'Tick a version and its pages wi
         </div>
       )}
       <div className="prv-bar">
-        <button type="button" className="icon-btn" aria-label="Previous page" data-tip="Previous page" disabled={at <= 1} onClick={() => go(at - 1)}><Chevron side size={14} className="prv-back" /></button>
+        <button type="button" className="icon-btn" aria-label="Previous page" data-tip="Previous page" disabled={at <= 1} onClick={() => turn(-1)}><Chevron side size={14} className="prv-back" /></button>
         <span className="prv-at">{pages ? `Page ${at} of ${pages}` : ''}</span>
-        <button type="button" className="icon-btn" aria-label="Next page" data-tip="Next page" disabled={at >= pages} onClick={() => go(at + 1)}><Chevron side size={14} /></button>
+        <button type="button" className="icon-btn" aria-label="Next page" data-tip="Next page" disabled={at >= pages} onClick={() => turn(1)}><Chevron side size={14} /></button>
         <span className="prv-gap" />
         <button type="button" className="icon-btn" aria-label="Zoom out" data-tip="Zoom out" disabled={!pages || !smaller} onClick={() => smaller && setZoom(smaller)}><UiIcon name="zoomOut" /></button>
         <span className="prv-z">{pages ? `${Math.round(shown * 100)}%` : ''}</span>

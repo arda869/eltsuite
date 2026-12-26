@@ -1,3 +1,4 @@
+import { serverNow } from '../../lib/serverTime';
 import { RecordingNotice } from '../LessonRecording';
 import { useEffect, useRef, useState } from 'react';
 import { openCall, leaveCall, useDockCall, useOpenCall } from '../../lib/calls';
@@ -86,9 +87,9 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const signal = useMySignal(c.id, uid);
   const [all, setAll] = useState(false);
   const [folded, setFolded] = useVideoFolded();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(serverNow());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    const t = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -127,7 +128,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, name, openTask, o
   const watch = !mine && live?.show === 'teacher' && teacher?.video ? teacher : null;
   const row = [gone ? null : lead ?? me, ...(me && lead ? [me] : []), ...others.filter((t) => t !== lead)].filter((t): t is NonNullable<typeof t> => !!t);
   const hand = !!signal?.hand;
-  const send = (up: boolean) => uid && setSignal(c.id, uid, { name, learnerId, hand: up, handAt: Date.now() });
+  const send = (up: boolean) => uid && setSignal(c.id, uid, { name, learnerId, hand: up, handAt: serverNow() });
   const again = async () => {
     setTrying(true);
     if ((await retryMic()) && micsOff && !mine) setMic(false); // it works; it stays off while the teacher explains

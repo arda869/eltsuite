@@ -85,6 +85,7 @@ import {
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
 import { isLive, liveRef, revealedCount, revealedSingles, revealedSubset, setLive, type LiveState } from '../lib/live';
+import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
 import { ShowAnswers } from '../components/ShowAnswers';
@@ -566,14 +567,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [editWhileTeaching]); // eslint-disable-line react-hooks/exhaustive-deps
   const startTimer = (secs: number) => {
     setTimerMenu(false);
-    setLive(classId, { timer: { endsAt: Date.now() + secs * 1000, total: secs } });
+    setLive(classId, { timer: { endsAt: serverNow() + secs * 1000, total: secs } });
   };
   const startCountUp = () => {
     setTimerMenu(false);
-    setLive(classId, { timer: { endsAt: 0, total: 0, up: true, startedAt: Date.now() } });
+    setLive(classId, { timer: { endsAt: 0, total: 0, up: true, startedAt: serverNow() } });
   };
   const stopTimer = () => (setTimerMenu(false), setLive(classId, { timer: null }));
-  const addTime = (secs: number) => live?.timer && setLive(classId, { timer: { endsAt: Math.max(Date.now(), live.timer.endsAt) + secs * 1000, total: live.timer.total + secs } });
+  const addTime = (secs: number) => live?.timer && setLive(classId, { timer: { endsAt: Math.max(serverNow(), live.timer.endsAt) + secs * 1000, total: live.timer.total + secs } });
   // The class's tools: open from the bar when there is no pane for them; the timer's settings open among them.
   const [toolsOpen, setToolsOpen] = useState(false);
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
@@ -601,7 +602,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (n > 14) {
         window.clearInterval(spin);
         setPicking('');
-        setLive(classId, { picked: { name: winner.name, learnerId: winner.id, at: Date.now() } });
+        setLive(classId, { picked: { name: winner.name, learnerId: winner.id, at: serverNow() } });
       }
     }, 90);
   };
@@ -907,7 +908,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       }
       else if (e.key === 'c' || e.key === 'C') panels.toggleRight();
       else if ((e.key === 'l' || e.key === 'L') && task) setTaskFlags(classId, itemId, task.id, { locked: !task.locked });
-      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > Date.now()) ? stopTimer() : timerByKey());
+      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > serverNow()) ? stopTimer() : timerByKey());
       else if (e.key === 'a' || e.key === 'A') setAnnouncing(true);
       else if (e.key === 'n' || e.key === 'N') notesPane.toggle();
       else return;
@@ -1525,7 +1526,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const previewKey = useMemo(() => (draft ? splitKey(draft.content, true) : null), [draft, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const previewKey = useMemo(() => (draft ? splitKey(draft.content, true, task?.content) : null), [draft, task?.content, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
   const th = theme(c?.themeColor);
   // The worksheet view's printed pieces, from the saved tasks.
   // The worksheet on the left follows the task being edited as you type (a moment after each change).
@@ -1718,7 +1719,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const teachScreen = teachingHere && !preview && !editWhileTeaching;
   // Full screen puts the top bar away, so the class's tools sit in a strip over the task until it comes back.
   const teachOverTask = teachScreen && fullscreen && present;
-  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > Date.now() - 15000));
+  const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - 15000));
   // One name whether it is on or off: on, it is lit and has a tick. Learners read “Following …” meanwhile.
   const followers = live?.syncRoom ? activeSet?.groups.find((g) => g.id === live.syncRoom)?.name ?? 'This group' : 'Everyone';
   // The bar keeps what is always needed: who is here, a hand going up, and Follow me. Everything else is in the

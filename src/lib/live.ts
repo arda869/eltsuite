@@ -2,6 +2,7 @@ import type { AnswerKey } from './questions';
 import { deleteField, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { noteFeature } from '../discovery/store';
+import { serverNow } from './serverTime';
 
 // Where the teacher is in a lesson. One document per class.
 export type LiveState = {
@@ -56,8 +57,8 @@ export async function setLive(classId: string, patch: Partial<LiveState>) {
 export const LIVE_BEAT = 60 * 1000;
 export function isLive(s: LiveState | null | undefined) {
   if (!s?.teaching) return false;
-  const t = s.updatedAt?.toMillis?.() ?? Date.now();
-  return Date.now() - t < 10 * 60 * 1000;
+  const now = serverNow(), t = s.updatedAt?.toMillis?.() ?? now;
+  return now - t < 10 * 60 * 1000;
 }
 
 export const isSynced = (s: LiveState | null | undefined, itemId: string) => isLive(s) && s!.itemId === itemId && !!s!.sync;

@@ -1,3 +1,4 @@
+import { dayDiff } from '../../lib/days';
 import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -108,8 +109,7 @@ export function shortStatus(st?: Status) {
 // Dates in words: today, yesterday, a few days ago, or the day.
 export function when(t?: number) {
   if (!t) return '';
-  const day = (x: number) => Math.floor((x - new Date().getTimezoneOffset() * 60e3) / 864e5);
-  const d = day(Date.now()) - day(t);
+  const d = dayDiff(t, Date.now());
   if (d <= 0) return 'Today';
   if (d === 1) return 'Yesterday';
   if (d < 7) return `${d} days ago`;

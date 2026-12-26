@@ -1,3 +1,4 @@
+import { daysAgo } from '../../lib/days';
 import { Window } from '../../components/Window';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -30,8 +31,7 @@ export function ago(ms?: number) {
     const h = Math.floor((Date.now() - ms) / 36e5);
     return h < 1 ? 'just now' : plural(h, 'hour') + ' ago';
   }
-  if (d === 1) return 'yesterday';
-  if (d < 14) return `${d} days ago`;
+  if (d < 14) return daysAgo(ms);
   if (d < 60) return `${Math.floor(d / 7)} weeks ago`;
   return dateStr(ms);
 }

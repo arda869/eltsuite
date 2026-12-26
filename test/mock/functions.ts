@@ -1,11 +1,14 @@
 import helpLibrary from '../../functions/help/library.json';
 import { learnerNamed } from '../../functions/learning/learner-name.js';
+import { suggestionKeeper } from '../../functions/collab/suggest-core.js';
+import { suggestStore } from './suggest';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
 import { streamOf } from './live';
 import { db, rtdb } from '../../src/lib/firebase';
+import { serverTime } from './store';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
 const mediaScriptSessions = new Map<string,number>();
@@ -16,7 +19,18 @@ export const httpsCallable = (_app: unknown, name: string) => {
   const plain = (d: any) => { ((window as any).__liveCalls ??= []).push({ name, action: d?.action ?? '', requestId: d?.requestId, streamed: false }); return call(d); };
   return Object.assign(plain, localStorage.getItem('mockLive') === 'off' ? {} : { stream: streamOf(name, call as never) });
 };
+// The real check and the real saving (functions/collab), on this database. `mockSuggest` in sessionStorage: 'down' or 'refuse'.
+let keeper: ReturnType<typeof suggestionKeeper> | null = null;
 const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data: any }> => {
+  if (name === 'saveSuggestions') {
+    const { getAuth } = await import('./auth');
+    const uid = getAuth().currentUser?.uid, fault = sessionStorage.getItem('mockSuggest');
+    if (!uid) throw Error('Sign in first.');
+    if (navigator.onLine === false || fault === 'down') throw Error('internal');
+    if (fault === 'refuse') return { data: { status: 'refused' } };
+    keeper ??= suggestionKeeper(suggestStore());
+    return { data: { status: await keeper(uid, d) } };
+  }
   // Resource Hub figures: only the daily totals teachers read for “Most used this month”.
   if (name === 'recordResourceHubMetric') {
     if (['download', 'copy', 'live'].includes(d.kind)) {
@@ -440,7 +454,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };
     const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
-    try { return { data: await run(adminDb as never, auth as never, d as never) }; }
+    try { return { data: await run(adminDb as never, auth as never, d as never, serverTime()) }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   if (name === 'assessTask' && d.shared) {

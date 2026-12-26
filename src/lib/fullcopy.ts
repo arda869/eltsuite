@@ -2,6 +2,7 @@ import { copySoundStems, pieceIds, loadTeacherManifestStrict, setManifestScript 
 import { addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { get, ref, set } from 'firebase/database';
 import { db, rtdb } from './firebase';
+import { ownDocuments } from './ownDocuments';
 import { notesRef, tasksCol } from './tasks';
 import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
@@ -192,7 +193,8 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     createdAt: serverTimestamp(),
   });
   await b0.commit();
-  const linked = versionsIn(b.tasks.map((t) => ({ id: t.id, data: forAnyone(t.data) })), taskMap, 'another class');
+  const contents = await ownDocuments(b.tasks.map((t) => t.data.content));
+  const linked = versionsIn(b.tasks.map((t, i) => ({ id: t.id, data: forAnyone(t.data.content ? { ...t.data, content: contents[i] } : t.data) })), taskMap, 'another class');
   for (let i = 0; i < b.tasks.length; i++) {
     const t = b.tasks[i];
     const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(linked[i], mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));

@@ -9,7 +9,8 @@ const login = uid => ({uid, token:{email:uid+'@example.com',email_verified:true,
 const identitiesMap = new Map(['teacher','other','learner','trainee','admin','owner'].map(uid=>[uid,{uid,email:uid==='owner'?'ardanurioglu@gmail.com':uid+'@example.com'}]));
 const deleted = [], realRemoved = [];
 const identities = {getUser:async uid=>identitiesMap.get(uid),updateUser:async()=>{},revokeRefreshTokens:async()=>{},deleteUser:async uid=>{deleted.push(uid);identitiesMap.delete(uid);}};
-const realtime = {ref:path=>({remove:async()=>realRemoved.push(path)})};
+const realKept = {};
+const realtime = {ref:path=>({remove:async()=>realRemoved.push(path),get:async()=>({val:()=>realKept[path]??null}),transaction:async fn=>{realKept[path]=fn(realKept[path]??null)??realKept[path];}})};
 for(const uid of ['teacher','other','trainee'])await db.doc('users/'+uid).set({role:'teacher'});
 await db.doc('users/learner').set({role:'learner',classId:'owned'});
 await db.doc('superAdmins/admin@example.com').set({});
@@ -20,7 +21,9 @@ await db.doc('classes/owned/items/i/tasks/t/versions/v').set({content:'private'}
 await db.doc('classCodes/OWN').set({teacherId:'teacher'});
 await db.doc('classes/elsewhere').set({teacherId:'other',teacherIds:['other','teacher'],coTeachers:{teacher:{role:'co'}}});
 await db.doc('sharedDocs/mine').set({owner:'teacher',docKey:'owned.doc'});
-await db.doc('sharedDocs/theirs').set({owner:'other'});
+await db.doc('sharedDocs/theirs').set({owner:'other',docKey:'their-words'});
+// A second record with the key of somebody else's document: its words stay when this one goes.
+await db.doc('sharedDocs/second').set({owner:'teacher',docKey:'their-words'});
 await db.doc('users/teacher/media/m').set({data:'bytes'});
 await db.doc('teachingCoach/teacher/conversations/c/turns/t').set({text:'private'});
 // Lessons taught live: a hidden class with its code, and a run from before there was one.
@@ -68,6 +71,7 @@ for(const path of ['resourceLessonCodes/333333','resourceLessonRuns/theirs','use
 assert.equal((await db.doc('classes/elsewhere').get()).get('coTeachers.teacher'),undefined);
 assert.deepEqual((await db.doc('orgs/o').get()).get('adminEmails'),['other@example.com']);
 assert.ok(realRemoved.includes('collab/owned_doc'));
+assert.equal(realRemoved.includes('collab/their-words'),false);
 await processDeletion(db,identities,realtime,'teacher');
 assert.equal(deleted.length,3);
 await assert.rejects(submit(login('admin'),'other'));

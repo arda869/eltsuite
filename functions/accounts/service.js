@@ -1,5 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, FieldPath } from 'firebase-admin/firestore';
+import { ownsWords } from '../collab/owner.js';
 import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
 const OWNER = 'ardanurioglu@gmail.com';
@@ -87,7 +88,8 @@ export async function processDeletion(db, identities, realtime, uid) {
     }
     for (const collection of ['sharedDocs', 'sharedFolders', 'videoAssets', 'classroomObservations', 'observationCoachPackets', 'linguisticsInvestigations', 'linguisticsCoachPackets', 'linguisticsEmbeds', 'shares', 'sessions']) {
       for (const item of (await db.collection(collection).where('owner', '==', uid).get()).docs) {
-        if (item.get('docKey')) await realtime.ref('collab/' + item.get('docKey').replace(/[.#$[\]]/g, '_')).remove();
+        const key = collection === 'sharedDocs' && item.get('docKey')?.replace(/[.#$[\]]/g, '_');
+        if (key && await ownsWords(db, realtime, key, { id: item.id, owner: uid, createTime: item.createTime })) await realtime.ref('collab/' + key).remove();
         await purge(item.ref);
       }
     }

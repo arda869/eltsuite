@@ -4,10 +4,11 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
+  getDoc, getDocFromCache,
   getDocs,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -17,6 +18,9 @@ import type { JSONContent } from '@tiptap/react';
 import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
+import { turner } from './keptPlaces';
+import { mergeMark } from './markKeeping';
+import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
 import { noteFeature } from '../discovery/store';
 export * from './questions';
@@ -31,6 +35,7 @@ export type Task = {
   instrDoc?: JSONContent | null; // the instruction as rich text, when it has any formatting
   content: JSONContent | null;
   order: number;
+  updatedAt?: { toMillis: () => number } | null; // its words or its right answers were last changed
   hidden: boolean;
   locked: boolean;
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all
@@ -109,6 +114,19 @@ export async function addTask(classId: string, itemId: string, order: number, ki
   return ref.id;
 }
 
+// The learners' copy as it is saved now, for the places its answers stand in (keptPlaces.ts). The editor is
+// listening to the task, so the browser has it; a question taken out and brought back is remembered here.
+const takenOut = new Map<string, Map<string, JSONContent>>();
+async function learnersCopy(classId: string, itemId: string, taskId: string, restricted?: boolean): Promise<JSONContent> {
+  const ref = restricted ? doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body') : taskRef(classId, itemId, taskId);
+  const content = (await getDocFromCache(ref).then((s) => (s.exists() ? s : getDoc(ref))).catch(() => getDoc(ref))).data()?.content as JSONContent | undefined;
+  const id = cacheId(classId, itemId, taskId), seen = takenOut.get(id) ?? new Map<string, JSONContent>();
+  const note = (n: JSONContent) => { if (n.attrs?.id && turner(n)) seen.set(String(n.attrs.id), n); n.content?.forEach(note); };
+  if (content) note(content);
+  takenOut.set(id, seen);
+  return { type: 'doc', content: [...(content ? [content] : []), ...seen.values()] };
+}
+
 export async function saveTask(classId: string, itemId: string, taskId: string, patch: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent; restricted?: boolean }) {
   if (patch.content && hasUnresolvedActivities(patch.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
   const file = !!fileLessonOf(classId);
@@ -118,9 +136,11 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (patch.title !== undefined) data.title = patch.title;
   if (patch.instructions !== undefined) data.instructions = patch.instructions;
   if (patch.instrDoc !== undefined) data.instrDoc = patch.instrDoc;
+  let split: ReturnType<typeof splitKey> | null = null;
   if (patch.content && file) data.content = patch.content;
   else if (patch.content) {
-    const { content, key, activities } = splitKey(patch.content);
+    split = splitKey(patch.content, false, await learnersCopy(classId, itemId, taskId, patch.restricted));
+    const { content, key, activities } = split;
     if (patch.restricted) batch.set(doc(db, ...lessonBase(classId, itemId), 'tasks', taskId, 'private', 'body'), { content });
     else data.content = content;
     batch.set(keyRef(classId, itemId, taskId), key);
@@ -128,7 +148,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   }
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
-  if (!file && patch.content) { const { key, activities } = splitKey(patch.content); keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...key }, activities)); }
+  if (split) keyCache.set(cacheId(classId, itemId, taskId), withActivities({ ...split.key }, split.activities));
   if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
@@ -196,17 +216,21 @@ export async function setCorrection(classId: string, taskId: string, learnerUid:
   await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
 }
 
-// The teacher's mark and comment for a long answer.
-export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark) {
-  const answer = await getDoc(answerRef(classId, taskId, learnerUid));
-  const itemId = answer.data()?.itemId;
-  if (typeof itemId === 'string') {
-    const key = await getDoc(keyRef(classId, itemId, taskId));
-    if (key.data()?.[qid]?.ungraded) mark = { score: null, comment: mark.comment };
-  }
-  const a = answer.data() as AnswerDoc | undefined;
-  await updateDoc(answerRef(classId, taskId, learnerUid), { [`marks.${qid}`]: mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: mark } }) });
-  if (mark.score !== null || mark.comment.trim()) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+// The teacher's mark and comment for a long answer. `was` is what the teacher saw before changing it: what another
+// teacher has changed since stays, and if both changed the same thing nothing is saved and the other mark is given back.
+export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null): Promise<Mark | null> {
+  const ref = answerRef(classId, taskId, learnerUid);
+  const theirs = await runTransaction(db, async (tx) => {
+    const a = (await tx.get(ref)).data() as AnswerDoc | undefined, now = a?.marks?.[qid] ?? null;
+    const key = typeof a?.itemId === 'string' ? (await tx.get(keyRef(classId, a.itemId, taskId))).data() : undefined;
+    const mine: Mark = key?.[qid]?.ungraded ? { score: null, comment: mark.comment } : mark;
+    const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, now);
+    if (both.clash) return now;
+    tx.update(ref, { [`marks.${qid}`]: both.mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: both.mark } }) });
+    return null;
+  });
+  if (!theirs && (mark.score !== null || mark.comment.trim())) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
+  return theirs;
 }
 
 export const answerRef = (classId: string, taskId: string, uid: string) => doc(db, 'classes', classId, 'answers', `${taskId}_${uid}`);
@@ -222,6 +246,18 @@ export async function saveResponses(classId: string, base: Omit<AnswerDoc, 'chec
     // Each answer is saved whole, in place of the one before: merged into it, a part a learner took away would come back.
     { mergeFields: [...Object.keys(rest), 'updatedAt', ...(ids.length ? ids.map((id) => new FieldPath('responses', id)) : ['responses'])] },
   );
+}
+/** Saves the answers changed on this device. After a wait, or in an exam, it looks at what is there first: a newer answer
+ *  from another device stays, and is given back. */
+export async function saveChanged(classId: string, base: Omit<AnswerDoc, 'checked' | 'responses'>, responses: Responses, change: SaveChange): Promise<Responses | void> {
+  if (!change.held) return saveResponses(classId, base, responses);
+  const ref = answerRef(classId, base.taskId, base.learnerUid);
+  return runTransaction(db, async (tx) => {
+    const there = (await tx.get(ref)).data() as AnswerDoc | undefined, theirs = there?.responses ?? {};
+    const { save, left } = newerOnly(responses, change, theirs, there?.updatedAt?.toMillis() ?? 0), ids = Object.keys(save);
+    if (ids.length) tx.set(ref, { ...base, responses: Object.fromEntries(ids.map((id) => [id, savable(save[id]) ?? null])), updatedAt: serverTimestamp() }, { mergeFields: [...Object.keys(base), 'updatedAt', ...ids.map((id) => new FieldPath('responses', id))] });
+    return Object.fromEntries(left.map((id) => [id, theirs[id]])) as Responses;
+  });
 }
 /** An answer as the database takes it: it turns down the whole save if any part of one is undefined. */
 export function savable(v: unknown): unknown {

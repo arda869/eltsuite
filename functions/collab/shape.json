@@ -1,0 +1,851 @@
+{
+ "about": "Made by scripts/sync-collab-shape.mjs from the document editor. Do not edit.",
+ "nodes": {
+  "blockquote": {
+   "holds": true,
+   "attrs": {}
+  },
+  "bookmark": {
+   "attrs": {
+    "id": "",
+    "label": ""
+   }
+  },
+  "boxLine": {
+   "words": true,
+   "attrs": {
+    "as": "title"
+   }
+  },
+  "bulletList": {
+   "attrs": {
+    "bullet": null
+   }
+  },
+  "calendar": {
+   "attrs": {
+    "days": 5,
+    "expect": [],
+    "from": 9,
+    "id": "",
+    "mode": "read",
+    "pair": null,
+    "review": false,
+    "richWords": null,
+    "shared": false,
+    "slots": [],
+    "start": "",
+    "step": 60,
+    "title": "",
+    "to": 17,
+    "view": "week",
+    "weekday": 0
+   }
+  },
+  "chart": {
+   "attrs": {
+    "caption": "",
+    "figure": null,
+    "id": "",
+    "place": null,
+    "richWords": null
+   }
+  },
+  "choice": {
+   "attrs": {
+    "correct": -1,
+    "display": "letters",
+    "example": false,
+    "feedback": "",
+    "hint": "",
+    "id": "",
+    "multi": false,
+    "optFeedback": [],
+    "options": [
+     "",
+     "",
+     ""
+    ],
+    "richWords": null
+   }
+  },
+  "cite": {
+   "attrs": {
+    "narrative": false,
+    "page": "",
+    "src": null
+   }
+  },
+  "crossRef": {
+   "attrs": {
+    "last": "",
+    "show": "num",
+    "target": ""
+   }
+  },
+  "cueCards": {
+   "attrs": {
+    "cards": [],
+    "id": "",
+    "layout": "cards",
+    "print": "inline",
+    "richWords": null
+   }
+  },
+  "dateChip": {
+   "attrs": {
+    "date": ""
+   }
+  },
+  "diagram": {
+   "attrs": {
+    "id": "",
+    "kind": "mind",
+    "labels": [],
+    "richWords": null,
+    "title": ""
+   }
+  },
+  "diagramCell": {
+   "holds": true,
+   "attrs": {
+    "id": "",
+    "label": "",
+    "parent": null,
+    "richWords": null
+   }
+  },
+  "dialogue": {
+   "attrs": {
+    "layout": "stacked",
+    "richWords": null,
+    "speakers": [
+     "A",
+     "B"
+    ]
+   }
+  },
+  "dialogueLine": {
+   "words": true,
+   "attrs": {
+    "richWords": null,
+    "who": 0
+   }
+  },
+  "dictCut": {
+   "attrs": {
+    "data": {},
+    "richWords": null,
+    "word": ""
+   }
+  },
+  "doc": {
+   "holds": true,
+   "attrs": {}
+  },
+  "docPageBreak": {
+   "attrs": {}
+  },
+  "docSection": {
+   "holds": true,
+   "attrs": {
+    "columns": 1,
+    "footerId": null,
+    "headerId": null,
+    "newPage": true,
+    "orientation": null
+   }
+  },
+  "docShape": {
+   "attrs": {
+    "alt": "",
+    "dash": "",
+    "fill": "",
+    "h": 100,
+    "kind": "rect",
+    "line": "ink",
+    "lw": 1.5,
+    "place": null,
+    "text": "",
+    "w": 160
+   }
+  },
+  "docTab": {
+   "attrs": {
+    "sg": null
+   }
+  },
+  "dropgap": {
+   "attrs": {
+    "answer": "",
+    "example": false,
+    "feedback": "",
+    "hint": "",
+    "id": "",
+    "richWords": null
+   }
+  },
+  "equation": {
+   "attrs": {
+    "display": false,
+    "fmt": null,
+    "source": ""
+   }
+  },
+  "footnote": {
+   "attrs": {
+    "id": "",
+    "kind": "foot",
+    "text": ""
+   }
+  },
+  "gap": {
+   "attrs": {
+    "answers": [],
+    "caseSensitive": false,
+    "example": false,
+    "feedback": "",
+    "firstLetter": false,
+    "hint": "",
+    "id": "",
+    "letters": false,
+    "pattern": "",
+    "richWords": null,
+    "stem": ""
+   }
+  },
+  "hardBreak": {
+   "attrs": {
+    "sg": null
+   }
+  },
+  "heading": {
+   "words": true,
+   "attrs": {
+    "anchor": null,
+    "box": null,
+    "breakBefore": null,
+    "cap": null,
+    "firstLine": null,
+    "headNum": null,
+    "indent": 0,
+    "indentPx": null,
+    "indentRight": null,
+    "keepLines": null,
+    "keepNext": null,
+    "level": 1,
+    "lineHeight": null,
+    "noLines": null,
+    "pstyle": null,
+    "spaceAfter": null,
+    "spaceBefore": null,
+    "textAlign": null,
+    "widowControl": null
+   }
+  },
+  "horizontalRule": {
+   "attrs": {}
+  },
+  "icon": {
+   "attrs": {
+    "name": "smile",
+    "tone": "ink"
+   }
+  },
+  "image": {
+   "attrs": {
+    "alt": null,
+    "decorative": false,
+    "src": null,
+    "title": null
+   }
+  },
+  "indexEntry": {
+   "attrs": {
+    "sub": "",
+    "term": ""
+   }
+  },
+  "inlineMedia": {
+   "attrs": {
+    "archiveId": "",
+    "kind": "audio",
+    "media": "",
+    "mute": [],
+    "notes": false,
+    "plays": 0,
+    "scriptMode": "karaoke",
+    "size": "m",
+    "space": "",
+    "suiteRef": "",
+    "title": ""
+   }
+  },
+  "investigation": {
+   "attrs": {
+    "embedId": "",
+    "family": "",
+    "id": "",
+    "schemaVersion": 1
+   }
+  },
+  "ipa": {
+   "attrs": {
+    "accent": "RP",
+    "audioId": "",
+    "listen": "off",
+    "say": "",
+    "showAccent": false,
+    "text": ""
+   }
+  },
+  "linkCard": {
+   "attrs": {
+    "note": "",
+    "richWords": null,
+    "title": "",
+    "url": ""
+   }
+  },
+  "listItem": {
+   "holds": true,
+   "attrs": {}
+  },
+  "map": {
+   "attrs": {
+    "caption": "",
+    "figure": null,
+    "id": "",
+    "place": null,
+    "richWords": null
+   }
+  },
+  "match": {
+   "attrs": {
+    "example": false,
+    "extras": [],
+    "feedback": "",
+    "hint": "",
+    "id": "",
+    "pairs": [
+     {
+      "left": "",
+      "right": ""
+     },
+     {
+      "left": "",
+      "right": ""
+     },
+     {
+      "left": "",
+      "right": ""
+     }
+    ],
+    "richWords": null
+   }
+  },
+  "mcq": {
+   "attrs": {
+    "correct": -1,
+    "example": false,
+    "id": "",
+    "options": [
+     "",
+     "",
+     ""
+    ],
+    "prompt": "",
+    "richWords": null
+   }
+  },
+  "media": {
+   "attrs": {
+    "archiveId": "",
+    "kind": "audio",
+    "media": "",
+    "mute": [],
+    "notes": false,
+    "plays": 0,
+    "scriptMode": "karaoke",
+    "size": "m",
+    "space": "",
+    "suiteRef": "",
+    "title": ""
+   }
+  },
+  "mergeField": {
+   "attrs": {
+    "fmt": null,
+    "name": ""
+   }
+  },
+  "order": {
+   "attrs": {
+    "example": false,
+    "feedback": "",
+    "hint": "",
+    "id": "",
+    "richWords": null,
+    "sentence": ""
+   }
+  },
+  "orderedList": {
+   "attrs": {
+    "follow": null,
+    "listType": "1",
+    "scheme": null,
+    "start": 1,
+    "type": null
+   }
+  },
+  "paragraph": {
+   "words": true,
+   "attrs": {
+    "anchor": null,
+    "box": null,
+    "breakBefore": null,
+    "cap": null,
+    "firstLine": null,
+    "indent": 0,
+    "indentPx": null,
+    "indentRight": null,
+    "keepLines": null,
+    "keepNext": null,
+    "lineHeight": null,
+    "noLines": null,
+    "pstyle": null,
+    "spaceAfter": null,
+    "spaceBefore": null,
+    "textAlign": null,
+    "widowControl": null
+   }
+  },
+  "personChip": {
+   "attrs": {
+    "color": "",
+    "name": "",
+    "uid": ""
+   }
+  },
+  "phonCard": {
+   "attrs": {
+    "accent": "RP",
+    "by": "",
+    "kind": "sound",
+    "sound": ""
+   }
+  },
+  "phonChart": {
+   "attrs": {
+    "accent": "RP",
+    "by": "",
+    "part": "all"
+   }
+  },
+  "pickCard": {
+   "holds": true,
+   "attrs": {
+    "title": "",
+    "titleDoc": null
+   }
+  },
+  "picture": {
+   "words": true,
+   "attrs": {
+    "align": "",
+    "alt": "",
+    "ar": 0,
+    "bw": "",
+    "cover": "",
+    "coverBy": "teacher",
+    "credit": "",
+    "crop": "",
+    "decorative": false,
+    "filter": "",
+    "generatedBrief": null,
+    "grid": 3,
+    "h": 0,
+    "id": "",
+    "mark": "",
+    "pid": "",
+    "place": null,
+    "placement": null,
+    "print": null,
+    "richWords": null,
+    "size": "m",
+    "src": "",
+    "suiteRef": "",
+    "tags": [],
+    "w": 0
+   }
+  },
+  "picturePanel": {
+   "holds": true,
+   "attrs": {
+    "badge": "",
+    "bubble": "",
+    "reply": false
+   }
+  },
+  "picturePanels": {
+   "attrs": {
+    "cols": 3,
+    "id": "",
+    "look": "panels"
+   }
+  },
+  "plink": {
+   "attrs": {
+    "k": "link",
+    "s": "under"
+   }
+  },
+  "pq": {
+   "attrs": {
+    "data": null,
+    "example": false,
+    "feedback": "",
+    "hint": "",
+    "id": "",
+    "kind": "fix",
+    "richWords": null
+   }
+  },
+  "randomPick": {
+   "attrs": {
+    "id": "",
+    "look": "graphite",
+    "mode": "cards",
+    "motif": "lattice",
+    "play": "own",
+    "repeat": false,
+    "symbol": "✦",
+    "whoDraws": "teacher"
+   }
+  },
+  "refList": {
+   "attrs": {}
+  },
+  "reflect": {
+   "attrs": {
+    "about": "self",
+    "id": "",
+    "items": [],
+    "pairing": "learners",
+    "pairs": {},
+    "richWords": null,
+    "share": false,
+    "title": ""
+   }
+  },
+  "reveal": {
+   "holds": true,
+   "attrs": {
+    "label": "Show the answer",
+    "paper": null,
+    "richWords": null
+   }
+  },
+  "storyboard": {
+   "attrs": {
+    "caption": "",
+    "cols": 2,
+    "docId": null,
+    "snap": null
+   }
+  },
+  "stress": {
+   "attrs": {
+    "stressed": 0,
+    "style": "box",
+    "syllables": []
+   }
+  },
+  "studioForm": {
+   "attrs": {
+    "examples": [],
+    "fields": {},
+    "id": "",
+    "kind": "reflection",
+    "reference": null,
+    "title": ""
+   }
+  },
+  "subst": {
+   "attrs": {
+    "lines": "both",
+    "options": [],
+    "richWords": null
+   }
+  },
+  "survey": {
+   "attrs": {
+    "anonymous": false,
+    "id": "",
+    "mode": "survey",
+    "profiles": [],
+    "questions": [],
+    "richWords": null,
+    "title": ""
+   }
+  },
+  "sym": {
+   "attrs": {
+    "shape": "box",
+    "text": "+",
+    "tone": "ink"
+   }
+  },
+  "table": {
+   "attrs": {
+    "bandCols": null,
+    "firstCol": null,
+    "fit": null,
+    "lastCol": null,
+    "lines": "all",
+    "look": null,
+    "padX": null,
+    "padY": null,
+    "repeatHeader": true,
+    "striped": false,
+    "tableAlign": null
+   }
+  },
+  "tableCell": {
+   "holds": true,
+   "attrs": {
+    "align": "",
+    "bb": null,
+    "bg": "",
+    "bl": null,
+    "br": null,
+    "bt": null,
+    "colspan": 1,
+    "colwidth": null,
+    "ink": null,
+    "rowspan": 1,
+    "valign": null
+   }
+  },
+  "tableHeader": {
+   "holds": true,
+   "attrs": {
+    "align": "",
+    "bb": null,
+    "bg": "",
+    "bl": null,
+    "br": null,
+    "bt": null,
+    "colspan": 1,
+    "colwidth": null,
+    "ink": null,
+    "rowspan": 1,
+    "valign": null
+   }
+  },
+  "tableRow": {
+   "attrs": {
+    "height": null
+   }
+  },
+  "taskItem": {
+   "holds": true,
+   "attrs": {
+    "checked": false
+   }
+  },
+  "taskList": {
+   "attrs": {}
+  },
+  "text": {
+   "attrs": {}
+  },
+  "textBox": {
+   "holds": true,
+   "attrs": {
+    "label": "",
+    "meta": "",
+    "more": null,
+    "numbering": "none",
+    "place": null,
+    "side": "left",
+    "src": "",
+    "style": "box",
+    "suiteRef": "",
+    "symbol": "!",
+    "tone": "grey",
+    "width": "full"
+   }
+  },
+  "textBoxPart": {
+   "holds": true,
+   "attrs": {
+    "alt": "",
+    "kind": "item",
+    "src": "",
+    "suiteRef": ""
+   }
+  },
+  "timeline": {
+   "attrs": {
+    "ends": true,
+    "id": "",
+    "items": [],
+    "now": 600,
+    "richWords": null,
+    "sentence": "",
+    "showNow": true,
+    "title": ""
+   }
+  },
+  "toc": {
+   "attrs": {
+    "of": null,
+    "pages": null
+   }
+  },
+  "tt": {
+   "attrs": {
+    "data": {},
+    "def": null,
+    "id": "",
+    "kind": "analysis",
+    "mode": "model",
+    "richWords": null,
+    "title": ""
+   }
+  },
+  "wordbank": {
+   "attrs": {
+    "extras": [],
+    "richWords": null
+   }
+  },
+  "writing": {
+   "attrs": {
+    "criteria": [],
+    "example": false,
+    "genre": "",
+    "id": "",
+    "maxWords": null,
+    "minWords": null,
+    "model": "",
+    "points": 5,
+    "rich": false,
+    "richWords": null,
+    "rubric": "none",
+    "spellcheck": false
+   }
+  }
+ },
+ "marks": {
+  "bold": {
+   "attrs": {}
+  },
+  "code": {
+   "attrs": {}
+  },
+  "comment": {
+   "attrs": {
+    "id": ""
+   }
+  },
+  "definition": {
+   "attrs": {
+    "data": {},
+    "richWords": null
+   }
+  },
+  "fontStyle": {
+   "attrs": {
+    "asWritten": null,
+    "family": null,
+    "pt": null
+   }
+  },
+  "glabel": {
+   "attrs": {
+    "at": "above",
+    "shape": "circle",
+    "text": "V",
+    "tone": "accent"
+   }
+  },
+  "highlight": {
+   "attrs": {
+    "color": "yellow"
+   }
+  },
+  "inton": {
+   "attrs": {
+    "s": "arrow",
+    "t": "fall"
+   }
+  },
+  "italic": {
+   "attrs": {}
+  },
+  "lessonLink": {
+   "attrs": {
+    "entryId": "",
+    "kind": "task",
+    "taskId": ""
+   }
+  },
+  "link": {
+   "attrs": {
+    "class": null,
+    "href": null,
+    "rel": "noopener noreferrer",
+    "target": "_blank"
+   }
+  },
+  "speechSound": {
+   "attrs": {
+    "k": "drop",
+    "s": "cross",
+    "to": ""
+   }
+  },
+  "sstress": {
+   "attrs": {
+    "l": "strong",
+    "s": "dot"
+   }
+  },
+  "strike": {
+   "attrs": {}
+  },
+  "subscript": {
+   "attrs": {}
+  },
+  "suggestDel": {
+   "attrs": {
+    "block": null,
+    "by": "",
+    "color": "",
+    "name": "",
+    "over": null
+   }
+  },
+  "suggestIns": {
+   "attrs": {
+    "block": null,
+    "by": "",
+    "color": "",
+    "name": ""
+   }
+  },
+  "superscript": {
+   "attrs": {}
+  },
+  "textColor": {
+   "attrs": {
+    "color": "grey"
+   }
+  },
+  "underline": {
+   "attrs": {}
+  }
+ }
+}

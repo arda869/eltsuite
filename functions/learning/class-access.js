@@ -17,6 +17,7 @@ export async function syncClassAccess(db, realtime, classId, requester) {
     .filter(([, entry]) => entry?.role === 'co').map(([uid]) => [uid, true]));
   if (requester && requester !== c.teacherId && !teachers[requester])
     throw new HttpsError('permission-denied', 'Only this class’s teachers can control the live lesson.');
+  if (requester && (await db.doc(`accounts/${requester}`).get()).get('suspended') === true) throw new HttpsError('permission-denied', 'This account is suspended.');
   await realtime.ref().update({ [`classOwners/${classId}`]: c.teacherId, [`classTeachers/${classId}`]: teachers });
   return { owner: c.teacherId, coTeachers: Object.keys(teachers).length };
 }

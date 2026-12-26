@@ -31,7 +31,7 @@ export function codeInvitation(d, code) {
   const title = copy.title;
   const by = d.byName || 'The ELT Suite team';
   const sentence = `${by} has invited you to ELT Suite${d.orgName ? ` at ${d.orgName}` : ''}.`;
-  const expires = d.expires ? ` The code works until ${new Date(d.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Hong_Kong' })}.` : '';
+  const expires = d.expires ? ` The code works until ${new Date(d.expires).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Hong_Kong' }).replace(' at ', ', ')} (Hong Kong time).` : '';
   const note = `ELT Suite is by invitation for now. Your code is ${code}. The button fills it in for you. Use ${d.email}, with a password or Google.${expires}`;
   const foot = `You get this because ${by} invited ${d.email}. Not expecting it? Ignore this email.`;
   const link = `${SITE}/?code=${encodeURIComponent(code)}`;
