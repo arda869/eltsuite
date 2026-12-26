@@ -43,9 +43,8 @@ export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   q = await question(M); await tabTo(M, 'help-half'); assert.ok((await focused(M)).ring, 'no ring round what has the focus'); await M.keyboard.press('Enter');
   await until(M, 'the 50:50', async () => (await M.locator('.mini-quiz-answers .is-gone').count()) === 2); assert.match(await note(M), /^Not “\w+” or “\w+”\.$/); assert.ok(await M.locator('[data-point=help-half]').getAttribute('aria-disabled'));
   q = await question(M); await M.keyboard.press(String(q.at + 1)); await answered(M);
-  // Ask the class: the hands are counted with the same keys.
-  q = await question(M); await tabTo(M, 'help-ask'); await M.keyboard.press(' '); await M.locator('.mini-quiz-count').waitFor(); await axe(M, 'counting hands');
-  for (const k of ['b', 'b', '4']) await M.keyboard.press(k); await tabTo(M, 'counted'); await M.keyboard.press('Enter'); assert.deepEqual(await M.locator('.mini-quiz-hands').allInnerTexts(), ['0', '2', '0', '1']); assert.equal((await focused(M)).point, 'a0', 'the focus is lost after counting');
+  // Nobody is with her in this copy, so there is no class to ask.
+  q = await question(M); assert.equal(await M.locator('[data-point=help-ask]').count(), 0); await M.locator('[data-point=a0]').focus();
   // An answer with the arrows and Space. What has the focus stays there for the next question.
   if (q.at > 1) await M.keyboard.press('ArrowDown'); if (q.at % 2) await M.keyboard.press('ArrowRight'); assert.ok((await focused(M)).words.includes(q.right)); await M.keyboard.press(' '); await answered(M);
   q = await question(M); assert.equal((await focused(M)).point, 'a0', 'the next question does not start at its first answer');
@@ -54,7 +53,7 @@ export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”`)); assert.match(await M.locator('.mini-quiz-answers .is-wrong').getAttribute('aria-label'), /Not right/);
   const end = M.getByRole('dialog', { name: 'Your result' }); await end.waitFor(); assert.match(await end.innerText(), /You won \S+ coins/); assert.match(await end.innerText(), /3 of 5 right/); await axe(M, 'the end of Top prize');
   await until(M, 'Play again has no focus', async () => (await focused(M)).words.includes('Play again'));
-  const said = await heard(M); for (const w of [/We gap to the beach|We … to the beach|We ___ to the beach/, /Right\. You have 200 coins/, /Not “/, /Hands: A, 0\. B, 2/, /It (starts|has)/, /The answer is/, /You won/]) assert.equal(said.filter((x) => w.test(x)).length, 1, `${w} is not said once: ${said.join(' | ')}`);
+  const said = await heard(M); for (const w of [/We gap to the beach|We … to the beach|We ___ to the beach/, /Right\. You have 200 coins/, /Not “/, /It (starts|has)/, /The answer is/, /You won/]) assert.equal(said.filter((x) => w.test(x)).length, 1, `${w} is not said once: ${said.join(' | ')}`);
   await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 5 right/.test(await pane(T)));
   await M.keyboard.press('Enter'); q = await question(M); assert.match(await money(M), /1 \/ 5/); assert.equal(await M.locator('.mini-quiz-helps .is-used').count(), 0, 'the helps are not back');
 }
