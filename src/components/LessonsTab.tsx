@@ -25,6 +25,7 @@ import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
 import { openMenuAt, type MenuItem } from './ContextMenu';
 import { canEdit } from '../lib/coteach';
+import { useWaitingChecks, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
@@ -217,6 +218,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const answers = useClassAnswers(c.id);
   const presence = usePresence(c.id);
   const teaches = canEdit(c, user?.uid);
+  const talks = useWaitingChecks(teaches ? [c.id] : [])[c.id];
   useWaitingInStep(c.id, answers, items, teaches);
   useExamsSettled(c.id, examsOf(items), teaches);
   const work = useMemo(() => {
@@ -269,6 +271,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} items={items} edits={teaches} />
       {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
+      {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
         <>
@@ -361,6 +364,12 @@ function NextLesson({ c, items, edits }: { c: ClassDoc; items: Item[]; edits: bo
       {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}
     </section>
   );
+}
+
+// AI conversations whose feedback waits to be checked, on a line of their own: they open on their own page.
+function TalksLine({ talks }: { talks: Waiting[] }) {
+  const n = talks.reduce((sum, t) => sum + t.n, 0);
+  return <Link className="cw-needs" to={talks[0].link}><b>{n}</b>{' '}<span>{n === 1 ? 'conversation to check' : 'conversations to check'} {talks.length === 1 ? `in “${talks[0].title}”` : `in ${talks.length} places`}</span><span className="cw-needs-go">Check them</span></Link>;
 }
 
 // The one line for what waits for the teacher: answers to mark, corrections to look at, or both. It
