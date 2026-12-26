@@ -24,7 +24,7 @@ export function missing(s: Sheet): World {
     // The change is made while nothing can be seen.
     list = next === 'end' || next === 'see' || (next === 'dark' && part < 0.5) ? tray.before : tray.after;
     list.forEach((x, q) => { const j = jars[q], back = next === 'end' && tray.places.includes(q); if (j.thing !== x) { const first = j.thing === -1; j.thing = x; j.q = first || next === 'dark' || fresh ? 9 : 0; } if (back !== j.back) { j.back = back; j.q = fresh ? 9 : 0; } });
-    if (next !== phase) { if (!fresh && next === 'dark') { api.sound('go'); api.say('Something is changing.'); } if (next === 'ask') api.say('What is different?'); phase = next; }
+    if (next !== phase) { if (!fresh && next === 'dark') { api.sound('go'); api.say('Something is changing.'); } if (next === 'ask' && !k.n && !k.p && !k.r) api.say('What is different?'); phase = next; }
     if (k.r && !won) party = fresh ? 9 : 0; won = !!k.r; return true;
   };
   const room = (c: Cutter) => {
