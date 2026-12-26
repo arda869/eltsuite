@@ -13,7 +13,7 @@ import { AddToGroup, leaveTheGroup, renameTheGroup } from '../MessagesPage';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
-import { itemResult, STATUS_LABEL, useMyAnswersState } from '../../lib/reports';
+import { itemResult, statusText, useMyAnswersState } from '../../lib/reports';
 import { removeColleague } from '../../lib/sharing';
 import type { Status } from '../../lib/status';
 import { answersOf, since, type Mate, type Thing } from './book';
@@ -155,7 +155,7 @@ export function LearnerPane({ p, cls, onClose }: { p: Person; cls?: ClassDoc; on
                 <li key={i.id} className="pp-thing">
                   <Link to={`/class/${classId}/lesson/${i.id}`} className="pp-thing-main">
                     <span className="pp-thing-ic"><FileIcon kind="lesson" sub={i.type} size={26} /></span>
-                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [STATUS_LABEL[r.status], r.total ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [statusText(r), r.total && !r.toMark ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
                   </Link>
                 </li>
               ))}

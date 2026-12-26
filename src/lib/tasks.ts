@@ -3,6 +3,7 @@ import {
   FieldPath,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc, getDocFromCache,
   getDocs,
@@ -19,6 +20,9 @@ import { waitingFlag } from './needs';
 import { db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import { turner } from './keptPlaces';
+import type { ExamRun } from './exam';
+import { joinGiven, sharedWith, type ExamMarks, type Given } from './examResults';
+import type { Item } from './classes';
 import { mergeMark } from './markKeeping';
 import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
@@ -212,7 +216,7 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null> }; // crit: score per rubric criterion
 export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
-export type AnswerDoc = { /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; /** A survey with names was sent in this task (src/lib/surveyWork.ts). Never saved. */ survey?: boolean; ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
+export type AnswerDoc = { /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; /** A survey with names was sent in this task (src/lib/surveyWork.ts). Never saved. */ survey?: boolean; ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; /** On an exam's hand-in: opened again by a teacher, or handed in again and not released yet. */ examOpenAgain?: number; examHeld?: boolean; late?: boolean; attempts?: number; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean };
 
 // The answer's "waiting" flag follows each mark and correction, so the Classes list counts
 // only what still needs the teacher (src/lib/needs.ts).
@@ -222,23 +226,59 @@ const waitingPatch = (a: AnswerDoc | undefined, next: Pick<AnswerDoc, 'marks' | 
   return waiting === !!a.waiting ? {} : { waiting };
 };
 
+// What a teacher gives by hand on an exam waits beside it (examMarks) until its results are released, where the learner
+// can't read it; anywhere else it is on the learner's answer. The server moves it at the release (exam-given.js). Both
+// places are read, and it is written in the one it belongs in now.
+async function giveHand(classId: string, taskId: string, learnerUid: string, knownItem: string | undefined, change: (now: Required<Given>, ungraded: (qid: string) => boolean) => Given | null) {
+  const ref = answerRef(classId, taskId, learnerUid);
+  await runTransaction(db, async (tx) => {
+    const a = (await tx.get(ref)).data() as AnswerDoc | undefined, itemId = a?.itemId ?? knownItem;
+    const item = itemId ? (await tx.get(doc(db, 'classes', classId, 'items', itemId))).data() as Pick<Item, 'type' | 'examReleased'> | undefined : undefined;
+    const task = itemId ? (await tx.get(taskRef(classId, itemId, taskId))).data() as Pick<Task, 'exam' | 'examReleased'> | undefined : undefined;
+    const key = itemId ? (await tx.get(keyRef(classId, itemId, taskId))).data() : undefined;
+    const whole = item?.type === 'exam', exam = whole || !!task?.exam, scope = whole ? 'i_' + itemId : 't_' + taskId;
+    const beside = doc(db, 'classes', classId, 'examMarks', `${scope}_${learnerUid}`);
+    const record = exam ? (await tx.get(beside)).data() as ExamMarks | undefined : undefined, kept = record?.given?.[taskId];
+    const next = change(joinGiven(kept, a), (qid) => !!key?.[qid]?.ungraded);
+    if (!next) return;
+    const all = { marks: next.marks ?? {}, corrections: next.corrections ?? {} }, toMark = a?.toMark ?? record?.tasks?.[taskId]?.toMark;
+    const waiting = waitingPatch(a && { ...a, toMark }, all);
+    const run = exam ? (await tx.get(doc(db, 'classes', classId, 'examRuns', `${scope}_${learnerUid}`))).data() as ExamRun | undefined : undefined;
+    if (exam && !sharedWith(!!(whole ? item : task)?.examReleased, run)) {
+      if (record) tx.update(beside, { [`given.${taskId}`]: all });
+      else tx.set(beside, { scope, learnerUid, learnerId: a?.learnerId ?? '', itemId, given: { [taskId]: all } });
+      const moved = { ...(a?.marks ? { marks: deleteField() } : {}), ...(a?.corrections ? { corrections: deleteField() } : {}), ...waiting };
+      if (a && Object.keys(moved).length) tx.update(ref, moved);
+      return;
+    }
+    tx.update(ref, { marks: all.marks, ...(Object.keys(all.corrections).length ? { corrections: all.corrections } : {}), ...waiting });
+    if (kept) tx.update(beside, { [`given.${taskId}`]: deleteField() });
+  });
+}
+
+/** Whether a task is an exam, or in one, and whether what teachers give on it is still kept from the learner. */
+export async function examAt(classId: string, itemId: string, taskId: string, uid: string): Promise<{ exam: boolean; held: boolean }> {
+  const [item, task] = await Promise.all([getDoc(doc(db, 'classes', classId, 'items', itemId)), getDoc(taskRef(classId, itemId, taskId))]);
+  const whole = item.data()?.type === 'exam', exam = whole || !!task.data()?.exam;
+  const run = exam ? (await getDoc(doc(db, 'classes', classId, 'examRuns', `${whole ? 'i_' + itemId : 't_' + taskId}_${uid}`))).data() as ExamRun | undefined : undefined;
+  return { exam, held: exam && !sharedWith(!!(whole ? item : task).data()?.examReleased, run) };
+}
 export async function setCorrection(classId: string, taskId: string, learnerUid: string, qid: string, c: Correction) {
   const a = (await getDoc(answerRef(classId, taskId, learnerUid)).catch(() => null))?.data() as AnswerDoc | undefined;
+  if (a?.itemId && (await examAt(classId, a.itemId, taskId, learnerUid)).exam) return giveHand(classId, taskId, learnerUid, a.itemId, (now) => ({ ...now, corrections: { ...now.corrections, [qid]: c } }));
   await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
 }
 
 // The teacher's mark and comment for a long answer. `was` is what the teacher saw before changing it: what another
 // teacher has changed since stays, and if both changed the same thing nothing is saved and the other mark is given back.
-export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null): Promise<Mark | null> {
-  const ref = answerRef(classId, taskId, learnerUid);
-  const theirs = await runTransaction(db, async (tx) => {
-    const a = (await tx.get(ref)).data() as AnswerDoc | undefined, now = a?.marks?.[qid] ?? null;
-    const key = typeof a?.itemId === 'string' ? (await tx.get(keyRef(classId, a.itemId, taskId))).data() : undefined;
-    const mine: Mark = key?.[qid]?.ungraded ? { score: null, comment: mark.comment } : mark;
-    const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, now);
-    if (both.clash) return now;
-    tx.update(ref, { [`marks.${qid}`]: both.mark, ...waitingPatch(a, { marks: { ...(a?.marks ?? {}), [qid]: both.mark } }) });
-    return null;
+export async function saveMark(classId: string, taskId: string, learnerUid: string, qid: string, mark: Mark, was?: Mark | null, itemId?: string): Promise<Mark | null> {
+  let theirs: Mark | null = null;
+  await giveHand(classId, taskId, learnerUid, itemId, (now, ungraded) => {
+    theirs = null;
+    const mine: Mark = ungraded(qid) ? { score: null, comment: mark.comment } : mark, there = now.marks[qid] ?? null;
+    const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, there);
+    if (both.clash) { theirs = there; return null; }
+    return { ...now, marks: { ...now.marks, [qid]: both.mark } };
   });
   if (!theirs && (mark.score !== null || mark.comment.trim())) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
   return theirs;

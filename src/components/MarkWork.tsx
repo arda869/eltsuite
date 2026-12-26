@@ -6,10 +6,13 @@ import { getDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import type { ClassDoc } from '../lib/classes';
 import { namesOf, pieceId, pieceName, type Piece } from '../lib/markWork';
-import { loadKey, openCopy, taskRef, type AnswerDoc, type AnswerKey } from '../lib/tasks';
+import { loadKey, openCopy, taskRef, type AnswerDoc, type AnswerKey, type Task } from '../lib/tasks';
 import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnswerWindow } from './LivePanel';
+import { EXAM_MARKER } from '../lib/needs';
+import { examScope } from '../lib/exam';
+import { ReopenExam } from './ReopenExam';
 import { Loader } from './Loader';
 import { Window } from './Window';
 
@@ -18,7 +21,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   const [list] = useState(pieces);
   const [at, setAt] = useState(() => Math.max(0, start ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
   const piece = list[at];
-  const [loaded, setLoaded] = useState<{ id: string; title: string; asks: string; content: JSONContent; key: AnswerKey } | null>(null);
+  const [loaded, setLoaded] = useState<{ id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> } | null>(null);
   const [error, setError] = useState(false), [attempt, setAttempt] = useState(0);
   const notes = useAnnotations(c.id, piece?.taskId ?? '', { teacher: true });
   useEffect(() => {
@@ -27,23 +30,28 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
     setError(false);
     void (async () => {
       const [task, key] = await Promise.all([getDoc(taskRef(c.id, piece.item.id, piece.taskId)), loadKey(c.id, piece.item.id, piece.taskId)]);
-      const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean } | undefined;
+      const data = task.data() as { title?: string; instructions?: string; content?: JSONContent; restricted?: boolean; exam?: Task['exam']; examReleased?: boolean } | undefined;
       const content = (data?.restricted ? ((await getDoc(bodyRef(c.id, piece.item.id, piece.taskId))).data()?.content as JSONContent | undefined) : undefined) ?? data?.content;
       if (!content) throw new Error('The task has gone');
       // Anything still in the task's own words comes out here too, so the page shows it as learners see it.
       const split = openCopy(content, key, true);
-      if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key });
+      if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key, exam: { exam: data?.exam, examReleased: data?.examReleased } });
     })().catch((e) => { console.error(e); if (on) setError(true); });
     return () => { on = false; };
   }, [c.id, piece?.item.id, piece?.taskId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   const answer = useMemo(() => piece && (answers.find((a) => a.taskId === piece.taskId && a.learnerUid === piece.learner.authUid) ?? piece.answer), [answers, piece]);
   if (!piece || !answer) return null;
+  // A handed-in exam can be opened again from here (the whole lesson, or this task when the task is the exam).
+  const scope = loaded?.id === piece.taskId ? examScope(piece.item, { ...loaded.exam, id: piece.taskId, title: loaded.title } as Task) : null;
+  const handedIn = scope?.kind === 'item' ? answers.some((a) => a.taskId === EXAM_MARKER && a.itemId === piece.item.id && a.learnerUid === piece.learner.authUid && a.examSubmittedMs) : answer.checked;
+  const reopen = scope && handedIn && piece.learner.authUid ? <ReopenExam classId={c.id} scope={scope} itemId={piece.item.id} uid={piece.learner.authUid} name={piece.learner.displayName.split(' ')[0]} onOpened={onClose} /> : null;
   const move = list.length > 1 ? <>
+    {reopen}
     <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>Back</button>
     <button type="button" className="btn primary" onClick={() => (at + 1 < list.length ? setAt(at + 1) : onClose())}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
-  </> : <button type="button" className="btn primary" onClick={onClose}>Done</button>;
+  </> : <>{reopen}<button type="button" className="btn primary" onClick={onClose}>Done</button></>;
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
-  const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} your mark when you ${piece.item.type === 'exam' && !piece.item.examReleased ? 'release the results' : `press ${next}`}.`;
+  const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} your mark when you ${piece.item.type === 'exam' && (!piece.item.examReleased || answer.examHeld) ? 'release the results' : `press ${next}`}.`;
   const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
   if (error || loaded?.id !== piece.taskId) return (
     <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move}>

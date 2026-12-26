@@ -6,4 +6,9 @@ export const isLate = (at, due) => !!due && at >= (Math.floor(due / MINUTE) + 1)
 
 /** Work that was late when it was checked is still late only if it misses the due date there is now: the teacher may
  *  have moved it later or taken it away. Work that was on time stays on time when the date is moved earlier. */
-export const stillLate = (work, due) => !!work?.late && (work.submittedAt ? isLate(work.submittedAt, due) : !!due);
+export const stillLate = (work, due) => !!work?.late && (work.firstIn || work.submittedAt ? isLate(work.firstIn || work.submittedAt, due) : !!due);
+
+/** When an exam was handed in first. A teacher may have opened it again since. */
+export const firstHandIn = run => run?.reopened?.[0]?.handedInMs ?? run?.submittedMs;
+/** Whether an exam handed in now is late. One opened again keeps what was decided the first time. */
+export const runLate = (run, at, due) => run?.reopened?.length ? run.late ?? isLate(firstHandIn(run), due) : isLate(at, due);

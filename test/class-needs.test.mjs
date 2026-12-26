@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { answerNeeds, classNeeds, itemNeeds, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
-import { nextSettling, withExamMarks } from '../src/lib/examResults.ts';
+import { cutBy, cutQuestion, joinGiven, nextSettling, withExamMarks } from '../src/lib/examResults.ts';
 import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
+import { joinGiven as onServer } from '../functions/learning/exam-given.js';
 import { resultOf, waitingFor } from '../functions/learning/assessment.js';
 
 const lesson = { id: 'i1', type: 'lesson' };
@@ -106,13 +107,42 @@ test('the scores of a handed-in exam are put on the answers, empty parts too', (
 
 test('an exam needs the server when it is handed in and not marked, or its time ran out', () => {
   const e = { scope: 'i_ex', minutes: 10, released: false }, run = (over) => ({ scope: 'i_ex', uid: 'u', learnerId: 'l', startMs: 0, submittedMs: null, ...over });
-  const mark = { scope: 'i_ex', learnerUid: 'u', submittedMs: 5, released: false, tasks: {} };
+  const mark = { scope: 'i_ex', learnerUid: 'u', submittedMs: 5, released: false, apart: true, tasks: {} };
   assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [], 100), 100, 'handed in before exams were marked by themselves');
   assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [mark], 100), null);
   assert.equal(nextSettling({ ...e, released: true }, [run({ submittedMs: 5 })], [mark], 100), 100);
+  assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [{ ...mark, released: true }], 100), 100, 'its results were taken back');
+  assert.equal(nextSettling(e, [run({ submittedMs: 5 })], [{ ...mark, apart: undefined }], 100), 100, 'its marks were given before they were kept apart');
   assert.equal(nextSettling(e, [run()], [], 100), 661000, 'after the end and the allowance for the last words');
   assert.equal(nextSettling(e, [run()], [], 900000), 900000);
   assert.equal(nextSettling({ ...e, minutes: null }, [run()], [], 900000), null);
+});
+
+test('what a teacher gives by hand on an exam is read from beside it and from the answer', () => {
+  const marks = [{ scope: 'i_ex', learnerUid: 'u', learnerId: 'l', itemId: 'ex', submittedMs: 9, tasks: { t1: { score: 2, total: 4, toMark: ['w'] } }, given: { t1: { marks: { w: { score: 7, max: 10, comment: 'Clear' } } }, t2: { marks: { x: { score: 1, comment: '' } } } } }];
+  const mine = { learnerUid: 'u', learnerId: 'l', itemId: 'ex', taskId: 't1', responses: {}, checked: false };
+  const out = withExamMarks([mine, { ...mine, learnerUid: 'v' }], marks);
+  assert.equal(out[0].marks.w.score, 7);
+  assert.equal(out[1].marks, undefined, 'and only on that learner’s work');
+  assert.equal(answerNeeds(out[0], exam).mark, false);
+  const before = [mine]; withExamMarks(before, marks); assert.equal(mine.marks, undefined, 'the answers it was given stay as they are');
+  // From a page opened before: the answer’s came later, and what it leaves empty is taken from the other.
+  for (const join of [joinGiven, onServer]) {
+    assert.deepEqual(join({ marks: { w: { score: 7, max: 10, comment: 'Clear' } } }, { marks: { w: { score: null, comment: 'Clearer' } } }).marks.w, { score: 7, max: 10, comment: 'Clearer' });
+    assert.deepEqual(join({ marks: { w: { score: 7, max: 10, comment: 'Clear' } }, corrections: { w: { status: 'open' } } }, { marks: { w: { score: 8, max: 10, comment: '' } } }), { marks: { w: { score: 8, max: 10, comment: 'Clear' } }, corrections: { w: { status: 'open' } } });
+  }
+});
+
+test('a shorter time limit names the learners it would hand in, by their own start', () => {
+  const MIN = 60_000, now = 100 * MIN, run = (name, ago, submittedMs = null) => ({ name, startMs: now - ago * MIN, submittedMs });
+  const runs = [run('Ada', 40), run('Ben', 20), run('Cem', 45, now - MIN), run('Dia', 70)];
+  const names = (was, next) => cutBy(runs, was, next, now).map((r) => r.name);
+  assert.deepEqual(names(60, 30), ['Ada'], 'not who is in, still in time, or over already');
+  assert.deepEqual(names(null, 20), ['Ada', 'Ben', 'Dia']);
+  assert.deepEqual([names(60, 90), names(60, null), names(60, 50)], [[], [], []]);
+  assert.equal(cutQuestion([{ name: 'Ada' }], 30), 'Change the time limit to 30 minutes? That ends the time of 1 learner now: Ada. Their exam is handed in with what is saved, and they can’t write any more. You can’t undo this.');
+  assert.match(cutQuestion([{ name: 'Ada' }, { name: 'Ben' }], 1), /to 1 minute\? That ends the time of 2 learners now: Ada and Ben\. Their exams are/);
+  assert.match(cutQuestion(runs, 5), /^Change the time limit to 5 minutes\? That ends the time of 4 learners now\. /);
 });
 
 test('labels show only what waits', () => {

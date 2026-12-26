@@ -3,7 +3,7 @@
 import type { AnswerDoc, Correction, Mark } from './tasks';
 import type { Item } from './classes';
 
-export type NeedsAnswer = Pick<AnswerDoc, 'taskId' | 'itemId' | 'learnerId' | 'checked' | 'examSubmittedMs'> & {
+export type NeedsAnswer = Pick<AnswerDoc, 'taskId' | 'itemId' | 'learnerId' | 'checked' | 'examSubmittedMs' | 'examHeld'> & {
   marks?: Record<string, Partial<Mark> | null | undefined>;
   corrections?: Record<string, Partial<Correction> | null | undefined>;
   // Long answers to read, kept by the assessment service when the learner checks.
@@ -41,7 +41,7 @@ export function waitingFlag(a: Pick<NeedsAnswer, 'toMark' | 'marks' | 'correctio
 // An answer to a lesson that has gone asks nothing.
 export function answerNeeds(a: NeedsAnswer, item: NeedsItem | null | undefined): { mark: boolean; corrections: number } {
   if (!item) return { mark: false, corrections: 0 };
-  if (a.taskId === EXAM_MARKER) return { mark: !!a.examSubmittedMs && item.type === 'exam' && !item.examReleased, corrections: 0 };
+  if (a.taskId === EXAM_MARKER) return { mark: !!a.examSubmittedMs && item.type === 'exam' && (!item.examReleased || !!a.examHeld), corrections: 0 };
   return { mark: !!a.checked && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
 }
 

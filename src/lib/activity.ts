@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
+import { answerNeeds } from './needs';
 import type { AnswerDoc } from './tasks';
 import type { Item } from './classes';
 import type { Attendance } from './reports';
@@ -43,7 +44,8 @@ export function taskTitle(classId: string, itemId: string, taskId: string) {
 export async function fromAnswer(a: AnswerDoc, classId: string, items: Item[]): Promise<Activity> {
   const item = items.find((i) => i.id === a.itemId);
   const task = await taskTitle(classId, a.itemId, a.taskId);
-  const pct = a.checked && a.total ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
+  // An exam with writing still to mark has no result yet.
+  const pct = a.checked && a.total && !(item?.type === 'exam' && answerNeeds(a, item).mark) ? Math.round(((a.score ?? 0) / a.total) * 100) : null;
   const where = item ? `${item.title} · ${task}` : task;
   const base = { where, itemId: a.itemId, taskId: a.taskId, classId, learnerId: a.learnerId, late: item ? stillLate(a, item.due) : !!a.late };
   if (a.submittedAt) return { ...base, at: Math.max(a.submittedAt, ms(a.updatedAt)), kind: 'submit', title: 'Handed in', pct };

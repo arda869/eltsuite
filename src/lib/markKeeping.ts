@@ -5,7 +5,7 @@ import type { Mark } from './tasks';
 
 type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 /** A mark on its way: `was` is what the teacher saw before changing it, `about` whose work it is. */
-export type MarkGiven = { classId: string; taskId: string; learnerUid: string; qid: string; mark: Mark; was: Mark | null; about: string };
+export type MarkGiven = { classId: string; itemId?: string; taskId: string; learnerUid: string; qid: string; mark: Mark; was: Mark | null; about: string };
 
 const points = (m: Mark | null | undefined) => JSON.stringify([m?.score ?? null, Object.entries(m?.crit ?? {}).filter(([, v]) => v !== null).sort(([a], [b]) => (a < b ? -1 : 1))]);
 const words = (m: Mark | null | undefined) => (m?.comment ?? '').trim();

@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { canEdit } from '../lib/coteach';
 import type { Learner } from '../lib/learners';
 import { isOnline, usePresence } from '../lib/presence';
-import { isIn, itemResult, timeInClass, STATUS_LABEL, useAttendance, useMyAnswers } from '../lib/reports';
+import { isIn, itemResult, timeInClass, statusText, useAttendance, useMyAnswers } from '../lib/reports';
 import { useMistakes } from '../lib/mistakes';
 import { useLearnerAvatars } from '../lib/avatars';
 import { ago, useLearnerTimeline, type Activity } from '../lib/activity';
@@ -81,7 +81,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
       ['mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
-    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], STATUS_LABEL[r.status] + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
+    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], statusText(r) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
     sheets: [
       {
         title: 'Activity',
@@ -169,7 +169,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
               <span className="ld-item-top">
                 <span className="rp-type">{GROUP_ONE[groupOf(i.type)]}</span>
                 <span className="ld-item-t">{i.title}</span>
-                <span className="ld-item-pct">{r.pct === null ? STATUS_LABEL[r.status] : `${r.pct}%`}</span>
+                <span className="ld-item-pct">{r.pct === null ? statusText(r) : `${r.pct}%`}</span>
               </span>
               <span className="ld-bar" aria-hidden="true">
                 <i style={{ width: `${r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0}%` }} />

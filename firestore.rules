@@ -541,6 +541,12 @@ service cloud.firestore {
           match /private/{docId} {
             // A member, read rather than looked for: who they are is needed too, and one rule may look at ten documents.
             function memberHere() { return get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data is map; }
+            // Their own exam is handed in, and isn't open again or waiting for its results once more (reopenExam in
+            // functions/learning/assessment.js). One look: a rule may look at ten documents.
+            function examIsShared(scope) {
+              let run = get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(scope + '_' + request.auth.uid)).data;
+              return run.get('submittedMs', null) != null && run.get('held', false) != true;
+            }
             allow read: if viewsClass(classId) || editsItem(classId, itemId)
               || (docId == 'body' && memberHere() && learnerMayOpenItem(classId, itemId)
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('hidden', false) == false
@@ -556,9 +562,11 @@ service cloud.firestore {
                   && ((get(/databases/$(database)/documents/classes/$(classId)/answers/$(taskId + '_' + request.auth.uid)).data.checked == true
                        && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('exam', null) == null
                        && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('type', 'lesson') != 'exam')
-                      || get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('examReleased', false) == true
+                      || (get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('examReleased', false) == true
+                          && examIsShared('t_' + taskId))
                       || (get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('type', 'lesson') == 'exam'
-                          && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('examReleased', false) == true)
+                          && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('examReleased', false) == true
+                          && examIsShared('i_' + itemId))
                       || get(/databases/$(database)/documents/classes/$(classId)/live/state).data.get('revealed', {}).get(taskId, 0) != 0
                       || get(/databases/$(database)/documents/classes/$(classId)/live/state).data.get('revealedQs', {}).get(taskId, []).size() > 0
                       // The teacher lets this class print lessons with the answer key (Class settings,
@@ -756,9 +764,19 @@ service cloud.firestore {
         allow delete: if teachesClass(classId);
       }
 
-      // An exam's scores, marked by the server when it is handed in. Only the teachers see them until the
-      // results are released; then they are on the learner's own answers.
-      match /examMarks/{rid} { allow read: if viewsClass(classId); allow write: if false; }
+      // An exam's scores, marked by the server when it is handed in, and what the teachers give by hand (`given`:
+      // marks, comments and corrections). Only the teachers see them until the results are released; then they are
+      // on the learner's own answers. The scores are the server's to write.
+      match /examMarks/{rid} {
+        allow read: if viewsClass(classId);
+        allow create: if teachesClass(classId)
+          && request.resource.data.keys().hasOnly(['scope', 'learnerUid', 'learnerId', 'itemId', 'given'])
+          && request.resource.data.keys().hasAll(['scope', 'learnerUid', 'itemId', 'given'])
+          && rid == request.resource.data.scope + '_' + request.resource.data.learnerUid
+          && request.resource.data.scope.matches('[it]_.+') && request.resource.data.given is map;
+        allow update: if teachesClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['given']) && request.resource.data.get('given', {}) is map;
+      }
 
       // The level a learner chose for a task with level versions
       match /levelChoices/{cid} {

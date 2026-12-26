@@ -5,7 +5,7 @@ import { forgetMark, keepMark, markSaid, marksKept, mergeMark, type MarkGiven } 
 import { saveMark, type Mark } from './tasks';
 
 const heldUp = (e: unknown) => !navigator.onLine || /(unavailable|deadline-exceeded|aborted|cancelled)$/.test(String((e as { code?: string } | null)?.code ?? ''));
-const save = (g: MarkGiven, mark: Mark, was: Mark | null) => saveMark(g.classId, g.taskId, g.learnerUid, g.qid, mark, was);
+const save = (g: MarkGiven, mark: Mark, was: Mark | null) => saveMark(g.classId, g.taskId, g.learnerUid, g.qid, mark, was, g.itemId);
 let again = 0;
 
 /** One mark, for one learner or for everyone in a group. */

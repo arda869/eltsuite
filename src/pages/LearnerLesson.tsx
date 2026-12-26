@@ -43,6 +43,7 @@ import { isProxyTab } from '../lib/proxy';
 import { collection } from 'firebase/firestore';
 import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
+import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -411,6 +412,7 @@ export function LearnerLesson() {
       setFlags(d?.flags ?? []);
       setMarks(d?.marks ?? {});
       setCorrections(d?.corrections ?? {});
+      setToMark(d?.toMark ?? []);
       setReadyAnswer(`${classId}:${current}:${user.uid}`);
       if (!s.metadata.hasPendingWrites) {
         // Answers from another device show here too, while this one is still saving its own.
@@ -519,6 +521,7 @@ export function LearnerLesson() {
   const [flags, setFlags] = useState<string[]>([]);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [corrections, setCorrections] = useState<Record<string, Correction>>({});
+  const [toMark, setToMark] = useState<string[]>([]);
   const anns = useAnnotations(classId, current, { teacher: false, uid: user?.uid });
   const allThreads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const discussions = allThreads.filter((t) => t.approved && !t.hidden && t.link?.itemId === itemId);
@@ -711,14 +714,16 @@ export function LearnerLesson() {
     return () => window.clearInterval(t);
   }, [scope?.id, run?.startMs, run?.submittedMs, offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = timeLeft(run, scope?.minutes ?? null, now);
-  const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (scope.released ? 'released' : 'submitted') : 'running';
+  // Opened again after the results, this learner's wait until they are released once more.
+  const examShared = !!scope && sharedWith(scope.released, run);
+  const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
   // An exam is done without the notebook.
   const canNotebook = !session && !!c && !!user && !!item && !item.locked && item.type !== 'exam' && examState !== 'running' && examState !== 'before';
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
   const examLocked = (examState === 'running' && left === 0) || examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
   // The teacher's marks and comments in an exam wait for its results.
-  const sealed = !!scope && !scope.released;
+  const sealed = !!scope && !examShared;
   // The words that came too late go from the page too, so it shows what the teacher has.
   async function showHandedIn() {
     if (!user) return;
@@ -960,6 +965,12 @@ export function LearnerLesson() {
                     {live?.teacherName ?? tr('Your teacher')} is on “{tasks.find((t) => t.id === teacherAt)?.title ?? 'another task'}”. Go there
                   </button>
                 )}
+                {scope && examState === 'running' && run?.reopened?.length ? (
+                  <div className="exam-again" role="status">
+                    <b>{tr('Your teacher opened this exam again')}</b>
+                    <span>{run.reopened.at(-1)!.why ? `“${run.reopened.at(-1)!.why}” ` : ''}Your answers are here and you can change them.{scope.minutes ? ' The time is running.' : ''} Hand it in when you finish.</span>
+                  </div>
+                ) : null}
                 {scope && (examState === 'before' || examState === 'loading') ? (
                   <div className="exam-start">
                     <span className="eyebrow exam-label">Exam</span>
@@ -1041,6 +1052,8 @@ export function LearnerLesson() {
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
+                ) : examState === 'released' && checked && toMark.some((id) => marks[id]?.score == null) ? (
+                  <span className="hint" role="status">{tr('Your teacher is still marking this part.')}</span>
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>
                     {result.total > 0 ? (

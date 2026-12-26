@@ -7,7 +7,7 @@ import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
 import { settleExam, type ExamRun } from './exam';
-import { nextSettling, withExamMarks, type ExamMarks } from './examResults';
+import { nextSettling, withExamMarks, withGiven, type ExamMarks } from './examResults';
 
 function useDocs<T>(path: string | null, field?: string, value?: string) {
   const [list, setList] = useState<T[] | null>(null);
@@ -24,6 +24,13 @@ function useDocs<T>(path: string | null, field?: string, value?: string) {
 export function useWithExamMarks(classId: string, answers: AnswerDoc[], on: boolean, uid?: string): AnswerDoc[] {
   const marks = useDocs<ExamMarks>(on && classId ? `classes/${classId}/examMarks` : null, uid ? 'learnerUid' : undefined, uid);
   return useMemo(() => withExamMarks(answers, marks ?? []), [answers, marks]);
+}
+
+/** The answers to one task, with what teachers gave by hand on an exam whose results aren't released. For teachers. */
+export function useWithGiven(classId: string, answers: AnswerDoc[] | null, exam: boolean): AnswerDoc[] | null {
+  const itemId = exam ? answers?.find((a) => a.itemId)?.itemId : undefined;
+  const marks = useDocs<ExamMarks>(itemId ? `classes/${classId}/examMarks` : null, 'itemId', itemId);
+  return useMemo(() => answers && withGiven(answers, marks ?? []), [answers, marks]);
 }
 
 export type OpenExam = { scope: string; itemId: string; minutes: number | null; released: boolean };
