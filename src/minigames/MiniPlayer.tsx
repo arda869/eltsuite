@@ -173,7 +173,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [full, words.length]);
-  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0 }), [upright, ear, word, kind.plain, flat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const upright = !!kind.tall && state !== 'plain', ear = !!kind.listen, word = useMemo(() => Math.max(0, ...words.flatMap((w) => kind.ask(w).split(/[\s-]+/).map((x) => x.length))), [words, kind.ask]), wants = useMemo(() => ({ own: !!kind.card && state !== 'plain', upright, ear, word, under: kind.plain === 'classic' ? 84 : 0, flat, air: AIR[game.game] ?? 0 }), [upright, ear, word, kind.plain, flat]); // eslint-disable-line react-hooks/exhaustive-deps
   const shape: Shape = useMemo(() => shapeOf(Math.max(size.w, 200), Math.max(size.h, 200), letters, size.safe, wants), [size, letters, wants]);
   // Answers laid over the picture's foot don't hide it: the picture stands over them, smaller, in the same 4 by 3.
   const [covered, setCovered] = useState(0);
@@ -388,7 +388,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   return (
     <div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: naturalHeight(width, letters, screen, spare, wants) }}>
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing ? ' is-on' : ''}`} data-game={game.game} data-look={look} tabIndex={-1} onPointerUpCapture={wake} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { within.current = e.currentTarget.contains(e.relatedTarget); }} role="group" aria-label={title}
-        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
+        style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--fx': `${shape.frame.x}px`, '--fy': `${shape.frame.y}px`, '--fw': `${shape.frame.w}px`, '--fh': `${shape.frame.h}px`, '--col': `${shape.col}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : '')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}

@@ -20,10 +20,11 @@ function plateFor(letters: number, w: number, most: number, largest: number, wor
   }
 }
 /** What a game asks for. upright: its 3 by 4 frame. ear: room on the plate for the button to hear a word again. */
-export type Wants = { upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number; /** Room for answers under the picture, on a narrow page. */ under?: number; /** The simple look: one row over the picture in every game, and the clue under it (paperShape). */ flat?: boolean; /** The part of the frame's height that nothing stands in at its top: the clue may hang over it. */ air?: number };
+export type Wants = { /** The question is on a card inside the frame, right above its answers. */ own?: boolean; upright?: boolean; ear?: boolean; /** How long the longest word of the clues is. */ word?: number; /** Room for answers under the picture, on a narrow page. */ under?: number; /** The simple look: one row over the picture in every game, and the clue under it (paperShape). */ flat?: boolean; /** The part of the frame's height that nothing stands in at its top: the clue may hang over it. */ air?: number };
 /** The plate over the frame. */
 const overPlate = (letters: number, w: number, most: number, ear: boolean) => { const p = plateFor(letters, w - 16 - (ear ? 54 : 0), most, w < 400 ? 20 : 26); return { ...p, h: ear ? Math.max(68, p.h) : p.h }; };
-export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0, flat = false, air = 0 }: Wants = {}): Shape {
+export function shapeOf(w: number, h: number, letters: number, safe: Edges = NONE, { upright = false, ear = false, word = 0, flat = false, air = 0, own = false }: Wants = {}): Shape {
+  if (own) return cardShape(w, h, letters, safe);
   if (flat) return paperShape(w, h, letters, safe, { upright, ear, word, air });
   const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, big = W >= 900;
   const tallPlate = overPlate(letters, W, clamp(H * 0.2, 60, 130), ear), top = 60 + tallPlate.h + 14, foot = 60;
@@ -54,4 +55,11 @@ function paperShape(w: number, h: number, letters: number, safe: Edges, { uprigh
 export function naturalHeight(w: number, letters: number, screen: number, room = 0, { upright = false, ear = false, under = 0 }: Wants = {}) {
   if (w < 620) { const p = overPlate(letters, w, 130, ear); return Math.round(Math.min(w * (upright ? 4 / 3 : 3 / 4) + 60 + p.h + 14 + 60 + under * 2, room ? Math.max(260, room) : Math.max(300, screen - 24))); }
   return Math.round(clamp(w * 0.64, room ? 260 : 300, room ? Math.max(260, Math.min(760, room)) : Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
+}
+
+/** The largest frame there is room for, with the question on the card in its lower half, as large as fits in two or three lines. */
+function cardShape(w: number, h: number, letters: number, safe: Edges): Shape {
+  const W = w - safe.left - safe.right, H = h - safe.top - safe.bottom, tall = H > W, a = tall ? 3 / 4 : 4 / 3, fw = Math.min(W, H * a), fh = fw / a, room = { w: fw * 0.93, h: fh * (tall ? 0.17 : 0.2) };
+  let text = Math.round(fh * (tall ? 0.05 : 0.068)); while (text > 17 && Math.ceil((letters * text * 0.54) / room.w) * text * 1.16 > room.h) text--;
+  return { how: tall ? 'tall' : 'wide', w, h, frame: { x: safe.left + (W - fw) / 2, y: safe.top + (H - fh) / 2, w: fw, h: fh }, plate: room, text, col: 0, low: false };
 }

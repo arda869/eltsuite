@@ -80,6 +80,8 @@ export type KindRules = {
   /** Settings that mean nothing here. */
   hide?: ('time' | 'lives' | 'shuffle')[];
   /** What the plate says now, what there is to answer with, and a line under the plate's question. */
+  /** The question is on one card with its answers, in the lower half of the frame. */
+  card?: boolean;
   plate?: (c: Ctx) => string; panel?: (c: Ctx) => Panel | null; note?: (c: Ctx) => string;
   /** About how many letters the longest thing on the plate has. */
   letters?: (game: MiniGame) => number;
@@ -94,7 +96,7 @@ export type KindRules = {
   /** The teacher's one line about it. */
   progress?: (game: MiniGame, play: MiniPlay) => string;
 };
-const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
+const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, card: true, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
 // A sentence is read aloud when it is right, so its end stays a little longer. One hard one never ends the game.
 const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
   perWord: true, answer: (i) => sentenceOf(i.w), name: (i) => sentenceOf(i.w), noun: ['sentence', 'sentences'], plain: 'order', steps: (i) => tokensOf(sentenceOf(i.w)), hold: (i) => 0.6 + tokensOf(sentenceOf(i.w)).length * 0.35,
@@ -103,8 +105,8 @@ const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   // One hard word never ends Word bridge.
   bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'It falls away behind the runner, slowly. Long words get more time.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
-  ladder: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
-  double: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
+  ladder: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, card: true, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
+  double: { noun: ['question', 'questions'], answer: (i) => i.w.split('|')[0], choices: 4, card: true, touch: 'Tap the right answer.', keys: 'Or press 1, 2, 3 or 4.' },
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press its number.' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys.' },
   balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press its number.' },

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { PRIZES, SAFE, full, quiz, short, type Quiz } from '../prize';
+import { CARD, PRIZES, SAFE, SCENE, SPOT, full, quiz, short, type Quiz } from '../prize';
 import type { World } from '../world';
 import { lamp, spot, wet } from './adult';
 import { face, metal, turned, glassy } from './classic';
@@ -8,27 +8,30 @@ import type { Stage } from './stage';
 
 // Top prize and Double or nothing. In both, four answers stand along the front, and what is behind them shows how far you have come.
 
-type Look = { board: string; edge: string; ink: string; chip: string; chipInk: string; right: string; wrong: string; metal?: boolean };
-const TOY: Look = { board: '#fff4dc', edge: '#ffffff', ink: '#43264a', chip: '', chipInk: '#ffffff', right: '#b6efb0', wrong: '#ffc9c4' };
-const NIGHT: Look = { board: '#1c4f4b', edge: '#d9a550', ink: '#fff3dc', chip: '#d9a550', chipInk: '#1d1410', right: '#1f6b45', wrong: '#5a1d24', metal: true };
+type Look = { card: string; board: string; edge: string; ink: string; chip: string; chipInk: string; right: string; wrong: string; metal?: boolean };
+const TOY: Look = { card: '#fff3dd', board: '#ffffff', edge: '#ffffff', ink: '#43264a', chip: '', chipInk: '#ffffff', right: '#b6efb0', wrong: '#ffc9c4' };
+const NIGHT: Look = { card: '#0f1014', board: '#1c4f4b', edge: '#d9a550', ink: '#fff3dc', chip: '#d9a550', chipInk: '#1d1410', right: '#1f6b45', wrong: '#5a1d24', metal: true };
 const CHIPS = ['#ff5f6d', '#2f9bff', '#ffa62b', '#35c26b'];
 
 /** Brass and gold that stay bright where nothing but the dark is round them. */
 const shine = (kit: Kit, c: string, glow = 0.22) => kit.keep(new T.MeshPhysicalMaterial({ color: c, metalness: 0.35, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.6, emissive: c, emissiveIntensity: glow }));
 /** The four answers, standing at the front of the frame and facing whoever plays. */
 function answers(stage: Stage, q: Quiz, look: Look) {
-  const { kit, cam, scene } = stage, D = 9, high = 2 * D * Math.tan((cam.fov * Math.PI) / 360), wide = high * cam.aspect, W = wide * 0.445, H = high * 0.115;
+  const { kit, cam, scene } = stage, D = 9, high = 2 * D * Math.tan((cam.fov * Math.PI) / 360), wide = high * cam.aspect, near = (g: T.Object3D) => { g.position.lerp(cam.position, 0.6); g.scale.multiplyScalar(0.4); return g; }, W = wide * 0.45, H = high * 0.112;
   const back = kit.box(W + 0.1, H + 0.1, 0.16, look.metal ? 0.05 : 0.2), front = kit.box(W, H, 0.2, look.metal ? 0.03 : 0.17), edge = look.metal ? shine(kit, '#d9a34a') : null;
+  // One card for the question and its answers, so they are read first and together.
+  const card = kit.keep(new T.MeshBasicMaterial({ color: look.card, toneMapped: false })), sheet = mesh(kit.keep(new T.PlaneGeometry(wide * 1.2 * 1.03, high * (1.1 - CARD) * 1.03)), card, 0, 0, 0); sheet.castShadow = false; near(pin(stage, sheet, 0.5, (CARD + 1.1) / 2, D * 1.03));
+  if (edge) { const line = mesh(kit.box(wide * 1.2, 0.025, 0.02, 0.005), edge); line.castShadow = false; near(pin(stage, line, 0.5, CARD, D)); }
   const all = [0, 1, 2, 3].map((i) => {
-    const m = kit.keep(new T.MeshPhysicalMaterial({ color: look.board, roughness: look.metal ? 0.35 : 0.5, clearcoat: look.metal ? 0.8 : 0.4, emissive: look.board, emissiveIntensity: look.metal ? 0.25 : 0.1 }));
-    const f = face(stage, W * 0.74, H * 0.78, look.ink), g = group(mesh(back, edge ?? kit.toy(CHIPS[i]), 0, 0, -0.03), mesh(front, m), f); f.position.set(W * 0.065, 0, 0.115);
+    const m = kit.keep(new T.MeshPhysicalMaterial({ color: look.board, roughness: look.metal ? 0.35 : 0.5, clearcoat: look.metal ? 0.8 : 0.4, emissive: look.board, emissiveIntensity: look.metal ? 0.25 : 0.4 }));
+    const f = face(stage, W * 0.78, H * 0.9, look.ink), g = group(mesh(back, edge ?? kit.toy(CHIPS[i]), 0, 0, -0.03), mesh(front, m), f); f.position.set(W * 0.065, 0, 0.115);
     const chip = mesh(kit.cyl(H * 0.34, H * 0.34, 0.12, 40), edge ?? kit.toy(CHIPS[i]), -W / 2 + H * 0.52, 0, 0.1), l = kit.words('abcd'[i], 1, look.chipInk); chip.rotation.x = Math.PI / 2; l.scale.setScalar(H * 0.56); l.position.set(-W / 2 + H * 0.52, 0, 0.175); g.add(chip, l);
-    const x = i % 2 ? 0.735 : 0.265, y = i > 1 ? 0.92 : 0.785;
-    g.position.set((x - 0.5) * wide, (0.5 - y) * high, -D).applyMatrix4(cam.matrixWorld); g.quaternion.setFromRotationMatrix(cam.matrixWorld); scene.add(g); return { g, f, m, word: '' };
+    const { x, y } = SPOT(i);
+    g.position.set((x - 0.5) * wide, (0.5 - y) * high, -D).applyMatrix4(cam.matrixWorld); g.quaternion.setFromRotationMatrix(cam.matrixWorld); scene.add(near(g)); return { g, f, m, word: '' };
   }), plain = new T.Color(look.board), right = new T.Color(look.right), wrong = new T.Color(look.wrong);
   return () => all.forEach((a, i) => {
     const o = q.options[i] ?? '', bad = q.tried.includes(o); if (a.word !== o) { a.word = o; a.f.set({ w: o }); }
-    const c = q.over && o === q.answer ? right : bad ? wrong : plain; a.m.color.copy(c); a.m.emissive.copy(c); a.m.emissiveIntensity = q.over && o === q.answer ? 0.55 : look.metal ? 0.25 : 0.1; a.f.dim(bad || (q.over && o !== q.answer) ? 0.5 : 1);
+    const c = q.over && o === q.answer ? right : bad ? wrong : plain; a.m.color.copy(c); a.m.emissive.copy(c); a.m.emissiveIntensity = q.over && o === q.answer ? 0.55 : look.metal ? 0.25 : 0.4; a.f.dim(bad || (q.over && o !== q.answer) ? 0.5 : 1);
   });
 }
 /** Something standing at this place in the frame, this far from the camera. */
@@ -45,7 +48,7 @@ function cup(kit: Kit, gold: T.Material, dark: T.Material) {
 /** Young learner: big toy steps go up through the clouds to a golden cup, and one of our friends climbs them. */
 export function stairsWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { q, world } = quiz(api);
-  stage.aim(new T.Vector3(0, 0, 0), [0, 0.14, 1], 13.9);
+  stage.frame([[-6, -1.75, 0], [5.6, 3.75, 0]], [0, 0.12, 1], SCENE);
   scene.add(kit.sky('#2f8fe6', '#a9e0ff', '#e8f6ff', { dir: [-0.6, 0.5, -0.7], color: '#fff3cc', power: 0.6 })); scene.fog = new T.Fog('#cfeefb', 40, 100);
   stage.light('#fff0cc', 3, [-6, 11, 9], '#d5eeff', '#a5b8d8', 1.1, 12);
   // A rainbow comes down behind the cup.
@@ -63,7 +66,7 @@ export function stairsWorld(stage: Stage): World {
   for (let i = 0; i < 11; i++) { const c = kit.cloud(cm, 1.7); c.position.set(-10 + i * 2, -3.5 + (i % 2) * 0.18, 1.35 + (i % 3) * 0.2); scene.add(c); }
   const hero = kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f9bff' }); hero.scale.setScalar(0.94); scene.add(hero);
   // Three helps, each to be used once.
-  const helps = [['50:50', '#a066ff'], ['Ask the class', '#16b8b8'], ['Clue', '#ff6fb5']].map(([w, c], i) => { const g = group(mesh(kit.box(1.9, 0.66, 0.2, 0.26), kit.toy(c)), text(kit, w, 3.6, '#ffffff', 1.62, 0, 0, 0.115)); pin(stage, g, 0.105, 0.2 + i * 0.085, 12); return g; });
+  const helps = [['50:50', '#a066ff'], ['Ask the class', '#16b8b8'], ['Clue', '#ff6fb5']].map(([w, c], i) => { const g = group(mesh(kit.box(1.9, 0.66, 0.2, 0.26), kit.toy(c)), text(kit, w, 3.6, '#ffffff', 1.62, 0, 0, 0.115)); pin(stage, g, 0.085, 0.16 + i * 0.062, 15.5); return g; });
   const show = answers(stage, q, TOY), fun = kit.confetti(44); scene.add(fun); let party = false;
   return { ...world, tick: (dt, now) => {
     if (!q.ready) return; show(); const at = Math.min(9, q.at + (q.over && q.won < 9 ? 1 : 0)), [x, y] = tops[at], hop = api.calm ? 0 : Math.abs(Math.sin(now * 2.4)) * 0.07;
@@ -77,7 +80,7 @@ export function stairsWorld(stage: Stage): World {
 /** Adult: a theatre at night. Steps of light go up to a cup under glass, between tall curtains. */
 export function deckWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { q, world } = quiz(api);
-  scene.background = new T.Color('#100c12'); stage.aim(new T.Vector3(0, 0, 0), [0, 0.2, 1], 13.9);
+  scene.background = new T.Color('#100c12'); stage.frame([[-4, -2.25, 0], [4, 3.3, -4.4]], [0, 0.2, 1], SCENE);
   stage.light('#ffe2bd', 0.35, [-5, 10, 9], '#9fb6c8', '#3a241c', 0.7, 13);
   const brass = metal(kit, '#dca650', 0.28, 6, 0.16), black = kit.mat('#17161c', { rough: 0.3, coat: 1 }), F = -2.0;
   // The back wall: a fan of brass rays on a deep teal cloth.
@@ -102,7 +105,7 @@ export function deckWorld(stage: Stage): World {
   spot(stage, '#ffe0b0', 210, [0, 9, 3], [0, top, z9], 0.2, 0.7); const follow = spot(stage, '#ffd9a0', 120, [0, 8, 9], [0, 0, 0], 0.3, 0.8, false);
   for (const s of [-1, 1]) { spot(stage, '#ffd2a0', 90, [s * 7, 6, 6], [s * 6.5, 1, -3.5], 0.55, 0.9, false); lamp(stage, '#4fd0c4', 14, [s * 3, 3, -5.4], 9); }
   // Three helps, on brass plates.
-  ['50 : 50', 'Ask the class', 'Clue'].forEach((w, i) => { const g = group(mesh(kit.box(1.72, 0.56, 0.1, 0.05), brass), mesh(kit.box(1.64, 0.48, 0.13, 0.04), kit.mat('#7c1526', { rough: 0.35, coat: 0.9, glow: '#7c1526', glowBy: 0.35 })), text(kit, w, 3.7, '#fff0d2', 1.44, 0, 0, 0.075)); pin(stage, g, 0.1, 0.2 + i * 0.078, 12); });
+  ['50 : 50', 'Ask the class', 'Clue'].forEach((w, i) => { const g = group(mesh(kit.box(1.72, 0.56, 0.1, 0.05), brass), mesh(kit.box(1.64, 0.48, 0.13, 0.04), kit.mat('#7c1526', { rough: 0.35, coat: 0.9, glow: '#7c1526', glowBy: 0.35 })), text(kit, w, 3.7, '#fff0d2', 1.44, 0, 0, 0.075)); pin(stage, g, 0.085, 0.16 + i * 0.058, 15.5); });
   const show = answers(stage, q, NIGHT), fun = kit.confetti(50); scene.add(fun); let party = false;
   return { ...world, tick: (dt, now) => {
     if (!q.ready) return; show(); const at = Math.min(9, q.at + (q.over && q.won < 9 ? 1 : 0));
@@ -127,7 +130,7 @@ function heaps(stage: Stage, y: number, gold: T.Material, ghost: T.Material, r: 
 /** Young learner: treasure on a beach. The heap of coins doubles, and a friend looks after it. */
 export function treasureWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { q, world } = quiz(api);
-  stage.aim(new T.Vector3(0, 0, 0), [0, 0.22, 1], 13.9);
+  stage.frame([[-5.9, -2, 0.6], [5.9, 1.9, 0]], [0, 0.18, 1], SCENE);
   scene.add(kit.sky('#2a93e8', '#9fe0ff', '#fff0cf', { dir: [0.5, 0.35, -0.8], color: '#fff0c0', power: 0.7 })); scene.fog = new T.Fog('#c9efff', 40, 110);
   stage.light('#ffeec6', 3.2, [-6, 11, 8], '#cfeaff', '#e8c78a', 1.05, 12); const G = -1.65;
   const sea = mesh(kit.box(140, 0.4, 60, 0.05), kit.mat('#27b7d6', { rough: 0.25, coat: 1 }), 0, G - 0.75, -34), sand = mesh(kit.sph, kit.mat('#ffdf9e', { rough: 1, coat: 0, sheen: '#fff6d8' }), 0, G - 2.6, 1, [15, 2.62, 6.4]); sea.castShadow = false; scene.add(sea, sand);
@@ -158,7 +161,7 @@ export function treasureWorld(stage: Stage): World {
 /** Adult: a bank's vault. The round door stands open, and the gold on the table doubles. */
 export function vaultWorld(stage: Stage): World {
   const { scene, kit, api } = stage, { q, world } = quiz(api);
-  scene.background = new T.Color('#0f1214'); stage.aim(new T.Vector3(0, 0, 0), [0, 0.24, 1], 13.9);
+  scene.background = new T.Color('#0f1214'); stage.frame([[-5.6, -2, 0.6], [5.6, 1.6, 0]], [0, 0.2, 1], SCENE);
   stage.light('#ffe9cc', 0.6, [-5, 10, 9], '#b4c6d4', '#33271c', 0.85, 13);
   const steel = metal(kit, '#8d979e', 0.34, 4, 0.05), pale = metal(kit, '#c3cbd0', 0.22, 5, 0.06), brass = metal(kit, '#d9a550', 0.26, 6, 0.14), G = -1.7, C: [number, number, number] = [0, 1.5, -4.4];
   const wall = new T.Group(), slab = kit.mat('#2b3a3f', { rough: 0.55, coat: 0.4 });
