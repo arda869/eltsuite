@@ -1,7 +1,7 @@
 import type { MenuItem } from '../components/ContextMenu';
 import { FileIcon } from '../components/FileIcon';
 import { MODES, MODE_LABEL, type LessonMode } from './lessonMode';
-import type { DocKind } from './sharedDocs';
+import type { DocKind, SharedDoc } from './sharedDocs';
 
 // What + New can make, with each file’s own icon: the same rows in My Files, a shared folder and an organisation's folder.
 // Recordings and videos are kept with their teacher's own files, so only My Files offers those.
@@ -17,4 +17,10 @@ export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void): Menu
   { label: 'AI conversation', drawn: <FileIcon kind="talk" size={22} />, onClick: () => make('talk') },
   { label: 'Pronunciation practice', drawn: <FileIcon kind="say" size={22} />, onClick: () => make('say') },
   { label: 'Reading Journal', drawn: <FileIcon kind="pd" size={22} />, onClick: () => make('pd') },
+];
+
+// Taking a copy of a file in the organisation's library: the same rows in its folder and wherever My Files suggests it.
+export const libraryCopyRows = (d: SharedDoc, toMine: () => void, toClass?: () => void): MenuItem[] => [
+  { label: 'Copy to My Files', icon: 'copyall', onClick: toMine },
+  ...(d.kind === 'lesson' && toClass ? [{ label: 'Copy to a class…', icon: 'copyall', onClick: toClass }] : []),
 ];
