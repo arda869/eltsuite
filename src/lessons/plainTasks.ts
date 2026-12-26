@@ -9,6 +9,7 @@ import { IDENTITY_COLOURS, lessonIdentities, newIdentityId, type ActivityIdentit
 import { readTask, taskStep } from '../lib/lessonUndo';
 import { isOldScript, oldScriptTasks, readOldScript, readOldTasks, type PastedTask } from '../lib/oldScript';
 import { remember } from '../lib/plain/kept';
+import { untouchedTitle } from '../lib/taskName';
 import { sameContent, sameNode } from '../lib/plain/same';
 import { hasTitles, readTasks, versionSets, writeTasks, type PlainTask } from '../lib/plain/task';
 import type { Node, Note } from '../lib/plain/types';
@@ -98,7 +99,7 @@ export async function addTasks(l: Lesson, given: { tasks: PastedTask[]; notes: N
   const notes = [...given.notes], made: ActivityIdentity[] = [], tasks = given.tasks.map((t) => ready(l, t, notes));
   if (!tasks.length) throw new Error('There is no task in this text. A task starts with # and its title.');
   // A title the teacher has already written on the empty task stays.
-  if (blank && blank.title.trim() && !['New task', 'Learner task'].includes(blank.title.trim())) tasks[0] = { ...tasks[0], title: blank.title };
+  if (blank && !untouchedTitle(blank.title)) tasks[0] = { ...tasks[0], title: blank.title };
   if (blank && blank.instructions?.trim() && empty(tasks[0].instructions)) tasks[0] = { ...tasks[0], instructions: blank.instrDoc?.content ?? [{ type: 'paragraph', content: [{ type: 'text', text: blank.instructions }] }] };
   const set = new Map<number, string>();
   versionSets(tasks).forEach((s, n) => s.forEach((i) => set.set(i, `set-${n}`)));

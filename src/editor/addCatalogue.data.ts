@@ -1389,10 +1389,10 @@ export const CARD_DATA: AddCardData[] = [
   "id": "class-survey",
   "group": "communicative",
   "name": "Class survey",
-  "line": "Learners ask the class, count the answers and report.",
+  "line": "Learners answer the questions, then see the class’s results.",
   "who": "Whole class",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "Learners ask five people and tick their answers.",
   "words": [
    "survey",
    "poll",
@@ -1410,7 +1410,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-survey",
     "name": "Class survey",
-    "line": "Learners ask the class, count the answers and report."
+    "line": "Learners answer the questions, then see the class’s results."
    }
   ]
  },
@@ -1418,7 +1418,7 @@ export const CARD_DATA: AddCardData[] = [
   "id": "opinion-line",
   "group": "communicative",
   "name": "Opinion line",
-  "line": "Learners stand between two views and say why.",
+  "line": "Learners choose a place on a line and say why.",
   "who": "Whole class",
   "paper": "",
   "onPaper": "As on screen.",
@@ -1435,7 +1435,7 @@ export const CARD_DATA: AddCardData[] = [
    {
     "key": "activity-opinion",
     "name": "Opinion line",
-    "line": "Learners stand between two views and say why."
+    "line": "Learners choose a place on a line and say why."
    }
   ]
  },

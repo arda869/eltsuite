@@ -10,6 +10,8 @@
 @keyframes gb-pulse { 50% { opacity: .25; transform: scale(.7); } }
 .gb-note { margin: -8px 0 0; font: 500 13px var(--sans); color: var(--muted); text-align: center; max-width: 60ch; }
 .gb-note:empty { display: none; }
+/* Why it can't start yet, under the button. */
+.gb-table .gb-why { margin: 0; font: 600 16px/1.4 var(--sans); color: var(--ink); text-align: center; text-wrap: balance; max-width: 52ch; }
 
 .gb-host { position: relative; }
 .gb-opening { position: absolute; inset: 0; z-index: 5; pointer-events: none; display: flex; justify-content: center; align-items: flex-start; padding-top: 48px; animation: gb-fade 1.5s ease-in forwards; }

@@ -5,12 +5,12 @@ import { writeFile, unlink, readFile } from 'node:fs/promises';
 
 // The Add window's catalogue and search (SOW-016): one place for each thing, short lines, and a
 // search that knows teachers' words.
-const built = await build({ stdin: { contents: "export * from './src/editor/addCatalogue.ts'; export * from './src/editor/addSearch.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
+const built = await build({ stdin: { contents: "export * from './src/editor/addCatalogue.ts'; export * from './src/editor/addSearch.ts'; export * from './src/lib/taskName.ts'; export { ACTIVITY_LABELS } from './src/communicative/model.ts'; export { miniName } from './src/minigames/model.ts';", resolveDir: process.cwd() }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false });
 const target = new URL('./.add-catalogue.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const cat = await import(target.href);
 await unlink(target);
-const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, startKinds, isStartAs, searchAdds, addName, cardOfKey, everyday } = cat;
+const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, startKinds, isStartAs, searchAdds, addName, cardOfKey, everyday, titleFromActivity, ACTIVITY_LABELS, miniName } = cat;
 
 test('the groups, and Teacher development set apart', () => {
   assert.equal(ADD_GROUPS.length, 11);
@@ -131,6 +131,39 @@ test('one typo is forgiven, and nothing found says so', () => {
   assert.equal(r.didYouMean, 'crossword');
   assert.equal(r.hits[0]?.card?.name, 'Crossword');
   assert.equal(searchAdds('kahoot', { has }).hits.length, 0);
+});
+
+test('when nothing has every word, the nearest are listed, best first', () => {
+  const near = searchAdds('listening questions, pairs', { has });
+  assert.equal(near.nearest, true);
+  assert.ok(near.hits.length > 1 && near.hits.length <= 12);
+  // Whatever has two of the words comes before anything with one.
+  const counts = near.hits.map((h) => near.words.filter((w) => searchAdds(w, { has }).hits.some((x) => x.key === h.key)).length);
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a), counts.join());
+  assert.ok(counts[0] > 1);
+  // What has them all is found as before, alone, and one word nothing has still finds nothing.
+  const full = searchAdds('board game', { has });
+  assert.equal(full.nearest, undefined); assert.equal(full.hits[0].card.name, 'Board game');
+  assert.equal(searchAdds('zzyzx qwfp', { has }).hits.length, 0);
+});
+
+test('a communicative activity’s line says what learners do in it', () => {
+  const line = (key) => { const c = cardOfKey(key); return `${c.line} ${c.kinds.find((k) => k.key === key).line}`; };
+  // A survey is answered by each learner and the class’s results are shown; only the paper sheet is asked round.
+  assert.doesNotMatch(line('activity-survey'), /ask the class|count the answers/); assert.match(line('activity-survey'), /results/);
+  assert.match(cardOfKey('activity-survey').onPaper, /ask/);
+  // An opinion line is drawn on the screen: a learner chooses a place on it.
+  assert.doesNotMatch(line('activity-opinion'), /stand between/); assert.match(line('activity-opinion'), /place on a line/);
+  assert.equal(ACTIVITY_LABELS.survey, cardOfKey('activity-survey').name);
+});
+
+test('an activity names a task nobody has named', () => {
+  const doc = (...content) => ({ type: 'doc', content }), p = { type: 'paragraph' }, act = (kind) => ({ type: 'communicativeActivity', attrs: { kind } });
+  for (const t of ['', 'New task', 'Learner task']) assert.equal(titleFromActivity(t, doc(p), doc(act('bingo'), p)), 'Bingo');
+  assert.equal(titleFromActivity('New task', doc(p), doc({ type: 'miniGame', attrs: { mini: { game: 'noughts' } } })), miniName('noughts'));
+  assert.equal(titleFromActivity('Our game', doc(p), doc(act('bingo'))), undefined, 'a title the teacher typed is kept');
+  assert.equal(titleFromActivity('', doc(act('bingo')), doc(act('bingo'), act('snap'))), undefined, 'a title cleared later stays cleared');
+  assert.equal(titleFromActivity('New task', doc(p), doc(act('speaking'))), undefined, 'a timer is a tool');
 });
 
 test('Go to rows come only where the host offers them', () => {

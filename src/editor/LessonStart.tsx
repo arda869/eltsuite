@@ -7,6 +7,7 @@ import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
 import { keyLabel } from '../lib/keys';
+import { untouchedTitle } from '../lib/taskName';
 import { COMMANDS } from './TaskEditor';
 
 // A blank lesson opens with task 1 ready to type in. Under it, and under every later empty task, a few ways to start.
@@ -26,7 +27,7 @@ export const hasItemIn = (node: JSONContent | null | undefined): boolean => !!no
 export function isBlankTask(task: { title?: string; instructions?: string; instrDoc?: JSONContent | null; content?: JSONContent | null; identity?: unknown; kind?: string }) {
   if (task.kind === 'section' || task.identity) return false;
   // The names a new task is given (“New task”, or “Learner task” in the Resource Hub) still count as empty.
-  if (!['', 'New task', 'Learner task'].includes((task.title ?? '').trim())) return false;
+  if (!untouchedTitle(task.title)) return false;
   if ((task.instructions ?? '').trim() || textIn(task.instrDoc).trim()) return false;
   return onlyEmptyParagraphs(task.content);
 }

@@ -2,12 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { InstrEditor } from '../editor/InstrEditor';
 import { PictureDialog } from '../editor/Picture';
-import { preparePicture, useImageSrc } from '../editor/PackNode';
+import { uploadActivityPicture, useImageSrc } from '../editor/PackNode';
 import { useEditorClass } from '../editor/context';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { tell } from '../lib/ask';
-import { savePrivateActivityPicture } from './privatePictures';
 import { PICTURE_LAYOUTS, type PictureLayout } from './richFields';
 import { RichInline } from './richText';
 import type { ActivityPicture } from './model';
@@ -98,7 +97,7 @@ export function CardField({ tools, doc, text, onChange, label, placeholder, name
     if (!classId) { void tell('Save the lesson in a class before adding a picture. Your words are still here.'); return; }
     setBusy(true);
     try {
-      const saved = await savePrivateActivityPicture(classId, await preparePicture(files[0]));
+      const saved = await uploadActivityPicture(classId, files[0]);
       put({ src: saved, alt: pictureRef.current?.alt || describe(), fit: 'cover', layout: pictureRef.current?.layout ?? layout }, `Picture pasted into ${name}`);
     } catch {
       void tell('We couldn’t add that picture. Try a smaller one. Your words are still here.');

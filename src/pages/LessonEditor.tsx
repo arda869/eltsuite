@@ -159,6 +159,7 @@ import { DOTS } from '../editor/nodes';
 import { OPEN_TASK, setLessonTask } from '../comments/LessonNotes';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { IdentityDialog, IdentityMark, RefsContext, VersionName } from '../components/Identity';
+import { titleFromActivity } from '../lib/taskName';
 import { anchorOf, lessonIdentities, refTargets, versionLetter, type ActivityIdentity } from '../lib/identity';
 import { placeChoice, type PlaceChoice } from '../communicative/paperKinds';
 import { leaveUndo, showUndo } from '../components/UndoToast';
@@ -1300,6 +1301,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // Selection changes before the next task's answer key finishes loading. Never
     // apply an event from the previous editor to the newly selected task.
     if (!task || !draft || !editorKey.startsWith(task.id + ':')) return;
+    // An activity added to a task nobody has named gives it its name: “New task” would be read by learners, and print.
+    const named = patch.content && patch.title === undefined ? titleFromActivity(draft.title, draft.content, patch.content) : undefined;
+    if (named) patch = { ...patch, title: named };
     const next = { ...draft, ...patch };
     setDraft(next);
     draftRef.current = next;

@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityStage } from './ActivityStage';
 import { initialActivity } from './state';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
-import { savePrivateActivityPicture } from './privatePictures';
-import { preparePicture } from '../editor/PackNode';
+import { uploadActivityPicture } from '../editor/PackNode';
 import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
+import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
 
 // A board game in the lesson editor: the board learners see, at its fixed size. Clicked, any square takes
 // typing where it is, and what kind of square it is is set in the tab beside the page (boardSquarePart.tsx). Start and Finish stay where they are.
@@ -19,11 +19,13 @@ const KINDS: [string | null, string][] = [[null, 'Talk'], ['back', 'Go back'], [
 const textOf = (item?: ActivityItem) => (item ? item.title || plainText(item.content) : '');
 const fixed = (item?: ActivityItem) => item?.special === 'start' || item?.special === 'finish';
 
-export function BoardTyping({ c, people, classId, active, select, onText, onSquare, onPicture }: {
+export function BoardTyping({ c, people, classId, active, wake, select, onText, onSquare, onPicture }: {
   c: ActivityConfig;
   people: { id: string; name: string }[];
   classId: string;
   active: boolean;
+  /** A square of the resting board was clicked: start typing on the board. */
+  wake?: () => void;
   select: () => void;
   onText: (n: number, text: string) => void;
   onSquare: (n: number, patch: Square) => void;
@@ -58,6 +60,26 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
     if (n <= 0 || n >= c.items.length - 1) setEditing(null); else open(n);
   };
   useEffect(() => { if (!active) { commit(); setEditing(null); } }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The click that wakes the board opens the square under it, so one click is enough to start typing: here in the
+  // editor, or on the whole task at rest (the board is then drawn first, at the size it has in the editor).
+  const openAtPoint = useRef(() => {});
+  openAtPoint.current = () => {
+    const p = wake && hasEditPoint() ? peekEditPoint() : null;
+    if (!p || !host.current) return;
+    const hit = [...host.current.querySelectorAll<HTMLElement>('[data-sq]')].find((sq) => { const r = sq.getBoundingClientRect(); return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom; });
+    if (!hit) return;
+    takeEditPoint();
+    if (!active) wake!();
+    open(Number(hit.dataset.sq));
+  };
+  useEffect(() => { if (active) openAtPoint.current(); }, [active]);
+  useEffect(() => {
+    if (!host.current) return;
+    const ro = new ResizeObserver(() => openAtPoint.current());
+    ro.observe(host.current);
+    return () => ro.disconnect();
+  }, []);
 
   // Where the square being typed on is, inside the board.
   useLayoutEffect(() => {
@@ -127,7 +149,7 @@ export function BoardTyping({ c, people, classId, active, select, onText, onSqua
     if (!f || editing === null) return;
     if (!classId) { setNote('Save the lesson in a class before adding a picture.'); return; }
     setNote('Uploading…');
-    try { onPicture(editing, { src: await savePrivateActivityPicture(classId, await preparePicture(f)), alt: '', fit: 'cover' }); setNote(''); }
+    try { onPicture(editing, { src: await uploadActivityPicture(classId, f), alt: '', fit: 'cover' }); setNote(''); }
     catch { setNote('We couldn’t add that picture. Try again. Your square is still here.'); }
   };
 

@@ -6,13 +6,14 @@ import { ADD_CARDS, ADD_GOTO, addName, groupOf, liveKinds, realKinds, startKinds
 // longer one, names count more than other words, accents and case don't matter. It reads names,
 // kinds, the words teachers use (with every old name), the tags and the one line. A thing whose name
 // is exactly what was typed comes first, then names that start with it, then the rest. Small words are
-// skipped, plurals match, and when nothing matches one wrong letter is forgiven. Nothing typed is kept.
+// skipped, plurals match, and when nothing matches one wrong letter is forgiven; after that
+// the nearest matches are listed. Nothing typed is kept.
 
 export type AddHit =
   | { type: 'card'; card: AddCard; kind?: AddKind; key: string; score: number; also?: string; group: AddGroupId }
   | { type: 'goto'; goto: AddGoTo; score: number; group: AddGroupId };
 
-export type AddFound = { hits: AddHit[]; didYouMean?: string; notHere: AddCard[]; words: string[] };
+export type AddFound = { hits: AddHit[]; didYouMean?: string; notHere: AddCard[]; words: string[]; /** Not every word was found: these are the nearest. */ nearest?: true };
 
 const SMALL = new Set(['in', 'a', 'an', 'the', 'for', 'with', 'of', 'to', 'and', 'on', 'at', 'my', 'some', 'into']);
 const singular = (t: string) => (t.length > 3 && /(x|ch|sh)es$/.test(t) ? t.slice(0, -2) : t.length > 3 && t.endsWith('ies') ? t.slice(0, -3) + 'y' : t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t);
@@ -74,6 +75,8 @@ const lev1 = (a: string, b: string) => {
   while (i < a.length && a[i] === b[i]) i++;
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 };
+/** How many nearest matches are listed. */
+const NEAREST_MOST = 12;
 let vocab: string[] | null = null;
 const vocabulary = () => (vocab ??= [...new Set(ADD_CARDS.flatMap((c) => [c.name, ...c.kinds.map((k) => k.name), ...c.words, ...c.old]).flatMap((s) => norm(s).split(/[^\p{L}\p{N}]+/u)).filter((w) => w.length > 3))]);
 
@@ -138,6 +141,7 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
   let found = run(first, plain(q));
   let didYouMean: string | undefined;
   let words = first;
+  let nearest: true | undefined;
   if (!found.hits.length) {
     // One wrong letter is forgiven: “crosword” finds Crossword.
     const v = vocabulary();
@@ -146,8 +150,18 @@ export function searchAdds(q: string, { has, goto = [], hide = [] }: { has: (key
       const again = run(fixed, fixed.join(' '));
       if (again.hits.length) { found = again; words = fixed; didYouMean = fixed.join(' '); }
     }
+    // Several words and nothing has them all: whatever has the most of them, then the best of those.
+    if (!found.hits.length && !found.notHere.length && fixed.length > 1) {
+      const byKey = new Map<string, { hit: AddHit; count: number; sum: number }>();
+      for (const t of new Set(fixed)) for (const h of run([t], t).hits) {
+        const key = h.type === 'goto' ? 'goto:' + h.goto.id : h.key, at = byKey.get(key) ?? { hit: h, count: 0, sum: 0 };
+        byKey.set(key, { hit: at.hit, count: at.count + 1, sum: at.sum + Math.min(100, h.score) });
+      }
+      const near = [...byKey.values()].sort((a, b) => b.count - a.count || b.sum - a.sum).slice(0, NEAREST_MOST);
+      if (near.length) { found = { hits: near.map((n) => n.hit), notHere: [] }; words = fixed; nearest = true; }
+    }
   }
-  return { hits: found.hits, notHere: found.hits.length ? [] : found.notHere, didYouMean, words };
+  return { hits: found.hits, notHere: found.hits.length ? [] : found.notHere, didYouMean, words, ...(nearest ? { nearest } : {}) };
 }
 
 /** The group a hit belongs to, for the rail counts. */

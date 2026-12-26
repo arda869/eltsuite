@@ -5,7 +5,8 @@ import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewP
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Window } from '../components/Window';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { NodeSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, type Selection } from '@tiptap/pm/state';
+import { markEditPoint } from './editPoint';
 import { newId } from '../lib/tasks';
 import { useEditorClass } from '../editor/context';
 import { ActivityStage } from './ActivityStage';
@@ -44,7 +45,7 @@ const defaults: Record<ActivityKind, string> = {
   board: 'Take turns. Roll the die or flip the coin, then answer the question on your square.', bingo: 'Listen to the calls. Mark the matching squares on your card.',
   dominoes: 'Put the tiles in a chain. Match each word to its meaning.', memory: 'Take turns. Turn over two cards and find a pair.',
   strips: 'Put the story in the correct order.', cue: 'Read your card. Keep your information hidden and talk to your partner.',
-  survey: 'Ask your classmates. Record their answers and describe the results.', findSomeone: 'Ask your classmates. Add a name for each yes answer.',
+  survey: 'Answer the questions. Then describe the class’s results.', findSomeone: 'Ask your classmates. Add a name for each yes answer.',
   ranking: 'Discuss the items. Agree an order with your group.', opinion: 'Choose a place on the line. Be ready to give a reason.',
   spot: 'Keep your picture hidden. Describe it to your partner and find the differences.', taboo: 'Describe the word. Do not say any of the words underneath.',
   speaking: 'Talk about the prompt. Your partner listens and asks a question.',
@@ -214,10 +215,10 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   // square; who plays, its size, shape, colour and rules are in the edit window (BoardPanel).
   if (c.kind === 'board') {
     const select = () => { const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos === 'number' && !(editor.state.selection instanceof NodeSelection && editor.state.selection.from === pos)) editor.commands.setNodeSelection(pos); };
-    return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-board ca-cards-hidden ca-board-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) setActive(true); }}>
+    return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-board ca-cards-hidden ca-board-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) { if ((e.target as HTMLElement).closest('.ca-board-typing')) { e.preventDefault(); markEditPoint(e.clientX, e.clientY); } setActive(true); select(); } }}>
       <div contentEditable={false}>
         <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS.board}: {issues[0]?.message ?? 'Click to edit.'}</p>}>
-          <BoardTyping c={c} people={people} classId={classId} active={active && editor.isEditable} select={select}
+          <BoardTyping c={c} people={people} classId={classId} active={active && editor.isEditable} wake={editor.isEditable ? () => setActive(true) : undefined} select={select}
             onText={(n, v) => applyGrid([{ row: n, key: 'title', value: v, doc: { type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] } }], 0)}
             onSquare={(n, patch) => itemAttrs(n, patch)} onPicture={(n, picture) => setPicture(n, 'picture', picture)} />
         </RestGuard>
@@ -260,12 +261,18 @@ class RestGuard extends Component<{ fallback: ReactNode; children: ReactNode }, 
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
+const isChosen = (sel: Selection) => sel instanceof NodeSelection && sel.node.type.name === 'communicativeActivity';
 export const CommunicativeActivity = Node.create({
   name: 'communicativeActivity', group: 'block', content: 'pickCard+', defining: true, isolating: true, draggable: true,
   addAttributes: () => ({ id: { default: null }, kind: { default: 'cue' }, sealed: { default: false }, instruction: { default: '' }, settings: { default: {} } }),
   parseHTML: () => [{ tag: 'div[data-communicative-activity]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-communicative-activity': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(ActivityEditorView),
+  // A chosen activity is typed on in its own boxes. Keys pressed with no box open never write over it or the task.
+  addProseMirrorPlugins: () => [new Plugin({ props: {
+    handleTextInput: (view) => isChosen(view.state.selection),
+    handleKeyDown: (view, e) => { if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'a' || !isChosen(view.state.selection)) return false; e.preventDefault(); return true; },
+  } })],
 });
 // An activity added from the menu opens ready to edit, over its example. The board is typed on as it is.
 const EDIT_NOW = new Set<string>();

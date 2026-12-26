@@ -14,6 +14,8 @@ import { registerElement } from './elementKinds';
 import { PACK_EMPTY, PackForm, PackPanel } from './PackPanel';
 import { PackText } from './PackText';
 import { withRest } from './AtRest';
+import { savePrivateActivityPicture } from '../communicative/privatePictures';
+import { preparePicture } from '../lib/picturePrepare';
 export { useImageSrc } from '../lib/imageSrc';
 export { PIC_QUALITY, preparePicture } from '../lib/picturePrepare';
 export type { PicQuality } from '../lib/picturePrepare';
@@ -31,6 +33,14 @@ export async function uploadPictureFull(classId: string, file: Blob, quality: Pi
     r.readAsDataURL(thumb.blob);
   });
   return { src: 'media:' + (await saveImage(classId, blob)), size: blob.size, thumb: preview };
+}
+// A picture for a communicative activity is kept apart from the class's others (a hidden card's picture stays
+// hidden), so its copy in My Files is the teacher's own.
+export async function uploadActivityPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string) {
+  const src = await savePrivateActivityPicture(classId, await preparePicture(file, quality));
+  const u = auth.currentUser;
+  if (u && !isLearnerEmail(u.email)) void uploadPicture('user:' + u.uid, file, quality, name).catch(() => {});
+  return src;
 }
 // Every picture a teacher uploads also goes into their resources library, to use again anywhere.
 // Sizes in the archive are the space the picture takes as stored (a third more than the file).

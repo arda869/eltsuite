@@ -25,6 +25,10 @@ import { VisitedRoom } from '../lib/teachCopies';
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
 type LearnerView = { pending?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
 const call = httpsCallable<Record<string, unknown>, { seq?: number }>(getFunctions(app, 'us-central1'), 'communicativeActivity');
+/** Nobody has joined: the same words as the service (functions/communicative/service.js). */
+const NO_LEARNERS = 'There are no learners here yet. Share the code so they can join, then start the activity.';
+/** Why the service said no. Something missing in the activity is put right in the lesson, so it says where. */
+const whyNot = (e: unknown) => { const { message = '', details } = e as { message?: string; details?: { issues?: unknown[] } }; return details?.issues?.length ? `This activity isn’t finished. ${message} Edit the lesson to do this, then start it here.` : message; };
 const progress = (room: Room) => activityProgress(room.config, room.state);
 /** Which room pointing belongs to (src/lib/pointAt.ts). A timer is a tool, the same one with or without a room. */
 const pointRoom = (config: ActivityConfig, id?: string) => (config.kind === 'speaking' ? undefined : id);
@@ -57,6 +61,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const [groupsOpen, setGroupsOpen] = useState(false);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
   const [roster, setRoster] = useState<{id: string; uid: string; name: string}[]>([]);
+  const [rosterIn, setRosterIn] = useState(false);
   // The task's Interaction and grouping (Teach live): the way the activity is done comes from them.
   const [taskWay, setTaskWay] = useState<{ interaction?: Interaction | null; grouping?: string | null; versions?: string }>({});
   // No Start step in a lesson taught live: opening the task starts the activity. `auto` is false where it
@@ -82,7 +87,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   }, [classId, itemId, taskId, activityId, runId, user?.uid, teacher, subscriptionTry]);
   useEffect(() => {
     if (!teacher || !classId) return;
-    const one = onSnapshot(collection(db, 'classes', classId, 'learners'), snapshot => setRoster(snapshot.docs.map(d => ({id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName ?? 'Learner')}))));
+    const one = onSnapshot(collection(db, 'classes', classId, 'learners'), snapshot => { setRoster(snapshot.docs.map(d => ({id: d.id, uid: String(d.data().authUid ?? ''), name: String(d.data().displayName ?? 'Learner')}))); setRosterIn(true); });
     const two = onSnapshot(doc(db, 'classes', classId, 'live', 'state'), snapshot => { setActiveGroup(snapshot.data()?.groupSetId ?? null); const spot = snapshot.data()?.spotlight; setShown(spot && spot.taskId === taskId && spot.qid === activityId ? { roomId: spot.roomId, who: spot.who ?? null } : null); });
     return () => { one(); two(); };
   }, [teacher, classId, taskId, activityId]);
@@ -102,7 +107,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     let again = 0;
     call({ classId, itemId, taskId, activityId, op: 'open' }).then(r => { setAuto((r.data as { auto?: boolean }).auto !== false); if (!teacher && tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1500); })
       .catch(e => {
-        if (teacher) { setAuto(false); setError((e as Error).message || 'We couldn’t start this activity. Try again.'); }
+        if (teacher) { setAuto(false); setError(whyNot(e) || 'We couldn’t start this activity. Try again.'); }
         else if (tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1200);
         else setAuto(false);
       });
@@ -129,7 +134,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     if (saving.current) return;
     saving.current = true; setBusy(true); setError('');
     try { saved.current = { run: runNow, seq: (await call({ ...base, ...data })).data.seq ?? 0 }; }
-    catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError((e as Error).message || 'We couldn’t update the activity. Your current progress is still here. Try again.'); }
+    catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your current progress is still here. Try again.'); }
     finally { saving.current = false; setBusy(false); }
   }
   const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
@@ -195,11 +200,14 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
         {many && <details className="lr-fold lr-after"><summary>What each group has<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
       </>,
     };
+    // Before it starts, the reason it can't is said beside the button. Once a learner is in, having none no longer applies.
+    const unstarted = !meta || !room, noneYet = rosterIn && !roster.some(p => p.uid);
+    const reason = noneYet ? NO_LEARNERS : error === NO_LEARNERS ? '' : error, beside = unstarted && auto === false && !connectionFailed;
     return <div className="ca-live-host">
-      {error && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
+      {error && !beside && <p role="alert" className="ca-error">{error}{connectionFailed&&<button type="button" className="btn small-btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}
       {groupsOpen && <GroupsDialog classId={classId} roster={roster} here={here} sets={sets} activeId={way === 'groups' ? taskWay.grouping ?? activeGroup : activeGroup} onActivate={id => void (way === 'groups' ? setTaskFlags(classId, itemId, taskId, { grouping: id }) : setLive(classId, {groupSetId: id}))} onClose={() => setGroupsOpen(false)} />}
-      {!meta || !room ? <div className="ca ca-start">{auto === false
-        ? <GameBox config={config} note="Starts for everyone in the class."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button></GameBox>
+      {unstarted ? <div className="ca ca-start">{auto === false
+        ? <GameBox config={config} note="Starts for everyone in the class."><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare' })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
         : <GameBox config={config} note="It starts as soon as you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
         <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />
       </div>}

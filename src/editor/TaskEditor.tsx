@@ -3,7 +3,6 @@ import { Toast } from '../components/Window';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
-import {savePrivateActivityPicture} from '../communicative/privatePictures';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS, CUE_PAIR_INSERT } from '../communicative/ActivityEditor';
 import { ACTIVITY_LABELS, RETIRED_KINDS } from '../communicative/model';
 import { ElementRichWords } from './richWords';
@@ -91,7 +90,7 @@ import ListItem from '@tiptap/extension-list-item';
 import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
 import { EditorContextMenu } from './ContextMenu';
 import { Picture, PictureDialog, insertPictures } from './Picture';
-import { preparePicture, uploadPicture } from './PackNode';
+import { uploadActivityPicture, uploadPicture } from './PackNode';
 import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys, greyWords, HeadingSigns } from './formatKeys';
@@ -461,7 +460,9 @@ export function useSlash(editor: Editor | null, extra: Cmd[] = [], textOnly = fa
       if (all) return shown(fit.filter((c) => !isStartAs(c.key))).map(shownAs);
       if (q) {
         // The same search as the Add window: teachers' words, best first.
-        const hits = searchAdds(q, { has: (k) => byKey.has(k) }).hits.flatMap((h) => (h.type === 'card' && byKey.has(h.key) ? [byKey.get(h.key)!] : []));
+        // (only what has every word: the menu goes away when what is typed names nothing).
+        const search = searchAdds(q, { has: (k) => byKey.has(k) });
+        const hits = (search.nearest ? [] : search.hits).flatMap((h) => (h.type === 'card' && byKey.has(h.key) ? [byKey.get(h.key)!] : []));
         // Things the catalogue doesn't hold (a PDF's own tools) are found by their names, and anything by its key.
         const rest = fit.filter((c) => !hits.includes(c) && (c.key.toLowerCase().includes(q) || (!cardOfKey(c.key) && c.label.toLowerCase().includes(q))));
         const exact = fit.filter((c) => c.key.toLowerCase() === q);
@@ -985,7 +986,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       const uid = auth.currentUser?.uid;
       // Outside a class (notes, documents) the picture sits in the page; a copy goes into My files.
       for (const f of files) {
-        if (classRef.current) srcs.push(insideCommunicativeActivity(ed)?await savePrivateActivityPicture(classRef.current,await preparePicture(f)):await uploadPicture(classRef.current,f));
+        if (classRef.current) srcs.push(insideCommunicativeActivity(ed)?await uploadActivityPicture(classRef.current,f):await uploadPicture(classRef.current,f));
         else {
           srcs.push(await imageToData(f, 1100));
           if (uid) void uploadPicture('user:' + uid, f).catch(() => {});

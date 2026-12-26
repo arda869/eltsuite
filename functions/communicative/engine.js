@@ -1846,7 +1846,7 @@ var ACTIVITY_LABELS = {
   memory: "Pelmanism",
   strips: "Strip story",
   cue: "Cue cards",
-  survey: "Survey",
+  survey: "Class survey",
   findSomeone: "Find someone who",
   ranking: "Ranking",
   opinion: "Opinion line",
@@ -1884,7 +1884,7 @@ function validateActivity(c2) {
     const hasRichPicture = (nodes = []) => nodes.some((n2) => ["picture", "image"].includes(n2.type ?? "") && !!n2.attrs?.src || ["phonCard", "ipa"].includes(n2.type ?? "") && !!(n2.attrs?.sound || n2.attrs?.text) || hasRichPicture(n2.content));
     if (c2.kind !== "speaking" && c2.kind !== "passWrite" && c2.kind !== "snap" && c2.kind !== "counters" && c2.kind !== "goFish" && !isGrid(c2.kind) && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c2.kind === "cue" ? c2.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : "The card is empty. Add text or a picture to it." : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
-    if (i.picture?.src && !i.picture.alt.trim() && c2.kind !== "goFish") issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
+    if (i.picture?.src && !i.picture.alt.trim() && c2.kind !== "goFish") issue(`items.${n}.picture`, c2.kind === "spot" ? `Write a description of picture ${versionLetter(n)}.` : `Describe the picture in item ${n + 1}.`);
   });
   if (c2.settings.printCards !== void 0 && (!Number.isInteger(c2.settings.printCards) || c2.settings.printCards < 1 || c2.settings.printCards > 100)) issue("printCards", "Choose between 1 and 100 printed cards.");
   if (c2.kind === "board") c2.items.forEach((item, n) => {
@@ -1928,7 +1928,10 @@ function validateActivity(c2) {
   if (c2.kind === "taboo" && (!Number.isInteger(c2.settings.seconds ?? 60) || (c2.settings.seconds ?? 60) < 15 || (c2.settings.seconds ?? 60) > 180)) issue("seconds", "Choose a turn from 15 seconds to 3 minutes.");
   if (c2.kind === "speaking" && c2.settings.timerDirection !== "up" && (!Number.isFinite(c2.settings.seconds ?? 60) || (c2.settings.seconds ?? 60) < 5 || (c2.settings.seconds ?? 60) > 3600)) issue("seconds", "Choose a time from 5 seconds to 60 minutes.");
   if (c2.kind === "spot") {
-    if (c2.settings.versions?.length !== 2 || c2.settings.versions.some((v) => !v.name.trim() || !v.picture.src)) issue("versions", "Add and name both pictures.");
+    if (c2.settings.versions?.length !== 2 || c2.settings.versions.some((v) => !v.name.trim() || !v.picture.src)) {
+      const none = [0, 1].filter((n) => !c2.settings.versions?.[n]?.picture.src).map(versionLetter);
+      issue("versions", none.length === 1 ? `Add picture ${none[0]}.` : "Add both pictures.");
+    }
     if (!c2.settings.differences?.length) issue("differences", "Mark at least one difference on picture B.");
     if (c2.settings.differences?.some((d) => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue("differences", "Keep every difference inside the picture.");
   }

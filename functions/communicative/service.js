@@ -106,7 +106,7 @@ async function startRun(db, a, data, now, replace, only) {
   if (new TextEncoder().encode(JSON.stringify(config)).length > 650000) throw new HttpsError('failed-precondition', 'The activity is too large to play live. Use uploaded pictures instead of pasted picture data.');
   const [roster, live] = await Promise.all([a.root.collection('learners').get(), a.root.collection('live').doc('state').get()]);
   let people = roster.docs.map(d => ({ id: d.get('authUid'), learnerId: d.id, name: String(d.get('displayName') || 'Learner') })).filter(p => validId(p.id));
-  if (!people.length) throw new HttpsError('failed-precondition', 'Add learners to the class before starting.');
+  if (!people.length) throw new HttpsError('failed-precondition', 'There are no learners here yet. Share the code so they can join, then start the activity.');
   // A maze, logic grid or form in a version only some learners have: its rooms hold those learners only, so
   // nobody is given another version's content. (Each learner's work there is their own.)
   if (task.get('restricted') && OWN_WORK_KINDS.includes(config.kind)) {

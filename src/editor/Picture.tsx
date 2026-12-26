@@ -1,7 +1,7 @@
 import { BriefDialog } from './MediaBrief';
 import { briefOf } from '../lib/mediaBrief';
 import {insideCommunicativeActivity} from '../communicative/pictureContext';
-import {savePrivateActivityPicture,copyPrivateActivityPicture} from '../communicative/privatePictures';
+import {copyPrivateActivityPicture} from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
 import { isProxyTab } from '../lib/proxy';
 import { CommonsImages } from './CommonsImages';
@@ -14,7 +14,7 @@ import { AttrWords } from '../communicative/richText';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorClass } from './context';
-import { PIC_QUALITY, preparePicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
+import { PIC_QUALITY, uploadActivityPicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
 import { listLabel } from '../lib/listLabel';
 import { PIC_PAPER_MM } from '../lib/paperPlacement';
 import { cropStyles, filterCss, PicCover, PictureEditor, type CoverMode, type CoverProps } from './PicEdit';
@@ -496,7 +496,7 @@ function PrintVersionRow({ classId, bw, activity, onChange }: { classId: string;
     if (!f) return;
     setBusy('Uploading…');
     try {
-      const src = classId ? (activity ? await savePrivateActivityPicture(classId, await preparePicture(f, 'standard')) : await uploadPicture(classId, f, 'standard')) : await imageToData(f, 1100);
+      const src = classId ? (activity ? await uploadActivityPicture(classId, f) : await uploadPicture(classId, f, 'standard')) : await imageToData(f, 1100);
       onChange(src);
       setBusy('');
     } catch {
@@ -650,7 +650,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       // In a class the picture is stored with the class. Elsewhere (a document, notes) it sits in the
       // page itself; either way a copy is kept in My files.
       for (const f of list) {
-        if (classId) srcs.push(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(f,quality)):await uploadPicture(classId,f,quality));
+        if (classId) srcs.push(inActivity()?await uploadActivityPicture(classId,f,quality):await uploadPicture(classId,f,quality));
         else {
           srcs.push(await imageToData(f, 1100));
           if (user) void uploadPicture('user:' + user.uid, f, quality).catch(() => {});
@@ -681,14 +681,14 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     }
   };
   const fromCommons = async (blob: Blob, title: string, credit = '') => {
-    const src=classId?(inActivity()?await savePrivateActivityPicture(classId,await preparePicture(blob,quality)):await uploadPicture(classId,blob,quality,title)):await imageToData(blob,1100);
+    const src=classId?(inActivity()?await uploadActivityPicture(classId,blob,quality,title):await uploadPicture(classId,blob,quality,title)):await imageToData(blob,1100);
     place([src],{size,mark,alt:alt||title,caption:alt,credit});onClose();
   };
   // A picture made with AI is stored as an uploaded one is, with a copy in My Files; its description is its alt text.
   const useMade = async (blob: Blob, about: string) => {
     const name = about.length > 80 ? about.slice(0, 79) + '…' : about;
     let src: string;
-    if (classId) src = inActivity() ? await savePrivateActivityPicture(classId, await preparePicture(blob, quality)) : await uploadPicture(classId, blob, quality, name);
+    if (classId) src = inActivity() ? await uploadActivityPicture(classId, blob, quality, name) : await uploadPicture(classId, blob, quality, name);
     else {
       src = await imageToData(blob, 1100);
       if (user) void uploadPicture('user:' + user.uid, blob, quality, name).catch(() => {});
@@ -753,7 +753,6 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
             <UiIcon name="upload" size={26} />
             <strong>{pick ? 'Choose a picture' : 'Choose pictures'}</strong>
             <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. Choose several and they sit side by side.'}</span>
-            <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => e.target.files && upload(e.target.files)} />
           </div>
           <div className="field" style={{ gap: 6 }}>
             <span>Quality</span>
@@ -768,7 +767,9 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
         </>
       ) : tab === 'ai' ? null
         : tab === 'commons' ? <CommonsImages onPick={fromCommons} find={pick?.find} />
-        : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => setTab('new')} />}
+        : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
+      {/* The chooser opens at once from every Upload in this window. */}
+      <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}
       {canMake && <div hidden={tab !== 'ai'}><MakePicture onUse={useMade} /></div>}
     </AddWindow>

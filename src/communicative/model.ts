@@ -34,7 +34,7 @@ export const MIN_VERSIONS_NOTE = 'This activity needs at least two versions.';
 export const versionLetter = (n: number) => String.fromCharCode(65 + (n % 26));
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   board: 'Board game', bingo: 'Bingo', dominoes: 'Dominoes', memory: 'Pelmanism', strips: 'Strip story', cue: 'Cue cards',
-  survey: 'Survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
+  survey: 'Class survey', findSomeone: 'Find someone who', ranking: 'Ranking', opinion: 'Opinion line', spot: 'Spot the difference', taboo: 'Taboo cards', speaking: 'Timer', guessChart: 'Guess my answers', languageMaze: 'Language maze', logicGrid: 'Logic grid', formFill: 'Real-world form completion',
   ...PAIR_LABELS,
   passWrite: 'Pass and write', tiles: 'Four-sided tiles', snap: 'Snap', counters: 'Counters on a board', goFish: 'Go fish', ships: 'Battleships', secretPicture: 'Secret picture',
 };
@@ -107,7 +107,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
     if (c.kind !== 'speaking' && c.kind !== 'passWrite' && c.kind !== 'snap' && c.kind !== 'counters' && c.kind !== 'goFish' && !isGrid(c.kind) && !i.title.trim() && !plainText(i.content) && !hasRichPicture(i.content) && !i.picture?.src) issue(`items.${n}`, c.kind === 'cue' ? (c.items.length > 1 ? `Card ${versionLetter(n)} is empty. Add text or a picture to it, so each learner in a group has their own card.` : 'The card is empty. Add text or a picture to it.') : `Add text or a picture to item ${n + 1}.`);
     if (i.matchPicture?.src && !i.matchPicture.alt.trim()) issue(`items.${n}.matchPicture`, `Describe the matching picture in pair ${n + 1}.`);
     // A Go fish card always has its word, which says what the picture is.
-    if (i.picture?.src && !i.picture.alt.trim() && c.kind !== 'goFish') issue(`items.${n}.picture`, `Describe the picture in item ${n + 1}.`);
+    if (i.picture?.src && !i.picture.alt.trim() && c.kind !== 'goFish') issue(`items.${n}.picture`, c.kind === 'spot' ? `Write a description of picture ${versionLetter(n)}.` : `Describe the picture in item ${n + 1}.`);
   });
   if (c.settings.printCards !== undefined && (!Number.isInteger(c.settings.printCards) || c.settings.printCards < 1 || c.settings.printCards > 100)) issue('printCards','Choose between 1 and 100 printed cards.');
   if (c.kind === 'board') c.items.forEach((item,n)=>{if(item.special==='back'&&(!Number.isInteger(item.move??2)||(item.move??2)<1||(item.move??2)>99))issue(`items.${n}.move`,'Choose between 1 and 99 squares to move back.');});
@@ -140,7 +140,7 @@ export function validateActivity(c: ActivityConfig): ActivityIssue[] {
   if (c.kind === 'taboo' && (!Number.isInteger(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 15 || (c.settings.seconds ?? 60) > 180)) issue('seconds','Choose a turn from 15 seconds to 3 minutes.');
   if (c.kind === 'speaking' && c.settings.timerDirection !== 'up' && (!Number.isFinite(c.settings.seconds ?? 60) || (c.settings.seconds ?? 60) < 5 || (c.settings.seconds ?? 60) > 3600)) issue('seconds', 'Choose a time from 5 seconds to 60 minutes.');
   if (c.kind === 'spot') {
-    if (c.settings.versions?.length !== 2 || c.settings.versions.some(v => !v.name.trim() || !v.picture.src)) issue('versions', 'Add and name both pictures.');
+    if (c.settings.versions?.length !== 2 || c.settings.versions.some(v => !v.name.trim() || !v.picture.src)) { const none = [0, 1].filter(n => !c.settings.versions?.[n]?.picture.src).map(versionLetter); issue('versions', none.length === 1 ? `Add picture ${none[0]}.` : 'Add both pictures.'); }
     if (!c.settings.differences?.length) issue('differences', 'Mark at least one difference on picture B.');
     if (c.settings.differences?.some(d => !Number.isFinite(d.x) || !Number.isFinite(d.y) || d.x < 0 || d.x > 100 || d.y < 0 || d.y > 100 || !(d.radius > 0))) issue('differences', 'Keep every difference inside the picture.');
   }

@@ -1107,6 +1107,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       <section className="add-search-results" aria-label="Matches">
         {count > 0 ? (
           <>
+            {found.nearest && <p className="add-dym">Nothing has all of those words. These are the nearest.</p>}
             {found.didYouMean && <p className="add-dym">Did you mean <button type="button" className="add-chip" onClick={() => setQ(found.didYouMean!)}>{found.didYouMean}</button>?</p>}
             <ul className="add-results" role="listbox" aria-label="Matches" id={id + '-results'}>
               {hits.map((h, i) => {
