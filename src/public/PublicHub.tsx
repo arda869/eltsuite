@@ -4,7 +4,7 @@ import { activityOfCard } from '../resourceHub/publicPages';
 import { HubPagePreview, cardMeta } from './HubPagePreview';
 import { collectionFor } from '../resourceHub/catalog';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Select } from '../components/Select';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
 import { HUB_COLLECTIONS } from '../resourceHub/catalog';
@@ -64,14 +64,14 @@ function FilterSelect({ k, value, set }: { k: Exclude<Key, 'online'>; value: str
 function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: boolean }) {
   return (
     <li>
-      <Link className={'ph-card' + (card.open ? ' open' : '')} to={placeholder ? '/resources' : `/resources/${card.id}`}>
+      <Link className={'pubhub-card' + (card.open ? ' open' : '')} to={placeholder ? '/resources' : `/resources/${card.id}`}>
         {placeholder && <span className="nh-placeholder">Placeholder</span>}
         <HubPagePreview card={card} />
-        <span className="ph-card-copy">
+        <span className="pubhub-card-copy">
           <strong>{card.title}</strong>
           <span className="nh-meta">{[...cardMeta(card), card.prep].join(' · ')}</span>
-          {(card.mode === 'Face-to-face and online' || card.mode === 'Online only') && <span className="ph-online">Works online</span>}
-          <span className={'ph-access' + (card.open ? ' open' : '')}>{card.open ? 'Open to preview' : 'With an account'}</span>
+          {(card.mode === 'Face-to-face and online' || card.mode === 'Online only') && <span className="pubhub-online">Works online</span>}
+          <span className={'pubhub-access' + (card.open ? ' open' : '')}>{card.open ? 'Open to preview' : 'With an account'}</span>
         </span>
       </Link>
     </li>
@@ -81,23 +81,26 @@ function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: b
 export function PublicResourcesPage() {
   const { cards, placeholder, failed } = useShelf();
   const open = useSignUpOpen();
-  const [query, setQuery] = useState('');
-  const [f, setF] = useState<HubFilterValues>(ANY);
-  const [order, setOrder] = useState<Key[]>([]);
-  const [more, setMore] = useState(false);
-  const set = (k: Key, v: string | boolean) => { setF((x) => ({ ...x, [k]: v })); setOrder((o) => [...o.filter((x) => x !== k), ...(v ? [k] : [])]); };
-  const applied = order.filter((k) => f[k]);
+  // The search and filters live in the address, so Back from an activity, a reload or a shared link brings them back.
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const applied = [...new Set(params.keys())].filter((k): k is Key => k === 'online' ? params.get(k) === '1' : k in CHOICES && CHOICES[k as keyof typeof CHOICES].options.includes(params.get(k)!));
+  const f: HubFilterValues = { ...ANY, ...Object.fromEntries(applied.map((k) => [k, k === 'online' || params.get(k)!])) };
+  const put = (k: string, v: string) => setParams((now) => { const next = new URLSearchParams(now); next.delete(k); if (v) next.append(k, v); return next; }, { replace: true });
+  const setQuery = (v: string) => put('q', v);
+  const set = (k: Key, v: string | boolean) => put(k, v === true ? '1' : v || '');
+  const [more, setMore] = useState(() => applied.some((k) => k === 'interaction' || k === 'prep' || k === 'kind'));
   const typedLevels = levelsIn(query);
-  const results = useMemo(() => (cards ?? []).filter((c) => matchesHub(c, query, f)).sort((a, b) => Number(b.open) - Number(a.open) || b.publishedAt - a.publishedAt), [cards, query, f]);
+  const results = useMemo(() => (cards ?? []).filter((c) => matchesHub(c, query, f)).sort((a, b) => Number(b.open) - Number(a.open) || b.publishedAt - a.publishedAt), [cards, params]);
   const last = applied[applied.length - 1];
   return (
     <PublicLayout>
-      <main id="public-main" className="pub-page ph">
-        <header className="ph-intro">
+      <main id="public-main" className="pub-page pubhub">
+        <header className="pubhub-intro">
           <h1>Resource Hub</h1>
           <p className="ht-lede">Ready activities for English teachers, written to be adapted. Look through some of them now. {open ? 'Make a free account to use up to 10 activities, and keep them.' : 'Teachers with an account can use many more. Accounts are by invitation for now.'}</p>
         </header>
-        <section className="ph-find" aria-label="Search and filters">
+        <section className="pubhub-find" aria-label="Search and filters">
           <div className="rh-search" role="search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3m1.8-5.7a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an activity, for example “present perfect for experience”" aria-label="Search activities" />
@@ -107,27 +110,27 @@ export function PublicResourcesPage() {
             <FilterSelect k="aim" value={f.aim} set={set} />
             <FilterSelect k="time" value={f.time} set={set} />
             <button type="button" className={f.online ? 'rh-quick-chip on' : 'rh-quick-chip'} aria-pressed={f.online} onClick={() => set('online', !f.online)}>Works online</button>
-            <button type="button" className="rh-quick-chip ph-more" aria-expanded={more} aria-controls="ph-more" onClick={() => setMore(!more)}>
+            <button type="button" className="rh-quick-chip pubhub-more" aria-expanded={more} aria-controls="pubhub-more" onClick={() => setMore(!more)}>
               More filters
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ws-chev"><path d="m6 9 6 6 6-6" /></svg>
             </button>
           </div>
-          {more && <div className="rh-filter-row" id="ph-more"><FilterSelect k="interaction" value={f.interaction} set={set} /><FilterSelect k="prep" value={f.prep} set={set} /><FilterSelect k="kind" value={f.kind} set={set} /></div>}
-          <div className="ph-status">
+          {more && <div className="rh-filter-row" id="pubhub-more"><FilterSelect k="interaction" value={f.interaction} set={set} /><FilterSelect k="prep" value={f.prep} set={set} /><FilterSelect k="kind" value={f.kind} set={set} /></div>}
+          <div className="pubhub-status">
             <span role="status">{cards === null ? 'One moment…' : results.length === 1 ? '1 activity' : `${results.length} activities`}{typedLevels.length > 0 && cards !== null ? ` at ${typedLevels.join(' or ')}` : ''}</span>
-            {applied.length > 0 && <ul className="ph-chips" aria-label="Filters">
-              {applied.map((k) => <li key={k}><button type="button" className="ph-chip" onClick={() => set(k, k === 'online' ? false : '')} aria-label={`Remove ${chipText(k, f[k])}`}>{chipText(k, f[k])}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></li>)}
+            {applied.length > 0 && <ul className="pubhub-chips" aria-label="Filters">
+              {applied.map((k) => <li key={k}><button type="button" className="pubhub-chip" onClick={() => set(k, k === 'online' ? false : '')} aria-label={`Remove ${chipText(k, f[k])}`}>{chipText(k, f[k])}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></li>)}
             </ul>}
           </div>
         </section>
-        {failed && <p className="ph-note" role="status">We couldn’t load the activities just now. Check your connection and try again.</p>}
-        {cards !== null && (results.length ? <ul className="ph-results">{results.map((c) => <ResultCard key={c.id} card={c} placeholder={placeholder} />)}</ul> : cards.length ? (
-          <div className="ph-empty">
+        {failed && <p className="pubhub-note" role="status">We couldn’t load the activities just now. Check your connection and try again.</p>}
+        {cards !== null && (results.length ? <ul className="pubhub-results">{results.map((c) => <ResultCard key={c.id} card={c} placeholder={placeholder} />)}</ul> : cards.length ? (
+          <div className="pubhub-empty">
             {last ? <p>No activities match all your filters. Try removing one.</p> : <p>We couldn’t find “{query.trim()}”. Try fewer or simpler words.</p>}
             {!last && <button type="button" className="pub-secondary" onClick={() => setQuery('')}>Clear the search</button>}
             {last && <button type="button" className="pub-secondary" onClick={() => set(last, last === 'online' ? false : '')}>Remove “{chipText(last, f[last])}”</button>}
           </div>
-        ) : !failed && <div className="ph-empty"><p>No activities here yet. They’ll appear here as we add them.</p></div>)}
+        ) : !failed && <div className="pubhub-empty"><p>No activities here yet. They’ll appear here as we add them.</p></div>)}
       </main>
     </PublicLayout>
   );
@@ -199,11 +202,11 @@ export function PublicActivityPage() {
   }, [card]);
   const activity = useMemo(() => card?.open ? activityOfCard(card) : null, [card]);
   if (failed) return (
-    <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t load this activity.</h1><p>Check your connection and try again.</p><div className="pub-actions"><button type="button" className="pub-button" onClick={() => setAgain((n) => n + 1)}>Try again</button><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></div></main></PublicLayout>
+    <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><div className="pubhub-empty"><h1>We couldn’t load this activity.</h1><p>Check your connection and try again.</p><div className="pub-actions"><button type="button" className="pub-button" onClick={() => setAgain((n) => n + 1)}>Try again</button><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></div></main></PublicLayout>
   );
   if (card === undefined) return <PublicLayout title="Resource Hub"><main id="public-main" className="pub-page pa"><p role="status">One moment…</p></main></PublicLayout>;
   if (!card) return (
-    <PublicLayout><main id="public-main" className="pub-page pa"><div className="ph-empty"><h1>We couldn’t find that activity.</h1><p>It may have moved. Look for it in the Resource Hub.</p><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></main></PublicLayout>
+    <PublicLayout><main id="public-main" className="pub-page pa"><div className="pubhub-empty"><h1>We couldn’t find that activity.</h1><p>It may have moved. Look for it in the Resource Hub.</p><Link className="pub-secondary" to="/resources">Browse the Resource Hub</Link></div></main></PublicLayout>
   );
   const has = activity ? { learner: true, ...teacherPagesOf(activity) } : { learner: false, notes: false, answers: false };
   const tabs = TABS.filter(([k]) => k === 'learner' || has[k]);

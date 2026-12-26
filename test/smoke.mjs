@@ -4532,21 +4532,28 @@ const J = {
     await axe(p,'Public homepage sections',A11Y_FOUND);
     // 2.12: open activities first; filters win over keywords; level codes work; one click removes the last filter.
     await p.goto(BASE+'/resources');
-    await p.locator('.ph-card').first().waitFor();
-    if((await p.locator('.ph-card-copy > strong').first().innerText())!=='Expressing opinions')throw Error('Open activities do not come first');
-    await p.locator('.ph-card').first().getByText('Open to preview').waitFor();
-    await p.locator('.ph-card').nth(1).getByText('With an account').waitFor();
+    await p.locator('.pubhub-card').first().waitFor();
+    if((await p.locator('.pubhub-card-copy > strong').first().innerText())!=='Expressing opinions')throw Error('Open activities do not come first');
+    await p.locator('.pubhub-card').first().getByText('Open to preview').waitFor();
+    await p.locator('.pubhub-card').nth(1).getByText('With an account').waitFor();
     const search=p.getByRole('searchbox',{name:'Search activities'});
     await search.fill('C1');await p.getByRole('status').getByText('1 activity').waitFor();
     await search.fill('debate');
     await p.getByRole('button',{name:'Level',exact:true}).click();await p.getByRole('option',{name:'A2',exact:true}).click();
     await p.getByText('No activities match all your filters. Try removing one.').waitFor();
     await p.getByRole('button',{name:'Remove “Level: A2”'}).click();
-    await p.locator('.ph-card-copy > strong',{hasText:'Balloon debate'}).waitFor();
+    await p.locator('.pubhub-card-copy > strong',{hasText:'Balloon debate'}).waitFor();
     await search.fill('volcanoes');await p.getByText('We couldn’t find “volcanoes”. Try fewer or simpler words.').waitFor();
-    await p.getByRole('button',{name:'Clear the search'}).click();await p.locator('.ph-card').first().waitFor();
+    await p.getByRole('button',{name:'Clear the search'}).click();await p.locator('.pubhub-card').first().waitFor();
     await p.getByRole('button',{name:'Works online'}).click();
     await p.getByRole('button',{name:'Remove Works online'}).waitFor();
+    // Coming from the home page looks the same, and Back from an activity keeps the search and filters.
+    await search.pressSequentially('weekend',{delay:15});if(await search.inputValue()!=='weekend')throw Error('Typing in the Hub search lost letters: '+await search.inputValue());
+    const upright=async()=>p.locator('.pubhub-card').first().evaluate(el=>getComputedStyle(el).display==='grid'&&el.scrollWidth<=el.clientWidth+1);
+    await p.locator('.pubhub-card').first().click();await p.waitForURL(/\/resources\/./);await p.goBack();
+    await p.getByRole('button',{name:'Remove Works online'}).waitFor();if(await search.inputValue()!=='weekend')throw Error('Back from an activity lost the search');
+    await p.evaluate(()=>import('/src/lib/extras.css'));if(!await upright())throw Error('The Hub cards change shape once the sound cards have loaded');
+    await p.getByRole('button',{name:'Remove Works online'}).click();await search.fill('');
     await axe(p,'Public Resource Hub',A11Y_FOUND);
     // 2.13: an open activity.
     await p.goto(BASE+'/resources/pub-opinions');

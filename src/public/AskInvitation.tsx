@@ -61,7 +61,7 @@ function Ask({ onClose }: { onClose: () => void }) {
         </label>
         <input className="ask-trap" tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set('website')} />
         {state === 'problem' && <p className="error" role="alert">We couldn’t send that just now. Check your connection and try again, or write to {MAIL}.</p>}
-        <p className="hint">We use this only to answer you. Read our <Link to="/privacy">privacy page</Link>.</p>
+        <p className="hint">We use this only to answer you. Read our <a href="/privacy" target="_blank" rel="noreferrer">privacy page</a> (opens in a new tab).</p>
       </div>
     </Window>
   );
