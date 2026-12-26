@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { LearnerBox, SeesAnswers, hasQuestion } from './learnerBox';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -20,7 +21,7 @@ import { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 import { Chevron } from '../components/Chevron';
 import { ArtBody, type Art } from './Art';
 import { deleteWithUndo } from '../editor/deleteWithUndo';
-import { registerElement } from '../editor/elementKinds';
+import { elementKind, registerElement } from '../editor/elementKinds';
 export { MARK_COLORS, INK_COLORS, inkColor } from './colours';
 // Questions that can go on a page, given by the editor that holds the PDF.
 type QCmd = { key: string; label: string; run: (e: Editor) => void };
@@ -153,11 +154,15 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         sel?.removeAllRanges();
         sel?.addRange(r);
       };
-      window.setTimeout(place, 0);
-      // A question: it goes straight into the new box.
+      // A question: it goes straight into the new box, and takes the cursor itself.
       const q = store.pending;
+      if (!q) window.setTimeout(place, 0);
       setPdfTool(editor, 'select');
-      if (q) q.run(editor);
+      if (!q) return;
+      q.run(editor);
+      // One that is set in the pane is chosen, so its settings are there straight away.
+      const put = editor.state.doc.nodeAt(end);
+      if (put?.type.name === 'pdfBox') put.forEach((n, at) => { if (n.isAtom && editor.isEditable && elementKind(n.type.name)) editor.commands.setNodeSelection(end + 1 + at); });
       return;
     }
     if (tool === 'shape') {
@@ -385,7 +390,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null; art?: Art | null };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
-  const editable = editor.isEditable;
+  const editable = editor.isEditable, asked = !useContext(SeesAnswers) && hasQuestion(node);
   // The cursor is in this box: it has the ring.
   const writing = useEditorState({ editor, selector: ({ editor: e }) => { const p = getPos(), { from, to } = e.state.selection; return e.isFocused && p !== undefined && from > p && to < p + node.nodeSize; } });
   const drag = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
@@ -434,7 +439,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
       )}
       {a.key && <span className="pdf-keytag" contentEditable={false}>Answer key · teachers only</span>}
       {a.art && <ArtBody a={a.art} move={editable ? (dx, dy) => updateAttributes({ x: Math.max(0, Math.min(1 - a.w, a.x + dx)), y: Math.max(0, Math.min(0.98, a.y + dy)) }) : undefined} remove={() => deleteWithUndo(deleteNode, editor)} />}
-      <NodeViewContent className="pdf-box-body" />
+      {asked ? <LearnerBox box={node} /> : <NodeViewContent className="pdf-box-body" />}
       {editable && <span className="pdf-size" onPointerDown={drag('size')} contentEditable={false} title="Drag to change the width" />}
     </NodeViewWrapper>
   );

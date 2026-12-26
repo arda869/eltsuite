@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { MARK_COLORS, inkColor } from './colours';
 import type { Art } from './Art';
+import { asLearnerBox, hasQuestion } from './learnerBox';
 import { arePictures, asPictures, notePictures, openPages, PROTECTED_COPY, ProtectedPdf } from './protected';
 import { shownPage } from './shownPage';
 import { tell } from '../lib/ask';
@@ -9,8 +10,8 @@ import { latin, textLayerWords, type LayerWord } from '../lib/pdfText';
 
 // The PDF as it looks in ELT Suite: the original pages, untouched and sharp, with the highlights and
 // drawings drawn on as shapes and each text box as a crisp picture where it sits, with its words
-// written over it in invisible type so they can be searched and copied. Answer boxes are left out
-// unless asked for.
+// written over it in invisible type so they can be searched and copied. Answer boxes, and the
+// answers in questions, are left out unless asked for.
 
 const hexRgb = (hex: string): [number, number, number] => {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex) ?? ['', 'ff', 'ff', '00'];
@@ -92,12 +93,18 @@ export async function annotatedPdf(bytes: Uint8Array, editor: Editor, opts: Expo
           if (art.credit) { const font = await pdf.embedFont(StandardFonts.Helvetica), t = latin(art.credit); if (t) page.drawText(t, { x: px, y: py - ph - 7, size: Math.min(6, 6 * (pw / Math.max(1, font.widthOfTextAtSize(t, 6)))), font, color: rgb(0.4, 0.38, 0.35) }); }
           return;
         }
-        const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.classList.contains('pdf-box-bar') || n.classList.contains('ProseMirror-gapcursor'))), style: { boxShadow: 'none', outline: 'none', transform: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
-        const img = await pdf.embedPng(png);
-        const w = Number(a.w) * W;
-        const h = w * (rect.height / rect.width);
-        page.drawImage(img, { x: Number(a.x) * W, y: H - Number(a.y) * H - h, width: w, height: h });
-        boxWords.push({ page, x: Number(a.x) * W, top: H - Number(a.y) * H, k: w / rect.width, H, words: textLayerWords(box) });
+        // Without what only the editor draws: its marks, its cursors, and the empty picture it ends a line with.
+        const put = async (box: HTMLElement, inside: Node = box) => {
+          const rect = box.getBoundingClientRect();
+          const png = await toPng(box, { pixelRatio: 3, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && (n.tagName === 'STYLE' || n.classList.contains('pdf-box-bar') || n.matches('.ProseMirror-gapcursor, .ProseMirror-separator, .collaboration-cursor__caret'))), style: { boxShadow: 'none', outline: 'none', transform: 'none', inset: '0px' } }); // inset: the copy must not keep its place on the page, or its words fall outside the picture
+          const img = await pdf.embedPng(png);
+          const w = Number(a.w) * W;
+          const h = w * (rect.height / rect.width);
+          page.drawImage(img, { x: Number(a.x) * W, y: H - Number(a.y) * H - h, width: w, height: h });
+          boxWords.push({ page, x: Number(a.x) * W, top: H - Number(a.y) * H, k: w / rect.width, H, words: textLayerWords(box, 0, inside) });
+        };
+        if (!opts.answers && hasQuestion(child)) await asLearnerBox(box, child, put);
+        else await put(box);
       })());
     }
     void offset;

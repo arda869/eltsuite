@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
@@ -7,14 +8,14 @@ import { createPortal } from 'react-dom';
 import { useElementForm } from './elementTab';
 import { useElementAct } from './elementKinds';
 
-// In a Collab document a question shows how it prints. Click it and it is chosen: it keeps the
+// In a Collab document, and on a PDF file's pages, a question shows how it prints. Click it and it is chosen: it keeps the
 // printed look, and its form is in its settings beside the page. The printed look is drawn by the print engine itself, so it is what prints.
 // In a lesson (Classes, lesson files, the Resource Hub editor) the same thing happens on screen: away
 // from a question, it shows as learners see it, with its answers filled in for the teacher. Click it
 // and it is chosen: it keeps that look, and its form is in its settings beside the page (the element's tab).
 // A question just added opens straight into its form.
 
-type Sheet = { css: string; html: string };
+export type Sheet = { css: string; html: string };
 let cssCache: Promise<string> | null = null;
 
 // The house print styles for a shadow root: the page parts taken out, the type in the document's own font.
@@ -34,20 +35,21 @@ function sheetStyles() {
   return cssCache;
 }
 
-async function paperOf(node: NodeViewProps['node']): Promise<Sheet> {
+const paperOf = (node: NodeViewProps['node']) => paperSheet([node.toJSON()]);
+/** What learners get on paper for this content: the questions without their answers. */
+export async function paperSheet(content: JSONContent[]): Promise<Sheet> {
   const [{ flattenTask }, { inlineWorksheetHtml }, css] = await Promise.all([import('../lib/worksheet'), import('../lib/worksheetHtml'), sheetStyles()]);
-  const task = flattenTask({ title: '', content: { type: 'doc', content: [node.toJSON()] } });
+  const task = flattenTask({ title: '', content: { type: 'doc', content } });
   return { css, html: inlineWorksheetHtml(task) };
 }
 
-function Paper({ sheet }: { sheet: Sheet }) {
+export function putSheet(el: HTMLElement, sheet: Sheet) {
+  const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${sheet.css}</style>${sheet.html}`;
+}
+export function Paper({ sheet }: { sheet: Sheet }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${sheet.css}</style>${sheet.html}`;
-  }, [sheet]);
+  useLayoutEffect(() => { if (ref.current) putSheet(ref.current, sheet); }, [sheet]);
   return <div ref={ref} className="ar-paper" />;
 }
 
@@ -60,7 +62,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointercancel', up, true);
 }
 
-const inCollab = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.cd-host');
+const inCollab = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.cd-host, .pdff-page');
 const inLesson = (p: NodeViewProps) => !!(p.editor.view.dom as HTMLElement).closest?.('.lesson-task-surface');
 
 // The learner's view of one question, with its answers, drawn by the same renderer learners use.

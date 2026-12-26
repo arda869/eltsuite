@@ -133,6 +133,13 @@
 .pds .pdf-box :is(.pdf-tones, .pdf-keybtn, .pdf-bar-sep) { display: none; }
 .pds .no-key .pdf-box.is-key { display: none; }
 
+/* Its paper look keeps to the size of the box's words, so it grows with the page. */
+.pds .pdf-box { --pf-size: 1em; }
+/* A question's form is in the pane: it isn't seen on the page while the question's paper look is being made. */
+.pds .pdf-box .pf-host:not(.pf-active) .pf-edit .q-block { max-height: 48px; overflow: hidden; visibility: hidden; }
+.item-undrawn { display: block; padding: 4px 8px; border-radius: 8px; background: var(--surface); color: var(--muted); font: 13px/1.5 var(--sans); }
+span.item-undrawn { display: inline-block; }
+
 /* Header and footer, over the pages */
 .hdr-layer, .hdr-layer > span { position: absolute; pointer-events: none; }
 .hdr-layer { inset: 0; z-index: 3; }

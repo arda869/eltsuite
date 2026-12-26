@@ -4,6 +4,7 @@ import { yUndoPluginKey } from 'y-prosemirror';
 import type { Editor } from '@tiptap/core';
 import type { CollabSession } from '../../collab/session';
 import { ask, tell } from '../../lib/ask';
+import { showToast } from '../../components/Window';
 import { FROM_EDITS, bindEdits, blockCover, blockLetters, editsMap, savePicture, setOpenBlock, useEdits, type EditStore } from './records';
 import { EditError, listBlocks, makeEdit, makeFit, makeScan, type PdfRef } from './client';
 import { hiddenWords, type OcrPage, type OcrWord } from '../ocr';
@@ -19,6 +20,7 @@ import type { Block, Change, EditRun, Made, PageBlocks, PagePicture, PdfEdit, Pi
 export type Draft = { runs: EditRun[]; align: Align; lead: number; width?: number; moveX: number; moveY: number; fit?: number };
 export type Chosen = { page: number; id: string; kind: 'text' | 'picture' };
 export type TextEditing = ReturnType<typeof useTextEditing>;
+const SMALLEST = 0.75; // how small words are made by themselves, as a share of their size
 const pageSig = (edits: PdfEdit[], n: number) => JSON.stringify(edits.filter((e) => e.page === n));
 
 // The records of an open PDF, whether or not anyone is changing its words.
@@ -63,6 +65,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   now.current = { edits, chosen, draft, pages };
   const shown = useRef({ opened, made });
   shown.current = { opened, made };
+  const written = useRef(false), clashes = useRef<Made['clash']>(null); // typed in since it was opened · what it runs into now
   const dirty = useRef(false), timer = useRef(0), turn = useRef(0);
   const history = useRef<{ past: Draft[]; next: Draft[]; at: number }>({ past: [], next: [], at: 0 });
 
@@ -130,6 +133,7 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       const scan = shown.current.opened?.scan ? shown.current.opened : null, r = scan ? await madeScan(scan, d, c.page) : await makeEdit(file, c.page, c.id, change(d), others4(c.page));
       if (mine !== turn.current) return true;
       setMade({ ...r, mx: d.moveX });
+      clashes.current = r.clash;
       if (r.noLetters?.length) return false;
       if (!keep || !dirty.current) return true;
       dirty.current = false;
@@ -151,18 +155,41 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
   const put = (d: Draft, fill: boolean, remember = true) => {
     const h = history.current, was = now.current.draft;
     if (remember && was) { if (Date.now() - h.at > 600 || fill) h.past.push(was); h.at = Date.now(); h.next = []; }
-    dirty.current = true;
+    dirty.current = written.current = true;
     now.current.draft = d;
     setDraft(d);
     if (fill) setRedraw((n) => n + 1);
     later();
   };
+  // The biggest letters with which it runs into nothing, as a share of its size.
+  const fitOf = async (c: Chosen, d: Draft): Promise<number | null> => {
+    const scan = shown.current.opened?.scan ? shown.current.opened : null;
+    if (!scan) return (await makeFit(file, c.page, c.id, change(d), others4(c.page)).catch(() => null))?.edit?.fit ?? null;
+    for (let s = 0.98; s >= 0.6; s = +(s - 0.02).toFixed(2)) { const q = await madeScan(scan, d, c.page, s).catch(() => null); if (q?.scan && !q.clash) return s; }
+    return null;
+  };
+  // Words that grew into what is under them are made a little smaller as they are left, so nothing is
+  // written over. Much smaller would be hard to read: then it is said, and the teacher chooses.
+  const makeRoom = async (c: Chosen, d: Draft) => {
+    const b = shown.current.opened, clash = clashes.current;
+    if (!written.current || !clash || clash === 'picture' || !b || b.clash || d.moveX || d.moveY || textOf(d.runs).length <= textOf(b.runs).length) return;
+    written.current = false;
+    const fit = await fitOf(c, d);
+    if (now.current.chosen !== c) return;
+    if (!fit || fit < (d.fit ?? 1) * SMALLEST) return showToast('This text is too long for its place. Click it to make it shorter, or move it.');
+    now.current.draft = { ...d, fit };
+    dirty.current = true;
+    if (await settle(true)) showToast('We made the letters a little smaller, so the text fits its place.');
+  };
   const close = useCallback(async (): Promise<boolean> => {
     window.clearTimeout(timer.current);
-    const c = now.current.chosen, d = now.current.draft;
+    const c = now.current.chosen;
+    let d = now.current.draft;
     if (!c) return true;
     if (c.kind === 'text' && d) {
       if (dirty.current && !(await settle(true))) return false;
+      await makeRoom(c, d);
+      d = now.current.draft ?? d;
       const { opened: block, made: m } = shown.current;
       setGhost(block && textOf(d.runs) ? { page: c.page, block, draft: d, made: m } : null);
     }
@@ -206,7 +233,8 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
       const l = fresh.scan!, pad = 0.24 * l.size;
       blockCover(b.id, { k: 'scan', id: l.id, page, base: rev, line: l, runs: [], from: 0, to: 0, cover: [-pad, l.w + pad], x: 0, wide: [0], tail: null, mx: 0, my: 0, lead: l.size });
     } else blockLetters(b.id, b.g);
-    dirty.current = false;
+    dirty.current = written.current = false;
+    clashes.current = null;
     joined.current = false;
     history.current = { past: [], next: [], at: 0 };
     const d: Draft = { runs: fresh.runs, align: fresh.align, lead: fresh.lead, width: fresh.edit?.w, moveX: 0, moveY: 0, fit: fresh.edit?.fit ?? fresh.scanEdit?.fit }, c: Chosen = { page, id: b.id, kind: 'text' };
@@ -255,13 +283,9 @@ export function useTextEditing({ src, rev, pageCount, cur, active, store, editor
     fit: async () => {
       const c = now.current.chosen, d = now.current.draft;
       if (!c || !d) return;
-      if (opened?.scan) {
-        for (let s = 0.98; s >= 0.6; s = +(s - 0.02).toFixed(2)) { const q = await madeScan(opened, d, c.page, s).catch(() => null); if (q?.scan && !q.clash) return put({ ...d, fit: s }, true); }
-        return void tell('It’s too long to fit, even with smaller letters. Make it shorter or move it.');
-      }
-      const r = await makeFit(file, c.page, c.id, change(d), others4(c.page)).catch(() => null);
-      if (!r?.edit) return void tell('It’s too long to fit, even with smaller letters. Make it shorter, widen it or move it.');
-      put({ ...d, fit: r.edit.fit }, true);
+      const fit = await fitOf(c, d);
+      if (!fit) return void tell(opened?.scan ? 'It’s too long to fit, even with smaller letters. Make it shorter or move it.' : 'It’s too long to fit, even with smaller letters. Make it shorter, widen it or move it.');
+      put({ ...d, fit }, true);
     },
     // Delete the block, or put its old words back.
     drop: () => { const c = now.current.chosen, d = now.current.draft; if (!c || !d) return; dirty.current = true; now.current.draft = { ...d, runs: [] }; void close().then(() => setGhost(null)); },

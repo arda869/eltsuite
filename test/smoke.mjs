@@ -20,6 +20,7 @@ import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
+import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,controlsInReach,replacing} from './recording-editor.mjs';
@@ -2071,6 +2072,10 @@ const J = {
   'PDF: pages whose words can’t be changed say why': async b => { const s = await session(b); return editRefused(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: gaps, the two copies, a header and an exercise on the board; the page never moves': async b => { const s = await session(b); return teacherTools(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: the list shows first pages, and starts a PDF four ways': async b => { const s = await session(b); return pdfList(s, BASE, A11Y && axe, A11Y_FOUND); },
+  'PDF: a question’s settings are in the pane, and the file opens again whatever is in it': async b => { const s = await session(b); return questionSettings(s, BASE); },
+  'PDF: learners see questions without their answers, in the file and in copies': async b => { const s = await session(b); return answersHidden(s, BASE); },
+  'PDF: search moves only the pages': async b => { const s = await session(b); return searchMovesPages(s, BASE); },
+  'PDF: a paragraph that grows is kept clear of what is under it': async b => { const s = await session(b); return longerParagraph(s, BASE); },
   'PDF: Learner A and Learner B copies, and neither holds the other’s part': async b => { const s = await session(b); return abCopies(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: two pages on a sheet, a booklet and black and white, as they will print': async b => { const s = await session(b); return printSavers(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a picture and a sound’s QR code on the page, and in the learner’s copy': async b => { const s = await session(b); return pictureAndCode(s, BASE, A11Y && axe, A11Y_FOUND); },

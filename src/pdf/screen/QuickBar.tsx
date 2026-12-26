@@ -1,6 +1,6 @@
 import { FoldTop } from '../../components/FoldTop';
 import type { Editor } from '@tiptap/core';
-import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
+import { openMenuAt, openNext, type MenuItem } from '../../components/ContextMenu';
 import { Chevron } from '../../components/Chevron';
 import { keyLabel } from '../../lib/keys';
 import { SHAPES, pdfQuestions, RECORDING, pdfStore, usePdfTool, type PdfTool } from '../PdfNodes';
@@ -10,7 +10,7 @@ import { SIZES, type useZoom } from './useZoom';
 // The bar over the pages. It is the same whatever tool is chosen: nothing in it comes, goes or moves.
 export type Pick = (t: PdfTool | 'comment', more?: { question?: ReturnType<typeof pdfQuestions>[number] | typeof RECORDING }) => void;
 type Props = {
-  editor: Editor; canEdit: boolean; canComment: boolean; pick: Pick; art?: (k: 'pic' | 'qr') => void; placing: boolean; busy: boolean; plain: boolean;
+  editor: Editor; canEdit: boolean; canComment: boolean; pick: Pick; art?: (k: 'pic' | 'qr') => void; placing: boolean; busy: boolean; plain: boolean; /** Questions can be added here. */ asks: boolean;
   undo: { can: boolean; run: () => void }; redo: { can: boolean; run: () => void };
   finding: boolean; find: () => void; cur: number; count: number; go: (i: number) => void; zoom: ReturnType<typeof useZoom>;
 };
@@ -25,16 +25,19 @@ export function shapeItems(editor: Editor, pick: Pick) {
   const shape = (k: (typeof SHAPES)[number]['k']) => { pdfStore(editor).shape = k; pick('shape'); };
   return SHAPES.map((s) => ({ label: s.label, drawn: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.icon }} />, onClick: () => shape(s.k) }));
 }
-// `short`: without the questions and shapes, for a menu that has them in menus of their own.
-export function addItems(editor: Editor, pick: Pick, art?: (k: 'pic' | 'qr') => void, short = false): MenuItem[] {
+// What Add and the Insert menu both offer first. Questions and shapes are a list each in both.
+export function addItems(editor: Editor, pick: Pick, art?: (k: 'pic' | 'qr') => void): Exclude<MenuItem, 'sep'>[] {
   return [
-    ...(art ? [{ label: 'Picture', icon: 'picture', onClick: () => art('pic') }, { label: 'Sound or video as a QR code', drawn: <Ic n="qr" size={16} />, onClick: () => art('qr') }, ...(short ? [] : ['sep' as const])] : []),
-    ...(short ? [] : questionItems(pick)),
-    ...(editor.schema.nodes.media ? [...(short ? [] : ['sep' as const]), { label: 'Recording or video', drawn: <Ic n="sound" size={16} />, onClick: () => pick('text', { question: RECORDING }) }] : []),
-    ...(short ? [] : ['sep' as const, ...shapeItems(editor, pick)]),
+    ...(art ? [{ label: 'Picture', icon: 'picture', onClick: () => art('pic') }, { label: 'Sound or video as a QR code', drawn: <Ic n="qr" size={16} />, onClick: () => art('qr') }] : []),
+    ...(editor.schema.nodes.media ? [{ label: 'Recording or video', drawn: <Ic n="sound" size={16} />, onClick: () => pick('text', { question: RECORDING }) }] : []),
   ];
 }
-export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy, plain, undo, redo, finding, find, cur, count, go, zoom }: Props) {
+const addMenu = (editor: Editor, pick: Pick, art: Props['art'], asks: boolean): MenuItem[] => [
+  ...addItems(editor, pick, art),
+  ...(asks ? [{ label: 'Question', icon: 'question', next: true, onClick: () => openNext(questionItems(pick)) }] : []),
+  { label: 'Shape', icon: 'shape', next: true, onClick: () => openNext(shapeItems(editor, pick)) },
+];
+export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy, plain, asks, undo, redo, finding, find, cur, count, go, zoom }: Props) {
   const st = usePdfTool(editor);
   const hold = (e: React.MouseEvent) => e.preventDefault();
   const B = ({ n, label, run, off, on }: { n: IconName; label: string; run: () => void; off?: boolean; on?: boolean }) => <button type="button" className={'qb-i' + (on ? ' on' : '')} aria-label={label} aria-pressed={on} data-tip={label} disabled={off} onMouseDown={hold} onClick={run}><Ic n={n} /></button>;
@@ -45,7 +48,7 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
         {(canEdit ? TOOLS : canComment ? TOOLS.slice(0, 1) : []).map((t) => { const on = plain && !placing && st.tool === t.k && !st.pending; return <button key={t.k} type="button" role="radio" aria-checked={on} aria-keyshortcuts={t.key} aria-label={t.label} className={'qb-t' + (on ? ' on' : '')} data-tip={`${t.tip} (${t.key})`} onMouseDown={hold} onClick={() => pick(t.k)}><Ic n={t.icon} /><span>{t.label}</span></button>; })}
         {canComment && <button type="button" role="radio" aria-checked={placing} className={'qb-t' + (placing ? ' on' : '')} aria-label="Comment on the page" data-tip="Comment: click where it goes" onMouseDown={hold} onClick={() => pick('comment')}><Ic n="comment" /><span>Comment</span></button>}
       </span>
-      {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip="Add a picture, a QR code, a question or a shape" onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addItems(editor, pick, art))}><Ic n="plus" size={16} /><span>Add</span></button>}
+      {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip={asks ? 'Add a picture, a QR code, a question or a shape' : 'Add a picture, a recording or a shape'} onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addMenu(editor, pick, art, asks))}><Ic n="plus" size={16} /><span>Add</span></button>}
       <span className="qb-grow" />
       <B n="search" label="Search the PDF" on={finding} run={find} />
       <span className="qb-sep" />

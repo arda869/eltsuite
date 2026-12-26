@@ -3163,7 +3163,7 @@
       "keywords": "edit text pdf change words fix typo own words original private details hide remove names scan locked ocr scanned photocopy picture",
       "summary": "Edit text changes the PDF’s own words. The PDF you uploaded is kept, so this isn’t a way to hide private details.",
       "steps": [
-        "Open the PDF on a computer or tablet, choose Edit text and click the words you want to change. Type, and the lines move to make room.",
+        "Open the PDF on a computer or tablet, choose Edit text and click the words you want to change. Type, and the lines move to make room. If the words get too long for their place, their letters are made a little smaller.",
         "Use the panel to change the font, size or colour. Choose Make it fit if the words run into something else, or Put the old words back. Go back to the original undoes every change.",
         "Don’t use Edit text to hide names, addresses or other private details. People you share the file with may still be able to get the PDF you uploaded.",
         "On a scanned page, wait until its words are read, then click a line and type. The old words are covered with the colour of the paper, and stay in the picture under the cover. If a page can’t be changed, the panel says why."

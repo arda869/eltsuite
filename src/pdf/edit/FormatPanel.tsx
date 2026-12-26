@@ -52,7 +52,7 @@ export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onCle
             <p className="pte-lead">Click any line on this scanned page and type.</p>
             <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like theirs. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
           </div>
-        ) : <p className="pte-lead">Click any words on the page and type. The lines move to make room.</p>}
+        ) : <p className="pte-lead">Click any words on the page and type. If they get too long for their place, we make the letters a little smaller.</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
           {te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}

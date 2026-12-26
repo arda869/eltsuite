@@ -36,7 +36,7 @@ await p.waitForFunction(() => document.querySelectorAll('.ocr-word').length > 40
 console.log('ocr secs', ((Date.now() - t0) / 1000).toFixed(1));
 await p.waitForTimeout(1500);
 console.log('words on page:', await p.locator('.ocr-word').count(), (await p.locator('.textLayer').first().innerText()).slice(0, 120).replace(/\s+/g, ' '));
-const shape = async (n) => { await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: n, exact: true }).click(); };
+const shape = async (n) => { await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Shape', exact: true }).last().click(); await p.getByRole('menuitem', { name: n, exact: true }).click(); };
 await shape('Arrow'); const pgbox = await p.locator('.pdf-pagewrap').first().boundingBox();
 const P = (fx, fy) => [pgbox.x + pgbox.width * fx, pgbox.y + pgbox.height * fy];
 const drag = async (a, b) => { await p.mouse.move(...P(...a)); await p.mouse.down(); await p.mouse.move(...P(...b), { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(300); };
