@@ -1,5 +1,5 @@
-import { P, S, R, O, E, PS, person, put, palm, lifted, move, flip, ring, turnAt, SKINS, marks } from '../kit.mjs';
-import { both, bust, shoulders, head, beard, hairOf, sleeve, fist, open, shutHand, job, signs, one, deep, WHO } from './parts-people.mjs';
+import { P, S, R, O, E, PS, person, put, palm, lifted, move, flip, ring, turnAt, SKINS, marks, star, pebble, edged, ball } from '../kit.mjs';
+import { both, bust, shoulders, head, beard, hairOf, sleeve, fist, open, shutHand, job, signs, one, deep, WHO, figure, sideHead, smallHead, arm, leg } from './parts-people.mjs';
 
 const board = R(3, 4, 58, 42, 5, 'brown') + R(6.5, 7.5, 51, 35, 2.5, 'green.d') + S('M12 24l4.5-11 4.5 11M13.5 20.5h6M12 31h9M12 36h6', 'cream', 2.4);
 const shirt = P('M25 42.5l7 9 7-9 4 2-6.5 11.5-4.5-4.5-4.5 4.5-6.5-11.5z', 'cream');
@@ -121,7 +121,100 @@ const jobs = {
   ...signs('1f477', { p: 'construction worker', m: 'man construction worker', w: 'woman construction worker' }, builder),
 };
 
+/* ---------- Crowns, clothes for a day, care ---------- */
+const crown = (c, d, gem, velvet = '') => velvet + PS('M19 17l-2.5-10 8 4.5 7.5-8 7.5 8 8-4.5-2.5 10z', c, 2.4) + R(18, 14.5, 28, 5, 2, d) + O(32, 12, 1.9, gem) + O(25, 13, 1.3, gem) + O(39, 13, 1.3, gem);
+const jacket = (c, front, on) => shoulders(c) + P('M25 41.8l7 19 7-19z', 'cream') + S('M24.5 43l6.5 18M39.5 43l-6.5 18', deep(c), 2.6) + (front ?? '') + (on ?? '');
+const bowTie = (c, y = 47) => PS(`M32 ${y}l-5-2.8v5.6zM32 ${y}l5-2.8v5.6z`, c, 1.8) + O(32, y, 1.7, deep(c));
+const royal = {
+  '1fac5 person with a crown': one((skin) => bust({ skin, hair: 'bob', colour: 'orange', low: 3, body: shoulders('red', 3) + P('M20 47c7 9 17 9 24 0l4 1.5c-7 14-25 14-32 0z', 'cream') + [[22, 53], [32, 57], [42, 53]].map(([x, y]) => O(x, y, 1.3, 'coal')).join(''), hat: crown('honey', 'honey.d', 'red', O(32, 9, 8, 'red.d')) })),
+  '1f934 prince': one((skin) => bust({ skin, hair: 'swept', colour: 'brown', low: 3, body: shoulders('blue.d', 3) + S('M19 49l19 9.5', 'red', 5) + S('M11.5 51l8-3.5M52.5 51l-8-3.5', 'honey', 3), collar: S('M26 44.5q6 3 12 0', 'honey', 3), hat: move(0, -1, crown('honey', 'honey.d', 'blue')) })),
+  '1f478 princess': one((skin) => bust({ skin, hair: 'long', colour: 'brown', low: 2, top: 'pink', collar: S('M22 44.5c3 9 17 9 20 0', 'pink.l', 3) + O(32, 50.5, 2.2, 'red'), hat: PS('M20 17c4-3 8-4 12-4s8 1 12 4l-1-7-5 3-6-8-6 8-5-3z', 'honey.d', 2) + O(32, 11, 2, 'pink') + O(24.5, 13.5, 1.3, 'pink') + O(39.5, 13.5, 1.3, 'pink') })),
+};
+const turban = (c) => P('M13.5 19c-2-10 7-16 18.5-16s20.5 6 18.5 16c-.5 3-2.5 4.5-5 5c-2-5-7-8-13.5-8s-11.5 3-13.5 8c-2.5-.5-4.5-2-5-5z', c) + S('M15 17c5-2 14-5 17-11M20 21.5c7-3 12-7 13.5-15M49 17c-5-2-9-4.5-12-8.5M43.5 20c-3.5-2-6-4-7.5-6.5', deep(c), 2);
+const veil = (o) => bust({ ...o, colour: o.colour === 'orange' ? 'brown' : o.colour, behind: P('M12 58c-3-12 0-26 3-38c2-10 8-15.5 17-15.5s15 5.5 17 15.5c3 12 6 26 3 38z', 'purple.l'), body: o.who === 'm' ? jacket('grey', bowTie('coal')) : shoulders('grey.l') + S('M20 47c4 7 20 7 24 0', 'grey', 2), collar: o.who === 'w' ? S('M25 43.5q7 5 14 0', 'grey', 1.8) : '',
+  hat: S('M17 18.5c2-9 7-13 15-13s13 4 15 13', 'purple.l', 3.5) + [[21.5, 11.5, 'pink'], [28, 7.5, 'cream'], [36, 7.5, 'pink'], [42.5, 11.5, 'cream']].map(([x, y, c]) => O(x, y, 3.3, c) + O(x, y, 1.2, 'honey')).join('') });
+const waiting = (o) => put(32, 25, .8, 0, bust({ ...o, body: P('M15 76c1-8 1-16 0-22c0-9 7-12.5 17-12.5s17 3.5 17 12.5c-1 6-1 14 0 22z', o.top) })) + both(S('M21 40c-6 4-8 9-6.5 14.5', deep(o.top), 8.5) + S('M21 40c-6 4-8 9-6.5 14.5', o.top, 6.5)) + O(32, 48.5, 13.5, deep(o.top)) + O(32, 47.5, 12.3, o.top) + S('M15.5 55l6-1M48.5 55l-6-1', o.top, 6) + both(E(25, 53, 5.5, 3.5, o.skin[1], 12) + E(25, 52.4, 5.5, 2.9, o.skin[0], 12));
+const swaddle = ([b, d], c, bottle = '') => S('M22 54l17-4', deep(c), 17) + S('M22 53.5l17-4', c, 14.5) + O(43, 47.5, 7.8, d) + O(43, 47, 6.8, b) + S('M41 47q1.3 1.3 2.6 0M45.7 46.5q1.3 1.3 2.6 0', 'ink', 1.8) + S('M38.5 42c3-3.5 7.5-3.5 10 0', c, 3.6) + bottle;
+const feeding = (o, bottle) => put(30, 27.5, .9, 0, bust({ ...o, nod: 3, eyes: 'shut', tilt: 5, body: P('M8 65c0-17 7-23.5 24-23.5s24 6.5 24 23.5z', o.top) })) + swaddle(o.skin, o.top === 'blue' ? 'honey.l' : 'blue.l') + (bottle ? S('M46.5 51.5l1.5 1.5', 'honey.d', 3.6) + S('M50 54l4 2.5', 'grey', 7.5) + S('M50 54l4 2.5', 'grey.l', 5.5) + S('M48 54.5l2-3', 'pink', 3) : '') + S('M13 55.5c6 2 13 2 21 .5', deep(o.top), 9) + S('M13 55c6 2 13 2 21 .5', o.top, 6.5) + fist(bottle ? 56 : 37, bottle ? 55.5 : 55, o.skin, 4.2);
+const care = {
+  ...signs('1f473', 'wearing a turban', (o) => bust({ ...o, low: 1, hat: turban(o.who === 'm' ? 'orange' : o.who === 'w' ? 'pink' : 'blue'), collar: tee(deep(o.top)), ...(o.who === 'm' ? { face: beard(hairOf('brown', o.skin)[o.skin === SKINS.honey ? 1 : 0]), mouth: 'open' } : {}) }), { p: { top: 'green' }, w: { top: 'purple' } }),
+  '1f472 person with a skullcap': one((skin) => bust({ skin, hair: 'short', colour: 'black', top: 'red', collar: S('M26 43l6 5 6-5M32 48v12', 'honey', 2.4), hat: P('M16 19c0-10 6-14 16-14s16 4 16 14c-10-2.5-22-2.5-32 0z', 'coal') + S('M17.5 18.5c10-2.5 19-2.5 29 0', 'red', 3.4) + O(32, 5.5, 2.6, 'red') })),
+  '1f9d5 woman with a headscarf': one((skin) => bust({ skin, hair: 'none', top: 'blue', behind: P('M13.5 28c-1-15 6-23.5 18.5-23.5s19.5 8.5 18.5 23.5c0 8 3 14 5 19h-47c2-5 5-11 5-19z', 'purple.d'), hat: P('M15 27c-1-14 6-21 17-21s18 7 17 21c-.5 7 1 12 5 17c-6 9-35 11-44 0c4-5 5.5-10 5-17zM20 25c0 8.5 4.5 14.5 12 14.5s12-6 12-14.5c0-7.5-4.5-12-12-12s-12 4.5-12 12z', 'purple').replace('/>', ' fill-rule="evenodd"/>') + S('M20 44c8 5 18 4 27-3M24 49.5c7 1.5 12 1 17-1', 'purple.d', 2.2) })),
+  ...signs('1f935', { p: 'person in a dinner jacket', m: 'man in a dinner jacket', w: 'woman in a dinner jacket' }, (o) => bust({ ...o, body: jacket('coal', bowTie({ p: 'teal', m: 'coal', w: 'red' }[o.who]), O(44.5, 51, 2.6, { p: 'teal', m: 'red', w: 'red' }[o.who])) })),
+  ...signs('1f470', { p: 'person with a veil', m: 'man with a veil', w: 'woman with a veil' }, veil),
+  '1f930 pregnant woman': one((skin) => waiting({ ...WHO.w, skin })), '1fac3 pregnant man': one((skin) => waiting({ ...WHO.m, skin })), '1fac4 pregnant person': one((skin) => waiting({ ...WHO.p, skin })),
+  '1f931 breast-feeding': one((skin) => feeding({ ...WHO.w, top: 'pink', skin, who: 'p' }, false)),
+  ...job('1f37c', { p: 'person feeding a baby', m: 'man feeding a baby', w: 'woman feeding a baby' }, (o) => feeding(o, true)),
+};
+
+/* ---------- Stories ---------- */
+const santa = P('M16.5 18c0-9 6-15 15.5-15c9 0 17 5 21.5 15l-4 4.5c-1.5-4-3-6-5.5-7l1 3z', 'red') + S('M18.5 18.5q13.5-4 27 0', 'grey.l', 6.5) + O(52.5, 22.5, 4.2, 'grey.l');
+const claus = (o) => bust({ ...o, low: 1, top: 'red', collar: S('M32 45v11.5', 'grey.l', 6) + (o.who === 'm' ? '' : S('M24.5 43.5q7.5 6 15 0', 'grey.l', 5)), hat: santa, cheek: 'red' });
+const mask = (c) => P('M19 22.5c5-2.5 9-1.5 13 .5c4-2 8-3 13-.5c.5 5-2 9-6 9c-3 0-5-2-7-3.5c-2 1.5-4 3.5-7 3.5c-4 0-6.5-4-6-9z', c) + both(E(26.5, 26.5, 2.9, 2.9, 'cream')) + E(26.5, 26.7, 1.7, 2.2, 'ink') + E(37.5, 26.7, 1.7, 2.2, 'ink');
+const cape = (c) => P('M22 41c-9 1-15 8-17 20h54c-2-12-8-19-17-20z', c);
+const hero = (o) => bust({ ...o, behind: cape('red'), body: P('M13 61c0-12 6-19.5 19-19.5s19 7.5 19 19.5z', o.top), collar: S('M23 43q9 7 18 0', 'red.d', 4) + O(32, 55, 5.5, 'honey') + P('M33 51l-4 4.8h2.5l-.8 3.5 4.3-5h-2.6z', 'red'), face: mask('red'), eyes: '' });
+const villain = (o) => bust({ ...o, low: 2, behind: cape('purple.d'), top: 'coal', body: P('M13 61c0-11 6-17.5 19-17.5s19 6.5 19 17.5z', 'coal'), collar: P('M23 42l-9 0 4-9 14 14 14-14 4 9-9 0-9 10z', o.accent), face: mask(o.accent), eyes: '', brows: 'cross', mouth: 'smirk', hat: P('M18 21c0-9 5-14 14-14s14 5 14 14c-9-5-19-5-28 0z', o.accent) + PS('M20 13c-4-1-6-4-6-8c2 2.5 5 3 9 4zM44 13c4-1 6-4 6-8c-2 2.5-5 3-9 4z', 'honey', 1.6) });
+const mage = (o) => bust({ ...o, x: 28, low: 5, colour: o.who === 'm' ? 'white' : o.colour, collar: o.who === 'm' ? '' : tee('honey'), face: o.who === 'm' ? beard('grey.l', 12) : '', hat: P('M18 17c3-3 6-10 8-16c2-6 8-7 13-4c-3 0-4.5 2-3 6c1.5 5 4 11 10 14z', deep(o.top)) + P('M10 19.5c0-2.5 10-4.5 22-4.5s22 2 22 4.5s-9 2.5-22 2.5s-22 0-22-2.5z', deep(o.top) ) + S('M19.5 15.5q12.5-2.5 25 0', 'honey', 3) + O(31, 8, 1.8, 'honey') }) + S('M53 61l0-26', 'brown', 3.4) + O(53, 30, 5.5, 'blue.l') + O(53, 30, 3, 'blue') + fist(53, 51, o.skin, 4.5);
+const wing = (a, c) => both(E(12, 24, 9.5, 15, a, -28) + E(13, 25, 5, 9.5, c, -28) + E(12, 45, 8, 9, a, 25));
+const fairy = (o) => wing('blue', 'blue.l') + put(32, 35, .8, 0, bust({ ...o, top: { p: 'green', m: 'teal', w: 'pink' }[o.who], collar: P('M20 61l3-12 5 6 4-7 4 7 5-6 3 12z', { p: 'green.l', m: 'green.l', w: 'pink.l' }[o.who]), hat: [[21, 13], [27, 8.5], [36, 8], [43, 12.5]].map(([x, y], i) => O(x, y, 3.4, i % 2 ? 'honey' : 'red')).join('') })) + S('M56 58l-4-14', 'brown', 2.6) + star(51, 39, 6.5, 'honey') + fist(54, 53, o.skin, 3.8);
+const vampire = (o) => bust({ ...o, colour: o.who === 'p' ? 'grey' : 'black', behind: P('M9 30c6 3 9 7 10 12h26c1-5 4-9 10-12l5 31h-56z', 'coal') + P('M14 36c4 3 6 6 7 10h22c1-4 3-7 7-10l3 25h-42z', 'red'), body: P('M12 61c0-11 7-18 20-18s20 7 20 18z', 'coal') + P('M26 43l6 17 6-17z', 'cream') , collar: bowTie('red', 48), mouth: S('M27 32.5q5 3.5 10 0', 'ink', 2) + P('M28 33.5h2.8l-1.4 3.5zM33.2 33.5h2.8l-1.4 3.5z', 'cream'), brows: 'cross', hat: o.who === 'm' ? P('M19 20c2-9 6-12 13-12s11 3 13 12l-7-5-6 5-6-5z', hairOf('black', o.skin)[0]) : '' });
+const ears = ([b, d]) => both(P('M20 24c-6-3-10-7-13-13c-1 9 3 18 12 20z', d) + P('M20 25.5c-5-2-8-5-10.5-9.5c1 6 4.5 11 10.5 13z', b));
+const elf = (o) => bust({ ...o, behind: '', colour: { p: 'orange', m: 'blond', w: 'red' }[o.who], top: { p: 'teal', m: 'green', w: 'green.d' }[o.who], collar: P('M20 43l12 8 12-8 3 2-15 12-15-12z', 'honey.d') + O(32, 52, 2.4, 'red'), hat: put(32, 27.5, .86, 0, move(0, 5, ears(o.skin))) + S('M20 18.5q12 4 24 0', 'honey', 2.2) + O(32, 20.5, 1.9, 'green.l') });
+const genie = (c, o) => P('M19 42h26c4 7 1 11-5 12.5c-6 1.5-10 1.5-13 4c-1.5 1.5-3.5 3-6 2.5c-4-1-2-5 1-7c2-1.3 2-1.5 1-2.5c-4-3-6-5-4-9.5z', c === 'teal' ? 'blue.l' : c + '.l') + both(S('M14 42c-6-2-8-8-6-12', c + '.d', 9) + S('M14 41.5c-6-2-8-8-6-12', c, 6.6)) + P('M11 44c0-6 8-10 21-10s21 4 21 10c-6 5-12 7-21 7s-15-2-21-7z', c) + S('M20 48q12 6 24 0', 'honey', 4) + put(32, 24, .8, 0, move(0, 7, head({ skin: [c, c + '.d'], hair: 'none', colour: 'black', cheek: '', ...o }))) + O(8, 28, 4.5, c) + O(56, 28, 4.5, c) + both(S('M4.5 33.5h7', 'honey', 3));
+const topknot = S('M32 8v-3', 'coal', 5) + O(32, 4.5, 3.6, 'coal') + S('M29 9.5h6', 'honey', 2.6);
+const zombie = (o) => bust({ ...o, x: 28, skin: ['green.l', 'green'], top: { p: 'grey.d', m: 'brown', w: 'purple.d' }[o.who], colour: { p: 'grey', m: 'brown', w: 'coal' }[o.who], collar: P('M16 61l3-6 4 3 4-5 4 4 3-5 4 6 4-3 3 6z', 'grey.l'), eyes: O(26, 26.5, 4, 'cream') + O(38.5, 26.5, 3, 'cream') + O(26, 26.5, 1.5, 'ink') + O(38.5, 26.5, 1.5, 'ink'), mouth: S('M26.5 34.5h11M29 32.8v3.4M33 32.8v3.4', 'ink', 1.9), hat: S('M38 15l5 4M42 14.5l-2.5 5', 'wine', 1.9) }) + S('M45 56l8-9', deep({ p: 'grey.d', m: 'brown', w: 'purple.d' }[o.who]), 9) + put(54.5, 38.5, .36, 25, edged((c, w) => palm(c, w / .36), ['green.l', 'green'], 1.2));
+const tail = (c) => P('M12 41c0 13 8 20 20 20c12 0 20-6 22-18l-7-1c-1 5.5-4 8-7 6.5c-2.5-1.5-2-4.5-2-7.5z', c) + P('M50.5 47c-8-2-10.5-9.5-9.5-16c4 1 7.5 3.5 9.5 7.5c2-4 5-6.5 9.5-7.5c1 6.5-1.5 14-9.5 16z', deep(c));
+const mer = (o) => { const c = { p: 'purple', m: 'blue', w: 'teal' }[o.who]; return tail(c) + S('M22 48q3 2.5 6 0M31 48q3 2.5 6 0M26.5 54q3 2.5 6 0', deep(c), 2) + put(25, 22, .72, 0, bust({ ...o, colour: { p: 'purple', m: 'brown', w: 'red' }[o.who], body: P('M14 61c0-14 5-19.5 18-19.5s18 5.5 18 19.5z', o.skin[0]) + S('M22 51v9M42 51v9', o.skin[1], 2.2) + (o.who === 'm' ? S('M25.5 52.5q3 2 6 0M32.5 52.5q3 2 6 0', o.skin[1], 2.2) : P('M23 53c3-3.5 7-3 9 0c2-3 6-3.5 9 0c-.5 4-2.5 5.5-5 5.5h-8c-2.5 0-4.5-1.5-5-5.5z', o.who === 'w' ? 'pink' : 'honey.d')), hat: o.who === 'm' ? '' : star(43, 13, 6, 'orange') })) + S('M14 42h22', 'honey', 3); };
+const stories = {
+  '1f47c baby angel': one(([b, d]) => both(P('M20 46c-6-8-14-9-18-5c1 3 3 5 5 5.5c0 3 2 5 4.5 5c.5 3 4 5 8.5 4z', 'blue.l')) + P('M18 61c0-8 5-13 14-13s14 5 14 13z', 'grey.l') + put(32, 32.5, .78, 0, O(6.5, 30, 4.5, d) + O(57.5, 30, 4.5, d) + P('M7 27c0-14 10-22.5 25-22.5s25 8.5 25 22.5c0 15-10 24.5-25 24.5s-25-9.5-25-24.5z', b) + S('M31 13c-4-7 2.5-12 6.5-8c3 3.5-1 7-4 4.5', 'brown', 3.4) + E(15.5, 37, 4.2, 3, 'pink') + E(48.5, 37, 4.2, 3, 'pink') + S('M18 29q4 4.5 8 0M38 29q4 4.5 8 0', 'ink', 3) + S('M26.5 38.5q5.5 5 11 0', 'ink', 3)) + S('M18 7c0-2.5 6-4 14-4s14 1.5 14 4s-6 4-14 4s-14-1.5-14-4z', 'honey.d', 3)),
+  '1f385 Father Christmas': one((skin) => claus({ skin, who: 'm', hair: 'short', colour: 'white', face: beard('grey.l', 5), mouth: 'open' })),
+  '1f936 Mother Christmas': one((skin) => claus({ skin, who: 'w', hair: 'long', colour: 'white', face: glasses('blue.d') })),
+  '1f9d1-200d-1f384 person dressed for Christmas': one((skin) => claus({ skin, who: 'p', hair: 'bob', colour: 'brown' })),
+  ...signs('1f9b8', { p: 'superhero', m: 'man superhero', w: 'woman superhero' }, hero),
+  ...signs('1f9b9', { p: 'supervillain', m: 'man supervillain', w: 'woman supervillain' }, (o) => villain({ ...o, accent: { p: 'purple', m: 'green.d', w: 'red.d' }[o.who] })),
+  ...signs('1f9d9', { p: 'mage', m: 'man mage', w: 'woman mage' }, mage),
+  ...signs('1f9da', { p: 'fairy', m: 'man fairy', w: 'woman fairy' }, fairy),
+  ...signs('1f9db', { p: 'vampire', m: 'man vampire', w: 'woman vampire' }, vampire),
+  ...signs('1f9dc', { p: 'merperson', m: 'merman', w: 'mermaid' }, mer),
+  ...signs('1f9dd', { p: 'elf', m: 'man elf', w: 'woman elf' }, elf),
+  ...signs('1f9de', { p: 'genie', m: 'man genie', w: 'woman genie' }, (o) => genie({ p: 'purple', m: 'blue', w: 'teal' }[o.who], { p: { hat: topknot }, m: { hat: topknot, face: P('M27 38.5h10l-5 7z', 'coal') }, w: { hair: 'long', hat: S('M20 15q12 5 24 0', 'honey', 2.6) } }[o.who]), {}, false),
+  ...signs('1f9df', { p: 'zombie', m: 'man zombie', w: 'woman zombie' }, zombie, {}, false),
+  '1f9cc troll': both(P('M16 27c-6-4-10-4-13-2c1 7 6 11 13 11z', 'green.d')) + P('M6 61c0-12 9-19 26-19s26 7 26 19z', 'brown') + S('M17 46l20 12', 'brown.d', 5) + pebble(32, 27, 20, 'green', 'green.d', 3) + P('M20 11c2-5 5-7 7-7l1 3 4-4 3 4 4-3c2 2 4 4 5 8c-8-3-16-3-24-1z', 'coal') + S('M18.5 19.5l9 3.5M45.5 19.5l-9 3.5', 'green.d', 4) + E(24.5, 25.5, 2.4, 3, 'ink') + E(39.5, 25.5, 2.4, 3, 'ink') + E(32, 30.5, 6, 4.6, 'green.d') + S('M22 38q10 4 20 0', 'ink', 2.6) + P('M23.5 38.5l2-6 3 6.5zM40.5 38.5l-2-6-3 6.5z', 'cream'),
+  '1fac8 hairy creature': S('M13 32c-6 8-7 15-4 21M51 32c6 8 7 15 4 21', 'brown.d', 10) + S('M24.5 50v5.5M39.5 50v5.5', 'brown.d', 11) + P('M32 3.5c10 0 15 6 15.5 15c6 6 7 14 5 24l-5-2 1 9-6-2-2 7-8-4-8 4-2-7-6 2 1-9-5 2c-2-10-1-18 5-24c.5-9 5.5-15 14.5-15z', 'brown') + P('M22 20c0-6 5-7 10-4.5c5-2.5 10-1.5 10 4.5c0 8-4 12.5-10 12.5s-10-4.5-10-12.5z', 'brown.l') + E(27.5, 20.5, 1.9, 2.7, 'ink') + E(36.5, 20.5, 1.9, 2.7, 'ink') + E(32, 25, 2.6, 1.8, 'brown.d') + S('M28.5 28.8q3.5 2 7 0', 'ink', 1.9) + S('M25 39l3 3 3-3M34 44l3 3 3-3', 'brown.d', 2.4),
+};
+
+/* ---------- Being cared for ---------- */
+const scissors = S('M37.5 14.5l15 8.5', 'grey.d', 3.6) + S('M36 25.5l17-6', 'grey', 3.6) + ring(56, 25.5, 3.9, 'red', 3) + ring(56.5, 16.5, 3.9, 'red', 3);
+const resting = {
+  ...signs('1f486', 'having a massage', (o) => move(0, 0, bust({ ...o, size: .9, eyes: 'shut', cheek: 'pink' })) + both(sleeve('M7 8.5l2 2.5', 'green', 7) + shutHand(14.5, 18, 138, o.skin, .33))),
+  ...signs('1f487', 'having a haircut', (o) => put(29, 32, 1, 0, bust({ ...o, body: P('M5 61c1-13 9-19.5 27-19.5s26 6.5 27 19.5z', 'grey.l') + S('M17 52l-2 9M47 52l2 9', 'grey', 2), collar: tee(o.top) })) + move(0, -6.5, scissors)),
+};
+
+/* ---------- Moving about ---------- */
+/** Signs that also face right: the same drawing turned round. */
+const TURNED = '-200d-27a1';
+const ways = (list) => Object.fromEntries(Object.entries(list).flatMap(([k, v]) => { const [, code, name] = k.match(/^(\S+) (.+)$/); return [[k, v], [`${code}${TURNED} ${name} to the right`, { ...v, draw: (skin) => flip(v.draw(skin)) }]]; }));
+const suit = { p: { legs: 'brown' }, m: { legs: 'coal' }, w: { legs: 'blue.d' } };
+const walk = (o) => figure({ ...o, head: [31, 13], body: [33, 27, 33, 37], far: { arm: [[33, 26], [25.5, 32], [19.5, 37]], leg: [[33, 39], [40, 47], [47, 54], [44, 57.5]] }, near: { arm: [[34, 26.5], [41.5, 32.5], [41, 41]], leg: [[33, 39], [28, 48], [23, 57], [17.5, 57.5]] } });
+const run = (o) => figure({ ...o, head: [23, 13.5, -4], body: [29, 26, 34, 35.5], far: { arm: [[29, 26], [22, 33], [13, 31]], leg: [[34, 37], [44, 44], [55, 41], [56.5, 45]] }, near: { arm: [[31, 26], [42, 30.5], [47, 22.5]], leg: [[33, 37], [21, 41.5], [22.5, 53], [16, 56]] } });
+const stand = (o) => figure({ ...o, front: true, head: [32, 12.5], body: [32, 27, 32, 38], bw: 14, far: {}, near: {} , mid: both(S('M28.5 40v16', o.legs, 6.6) + S('M28 58h-3', 'coal', 5)) + S('M32 40v3', deep(o.legs), 2) + PS('M32 27v10', o.top, 14) + both(arm([[24.5, 26.5], [20.5, 33], [20, 41]], deep(o.top), o.skin[0])) });
+const kneel = (o) => figure({ ...o, head: [31, 16], body: [33, 30, 34, 41], near: { arm: [[34, 30], [31.5, 38], [24, 43]], leg: [[34, 44], [20, 54], [39, 57], [48, 56.5]] }, mid: '' });
+const cane = (o) => S('M22 38l-13.5 20', 'grey', 3) + S('M11 54.5l-2.5 3.5', 'red', 3.2) + figure({ ...o, head: [37, 13], body: [39, 27, 39, 37], far: { leg: [[39, 39], [46, 47], [52, 54.5], [49, 57.5]] }, near: { arm: [[39.5, 27], [33, 35], [23, 37.5]], leg: [[39, 39], [34, 48], [30, 57], [24.5, 57.5]] } });
+const wheel = (x, y, r, spokes = true) => (spokes ? S(`M${x - r} ${y}h${2 * r}M${x} ${y - r}v${2 * r}`, 'grey', 1.8) : '') + ring(x, y, r, 'coal', 3.4) + O(x, y, 2.4, 'grey.d');
+const seated = (o, [hx, hy]) => figure({ ...o, head: [hx, hy], body: [hx + 2, hy + 14, hx + 2.5, hy + 23.5], near: { arm: o.reach, leg: [[hx + 2.5, hy + 26], [hx - 11.5, hy + 27], [hx - 14, hy + 39], [hx - 20, hy + 40]] }, mid: o.mid ?? '' });
+const powered = (o) => S('M46 21v22', 'coal', 5) + S('M46 42h-18', 'coal', 5) + seated({ ...o, reach: [[37, 29], [36, 36.5], [25, 36]] }, [34.5, 14.5]) + R(25.5, 45, 25, 8, 3, 'red') + S('M25.5 48l-6 7h-5', 'grey.d', 2.6) + S('M24 40v-5', 'coal', 3) + wheel(44, 54, 6, false) + wheel(28, 56, 4, false);
+const manual = (o) => S('M46 22v18M46 23h5', 'grey.d', 3.4) + S('M27 42l-7 13h-6', 'grey.d', 2.6) + seated({ ...o, reach: [[36, 29], [42, 37], [36.5, 42]] }, [33, 14.5]) + wheel(41, 47.5, 12) + wheel(23.5, 57, 3, false);
+const moving = {
+  ...ways(signs('1f6b6', 'walking', walk, suit)),
+  ...signs('1f9cd', 'standing', stand, suit),
+  ...ways(signs('1f9ce', 'kneeling', kneel, suit)),
+  ...ways(job('1f9af', { p: 'person with a guide cane', m: 'man with a guide cane', w: 'woman with a guide cane' }, cane, suit)),
+  ...ways(job('1f9bc', { p: 'person in a powered wheelchair', m: 'man in a powered wheelchair', w: 'woman in a powered wheelchair' }, powered, suit)),
+  ...ways(job('1f9bd', { p: 'person in a manual wheelchair', m: 'man in a manual wheelchair', w: 'woman in a manual wheelchair' }, manual, suit)),
+  ...ways(signs('1f3c3', 'running', (o) => run({ ...o, shorts: true, shoe: 'red' }), { p: { legs: 'purple' }, m: { legs: 'coal' }, w: { legs: 'blue.d', top: 'pink' } })),
+};
+
 export default {
-  ...ages, ...gestures, ...jobs,
+  ...ages, ...gestures, ...jobs, ...royal, ...care, ...stories, ...resting, ...moving,
   '1f468-200d-1f469-200d-1f467 family': R(3, 52, 34.6, 9, 0, 'blue') + R(26.4, 52, 34.6, 9, 0, 'green') + put(20.3, 32.5, .72, 0, person({ hair: 'short', colour: 'brown', top: 'blue' })) + put(43.7, 33.5, .72, 0, person({ hair: 'long', colour: 'orange', top: 'green' })) + put(32, 45, .55, 0, person({ hair: 'bunches', colour: 'brown', top: 'pink' })),
 };

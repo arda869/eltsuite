@@ -107,3 +107,36 @@ const trio = (codes, name, draw, looks, tones = true) => Object.fromEntries(['p'
 }));
 export const one = (draw) => tone(draw);
 export { TONES };
+
+/* ---------- Whole figures ---------- */
+// They look to the left, as the list's do; `flip` turns them round. A figure is a head, a body and four limbs, each
+// a list of points. The far arm and leg are in the deep tone.
+const HAIR_SIDE = {
+  short: (c, d) => [P('M19 23c-3-11 3-18.5 13.5-18.5c11 0 17 7 16 17c-.4 5.5-2 9.5-4.5 12.5l-8-2z', d), P('M17.5 20c1-9.5 6.5-14.5 15-14.5c9.5 0 14.5 6 14 15c-.3 4.5-1.5 8-4 10.5c-3-2-4-6-4.5-10.5c-6.5 2-14 2-20.5-.5z', c)],
+  long: (c, d) => [P('M17 22c-2-11 4-18.5 15-18.5c12 0 18 8 17.5 19.5c0 9 2 15 6.5 21c-8 5-17 4-23 0z', d), P('M17.5 21c.5-10 6.5-15.5 15-15.5c9.5 0 15 6.5 14.5 16c-.2 7 .3 12 2.5 17c-6-1-10-7-11-17.5c-7 2.5-14 2.5-21 0z', c)],
+  bob: (c, d) => [P('M16.5 22c-2-11 4-18.5 15.5-18.5c13 0 19 9 18 21c-.4 5-.5 8-1.5 11.5c-1 2.5-4 3-7 2.5l-9-1z', d), P('M17.5 21c.5-10 6.5-15.5 15-15.5c9.5 0 15 6.5 14.5 16c-.2 5-.6 9-1.5 13c-5-1-6.5-7-7.5-13.5c-7 2.5-13.5 2.5-20.5 0z', c)],
+  bun: (c, d) => [O(48, 11, 6.5, c) + P('M17.5 22c-2-11 4-18.5 15-18.5c12 0 17.5 8 16.5 17.5c-.5 6-3 10-6 13l-8-3z', d), P('M17.5 20.5c.5-9.5 6.5-15 15-15c9.5 0 15 6 14.5 15c-.2 5-2 8.5-4.5 10.5c-3-2-4-6-4.5-10.5c-7 2-14 2-20.5 0z', c)],
+};
+/** A small head from the side, looking left, its middle put at x, y. Its features are larger than a bust's. */
+export const sideHead = (x, y, { skin = SKINS.honey, hair = 'short', colour = 'brown', hat = '', eyes = 'open', mouth = 'smile', tip = 0, size = .6 } = {}) => {
+  const [b, d] = skin, [c, e] = hairOf(colour, skin), [back, front] = HAIR_SIDE[hair](c, e);
+  return put(x, y, size, tip, move(0, 7, back + P('M17.5 24c0-9 5-14 14-14s14.5 5 14.5 14c0 9.5-6 16.5-14.5 16.5s-14-7-14-16.5z', b) + O(41.5, 27, 3.2, d)
+    + (eyes === 'shut' ? S('M19.5 26q2.5 3 5 0M29.5 26q2.5 3 5 0', 'ink', 2.6) : E(22, 25.5, 2.5, 3.4, 'ink') + E(32, 25.5, 2.5, 3.4, 'ink')) + (mouth === 'open' ? E(26.5, 33.5, 3.2, 3.4, 'wine') : S('M23 32.5q3.5 3 7 0', 'ink', 2.6)) + front + hat));
+};
+/** The same head from the front. */
+export const smallHead = (x, y, { skin = SKINS.honey, hair = 'short', colour = 'brown', hat = '', eyes = 'open', mouth = 'smile', tip = 0, size = .6 } = {}) => {
+  const [a, , c] = layers({ skin, hair, colour, hat, eyes: eyes === 'shut' ? S('M23.5 25.5q2.8 3 5.6 0M35 25.5q2.8 3 5.6 0', 'ink', 2.6) : E(26, 26, 2.5, 3.4, 'ink') + E(38, 26, 2.5, 3.4, 'ink'), mouth: mouth === 'open' ? E(32, 34, 3.4, 3.4, 'wine') : S('M28 33q4 3.5 8 0', 'ink', 2.6) });
+  return put(x, y, size, tip, move(0, 7, a + c));
+};
+const line = (p) => p.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join('');
+const half = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+/** An arm: shoulder, elbow, hand. Its sleeve ends at the elbow unless it is `long`. */
+export const arm = (p, colour, skin, { long = false, w = 5.6 } = {}) => (long ? O(...p.at(-1), 3.1, skin) + S(line([p[0], p[1], [p[1][0] + (p[2][0] - p[1][0]) * .75, p[1][1] + (p[2][1] - p[1][1]) * .75]]), colour, w + .4) : S(line(p), skin, w - .6) + S(line([p[0], half(p)]), colour, w + 1));
+/** A leg: hip, knee, ankle, toe. `bare` is the skin of a leg in shorts. */
+export const leg = ([a, b, c, t], colour, { bare, shoe = 'coal', w = 7 } = {}) => S(line([c, t]), shoe, 5.4) + (bare ? S(line([a, b, c]), bare, w - 1.4) + S(line([a, half([a, b])]), colour, w + 1) : S(line([a, b, c]), colour, w));
+/** Everything together. `far` and `near` are { arm, leg }; `mid` is drawn over the body and under the near arm. */
+export const figure = ({ skin = SKINS.honey, head: h, body, near = {}, far = {}, top = 'teal', legs = 'blue.d', shoe = 'coal', shorts = false, long = false, mid = '', bw = 12, front = false, ...looks }) => {
+  const [b, d] = skin, bare = (s) => (shorts ? s : undefined), [x1, y1, x2, y2] = body, up = front ? smallHead : sideHead;
+  return (far.arm ? arm(far.arm, deep(top), d, { long }) : '') + (far.leg ? leg(far.leg, deep(legs), { bare: bare(d), shoe }) : '') + (near.leg ? leg(near.leg, legs, { bare: bare(b), shoe }) : '')
+    + S(`M${x1} ${y1}L${h[0] + (x1 - h[0]) * .3} ${h[1] + (y1 - h[1]) * .3}`, d, 5.5) + PS(`M${x1} ${y1}L${x2} ${y2}`, top, bw) + mid + (h[3] === 'back' ? '' : up(h[0], h[1], { skin, ...looks, tip: h[2] ?? 0 })) + (near.arm ? (long ? S(line(near.arm.slice(0, 2)), deep(top), 8) : '') + arm(near.arm, near.sleeve ?? top, b, { long }) : '');
+};
