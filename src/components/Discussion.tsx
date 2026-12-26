@@ -306,7 +306,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
         </Window>
       )}
       {!shown.length ? (
-        <p className="cw-topic rp-empty">{threads.length ? 'Nothing here yet.' : runs ? 'No discussions yet. Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : 'No discussions yet. When your teacher starts one, it appears here.'}</p>
+        <p className="cw-topic rp-empty">{threads.length ? 'Nothing here yet.' : runs ? 'No discussions yet. Ask a question and your learners’ answers appear here. It can be about a task in one of your lessons.' : canStart(c, me) ? 'No discussions yet. Start one, or wait for your teacher to start one.' : 'No discussions yet. When your teacher starts one, it appears here.'}</p>
       ) : (
         <ul className="cw-topic disc-list">
           {shown.map((t) => {

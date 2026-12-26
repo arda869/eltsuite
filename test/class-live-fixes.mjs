@@ -156,7 +156,27 @@ async function printing(s, BASE) {
   calm(s);
 }
 
+// Discussion: the empty board says what a learner can do, with room around the words, and a discussion's card is whole.
+async function discussionCards(s, BASE) {
+  const { ctx, demo: d } = s, C = `classes/${d.classId}`;
+  await s.p.evaluate((C) => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`${C}/threads/`)) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, C);
+  const M = await asLearner(ctx, BASE, 'Mia'); await M.goto(`${BASE}/discuss`);
+  const empty = M.locator('.disc .rp-empty'); await empty.waitFor(); await M.getByRole('button', { name: 'Start a discussion' }).waitFor();
+  assert.equal(await empty.innerText(), 'No discussions yet. Start one, or wait for your teacher to start one.');
+  assert.equal(await empty.evaluate((e) => getComputedStyle(e).paddingTop), '24px');
+  await M.getByRole('button', { name: 'Start a discussion' }).click(); const win = M.getByRole('dialog', { name: 'Start a discussion' });
+  await win.getByRole('textbox').first().fill('Trips'); await win.getByRole('textbox').nth(1).fill('Where did you go?'); await win.getByRole('button', { name: 'Post' }).click();
+  const card = M.locator('.thread-body'); if (!await card.isVisible().catch(() => false)) await M.getByText('Trips').first().click();
+  await card.waitFor(); if (process.env.SMOKE_SHOT) await M.screenshot({ path: process.env.SMOKE_SHOT });
+  const corners = () => card.evaluate((b) => { const posts = [...b.querySelectorAll(':scope > .post')], q = (e) => getComputedStyle(e); return [q(posts[0]).borderTopLeftRadius, q(posts.at(-1)).borderBottomLeftRadius, q(posts.at(-1)).borderBottomRightRadius]; });
+  assert.deepEqual(await corners(), ['15px', '15px', '15px']);
+  await M.getByPlaceholder('Reply…').fill('To Korea.'); await M.getByRole('button', { name: 'Reply', exact: true }).click(); await card.locator('.post').nth(1).waitFor();
+  assert.deepEqual(await corners(), ['15px', '15px', '15px']);
+  await M.close(); calm(s);
+}
+
 export const classLiveJourneys = {
+  'Discussion: the empty board and the card are whole': discussionCards,
   'Printing: the words, the cards, the answer key and the lesson plan’s worksheets are true': printing,
   'Lesson editor: Delete removes the block that is chosen': deleteChosen,
   'Classes: a co-teacher adds a learner to a class shared with them': coTeacherAdds,
