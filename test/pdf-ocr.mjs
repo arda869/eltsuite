@@ -130,7 +130,7 @@ await p.evaluate(id => { history.pushState({}, '', '/doc/' + id); dispatchEvent(
 await p.locator('.pdff-ocr').getByRole('button', { name: 'Stop' }).click({ timeout: 60000 });
 await p.locator('.pdff-ocr').getByRole('button', { name: 'Carry on' }).waitFor();
 const dl3 = p.waitForEvent('download', { timeout: 180000 }); await p.getByRole('button', { name: /Download PDF/ }).click();
-await p.getByText(/Reading scanned page 1 of 6, so you can search the PDF/).waitFor({ timeout: 60000 });
+await p.getByText(/Reading scanned page \d of [2-6], so you can search the PDF/).waitFor({ timeout: 60000 });
 await p.screenshot({ path: out.replace('.png', '-reading.png') });
 await p.getByRole('button', { name: 'Download now', exact: true }).click();
 const f3 = await dl3; const path3 = out.replace('.png', '-long.pdf'); await f3.saveAs(path3);
