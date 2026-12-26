@@ -4608,6 +4608,25 @@ const J = {
     if(s.errors.length)throw Error(s.errors.join('; '));
     return s;
   },
+  'A class a colleague invited you to: its own address shows the invitation, Accept opens it and Decline takes you to Classes': async (s) => {
+    for (const yes of [true, false]) {
+      await s.p.evaluate(() => {
+        const fs = JSON.parse(localStorage.getItem('mockfs')), id = JSON.parse(localStorage.getItem('mockdemo')).classId;
+        fs['classes/asked'] = { ...fs['classes/' + id], name: 'Asked class', teacherId: 'zed', teacherIds: ['zed'], coTeachers: {}, invites: { 'teacher@example,com': { role: 'co', by: 'Zed', at: Date.now() } }, inviteEmails: ['teacher@example.com'] };
+        localStorage.setItem('mockfs', JSON.stringify(fs));
+      });
+      await s.p.goto(`${BASE}/class/asked`);
+      const card = s.p.getByRole('region', { name: 'Invitation', exact: true });
+      await card.getByText('Zed invited you as a co-teacher').waitFor();
+      if (await s.p.getByText(/couldn’t load/).count()) throw Error('An invited teacher is told the class could not load');
+      if (await s.p.getByRole('tab').count()) throw Error('The class opens before the invitation is accepted');
+      await axe(s.p, 'Class invitation');
+      if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT });
+      await card.getByRole('button', { name: yes ? 'Accept' : 'Decline', exact: true }).click();
+      if (yes) { await card.waitFor({ state: 'detached' }); await s.p.locator('.cw-cover').waitFor(); }
+      else { await s.p.waitForURL(/\/classes$/); await s.p.getByText('Asked class').waitFor({ state: 'detached' }); }
+    }
+  },
   'Resource Hub: Add to a class has one name, says when learners see it, and can wait': async (b) => {
     const s=await session(b);const p=s.p;
     await p.evaluate(async()=>(await import('/test/hub-pages-seed.ts')).seedPreparedHub());

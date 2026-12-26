@@ -11,7 +11,8 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
-import { canEdit } from '../lib/coteach';
+import { ClassInvite } from '../components/ClassInvite';
+import { canEdit, emailKey, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { theme } from '../lib/themes';
@@ -111,7 +112,9 @@ export function ClassPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, why.attempt]);
 
-  const ok = !!c;
+  // Invited, but the invitation isn’t answered yet: the class opens by itself once it is accepted.
+  const asked = !!c && !roleIn(c, user?.uid) && !!user?.email && !!c.invites?.[emailKey(user.email)];
+  const ok = !!c && !asked;
   const edits = canEdit(c, user?.uid); // a colleague who can only look gets nothing they can’t do
   const topicState = useCollection<Topic>(['classes', classId, 'topics'], ok);
   const itemState = useCollection<Item>(['classes', classId, 'items'], ok);
@@ -162,7 +165,7 @@ export function ClassPage() {
   return (
     <div className="shell classes-shell class-page" style={style}>
       <TopBar title={c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }]}>
-        {c && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
+        {c && !asked && phone && <span className="cw-bar-more"><MoreButton label="Class actions" items={() => actions(c)} /></span>}
       </TopBar>
 
       {c === null && (
@@ -192,8 +195,9 @@ export function ClassPage() {
       )}
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
-      {c && !contentReady && !contentError && <Loader full label="Loading class content" />}
-      {c && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
+      {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept, and it opens here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
+      {c && !asked && !contentReady && !contentError && <Loader full label="Loading class content" />}
+      {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
