@@ -1,5 +1,5 @@
 // Shapes that several things share: books standing up, sheets of paper, folders, envelopes, arrows.
-import { P, S, PS, O, R, ring, move, ball, E } from '../kit.mjs';
+import { COLOURS, P, S, PS, O, R, ring, move, ball, E } from '../kit.mjs';
 
 /** A closed book standing up, its spine on the left. */
 export const tall = (c, d, on = '') => R(9, 4, 46, 56, 7, d) + P('M17 46.5h36.5v9.5h-36.5a4.75 4.75 0 0 1 0-9.5z', 'cream') + S('M20 51.3h31', 'grey', 1.8) + P('M16 4h32a7 7 0 0 1 7 7v33a4 4 0 0 1-4 4h-35z', c) + on;
@@ -46,3 +46,12 @@ export const speaker = (waves) => P('M8 23h9l14-12c2-1.6 4.5-.6 4.5 2v38c0 2.6-2
 export const note = (x, y, h, c, w = 4.4) => E(x, y, 7.4, 5.8, c, -18) + S(`M${x + 5.5} ${y - 1.5}v${-h}`, c, w);
 /** A banknote with its sign in the middle. */
 export const banknote = (c, d, l, sign) => R(3, 13, 58, 39, 6, d) + R(3, 13, 58, 36, 6, c) + S('M15 19h34a6 6 0 0 0 6 6v12a6 6 0 0 0 -6 6h-34a6 6 0 0 0 -6 -6v-12a6 6 0 0 0 6 -6z', l, 2.4) + O(32, 31, 11.5, l) + S(sign, d, 3);
+// Tools lie flat, their working end on the right, and are turned by the drawing that uses them.
+export const HAMMER = R(-2, 27, 54, 10, 5, 'brown.d') + R(-2, 27, 54, 7.5, 3.7, 'brown') + P('M46 28c0-10-3-15-9-20c13-2 24 5 26.5 18h1a2 2 0 0 1 2 2v23a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3z', 'grey') + R(45.5, 46, 21, 8, 3, 'grey.d');
+export const PICK = R(-3, 27, 63, 9.5, 4.5, 'brown.d') + R(-3, 27, 63, 7, 3.5, 'brown') + P('M43 2c10 6 18 17 18 30s-8 24-18 30c5-9 8-19 8-30s-3-21-8-30z', 'grey') + P('M43 62c10-6 18-17 18-30h-10c0 11-3 21-8 30z', 'grey.d') + R(48, 24.5, 13, 15, 3, 'coal');
+export const WRENCH = S('M14 34h32', 'grey.d', 9.5) + S('M14 32h32', 'grey', 9.5) + ring(5, 32, 7.5, 'grey', 7) + S('M61 21.5a11 11 0 1 0 0 21', 'grey', 9);
+/** A sword with its point to the left. */
+export const sword = (len = 46) => P(`M${46 - len} 32l9-6h${len - 9}v12h-${len - 9}z`, 'grey.l') + P(`M${46 - len} 32h${len}v6h-${len - 9}z`, 'grey') + R(49, 28, 13, 8, 3, 'brown') + R(44, 19, 6.5, 26, 3, 'honey') + O(64, 32, 5, 'honey.d');
+export const chainLink = (x, y, deg, c = 'grey', w = 6) => `<g transform="rotate(${deg} ${x} ${y})"><rect x="${x - 13}" y="${y - 7.5}" width="26" height="15" rx="7.5" fill="none" stroke="${COLOURS[c]}" stroke-width="${w}"/></g>`;
+/** A hammer with a plain head, for crossing with something else. */
+export const MALLET = R(-3, 27, 58, 9.5, 4.5, 'brown.d') + R(-3, 27, 58, 7, 3.5, 'brown') + R(46, 14, 18, 36, 4, 'grey.d') + R(46, 14, 13, 36, 4, 'grey');
