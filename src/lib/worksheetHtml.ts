@@ -45,6 +45,7 @@ import type { JSONContent } from '@tiptap/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { oldIcon } from '../emoji/icons';
+import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { Sym } from '../editor/Symbols';
 import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
@@ -1362,7 +1363,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   };
   const templates = emojiHtml(parts.map((p) => part(p.title, p.items, p.sfx, p.letter)).join('\n'), opts.origin);
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(docTitle)}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(inWords(docTitle))}</title>${opts.clear ? '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=block">' : ''}
 <style>
 ${sheetCss(opts)}
 </style></head><body>

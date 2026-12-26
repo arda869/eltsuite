@@ -26,10 +26,17 @@ function onCopy(e: ClipboardEvent) {
   d.setData('text/html', ownOut(part.innerHTML));
   e.preventDefault();
 }
+// A tab's name and the name of a file to download are written by the browser itself: they have the words.
+function named(of: object, prop: string) {
+  const d = Object.getOwnPropertyDescriptor(of, prop);
+  if (d?.set && d.configurable) Object.defineProperty(of, prop, { ...d, set(v) { d.set!.call(this, inWords(v)); } });
+}
 /** Once for the page (fields.ts): every copy, by key, menu or button. */
 export function startCopy() {
   window.addEventListener('copy', onCopy);
   window.addEventListener('cut', onCopy);
+  named(Document.prototype, 'title');
+  named(HTMLAnchorElement.prototype, 'download');
   const c = navigator.clipboard as Clipboard | undefined;
   if (c?.writeText) { const write = c.writeText.bind(c); try { c.writeText = (t: string) => write(inWords(t)); } catch { /* a browser that keeps it as it is */ } }
 }

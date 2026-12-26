@@ -28,7 +28,7 @@ export function loadHave(): Promise<void> {
 }
 // One of our own is nothing on any device: with no picture it is its words.
 const said = new Set<string>();
-const sayIt = (code: string, char: string) => { if (said.has(code)) return; said.add(code); add(`e-moji.e-${code}{width:auto;height:auto;overflow:visible}`); add(`e-moji.e-${code}::before{content:"${inWords(char)}";-webkit-text-fill-color:currentcolor}`); };
+const sayIt = (code: string, char: string) => { if (said.has(code)) return; said.add(code); add(`e-moji.own.own.e-${code}{width:auto;height:auto;overflow:visible;vertical-align:baseline}`); add(`e-moji.e-${code}::before{content:"${inWords(char)}";-webkit-text-fill-color:currentcolor}`); };
 const ownInWords = () => TEACHING.forEach((e) => sayIt(e.code, e.char));
 export const ownClass = (char: string) => (ownEmoji(char) ? ' own' : '');
 export const hasPicture = (code: string) => !!have?.has(code);
@@ -43,7 +43,7 @@ function fetchPicture(code: string, text: string) {
   if (!have?.has(code)) return;
   const img = new Image(), src = address(code, location.origin);
   const own = !!ownEmoji(text);
-  img.onload = () => { if (said.delete(code)) add(`e-moji.e-${code}::before{content:none}`); add(`e-moji.e-${code}{background-image:url("${src}");-webkit-text-fill-color:transparent${!own && narrow(text) ? '' : ODD}}`); };
+  img.onload = () => { if (said.delete(code)) add(`e-moji.e-${code}::before{content:none}`), add(`e-moji.own.own.e-${code}{width:1.25em;height:1.2em;overflow:hidden;vertical-align:-.25em}`); add(`e-moji.e-${code}{background-image:url("${src}");-webkit-text-fill-color:transparent${!own && narrow(text) ? '' : ODD}}`); };
   if (own) img.onerror = () => sayIt(code, text);
   img.src = src;
 }

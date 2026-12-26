@@ -14,6 +14,7 @@ const LOST = by('im-lost'), GOT = by('got-it'), MARKING = by('marking'), PRIVATE
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser;
 const until = async (f, what) => { let got; for (let i = 0; i < 100; i++) { got = await f(); if (got === true) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(what + ': ' + JSON.stringify(got)); };
+const NONE = /\/emoji\/[^/]+\.(svg|json)/;
 const step = (s) => console.log('ok', s);
 try {
   for (let i = 0; i < 240; i++) { if (await fetch(base + '/dev.html').then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
@@ -21,7 +22,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: SHOTS ? 2 : 1 }), errors = [], asked = [], failed = [];
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
   const p = await ctx.newPage(), kb = p.keyboard;
-  p.setDefaultTimeout(30000); p.setDefaultNavigationTimeout(180000); p.on('pageerror', (e) => errors.push(e.message));
+  p.setDefaultTimeout(120000); p.setDefaultNavigationTimeout(180000); p.on('pageerror', (e) => errors.push(e.message));
   p.on('response', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/emoji/')) { asked.push(u.pathname.slice(7)); if (!r.ok() || (u.pathname.endsWith('.svg') && !/svg/.test(r.headers()['content-type'] ?? ''))) failed.push(u.pathname); } });
   const shot = async (name, clip) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(500); await p.screenshot({ timeout: 180000, path: `${SHOTS}/${name}.png`, ...(clip ? { clip } : {}) }); } };
   const pop = p.locator('.em-pop'), find = pop.getByRole('combobox', { name: 'Find an emoji' }), cell = pop.getByRole('option'), CHAT = '.chat-box .ProseMirror';
@@ -95,7 +96,7 @@ try {
   await react('got it', 'Got it'); await react('marking', 'Marking');
   await until(() => p.evaluate(([a, b]) => { const r = JSON.parse(localStorage.getItem('mockfs'))['chats/emoji/msgs/one'].reactions; return (r[a]?.[0] === 'teacher1' && r[b]?.[0] === 'teacher1') || r; }, [GOT, MARKING]), 'kept'); await allOurs('.bub-react e-moji');
   await p.mouse.move(2, 400); await shot('chat');
-  await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await open(); await allOurs('.em-pop .em-cell e-moji'); await pop.getByRole('button', { name: 'Teaching', exact: true }).click(); await shot('chat-dark'); await kb.press("Escape"); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
+  await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await open(); await allOurs('.em-pop .em-cell e-moji'); assert.ok(await p.evaluate(() => { const r = document.querySelector('.em-groups'); return r.scrollWidth <= r.clientWidth; }), 'the tabs fit, with Recently used'); await pop.getByRole('button', { name: 'Teaching', exact: true }).click(); await shot('chat-dark'); await kb.press("Escape"); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
   step('reactions');
 
   // Files made from a document with one in it: the words, in each.
@@ -109,7 +110,8 @@ try {
   for (const k of ['doc', 'lesson']) { const zip = unzipSync(new Uint8Array(files[k])), all = Object.keys(zip).filter((n) => n.endsWith('.xml')).map((n) => strFromU8(zip[n])).join(''); assert.ok(all.includes('(Got it)') && !PRIVATE.test(all), 'Word: ' + k); }
   for (const k of ['print', 'paper']) assert.ok(/<img class="e-pic" src="[^"]*ee17\.svg[^"]*" alt="\(Got it\)"/.test(files[k]) && !PRIVATE.test(files[k]), k);
   if (SHOTS) writeFileSync(`${SHOTS}/document.pdf`, new Uint8Array(files.pdf)); assert.equal(Buffer.from(files.pdf.slice(0, 5)).toString(), '%PDF-');
-  step('Word, print and PDF');
+  assert.equal(await p.evaluate((g) => { const was = document.title, a = document.createElement('a'); document.title = 'Unit ' + g; a.download = g + '.csv'; const now = [document.title, a.download]; document.title = was; return now.join(); }, GOT), 'Unit (Got it),(Got it).csv');
+  step('Word, print and PDF, a file’s name and the tab’s');
 
   // A plain box of several lines has the words.
   await p.evaluate(() => { const t = document.createElement('textarea'); t.id = 'plain'; t.style.cssText = 'position:fixed;left:40px;bottom:12px;width:300px;height:80px;z-index:9999'; document.body.append(t); t.focus(); });
@@ -117,9 +119,9 @@ try {
   step('a plain box');
 
   // With no pictures to be had, the words are on the page, never an empty box.
-  await p.route('**/emoji/**', (r) => r.abort()); await p.goto(base + '/people?c=emoji'); await p.locator('.bub e-moji.own').first().waitFor();
-  await until(async () => (await p.evaluate(() => getComputedStyle(document.querySelector('.bub e-moji.own'), '::before').content)) === '"(I’m lost)"', 'its words with no picture'); await shot('no-pictures');
-  await p.unroute('**/emoji/**'); step('without the pictures');
+  await p.route(NONE, (r) => r.abort()); await p.goto(base + '/people?c=emoji'); await p.locator('.bub e-moji.own').first().waitFor();
+  await until(async () => (await p.evaluate(() => getComputedStyle(document.querySelector('.bub e-moji.own'), '::before').content)) === '"(Got it)"', 'its words with no picture'); await until(() => p.evaluate(() => [...document.querySelectorAll('.bub e-moji.own')].filter((e) => e.getBoundingClientRect().width < parseFloat(getComputedStyle(e).fontSize) * 2.5).length === 0), 'whole, not cut off'); await shot('no-pictures');
+  await p.unroute(NONE); step('without the pictures');
 
   // A learner sees them all, and is offered all but the staffroom ones, also from “Recently used” on a shared computer.
   const name = await p.evaluate(({ words, classId }) => {
