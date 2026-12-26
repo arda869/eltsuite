@@ -112,6 +112,7 @@ export const JOB_MODEL = {
   teaching_dialogue: 'gpt-6.1-sol', // candidate: Terra
   classroom_video_plan: 'gpt-6.1-sol', // candidate: Terra
   speaking_feedback: 'gpt-6.1-sol', // test both
+  pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
 };
 
@@ -156,6 +157,7 @@ const actions = [
   ['teaching_dialogue', 'Teaching dialogues', 'Write dialogue scripts for recordings.', 'suite'],
   ['classroom_video_plan', 'Video planning', 'Prepare the script and scene plan for a video.', 'suite'],
   ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
+  ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);

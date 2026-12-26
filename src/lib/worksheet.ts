@@ -178,7 +178,7 @@ function withIds(content: JSONContent): JSONContent {
 }
 // Elements that only work on a screen, by name, for the note in the worksheet view.
 /** What a slide draws in its own way, not as paper does (src/slides/live.ts). */
-const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
+const LIVE = new Set(['miniGame', 'communicativeActivity', 'randomPick', 'flashDeck', 'cueCards', 'board', 'collab', 'upload', 'speakingPractice', 'pronunciation', 'bankLink', 'investigation', 'classroomGame', 'lessonLink', 'poll', 'refList', 'drawBoard', 'linkCard', 'pdfBlock', 'tt', 'studioForm']);
 const ONLINE: Record<string, string> = { mcq: 'Quiz', reveal: 'Reveal', phonChart: 'Phonemic chart', phonCard: 'Sound card', lessonLink: 'Link to another task', refList: 'Reference list', stress: 'Word stress', poll: 'Poll' };
 
 export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').LessonStyle = 'adult'): WsTask {

@@ -8,7 +8,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 // True while the teacher has long answers to read or corrections to look at. The Classes
 // list asks for these answers only (src/lib/needs.ts keeps the same rule).
 export const waitingFor = (toMark, marks, corrections) =>
-  (toMark ?? []).some(id => marks?.[id]?.score == null)
+  (toMark ?? []).some(id => marks?.[id]?.score == null && marks?.[id]?.sent !== true)
   || Object.values(corrections ?? {}).some(c => c?.status === 'resubmitted');
 
 const some = o => Object.keys(o ?? {}).length > 0;
@@ -19,7 +19,7 @@ const hasGiven = g => some(g?.marks) || some(g?.corrections);
 export function joinMark(kept, later) {
   if (!kept || !later) return later ?? kept;
   const points = later.score == null ? kept : later, max = points.max ?? kept.max ?? later.max;
-  return { score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}) };
+  return { score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}), ...(later.sent || kept.sent ? { sent: true, say: later.say ?? kept.say ?? [] } : {}) };
 }
 export function joinGiven(kept, later) {
   const marks = { ...(kept?.marks ?? {}) };

@@ -319,7 +319,7 @@ export function trimmed(nodes: Node[]): Node[] {
 }
 
 // These carry an id of their own: a question without one would show its answer to learners.
-const HAS_ID = new Set(['picture', 'gap', 'mcq', 'choice', 'dropgap', 'match', 'order', 'writing', 'pq', 'survey', 'flashDeck', 'miniGame', 'randomPick', 'communicativeActivity', 'board', 'drawBoard', 'timeline', 'chart', 'map', 'calendar', 'clock', 'cueCards', 'mediaBrief', 'picturePanels', 'diagram', 'diagramCell', 'subTask', 'speakingPractice', 'upload', 'collab', 'investigation', 'classroomGame', 'gameBlock', 'tt', 'reflect']);
+const HAS_ID = new Set(['picture', 'gap', 'mcq', 'choice', 'dropgap', 'match', 'order', 'writing', 'pq', 'survey', 'flashDeck', 'miniGame', 'randomPick', 'communicativeActivity', 'board', 'drawBoard', 'timeline', 'chart', 'map', 'calendar', 'clock', 'cueCards', 'mediaBrief', 'picturePanels', 'diagram', 'diagramCell', 'subTask', 'speakingPractice', 'pronunciation', 'upload', 'collab', 'investigation', 'classroomGame', 'gameBlock', 'tt', 'reflect']);
 export const withIds = (nodes: Node[], id: () => string): Node[] => nodes.map((n) => {
   const need = HAS_ID.has(n.type ?? '') && !n.attrs?.id, key = n.type === 'collab' && !n.attrs?.docKey;
   return need || key || n.content ? { ...n, ...(need || key ? { attrs: { ...n.attrs, ...(need ? { id: id() } : {}), ...(key ? { docKey: id() + id() } : {}) } } : {}), ...(n.content ? { content: withIds(n.content, id) } : {}) } : n;

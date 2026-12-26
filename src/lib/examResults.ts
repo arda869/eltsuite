@@ -17,7 +17,7 @@ const GRACE_MS = 60_000; // EXAM_GRACE_MS, which can't be imported here without 
 export function joinMark(kept: Mark | undefined, later: Mark | undefined): Mark | undefined {
   if (!kept || !later) return later ?? kept;
   const points = later.score == null ? kept : later, max = points.max ?? kept.max ?? later.max;
-  return { score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}) };
+  return { score: points.score ?? null, ...(max == null ? {} : { max }), comment: later.comment?.trim() ? later.comment : kept.comment ?? '', ...(points.crit ? { crit: points.crit } : {}), ...(later.sent || kept.sent ? { sent: true, say: later.say ?? kept.say ?? [] } : {}) };
 }
 export function joinGiven(kept: Given | undefined, later: Given | undefined): Required<Given> {
   const marks = { ...(kept?.marks ?? {}) };

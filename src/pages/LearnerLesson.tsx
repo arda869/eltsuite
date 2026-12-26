@@ -56,6 +56,7 @@ import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
 import { isHandedIn, mergeKey } from '../lib/questions';
+import { isMarked } from '../lib/needs';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -693,7 +694,7 @@ export function LearnerLesson() {
   const result = key ? scoreTask(qs, key, responses) : { score: 0, total: 0, hasWriting: false };
   const neutralResult = checked && key && result.total === 0 && qs.some(q => key[q.id]?.ungraded || q.type === 'miniGame' || openQuestionIds.has(q.id));
   const score = result.score;
-  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
+  const unmarked = key ? qs.filter((q) => !['writing', 'reflect', 'upload', 'pronunciation', 'miniGame'].includes(q.type) && !key[q.id]?.ungraded && isAnswered(standing(task?.content, responses)[q.id]) && scoreQuestion(key[q.id], responses[q.id]).max === 0).length : 0;
   const retryMode = task?.afterCheck === 'retry';
   const prevOpen = [...tasks.slice(0, Math.max(0, index))].reverse().find((t) => !t.locked && t.kind !== 'section');
   const nextOpen = tasks.slice(index + 1).find((t) => !t.locked && t.kind !== 'section');
@@ -1071,7 +1072,7 @@ export function LearnerLesson() {
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
-                ) : examState === 'released' && checked && toMark.some((id) => marks[id]?.score == null) ? (
+                ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
                   <span className="hint" role="status">{tr('Your teacher is still marking this part.')}</span>
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>

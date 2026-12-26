@@ -4,11 +4,11 @@ import type {JSONContent} from '@tiptap/react';
 import {TaskRenderer} from '../components/TaskRenderer';
 import type {Responses} from '../lib/questions';
 import {nativeTask} from '../../functions/ai/activities.js';
-const deferred=new Set(['collab','speakingPractice','survey','board','drawBoard','upload']);
+const deferred=new Set(['collab','speakingPractice','pronunciation','survey','board','drawBoard','upload']);
 const paragraph=(text:string):JSONContent=>({type:'paragraph',content:[{type:'text',text}]});
 function sandbox(node:JSONContent):JSONContent {
  if(deferred.has(node.type??'')){
-  const a=node.attrs??{},label=({collab:'Shared document',speakingPractice:'AI conversation',survey:'Survey',board:'Shared board',drawBoard:'Drawing board',upload:'File upload'} as Record<string,string>)[node.type!];
+  const a=node.attrs??{},label=({collab:'Shared document',speakingPractice:'AI conversation',pronunciation:'Pronunciation',survey:'Survey',board:'Shared board',drawBoard:'Drawing board',upload:'File upload'} as Record<string,string>)[node.type!];
   const lines=[label,a.title,a.prompt,a.scenario,a.start?.content?.map((n:JSONContent)=>n.content?.map(t=>t.text??'').join('')).join('\n'),...(a.questions??[]).map((q:{prompt:string})=>q.prompt),'This classroom tool becomes available after adding the task.'].filter(Boolean);
   return {type:'blockquote',content:lines.map(x=>paragraph(String(x)))};
  }

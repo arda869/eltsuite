@@ -4,7 +4,7 @@
 import { questionIds, scoreQuestion } from '../learning/question-core.js';
 
 /** Question types that can't be marked in a race. They are left out of live slides. */
-const UNSCORED = new Set(['writing', 'reflect', 'upload', 'miniGame']);
+const UNSCORED = new Set(['writing', 'reflect', 'upload', 'pronunciation', 'miniGame']);
 export const SECONDS = [5, 10, 20, 30, 45, 60, 90, 120, 240];
 export const DEFAULT_SECONDS = 20;
 /** Seconds of 3, 2, 1 before each question opens. */

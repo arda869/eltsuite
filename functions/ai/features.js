@@ -3,6 +3,6 @@ export const AI_FEATURES = [
  ['coach','Learning reports',12],['help','AI help',30],['speech','Voice generation',100],['transcription','Transcription',100],['dialogue','Dialogue drafts',30],
  ['lyrics','Lyric drafts',10],['song','Songs',3],['videoPlan','Video plans',10],['videoScene','Video scenes',24],['videoImage','Video reference images',10],
  ['designerImage','Definition pictures',10],['definitions','Teaching definitions',30],['paperInstructions','Paper instructions',60],['flashcards','Flashcard drafts',30],['linguistics','Applied linguistics analysis',12],
- ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10],
+ ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10],['pronunciation','Pronunciation suggestions',120],
  ['aiRoutingCheck','AI model connection checks',20,true],['videoConvert','Videos made into MP4',40,true]
 ].map(([id,label,defaultLimit,internal])=>({id,label,defaultLimit,...(internal?{internal:true}:{})}));

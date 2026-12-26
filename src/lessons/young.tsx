@@ -83,7 +83,7 @@ export function youngAction(content: JSONContent | null | undefined): YoungActio
       case 'dropgap': case 'wordbank': found = 'drag'; return;
       case 'match': found = 'match'; return;
       case 'order': found = 'order'; return;
-      case 'speakingPractice': found = 'speak'; return;
+      case 'speakingPractice': case 'pronunciation': found = 'speak'; return;
       case 'drawBoard': case 'board': found = 'draw'; return;
       case 'pq': found = PACK_ACTION[String(n.attrs?.kind)] ?? 'tap'; return;
       case 'media': case 'inlineMedia': case 'offlineMedia': media = true; break;

@@ -11,6 +11,7 @@ export const SOURCES = {
  elevenlabs: 'https://elevenlabs.io/pricing/api',
  anthropic: 'https://platform.claude.com/docs/en/about-claude/pricing',
  runway: 'https://docs.dev.runwayml.com/guides/pricing/',
+ azure: 'https://azure.microsoft.com/en-gb/pricing/details/cognitive-services/speech-services/',
  eltsuite: 'https://cloud.google.com/run/pricing',
 };
 export const RATE_CARD = {
@@ -59,6 +60,9 @@ export const RATE_CARD = {
  'lyria-3-clip-preview': {provider:'google',song:0.04},
  'lyria-3.5': {provider:'google',song:0.08},
  'gen4.5': {provider:'runway',videoSecond:0.12},
+ // UNCONFIRMED: about 1.32 USD an hour of sound, from public figures. Check it on the provider's price page for our region
+ // before suggestions are switched on.
+ 'azure-pronunciation': {provider:'azure',estimatedMinute:1.32/60,estimateReason:'The price is not confirmed yet.'},
  // Our own server, while it turns a video into an MP4: two processors and 2 GiB, by the second.
  'ffmpeg-h264': {provider:'eltsuite',conversionSecond:2*0.000024+2*0.0000025},
 };
