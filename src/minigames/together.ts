@@ -7,6 +7,12 @@ import type { MiniPerson } from './MiniPlayer';
 
 /** Said on the document when a game takes the whole screen or gives it back, so what lies over the task can follow. */
 export const MINI_WHOLE = 'mini-whole';
+/** Said on the thing itself when a key acts on it, so the others in the copy see it as they see a click (Pointing.tsx): an
+ * answer's number, a first letter, an arrow that steers. Say it before the key changes the thing or takes it away.
+ * moved: they are only there now, as when a pointer goes over it. x, y: where on the screen, when it isn't the middle. */
+export const MINI_KEYED = 'mini-keyed';
+export type Keyed = { moved?: boolean; x?: number; y?: number };
+export const keyed = (el: Element | null | undefined, detail: Keyed | null = null) => { el?.dispatchEvent(new CustomEvent<Keyed | null>(MINI_KEYED, { bubbles: true, detail })); };
 
 /** One line of the class leaderboard. s: the score. me: the learner who reads it. */
 export type MiniPlace = { n: string; s: number; me?: 1 };
