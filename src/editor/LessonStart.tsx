@@ -61,7 +61,8 @@ export function useLessonStartHidden() {
   return value;
 }
 
-// Once a lesson has been started (an option chosen, or anything typed), its panel stays away.
+// Once a lesson has been started (there is something in its task), its panel stays away. Choosing a way to start isn’t
+// enough: a window that is closed again leaves the task as empty as it was.
 const doneKey = (lesson: string) => 'll.lessonStart.done.' + lesson;
 const isDone = (lesson: string) => { try { return localStorage.getItem(doneKey(lesson)) === '1'; } catch { return false; } };
 const markDone = (lesson: string) => { try { localStorage.setItem(doneKey(lesson), '1'); } catch { /* fine */ } };
@@ -71,7 +72,7 @@ const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImport, onOwnAi, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
@@ -80,6 +81,8 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImp
   blank: boolean;
   /** Whether it has its first item: the row of things to add stays until then. */
   hasItem?: boolean;
+  /** A task from AI on its way to this place (ai/DraftLine). */
+  draft?: ReactNode;
   onAi?: () => void;
   onImport?: () => void;
   onOwnAi?: () => void;
@@ -96,8 +99,6 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImp
   useEffect(() => { if (blank) setFresh(lesson); }, [blank, lesson]);
   const ways = !done && blank;
   if (hide || (!ways && (hasItem || fresh !== lesson))) return null;
-  const finish = () => { markDone(lesson); setDone(true); };
-  const choose = (run: () => void) => () => { finish(); run(); };
   const editor = (): Editor | null => {
     const host = root.current?.closest('.frame-inner, .lf-task, .rhe-task, .task-frame') ?? document;
     return ((host.querySelector('.frame-body .ProseMirror') ?? host.querySelector('.ProseMirror')) as (HTMLElement & { editor?: Editor }) | null)?.editor ?? null;
@@ -118,13 +119,14 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, onAi, onImp
   ] as Card[]).filter(card => !!card.run);
   return (
     <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>
+      {draft}
       <p className="lesson-start__slash"><kbd>/</kbd> adds any question type or activity where the cursor is.</p>
       {ways && <div className="lesson-start__head">
         <span className="lesson-start__kicker">Or start with</span>
         <button type="button" className="lesson-start__hide" onClick={() => setLessonStartHidden(true)} title="You can bring them back in Settings, Teaching">Hide these</button>
       </div>}
       {ways && cards.length > 0 && <div className="lesson-start__cards">
-        {cards.map(card => <button type="button" key={card.key} className={'lesson-start__card is-' + card.key} onClick={choose(card.run!)}>
+        {cards.map(card => <button type="button" key={card.key} className={'lesson-start__card is-' + card.key} onClick={card.run}>
           <span className="lesson-start__icon" aria-hidden="true">{card.icon}</span>
           <span><strong>{card.title}</strong><small>{card.detail}</small></span>
         </button>)}

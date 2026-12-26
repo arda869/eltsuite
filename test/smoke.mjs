@@ -2406,6 +2406,81 @@ const J = {
     if(await title.inputValue()!=='Manual task regression')throw Error('Manual task did not persist');
     return s;
   },
+  'Lesson files: Import a task and Make a task with AI are offered as in a class, and the task arrives with its answers':async b=>{
+    const s=await session(b);
+    await s.p.setViewportSize({width:1280,height:640});
+    await s.p.evaluate(async()=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');await setDoc(doc({},'aiPilot','teacher1'),{enabled:true});
+      const file=o=>({owner:'teacher1',ownerName:'Arda',title:'My lesson',kind:'lesson',standaloneLesson:true,docKey:'k',members:{},memberIds:[],createdAt:Date.now(),updatedAt:Date.now(),...o});
+      await setDoc(doc({},'sharedDocs','import-file'),file({}));await setDoc(doc({},'sharedDocs','their-file'),file({owner:'teacher2',members:{teacher1:{role:'edit',name:'Arda'}},memberIds:['teacher1']}));});
+    await s.p.goto(`${BASE}/doc/import-file`);
+    await see(s.p,'.lesson-start','the ways to start a lesson file',30000);
+    const cards=await s.p.locator('.lesson-start__card').allInnerTexts();
+    if(!/^Make a task with AI/.test(cards[0])||!/^(Import a task|Paste a task)/.test(cards[1])||!cards.some(c=>/^Import a task/.test(c)))throw Error('A lesson file does not offer the ways to start a class lesson has: '+cards.join(' | '));
+    // Add a task has both too.
+    await s.p.locator('.task-insert').last().locator('summary').click();
+    const add=s.p.getByRole('dialog',{name:'Add a task'});
+    for(const name of ['Make a task with AI','Import a task'])if(!await add.getByRole('tab',{name}).count())throw Error('Add a task in a lesson file has no '+name);
+    await add.getByRole('button',{name:'Cancel',exact:true}).click();
+    // A window closed again leaves the ways to start where they were.
+    await s.p.locator('.lesson-start__card').filter({hasText:'Import a task'}).click();
+    const dialog=s.p.getByRole('dialog',{name:'Import a task'});await dialog.waitFor();
+    await dialog.getByRole('button',{name:'Close',exact:true}).click();await dialog.waitFor({state:'detached'});
+    await see(s.p,'.lesson-start__card','the ways to start, after closing Import a task');
+    await s.p.locator('.lesson-start__card').filter({hasText:'Import a task'}).click();await dialog.waitFor();
+    await dialog.getByLabel('Upload existing materials').setInputFiles({name:'Invitation.txt',mimeType:'text/plain',buffer:Buffer.from('Read the invitation. The party is on Saturday.')});
+    await dialog.getByRole('region',{name:'Selected source'}).getByText('Invitation.txt').waitFor();
+    await dialog.getByRole('button',{name:'Next: mark the part'}).click();
+    // The permission to tick is in view above the button without scrolling, on a small screen too.
+    const permit=dialog.locator('.mi-permit'),make=dialog.getByRole('button',{name:'Make the task'});
+    const [tick,btn]=await Promise.all([permit.boundingBox(),make.boundingBox()]);
+    if(!tick||!btn||tick.y+tick.height>btn.y+1||tick.y+tick.height<btn.y-60)throw Error('The permission is not in view above the button: '+JSON.stringify({tick,btn}));
+    if(!await permit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}))throw Error('Something covers the permission.');
+    await permit.getByRole('checkbox').check();await make.click();
+    await dialog.getByText('Review your rebuilt task and private key').waitFor({timeout:30000});
+    await dialog.getByLabel('I’ve checked the content, answer keys and import notes.').check();
+    if(await dialog.getByText(/hidden/i).count())throw Error('A lesson file has no learners, so nothing in it is hidden: '+await dialog.getByText(/hidden/i).first().innerText());
+    await dialog.getByText('Adds a new task to this lesson.').waitFor();
+    await dialog.getByRole('button',{name:'Add reviewed task'}).click();
+    await s.p.locator('.task-row.on').filter({hasText:'Read the invitation'}).waitFor({timeout:30000});
+    // It took the empty task's place, with its answers and notes in the file.
+    await s.p.waitForFunction(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),own=Object.keys(fs).filter(k=>/^sharedDocs\/import-file\/tasks\/[^/]+$/.test(k));return own.length===1&&JSON.stringify(fs[own[0]].content).includes('Saturday')&&Object.keys(fs).some(k=>k.startsWith('sharedDocs/import-file/taskNotes/import-task'));},null,{timeout:15000});
+    // In a colleague's file both would be refused, so neither is offered.
+    await s.p.goto(`${BASE}/doc/their-file`);await see(s.p,'.lesson-start','the ways to start a colleague’s lesson file',30000);
+    if(await s.p.locator('.lesson-start__card').filter({hasText:/^(Import a task|Make a task with AI)/}).count())throw Error('A colleague’s lesson file offers what only its owner can do.');
+    return s;
+  },
+  'AI change: Undo takes it back like any edit, then the typing before it, and Redo brings it again':async b=>{
+    const s=await session(b);
+    await s.p.evaluate(async()=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');await setDoc(doc({},'aiPilot','teacher1'),{enabled:true});});
+    const P=text=>({type:'paragraph',content:[{type:'text',text}]});
+    await s.p.evaluate(async({c,i,content})=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');
+      await setDoc(doc({},'classes',c,'items','undo-ai'),{type:'lesson',title:'Undo AI',order:92,hidden:false,taskCount:1});
+      await setDoc(doc({},'classes',c,'items','undo-ai','tasks','one'),{kind:'task',title:'My task',instructions:'Read it.',content,order:0,hidden:false});
+      localStorage.setItem('mockLessonToolEdit',JSON.stringify({title:'A better task',instructions:'Read it twice.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Changed by AI.'}]}]},notes:'Ask why.'}));
+    },{c:s.demo.classId,i:s.demo.itemId,content:{type:'doc',content:[P('First words.')]}});
+    await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/undo-ai`);
+    const text=s.p.locator('.frame-body .task-editor .ProseMirror').first(),title=s.p.getByRole('textbox',{name:'Task title',exact:true});
+    await text.getByText('First words.').click();await s.p.keyboard.press('End');await s.p.keyboard.type(' Typed by me.');
+    await s.p.waitForFunction(c=>JSON.stringify(JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/undo-ai/tasks/one`]).includes('Typed by me'),s.demo.classId,{timeout:15000});
+    await openPlanning(s.p);await aiJob(s.p,'Change with AI').click();
+    const dialog=s.p.getByRole('dialog').last();
+    await dialog.getByRole('textbox').first().fill('Make it better');
+    await dialog.getByRole('button',{name:'Change the task',exact:true}).click();
+    await dialog.getByRole('button',{name:'Use the new version',exact:true}).click({timeout:20000});
+    const is=async(words,name,what)=>{const ok=await s.p.waitForFunction(([w,n])=>document.querySelector('.frame-body .task-editor .ProseMirror')?.innerText.trim()===w&&document.querySelector('input[aria-label="Task title"]')?.value===n,[words,name],{timeout:8000}).then(()=>true,()=>false);if(!ok)throw Error(`${what}: “${await text.innerText()}”, “${await title.inputValue()}”`);};
+    await is('Changed by AI.','A better task','The AI change did not arrive');
+    // The notice goes; the change can still be taken back in the words themselves.
+    const toast=s.p.locator('.toast').filter({hasText:'Your task is changed.'});await toast.waitFor();await toast.waitFor({state:'detached',timeout:30000});
+    await text.click();await s.p.keyboard.press('Control+z');
+    await is('First words. Typed by me.','My task','Undo did not take the AI change back');
+    if(await s.p.getByText('Read it twice.').count())throw Error('Undo left the AI instruction.');
+    await s.p.keyboard.press('Control+z');await is('First words.','My task','Undo did not reach the typing before the AI change');
+    await s.p.keyboard.press('Control+Shift+z');await s.p.keyboard.press('Control+Shift+z');await is('Changed by AI.','A better task','Redo did not bring the AI change again');
+    await s.p.keyboard.press('Control+z');await is('First words. Typed by me.','My task','Undo after Redo');
+    // What is saved is what is on the page.
+    await s.p.waitForFunction(c=>{const fs=JSON.parse(localStorage.getItem('mockfs')),t=fs[`classes/${c}/items/undo-ai/tasks/one`];return t.title==='My task'&&t.instructions==='Read it.'&&JSON.stringify(t.content).includes('Typed by me')&&!JSON.stringify(fs[`classes/${c}/items/undo-ai/tasks/one/private/notes`]??{}).includes('Ask why');},s.demo.classId,{timeout:15000});
+    return s;
+  },
   'New task: blank and import choices remain available before AI starts':async b=>{
     const s=await session(b);
     await s.p.evaluate(async()=>{const {doc,setDoc}=await import('/test/mock/firestore.ts');await setDoc(doc({},'aiPilot','teacher1'),{enabled:true});});
@@ -2415,9 +2490,13 @@ const J = {
     await insert.locator('summary').click();
     const addTask=s.p.getByRole('dialog',{name:'Add a task'});
     await addTask.getByRole('button',{name:'New task',exact:true}).waitFor();
-    await addTask.getByRole('tab',{name:'Import a task'}).click();
+    // The arrow keys only move along the list. Pressing Import a task opens its window at once.
+    await addTask.getByRole('tab',{name:'New task'}).press('ArrowDown');
+    for(let i=0;i<6&&!await addTask.getByRole('tab',{name:'Import a task'}).getAttribute('aria-selected').then(v=>v==='true');i++)await s.p.keyboard.press('ArrowDown');
     await addTask.getByRole('button',{name:'Import a task',exact:true}).waitFor();
-    await addTask.getByRole('button',{name:'Cancel',exact:true}).click();
+    await addTask.getByRole('tab',{name:'Import a task'}).click();
+    const importing=s.p.getByRole('dialog',{name:'Import a task'});await importing.waitFor();await addTask.waitFor({state:'detached'});
+    await importing.getByRole('button',{name:'Close',exact:true}).click();await importing.waitFor({state:'detached'});
     await openPlanning(s.p);
     await aiJob(s.p,'Make a task with AI').click();
     const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});

@@ -17,3 +17,6 @@
 .mi-region-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
 .mi-region > textarea { min-width: 0; width: 100%; box-sizing: border-box; font: 13px/1.5 var(--sans); }
 .mi-win .mi-main > .mi-actions { margin-bottom: 0; }
+/* The permission to tick stays in view just above the button while the rest of the step scrolls. */
+.mi-permit { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: baseline; gap: 8px; margin: 16px 0 0; padding: 12px 0; border-top: 1px solid var(--hair); background: var(--paper, #fff); line-height: 1.45; }
+.mi-permit > input { flex: none; }

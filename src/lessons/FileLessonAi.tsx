@@ -29,10 +29,12 @@ const EXAMPLES: Record<Mode, string[]> = {
   differentiate: ['Add a word bank and one worked example', 'Take the help away and ask for full sentences', 'A shorter text with the same questions'],
   answers: ['Accept both British and American spelling', 'Keep model answers under 20 words'],
 };
+/** A new task being made while its window is closed: `open` shows the window again. */
+export type AiDraft = { state: 'making' | 'ready' | 'failed'; open: () => void };
 export const FILE_AI_NEXT = 'elt:file-lesson-ai-next';
 // `onTiles`: the lesson's menus show the jobs (Tools), so there's no Actions button in the bar; the
 // windows still open from here.
-export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen, onApplied, onOwnAi, onTiles }: { fileId: string; selectedTaskId?: string; selectedTask?: { title?: string; instructions?: string; content?: JSONContent | null }; beforeOpen: () => Promise<void>; onApplied: (taskId: string) => void; onOwnAi?: () => void; onTiles?: (tiles: ActionTile[]) => void }) {
+export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen, onApplied, onOwnAi, onTiles, onDraft }: { fileId: string; selectedTaskId?: string; selectedTask?: { title?: string; instructions?: string; content?: JSONContent | null }; beforeOpen: () => Promise<void>; onApplied: (taskId: string, mode: Mode) => void; onOwnAi?: () => void; onTiles?: (tiles: ActionTile[]) => void; /** A new task on its way, with its window closed. */ onDraft?: (draft: AiDraft | null) => void }) {
   const enabled = useAiPilot();
   const live = useLiveAi();
   const menu = useRef<HTMLDetailsElement>(null);
@@ -46,11 +48,12 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
   const [draftFailed, setDraftFailed] = useState(false);
   const [result, setResult] = useState<Draft | null>(null);
   const [requestId, setRequestId] = useState('');
+  const [seen, setSeen] = useState(false); // the teacher has looked at how it ended and closed the window
   const storageKey = `file-lesson-ai:${fileId}`;
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-      if (saved?.requestId && saved?.mode) { setMode(saved.mode); setRequestId(saved.requestId); }
+      if (saved?.requestId && saved?.mode) { setMode(saved.mode); setRequestId(saved.requestId); setSeen(!!saved.seen); }
     } catch { /* An invalid local draft reference is ignored. */ }
   }, [storageKey]);
   useEffect(() => {
@@ -69,7 +72,12 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
     const timer = window.setInterval(() => void poll(), 4000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [busy, draftFailed, fileId, mode, requestId, result]);
-  const close = () => setDialogOpen(false);
+  const close = () => {
+    setDialogOpen(false);
+    if (!mode || !requestId || !(ready || draftFailed)) return;
+    setSeen(true);
+    try { localStorage.setItem(storageKey, JSON.stringify({ requestId, mode, seen: true })); } catch { /* fine */ }
+  };
   // The blank lesson's “Make a task with AI” card opens the same window.
   useEffect(() => {
     const f = () => open('next');
@@ -78,13 +86,13 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
   });
   const open = (next: Mode) => {
     if (!enabled || busy) return;
-    setMode(next); setDialogOpen(true); setDirection(''); setMinutes('0'); setResult(null); setError(''); setDraftFailed(false); setRequestId('');
+    setMode(next); setDialogOpen(true); setDirection(''); setMinutes('0'); setResult(null); setError(''); setDraftFailed(false); setRequestId(''); setSeen(false);
     try { localStorage.removeItem(storageKey); } catch { /* fine */ }
   };
   const draft = async () => {
     if (!mode || busy) return;
     if (mode === 'edit' && !direction.trim()) { setError('Describe the changes you want above Generate draft.'); return; }
-    setBusy(true); setError(''); setDraftFailed(false);
+    setBusy(true); setError(''); setDraftFailed(false); setSeen(false);
     const id = crypto.randomUUID();
     try {
       await beforeOpen();
@@ -107,7 +115,7 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
       const reply = (await call({ action: 'fileTaskAiApply', fileId, requestId })).data;
       if (!reply.applied) throw Error('The draft could not be applied.');
       localStorage.removeItem(storageKey);
-      onApplied(reply.taskId ?? ''); setMode(null); setDialogOpen(false); setResult(null); setRequestId('');
+      onApplied(reply.taskId ?? '', mode!); setMode(null); setDialogOpen(false); setResult(null); setRequestId('');
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
@@ -122,6 +130,9 @@ export function FileLessonAi({ fileId, selectedTaskId, selectedTask, beforeOpen,
           ...(mode && requestId && !dialogOpen ? [{ id: 'resume', icon: 'history', name: 'Resume AI draft', what: 'Go back to the draft you started.', onClick: () => setDialogOpen(true) }] : []),
           ...(onOwnAi ? [{ id: 'own-ai', icon: 'copyall', name: 'Use your own AI…', what: 'Copy this task for the AI chat you use, then bring its answer back.', onClick: onOwnAi }] : []),
         ];
+  const drafting = mode === 'next' && requestId && !dialogOpen && !seen ? (draftFailed ? 'failed' : result ? 'ready' : 'making') : null;
+  const tell = useRef(onDraft); tell.current = onDraft;
+  useEffect(() => { tell.current?.(drafting && { state: drafting, open: () => setDialogOpen(true) }); }, [drafting]);
   const report = useRef(onTiles); report.current = onTiles;
   const latest = useRef(tiles); latest.current = tiles;
   useEffect(() => { report.current?.(latest.current.map(t => ({ ...t, onClick: () => latest.current.find(x => x.id === t.id)?.onClick() }))); }, [enabled, busy, selectedTaskId, mode, requestId, dialogOpen, !!onOwnAi]); // eslint-disable-line react-hooks/exhaustive-deps

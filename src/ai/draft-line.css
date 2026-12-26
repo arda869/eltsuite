@@ -1,0 +1,4 @@
+.ai-draft-line { display: flex; align-items: baseline; gap: 8px; margin: 0 0 16px; font: 13px/1.45 var(--sans); color: var(--muted); }
+.ai-draft-line > :first-child { flex: none; align-self: center; }
+.ai-draft-line > button { flex: none; border: 0; padding: 0; background: none; font: inherit; font-weight: 600; color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.task-list > .ai-draft-line { margin: 8px 12px; font-size: 12.5px; }

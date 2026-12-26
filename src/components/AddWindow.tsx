@@ -11,7 +11,7 @@ import './add-window.css';
 // what is chosen and holds the settings and the main button, which names what happens and how many
 // (“Add 3 pictures”). One fixed size whatever the source. Drop files anywhere on it to upload.
 
-export type AddSource<K extends string> = { k: K; label: string; icon: string; about?: string; disabled?: boolean; sep?: boolean };
+export type AddSource<K extends string> = { k: K; label: string; icon: string; about?: string; disabled?: boolean; sep?: boolean; /** Pressing it does this at once. The arrow keys only show its page. */ act?: () => void };
 
 export function AddWindow<K extends string>({ title, kicker, heading, sources, source, onSource, onClose, children, options, status, onDropFiles, wide, head, railLabel = 'Where from', closeDisabled, size, search, sub, railFoot, initial, onKey, className = '' }: {
   title: string;

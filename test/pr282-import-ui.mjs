@@ -37,7 +37,6 @@ try {
   const insert = page.locator('.task-insert').last();
   await insert.locator('summary').click();
   await page.getByRole('tab', { name: 'Import a task' }).click();
-  await page.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'Import a task' }).click();
   const dialog = page.getByRole('dialog', { name: 'Import a task' });
   await dialog.waitFor();
 
@@ -120,6 +119,9 @@ try {
   const fs = await page.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
   const taskPath = Object.keys(fs).find(key => key.startsWith(`classes/${demo.classId}/items/${demo.itemId}/tasks/`) && fs[key].title === 'Read the invitation');
   assert.ok(taskPath, 'reviewed task is saved in the lesson');
+  // The window says the new task is hidden from learners: it is, and its row says so.
+  assert.equal(fs[taskPath].hidden, true, 'an imported task waits, hidden, until the teacher shows it');
+  assert.match(await page.locator('.task-list .task-row').filter({ hasText: 'Read the invitation' }).innerText(), /hidden/i);
   assert.ok(Object.values(fs[`${taskPath}/private/key`] ?? {}).some(entry => JSON.stringify(entry).includes('Saturday')), 'mocked private key is saved separately');
   const walk = node => [node, ...(node.content ?? []).flatMap(walk)];
   const publicGap = walk(fs[taskPath].content).find(node => node.type === 'gap');
@@ -128,7 +130,6 @@ try {
   // becomes an editable task, and its blank key cannot mark a guess wrong.
   await page.locator('.task-insert').last().locator('summary').click();
   await page.getByRole('tab', { name: 'Import a task' }).click();
-  await page.getByRole('button', { name: 'Import a task' }).last().click();
   const noKeyDialog = page.getByRole('dialog', { name: 'Import a task' });
   await noKeyDialog.getByLabel('Upload existing materials').setInputFiles({ name: 'Listening.txt', mimeType: 'text/plain', buffer: Buffer.from('NOKEY_IMPORT_VERIFICATION\nListen and complete the missing word.') });
   await noKeyDialog.getByRole('region', { name: 'Selected source' }).getByText('Listening.txt').waitFor();
