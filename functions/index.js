@@ -64,6 +64,7 @@ export { recordingLyrics, recordingSong, recordingSongResult, recordingSongLesso
 export { recordingSpeech, recordingTranscript, recordingVoiceOptions } from './speech/index.js';
 export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
+export { writingFeedback } from './writing/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
 const OWNER = 'ardanurioglu@gmail.com';
 

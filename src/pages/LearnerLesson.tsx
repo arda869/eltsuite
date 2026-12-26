@@ -1,3 +1,4 @@
+import { isMarked } from '../lib/needs';
 import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
@@ -1071,7 +1072,7 @@ export function LearnerLesson() {
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" role="status">{tr('Your teacher has your answers.')}</span>
-                ) : examState === 'released' && checked && toMark.some((id) => marks[id]?.score == null) ? (
+                ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
                   <span className="hint" role="status">{tr('Your teacher is still marking this part.')}</span>
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>

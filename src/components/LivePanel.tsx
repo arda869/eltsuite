@@ -28,6 +28,8 @@ import { useAuth } from '../lib/auth';
 import { addAnnotation, removeAnnotation, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
+import { Link } from 'react-router-dom';
+import { isMarked } from '../lib/needs';
 import { criteriaOf, markFrom, markShown, outOf } from '../lib/rubric';
 import { useClassAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
@@ -371,7 +373,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
           {qs.map((q) => {
             const p = pct(q.id);
             return (
-              <button key={q.id} type="button" className={'lg-head lg-q' + (focus === q.id ? ' on' : '')} onClick={() => setFocus(focus === q.id ? null : q.id)} title={ungradedQuestion(q.id, answerKey, nodes) ? 'No correct answer' : p === null ? 'No answers yet' : `${p}% correct`}>
+              <button key={q.id} type="button" className={'lg-head lg-q' + (focus === q.id ? ' on' : '')} onClick={() => setFocus(focus === q.id ? null : q.id)} title={nodes[q.id]?.attrs?.getsBack ? 'You read this' : ungradedQuestion(q.id, answerKey, nodes) ? 'No correct answer' : p === null ? 'No answers yet' : `${p}% correct`}>
                 <span className="lg-n">{names[q.id].short}</span>
                 {p !== null && <span className="lg-bar" aria-hidden="true"><i style={{ width: `${p}%` }} /></span>}
               </button>
@@ -389,7 +391,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
-                  {!g && qs.some((q) => isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(a?.responses?.[q.id]) && a?.marks?.[q.id]?.score == null) && <span className="lg-tomark">To mark</span>}
+                  {!g && qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) && <span className="lg-tomark">To mark</span>}
                   {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
@@ -430,7 +432,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
           </div>
         </section>
       )}
-      {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">{names[focus]?.long} · No correct answer</span><p className="hint">Responses are collected without a score.</p></div>}
+      {focus && ungradedQuestion(focus, answerKey, nodes) && <div className="lg-open"><span className="eyebrow">{names[focus]?.long}{!nodes[focus]?.attrs?.getsBack && ' · No correct answer'}</span><p className="hint">{nodes[focus]?.attrs?.getsBack ? 'You read these, and learners get your feedback.' : 'Responses are collected without a score.'}</p></div>}
       {focus && !ungradedQuestion(focus, answerKey, nodes) && (
         <div className="lg-wrongs">
           <span className="lg-focus"><b>{names[focus]?.long}</b>{pct(focus) !== null && <span className="hint">{pct(focus)}% right</span>}</span>
@@ -535,13 +537,14 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                 <div key={q.id} className="mark-block">
                 <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
-                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={answer.responses?.[q.id] as unknown as UploadAnswer | undefined} disabled /> : open ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
+                  {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={answer.responses?.[q.id] as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(answer.responses?.[q.id])}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(answer.responses?.[q.id])} corr={answer.corrections?.[q.id]} codes={codes} all={annotations} />}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
                     {onSpotlight && isAnswered(answer.responses?.[q.id]) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(answer.responses?.[q.id])}`), onClose())}>Show to the class</button>}
                   </div>}
                 </div>
                 <div className="mk-side">
+                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/writing-feedback/read/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked} /> : <>
                 {!open && criteriaOf(nodes[q.id]?.attrs) && (
                   <div className="rubric-mark">
                     {criteriaOf(nodes[q.id]?.attrs)!.map((c) => {
@@ -582,6 +585,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                   <label className="mk-label"><b>Comment</b>
                     <textarea aria-label="A comment for the learner" value={m.comment} placeholder="What went well, and what to try next" onChange={(e) => change((d) => ({ ...d, [q.id]: { ...m, comment: e.target.value } }), q.id)} />
                   </label>
+                </>}
                 </div>
                 </div>
               );
@@ -591,6 +595,10 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     </Window>
   );
 }
+
+// Writing whose learners get feedback is read on a page of its own, with the marks and the words together. While teaching it
+// opens beside the lesson.
+const ReadIt = ({ to, live, handedIn, done }: { to: string; live: boolean; handedIn: boolean; done: boolean }) => <div className="mk-label"><p className="hint">{!handedIn ? 'You can read this when it is handed in.' : done ? 'You have sent your feedback.' : 'Learners see your feedback when you send it.'}</p>{handedIn && (live ? <a className="btn" href={to} target="_blank" rel="noreferrer">Read this text</a> : <Link className={'btn' + (done ? '' : ' primary')} to={to}>Read this text</Link>)}</div>;
 
 // Teacher: codes and comments on a long answer, asking for corrections and approving them.
 function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, text, corr, codes, all }: { who: string; classId: string; itemId: string; taskId: string; learnerUid: string; /** Everyone whose work this is. */ uids: string[]; qid: string; text: string; corr?: Correction; codes: Code[]; all: Annotation[] }) {
