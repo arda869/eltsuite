@@ -25,7 +25,7 @@ import { DefinitionPop } from '../editor/Definition';
 import { SeesAnswers } from './learnerBox';
 import { ElementBar } from '../editor/ElementBar';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
-import { drawSafely, safeNodes } from '../editor/drawSafely';
+import { Guard, drawSafely, safeNodes } from '../editor/drawSafely';
 import { tell } from '../lib/ask';
 import { keyLabel, keyHint } from '../lib/keys';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
@@ -607,7 +607,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save it to your device, then upload it.')); } }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}
-      {canEdit && sees && <><ElementBar editor={editor} host={stage} space={'doc:' + d.id} skip={OWN_TOOLS} still />{!side && <ElementPaneOpener open={() => setDrawer(true)} />}</>}
+      {canEdit && sees && <><Guard quiet what={editor.state.selection}><ElementBar editor={editor} host={stage} space={'doc:' + d.id} skip={OWN_TOOLS} still /></Guard>{!side && <ElementPaneOpener open={() => setDrawer(true)} />}</>}
       {canEdit && <SlashMenu editor={editor} slash={slash} groups={DOC_GROUPS} />}
       <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />

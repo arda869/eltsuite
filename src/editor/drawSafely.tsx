@@ -6,14 +6,15 @@ import { isChunkError, reloadOnce } from '../components/AppError';
 // shows, and the item itself is untouched in the file.
 const SAY = 'We couldn’t show this item. It’s still in your file.';
 
-type P = { what: ReactNode; inline: boolean; children: ReactNode };
-class Guard extends Component<P, { failed: boolean; what: ReactNode }> {
+type P = { what: unknown; inline?: boolean; /** Nothing is shown in its place. */ quiet?: boolean; children: ReactNode };
+export class Guard extends Component<P, { failed: boolean; what: unknown }> {
   state = { failed: false, what: this.props.what };
   static getDerivedStateFromError = () => ({ failed: true });
   // The item has changed (or a change was undone): it is drawn again.
-  static getDerivedStateFromProps = (p: P, s: { what: ReactNode }) => (p.what === s.what ? null : { failed: false, what: p.what });
+  static getDerivedStateFromProps = (p: P, s: { what: unknown }) => (p.what === s.what ? null : { failed: false, what: p.what });
   componentDidCatch(e: unknown) { console.warn('An item couldn’t be drawn', e); if (isChunkError(e)) reloadOnce(); }
   render() {
+    if (this.state.failed && this.props.quiet) return null;
     const Tag = this.props.inline ? 'span' : 'div';
     return this.state.failed ? <Tag data-node-view-wrapper="" className="item-undrawn" contentEditable={false}>{SAY}</Tag> : this.props.children;
   }

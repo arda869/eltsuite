@@ -44,10 +44,14 @@ export async function questionSettings(s, base) {
   await p.waitForTimeout(800);
   await openDoc(p, base, id);
   assert.equal(await p.locator('.pdf-box').count(), 4);
+  // Choosing it doesn't close the file either.
+  await p.evaluate(() => { const e = document.querySelector('.pdf-doc').editor; let at = -1; e.state.doc.descendants((n, pos) => { if (n.type.name === 'match' && n.attrs.pairs === 7) at = pos; }); e.commands.setNodeSelection(at); });
+  await p.waitForTimeout(500);
+  assert.equal(await p.locator('.pdf-box').count(), 4, 'the file stays open');
   await p.locator('.item-undrawn').first().waitFor();
   await shot(p, 'questions-undrawn');
   // What the broken item itself writes to the console is meant.
-  s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/pairs\.map|<MatchView>/.test(e)));
+  s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/\.map is not a function|<(MatchView|Panel)>/.test(e)));
   return known(s);
 }
 
