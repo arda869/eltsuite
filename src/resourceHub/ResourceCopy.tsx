@@ -7,9 +7,12 @@ import { useAuth } from '../lib/auth';
 import { db } from '../lib/firebase';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { tasksCol } from '../lib/tasks';
-import { updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { updateItem, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { allTaught, nextLesson, topicForNew } from '../lib/classList';
 import { appendTasksFromImport, createLessonFromImport, visibleTaskCount, withOwnDocuments } from '../lib/transfer';
 import { Select } from '../components/Select';
+import { TopicChoice } from '../components/TopicChoice';
+import { useSearchParams } from 'react-router-dom';
 import type { HubActivity } from './catalog';
 import { learnerParts, tasksFor } from './resourceTasks';
 import { recordResourceMetric } from './usageMetrics';
@@ -24,6 +27,10 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   const [showClassPicker, setShowClassPicker] = useState(!preferredClassId);
   const [lessons, setLessons] = useState<ClassLesson[] | null>(null);
   const [destination, setDestination] = useState('new');
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicId, setTopicId] = useState('');
+  // The topic + Add was used from, when the teacher came here from the class.
+  const [params] = useSearchParams(), cameFor = params.get('classId') === classId ? params.get('topicId') : null;
   const [newTitle, setNewTitle] = useState(activity.title);
   const availableParts = learnerParts(activity);
   const [parts, setParts] = useState<Set<string>>(() => new Set(availableParts.map(part => part.id)));
@@ -45,15 +52,23 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
   }, [user, preferredClassId]);
 
   useEffect(() => {
+    setTopics([]); setTopicId('');
     if (!classId) { setLessons([]); return; }
     let active = true;
     setLessons(null);
-    getDocs(collection(db, 'classes', classId, 'items'))
-      .then(snapshot => { if (active) setLessons(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as ClassLesson)).filter(item => item.type === 'lesson')); })
+    Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics'))])
+      .then(([snapshot, groups]) => {
+        if (!active) return;
+        const items = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Item));
+        const list = groups.docs.map(d => ({ id: d.id, ...d.data() } as Topic)).sort((a, b) => a.order - b.order);
+        setTopics(list);
+        // The same topic as + Add in the class takes.
+        setTopicId(list.find(t => t.id === cameFor)?.id ?? topicForNew(list, t => allTaught(items.filter(i => i.topicId === t.id)) > 0, nextLesson(items)?.topicId) ?? '');
+        setLessons(items.filter(item => item.type === 'lesson'));
+      })
       .catch(() => { if (active) { setLessons([]); setError('We couldn’t load this class’s lessons. Try again.'); } });
     return () => { active = false; };
-  }, [classId]);
-
+  }, [classId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedCount = parts.size;
   const destinationOptions = useMemo(() => [
@@ -70,7 +85,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
       let itemId = destination;
       let title = lessons?.find(lesson => lesson.id === destination)?.title ?? newTitle.trim();
       if (destination === 'new') {
-        itemId = await createLessonFromImport(selectedClass.id, null, title, chosen);
+        itemId = await createLessonFromImport(selectedClass.id, topicId || null, title, chosen);
         const at = when ? new Date(when).getTime() : NaN;
         await updateItem(selectedClass.id, itemId, { hidden: !showNow, ...(Number.isFinite(at) ? { schedule: { at } } : {}) });
       } else {
@@ -113,6 +128,7 @@ export function ResourceCopy({ activity, onClose, preferredClassId }: { activity
                 <Select value={destination} options={destinationOptions} onChange={setDestination} label="Lesson" disabled={!classId || lessons === null} />
               </div>
               {destination === 'new' && <div className="rh-field"><label htmlFor="rh-new-lesson-title">New lesson name</label><input id="rh-new-lesson-title" value={newTitle} onChange={event => setNewTitle(event.target.value)} maxLength={120} /></div>}
+              {destination === 'new' && <TopicChoice className="rh-field" topics={topics} value={topicId} onChange={setTopicId} />}
               {destination === 'new' && <DateTimeField className="rh-field" label="When will you teach it? (if you know)" value={when} onChange={setWhen} />}
               {destination === 'new' && <label className="check-row"><input type="checkbox" checked={showNow} onChange={event => setShowNow(event.target.checked)} />Show it to learners now</label>}
               <p className="rh-muted">{destination !== 'new' ? 'The tasks go at the end of this lesson.' : showNow ? 'Your learners can open it as soon as you add it.' : 'Only you see it until you show it.'}</p>
