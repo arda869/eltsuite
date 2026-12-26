@@ -34,6 +34,12 @@ export const COMMANDS: Cmd[] = [
   { id: 'copy-suite-script', group: 'Everywhere', label: 'Copy as text', def: isMac ? 'Ctrl+Shift+C' : 'Mod+Shift+C' },
 ];
 
+// Pages where something is written, marked, taught or played: a lesson, a document or file, a recording, a game. Letters
+// pressed there with the cursor nowhere are nearly always writing, so shortcuts made of letters alone (G then H, N then
+// D) don't run. They work on start pages and lists. A part of another page says the same with data-own-keys.
+const WORK = [/^\/class\/[^/]+\/lesson\/./, /^\/(doc|s|g|play|call|game|quiz|game-host|quiz-host)\/./, /^\/studio\/task\/./, /^\/media\/(recording|video|together)\/(?!new\/?$)./, /^\/resource-hub\/admin\/./, /^\/(writing-feedback\/read|pronunciation\/check|ai-conversation\/check)\/./];
+export const isWorkPage = (path: string) => WORK.some((r) => r.test(path));
+
 // Keys a browser keeps for itself: a page never sees them, or can't stop what they do.
 const RESERVED = new Set([
   'Mod+T', 'Mod+W', 'Mod+N', 'Mod+Shift+N', 'Mod+Shift+T', 'Mod+Shift+W', 'Mod+Tab', 'Mod+Shift+Tab', 'Mod+Q', 'Mod+L',
