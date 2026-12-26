@@ -1,8 +1,11 @@
 import { trackedFetch } from '../costs/fetch.js';
 import { markCostFailure } from '../costs/context.js';
 import { prepareSpeechScript } from './contract.js';
+import { voiceSettings } from './ways.js';
 
 export const ELEVEN_SPEECH_MODELS = ['eleven_v4', 'eleven_v3', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_flash_v2'];
+// The models known to take a speed. The others keep their own pace, and only the turns and the mix change.
+const PACED = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_flash_v2'];
 const voiceId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{10,80}$/.test(value);
 const serviceError = () => Error('ElevenLabs could not complete this request. Ask a super admin to check the selected model, key permissions and allowance.');
 
@@ -38,9 +41,10 @@ async function generateElevenTake(key, request, { model, fetchImpl = trackedFetc
   // These APIs do not accept freeform accent/direction instructions. The composer
   // explicitly explains that the selected native voice determines performance.
   // Cues are removed rather than spoken as part of the teacher's script.
+  const settings = PACED.includes(model) ? voiceSettings(request.way) : null;
   const response = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(id)}/with-timestamps?output_format=pcm_24000`, {
     method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(timeout),
-    body: JSON.stringify({ text: prepared.spoken, model_id: model }),
+    body: JSON.stringify({ text: prepared.spoken, model_id: model, ...(settings ? { voice_settings: settings } : {}) }),
     costMetadata: { action },
   });
   if (!response.ok) throw serviceError();

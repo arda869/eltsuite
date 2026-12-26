@@ -14,6 +14,8 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { MEDIA_ACTIONS } from './models.js';
 import { generateSpeech } from '../speech/provider.js';
+import { mixTurns, turnStarts } from '../speech/way-mix.js';
+import { sameFillers } from '../speech/ways.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
@@ -21,10 +23,10 @@ import { mediaFailureMessage } from './media-error.js';
 const PART=450*1024;
 // Automatic listenings require a transcript and fixed-rate audio before any
 // checkpoint is written. Pin the model selected before the budget reservation.
-export async function generateLessonSpeechTake(line, speech, voice, { generate = generateSpeech } = {}) {
+export async function generateLessonSpeechTake(line, speech, voice, { generate = generateSpeech, way } = {}) {
  if(!MEDIA_ACTIONS.find(action=>action.id==='lesson_speech')?.models.includes(speech.model))throw Error('The selected model cannot verify automatic lesson speech.');
- const result=await generate(undefined,{text:line.text,voice,expectedModel:speech.model,accent:'',direction:speech.supportsDirections?'Natural conversational English for a classroom listening recording. Read only the supplied words.':''},{action:'lesson_speech',modelResolver:async()=>speech.model});
- if(result.rate!==24000||typeof result.transcript!=='string'||!sameWords(line.text,result.transcript))throw Error('The recording did not match its script.');
+ const result=await generate(undefined,{text:line.text,voice,expectedModel:speech.model,accent:'',direction:speech.supportsDirections?way?'A classroom listening recording. Read only the supplied words.':'Natural conversational English for a classroom listening recording. Read only the supplied words.':'',...(way?{way}:{})},{action:'lesson_speech',modelResolver:async()=>speech.model});
+ if(result.rate!==24000||typeof result.transcript!=='string'||!(way==='messy'?sameWords(sameFillers(line.text),sameFillers(result.transcript)):sameWords(line.text,result.transcript)))throw Error('The recording did not match its script.');
  const pcm=Buffer.from(result.pcm,'base64');
  if(pcm.length<4800||pcm.length>2880000||pcm.length%2)throw Error('The recording returned invalid audio.');
  return pcm;
@@ -42,7 +44,7 @@ export async function savePrepared(db,classId,mediaId,bytes,meta){
   // cannot appear without its script.
   const batch=db.batch();
   batch.set(db.doc(`classes/${classId}/mediaScripts/${mediaId}`),{script:meta.script??preparedScript(meta.lines),aiGenerated:true,updatedAt:Timestamp.now()});
-  batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true});
+  batch.set(col.doc(mediaId),{kind:'audio',type:'audio/wav',parts:Math.ceil(bytes.length/PART),size:0,title:meta.title+' · AI-generated audio',duration:(bytes.length-44)/48000,public:false,aiGenerated:true,...(meta.way?{way:meta.way}:{})});
   await batch.commit();
  }
 }
@@ -92,16 +94,18 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    for(const [i,line] of asset.lines.entries()){
     const take=ref.collection('takes').doc(String(i)),old=await take.get();let pcm;
     if(!old.exists){
-     pcm=await generateLessonSpeechTake(line,speech,voices[speakers.indexOf(line.speaker)%voices.length]);
+     pcm=await generateLessonSpeechTake(line,speech,voices[speakers.indexOf(line.speaker)%voices.length],{way:asset.way});
      // Store large PCM in bounded documents; avoid a Firestore size failure after a paid take.
      const parts=Math.ceil(pcm.length/PART);
      for(let k=0;k<parts;k++)await take.collection('parts').doc(String(k)).set({data:pcm.subarray(k*PART,(k+1)*PART).toString('base64')});
      await take.set({parts});
     }
     if(old.exists){const parts=await Promise.all(Array.from({length:old.get('parts')},(_,k)=>take.collection('parts').doc(String(k)).get()));pcm=Buffer.concat(parts.map(p=>Buffer.from(p.get('data'),'base64')));}
-    durations.push(pcm.length/48000);chunks.push(pcm,Buffer.alloc(12000));await ref.update({completedLines:i+1});
+    durations.push(pcm.length/48000);chunks.push(pcm);await ref.update({completedLines:i+1});
    }
-   bytes=wav(Buffer.concat(chunks));asset.script=preparedScript(asset.lines,durations);
+   // An asset with no way (made before the choice) is put together as it always was.
+   if(asset.way){const starts=turnStarts(durations,asset.lines,asset.way);bytes=wav(mixTurns(chunks,starts,asset.way));asset.script=preparedScript(asset.lines,durations,starts);}
+   else {bytes=wav(Buffer.concat(chunks.flatMap(pcm=>[pcm,Buffer.alloc(12000)])));asset.script=preparedScript(asset.lines,durations);}
   }
   await savePrepared(db,asset.classId,mediaId,bytes,asset);
   await ref.update({status:'ready',mediaId,completedAt:Timestamp.now(),error:''});
