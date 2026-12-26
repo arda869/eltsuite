@@ -2152,7 +2152,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ) : null;
   // The lesson's title, once, in the top bar: renamed where it shows.
   const titleEditable = !!item && !session && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
+  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" next=".frame-head input.task-title" value={item.title} onSave={(title) => (isFile ? updateDoc(doc(db, 'sharedDocs', itemId), { title }) : updateItem(classId, itemId, { title }))} /> : item.title;
   // Teaching from a phone, the bar says which task is on, and pressing it lists the lesson's tasks.
   const phoneTask = phone && teachScreen && task ? (
     <button type="button" className="pt-task" aria-haspopup="menu" aria-label={`Task ${taskNo}, ${task.title || 'Untitled task'}. Choose a task`} onClick={(e) => openMenuAt(e.currentTarget, tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).map((t, i) => ({ label: `${i + 1}. ${t.title || 'Untitled task'}`, checked: t.id === task.id, onClick: () => { copies.open(null); void select(t.id); } })))}>

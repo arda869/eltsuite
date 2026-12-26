@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
 import './file-name.css';
 
-export function FileName({ value, label, onSave, onType, suggest, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
+export function FileName({ value, label, onSave, onType, suggest, next, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
   value: string;
   label: string;
   /** Keeps the new name. Left out where every letter typed is already kept (`onType`). */
@@ -14,6 +14,8 @@ export function FileName({ value, label, onSave, onType, suggest, className = 'd
   onType?: (name: string) => void;
   /** A name to offer when it is clicked, for a file that has none of its own yet. Leaving keeps it; Escape doesn’t. */
   suggest?: () => string;
+  /** Where writing goes on after Enter: a selector for the page’s first field. */
+  next?: string;
   className?: string;
   /** The least width, in letters. */
   least?: number;
@@ -83,10 +85,17 @@ export function FileName({ value, label, onSave, onType, suggest, className = 'd
       onBlur={(e) => finish(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
-        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); if (next) window.setTimeout(() => writeOn(next), 0); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); type(was.current); e.currentTarget.blur(); }
       }}
     />
   );
+}
+// Named: the cursor goes on to the page, so the next words are written there.
+function writeOn(next: string) {
+  const el = [...document.querySelectorAll<HTMLElement>(next)].find((x) => x.getClientRects().length > 0);
+  if (!el || (document.activeElement && document.activeElement !== document.body)) return;
+  el.focus();
+  if (el instanceof HTMLInputElement) el.setSelectionRange(el.value.length, el.value.length);
 }
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
