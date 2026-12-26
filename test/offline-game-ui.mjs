@@ -110,7 +110,7 @@ const checks = {
     for (let n = 0; n < 160; n++) {
       const f = await state(), me = f.hands.me; if (f.step === 'won') break; assert.ok(n < 159, 'the game does not end');
       if ((f.step === 'answer' ? f.ask.to : f.seats[f.turn].id) !== 'me') { await after(f); continue; }
-      if (n > 5 && !reloaded) { reloaded = true; await go(); await ready(); await p.getByRole('button', { name: 'Carry on', exact: true }).click(); await p.locator('.gft[data-ready]').waitFor(); assert.equal((await state()).round, f.round); continue; }
+      if (n > 0 && !reloaded) { reloaded = true; await go(); await ready(); await p.getByRole('button', { name: 'Carry on', exact: true }).click(); await p.locator('.gft[data-ready]').waitFor(); assert.equal((await state()).round, f.round); continue; }
       const of = (x) => items.find((i) => id(i) === x), hold = (m) => me.filter((x) => of(x).match === m).length;
       if (f.step === 'ask') {
         const need = items.filter((i) => !me.includes(id(i)) && hold(i.match)).sort((a, b) => hold(b.match) - hold(a.match))[0], to = f.seats.find((x) => x.id !== 'me' && f.hands[x.id].includes(id(need))) ?? f.seats.find((x) => x.id !== 'me');
