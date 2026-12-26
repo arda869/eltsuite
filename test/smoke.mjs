@@ -11,6 +11,7 @@ import {documentSharing} from './document-sharing.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
+import {writingJourneys} from './writing-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { minigamesHome, minigameFile, minigameLink } from './minigames.mjs';
@@ -11534,6 +11535,7 @@ const J = {
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...writingJourneys({ session, see, slash, BASE }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {
