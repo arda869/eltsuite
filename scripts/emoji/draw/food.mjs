@@ -9,11 +9,8 @@ const citrus = (c, d) => lifted((k) => turn(-35, P('M3 32c0-2.5 2-4 4.5-4.5c4-11
 const slice = (x, y, r, rind, pith, flesh) => O(x, y, r, rind) + O(x, y, r * .84, pith) + round(8, 1, (_, __, d) => turnAt(d, x, y, PS(`M${x + r * .18} ${y}l${r * .45} ${-r * .17}v${r * .34}z`, flesh, r * .12)), 22.5);
 const orb = (x, y, r, c, d, by = 1.3) => O(x, y, r, d) + O(x, y - by, r - by, c);
 const bean = (x, y, s, deg, c, d) => lifted((k) => put(x, y, s, deg, P('M11 36c0-12 9-20 21-20s21 8 21 18c0 8-4 12-9 12c-6 0-6-7-12-7s-6 8-12 8c-6 0-9-5-9-11z', k)), [c, d], 2);
-const wavy = (x, y, n, w, h = 4) => `M${x} ${y}` + `q${w / 2} ${h} ${w} 0t${w} 0`.repeat(n);
 const bowl = (c, d, y = 32) => P(`M4 ${y}h56c0 12-7 19-14 22v3c0 2-1 3-3 3h-22c-2 0-3-1-3-3v-3c-7-3-14-10-14-22z`, d) + P(`M4 ${y}h56c0 11-8 19-17 20h-22c-9-1-17-9-17-20z`, c);
-const steam = (y = 5, xs = [21, 32, 43], c = 'grey') => S(xs.map((x) => `M${x} ${y}q-4 4 0 8t0 6`).join(''), c, 3);
 const rice = (y = 0) => move(0, y, P('M9 33c-1-5 1-9 5-10c1-5 5-8 9-8c3-4 14-5 18-1c5-1 9 3 10 8c4 1 6 6 4 11z', 'grey.l') + S('M18 25l2-2M28 19l3-.5M39 21l2 2M47 28l1-2M25 28l3 1M35 28l2-1.5', 'grey', 2.6));
-const stick = (...p) => turn(40, S('M32-9v80', 'brown.l', 4.5) + p.join(''));
 const petals = (n, r, w, c, x = 32, y = 32, from = 0) => S(round(n, r, (a, b) => `M${a.toFixed(1)} ${b.toFixed(1)}h.3`, from, x, y), c, w);
 const mug = (x, c, d) => S(`M${x + 34} 30h6a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5h-6`, c, 5.5) + P(`M${x} 20h36v36c0 3-2 5-5 5h-26c-3 0-5-2-5-5z`, 'honey.d') + P(`M${x} 20h36v33c0 3-2 5-5 5h-26c-3 0-5-2-5-5z`, 'honey') + S(`M${x + 9.5} 32v15M${x + 18} 32v15M${x + 26.5} 32v15`, 'honey.d', 4) + S(`M${x + 6} 14h.6M${x + 17} 11h.6M${x + 29} 13h.6`, 'honey.l', 14) + S(`M${x + 2.5} 20.5h31M${x + 9} 21v5`, 'honey.l', 7);
 const fork = (c = 'grey') => S('M23.5 5v13M32 5v13M40.5 5v13M23.5 18c0 6 4 8 8.5 8s8.5-2 8.5-8', c, 4.5) + S('M32 26v31', c, 6);
