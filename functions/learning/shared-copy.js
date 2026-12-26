@@ -39,6 +39,8 @@ export function nextAnswer(mine, copy, theirs, done, content = null) {
     return { responses: theirs, check: !!done };
   }
   if (Object.keys(mine.marks ?? {}).length || Object.keys(mine.corrections ?? {}).length) return null;
+  // Changed and handed in by this learner alone since then, or being changed now (versions.js).
+  if (mine.handedIn || Object.keys(mine.earlier ?? {}).length) return null;
   if (mine.checked) {
     // Checked together, and since then opened again and checked again.
     if (from.copy !== copy || !done || !(done.at > (from.done ?? Infinity))) return null;

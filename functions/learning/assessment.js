@@ -1,12 +1,13 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getDatabaseWithUrl } from 'firebase-admin/database';
-import { isAnswered, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
+import { isAnswered, isHandedIn, isMarkedByHand, questionIds, scoreQuestion, toMarkIds } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
+import { keptVersion, versionsAfter } from './versions.js';
 import { joinGiven, keptGiven, placeGiven, placeNotes, sharedWith, waitingFor } from './exam-given.js';
 
 export { waitingFor };
@@ -75,6 +76,13 @@ export const checkedFields = (answer, result, at, due, was) => ({
   ...result, waiting: waitingFor(result.toMark, answer?.marks, answer?.corrections), checked: true, submittedAt: at,
   attempts: (answer?.attempts ?? 0) + 1, updatedAt: FieldValue.serverTimestamp(), late: was !== false && isLate(at, due),
 });
+
+// The same for work handed in again after a learner opened it: a mark given for other words isn't one for these
+// (versions.js), so the new version waits for the teacher.
+export function handInFields(answer, result, at, due, questions, responses, emptied) {
+  const next = versionsAfter(answer, questions, responses, at, emptied);
+  return next ? { ...checkedFields({ ...answer, ...next }, result, at, due), ...next, handedIn: FieldValue.delete() } : checkedFields(answer, result, at, due);
+}
 
 // What is different in a score worked out again (remark.js), or null. Never the answers, the marks given by hand, or when
 // the work was handed in.
@@ -163,18 +171,21 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       // the teacher chooses it (Checking: Try again), and what was right stays.
       const again = t.afterCheck === 'retry' || (i.type === 'practice' && all && t.afterCheck !== 'none');
       if (!answer.get('checked') || !again || scope) throw denied();
-      const kept = {};
-      if (!all) for (const q of questions) {
+      // Their writing and files always stay, ready to change, and the teacher keeps what was handed in (versions.js).
+      const kept = {}, version = keptVersion(answer.data(), questions);
+      for (const q of questions) {
+        if (all && !isHandedIn(q)) continue;
         const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
-        if (score.max === 0 || score.got === score.max || q.type === 'writing')
+        if (score.max === 0 || score.got === score.max || isHandedIn(q))
           if (Object.hasOwn(responses, q.id)) kept[q.id] = responses[q.id];
       }
-      tx.update(answerRef, { responses: kept, checked: false, checkedParts: [], score: FieldValue.delete(), total: FieldValue.delete(), toMark: [], waiting: waitingFor([], null, answer.get('corrections')), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(answerRef, { responses: kept, checked: false, checkedParts: [], score: FieldValue.delete(), total: FieldValue.delete(),
+        ...(version ? { handedIn: version } : { toMark: [], waiting: waitingFor([], null, answer.get('corrections')) }), updatedAt: FieldValue.serverTimestamp() });
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
       const result = resultOf({ content, key, sharedPicks }, responses, agreed, !!scope);
-      tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : checkedFields(answer.data(), result, now, i.due));
+      tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice'));
       kept?.clear();
     }
     return { key, checked: true };
@@ -437,7 +448,7 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
       if (!answer.exists || answer.get('itemId') !== exam.item.id) continue;
       const { marks, corrections } = joinGiven(given[taskIds[n]], answer.data());
       if (Object.keys(marks).length || Object.keys(corrections).length) given[taskIds[n]] = { marks, corrections };
-      const gone = Object.fromEntries(['marks', 'corrections', 'score', 'total', 'toMark', 'ungradedIds', 'blank', 'submittedAt', 'late'].map(k => [k, FieldValue.delete()]));
+      const gone = Object.fromEntries(['marks', 'corrections', 'score', 'total', 'toMark', 'ungradedIds', 'blank', 'submittedAt', 'late', 'handedIn'].map(k => [k, FieldValue.delete()]));
       tx.update(answer.ref, { ...gone, checked: false, waiting: false });
     }
     const who = { scope, learnerUid, learnerId: run.get('learnerId') ?? '', itemId: exam.item.id };

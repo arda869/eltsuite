@@ -28,10 +28,12 @@ export async function draftWriting(db, auth, d, { ask = generate, charge = charg
   const taskRef = root.collection('items').doc(d.itemId).collection('tasks').doc(d.taskId);
   const [task, answer] = await Promise.all([taskRef.get(), root.collection('answers').doc(`${d.taskId}_${d.learnerUid}`).get()]);
   if (!task.exists || !answer.exists || answer.get('itemId') !== d.itemId) throw new HttpsError('not-found', 'This text isn’t there any more.');
-  if (!answer.get('checked')) throw new HttpsError('failed-precondition', 'This learner hasn’t handed in their text yet.');
+  // While a learner changes it, the teacher has the version that was handed in (learning/versions.js).
+  const handedIn = answer.get('checked') ? answer.get('responses') : answer.get('handedIn')?.responses;
+  if (!handedIn) throw new HttpsError('failed-precondition', 'This learner hasn’t handed in their text yet.');
   const { content } = await readTask(root, taskRef, task.data()), node = nodeOf(content, d.qid), choice = cleanFeedback(node?.attrs?.getsBack);
   if (!choice) throw new HttpsError('failed-precondition', 'Choose what learners get back for this task first.');
-  const text = textOf(answer.get('responses')?.[d.qid]);
+  const text = textOf(handedIn[d.qid]);
   if (!countWords(text)) throw new HttpsError('failed-precondition', 'There is nothing written here yet.');
   if (text.length > 12000) throw new HttpsError('failed-precondition', 'This text is too long for a first draft.');
   const learner = answer.get('learnerId') ? await root.collection('learners').doc(answer.get('learnerId')).get() : null;

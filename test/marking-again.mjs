@@ -101,6 +101,39 @@ try {
   await settleExam(db, say('ada'), { classId: 'c', scope: 'i_e', again: true });
   assert.equal((await answer('x', 'mia')).score, 1);
 
+  // Self-practice opened again: writing and files stay, the teacher keeps what was handed in with its mark, and a new
+  // version waits for a mark of its own (functions/learning/versions.js).
+  const again = (taskId, uid) => assessTaskForLearner(db, say(uid), { classId: 'c', itemId: 'sp', taskId, action: 'reset', all: true }, 2000);
+  const handIn = (taskId, uid, at) => assessTaskForLearner(db, say(uid), { classId: 'c', itemId: 'sp', taskId }, at);
+  const file = (id) => ({ files: [{ id, name: id + '.txt', parts: 1 }] }), upload = { type: 'upload', attrs: { id: 'u' } };
+  await put('sp', 's', { ...key, a: right('went') }, doc(gap('a'), gap('b'), writing, upload), {}, { type: 'practice' });
+  const kept = { status: 'open', before: 'My day.', at: 5 }, seven = { score: 4, max: 5, comment: 'Lovely.' };
+  await writes('sp', 's', 'mia', { a: 'went', b: 'x', w: 'My day.', u: file('f1') });
+  await handIn('s', 'mia', 1000);
+  await root.collection('answers').doc('s_mia').update({ 'marks.w': seven, 'corrections.w': kept });
+  assert.deepEqual((await again('s', 'mia')).responses, { w: 'My day.', u: file('f1') }, 'the words and files stay, the gaps are empty');
+  const open = await answer('s', 'mia');
+  assert.deepEqual([open.checked, open.waiting, open.marks, open.corrections, open.handedIn.responses.u, open.handedIn.score], [false, true, { w: seven }, { w: kept }, file('f1'), 1], 'the file handed in still waits, and nothing given is lost');
+  // The teacher marks the file while the learner is changing their work. Only the writing is changed.
+  await root.collection('answers').doc('s_mia').update({ 'marks.u': seven, waiting: false, responses: { a: 'went', b: 'saw', w: 'My new day.', u: file('f1') } });
+  await handIn('s', 'mia', 3000);
+  const second = await answer('s', 'mia');
+  assert.deepEqual([second.waiting, second.marks, second.corrections, 'handedIn' in second, second.score], [true, { u: seven }, {}, false, 2]);
+  assert.deepEqual(second.earlier, { w: [{ response: 'My day.', mark: seven, correction: kept, submittedAt: 1000, at: 3000 }] });
+  // Opened again and handed in as it was: nothing to mark twice.
+  await root.collection('answers').doc('s_mia').update({ 'marks.w': seven, waiting: false });
+  await again('s', 'mia'); await handIn('s', 'mia', 4000);
+  const same = await answer('s', 'mia');
+  assert.deepEqual([same.waiting, same.marks, same.earlier.w.length], [false, { u: seven, w: seven }, 1]);
+  // Emptied before versions were kept: the mark is for words that have gone.
+  await writes('sp', 's', 'leo', { w: 'All new.' }, { attempts: 1, marks: { w: seven }, toMark: [], waiting: false });
+  await handIn('s', 'leo', 3000);
+  assert.deepEqual([(await answer('s', 'leo')).waiting, (await answer('s', 'leo')).marks, (await answer('s', 'leo')).earlier.w[0].response], [true, {}, null]);
+  // Only questions with right answers: as before.
+  await writes('sp', 's', 'ana', { a: 'went' });
+  await handIn('s', 'ana', 1000); await again('s', 'ana');
+  assert.deepEqual([(await answer('s', 'ana')).responses, 'handedIn' in (await answer('s', 'ana')), (await answer('s', 'ana')).waiting], [{}, false, false]);
+
   // A class of 200.
   await put('big', 'many', key);
   let batch = db.batch();
