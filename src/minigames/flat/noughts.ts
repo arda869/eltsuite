@@ -1,24 +1,26 @@
 import { boardOf, computersTurn, matchOf, mayAnswer, promptAt, SIDES, type Side } from '../classicRules';
+import { pictureAt } from '../dress';
 import { playable } from '../model';
 import { markOf, seedOf } from '../rules';
 import type { World } from '../world';
-import { C, ease, gapped, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
+import { C, ease, gapped, picsOf, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
 
 // Noughts and crosses, simple: a craft table with a board of paper squares. Crosses are two strips of red paper, noughts a ring of blue,
 // and each drops onto its square and settles. The rules are the other looks' own (three/noughts.ts): matchOf says what is on the board.
 
 const FITS = { 3: 30, 4: 14 } as Record<number, number>;
-type Square = { side: Side | null; q: number; text: string };
+type Square = { side: Side | null; q: number; text: string; p?: string };
 export function noughts(s: Sheet): World {
   const { api } = s, { calm } = api, all = playable(api.game.items ?? [], 'noughts'), { size } = boardOf(api.game.settings), n = size * size, short = all.every((i) => i.w.length <= FITS[size]);
   const S = 588, W = S / size, L = 500 - S / 2, T = 362 - S / 2, mid = (q: number): [number, number] => [L + ((q % size) + 0.5) * W, T + (Math.floor(q / size) + 0.5) * W];
   const squares: Square[] = Array.from({ length: n }, () => ({ side: null, q: 9, text: '' })), glow = squares.map(() => 0);
+  const pics = picsOf(api);
   let game = '', seen = '', side: Side = 0, won: Side | null = null, over = false, line: number[] | null = null, drawn = 9, chosen: number | undefined, first = true, no = { k: -1, q: 9 };
   const show = (jump: boolean) => {
     const c = api.now(); if (!c) return null;
     const m = matchOf(c.game, c.play, all.length), turn = c.ended ? m.turns[c.i] ?? null : null, board = turn?.board ?? m.board, nth = turn?.game ?? m.game, id = `${seedOf(c.play)}:${nth}`, q = c.ended ? undefined : markOf(c.play, c.i).q;
     // A new game, or the same one played again.
-    if (id !== game) { game = id; line = null; squares.forEach((x, k) => { x.side = null; x.text = short ? gapped(all[promptAt(all.length, seedOf(c.play), n, nth, k)].w) : String(k + 1); }); }
+    if (id !== game) { game = id; line = null; squares.forEach((x, k) => { const it = all[promptAt(all.length, seedOf(c.play), n, nth, k)]; x.side = null; x.text = short ? gapped(it.w) : String(k + 1); x.p = short ? pictureAt(it, 'w') : ''; }); }
     squares.forEach((x, k) => { const v = board[k]; if (v !== null && x.side !== v) { x.side = v; x.q = jump ? 9 : 0; if (!jump) api.sound('place'); } });
     chosen = q; side = turn?.side ?? m.side; over = !!turn?.end; won = turn?.winner ?? null;
     if (turn?.line && !line) { line = turn.line; drawn = jump ? 9 : 0; }
@@ -61,7 +63,8 @@ export function noughts(s: Sheet): World {
         const [X, Y] = mid(k), win = !!line?.includes(k), lit = chosen === k || win; x.q += dt / (calm ? 0.15 : 0.5); glow[k] += ((lit ? 1 : 0) - glow[k]) * (dt ? Math.min(1, dt * 10) : 1);
         const jog = no.k === k ? shake(no.q, calm) * 10 : 0, up = win && !calm ? Math.max(0, Math.sin(Math.min(Math.PI, Math.max(0, drawn * 6 - line!.indexOf(k) * 0.9)))) * 20 : 0;
         if (glow[k] > 0.02) s.put(s.piece(`lit${size}|${win}`, [-W / 2, -W / 2, W / 2, W / 2], (c) => { c.rect(-W / 2 + 1, -W / 2 + 1, W - 2, W - 2, win ? C.moss : C.yellow, 10, 2).rect(-W / 2 + 10, -W / 2 + 10, W - 20, W - 20, C.cream, 6, 0); }), X + jog, Y - up, { alpha: glow[k], turn: tilt(k + 1, 0.012) });
-        if (x.side === null) s.put(s.piece(`text${k}|${x.text}|${size}`, [-W / 2, -W / 2, W / 2, W / 2], (c) => { c.words(x.text, 0, 0, W * 0.8, W * 0.68, { most: short ? 42 : 60, lines: 4 }); }), X + jog, Y);
+        const pic = pics(x.p)?.img ?? null;
+        if (x.side === null) s.put(s.piece(`text${k}|${x.text}|${size}${pic ? `|${x.p}` : ''}`, [-W / 2, -W / 2, W / 2, W / 2], (c) => { c.words(x.text, 0, 0, W * 0.8, W * 0.68, { most: short ? 42 : 60, lines: 4, pic }); }), X + jog, Y);
         else { const q = Math.min(1, x.q); s.put(mark(x.side, r), X, Y - up - (calm ? 0 : (1 - ease(q * 1.6)) * 60), { size: calm ? 1 : 1 + (1 - settle(q)) * 0.7, turn: tilt(k + 9, 0.09) + (calm ? 0 : (1 - settle(q)) * 0.5), alpha: line && !win ? 0.5 : Math.min(1, q * 4) }); }
       });
       // Whose go it is, at the two sides of the board.

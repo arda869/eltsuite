@@ -85,7 +85,7 @@ export const APP_COLOURS = {
 } as const;
 
 // The Extra tools' colours. They are smaller things than apps, so they borrow an app's colour where it fits.
-export const TOOL_COLOURS = { writing: '#a8553c', maps: '#3f7a50', charts: '#8a6414', talks: '#2f7d6b', pronunciation: '#4a62a8' } as const;
+export const TOOL_COLOURS = { flashcards: '#8a4f9e', writing: '#a8553c', maps: '#3f7a50', charts: '#8a6414', talks: '#2f7d6b', pronunciation: '#4a62a8' } as const;
 
 // What a file looks like: its shape, in the colour of the app that makes it. Kinds no app owns have their own.
 const A = APP_COLOURS;
@@ -104,7 +104,7 @@ export const FILE_LOOK: Record<string, FileLook> = {
   pdf: { icon: 'pdf', colour: A.pdf },
   audio: { icon: 'audio', colour: A.media },
   video: { icon: 'video', colour: A.media },
-  flash: { icon: 'flash', colour: '#8a4f9e' },
+  flash: { icon: 'flash', colour: TOOL_COLOURS.flashcards },
   pd: { icon: 'reading', colour: '#4d6b8a' },
   image: { icon: 'picture', colour: '#b7791f' },
   media: { icon: 'picture', colour: '#b7791f' },

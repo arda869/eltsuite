@@ -10,7 +10,7 @@ import type { JSONContent } from '@tiptap/react';
 
 export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames' | ToolApp;
 /** Extra tools that have ready-made things to start from. */
-export type ToolApp = 'writing' | 'maps' | 'charts' | 'talks' | 'pronunciation';
+export type ToolApp = 'flashcards' | 'writing' | 'maps' | 'charts' | 'talks' | 'pronunciation';
 type Base = {
   id: string;
   name: string;
@@ -24,6 +24,8 @@ export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] }
 export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
 /** Words and clues ready to play, and the game they open in. */
 export type WordSetTemplate = Base & { app: 'minigames'; level: string; game: MiniKind; items: MiniItem[]; settings?: Partial<MiniSettings> };
+/** Words and meanings, as a set of cards. */
+export type CardSetTemplate = Base & { app: 'flashcards'; level: string; items: MiniItem[] };
 export type FigureTemplate<K extends 'maps' | 'charts'> = Base & { app: K; figure: () => Figure };
 /** `say`: what the partner says first, on the card. */
 export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; talk: TalkContent };
@@ -31,7 +33,7 @@ export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; ta
 export type WriteTemplate = Base & { app: 'writing'; level: string; open: string; write: WriteContent };
 /** `face`: the words on the card; the second part is underlined. `title`: the file's name. */
 export type SayTemplate = Base & { app: 'pronunciation'; level: string; face: [string, string?, string?]; title: string; say: Omit<SayAttrs, 'id'> };
-export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | FigureTemplate<'maps'> | FigureTemplate<'charts'> | TalkTemplate | WriteTemplate | SayTemplate;
+export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | CardSetTemplate | FigureTemplate<'maps'> | FigureTemplate<'charts'> | TalkTemplate | WriteTemplate | SayTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */
 export type PageDrawing = {

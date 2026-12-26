@@ -1,0 +1,172 @@
+import { alone, agreed, votesOf, type Here } from './classicRules';
+import type { Ctx } from './kinds';
+import { playable, type MiniGame, type MiniItem } from './model';
+import { mix } from './spell';
+import { answerRight, askedLater, lostTurn, markOf, noted, orderOf, seedOf, type MiniMark, type MiniPlay } from './rules';
+
+// Top prize and Double or nothing, with nothing drawn: a question with up to four answers, and money that grows with each right
+// one. In Top prize a wrong answer ends the go, and what is safe is kept. In Double or nothing it takes the pile, and the
+// question comes back later. Everything is worked out from the play, so every screen in a copy shows the same.
+
+export const MOST_ANSWERS = 4;
+/** Nothing is answered before this many seconds: a tap meant for the question before is let go. */
+export const SETTLE = 0.3;
+export const full = (n: number) => n.toLocaleString('en-GB');
+export const short = (n: number) => (n >= 1e6 ? n / 1e6 + 'M' : n >= 1e4 ? n / 1e3 + 'K' : full(n));
+const same = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('en') === b.normalize('NFC').toLocaleLowerCase('en');
+
+// The questions -----------------------------------------------------------------------------------
+
+export type Answer = { w: string; p?: string };
+/** The answers of a line in the places they are typed in: the right one first, then up to three wrong ones. Empty places stay. */
+export const partsOf = (w: string): string[] => { const all = w.split('|'); return all.map((x, i) => (i ? x.replace(/^ /, '') : x)).map((x, i) => (i < all.length - 1 ? x.replace(/ $/, '') : x)); };
+/** The same line with one of them typed anew. The sign between answers is ours, so it can't be part of one. */
+export function withPart(w: string, k: number, v: string): string {
+  const all = partsOf(w); while (all.length <= k) all.push('');
+  all[k] = v.replace(/\|/g, '/'); while (all.length > 1 && !all[all.length - 1]) all.pop();
+  return all.join(' | ');
+}
+export const rightOf = (it: Pick<MiniItem, 'w'>) => (it.w.split('|')[0] ?? '').trim();
+/** The answers a teacher typed, each one once, the right one first. */
+export function answersOf(it: MiniItem): Answer[] {
+  const out: Answer[] = [];
+  it.w.split('|').forEach((x, i) => { const w = x.trim(); if (w && (i === 0 || (out.length && !out.some((o) => same(o.w, w)))) && out.length < MOST_ANSWERS) out.push({ w, ...(it.p?.[i] ? { p: it.p[i] } : {}) }); });
+  return out;
+}
+const askOf = (it: MiniItem) => it.c.trim();
+/** What is chosen from, mixed the same way for everyone. Without wrong answers of its own, a question takes some from the others. */
+export function optionsOf(game: MiniGame, it: MiniItem, key: string): Answer[] {
+  const out = answersOf(it);
+  if (out.length === 1) for (const o of mix(playable(game.items, game.game), key + ':others')) {
+    if (out.length >= MOST_ANSWERS) break;
+    const [a] = answersOf(o); if (a && !out.some((x) => same(x.w, a.w)) && !(askOf(o) && same(askOf(o), askOf(it)))) out.push(a);
+  }
+  // Pictures only when each answer has one: a picture between words would stand out.
+  return mix(out.every((x) => x.p) ? out : out.map(({ w }) => ({ w })), key + ':places');
+}
+export const MOST_STEPS = 10, ROUNDS = { usual: 10, most: 12 };
+/** How many questions one go has. */
+export const goLength = (game: MiniGame, n = playable(game.items, game.game).length) => Math.min(n, game.game === 'ladder' ? MOST_STEPS : Math.max(1, Math.min(ROUNDS.most, game.settings.rounds || ROUNDS.usual)));
+/** The questions of this go, as they are listed. When there are more than it needs, the next go begins with those that are left. */
+export function linesOf(game: MiniGame, play: MiniPlay | null): MiniItem[] {
+  const all = playable(game.items, game.game), n = goLength(game, all.length);
+  if (n >= all.length) return all;
+  const every = all.map((_, i) => i), line = play && game.settings.shuffle ? mix(every, play.k + ':which') : every, from = play ? ((play.go - 1) * n) % all.length : 0;
+  return Array.from({ length: n }, (_, i) => line[(from + i) % all.length]).sort((a, b) => a - b).map((i) => all[i]);
+}
+/** Each time a question comes back, its answers are in other places. */
+export const keyFor = (play: MiniPlay, i: number, n = 0) => `${seedOf(play)}:${i}${n ? ':' + n : ''}`;
+
+export type Quiz = { it: MiniItem; i: number; ask: string; right: string; options: Answer[]; /** What was chosen, when it was wrong. */ wrong: string; got: boolean; gone: string[]; k: MiniMark };
+/** The question of this moment. */
+export function quizNow(c: Ctx): Quiz {
+  const it = linesOf(c.game, c.play)[c.i], k = markOf(c.play, c.i), missed = c.ended && !k.r, key = keyFor(c.play, c.i, (k.n ?? 0) - (missed ? 1 : 0)), options = optionsOf(c.game, it, key), right = rightOf(it);
+  return { it, i: c.i, k, ask: askOf(it), right, options, wrong: missed ? k.w?.[k.w.length - 1] ?? '' : '', got: c.ended && !!k.r, gone: (k.s ?? 0) & HELP.half ? halved(options, right, key) : [] };
+}
+
+// Top prize ---------------------------------------------------------------------------------------
+
+export const PRIZES = [100, 200, 500, 1000, 2000, 5000, 10000, 50000, 250000, 1000000];
+/** Which of the ten prizes stand on the steps, when there are fewer. The last one is always the top prize. */
+export const stepsFor = (n: number) => { const m = Math.min(MOST_STEPS, n); return Array.from({ length: m }, (_, i) => Math.round(((i + 1) * MOST_STEPS) / m) - 1); };
+export const prizesFor = (n: number) => stepsFor(n).map((i) => PRIZES[i]);
+/** The steps with a star, two where there is room for them: what they hold is never lost. */
+export const safeFor = (n: number) => [...new Set([Math.round(n * 0.4) - 1, Math.round(n * 0.7) - 1])].filter((i) => i >= 0 && i < n - 1);
+export type Climb = { steps: number; /** Questions right so far. */ done: number; /** What they have now. */ money: number; /** What they keep if the next one is wrong. */ safe: number; /** The step that is safe, or -1. */ safeAt: number; out: boolean; top: boolean };
+export function climbOf(game: MiniGame, play: MiniPlay): Climb {
+  const steps = linesOf(game, play).length, marks = Object.values(play.a), done = marks.filter((m) => m.r).length, out = marks.some((m) => m.x), prizes = prizesFor(steps), safeAt = Math.max(-1, ...safeFor(steps).filter((i) => i < done)), safe = safeAt < 0 ? 0 : prizes[safeAt];
+  return { steps, done, safe, safeAt, out, top: done >= steps, money: out ? safe : done ? prizes[done - 1] : 0 };
+}
+/** The step this moment's question stands on. */
+export const stepOf = (c: Ctx) => Math.max(0, orderOf(c.game, c.play).indexOf(c.i));
+
+// The helps. Each can be used once in a go. The question it was used on remembers it: a bit for each.
+export const HELP = { half: 1, ask: 2, clue: 4 } as const, KEPT = 8;
+export type Help = keyof typeof HELP;
+export const HELPS: [Help, string][] = [['half', '50:50'], ['ask', 'Ask the class'], ['clue', 'Clue']];
+/** The two wrong answers that go, or one of two. */
+export function halved(options: Answer[], right: string, key: string): string[] {
+  const wrong = options.filter((o) => o.w !== right); return wrong.length < 2 ? [] : mix(wrong, key + ':half').slice(0, Math.min(2, wrong.length - 1)).map((o) => o.w);
+}
+const letters = (w: string) => w.replace(/[^\p{L}\p{N}]/gu, '').length;
+/** Something true about the right answer that isn't true of all the others: its first letters, or how long it is. '' when neither helps. */
+export function clueFor(options: Answer[], right: string, gone: string[] = []): string {
+  const others = options.filter((o) => o.w !== right && !gone.includes(o.w)).map((o) => o.w), low = (s: string) => s.normalize('NFC').toLocaleLowerCase('en'), chars = [...right];
+  if (!others.length) return '';
+  for (let n = 1; n <= Math.max(1, Math.floor(chars.length / 2)) && n < chars.length; n++) { const head = chars.slice(0, n).join(''); if (/[\p{L}\p{N}]$/u.test(head) && others.some((o) => !low(o).startsWith(low(head)))) return `It starts with “${head}”.`; }
+  const words = right.split(/\s+/).length; if (words > 1 || others.some((o) => /\s/.test(o))) return others.some((o) => o.split(/\s+/).length !== words) ? `It has ${words} ${words === 1 ? 'word' : 'words'}.` : '';
+  return others.some((o) => letters(o) !== letters(right)) && letters(right) > 1 ? `It has ${letters(right)} letters.` : '';
+}
+export const helpUsed = (play: MiniPlay, h: Help) => Object.values(play.a).some((m) => (m.s ?? 0) & HELP[h]);
+/** The helps to show with this question. aloud: there are other people to ask. One that can't help here isn't there, unless it was used already. */
+export function helpsFor(c: Ctx, aloud: boolean): { k: Help; name: string; used: boolean }[] {
+  if (c.game.game !== 'ladder') return [];
+  const q = quizNow(c);
+  return HELPS.flatMap(([k, name]) => { const used = helpUsed(c.play, k), can = k === 'half' ? q.options.length > 2 : k === 'ask' ? aloud : !!clueFor(q.options, q.right, q.gone); return used || can ? [{ k, name, used }] : []; });
+}
+/** Hands counted for each answer, in the order the answers stand in. */
+export const handsOf = (k: MiniMark, n: number) => Array.from({ length: n }, (_, i) => Math.max(0, Math.min(99, k.g?.[i] ?? 0)));
+
+// Double or nothing -------------------------------------------------------------------------------
+
+export const FIRST = 100;
+export type Pile = { /** How many times it has changed. */ n: number; pile: number; best: number; kept: number };
+/** The pile now: whichever answer changed it last says what it is. */
+export function pileOf(play: MiniPlay): Pile {
+  const [n, pile, best, kept] = Object.values(play.a).reduce<number[]>((a, m) => (m.z && m.z[0] > a[0] ? m.z : a), [0, FIRST, 0, 0]);
+  return { n, pile, best, kept };
+}
+const pileNow = (p: Pile): MiniMark => ({ z: [p.n + 1, p.pile, p.best, p.kept] });
+/** Coins can be put away, unless the teacher turned it off. */
+export const mayKeep = (game: MiniGame) => game.game === 'double' && game.settings.keep !== false;
+/** What a go of Double or nothing was worth: all that was kept, with what is still in hand, or the biggest pile. */
+export const worthOf = (game: MiniGame, play: MiniPlay) => { const p = pileOf(play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; };
+export const moneyOf = (game: MiniGame, play: MiniPlay) => (game.game === 'ladder' ? climbOf(game, play).money : worthOf(game, play));
+
+// What somebody does ------------------------------------------------------------------------------
+
+/** Everybody who chooses. A teacher who looks in only counts when nobody else is there. */
+export const choosers = (people: Here[]) => { const all = people.filter((p) => p.id && !p.teacher); return all.length ? all : people.filter((p) => p.id); };
+export const chooseTogether = (c: Ctx) => !alone(c.people);
+function judge(c: Ctx, said: string): MiniPlay {
+  const q = quizNow(c), ok = said === q.right;
+  if (!q.options.some((o) => o.w === said) || q.gone.includes(said)) return c.play;
+  if (c.game.game === 'ladder') return ok ? answerRight(c.game, c.play, c.i, c.g, c.me) : lostTurn(c.game, c.play, c.i, said, c.g, c.me);
+  const p = pileOf(c.play), from = Math.round(c.from * 10) / 10, pile = p.pile * 2, put = noted(c.play, c.i, ok ? { ...pileNow({ ...p, pile, best: Math.max(p.best, pile) }), f: from } : pileNow({ ...p, pile: FIRST }), c.g);
+  return ok ? answerRight(c.game, put, c.i, c.g, c.me) : askedLater(c.game, put, c.i, said, c.g, from, c.me);
+}
+const settle = (c: Ctx): MiniPlay => {
+  const k = markOf(c.play, c.i), say = !c.ended && chooseTogether(c) ? agreed(k, choosers(c.people)) : null;
+  return say === null ? c.play : judge({ ...c, play: noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g) }, say.slice(2));
+};
+/** a:answer · help:half, help:ask, help:clue · hands:which:how many · keep */
+export function quizReply(c: Ctx, v: string): MiniPlay {
+  if (c.ended) return c.play;
+  const k = markOf(c.play, c.i);
+  if (v.startsWith('a:')) {
+    if (c.g - c.from < SETTLE) return c.play;
+    if (!chooseTogether(c)) return judge(c, v.slice(2));
+    const q = quizNow(c); if (!q.options.some((o) => o.w === v.slice(2)) || q.gone.includes(v.slice(2))) return c.play;
+    return settle({ ...c, play: noted(c.play, c.i, { v: { ...k.v, [c.me]: { k: k.k ?? 0, c: v } } }, c.g) });
+  }
+  if (v.startsWith('help:') && c.game.game === 'ladder') {
+    const h = v.slice(5) as Help; if (!HELP[h] || helpUsed(c.play, h)) return c.play;
+    const q = quizNow(c); if ((h === 'half' && q.options.length < 3) || (h === 'clue' && !clueFor(q.options, q.right, q.gone))) return c.play;
+    return noted(c.play, c.i, { s: (k.s ?? 0) | HELP[h] }, c.g);
+  }
+  if (v.startsWith('hands:') && (k.s ?? 0) & HELP.ask) {
+    const [, i, n] = v.split(':').map(Number), all = handsOf(k, MOST_ANSWERS); if (!(i in all)) return c.play;
+    all[i] = Math.max(0, Math.min(99, n || 0)); return noted(c.play, c.i, { g: all }, c.g);
+  }
+  if (v === 'keep' && mayKeep(c.game)) {
+    const p = pileOf(c.play); if (p.pile <= FIRST) return c.play;
+    return noted(c.play, c.i, { ...pileNow({ ...p, pile: FIRST, kept: p.kept + p.pile }), s: KEPT }, c.g);
+  }
+  return c.play;
+}
+/** What happens by itself: a wrong answer ends a go of Top prize, and somebody who left may have been the last who didn't agree. */
+export function quizAuto(c: Ctx): MiniPlay {
+  if (c.game.game === 'ladder' && !c.play.d && Object.values(c.play.a).some((m) => m.x)) return { ...c.play, d: 1 };
+  return settle(c);
+}
+export const choicesNow = (c: Ctx) => (chooseTogether(c) && !c.ended ? votesOf(markOf(c.play, c.i), choosers(c.people)) : []);

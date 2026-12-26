@@ -47,7 +47,7 @@ try{
  // Cut before its first script, the file already shows the whole cover.
  const cut=full.html.slice(0,full.html.indexOf('<script')),still=resolve('outputs/friday/offline-cover.html');assert.ok(cut.length<700000,'little stands before the cover');writeFileSync(still,cut);
  const c=await context.newPage();c.on('pageerror',e=>errors.push(e.message));c.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});await c.setViewportSize({width:1280,height:720});await c.goto(pathToFileURL(still).href);await c.waitForTimeout(1500);
- assert.deepEqual(await c.evaluate(async()=>{await document.fonts.ready;const seen=q=>{const e=document.querySelector(q),b=e.getBoundingClientRect();return getComputedStyle(e).opacity==='1'&&b.width>0&&b.height>0;},t=document.querySelector('.cv-t');return{title:t.textContent,seen:['.cv-t','.cv-k','.cv-by','.cv-art svg'].every(seen),large:parseFloat(getComputedStyle(t).fontSize)>=50,font:/Fraunces/.test(getComputedStyle(t).fontFamily)&&[...document.fonts].some(f=>/Fraunces/.test(f.family)&&f.status==='loaded')};}),{title:'A night at the market',seen:true,large:true,font:true});
+ assert.deepEqual(await c.evaluate(async()=>{await document.fonts.ready;const seen=q=>{const e=document.querySelector(q),b=e.getBoundingClientRect();return getComputedStyle(e).opacity==='1'&&b.width>0&&b.height>0;},t=document.querySelector('.cv-t');return{title:t.textContent,seen:['.cv-logo','.cv-t','.cv-k','.cv-by','.cv-art svg'].every(seen),large:parseFloat(getComputedStyle(t).fontSize)>=50,font:/Fraunces/.test(getComputedStyle(t).fontFamily)&&[...document.fonts].some(f=>/Fraunces/.test(f.family)&&f.status==='loaded')};}),{title:'A night at the market',seen:true,large:true,font:true});
  assert.equal(await c.locator('.cv-k').innerText(),'B1 Evening · B1');assert.equal(await c.locator('.cv-by').innerText(),'Prepared by Elif Kaya');await c.screenshot({path:'outputs/friday/offline-cover.png'});await c.close();
  // A key goes straight in; the note comes, closes, and stays closed the next time.
  const lesson=resolve('outputs/friday/offline-full.html');writeFileSync(lesson,full.html);const q=await context.newPage();q.setDefaultTimeout(30000);q.on('pageerror',e=>errors.push(e.message));q.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});q.on('console',m=>{if(m.type()==='error')errors.push(m.text());});await q.setViewportSize({width:1280,height:800});
@@ -73,9 +73,10 @@ try{
  // Every kind of game starts: two boards of cards, one in cut paper, and one with a clue nobody wrote.
  const games=await source.evaluate(async()=>{
   const {doc,setDoc}=await import('/test/mock/firestore.ts'),{db}=await import('/src/lib/firebase.ts'),{makeOfflineFile}=await import('/src/offline/export.ts'),{newCommunicativeActivity}=await import('/src/communicative/newActivity.ts');
+  const PNG='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const root='classes/offline-games/items/lesson',mini=(game,look,items)=>({type:'miniGame',attrs:{id:'mg-'+game,board:false,mini:{game,look,title:'',items,settings:{time:0,lives:3,shuffle:false,sound:false}}}});
   await setDoc(doc(db,'classes/offline-games'),{name:'B1 Evening',lessonStyle:'adult'});await setDoc(doc(db,root),{type:'lesson',title:'Games'});let order=0;
-  for(const [title,node] of [['Ships',newCommunicativeActivity('ships')],['Picture',newCommunicativeActivity('secretPicture')],['Odd',mini('odd','simple',[{w:'apple, pear, *carrot, banana',c:'A vegetable'}])],['Balloons',mini('balloon','simple',[{w:'stall'},{w:'coin',c:'money'},{w:'bag',c:'you carry it'}])]])await setDoc(doc(db,root+'/tasks/g'+order),{kind:'task',title,instructions:'',order:order++,content:{type:'doc',content:[node]}});
+  for(const [title,node] of [['Ships',newCommunicativeActivity('ships')],['Picture',newCommunicativeActivity('secretPicture')],['Odd',mini('odd','simple',[{w:'apple, pear, *carrot, banana',c:'A vegetable'}])],['Balloons',mini('balloon','simple',[{w:'stall'},{w:'coin',c:'money',cp:[PNG],about:{c0:{alt:'A drawing of a coin'}},rich:{c:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'money',marks:[{type:'bold'}]}]}]}}},{w:'bag',c:'you carry it'}])]])await setDoc(doc(db,root+'/tasks/g'+order),{kind:'task',title,instructions:'',order:order++,content:{type:'doc',content:[node]}});
   return (await makeOfflineFile({lesson:{classId:'offline-games',itemId:'lesson',className:'B1 Evening',title:'Games',topic:'',at:0,editors:{}}})).html;
  });
  const gamesFile=resolve('outputs/friday/offline-games.html');writeFileSync(gamesFile,games);const g=await context.newPage();g.setDefaultTimeout(30000);g.on('pageerror',e=>errors.push(e.message));
@@ -84,6 +85,8 @@ try{
   const task=g.locator('.task-frame');await task.getByRole('heading',{name:title,exact:true}).waitFor();await task.getByRole('button',{name:begin,exact:true}).click();
   await task.getByText(then).first().waitFor({state:'attached'});if(title!=='Balloons')await g.getByRole('button',{name:'Next task',exact:true}).click();
  }
+ // A clue’s picture and its formatting are in the file.
+ await g.waitForFunction(()=>{const e=document.querySelector('.mini-plate button[aria-label^="A drawing of a coin"] img');return e?.naturalWidth>0&&!!document.querySelector('.mini-plate .mini-ink :is(b,strong)');});
  await g.close();
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
  console.log('PASS the opening before any script, a key goes in, whose work it is and About, Dense, answers one by one, timer, full screen, task list, no dead button, phone width, no network.');

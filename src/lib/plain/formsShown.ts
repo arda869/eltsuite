@@ -13,6 +13,8 @@ const num = (t: string) => Number(t.replace(',', '.').replace(/−/g, '-'));
 /** A flag that stands for one value of a setting. */
 const only = (n: string, p: string, value: unknown, also?: string[]): Setting => ({ n, also, p, t: 'flag', read: () => value, write: (v) => (v === value ? '' : null) });
 const minutes = (p: string, n = 'minutes'): Setting => ({ n, also: ['time', 'time limit'], p, t: 'number', read: (t) => { const m = /(\d+(?:[.,]\d+)?)\s*(s\w*)?/i.exec(signs(t)); return m ? Math.round(num(m[1]) * (m[2] ? 1 : 60)) : undefined; }, write: (v) => String(Math.round((v / 60) * 100) / 100) });
+/** What learners get back from a tool with feedback (functions/ai/feedback-choice.js): nothing said is general feedback. */
+const feedbackSetting: Setting = { n: 'feedback', p: 'feedback', t: 'list', read: (t) => { const all = optionsOf(t); return /^(a )?mark$/i.test(all[0] ?? '') ? { kind: 'mark', areas: [], guide: null } : /^general/i.test(all[0] ?? '') ? undefined : { kind: 'areas', areas: all.slice(0, 3), guide: null }; }, write: (v) => (v?.kind === 'mark' ? 'a mark' : v?.kind === 'areas' && v.areas?.length ? v.areas.join(' / ') : null) };
 
 // ---- Charts
 const COLOURS = ['#443a40', '#9b86b5', '#6e9aa0', '#d69b68', '#b9c0ad', '#c76d6d'];
@@ -312,16 +314,16 @@ export const shownForms: Form[] = [
     n: 'pronunciation', also: ['pronunciation practice', 'say it'], type: 'pronunciation', main: { n: 'title', p: 'title', t: 'text' },
     base: () => sayNode({ ...newSay(), title: 'Pronunciation' }, ''),
     settings: [{ n: 'learners record', also: ['sentence', 'record', 'text'], p: 'text', t: 'text' }, { n: 'the word that matters', also: ['main word', 'strongest word'], p: 'main', t: 'text' }, { n: 'then talk about', also: ['talk about', 'talk'], p: 'talk', t: 'text' }, { n: 'questions', p: 'questions', t: 'list' }, { n: 'first language', also: ['language'], p: 'language', t: 'text' }, { n: 'level', p: 'level', t: 'text' },
-      { n: 'feedback', p: 'feedback', t: 'list', read: (t) => { const all = optionsOf(t); return /^(a )?mark$/i.test(all[0] ?? '') ? { kind: 'mark', areas: [], guide: null } : /^general/i.test(all[0] ?? '') ? undefined : { kind: 'areas', areas: all.slice(0, 3), guide: null }; }, write: (v) => (v?.kind === 'mark' ? 'a mark' : v?.kind === 'areas' && v.areas?.length ? v.areas.join(' / ') : null) }],
+      feedbackSetting],
     read: (it, node) => { if (some(it)) node.attrs!.pairs = it.body!.map((l) => { const [a, b] = split(unbullet(l), /\//); return { a: field(a ?? ''), b: field(b ?? '') }; }).filter((p) => p.a); },
     write: (node, w) => ({ lines: node.attrs?.pairs?.length ? node.attrs.pairs.map((p: Attrs) => `${w.field(p.a)} / ${w.field(p.b)}`) : undefined }),
     eg: '{pronunciation: Live or leave?; learners record: They live near the station, but they leave early.; the word that matters: leave; then talk about: Tell your partner about your week; questions: When do you leave home? / Where do you live?\nlive / leave\nfill / feel\n}', tell: 'words to tell apart on each line, then learners record the sentence',
   },
   {
     n: 'AI conversation', also: ['conversation with ai', 'ai speaking', 'talk to ai', 'speaking practice'], type: 'speakingPractice', main: { n: 'title', p: 'title', t: 'text' },
-    base: () => ({ type: 'speakingPractice', attrs: { contextSeeded: true, title: 'AI conversation', scenario: '', focus: 'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.', learnerRole: 'The learner taking part in this activity', partnerRole: 'The other person in this activity' } }),
-    settings: [{ n: 'situation', also: ['scenario'], p: 'scenario', t: 'text' }, { n: 'the learner is', also: ['learner', 'learner role'], p: 'learnerRole', t: 'text' }, { n: 'the partner is', also: ['partner', 'ai', 'partner role'], p: 'partnerRole', t: 'text' }, { n: 'goal', also: ['focus', 'aim'], p: 'focus', t: 'text' }, { n: 'level', p: 'level', t: 'text' }, minutes('seconds')],
-    eg: '{AI conversation: At the hotel; situation: You arrive late and your room isn’t ready.; the learner is: A tired guest; the partner is: The receptionist; level: B1}',
+    base: () => ({ type: 'speakingPractice', attrs: { contextSeeded: true, title: 'AI conversation', scenario: '', focus: 'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.', learnerRole: 'The learner taking part in this activity', partnerRole: 'The other person in this activity', feedback: { kind: 'general', areas: [], guide: null } } }),
+    settings: [{ n: 'situation', also: ['scenario'], p: 'scenario', t: 'text' }, { n: 'the learner is', also: ['learner', 'learner role'], p: 'learnerRole', t: 'text' }, { n: 'the partner is', also: ['partner', 'ai', 'partner role'], p: 'partnerRole', t: 'text' }, { n: 'goal', also: ['focus', 'aim'], p: 'focus', t: 'text' }, { n: 'level', p: 'level', t: 'text' }, minutes('seconds'), feedbackSetting],
+    eg: '{AI conversation: At the hotel; situation: You arrive late and your room isn’t ready.; the learner is: A tired guest; the partner is: The receptionist; level: B1; feedback: asking politely / past simple}',
   },
   {
     n: 'survey', also: ['questionnaire', 'poll', 'opinion poll'], type: 'survey', is: (a) => a.mode !== 'scored', base: () => ({ type: 'survey', attrs: { anonymous: true, questions: [] } }), main: { n: 'title', p: 'title', t: 'text' }, settings: [{ n: 'anonymous', p: 'anonymous', t: 'flag' }, only('with names', 'anonymous', false)],

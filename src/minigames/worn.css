@@ -1,0 +1,43 @@
+/* Words of a minigame with their formatting and their picture (Worn.tsx), on the plate, on buttons and in lists. */
+.mini-worn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.mini-worn .mini-ink { overflow-wrap: anywhere; }
+/* Room over and under a line for what its marks draw there. */
+.mini-ink[data-marks='1'] { line-height: 1.8; }
+.mini-ink[data-marks='2'] { line-height: 2.4; padding-top: 0.3em; }
+.mini-worn .mini-ink :is(strong, b) { font-weight: 800; }
+.mini-worn .mini-ink mark.hl { color: #262420; }
+/* Words beside a bold one stand back, and a typeface with no heavy weight has its bold drawn round. */
+.mini-worn .mini-ink:has(strong) { font-weight: 400; }
+.mini .mini-worn .mini-ink strong { -webkit-text-stroke: 0.022em currentColor; }
+.mini:not([data-look='adult']):not([data-look='simple']) .mini-worn .mini-ink strong { -webkit-text-stroke-width: 0.045em; letter-spacing: 0.05em; }
+.mini-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root img.mini-shot, html:root .mini-shot img { display: block; max-width: 100%; max-height: 72px; width: auto; height: auto; margin: 0; border-radius: 8px; object-fit: contain; }
+.mini .mini-worn { --accent: #b03a22; --accent-text: #b03a22; --ink: var(--m-ink); --paper: #fffaf0; }
+.mini[data-look='adult'] .mini-plate .mini-worn { --accent: #ffb27a; --accent-text: #ffb27a; --ink: #ffffff; --paper: #1a1c26; }
+.mini-choices button.is-right .mini-worn, .mini-tray li.is-right .mini-worn { --accent: currentColor; --accent-text: currentColor; --ink: currentColor; --paper: transparent; }
+
+/* The clue's picture: beside its words, over them where the plate stands at the side. */
+.mini-plate > .mini-worn { flex-direction: row; gap: 12px; }
+.is-side .mini-plate > .mini-worn { flex-direction: column; gap: 8px; }
+.mini-plate button.mini-shot { flex: none; display: block; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; cursor: zoom-in; }
+html:root .mini-plate .mini-shot img { height: var(--pic); max-height: none; max-width: calc(var(--pic) * 1.6); border-radius: 10px; background: #fff; }
+html:root .is-side .mini-plate .mini-shot img { height: auto; max-height: var(--pic); max-width: 100%; }
+.mini-plate .mini-shot.is-coming { width: var(--pic); height: var(--pic); }
+.mini-plate button.mini-shot:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.mini-plate:has(.mini-shot) { padding-block: 8px; }
+/* Seen large, over the game. */
+.mini .mini-large { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; width: 100%; height: 100%; margin: 0; padding: 16px; border: 0; background: #0e1018d9; cursor: zoom-out; }
+html:root .mini-large img { max-width: 100%; max-height: 100%; margin: 0; border-radius: 12px; object-fit: contain; background: #fff; }
+.mini-large img { width: min(100%, 720px); height: auto; }
+
+.mini-grid .mini-worn { max-height: 100%; }
+html:root .mini-grid img.mini-shot { max-height: 56px; }
+.mini-tray .mini-worn, .mini-choices .mini-worn { display: flex; }
+.mini-again li .mini-worn, .mini-answers .mini-worn { flex-direction: row; justify-content: flex-start; gap: 8px; }
+html:root :is(.mini-again, .mini-answers) img.mini-shot { max-height: 36px; max-width: 64px; border-radius: 6px; }
+.mini-again li span:has(.mini-worn) { white-space: normal; overflow: visible; }
+.mini-again li { align-items: center; }
+/* Whose pictures they are, small under the way to start. */
+.mini-card .mini-thanks { max-width: 44ch; margin: 8px auto 0; font-size: 12px; line-height: 1.4; opacity: 0.8; overflow-wrap: anywhere; }
+/* A gap in words that stand on a button or in a list, as on the plate. */
+.mini-ink .mini-gap { display: inline-block; width: 1.8em; height: 0.8em; margin-inline: 0.15em; border-bottom: 0.1em solid currentColor; }

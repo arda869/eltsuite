@@ -6,7 +6,7 @@ import { gatherLesson } from '../lib/transfer';
 import type { ExportTask } from '../lib/textformat';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { flattenWithSections, lessonDocx, saveBlob, type Density, type Paper, type WsItem } from '../lib/worksheet';
+import { flattenWithSections, lessonDocx, mediaNumbers, saveBlob, type Density, type MediaInfo, type Paper, type WsItem } from '../lib/worksheet';
 import { densityOf, saveDensity } from '../lib/density';
 import { DensityControl } from './DensityControl';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
@@ -176,13 +176,25 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       return null;
     }
   };
-  const hasMedia = !!lesson && /"type":"(media|inlineMedia)"/.test(JSON.stringify(lesson.tasks));
+  const has = (type: string) => !!lesson && new RegExp(`"type":"(${type})"`).test(JSON.stringify(lesson.tasks));
+  const hasSound = has('media|inlineMedia'), hasGames = has('miniGame'), hasMedia = hasSound || hasGames;
+  // A lesson in My Files has no code for the whole lesson, so each game has the code of its own link. The preview only draws
+  // where it goes: a link is made when the pages print.
+  const gameCodes = async (items: WsItem[], preview: boolean): Promise<Record<string, MediaInfo>> => {
+    const games = hasLessonCode(media) || !qr ? [] : Object.values(mediaNumbers(items)).filter((m) => m.mini && m.taskId);
+    if (!games.length) return {};
+    if (preview) return Object.fromEntries(games.map((g) => [g.id, { ...CODE_DRAWING, title: g.title, video: false, script: [] }]));
+    const { miniPaperCodes } = await import('../minigames/share');
+    const codes = await miniPaperCodes(games.map((g) => ({ id: g.id, title: g.title, place: { docId: classId.slice(5), taskId: g.taskId, gameId: g.id } })));
+    if (games.some((g) => !codes[g.id])) setExportError('We couldn’t make the QR code for every game just now. Check your connection and try again.');
+    return codes;
+  };
   // The pages to print, make a PDF of or preview. The preview draws the code's place: a real code is
   // made only when something is printed or downloaded.
   const sheetHtml = async (preview = false) => {
     const versions = versionsNow(), every = versions.flatMap((v) => v.items);
     const [[media_, sounds], code] = await Promise.all([pictures(every), preview ? (qr && hasMedia && hasLessonCode(media) ? CODE_DRAWING : null) : lessonCode(every)]);
-    const opts = { ...look(), cover, origin: location.origin, media: media_, sounds, code };
+    const opts = { ...look(), cover, origin: location.origin, media: media_, sounds: { ...sounds, ...(await gameCodes(every, preview)) }, code };
     return versioned ? allVersionsHtml(lesson!.title, versions.map((v) => ({ letter: v.letter!, items: v.items })), opts) : worksheetHtml(lesson!.title, versions[0]?.items ?? [], opts);
   };
   const print = async () => {
@@ -219,7 +231,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
       for (const v of versionsNow()) {
         const title = [lesson!.title, v.letter].filter(Boolean).join(' · ');
         const [media_, sounds] = await pictures(versionsNow().flatMap((x) => x.items));
-        saveBlob(`${title.replace(/[^\w\- ]+/g, '').replace(/ +/g, ' ').trim() || 'Worksheet'}.docx`, await lessonDocx(title, v.items, { ...look(), media: media_, sounds, code: await lessonCode(v.items) }));
+        saveBlob(`${title.replace(/[^\w\- ]+/g, '').replace(/ +/g, ' ').trim() || 'Worksheet'}.docx`, await lessonDocx(title, v.items, { ...look(), media: media_, sounds: { ...sounds, ...(await gameCodes(v.items, false)) }, code: await lessonCode(v.items) }));
       }
       setBusy('');
     } catch (e) {
@@ -275,8 +287,8 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
                 {(!learner || learner.key) && tick('Answer key on a separate page', key, () => setKey((v) => !v))}
                 {!learner && tick('Teacher’s notes', notes, () => setNotes((v) => !v), 'With the answers, and how to play each activity.')}
                 {isExam && tick('Mark boxes and a total', marks, () => setMarks((v) => !v))}
-                {hasMedia && hasLessonCode(media) && tick('QR code for sound and video', qr, () => setQr(!qr), learner ? 'Play them on a phone.' : 'Learners play them on a phone.')}
-                {hasMedia && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
+                {(hasLessonCode(media) ? hasMedia : hasGames) && tick(`QR code for ${!hasGames ? 'sound and video' : hasSound && hasLessonCode(media) ? 'sound, video and games' : 'games'}`, qr, () => setQr(!qr), learner ? 'Play them on a phone.' : 'Learners play them on a phone.')}
+                {hasSound && !hasLessonCode(media) && <span className="hint">This lesson is in My Files, so its sounds and videos have no QR code. Add it to a class to print one.</span>}
               </fieldset>
               {exportError && <span className="load-error" role="alert">{exportError}</span>}
             </div>

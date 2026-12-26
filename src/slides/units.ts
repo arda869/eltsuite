@@ -146,6 +146,8 @@ async function blockUnits(c: Ctx, b: Block, names: Names): Promise<Unit[]> {
     }
     case 'table': {
       if (b.rows.length > 1 && b.rows[0].every((x) => x === '') && !b.table && b.rows[1].length > 2 && b.rows.slice(1).every((r) => r.every((x) => [...x].length <= 2))) return [letterGrid(c, b)];
+      // A board with pictures on its squares (Noughts and crosses) is drawn as on paper: a table's own cells hold words only.
+      if (b.board && b.cells?.some((row) => row.some((x) => x.some((r) => r.pic)))) { const pic = await c.draw({ block: b }, 900); if (pic) return [drawn(pic, b.rows.flat().join('; '), null, { name: 'Board', most: 5.2 })]; }
       const t = table(c, b);
       return t ? [t] : [];
     }

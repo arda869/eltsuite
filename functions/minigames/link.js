@@ -98,6 +98,18 @@ export async function minigameLinkService(db, auth, data, now = Date.now()) {
   return { code };
 }
 
+/** The link of a game that is about to be printed in a lesson's QR code (functions/media/lesson-code.js, which has checked who
+ *  asks). `teacher`: whoever prints it, or '' for a learner, who never turns on again a link that a teacher turned off. */
+export async function makeGameLink(db, place, cls, teacher, now = Date.now()) {
+  const ref = db.doc(`miniShares/${shareId(place)}`);
+  await db.runTransaction(async tx => {
+    const s = await tx.get(ref);
+    if (s.exists && (s.get('code') ? teachesIn(cls, s.get('owner')) : !teacher)) return;
+    tx.set(ref, { ...place, key: keyOf(place), owner: teacher || cls.teacherId, code: newCode(), at: now });
+  });
+}
+export const gameLinkNow = async (db, place) => (await db.doc(`miniShares/${shareId(place)}`).get()).get('code') ?? null;
+
 // ------------------------------------------------------------------ the player
 
 // One count for each address, spread over a few documents so a class that arrives together isn't held up.
@@ -157,7 +169,7 @@ export async function minigamePlayService(db, data, ip, now = Date.now()) {
     limitSounds(ip, now);
     const { share, play } = await openOne(db, code);
     // A recording or a picture this game uses, and nothing else the class or the file keeps.
-    const heardHere = play.sounds?.some(s => s.audioId === data.id), seenHere = play.items.some(i => i.p?.includes(`media:${data.id}`));
+    const heardHere = play.sounds?.some(s => s.audioId === data.id), seenHere = play.items.some(i => i.p?.includes(`media:${data.id}`) || i.cp?.includes(`media:${data.id}`));
     if (!heardHere && !seenHere) throw gone();
     const media = await db.doc(`${mediaOf(share)}/${data.id}`).get(), sound = media.get('data');
     if (typeof sound !== 'string' || !(heardHere ? /^data:audio\// : /^data:image\/(?!svg)/).test(sound) || sound.length > MOST_SOUND_BYTES) throw gone();

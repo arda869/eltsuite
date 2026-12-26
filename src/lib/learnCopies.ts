@@ -62,7 +62,7 @@ export function useLearnCopies(o: Input) {
   return {
     shared, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
     responses: typing.responses, write: typing.write, settled: typing.settled, done, key: done && key?.of === of ? key.key : null,
-    people: data?.p ?? {}, boards: data?.board, move, point, pointers, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
+    people: data?.p ?? {}, boards: data?.board, finals: data?.final, move, point, pointers, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
   };
 }
 

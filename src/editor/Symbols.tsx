@@ -350,7 +350,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
                 : editor.chain().focus().insertContent({ type: 'sym', attrs: a }).run()
             }
             onClose={() => setOpen(false)}
-            onSubst={editor.schema.nodes.subst && editor.isEditable ? () => editor.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() : null}
+            onSubst={editor.schema.nodes.subst && !editor.view.dom.hasAttribute('data-one-line') && editor.isEditable ? () => editor.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() : null}
           />
         </span>
       )}

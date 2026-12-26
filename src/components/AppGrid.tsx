@@ -32,6 +32,7 @@ const APPS: App[] = [
   { k: 'timetable', icon: 'timetable', group: 'teach', name: 'Calendar', about: 'Your classes and meetings, your video rooms and calls', to: '/timetable', teacher: true, color: APP_COLOURS.timetable },
   // Extra tools: small tools for one job, under the apps in the grid. They are always there for teachers, with no switch
   // of their own; what they make is kept in My Files, so they go with it (`needs`).
+  { k: 'flashcards', icon: 'flash', group: 'tools', name: 'Flashcards', about: 'Sets of cards to practise, print and play in class', to: '/flashcards', teacher: true, needs: 'files', color: TOOL_COLOURS.flashcards },
   { k: 'writing', icon: 'writefeedback', group: 'tools', name: 'Writing feedback', about: 'Set a writing task, then read what learners write', to: '/writing-feedback', teacher: true, needs: 'files', color: TOOL_COLOURS.writing },
   { k: 'maps', icon: 'mapmaker', group: 'tools', name: 'Map maker', about: 'Maps and plans for lessons and exam practice', to: '/map-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.maps },
   { k: 'charts', icon: 'chartmaker', group: 'tools', name: 'Chart maker', about: 'Charts and tables from your own figures', to: '/chart-maker', teacher: true, needs: 'files', color: TOOL_COLOURS.charts },
@@ -58,7 +59,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'writing', 'maps', 'charts', 'talks', 'pronunciation'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'flashcards', 'writing', 'maps', 'charts', 'talks', 'pronunciation'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.

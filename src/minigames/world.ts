@@ -1,3 +1,4 @@
+import type { Dresser } from './dressDraw';
 import type { MiniGame } from './model';
 import type { Ctx } from './kinds';
 import type { MiniMark, MiniSteer } from './rules';
@@ -58,6 +59,8 @@ export type WorldApi = {
   reply: (v: string) => void; now: () => Ctx | null;
   /** A picture of the game's own, as an address that can be drawn. '' when it can't be had. */
   picture: (src: string) => Promise<string>;
+  /** Draws words that have formatting or a picture (dressDraw.ts). Signs, papers and faces ask it by themselves. */
+  dress?: Dresser | null;
   /** Somebody's profile picture, once it has come. Only the simple look draws people. */
   face: (id: string) => { img: HTMLImageElement | null };
   /** Whether this screen gave the last `steer`. It is the one that says what came of it, so nothing counts twice

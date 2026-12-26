@@ -189,7 +189,7 @@ export function DocPage() {
   const others = d ? Object.keys(d.members ?? {}).length : 0;
   // The top-left is the app this file belongs to, as on every screen.
   const tool = !lesson && isTool(kind);
-  const home = isTool(kind) ? { k: TOOL[kind].app, to: TOOL[kind].to, name: TOOL[kind].name } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : kind === 'minigame' ? { k: 'minigames', to: '/minigames', name: 'Minigames' } : { k: 'files', to: '/my-files', name: 'My Files' };
+  const home = isTool(kind) ? { k: TOOL[kind].app, to: TOOL[kind].to, name: TOOL[kind].name } : kind === 'doc' ? { k: 'collab', to: '/collab', name: 'Collab' } : kind === 'pdf' ? { k: 'pdf', to: '/pdf', name: 'PDF' } : kind === 'pd' ? { k: 'files', to: '/reading', name: 'Reading Journal' } : kind === 'lesson' ? { k: 'lessons', to: '/lessons', name: 'Lessons' } : kind === 'minigame' ? { k: 'minigames', to: '/minigames', name: 'Minigames' } : kind === 'flash' ? { k: 'flashcards', to: '/flashcards', name: 'Flashcards' } : { k: 'files', to: '/my-files', name: 'My Files' };
   // A colleague's file: a copy of your own is one press away, and a link sent with “Send a copy” asks at once.
   const canTake = !lesson && !!d && !teacher && profile?.role === 'teacher' && kind !== 'pd' && kind !== 'file';
   const takeButton = canTake ? <button type="button" className="btn dp-take" onClick={() => setTaking(true)}><UiIcon name="copyall" size={15} /> Make a copy</button> : null;

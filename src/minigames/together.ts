@@ -1,6 +1,7 @@
 import { createContext } from 'react';
 import type { MiniLook } from './model';
 import type { MiniPerson } from './MiniPlayer';
+import type { MiniFinal } from './final';
 
 // Who plays a minigame with this screen while a task is taught live, and what the class sees of each other's scores.
 // The lesson's screens say it (LearnerLesson, LessonEditor); a game anywhere else is played alone.
@@ -31,3 +32,7 @@ export const MiniTogether = createContext<MiniTogetherNow | null>(null);
 export const MiniStyle = createContext<MiniLook>('adult');
 /** The profile picture of whoever plays on this screen: in the simple look it is what runs, hops and crosses the bridge. */
 export const MiniFace = createContext<string | undefined>(undefined);
+/** The final scores of each game in the task, by the game's id, while it is taught live (FinalScores.tsx). `hide` is there
+ * for the teacher: it takes them off everyone's screen. */
+export type MiniFinalsNow = { of: Record<string, MiniFinal>; hide?: (gameId: string) => void };
+export const MiniFinals = createContext<MiniFinalsNow | null>(null);

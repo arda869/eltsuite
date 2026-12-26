@@ -7,7 +7,7 @@ import { PAGE_WORDS } from './pageWords';
 import { miniName, type MiniKind } from '../minigames/model';
 import { newWorld } from '../minigames/worlds';
 import { FigureCanvas } from '../figures/FigureCanvas';
-import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type FigureTemplate, type SayTemplate, type StartTemplate, type TalkTemplate, type WordSetTemplate, type WriteTemplate } from './types';
+import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type FigureTemplate, type SayTemplate, type StartTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
 // will have; a document is the HTML it will start from; a page to write on is the same shapes as its PDF; a word set
@@ -84,6 +84,13 @@ function WordSetPage({ t }: { t: WordSetTemplate }) {
     </div>
   );
 }
+// A set of cards: its first three words in a pile, the first one with its meaning.
+const CardsPage = ({ t }: { t: CardSetTemplate }) => (
+  <div className="mk-pile">
+    <i>{t.level}</i>
+    {t.items.slice(0, 3).reverse().map((x, n, all) => <span key={x.w}><b>{x.w}</b>{n === all.length - 1 && <small>{x.c}</small>}</span>)}
+  </div>
+);
 // A map or a chart, in the middle of the page as it prints.
 function FigurePage({ t }: { t: FigureTemplate<'maps'> | FigureTemplate<'charts'> }) {
   const figure = useMemo(() => t.figure(), [t]);
@@ -113,7 +120,7 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
-        {t.app === 'maps' || t.app === 'charts' ? <FigurePage t={t} /> : t.app === 'talks' || t.app === 'writing' || t.app === 'pronunciation' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
+        {t.app === 'flashcards' ? <CardsPage t={t} /> : t.app === 'maps' || t.app === 'charts' ? <FigurePage t={t} /> : t.app === 'talks' || t.app === 'writing' || t.app === 'pronunciation' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
       </span>
     </span>
   );

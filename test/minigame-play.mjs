@@ -8,8 +8,8 @@ import { pathToFileURL } from 'node:url';
 export const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch(() => false)) return; await p.waitForTimeout(80); } assert.fail(what); };
 const WORDS = [['airport', 'A place where planes land.'], ['ticket', 'You need it to travel.'], ['suitcase', 'You carry your clothes in it.'], ['passport', 'You show it at the border.']];
 
-/** The lesson of the stand-in class with these minigames in it, a task each, taught live. */
-export async function lesson(T, d, BASE, tasks) {
+/** The lesson of the stand-in class with these minigames in it, a task each, taught live unless `teach` is false. */
+export async function lesson(T, d, BASE, tasks, { teach = true } = {}) {
   await T.setViewportSize({ width: 1440, height: 900 });
   await T.evaluate(async ({ d, tasks, words }) => {
     const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts');
@@ -28,6 +28,7 @@ export async function lesson(T, d, BASE, tasks) {
   // A second round is in a lesson that is already being taught: there the bar has no way to start.
   const teaching = await T.locator('.end-lesson').count() > 0;
   await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${tasks[0].id}`);
+  if (!teach) return;
   if (!teaching) { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); }
   await T.locator('.live-panel').waitFor();
 }
@@ -277,7 +278,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   // Duplicated, it is a game of its own: its answers are kept apart.
   await T.locator('.task-editor .ProseMirror').first().evaluate(async (el) => { const { freshIds } = await import('/src/lib/clip.ts'), e = el.editor; let n = null; e.state.doc.descendants((x) => { if (x.type.name === 'miniGame') n = x.toJSON(); }); e.commands.insertContentAt(e.state.doc.content.size, freshIds(n)); });
   const two = await minis(T); assert.equal(two.length, 2); assert.notEqual(two[0].id, two[1].id, 'a copy shares its answers with the first one');
-  // On paper: one line, and nothing to play. In the answer key: nothing.
+  // As still pictures (a slide): one line, and nothing to answer.
   const paper = await T.evaluate(async (mini) => { const { minigameOnPaper } = await import('/src/minigames/paper.ts'); const m = minigameOnPaper({ mini }); if (m.count || m.answers.length) throw Error('There is nothing to answer on paper.'); return m.blocks.flatMap((b) => b.runs ?? []).map((r) => r.t).join(''); }, two[0].mini);
   assert.equal(paper, 'Word bridge is played on screen.');
   // As a learner it is there to play.

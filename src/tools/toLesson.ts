@@ -10,6 +10,7 @@ import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
 import { sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
+import { NEW_USE, takeDeck } from '../flash/deck';
 import { figureNode, figureTask, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -34,6 +35,12 @@ export async function soundsInto(space: string, from: string, sounds: SaySound[]
     return { ...s, media: to.id };
   }));
   return all.filter((s): s is SaySound => !!s);
+}
+
+/** A flashcard set goes in with its cards as they are now. */
+export async function cardsTask(d: SharedDoc) {
+  const deck = await takeDeck(d.id), id = 'd' + newId();
+  return { title: d.title, instructions: 'Practise the words.', content: { type: 'doc', content: [{ type: 'flashDeck', attrs: { id, deck, use: NEW_USE } }, { type: 'paragraph' }] } as JSONContent, nodeId: id };
 }
 
 /** The task a file becomes, and the item in it that is the file's copy. */
@@ -63,9 +70,9 @@ export async function taskFrom(kind: ToolKind, title: string, tool: ToolContent 
 export type Place = { classId: string; className: string; item: { id: string; title: string } | null };
 /** Puts a copy in a lesson, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
-export async function addToLesson(d: SharedDoc, kind: ToolKind, tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
+export async function addToLesson(d: SharedDoc, kind: ToolKind | 'flash', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
-  const { nodeId, ...task } = await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
+  const { nodeId, ...task } = kind === 'flash' ? await cardsTask(d) : await taskFrom(kind, d.title, tool, way, (src) => pictureInto(classId, 'doc:' + d.id, src), (s) => soundsInto(classId, 'doc:' + d.id, s));
   let itemId = place.item?.id ?? '';
   let taskId = '';
   if (itemId) {

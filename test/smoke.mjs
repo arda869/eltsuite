@@ -46,7 +46,10 @@ import { pointingLive } from './pointing-live.mjs';
 import { miniJourneys } from './minigame-play.mjs';
 import { keysJourneys, keysTableJourneys } from './keys-live.mjs';
 import { classicJourneys } from './minigame-classic-play.mjs';
+import { prizeJourneys } from './minigame-prize-play.mjs';
+import { dressJourneys } from './minigame-dress-play.mjs';
 import { moreJourneys } from './minigames-more-live.mjs';
+import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
@@ -1580,7 +1583,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...moreJourneys, ...sharedWorkJourneys, ...closedJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -5563,6 +5566,54 @@ const J = {
     await s.p.locator('.speak-learner').filter({hasText:'Needs help'}).first().click();
     await see(s.p,'.speak-review','the teacher transcript');
     await axe(s.p,'Teacher speaking monitor',A11Y_FOUND);
+    return s;
+  },
+  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a lesson, for learners too': async (b) => {
+    const s = await session(b), p = s.p, shot = async (n) => { if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } };
+    await p.goto(BASE + '/lessons');
+    await p.locator('.apps-grid-btn').click();
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    await shot('2-apps');
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).click();
+    await p.waitForURL(/\/flashcards/);
+    const set = p.locator('.mk-row, .af').getByRole('button', { name: /In the kitchen/ }).first();
+    await set.waitFor();
+    await shot('1-start');
+    if (await p.evaluate(() => [...document.querySelectorAll('.mk-pile')].some((x) => x.scrollWidth > x.clientWidth + 90))) throw Error('A card runs out of its picture');
+    await axe(p, 'Flashcards start page', A11Y_FOUND);
+    await set.click();
+    await p.waitForURL(/\/doc\//);
+    await see(p, 'text=You cut bread with this.', 'the ready-made cards', 60000);
+    await shot('3-set');
+    // The icon at the top left goes back to Flashcards.
+    await p.goto(BASE + '/flashcards');
+    const row = p.locator('.af-row, .af-card').filter({ hasText: 'In the kitchen' }).first();
+    await row.click({ button: 'right' });
+    await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
+    await p.locator('.xt-lessons [role="radio"]').nth(1).click();
+    await see(p, 'text=The lesson gets a copy of the cards.', 'what goes in the lesson');
+    await shot('4-add');
+    await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
+    await p.getByRole('button', { name: 'Open the lesson' }).click();
+    await p.waitForURL(/\/lesson\//);
+    const itemId = new URL(p.url()).pathname.split('/').pop();
+    const task = await p.evaluate(async ({ classId, itemId }) => {
+      const fs = await import('/test/mock/firestore.ts'), tasks = (await fs.getDocs(fs.collection({}, 'classes', classId, 'items', itemId, 'tasks'))).docs;
+      const t = tasks.find((x) => JSON.stringify(x.data().content ?? {}).includes('flashDeck'));
+      const n = t?.data().content.content[0];
+      return { id: t?.id, cards: n?.attrs.deck?.cards.length };
+    }, { classId: s.demo.classId, itemId });
+    if (task.cards !== 8) throw Error(`The lesson has ${task.cards} cards, not 8`);
+    await p.goto(`${BASE}/learn/${itemId}?as=Mia&task=${task.id}`);
+    await p.waitForTimeout(6000); await shot('5-learner');
+    await see(p, 'text=8 not started', 'the cards for a learner', 15000);
+    await p.goto(BASE + '/flashcards?as=teacher');
+    await see(p, '.af-row:has-text("Demo class"), .af-card:has-text("In the kitchen")', 'where the set is used');
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator('.apps-grid-btn').click();
+    await p.getByRole('group', { name: 'Extra tools' }).getByRole('menuitem', { name: 'Flashcards', exact: true }).waitFor();
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Flashcards is wider than a phone');
+    await shot('6-phone');
     return s;
   },
   'Writing feedback: a task goes to a lesson, and a learner reads feedback only when their teacher has sent it': async (b) => {
@@ -11267,7 +11318,7 @@ const J = {
       const lesson = [...document.querySelectorAll('.sh-hit > div')].map((e) => e.shadowRoot?.textContent ?? '').join(' '), root = document.querySelector('.sh-worksheets').shadowRoot, land = root.querySelector('.page.land').getBoundingClientRect(), sheet = document.querySelector('.sh-sheet').getBoundingClientRect();
       return { lesson, land: land.width > land.height, asWide: Math.abs(land.width - sheet.width) < 3, codes: document.querySelectorAll('.sh-sheet').length };
     });
-    for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Worksheet 1', 'Worksheet 2']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
+    for (const word of ['Listening 1', 'Listening 2', 'Video 1', 'Game 1', 'Worksheet 1', 'Worksheet 2']) if (!view.lesson.includes(word)) throw Error(`The Paper view does not say “${word}”: ${view.lesson}`);
     if (!view.land || !view.asWide) throw Error('The Paper view does not show the board on a landscape page: ' + JSON.stringify(view));
     await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click();
     await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click();
@@ -11277,7 +11328,7 @@ const J = {
     await ws.getByText(/^Teacher’s notes/).click();
     // Nothing asks what to print. The pages on the right are the ones that print, and going through them works.
     const ticks = await ws.locator('.ws-set input[type=checkbox]').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label') ?? x.parentElement.querySelector('span').firstChild.textContent));
-    if (ticks.join('|') !== 'Version A|Version B|Clearer font|Name box in the header|Answer key on a separate page|Teacher’s notes|QR code for sound and video') throw Error('The print window asks other things: ' + ticks.join('|'));
+    if (ticks.join('|') !== 'Version A|Version B|Clearer font|Name box in the header|Answer key on a separate page|Teacher’s notes|QR code for sound, video and games') throw Error('The print window asks other things: ' + ticks.join('|'));
     await ws.getByText('Page 1 of 8', { exact: true }).waitFor({ timeout: 40000 });
     await ws.getByRole('button', { name: 'Next page', exact: true }).click();
     await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
@@ -11333,8 +11384,10 @@ const J = {
     if (!/Learner A/.test(half.a) || !/from platform 4/.test(half.a) || /Learner B|7\.20|Garden Street/.test(half.a)) throw Error('Learner A’s half shows the wrong words: ' + half.a);
     if (!/Learner B/.test(half.c) || !/7\.20/.test(half.c) || /Learner A|platform 4|10\.55/.test(half.c)) throw Error('Learner B’s half shows the wrong words: ' + half.c);
     if (saw.words.length !== 2 || !saw.words.every((x) => x.includes('key-page'))) throw Error('The words to explain are not only on the teacher’s page: ' + saw.words);
-    if (saw.codes !== 2 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews') throw Error('There should be one 20 mm code in each version, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
-    if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
+    if (saw.codes !== 2 || !saw.closes || Math.abs(saw.size - 20) > 1 || saw.list !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews|Game 1 Which one goes?') throw Error('There should be one 20 mm code in each version, after the last task, with what it plays: ' + JSON.stringify([saw.codes, saw.closes, saw.size, saw.list]));
+    if (saw.media.join('|') !== 'Listening 1|Listening 2|Video 1|Game 1|Listening 1' || !saw.onLine) throw Error('The tasks number the recordings and videos wrongly: ' + saw.media.join('|'));
+    // A minigame never prints: not its words, and not its answers in the key.
+    if (saw.fours.some((x) => /spoon|passport, visa|played on screen/.test(x))) throw Error('The minigame prints its words');
     for (const word of ['listening 1 · audioscript', 'listening 2 · audioscript', 'video 1 · video script', 'give each team two minutes']) if (!saw.key.includes(word)) throw Error(`The teacher’s page does not have “${word}”: ${saw.key}`);
     // Read the code off the drawn page, square by square, against the address printed under it.
     const { PNG } = require('pngjs'), QR = require('qrcode');
@@ -11379,7 +11432,7 @@ const J = {
     const rows = phone.locator('.pl-list > li');
     await rows.nth(2).waitFor();
     const list = await phone.evaluate(() => ({ title: document.querySelector('h1').textContent, items: [...document.querySelectorAll('.pl-t')].map((x) => [...x.children].map((e) => e.textContent).join(' ')), text: document.body.innerText, wide: document.documentElement.scrollWidth, players: document.querySelectorAll('.mp').length }));
-    if (list.title !== 'Present perfect' || list.items.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews' || list.players) throw Error('The phone page lists other things: ' + JSON.stringify(list));
+    if (list.title !== 'Present perfect' || list.items.join('|') !== 'Listening 1 Weekend plans|Listening 2 At the airport|Video 1 Street interviews|Game 1 Which one goes?' || list.players) throw Error('The phone page lists other things: ' + JSON.stringify(list));
     if (/Demo class|Mia|Journey plans|missed a flight/.test(list.text)) throw Error('The phone page shows more than the names of the sounds and videos: ' + list.text);
     // The note at the foot of the worksheet is here too.
     if (!/Prepared by Teacher One · Made with ELT Suite\s+The content of this material is the work of Teacher One\. ELT Suite provides the tools/.test(list.text)) throw Error('The page does not say whose work it is: ' + list.text);
@@ -11398,6 +11451,12 @@ const J = {
     if (await phone.locator('.mp').count() !== 1) throw Error('One player at a time.');
     await phone.goBack();
     await rows.nth(2).waitFor();
+    // The game opens on a page of its own, ready to play, and Back is the list.
+    await rows.nth(3).getByRole('button').click();
+    await phone.getByRole('button', { name: 'Go to the game', exact: true }).waitFor();
+    await phone.getByRole('heading', { name: 'Which one goes?', exact: true }).waitFor();
+    await phone.goBack();
+    await rows.nth(3).waitFor();
     // A locked task and a deleted recording say so, and keep their numbers. An address nobody has says so too.
     await p.evaluate(async ({ classId, itemId }) => {
       const { doc, updateDoc, deleteDoc } = await import('/test/mock/firestore.ts');
@@ -11407,7 +11466,7 @@ const J = {
     await phone.reload();
     await phone.getByText('Your teacher hasn’t opened this yet.').first().waitFor();
     const after = await rows.allInnerTexts();
-    if (after.length !== 3 || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim()) || await rows.getByRole('button').count()) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
+    if (after.length !== 4 || !/^Game 1\s*Your teacher hasn’t opened this yet\.$/.test(after[3].trim()) || !/^Listening 1[\s\S]*This isn’t here any more\. Ask your teacher\./.test(after[0]) || !/^Listening 2\s*Your teacher hasn’t opened this yet\.$/.test(after[1].trim()) || await rows.getByRole('button').count()) throw Error('Locked and removed items do not say so: ' + JSON.stringify(after));
     // With one thing to play there is no list: its player opens, and waits for Play.
     const alone = await p.evaluate(async (from) => {
       const { doc, getDoc, setDoc, updateDoc } = await import('/test/mock/firestore.ts');

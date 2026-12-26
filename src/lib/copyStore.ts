@@ -5,6 +5,7 @@ import { answerKeyOf, isLearnerCopy, mergeAnswer, questionOf, type Places, type 
 import type { Pointed, Selected } from './pointAt';
 import type { Response, Responses } from './questions';
 import type { MiniPlace } from '../minigames/together';
+import type { MiniFinal } from '../minigames/final';
 
 // The copies of a task while it is taught live, in the Realtime Database (database.rules.json, "copies"):
 //   copies/{class}/{task}/who/{uid}            which shared copy a learner works in; written by the teacher
@@ -24,7 +25,7 @@ export type Pointing = Pointed & { n: number; c?: number };
 export type Selecting = Selected & { n: number };
 export type Shown = { h?: Pointing | null; t?: Selecting | null };
 export type Say = (what: Shown, version: string) => void;
-export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }>; /** The leaderboard of each minigame that has one, for the learner whose copy it is; written by the teacher. */ board?: Record<string, MiniPlace[]> };
+export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }>; /** The leaderboard of each minigame that has one, for the learner whose copy it is; written by the teacher. */ board?: Record<string, MiniPlace[]>; /** The final scores of its minigames; written by the teacher. */ final?: Record<string, MiniFinal> };
 export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher'>;
 
 /** Only people who have said who they are. */
@@ -209,10 +210,13 @@ export async function savePlaces(classId: string, places: Places, left: Places =
 }
 /** Empties a copy for a new start. */
 export const clearCopy = (classId: string, taskId: string, copyId: string) =>
-  update(ref(rtdb, `${base(classId, taskId)}/c/${copyId}`), { r: null, done: null, board: null });
+  update(ref(rtdb, `${base(classId, taskId)}/c/${copyId}`), { r: null, done: null, board: null, final: null });
 /** Gives each learner the leaderboard of the task's minigames, in their own copy, or takes it away. */
 export const saveBoards = (classId: string, taskId: string, boards: Record<string, Record<string, MiniPlace[]> | null>) =>
   update(ref(rtdb, `${base(classId, taskId)}/c`), Object.fromEntries(Object.entries(boards).map(([copyId, b]) => [`${copyId}/board`, b])));
+/** Gives every copy the final scores of a minigame, or takes them away. */
+export const saveFinals = (classId: string, taskId: string, gameId: string, finals: Record<string, MiniFinal | null>) =>
+  update(ref(rtdb, `${base(classId, taskId)}/c`), Object.fromEntries(Object.entries(finals).map(([copyId, f]) => [`${copyId}/final/${gameId}`, f])));
 
 /** The answers in the shared copy this learner was in, or nothing. A copy the group checked is kept by the server, with its score. */
 export async function sharedAnswers(classId: string, taskId: string, versionId: string, uid: string): Promise<Record<string, Saved> | null> {

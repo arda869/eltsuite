@@ -25,6 +25,6 @@ export const DECIDED = {
   ...all('sound', 'media inline-video'),
   ...all('screen', 'speaking collab board postits upload reflist'),
   ...all('print', 'activity-ships activity-secretPicture activity-pairedCrossword'),
-  ...all('link', 'mini-bridge mini-popup mini-maze mini-balloon mini-fruit mini-sort mini-track mini-safari mini-drums mini-potato mini-train mini-bugs mini-echo mini-noughts mini-odd mini-missing'),
+  ...all('link', 'mini-bridge mini-popup mini-maze mini-balloon mini-fruit mini-sort mini-track mini-safari mini-drums mini-potato mini-train mini-bugs mini-echo mini-noughts mini-odd mini-missing mini-ladder mini-double'),
   ...all('nothing', 'column pagebreak divider'),
 };

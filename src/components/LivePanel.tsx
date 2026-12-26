@@ -362,7 +362,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
                   <span className="n">{names[q.id].short}</span>
                   <span className={'v' + (!isAnswered(r) ? ' is-empty' : s ? (s.got === s.max ? ' right' : ' wrong') : '')}>{!isAnswered(r) ? 'No answer yet' : q.type === 'miniGame' ? <MiniDots game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} /> : q.type === 'writing' ? textOf(r) : answerLabel(nodes[q.id], r) || 'Answered'}</span>
                   {saved && isAnswered(r) && <Faces size={20} label="Written by" people={[by ? { id: by.id, name: by.displayName, avatar: avatars.byLearner[by.id] } : { id: 'teacher', name: Object.values(copies?.data.class?.p ?? {}).find((x) => x.teacher)?.n ?? 'Teacher', avatar: avatars.teacher, you: true }]} />}
-                  {nodes[q.id]?.type === 'miniGame' && isAnswered(r) && <MiniAnswers game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} who={nameOf} />}
+                  {nodes[q.id]?.type === 'miniGame' && isAnswered(r) && <MiniAnswers game={miniOf(nodes[q.id].attrs)} play={playFrom(r)} who={nameOf} space={classId} />}
                 </li>
               );
             })}
@@ -421,7 +421,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
             <span><b>{openLearner.displayName}</b><small>{names[open.qid].long}</small></span>
             <button type="button" className="win-x lp-response-x" aria-label="Close the response" onClick={() => setPlace({ open: null })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
           </header>
-          {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
+          {isAnswered(openResponse) && qs[openIndex]?.type === 'miniGame' ? <MiniAnswers game={miniOf(nodes[open.qid].attrs)} play={playFrom(openResponse)} who={groupOf(openLearner.id) ? nameOf : undefined} space={classId} /> : isAnswered(openResponse) ? <p className={'lp-response-text' + (openScore ? (openScore.got === openScore.max ? ' right' : ' wrong') : '')}>{openText || 'Answered'}</p> : <p className="hint">No answer yet. It appears here as soon as they write it.</p>}
           {openScore && <span className={'lp-response-mark ' + (openScore.got === openScore.max ? 'right' : 'wrong')}>{openScore.got === openScore.max ? 'Correct' : openScore.max > 1 ? `${openScore.got} of ${openScore.max} correct` : 'Not correct yet'}</span>}
           <div className="lp-response-acts">
             {onSpotlight && isAnswered(openResponse) && !ungradedQuestion(open.qid, answerKey, nodes) && openText && <button type="button" className="btn small-btn" onClick={() => onSpotlight(open.qid, `${names[open.qid].short}. ${openText}`)}>Show to the class (name hidden)</button>}

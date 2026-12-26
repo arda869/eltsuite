@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Font } from 'three/examples/jsm/loaders/FontLoader.js';
+import type { Dresser } from '../dressDraw';
+import { HANDS } from '../hands';
 
 // The parts every minigame world is made of: clouds, islands, trees, our own creatures, letter blocks and signs.
 // Nothing here is loaded until a game starts (engine.ts). What the kit makes, the kit gives back.
@@ -20,6 +22,8 @@ export class Kit {
   readonly sph = this.keep(new T.SphereGeometry(1, 28, 20));
   /** The same ball with fewer sides, for small and far things. */
   readonly ball = this.keep(new T.SphereGeometry(1, 16, 12));
+  /** Draws words that have formatting or a picture, in a game that has some. */
+  dress?: Dresser | null;
   constructor(readonly font: Font, readonly fine: boolean, readonly look: 'young' | 'adult' = 'young') {}
   /** Give this back when the game closes. */
   keep<O extends { dispose: () => void }>(o: O): O { this.made.add(o); return o; }
@@ -189,7 +193,11 @@ export class Kit {
   /** Words painted flat, always readable: as large as fits, on two lines when that is larger. One unit wide. */
   words(text: string, aspect: number, ink: string): Words {
     const m = this.keep(new T.MeshBasicMaterial({ transparent: true, fog: false, toneMapped: false, depthWrite: false })), o = new T.Mesh(this.keep(new T.PlaneGeometry(1, 1 / aspect)), m), g = group(o) as Words;
-    g.set = (s, i = ink) => { this.drop(m.map); m.map = this.keep(paint(s, aspect, i, this.look === 'adult' ? ADULT : YOUNG)); m.needsUpdate = true; };
+    g.set = (s, i = ink, pic) => {
+      // Words with formatting or a picture are drawn by the one place that knows how. Another ink than the sign's own is a sign out of the game.
+      const board = aspect > 1.5, d = this.dress, dressed = s && d && ((x: CanvasRenderingContext2D, w: number, h: number) => d.draw(x, s, w / 2, h / 2, w * (board ? 0.88 : 0.93), h * (board ? 0.82 : 0.86), { hand: HANDS[this.look], ink: i, flat: i !== ink, lines: aspect < 2.4 ? 3 : 2 }, pic));
+      this.drop(m.map); m.map = this.keep((dressed && drawn(aspect, dressed)) || paint(s, aspect, i, this.look === 'adult' ? ADULT : YOUNG)); m.needsUpdate = true;
+    };
     g.set(text);
     return g;
   }
@@ -211,7 +219,7 @@ export class Kit {
 }
 export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
 export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold' | 'hide') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
-export type Words = T.Group & { set: (text: string, ink?: string) => void };
+export type Words = T.Group & { set: (text: string, ink?: string, /** Its picture, where the game says when it is seen. */ pic?: HTMLImageElement | null) => void };
 export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };
 export type Burst = T.Group & { at: (x: number, y: number, z: number, size?: number) => void; tick: (dt: number) => void };
 const GOLD = ['#f0c27c', '#fff1d6', '#d98f63', '#c9ccd4', '#e0ab57'];
@@ -230,6 +238,11 @@ export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b
 export const onIsland = (d: number, r: number) => Math.sqrt(Math.max(0, 1 - (d / r) ** 2)) ** 0.8 * r * 0.22;
 
 const YOUNG = (n: number) => `${n}px "Lilita One", Karla, sans-serif`, ADULT = (n: number) => `700 ${n}px Karla, sans-serif`;
+/** What this draws, 1024 wide, or nothing when it drew nothing. */
+function drawn(aspect: number, draw: (x: CanvasRenderingContext2D, w: number, h: number) => boolean) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 / aspect); if (!draw(c.getContext('2d')!, c.width, c.height)) return null;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function paint(text: string, aspect: number, ink: string, font: (n: number) => string) {
   const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d')!, parts = text.split(' ');

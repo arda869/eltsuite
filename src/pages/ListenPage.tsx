@@ -9,10 +9,10 @@ import { MediaPlayer, type ScriptMode } from '../media/Player';
 import { PlayShell } from './PlayShell';
 
 // The page a printed lesson's one QR code opens, on any phone, without signing in: a list of what the paper calls
-// Listening 1, Listening 2, Video 1. Choosing one opens its player; Back, here or on the phone, returns to the
+// Listening 1, Listening 2, Video 1, Game 1. Choosing one opens its player, or the game (MinigamePage.tsx); Back, here or on the phone, returns to the
 // list. With only one there is no list. The list is as it was printed; the server checks each item every time
 // (functions/media/lesson-code.js).
-type Entry = { label: string; video: boolean; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string };
+type Entry = { label: string; video: boolean; /** A minigame, and the code of its link. */ game?: boolean; link?: string; state: 'ready' | 'locked' | 'gone'; title?: string; mediaId?: string; taskId?: string; mode?: string; grant?: string };
 type Lesson = { title: string; accent: string; classId: string; itemId: string; items: Entry[]; credit?: Credit };
 
 const WHY = { locked: 'Your teacher hasn’t opened this yet.', gone: 'This isn’t here any more. Ask your teacher.' };
@@ -39,6 +39,9 @@ export function ListenPage() {
   const items = lesson?.items ?? [];
   const chosen = items.length === 1 ? 0 : Number(q.get('n') ?? 0) - 1;
   const one = items[chosen];
+  // A game has a page of its own. With nothing else on the list, the code opens it at once.
+  const play = one?.state === 'ready' ? one.link : undefined;
+  useEffect(() => { if (play) nav(`/g/${play}`, { replace: true }); }, [play]); // eslint-disable-line react-hooks/exhaustive-deps
   // Coming back, the list has the row you were on in focus.
   const last = useRef(-1);
   useEffect(() => {
@@ -57,13 +60,13 @@ export function ListenPage() {
       )}
       {state === 'ready' && lesson && !one && (
         <>
-          <h1 className="pl-title">{lesson.title || 'Listen and watch'}</h1>
+          <h1 className="pl-title">{lesson.title || 'Listen, watch and play'}</h1>
           <p className="pl-sub">Choose one to play.</p>
           <ol className="pl-list">
             {items.map((x, i) => {
               const inside = (
                 <>
-                  <span className="pl-ic">{x.state !== 'ready' ? <Shut /> : x.video ? <Film /> : <Sound />}</span>
+                  <span className="pl-ic">{x.state !== 'ready' ? <Shut /> : x.game ? <Pad /> : x.video ? <Film /> : <Sound />}</span>
                   <span className="pl-t">
                     <span className="pl-no">{x.label}</span>
                     {x.title && <strong>{x.title}</strong>}
@@ -74,7 +77,7 @@ export function ListenPage() {
               return (
                 <li key={x.label}>
                   {x.state === 'ready'
-                    ? <button type="button" className="pl-item" onClick={() => setQ({ n: String(i + 1) }, { state: { list: true } })}>{inside}<Chevron className="pl-go" /></button>
+                    ? <button type="button" className="pl-item" onClick={() => x.link ? nav(`/g/${x.link}`) : setQ({ n: String(i + 1) }, { state: { list: true } })}>{inside}<Chevron className="pl-go" /></button>
                     : <div className="pl-item shut">{inside}</div>}
                 </li>
               );
@@ -91,7 +94,7 @@ export function ListenPage() {
           )}
           <span className="pl-no">{one.label}</span>
           <h1 className="pl-title">{one.title || lesson.title || one.label}</h1>
-          {one.state === 'ready' ? <Item key={one.label} lesson={lesson} x={one} /> : <p className="play-note">{WHY[one.state]}</p>}
+          {play ? <p className="placeholder" role="status">One moment…</p> : one.state === 'ready' ? <Item key={one.label} lesson={lesson} x={one} /> : <p className="play-note">{WHY[one.state]}</p>}
         </div>
       )}
     </PlayShell>
@@ -108,5 +111,6 @@ function Item({ lesson, x }: { lesson: Lesson; x: Entry }) {
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round', viewBox: '0 0 24 24', 'aria-hidden': true } as const;
 const Sound = () => <svg {...line}><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3" /></svg>;
 const Film = () => <svg {...line}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.2 9.2v5.6l4.6-2.8z" fill="currentColor" /></svg>;
+const Pad = () => <svg {...line}><rect x="2.5" y="6.5" width="19" height="11" rx="5.5" /><path d="M8 10v4M6 12h4" /><path d="M14.6 13.2h.01M17.2 10.8h.01" strokeWidth={2.6} /></svg>;
 const Shut = () => <svg {...line}><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>;
 const Chevron = ({ back, className }: { back?: boolean; className?: string }) => <svg {...line} width="20" height="20" className={className}><path d={back ? 'M14.5 5.5L8 12l6.5 6.5' : 'M9.5 5.5L16 12l-6.5 6.5'} /></svg>;
