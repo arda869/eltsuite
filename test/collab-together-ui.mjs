@@ -181,7 +181,7 @@ try {
       await t.getByRole('button', { name: 'Close version history' }).click();
       await goTab(1); assert.deepEqual(await lines(t), ['Words of tab two.'], 'and the other tab keeps its text');
       // A comment in the other tab: pressing it goes there, and done takes its mark away from here.
-      if (!(await t.locator('.cx-row').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
+      if (!(await t.locator('.cx-row:visible').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
       const card = t.locator('.cx-row', { hasText: 'Which tab?' });
       await card.locator('.cx-row-go').click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
       await t.locator('.cx-pop').getByRole('button', { name: /^Mark as done/ }).click(); await goTab(1); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
