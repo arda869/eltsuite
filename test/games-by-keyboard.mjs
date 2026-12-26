@@ -44,6 +44,7 @@ const open = async (path, { look, calm = false, plain = false, size = [1000, 760
     window.__miniQuality = 0; if (plain) window.__miniPlain = true;
     // No listening here: what is said aloud can be typed.
     for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { configurable: true, value: undefined });
+    window.__keyed = []; addEventListener('mini-keyed', (e) => window.__keyed.push(e.target.dataset?.point ?? e.target.className), true);
     // What is said: every change of the words in a live region.
     const said = (window.__heard = []), last = new WeakMap();
     const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) said.push(t); last.set(e, t); });
@@ -62,7 +63,7 @@ const clue = (p) => p.locator('.mini-plate > span').innerText({ timeout: 500 }).
 const WORD = Object.fromEntries(W.split('|').map((x) => x.split(':').reverse()));
 const hits = (p) => p.locator('.mini-hit').evaluateAll((all) => all.map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })));
 const done = (p) => p.getByRole('dialog', { name: 'Your result' }), isOver = async (p) => (await done(p).count()) > 0;
-const begin = async (p) => { await tabTo(p, 'Play'); await held(p, 'the start'); await press(p, 'Enter'); await p.locator('.mini.is-on').waitFor(); };
+const begin = async (p) => { await p.locator('.mini-go').first().waitFor({ timeout: 90000 }); await tabTo(p, 'Play'); await held(p, 'the start'); await press(p, 'Enter'); await p.locator('.mini.is-on').waitFor(); };
 /** The end: said, and the keyboard is on Play again, which begins it again. */
 const finish = async (p) => {
   await until(p, () => isOver(p), 'the result', 60000); const f = await held(p, 'the result'); assert.match(f.what, /Play again/, 'the keyboard is not on Play again');
@@ -210,7 +211,7 @@ check('tap', 'missing', async () => {
 // ---------------------------------------------------------------- the other games in a lesson (test/games-page.tsx)
 const gurl = (kind, more = '') => `games.html?kind=${kind}${more}`;
 const game = (p, f, arg) => p.evaluate(([f, arg]) => new Function('g', 'arg', `return (${f})(g, arg)`)(window.game, arg), [String(f), arg]);
-const start = async (kind, more, opts = {}) => { const p = await open(gurl(kind, more), { size: [1100, 860], ...opts }); await p.locator('.ca, .pk').first().waitFor({ timeout: 120000 }); await p.waitForTimeout(300); await press(p, 'Tab', 'Tab'); await held(p, `${kind}: the first Tab`); await axe(p, kind); return p; };
+const start = async (kind, more, opts = {}) => { const p = await open(gurl(kind, more), { size: [1100, 860], ...opts }); await p.locator('.ca, .pk').first().waitFor({ timeout: 120000 }); if (/goFish|ships|secret/.test(kind) && !opts.plain) await p.locator('[data-ready]').waitFor({ timeout: 90000 }); await p.waitForTimeout(300); await press(p, 'Tab', 'Tab'); await held(p, `${kind}: the first Tab`); await axe(p, kind); return p; };
 /** With the arrows to the thing with this name, going where it is as somebody would who sees it. */
 const arrowTo = async (p, name) => {
   for (let i = 0; i < 40; i++) {
@@ -295,22 +296,22 @@ for (const mode of ['cards', 'wheel', 'boxes']) check('lesson', `random pick, ${
 for (const plain of [false, true]) {
   const as = plain ? ', plain' : '';
   check('table', `go fish${as}`, async () => {
-    const p = await start('goFish', '&people=2&look=adult', { plain }); if (!plain) await p.locator('.gft[data-ready]').waitFor({ timeout: 90000 }); let n = 0;
+    const p = await start('goFish', '&people=2&look=adult', { plain }); let n = 0;
     await until(p, async () => {
       const f = await game(p, (g) => ({ step: g.s.fish.step, n: g.s.fish.n })); if (f.step === 'won') return true; const was = await count(p), on = (sel) => p.locator(sel).count(), next = () => until(p, () => game(p, (g, n) => g.s.fish.n > n, f.n), `the game to go on from “${f.step}”`, 6000); n++;
       if (f.step === 'look') { await tabTo(p, 'Deal the cards'); await press(p, 'Enter'); await next(); return false; }
       if (f.step === 'ask') {
         // A card and what goes with it by number, then who (there is only one here), then Space to ask.
         await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-minis button, .gf-choice, [data-mini]')) > 0, 'what goes with the card', 5000); await held(p, 'a card chosen');
-        await press(p, n % 2 ? '1' : 'a'); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await held(p, 'what to ask for'); await press(p, 'Space'); await next();
+        await press(p, n % 2 ? '1' : 'a'); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await p.waitForTimeout(200); await held(p, 'what to ask for'); await press(p, n % 2 ? 'Enter' : 'Space'); await next();
       } else if (f.step === 'answer') { const has = await game(p, (g) => g.s.fish.hands[g.s.fish.ask.to].includes(g.s.fish.ask.card)); await until(p, async () => (await on('[aria-keyshortcuts^=Y]:enabled')) > 0, 'the answers', 5000); await press(p, has ? (n % 2 ? '1' : 'y') : n % 2 ? '2' : 'n'); await next(); }
       else if (f.step === 'please') { await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the polite question', 5000); await press(p, 'Space'); await next(); }
-      else if (f.step === 'give') { await press(p, '1'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000).catch(async () => { await press(p, '2'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000); }); await press(p, 'Space'); await next(); }
+      else if (f.step === 'give') { await press(p, '1'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000).catch(async () => { await press(p, '2'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000); }); await p.waitForTimeout(200); await held(p, 'a card to give'); await press(p, 'Space'); await next(); }
       if (n < 8) { await until(p, async () => (await count(p)) > was, 'it to be said', 8000); await held(p, `after “${f.step}”`); } return n > 40;
     }, 'a family of four', 200000); return p;
   });
   check('table', `battleships${as}`, async () => {
-    const p = await start('ships', '&people=2&look=adult', { plain }); if (!plain) await p.locator('.gg[data-ready]').waitFor({ timeout: 90000 });
+    const p = await start('ships', '&people=2&look=adult', { plain });
     const words = async (cell) => p.evaluate(async ([config, cell]) => { const { gridWords } = await import('/src/communicative/gridgame/game.ts'), { sentenceAt, cellAt } = await import('/src/communicative/gridgame/sentences.ts'); return sentenceAt(gridWords(config), ...cellAt(cell)); }, [await game(p, (g) => ({ kind: g.c.kind, settings: g.c.settings, items: g.c.items, id: g.c.id })), cell]);
     const cellIn = () => p.evaluate(() => document.activeElement?.dataset?.cell ?? ''), toGrid = async () => { for (let i = 0; i < 20 && !(await cellIn()); i++) await press(p, 'Tab'); assert.ok(await cellIn(), 'Tab never comes to the squares'); };
     const shipAt = () => p.evaluate(() => /ship|boat|submarine|destroyer|carrier|cruiser/i.test(document.activeElement?.getAttribute('aria-label') ?? ''));
@@ -331,9 +332,9 @@ for (const plain of [false, true]) {
     return p;
   });
   check('table', `secret picture${as}`, async () => {
-    const p = await start('secretPicture', '&people=2&look=adult', { plain }); if (!plain) await p.locator('.gg[data-ready]').waitFor({ timeout: 90000 });
+    const p = await start('secretPicture', '&people=2&look=adult', { plain });
     const cellIn = () => p.evaluate(() => document.activeElement?.dataset?.cell ?? ''), toGrid = async () => { for (let i = 0; i < 20 && !(await cellIn()); i++) await press(p, 'Tab'); assert.ok(await cellIn(), 'Tab never comes to the squares'); };
-    for (const side of ['a', 'b']) { await until(p, async () => (await p.locator('.gg-grid[data-can]').count()) > 0, 'the points'); await toGrid(); for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowRight']) { await press(p, 'Enter', k); await p.waitForTimeout(40); } await held(p, 'a point'); if (await p.locator('.gg-name').count()) { for (let i = 0; i < 20 && !/^input/.test((await focus(p)).what); i++) await press(p, 'Tab'); await p.keyboard.type('house'); } await tabTo(p, 'Start'); await press(p, 'Enter'); await until(p, () => game(p, (g, side) => !!g.s.grid.secret.pictures[side], side), 'the picture to be ready'); await held(p, 'the picture drawn'); }
+    if (await game(p, (g) => g.s.grid.step === 'place')) for (const side of ['a', 'b']) { await until(p, async () => (await p.locator('.gg-grid[data-can]').count()) > 0, 'the points'); await toGrid(); for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowRight']) { await press(p, 'Enter', k); await p.waitForTimeout(40); } await held(p, 'a point'); if (await p.locator('.gg-name').count()) { for (let i = 0; i < 20 && !/^input/.test((await focus(p)).what); i++) await press(p, 'Tab'); await p.keyboard.type('house'); } await tabTo(p, 'Start'); await press(p, 'Enter'); await until(p, () => game(p, (g, side) => !!g.s.grid.secret.pictures[side], side), 'the picture to be ready'); await held(p, 'the picture drawn'); }
     // They say a point aloud and the listener marks it with the arrows and Enter.
     const next = () => game(p, (g) => { const t = g.s.grid.turn; return { cell: g.s.grid.secret.pictures[t].cells[g.s.grid.secret.marks[t].length], n: g.s.grid.secret.marks[t].length, t, step: g.s.grid.step }; });
     await until(p, async () => (await p.locator('.gg-grid[data-can]').count()) > 0 || (await p.locator('.gg-type input').count()) > 0, 'something to do'); const now = await next();
@@ -341,6 +342,46 @@ for (const plain of [false, true]) {
     await held(p, 'a point marked'); await axe(p, 'the game'); return p;
   });
 }
+
+// ---------------------------------------------------------------- the other looks, the plain version, and several games on one page
+const QUICK = {
+  popup: url('popup', W), balloon: url('balloon', W), fruit: url('fruit', W), maze: url('maze', W), track: url('track', W), sort: url('sort', 'chair:Furniture|apple:Food|bread:Food'), safari: url('safari', 'ship:sheep|cup:cap', '&recorded=ship|cup'), drums: url('drums', 'banana:ba-NA-na|cat:cat', '&recorded=banana|cat'),
+  bridge: url('bridge', 'coffee:You drink it.'), train: url('train', 'I like tea.:'), echo: url('echo', 'I like tea.:', '&recorded=I%20like%20tea.'), bugs: url('bugs', 'She goes to school.:She go to school.'), potato: url('potato', 'Jobs:'),
+  odd: `minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}`, noughts: noughts(), missing: `minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2}')}`,
+};
+const FIRST = { bridge: 'c', train: 'i', maze: 'ArrowLeft', track: 'ArrowLeft', potato: 'Space', echo: 'Space', bugs: 'ArrowRight' };
+for (const [group, look, plain] of [['young', 'young'], ['adult', 'adult'], ['plain', 'simple', true]]) for (const [g, path] of Object.entries(QUICK)) check(group, g, async () => {
+  const p = await open(path, { look, plain }); await begin(p); const some = () => p.locator('.mini-hit, .mini-plain button:enabled, .mini-ask button:enabled').count(); await until(p, async () => (await some()) > 0, 'something to press');
+  await axe(p, 'the game'); const was = await count(p); await press(p, 'Tab'); await held(p, 'Tab');
+  // The arrows go to an answer, with a ring round it; in a game that is steered they steer.
+  if (plain || !['maze', 'track'].includes(g)) { await press(p, 'ArrowRight'); await until(p, async () => { if (await p.evaluate(() => document.activeElement?.matches('.mini-hit, .mini-plain button, .mini-ask button'))) return true; await press(p, 'ArrowRight'); return false; }, 'the arrows to come to an answer', 8000); await held(p, 'an answer'); }
+  if (SHOTS && ((look === 'young' && g === 'sort') || (look === 'adult' && g === 'odd') || (plain && g === 'noughts'))) await picture(path, plain ? 'simple' : look, g);
+  await p.evaluate(() => { document.activeElement.blur(); document.querySelector('.mini').focus(); window.__keyed.length = 0; });
+  if (!plain || !['maze', 'track'].includes(g)) { const key = FIRST[g] ?? '1'; if (g === 'bugs') { await press(p, 'ArrowRight', 'Enter'); await held(p, 'a word'); } else { if (g === 'missing') await until(p, async () => (await p.locator('.mini-ask button:enabled, .mini-plain .mini-choices button:enabled').count()) > 0, 'the answers', 60000); await until(p, async () => {
+    // What pops up, floats or flies isn't always there: the number of one that is.
+    const k = ['popup', 'balloon', 'fruit'].includes(g) && !plain ? await p.evaluate(() => document.querySelector('.mini-hit[data-key]')?.dataset.key) : key; if (!k) return false;
+    await press(p, k); await p.waitForTimeout(60); return (await p.evaluate(() => window.__keyed.length)) > 0;
+  }, `${key} to be shown to the others`, 8000); await p.waitForTimeout(300); await held(p, `after ${key}`); } }
+  await until(p, async () => (await count(p)) > 0, 'something to be said'); void was; await pauses(p); return p;
+});
+/** The ring in a look, at twice the size. */
+const picture = async (path, look, name) => { const p = await open(path, { look, scale: 2 }); await begin(p); await until(p, async () => (await hits(p)).length > 1, 'the answers'); await p.waitForTimeout(2500); await until(p, async () => { await press(p, 'ArrowRight'); return p.evaluate(() => !!document.activeElement?.matches('.mini-hit')); }, 'the arrows to come to an answer'); await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/ring-${look}-${name}.png` }); await p.context().close(); };
+check('page', 'only the game with the keyboard answers', async () => {
+  const p = await open(gurl('taboo,hangman', `&me=p0&people=2&set=${w('{"mode":"individual"}')}`), { size: [1100, 860] }); await p.locator('.ca-kind-hangman .ca-tg-key').first().waitFor();
+  const taboo = () => p.locator('.ca-taboo-word').innerText(), gone = () => p.locator('.ca-tg-key:disabled').count(), word = await taboo();
+  await p.locator('.ca-tg-key').first().focus(); await press(p, 'Tab', 'g'); await until(p, async () => (await gone()) === 1, 'the letter to be played', 4000); assert.equal(await taboo(), word, 'the other game answered as well');
+  // Shortcuts of the browser are left alone, and so is somebody who types.
+  await press(p, 'Control+b', 'Alt+c'); assert.equal(await gone(), 1); await p.getByLabel('Something else on the page').focus(); await p.keyboard.type('gsab 12'); assert.equal(await p.getByLabel('Something else on the page').inputValue(), 'gsab 12'); assert.equal(await gone(), 1); assert.equal(await taboo(), word);
+  // No trap: Tab goes on out of every game, and back.
+  await p.locator('.ca-tg-key:enabled').last().focus(); await tabTo(p, 'Something else', 10).catch(async () => assert.equal(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Something else on the page')); await press(p, 'Shift+Tab'); assert.ok((await focus(p)).in); return p;
+});
+check('page', 'a minigame lets the keyboard go, and keeps it on the whole screen', async () => {
+  const p = await open(url('popup', W).replace('&fill=1', ''), { look: 'simple' }); await begin(p); let out = false; for (let i = 0; i < 20 && !out; i++) { await press(p, 'Tab'); out = !(await focus(p)).in; } assert.ok(out, 'Tab never leaves the game');
+  await p.locator('.mini').focus(); await tabTo(p, 'Full screen'); await press(p, 'Enter'); await p.locator('.mini.is-full').waitFor(); for (let i = 0; i < 24; i++) { await press(p, i < 12 ? 'Tab' : 'Shift+Tab'); assert.ok((await focus(p)).in, 'the keyboard is behind the game'); }
+  await tabTo(p, 'Leave full screen'); await press(p, 'Enter'); await until(p, async () => !(await p.locator('.mini.is-full').count()), 'the game to be small again'); await held(p, 'small again');
+  // M turns the sound off and on where M is no answer.
+  const was = await count(p); await press(p, 'm'); await says(p, /Sound (off|on)/, was); return p;
+});
 
 // ---------------------------------------------------------------- run
 let failed = 0, ran = 0; const began = Date.now();
@@ -350,7 +391,7 @@ for (const c of checks) {
   ran++; const at = Date.now();
   try { const p = await c.run(); assert.deepEqual(p.errors, [], 'errors in the page'); console.log(`✓ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)`); }
   catch (e) { failed++; console.log(`✗ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 5).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
-  for (const x of browser.contexts()) await x.close();
+  for (const x of browser.contexts()) await x.close().catch(() => {});
 }
 await browser.close(); server?.kill();
 assert.ok(ran, 'no check has that name');

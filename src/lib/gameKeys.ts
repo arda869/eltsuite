@@ -37,7 +37,7 @@ export function stepTo<T extends Element>(all: T[], from: Element | null, way: W
 
 // ---------------------------------------------------------------- the games made of ordinary buttons
 // [data-keys]: a set of answers, which 1 to 9 choose (and A, B, C… unless it says data-keys="numbers"). aria-keyshortcuts on
-// a button: the key that presses it from anywhere in the game ("S", "Space"). The arrows go between all there is to press.
+// a button: the key that presses it from anywhere in the game ("S", "Space"). data-next: the button that goes on once an answer is chosen. The arrows go between all there is to press.
 const usable = (e: HTMLElement) => !e.matches(':disabled, [aria-disabled=true]') && e.getClientRects().length > 0;
 const PRESSABLE = 'button, [role=button][tabindex="0"], [data-lift][tabindex="0"]';
 const chosen = (e: Element) => e.matches('[aria-pressed=true], [aria-checked=true]');
@@ -86,7 +86,10 @@ export function useGameKeys(root: RefObject<HTMLElement | null>, on: boolean, he
     // The set the keyboard is in, unless it is answered: then the next one that isn't, so 2, 1, 3 answers three questions.
     const here = groups.findIndex((x) => x.g.contains(at)), open = (x: (typeof groups)[number]) => !x.all.some(chosen), pick = here >= 0 && open(groups[here]) ? groups[here] : groups.slice(here + 1).find(open) ?? groups.find(open) ?? groups[Math.max(0, here)];
     const n = choiceOf(e.key, pick.g.dataset.keys !== 'numbers'), it = n >= 0 ? pick.all[n] : undefined;
-    if (it && usable(it)) { done(); pressIt(it); }
+    if (!it || !usable(it)) return;
+    done(); pressIt(it);
+    // What there is to do with the answer, once it is chosen (“Ask Leo”), has the keyboard next: a number, a number, Enter.
+    window.setTimeout(() => { const next = scope.querySelector<HTMLElement>('[data-next]'); if (next && usable(next) && document.activeElement === (it.isConnected ? it : document.body)) next.focus({ preventScroll: true }); }, 60);
   };
 }
 function ahead(from: Element, to: Element, way: Way) { const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(); return way === 'left' ? b.right <= a.left + 4 : way === 'right' ? b.left >= a.right - 4 : way === 'up' ? b.bottom <= a.top + 4 : b.top >= a.bottom - 4; }
@@ -96,6 +99,6 @@ export const KEYS_SAY: Partial<Record<string, string>> = {
   board: 'Space rolls the die.', bingo: 'Arrow keys to go round your card, Enter to mark a square.', strips: 'Arrow keys to choose, Enter to pick up. Then move it with the arrow keys and press Enter.',
   memory: 'Arrow keys and Enter, or the number of the card.', survey: 'Press the number or letter of an answer.', taboo: 'Press G for Got it and S for Skip.', languageMaze: 'Arrow keys or W, A, S and D to choose a way, then Enter.', logicGrid: 'Arrow keys to move, Enter to mark a square.',
   tiles: 'Arrow keys to move, Enter to choose, R to turn.', snap: 'Press S to call Snap, and T to turn a card.', counters: 'Arrow keys and Enter, or the number of the answer.', hangman: 'Type a letter.', findPartner: 'Press the number of the person.', spot: 'Arrow keys to move the marker, Enter to mark.', opinion: 'Arrow keys to move your pin.', findSomeone: 'Arrow keys and Enter.',
-  goFish: 'Press a number to choose a card, then a number to choose who to ask.', ships: 'Arrow keys to move, Enter to choose.', secretPicture: 'Arrow keys to move, Enter to choose.', pairedCrossword: 'Type the letters. Arrow keys move between squares.',
+  goFish: 'Press a number to choose a card, then a number to choose who to ask. Enter asks.', ships: 'Arrow keys to move, Enter to choose.', secretPicture: 'Arrow keys to move, Enter to choose.', pairedCrossword: 'Type the letters. Arrow keys move between squares.',
 };
 KEYS_SAY.ranking = KEYS_SAY.strips; KEYS_SAY.dominoes = 'Press the number of a tile, then 1 for the start of the line or 2 for the end.';

@@ -337,7 +337,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (way) {
       e.preventDefault();
       if (w?.move && !asks.length) { w.move(way); const at = w.where?.(), r = layer.current?.getBoundingClientRect(); if (r) keyed(root.current!.querySelector('.mini-pad'), { moved: true, ...(at && { x: r.left + at.x * r.width, y: r.top + at.y * r.height }) }); return; }
-      stepTo((asks.length ? asks : all('.mini-hit, .mini-plain button')).filter((b) => !b.disabled), document.activeElement, way)?.focus({ preventScroll: true });
+      stepTo((asks.length ? asks : all('.mini-hit, .mini-plain button')).filter((b) => !b.disabled && b.tabIndex >= 0), document.activeElement, way)?.focus({ preventScroll: true });
       return;
     }
     if (e.key === ' ') { e.preventDefault(); if (!w) choose(all('.mini-plain .mini-listen, .mini-plain .is-one button')[0]); return; }
@@ -412,7 +412,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
           <div ref={layer} className="mini-hits">{running && hits.map((h) => (
-            <button key={h.id} type="button" className="mini-hit" data-point={h.id} data-key={h.key?.trim() || undefined} aria-keyshortcuts={!h.key ? undefined : h.key === ' ' ? 'Space' : spells || steers ? h.key : `${h.key} ${'ABCDEFGHI'[Number(h.key) - 1]}`} aria-label={h.label} style={placeOf(h)} onPointerDown={down(h.id)} onPointerMove={moving(!!h.drag)} onPointerUp={up}
+            <button key={h.id} type="button" className="mini-hit" tabIndex={h.drag && !h.key && hits.some((x) => x.key) ? -1 : undefined /* A word that is only dragged: with the keyboard its number is pressed instead. */} data-point={h.id} data-key={h.key?.trim() || undefined} aria-keyshortcuts={!h.key ? undefined : h.key === ' ' ? 'Space' : spells || steers ? h.key : `${h.key} ${'ABCDEFGHI'[Number(h.key) - 1]}`} aria-label={h.label} style={placeOf(h)} onPointerDown={down(h.id)} onPointerMove={moving(!!h.drag)} onPointerUp={up}
               onPointerCancel={() => { const q = grip.current; grip.current = null; if (q?.moved) world.current?.drag?.(h.id, -1, 2, true); }}
               onClick={(e) => { if (e.detail === 0) world.current?.press(h.id); }}>{h.votes?.length ? <span className="mini-votes">{h.votes.map((n, k) => <i key={k}>{n}</i>)}</span> : null}</button>
           ))}</div>
