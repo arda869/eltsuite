@@ -126,3 +126,5 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
   noughts: NOUGHTS, odd: ODD, missing: MISSING, track: TRACK, ladder: LADDER, double: DOUBLE,
 };
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });
+/** What a teacher types for this game, line by line: one, and more than one. What’s missing makes its rounds from things. */
+export const typedIn = (k: MiniKind): [string, string] => (k === 'missing' ? ['thing', 'things'] : k === 'potato' ? ['topic', 'topics'] : kindOf(k).noun);

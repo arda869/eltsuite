@@ -1,8 +1,9 @@
-import { useContext, useEffect, useId, useRef, type ClipboardEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ClipboardEvent, type ReactNode } from 'react';
 import { CardField } from '../editor/RichAttrField';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
+import { changeGame, changeSays, meant, unmeant } from './change';
 import { ClassicOptions, OddMarks, PictureOf, ReadySets } from './ClassicFields';
 import { gatesOf } from './dashRules';
 import { docWords, keptDoc, partsIn, pictureIn, shortDoc, UNFAIR, unfair, withWords, type Side } from './dress';
@@ -10,6 +11,7 @@ import { QuizFields } from './QuizFields';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { MINI_GAMES, MINI_LOOKS, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
+import { pastedRows, useOneStep } from './pasted';
 import { MiniStyle } from './together';
 import { pictureOf } from './worlds';
 import './mini-fields.css';
@@ -33,11 +35,24 @@ export function miniNeeds(g: Pick<MiniGame, 'game' | 'items'>) {
   return kindOf(g.game).problem?.(g.items) ?? '';
 }
 
+/** Lines that are begun but can't be played as they are, in words; or ''. */
+export function leftOut({ game, items }: Pick<MiniGame, 'game' | 'items'>): string {
+  if (miniGroup(game) === 'sentences' || MINI_GAMES.find((g) => g.k === game)!.one) return ''; // said under the sentences, line by line
+  const [a, b] = miniLabels(game).map((l) => l.toLowerCase()), quiz = !!kindOf(game).card, out = items.filter((i) => !playable([i], game).length);
+  const say = (n: number, what: string, no: string) => (n ? `${n} ${what}${n === 1 ? ' has' : 's have'} no ${no}, so ${n === 1 ? 'it' : 'they'} won’t be in the game.` : '');
+  const second = (i: MiniItem) => !!i.c.trim() || !!i.cp?.some(Boolean), first = (i: MiniItem) => !!(quiz ? i.w.split('|')[0] : i.w).trim();
+  if (game === 'odd') { const n = out.filter((i) => i.w.trim()).length; return n ? `${n} ${n === 1 ? 'set needs' : 'sets need'} three things or more, with the odd one marked. ${n === 1 ? 'It' : 'They'} won’t be in the game yet.` : ''; }
+  return [say(out.filter((i) => first(i) && !second(i)).length, a, b), say(out.filter((i) => !first(i) && second(i)).length, b.split(' or ')[0].replace(/s$/, ''), quiz ? 'right answer' : a)].filter(Boolean).join(' ');
+}
+
 /** space: where the game's pictures are kept (media.ts). Without it, none can be added. */
 export function MiniWords(p: Fields & { space?: string }) {
-  return kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} /> : <WordList {...p} />;
+  return kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} left={leftOut(p.game)} /> : <WordList {...p} />;
 }
-function WordList({ game, onChange, space }: Fields & { space?: string }) {
+function WordList({ game: given, onChange, space }: Fields & { space?: string }) {
+  // Lines saved for another game are shown as they are meant. What is typed here now stays as it is typed.
+  const [old] = useState(() => new Set(given.items.filter((i) => unmeant(i, given.game)).map((i) => i.w)));
+  const game = old.size && given.items.some((i) => old.has(i.w)) ? { ...given, items: given.items.flatMap((i) => (old.has(i.w) ? meant([i], given.game) : [i])) } : given;
   const { items } = game;
   const [word, clue] = miniLabels(game.game), low = word.toLowerCase();
   // A sentence needs more room than a word.
@@ -51,6 +66,7 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
   const focus = (row: number, part: 'w' | 'c') => list.current?.children[row]?.querySelector<HTMLElement>(`[data-part='${part}']`)?.focus();
   useEffect(() => { if (goTo.current) { focus(...goTo.current); goTo.current = null; } }, [items.length]);
   const put = (next: MiniItem[]) => onChange({ ...now.current, items: next.slice(0, MOST_WORDS) });
+  const once = useOneStep(() => now.current.items, put);
   const swap = (i: number, it: MiniItem) => put(now.current.items.map((x, k) => (k === i ? it : x)));
   // The words of a field stay plain, and its formatting is kept beside them (dress.ts).
   const set = (i: number, part: Side, doc: Parameters<typeof withWords>[3], text: string) => {
@@ -84,11 +100,11 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
       const was = next[i + k] ?? { w: '', c: '' };
       next[i + k] = r.length > 1 && part === 'w' && !one ? withWords(withWords(was, 'w', r[0].slice(0, most)), 'c', r[1].slice(0, 160)) : withWords(was, part, r[0].slice(0, part === 'w' ? most : 160));
     });
-    put(next);
+    once.step(next.slice(0, MOST_WORDS));
   };
   const paste = (e: ClipboardEvent, i: number, part: 'w' | 'c') => {
     const text = e.clipboardData.getData('text/plain'), words = part === 'w' && !text.trim().includes('\n') ? listed(text) : [];
-    const rows = words.length > 2 ? words.map((w) => [w]) : text.replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
+    const rows = words.length > 2 ? words.map((w) => [w]) : part === 'w' && !one ? pastedRows(text) : text.replace(/\r/g, '').split('\n').filter((l) => l.trim()).map((l) => l.split('\t').map((x) => x.trim()));
     if (rows.length < 2 && (one || (rows[0]?.length ?? 0) < 2)) return;
     e.preventDefault();
     fill(rows, i, part);
@@ -100,7 +116,7 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
     const name = part === 'w' ? word : clue;
     return (
       <span className="mini-box" data-side={part} onPasteCapture={(e) => paste(e, i, part)}>
-        <CardField tools="marks" lazy label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part, 'data-one-line': '' }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
+        <CardField tools="marks" lazy ownUndo label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part, 'data-one-line': '' }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
         {space !== undefined && !(odd && part === 'w') && pictureIn(game.game, part) && !many(x, part) && <PictureOf item={x} game={game.game} side={part} k={partsIn(game.game, part, x)[0]?.k ?? 0} name={nameOf(x, i, part)} space={space} onChange={(it) => swap(i, it)} />}
       </span>
     );
@@ -110,7 +126,7 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
     return <span className="mini-marks" role="group" aria-label={`Pictures for ${(part === 'w' ? word : clue).toLowerCase()} ${i + 1}`}>{all.map((y) => <span key={y.k}><PictureOf item={x} game={game.game} side={part} k={y.k} name={y.w} space={space} onChange={(it) => swap(i, it)} /><i>{y.w}</i></span>)}</span>;
   };
   return (
-    <div className="mini-words">
+    <div className="mini-words" data-rows="" onKeyDownCapture={once.onKeyDownCapture}>
       <ReadySets game={game} onChange={onChange} />
       <p className="hint">{one ? 'Type the things, one on each line. You can also paste a list.'
         : odd ? 'Type three to five things with commas between them. Then choose the odd one, and give a reason. You can also paste two columns from a spreadsheet.'
@@ -119,7 +135,7 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
             : <>Type a {low}, then {clue === 'Clue' ? 'a clue for it' : clue === 'Similar words' ? 'words that sound like it, with commas between them' : `its ${clue.toLowerCase()}`}. You can also paste two columns from a spreadsheet.</>}</p>
       <ol ref={list}>
         {items.map((x, i) => (
-          <li key={i}>
+          <li key={i} data-row="">
             <span className="mini-n" aria-hidden="true">{i + 1}</span>
             <span className="mini-pair">
               {field(x, i, 'w')}
@@ -127,13 +143,14 @@ function WordList({ game, onChange, space }: Fields & { space?: string }) {
               {!one && <>{field(x, i, 'c')}{parts(x, i, 'c')}</>}
               {UNFAIR[unfair(game.game, x)] && <span className="mini-unfair" role="status">{UNFAIR[unfair(game.game, x)]}</span>}
             </span>
-            <button type="button" className="mini-x" aria-label={`Delete ${low} ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
+            <button type="button" className="mini-x" data-row-remove="" tabIndex={-1} aria-label={`Delete ${low} ${i + 1}`} data-tip="Delete" onClick={() => remove(i)}><UiIcon name="trash" size={16} /></button>
           </li>
         ))}
       </ol>
       <MiniSentenceNotes game={game} />
-      <button type="button" className="btn small-btn" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add {/^[aeiou]/.test(low) ? 'an' : 'a'} {low}</button>
+      <button type="button" className="btn small-btn" data-row-add="" disabled={items.length >= MOST_WORDS} onClick={add}><UiIcon name="plus" size={14} /> Add {/^[aeiou]/.test(low) ? 'an' : 'a'} {low}</button>
       {items.length >= MOST_WORDS && <p className="hint">A game holds {MOST_WORDS} {long ? 'sentences' : 'words'}.</p>}
+      {leftOut(game) && <p className="hint mini-left">{leftOut(game)}</p>}
     </div>
   );
 }
@@ -157,7 +174,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
             <div className="mini-games">
               {s.games.map((g) => (
                 <label key={g.k} className={game.game === g.k ? 'on' : ''}>
-                  <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => onChange({ ...game, game: g.k })} />
+                  <input type="radio" name="mini-game" checked={game.game === g.k} aria-describedby={game.game === g.k ? line : undefined} onChange={() => { const next = changeGame(game, g.k), said = changeSays(game, next); onChange(next); if (said) showUndo(said, () => onChange(game)); }} />
                   <img src={pictureOf(g.k, game.look ?? usual)} alt="" />
                   <b>{g.name}</b>
                 </label>

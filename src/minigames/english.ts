@@ -28,6 +28,21 @@ const VERBS = `be is was been being|become becomes became become becoming|begin 
 |work works worked worked working|want wants wanted wanted wanting|need needs needed needed needing|visit visits visited visited visiting|walk walks walked walked walking|watch watches watched watched watching|wait waits waited waited waiting|help helps helped helped helping|start starts started started starting|talk talks talked talked talking|cook cooks cooked cooked cooking|look looks looked looked looking|listen listens listened listened listening|ask asks asked asked asking|call calls called called calling|clean cleans cleaned cleaned cleaning|finish finishes finished finished finishing|open opens opened opened opening|answer answers answered answered answering|rain rains rained rained raining`
   .replace(/\n/g, '').split('|').map((v) => v.split(' '));
 
+// Verbs and adjectives that take the usual endings, so a word is never taken for one it only looks like (“suggest” is no “-est”).
+const REGULAR = new Set(`suggest interest test request rest protest invest arrest focus depend increase decrease reduce improve explain describe discuss compare consider continue contain create develop encourage expect explore express follow happen include indicate influence introduce involve
+join laugh learn measure mention notice offer order pass produce promise prove provide pollute reach receive recommend remain remember remind remove repeat reply report represent require respond result return seem share show solve support suppose surprise tend thank touch train turn
+apply argue assess assume avoid base cause claim collect complain concern conclude connect consist cover damage demonstrate destroy divide double earn enter establish estimate examine exist fail fill identify illustrate imagine investigate last maintain manage occur own paint perform persuade
+prevent protect publish push pull raise realise refer reflect refuse relate relax rely replace reveal save score select serve smell sound spell state suffer supply switch taste throw tie treat trust view vote warn wash wish wonder worry carry marry copy cry dry hurry marry add affect attend attract
+believe belong borrow breathe brush burn check climb collect compete complete cough count dream dress end escape fix guess hate hunt invent jump kick kiss knock land lie lift link lock mark match mix name note pack park phone pick point post practise pray prepare press print pronounce reach rush
+sail search shout sign ski smoke snow sort stay stress thank tour type wait walk`.split(/\s+/).filter((w) => !['throw', 'show', 'occur', 'refer', 'ski', 'tie', 'lie', 'double', 'relax', 'fix', 'mix', 'last', 'learn'].includes(w)));
+const ADJECTIVES = new Set(`big small long short tall high low old young new cold hot warm cool hard soft fast slow early late easy busy happy sad funny heavy light dark bright clean dirty dry wet cheap rich poor strong weak wide narrow deep thick thin fat great nice fine large safe close clear quiet loud noisy quick
+simple gentle clever friendly lonely healthy hungry thirsty tidy ugly pretty lucky lazy angry sunny cloudy rainy windy foggy near full kind mild rude sharp smooth steep tight tough wise brave calm fair fit flat fresh green red blue black white grey brown pale rare ripe rough sweet sour tiny silly scary spicy tasty`.split(/\s+/));
+/** “bigger” and “biggest” are “big”, when that is a word that has them. */
+function adjective(w: string): { base: string; er: string; est: string } | null {
+  const stem = w.replace(/(er|est)$/, ''), base = [stem, stem + 'e', stem.replace(/(.)\1$/, '$1'), stem.replace(/i$/, 'y')].find((b) => ADJECTIVES.has(b));
+  return base && stem !== w ? { base, er: stem + 'er', est: stem + 'est' } : null;
+}
+
 const low = (w: string) => w.toLocaleLowerCase('en').replace(/'/g, '’');
 /** Endings for a word whose plain form is known. */
 function formsOf(base: string): string[] {
@@ -54,12 +69,13 @@ export function mixUps(right: string, wrong = ''): string[] {
   const known = VERBS.some((v) => v.includes(r));
   if (!known && r) {
     const bases = [x, withoutS(r), r].filter((b) => b && (b === r || b === withoutS(r) || formsOf(b).includes(r)));
-    if (/[a-z]{2,}er$/.test(r)) add([r.slice(0, -2) + 'est', 'more ' + r]);
-    else if (/[a-z]{2,}est$/.test(r)) add([r.slice(0, -3) + 'er', 'most ' + r]);
+    const adj = adjective(r), verb = [r, x, withoutS(r), withoutS(x)].find((b) => b && REGULAR.has(b) && [b, ...formsOf(b)].some((f) => f === r || f === x));
+    if (adj) add(r === adj.er ? [adj.est, 'more ' + r, adj.base] : [adj.er, 'most ' + r, adj.base]);
+    else if (verb) add([verb, ...formsOf(verb)]);
     else if (/(ed|ing)$/.test(r) && bases[0] === r) add(r.endsWith('ed') ? ['is ' + r, 'to be ' + r] : ['to be ' + r, 'been ' + r]);
     else if (/(ed|ing)$/.test(x) && bases.length) add(formsOf(bases[bases.length - 1]));
     // One or more than one: what could be mistaken for it is the other, or the one with an apostrophe.
-    else if (!/ly$/.test(r)) { const one = withoutS(r) || r; if (/^[a-z]{3,}$/.test(one)) add([one, ...formsOf(one).slice(0, 1), one + '’s']); }
+    else if (!/ly$/.test(r)) { const one = withoutS(r) || r; if (/^[a-z]{3,}$/.test(one) && (one !== r || formsOf(one)[0] === x || one + '’s' === x)) add([one, ...formsOf(one).slice(0, 1), one + '’s']); }
     if (/ly$/.test(r) && r.length > 4) add(['more ' + r, 'most ' + r]);
   }
   return out;

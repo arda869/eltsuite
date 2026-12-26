@@ -56,7 +56,7 @@ import { shownAnswers, shownContent, standing } from '../lib/keptPlaces';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
-import { isHandedIn, isMarkedByHand, mergeKey } from '../lib/questions';
+import { isGame, isHandedIn, isMarkedByHand, mergeKey } from '../lib/questions';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -516,11 +516,12 @@ export function LearnerLesson() {
   const subTasks = useMemo(() => subTasksOf(task?.content), [task]);
   const partIds = subTasks.map((node, i) => String(node.attrs?.id || `st${i}`));
   const partQuestionIds = subTasks.map((node) => questionIds(node, withShared).map((q) => q.id));
-  const groupedChecking = !copies.shared && subTasks.length > 0 && qs.length > 0 && qs.every((q) => partQuestionIds.some((part) => part.includes(q.id)));
+  const groupedChecking = !copies.shared && !qs.every(isGame) && subTasks.length > 0 && qs.length > 0 && qs.every((q) => partQuestionIds.some((part) => part.includes(q.id)));
   const checkedQuestionIds = groupedChecking ? checkedParts.flatMap((id) => partQuestionIds[partIds.indexOf(id)] ?? []) : undefined;
   const answerReady = ownReady && copies.ready;
   // Counted as the task is numbered: each row of a matching set is one (src/lib/questionNames.ts).
-  const counted = qs.length > 0 && !qs.every((q) => q.type === 'tt');
+  const games = qs.length > 0 && qs.every(isGame);
+  const counted = qs.length > 0 && !qs.every((q) => q.type === 'tt' || isGame(q));
   const { answered, of: numbered } = useMemo(() => answeredOf(task?.content, responses, withShared), [task, responses, withShared]);
   const base = user && task ? { learnerUid: user.uid, learnerId, itemId, taskId: task.id } : null;
 
@@ -810,7 +811,7 @@ export function LearnerLesson() {
 
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
-  const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect')));
+  const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect' || isGame(q))));
   // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).
   const sayAlone = !scope && !copies.shared && !checked && task?.afterCheck !== 'none' && qs.length === 1 && qs[0].type === 'pronunciation';
   const sayLesson = { exam: !!scope && examState !== 'released', ...(sayAlone ? { handIn: () => void check() } : {}) };
@@ -820,6 +821,8 @@ export function LearnerLesson() {
   // A task's number, as in the teacher's list and on paper: headings have none, and a locked task keeps its own.
   const numberOf = (id?: string) => taskList.filter((t) => t.kind !== 'section').findIndex((t) => t.id === id) + 1;
   const taskNo = numberOf(task?.id);
+  /** What another task is called: its title, or its number when it has none. */
+  const nameOf = (id: string) => { const title = tasks.find((t) => t.id === id)?.title?.trim(), n = numberOf(id); return title ? `“${title}”` : n ? `Task ${n}` : 'another task'; };
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
@@ -995,7 +998,7 @@ export function LearnerLesson() {
                 {!synced && teacherAt && teacherAt !== task.id && (
                   <button type="button" className="teacher-banner" onClick={() => go(teacherAt)}>
                     <span className="live-dot" aria-hidden="true" />
-                    {live?.teacherName ?? tr('Your teacher')} is on “{tasks.find((t) => t.id === teacherAt)?.title ?? 'another task'}”. Go there
+                    {live?.teacherName ?? tr('Your teacher')} is on {nameOf(teacherAt)}. Go there
                   </button>
                 )}
                 {scope && examState === 'running' && run?.reopened?.length ? (
@@ -1081,7 +1084,7 @@ export function LearnerLesson() {
               <div className="frame-foot">
                 {scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
-                    {left !== null ? `${fmt(left)} left` : 'Exam'} · {answered} of {numbered} answered
+                    {left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && ` · ${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
                   <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. The last words you wrote here came too late to be saved. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
@@ -1101,8 +1104,8 @@ export function LearnerLesson() {
                   </YoungScore>
                 ) : (
                   <span className="hint foot-status">
-                    {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={qs.length > 0 && answered >= numbered ? 'happy' : 'hello'} size={46} />}
-                    {lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
+                    {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={counted && answered >= numbered ? 'happy' : 'hello'} size={46} />}
+                    {counted && lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
                     {/* A form is one answer however many boxes it has, so “1 of 1” would say it is finished. */}
                     {counted && <span className="foot-short">{answered}/{numbered}</span>}
                     {counted ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
@@ -1119,7 +1122,7 @@ export function LearnerLesson() {
                       </button>
                     ) : null
                   ) : savesItself ? (
-                    <span className="hint saved-auto">{Object.keys(responses).length ? tr('Your teacher can see your answers.') : ''}</span>
+                    <span className="hint saved-auto">{Object.keys(responses).length ? tr(games ? 'Your teacher can see your score.' : 'Your teacher can see your answers.') : ''}</span>
                   ) : qs.length > 0 &&
                     (checked ? (
                       item?.type === 'practice' && !copies.shared ? (

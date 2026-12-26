@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
-import { isAnswered, questionIds } from './questions';
+import { isDone, questionIds } from './questions';
 import { savesItself } from './lessonEnd';
 import type { AnswerDoc, Task } from './tasks';
 
@@ -38,7 +38,7 @@ export function workDone(item: { id: string; taskCount?: number; work?: LessonWo
   const w = item.work;
   if (!w || w.of !== item.id || w.n !== item.taskCount) return null;
   const mine = w.units.filter((u) => !u.to || !learnerId || u.to.includes(learnerId));
-  const done = mine.filter((u) => answers.some((a) => u.t.includes(a.taskId) && (a.checked || (!!u.own && Object.values(a.responses ?? {}).filter(isAnswered).length >= u.own))));
+  const done = mine.filter((u) => answers.some((a) => u.t.includes(a.taskId) && (a.checked || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own))));
   return { done: done.length, of: mine.length };
 }
 

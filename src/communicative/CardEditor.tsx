@@ -36,6 +36,8 @@ export type CardFieldProps = {
   className?: string;
   /** Many fields at once (a table): the editor is made only when the field comes near the screen. */
   lazy?: boolean;
+  /** Undo in the field takes back its own typing only: words put in from outside are undone by whoever put them there. */
+  ownUndo?: boolean;
 };
 
 // Until a lazy field comes near the screen it shows its words as they are, in the same place and size.
@@ -74,7 +76,7 @@ function LayoutChoice({ value, onChange }: { value: PictureLayout; onChange: (v:
   return <div className="field cf-where"><span>Where it goes</span><span className="seg small-seg cf-where-seg" role="radiogroup" aria-label="Where the picture goes">{PICTURE_LAYOUTS.map(o => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} onClick={() => onChange(o.k)}>{LAYOUT_FACE[o.k]}{o.label}</button>)}</span></div>;
 }
 
-export function CardField({ tools, doc, text, onChange, label, placeholder, name, picture, onPicture, compact = false, fieldAttrs, onKey, onFocus, className = '', lazy = false }: CardFieldProps) {
+export function CardField({ tools, doc, text, onChange, label, placeholder, name, picture, onPicture, compact = false, fieldAttrs, onKey, onFocus, className = '', lazy = false, ownUndo }: CardFieldProps) {
   const { classId } = useEditorClass();
   const { ref: nearRef, near, wake, wakeFocused, focusNow } = useNear(lazy);
   const [windowOpen, setWindowOpen] = useState(false);
@@ -125,10 +127,10 @@ export function CardField({ tools, doc, text, onChange, label, placeholder, name
       const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
     };
     if (focusNow === 'all') take();
-    // React's development checks set the editor up twice; if the focus is not in the field, take it back.
-    for (const wait of [0, 60]) setTimeout(() => { if (!box.current?.contains(document.activeElement)) take(); }, wait);
+    // React's development checks set the editor up twice; if the focus is lost, take it back; never from another field, where somebody may already be typing.
+    for (const wait of [0, 60]) setTimeout(() => { const at = document.activeElement; if (!at || at === document.body) take(); }, wait);
   }, [near]); // eslint-disable-line react-hooks/exhaustive-deps
-  const words = !near ? <StillWords doc={doc} text={text} label={label} placeholder={placeholder ?? ''} fieldAttrs={fieldAttrs} classId={classId} boxRef={nearRef} wake={wake} wakeFocused={wakeFocused} /> : <InstrEditor tools={tools} bar="above" autoFocus={focusNow} label={label} doc={doc} text={text} placeholder={placeholder ?? ''} className="cf-words"
+  const words = !near ? <StillWords doc={doc} text={text} label={label} placeholder={placeholder ?? ''} fieldAttrs={fieldAttrs} classId={classId} boxRef={nearRef} wake={wake} wakeFocused={wakeFocused} /> : <InstrEditor tools={tools} ownUndo={ownUndo} bar="above" autoFocus={focusNow} label={label} doc={doc} text={text} placeholder={placeholder ?? ''} className="cf-words"
     onChange={onChange} fieldAttrs={fieldAttrs} onKey={onKey} onFocus={() => { keepBarInView(); onFocus?.(); }}
     onPicture={canPicture ? () => setWindowOpen(true) : undefined} pictureOn={windowOpen}
     onPastePictures={canPicture ? files => void pastePictures(files) : undefined} />;

@@ -47,8 +47,8 @@ async function carryPictures(content: JSONContent, owner: string, title: string)
     const src = node.attrs?.src;
     const next = ['picture', 'image', 'textBox', 'textBoxPart'].includes(node.type ?? '') && typeof src === 'string' && src.startsWith('media:') && data.has(src.slice(6)) ? { ...node, attrs: { ...node.attrs, src: data.get(src.slice(6)) } } : node;
     if (next.type === 'miniGame' && Array.isArray((next.attrs?.mini as MiniGame | null)?.items)) {
-      const mini = next.attrs!.mini as MiniGame, own = (list: string[]) => list.map(p => (p?.startsWith('media:') && data.get(p.slice(6))) || p);
-      return { ...next, attrs: { ...next.attrs, mini: { ...mini, items: mini.items.map(item => ({ ...item, ...(item.p ? { p: own(item.p) } : {}), ...(item.cp ? { cp: own(item.cp) } : {}) })) } } };
+      const { aside, ...mini } = next.attrs!.mini as MiniGame, own = (list: string[]) => list.map(p => (p?.startsWith('media:') && data.get(p.slice(6))) || p);
+      return { ...next, attrs: { ...next.attrs, mini: { ...mini, items: mini.items.map(({ kept, ...item }) => ({ ...item, ...(item.p ? { p: own(item.p) } : {}), ...(item.cp ? { cp: own(item.cp) } : {}) })) } } };
     }
     return next.content ? { ...next, content: next.content.map(swap) } : next;
   };

@@ -1,7 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { listLabel } from './listLabel';
 import { numberQuestions, rowsOf, saidNumber } from './questionNumbers';
-import { isAnswered, questionIds, type Responses } from './questions';
+import { isAnswered, isGame, questionIds, type Responses } from './questions';
 import { shownAnswers } from './keptPlaces';
 
 // What a question is called beside its task (the answers pane, one learner's answers): the number the
@@ -49,7 +49,8 @@ const rowsOfQuestion = (doc: JSONContent | null, id: string) => { const n = find
  * `drawn`: with it, only the questions on cards drawn so far count (questionIds). */
 export function answeredOf(content: JSONContent | null | undefined, responses: Responses | null | undefined, drawn?: Responses): { answered: number; of: number } {
   const doc = content ?? null, now = shownAnswers(doc, responses ?? {});
-  return questionIds(doc, drawn).reduce((sum, q) => {
+  // A game counts its own words and keeps its own score, so it is no question of the task here.
+  return questionIds(doc, drawn).filter((q) => !isGame(q)).reduce((sum, q) => {
     const rows = rowsOfQuestion(doc, q.id), r = now[q.id];
     const done = rows > 1 && Array.isArray(r) ? r.slice(0, rows).filter((x) => typeof x === 'number' && x >= 0).length : isAnswered(r) ? rows : 0;
     return { answered: sum.answered + done, of: sum.of + rows };
