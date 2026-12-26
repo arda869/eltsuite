@@ -23,7 +23,7 @@ const ready = async (p) => {
 const server = (await up()) ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--host', '127.0.0.1'], { stdio: 'ignore', detached: true });
 let browser, teacher, learner;
 // WCAG A and AA problems in the parts this change adds.
-const OURS = /kind-tile|cw-|th-need|online-dot/;
+const OURS = /kind-tile|cw-|ch-card|online-dot/;
 async function axeOurs(p, name) {
   await p.addScriptTag({ content: readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8') });
   const found = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] })).violations
@@ -56,8 +56,8 @@ try {
     const mia = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${demo.classId}/members/`) && v.displayName === 'Mia Chan');
     return { ...demo, miaUid: mia[0].split('/').pop() };
   }, { ITEM, TASK });
-  const card = teacher.locator('.class-card').filter({ has: teacher.locator(`a[href="/class/${demo.classId}"]`) }).first();
-  const waits = card.locator('.th-need.wait');
+  const card = teacher.locator('.ch-card').filter({ has: teacher.locator(`a[href="/class/${demo.classId}"]`) }).first();
+  const waits = card.locator('.cw-note.wait');
   await teacher.goto(base + '/classes');
   await card.waitFor();
   await teacher.waitForTimeout(1500); // the counts load after the card
@@ -73,9 +73,9 @@ try {
   await learner.goto(`${base}/learn/${ITEM}`);
   await learner.getByPlaceholder('Write your answer here').fill('Dear Sam, we went to the coast and swam every morning. The town was quiet and the food was great.');
   await learner.getByRole('button', { name: 'Hand in', exact: true }).click();
-  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
+  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.ch-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.cw-note.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
   assert.equal(await waits.count(), 1, 'one count shows when something waits');
-  assert.equal(await waits.first().getAttribute('href'), `/class/${demo.classId}`, 'the count opens the class');
+  assert.equal(await waits.first().getAttribute('href'), `/class/${demo.classId}?tab=reports&view=mark`, 'the count opens the class at its work to mark');
   const stored = await teacher.evaluate(({ cid, uid, TASK }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${cid}/answers/${TASK}_${uid}`], { cid: demo.classId, uid: demo.miaUid, TASK });
   assert.deepEqual(stored.toMark, ['w1'], 'handing in records the long answer to read');
   assert.equal(stored.waiting, true);
@@ -94,9 +94,14 @@ try {
     await setCorrection(cid, TASK, uid, 'w1', { status: 'open', before: 'swam', at: Date.now() });
   }, { cid: demo.classId, uid: demo.miaUid, TASK });
   await learner.getByRole('button', { name: 'Send my corrections', exact: true }).click();
-  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="corrections"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 correction'), demo.classId);
+  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.ch-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.cw-note.wait[data-need="corrections"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 correction'), demo.classId);
   await axeOurs(teacher, 'Classes list');
   if (shots) await teacher.screenshot({ path: `${shots}/3.08-classes-list-counts.png` });
+
+  // The count opens the class with its work to mark in front.
+  await waits.first().click();
+  await teacher.locator('.rp-views').getByRole('tab', { name: /^To mark/, selected: true }).waitFor();
+  await teacher.locator('.rp-marks button').filter({ hasText: 'Mia Chan' }).waitFor();
 
   // The class page: each row's kind, progress, what to mark and who is here now.
   await teacher.goto(`${base}/class/${demo.classId}`);
@@ -125,7 +130,7 @@ try {
   await teacher.waitForFunction(([cid, uid, task]) => { const fs = JSON.parse(localStorage.mockfs || '{}'); return Object.entries(fs).some(([k, v]) => k.startsWith(`classes/${cid}/answers/`) && v.learnerUid === uid && v.taskId === task && v.marks?.w1?.score === 5); }, [demo.classId, demo.miaUid, TASK]);
   // Reports lists the same work, and opens it in the same window.
   await teacher.getByRole('button', { name: 'Reports', exact: true }).click();
-  await teacher.getByRole('tab', { name: 'To mark (1)', exact: true }).click();
+  await teacher.getByRole('tab', { name: /^To mark ?1$/ }).click();
   await teacher.locator('.rp-marks button').filter({ hasText: 'Mia Chan' }).click();
   await work.getByRole('button', { name: 'Approve', exact: true }).waitFor();
   await teacher.keyboard.press('Escape');
@@ -159,7 +164,7 @@ try {
   await needs.filter({ hasText: '1 answer to mark' }).filter({ hasText: 'correction' }).waitFor(); // both wait: the line says both
   await teacher.waitForFunction(({ cid, TASK }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${cid}/answers/${TASK}_`) && v.responses?.w1 === 'An older postcard.' && v.waiting === true && v.toMark?.[0] === 'w1'), { cid: demo.classId, TASK });
   await teacher.goto(base + '/classes');
-  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
+  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.ch-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.cw-note.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '1 to mark'), demo.classId);
   // The first time the Classes list shows a class in a browser, work from before the counts began
   // is counted there too, without opening the class. Older answers with nothing to mark stay as
   // they were.
@@ -174,7 +179,7 @@ try {
     return { sara: `classes/${cid}/answers/${TASK}_${sara.uid}`, ken: `classes/${cid}/answers/${TASK}_${ken.uid}` };
   }, { cid: demo.classId, ITEM, TASK });
   await teacher.goto(base + '/classes');
-  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.class-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.th-need.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '2 to mark'), demo.classId);
+  await teacher.waitForFunction((cid) => [...document.querySelectorAll('.ch-card')].some((c) => c.querySelector(`a[href="/class/${cid}"]`) && c.querySelector('.cw-note.wait[data-need="mark"]')?.textContent?.replace(/\s+/g, ' ').trim() === '2 to mark'), demo.classId);
   const [saraNow, kenNow] = await teacher.evaluate(({ sara, ken }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return [fs[sara], fs[ken]]; }, older);
   assert.equal(saraNow.waiting, true, 'older work to mark is flagged from the Classes list');
   assert.deepEqual(saraNow.toMark, ['w1']);
