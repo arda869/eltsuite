@@ -1,4 +1,5 @@
-// The emulators for test/collab-roles-ui.mjs: the real rules, and the real functions that decide who may open a document.
+// The emulators for test/collab-roles-ui.mjs: the real rules, and the real functions that decide who may open a document
+// and save what somebody suggests.
 // They run from a folder of their own outside the repository and never reach a live project.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -14,7 +15,7 @@ export async function startEmulators(log = 'ignore') {
   symlinkSync(realpathSync(join(root, 'functions/node_modules')), join(dir, 'functions/node_modules'));
   writeFileSync(join(dir, 'functions/package.json'), JSON.stringify({ name: 'collab-roles', type: 'module', main: 'index.js', engines: { node: '22' }, dependencies: { 'firebase-admin': '*', 'firebase-functions': '*' } }));
   const from = (f) => JSON.stringify(new URL(`../../functions/collab/${f}`, import.meta.url).href);
-  writeFileSync(join(dir, 'functions/index.js'), `import { initializeApp } from 'firebase-admin/app';\ninitializeApp();\nexport * from ${from('access.js')};\nexport * from ${from('link.js')};\n`);
+  writeFileSync(join(dir, 'functions/index.js'), `import { initializeApp } from 'firebase-admin/app';\ninitializeApp();\nexport * from ${from('access.js')};\nexport * from ${from('link.js')};\nexport * from ${from('suggest.js')};\n`);
   writeFileSync(join(dir, 'firebase.json'), JSON.stringify({
     firestore: { rules: 'firestore.rules' }, database: { rules: 'database.rules.json' }, functions: [{ source: 'functions', codebase: 'default', runtime: 'nodejs22' }],
     emulators: { ...Object.fromEntries(Object.entries(PORTS).map(([k, port]) => [k, { host: '127.0.0.1', port }])), hub: { port: 6355 }, logging: { port: 6356 }, ui: { enabled: false }, singleProjectMode: false },

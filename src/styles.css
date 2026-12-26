@@ -3982,8 +3982,8 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .cd-save-status.error { color: var(--danger, #a44235); }
 .cd-not-saved { display: grid; gap: 12px; margin: 12px 16px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); font: 14px/1.5 var(--sans); }
 .cd-not-saved p { margin: 0; }
-.cd-not-saved textarea { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 8px; background: transparent; color: inherit; font: inherit; resize: vertical; }
-.cd-not-saved > div { display: flex; gap: 8px; }
+.cd-not-saved-words { max-height: 144px; overflow: auto; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; border: 1px solid var(--hair); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.cd-not-saved > div:last-child { display: flex; gap: 8px; }
 .cd.is-locked .cd-page { background: repeating-linear-gradient(135deg, #fbfaf8, #fbfaf8 14px, #f6f4f1 14px, #f6f4f1 28px); }
 .cd.is-locked .cd-text { cursor: default; }
 .cd-locked { color: var(--ink) !important; }

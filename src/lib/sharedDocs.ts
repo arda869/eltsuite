@@ -1,9 +1,9 @@
 import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { noteFeature } from '../discovery/store';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
-import { app, db } from './firebase';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { app, auth, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
 import { collabRef } from '../collab/provider';
@@ -124,16 +124,39 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
   return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
+// One listener for each file, however many parts of the page read it, and it stays a moment after the last one has gone.
+// Asking for a file again while the answer “you may not” to the first time is still on its way breaks Firestore for the
+// whole page (its own error ca9, “We couldn’t open your work”), so a listener is never dropped before it has an answer.
+type Told = { got: (d: SharedDoc | null) => void; no: () => void };
+const followed = new Map<string, { told: Set<Told>; last: SharedDoc | null | undefined; stop: () => void; idle: number }>();
+function follow(id: string, told: Told) {
+  const key = `${auth.currentUser?.uid ?? ''} ${id}`;
+  let o = followed.get(key);
+  if (!o) {
+    const made = { told: new Set<Told>(), last: undefined as SharedDoc | null | undefined, stop: () => {}, idle: 0 };
+    followed.set(key, (o = made));
+    made.stop = onSnapshot(doc(col, id), (s) => {
+      made.last = s.exists() ? ({ id: s.id, ...(s.data() as Omit<SharedDoc, 'id'>) } as SharedDoc) : null;
+      made.told.forEach((t) => t.got(made.last!));
+    }, () => { window.clearTimeout(made.idle); if (followed.get(key) === made) followed.delete(key); made.told.forEach((t) => t.no()); });
+  } else if (o.last !== undefined) told.got(o.last);
+  const mine = o;
+  window.clearTimeout(mine.idle);
+  mine.told.add(told);
+  const leave = (tries = 0) => { mine.idle = window.setTimeout(() => { if (mine.last === undefined && tries < 10) return leave(tries + 1); if (followed.get(key) === mine) followed.delete(key); mine.stop(); }, 3000); };
+  return () => { mine.told.delete(told); if (!mine.told.size && followed.get(key) === mine) leave(); };
+}
 export function useSharedDoc(id?: string, retry = 0) {
   const [d, setD] = useState<SharedDoc | null | undefined>(undefined);
+  const [back, setBack] = useState(0), had = useRef('');
   useEffect(() => {
     if (!id) return;
-    return onSnapshot(
-      doc(col, id),
-      (s) => setD(s.exists() ? ({ id: s.id, ...(s.data() as Omit<SharedDoc, 'id'>) } as SharedDoc) : null),
-      () => setD(null),
-    );
-  }, [id, retry]);
+    let timer = 0, tries = 0, off = false;
+    // A file that was open and closed because access went opens by itself when it returns. Only the server knows that.
+    const ask = () => { timer = window.setTimeout(() => { if (off) return; if (document.hidden) return ask(); tries++; getDocFromServer(doc(col, id)).then(() => { if (!off) setBack((n) => n + 1); }, () => { if (!off) ask(); }); }, tries < 75 ? 4000 : 30_000); };
+    const leave = follow(id, { got: (x) => { if (x) had.current = id; setD(x); }, no: () => { setD(null); if (had.current === id) ask(); } });
+    return () => { off = true; window.clearTimeout(timer); leave(); };
+  }, [id, retry, back]);
   return d;
 }
 

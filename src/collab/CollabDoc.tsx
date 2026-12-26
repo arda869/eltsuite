@@ -60,7 +60,7 @@ import { keyFor } from '../lib/shortcuts';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor';
 import * as Y from 'yjs';
-import { onValue, push, set, update } from 'firebase/database';
+import { push, set, update } from 'firebase/database';
 import { HighlightTool } from '../editor/Highlight';
 import { suggestFor } from '../editor/addCatalogue';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -105,7 +105,9 @@ import { ProsodyTool } from '../editor/Prosody';
 import { useToolGate } from '../lib/toolbarPrefs';
 import { newId } from '../lib/tasks';
 import { UiIcon } from '../components/UiIcon';
-import { claimStart, collabRef, setLock, watchFlags } from './provider';
+import { canRead, claimStart, collabRef, listen, setLock, wasDenied, watchFlags } from './provider';
+import { NotSaved, useKept } from './KeptWords';
+import { CantOpen } from '../components/CantOpen';
 import { CompareWindow } from './word/CompareWindow';
 import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/DownloadWindow';
 import { applyStart, forgetStart, unpackStart } from './word/start';
@@ -115,7 +117,7 @@ import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
 import { useCollabSession, useCollabSaveStatus, type CollabSession } from './session';
 import { guardUndo, rebaseSuggestions } from './onlySuggestions';
-import { forgetRefused, refusedWords } from './refused';
+import { keepRefused } from './refused';
 import { startDocument } from './saveSuggestions';
 import { ShowMarks, marksKey } from './marks';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -196,6 +198,8 @@ export type CollabProps = {
   besideSlot?: HTMLElement | null; // whether it is saved, beside the title
   author?: string; // whose document it is, for the Author field in a header or footer
   menuSlot?: HTMLElement | null; // on its own page: the menus go up under the title in the top bar
+  quiet?: boolean; // opened by itself, so the cursor stays where it is
+  onlyShown?: boolean; // to look at here, whatever they are writing in it elsewhere
   fileRows?: FileRows; // on its own page: what File does with the file itself (copy, share, move)
 };
 
@@ -219,37 +223,39 @@ function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number
   return out;
 }
 
-function NotSaved({ words, stopped, onDone }: { words: string; stopped: boolean; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="cd-not-saved" role="alert">
-      <p>{words ? <><b>We couldn’t save your last suggestions.</b> The document may have changed, or you may no longer be able to suggest in it. It now shows what is saved. Your words are below, so you can copy them and suggest them again.</> : <><b>We couldn’t save your last suggestions.</b> The document may have changed, or you may no longer be able to suggest in it. It now shows what is saved, so check it and suggest them again.</>}{stopped && ' For now you can only read it here. Reload the page to try again.'}</p>
-      {words && <textarea readOnly value={words} rows={Math.min(6, words.split('\n').length + 1)} aria-label="Your words that weren’t saved" onFocus={(e) => e.target.select()} />}
-      <div>
-        {words && <button type="button" className="btn small-btn primary" onClick={() => void navigator.clipboard.writeText(words).then(() => setCopied(true), () => void tell('We couldn’t copy that just now. Choose the words and copy them yourself.'))}>{copied ? 'Copied' : 'Copy your words'}</button>}
-        <button type="button" className="btn small-btn" onClick={async () => { if (!words || copied || (await ask('Remove these words from this device? They aren’t in the document. You can’t undo this.', { ok: 'Remove words', danger: true }))) onDone(); }}>{words ? 'Remove from here' : 'Got it'}</button>
-      </div>
-    </div>
-  );
-}
-
-export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows }: CollabProps) {
+export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, quiet, onlyShown }: CollabProps) {
   // Somebody who can only suggest (not somebody who can edit and has chosen Suggesting): the server saves what they write.
   const suggests = !teacher && !modes.includes('edit') && modes.includes('suggest');
   const [again, setAgain] = useState(0);
   // Refused, opened again and refused at once: something other than their words is in the way, so it is only for reading then.
   const [stopped, setStopped] = useState(false), last = useRef(0);
-  const session = useCollabSession(docKey, me.uid, !!teacher || modes.includes('edit') || (suggests && !stopped), suggests, again);
+  // They can't open it any more, though the page is still here: a learner taken out of the class. It opens again when they can.
+  const [closed, setClosed] = useState(false);
+  const writes = !!teacher || modes.includes('edit') || (suggests && !stopped);
+  const session = useCollabSession(docKey, me.uid, writes, suggests, again, closed);
   // What wasn't saved stays off the page: the shared text is opened again, and their words are offered to copy.
-  const [refused, setRefused] = useState<string | null>(null);
-  useEffect(() => { setRefused(refusedWords(docKey, me.uid) || null); }, [docKey, me.uid]);
-  useEffect(() => session?.provider.watchSave((s) => { if (s === 'refused') { setRefused(refusedWords(docKey, me.uid)); if (Date.now() - last.current < 15_000) setStopped(true); last.current = Date.now(); setAgain((n) => n + 1); } }), [session, docKey, me.uid]);
-  const note = refused === null ? null : <NotSaved words={refused} stopped={stopped} onDone={() => { forgetRefused(docKey, me.uid); setRefused(null); }} />;
+  const [here, setHere] = useState<CollabSession | null>(null);
+  useEffect(() => { let on = true; session?.provider.whenSynced(() => { if (on) setHere(session); }); return () => { on = false; }; }, [session]);
+  const kept = useKept(docKey, me.uid, !onlyShown && (closed || !writes), here && here === session && here.onlySaved ? here.doc : null);
+  const [refused, setRefused] = useState(false);
+  useEffect(() => setRefused(false), [docKey, me.uid]);
+  useEffect(() => session?.provider.watchSave((s) => { if (s === 'closed') setClosed(true); if (s === 'refused') { setRefused(true); if (Date.now() - last.current < 15_000) setStopped(true); last.current = Date.now(); setAgain((n) => n + 1); } }), [session, docKey, me.uid]);
+  useEffect(() => {
+    if (!closed) return;
+    const t = window.setInterval(() => { if (!document.hidden) void canRead(docKey).then((yes) => { if (yes) setClosed(false); }, () => {}); }, 4000);
+    return () => window.clearInterval(t);
+  }, [closed, docKey]);
+  // Only the first time it opens does the cursor go into it by itself.
+  const opened = useRef(0), shown = useRef<CollabSession | null>(null);
+  if (session && shown.current !== session) { shown.current = session; opened.current++; }
+  const notSaved = refused || kept.any;
+  const note = notSaved ? <NotSaved words={kept.words} closed={closed} stopped={stopped} onDone={() => { kept.forget(); setRefused(false); }} /> : null;
+  if (closed) return <>{note}<CantOpen part title="You can’t open this document any more">{classId ? 'You may not be in this class any more. Ask the teacher to help.' : 'It isn’t shared with you any more. If you still need it, ask the person who shared it.'}</CantOpen></>;
   if (!session) return <>{note}<div className="cd cd-wait" /></>;
-  return <>{note}<CollabInner key={again} {...{ docKey, title, template, modes: stopped ? ['view'] : modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, suggests: suggests && !stopped }} session={session} /></>;
+  return <>{note}<CollabInner key={again} {...{ docKey, title, template, modes: stopped ? ['view'] : modes, teacher, me, classId, mediaSpace, display, canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, suggests: suggests && !stopped, notSaved, quiet: quiet || opened.current > 1 }} session={session} /></>;
 }
 
-function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session, suggests }: CollabProps & { session: CollabSession; suggests: boolean }) {
+function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session, suggests, notSaved, quiet }: CollabProps & { session: CollabSession; suggests: boolean; notSaved: boolean }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const offline = useOffline();
   const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
@@ -261,8 +267,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [pdfError,setPdfError] = useState('');
   const [fileFor, setFileFor] = useState<{ doc: JSONContent; name: string; review: Review | null } | null>(null), [comparing, setComparing] = useState(false);
   const [pdfPrev, setPdfPrev] = useState<{ bytes: Uint8Array; name: string } | null>(null);
+  // When they may do less than this, and then as much again, they are back where they were.
+  const before = useRef<CollabMode | null>(null);
   useEffect(() => {
-    if (!allowed.includes(mode)) setMode(allowed[0] ?? 'view');
+    if (!allowed.includes(mode)) { before.current ??= mode; setMode(allowed[0] ?? 'view'); }
+    else if (before.current && allowed.includes(before.current)) { setMode(before.current); before.current = null; }
   }, [allowed.join(), mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [flags, setFlags] = useState<{ lock?: boolean; shared?: boolean }>({});
   useEffect(() => watchFlags(docKey, setFlags, classId), [docKey, classId]);
@@ -465,7 +474,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, [synced, editor]);
   // An empty document is ready to write in: the cursor is in it.
   useEffect(() => {
-    if (!editor || !synced || !page || phone || eff !== 'edit' || !editor.isEmpty || document.activeElement !== document.body) return;
+    if (!editor || !synced || quiet || !page || phone || eff !== 'edit' || !editor.isEmpty || document.activeElement !== document.body) return;
     editor.commands.focus('start', { scrollIntoView: false });
   }, [editor, synced]); // eslint-disable-line react-hooks/exhaustive-deps
   const edRef = useRef(editor);
@@ -552,9 +561,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     set(collabRef(docKey, `who/${me.uid}`), { name: author.name, color: author.color }).catch(() => {});
     return () => aw.off('change', f);
   }, [editor, session, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => onValue(collabRef(docKey, 'c'), (s) => { threadsIn.current = true; setThreads((s.val() as Record<string, Thread>) ?? {}); }), [docKey]);
+  useEffect(() => listen(docKey, 'c', (v) => { threadsIn.current = true; setThreads((v as Record<string, Thread>) ?? {}); }), [docKey]);
   useEffect(() => { (editor as unknown as { emit: (e: string) => void } | null)?.emit('commentThreads'); }, [editor, threads]);
-  useEffect(() => onValue(collabRef(docKey, 'who'), (s) => setWho((s.val() as Record<string, { name: string; color: string }>) ?? {})), [docKey]);
+  useEffect(() => listen(docKey, 'who', (v) => setWho((v as Record<string, { name: string; color: string }>) ?? {})), [docKey]);
   useEffect(() => {
     if (!wcOpen) return;
     const f = () => tick((n) => n + 1);
@@ -730,16 +739,22 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
       .setMark('comment', { id })
       .run();
-    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch(() => {
+    set(collabRef(docKey, `c/${id}`), { by: author.by, name: author.name, color: author.color, text, at: Date.now(), quote: draft.quote, ...(spot ? { spot } : {}) }).catch((e) => {
       if (canMark) unmarkComment(session.doc, id);
+      if (wasDenied(e)) return keepRefused(docKey, me.uid, text);
       setDraft(was); setDraftText(text);
       void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.');
     });
     setDraft(null);
     setDraftText('');
   };
-  const kept = (job: Promise<unknown>) => job.then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
-  const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }));
+  // A comment half written when they stop being able to, or when the page closes under them, isn't lost either.
+  const half = useRef('');
+  half.current = draft ? draftText : '';
+  useEffect(() => { if (canComment || locked || waiting || !half.current.trim()) return; keepRefused(docKey, me.uid, half.current); setDraft(null); setDraftText(''); }, [canComment]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { const here = location.pathname, text = half.current; if (page && text.trim()) window.setTimeout(() => { if (location.pathname === here && !document.querySelector('.cd-host')) keepRefused(docKey, me.uid, text); }, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = (job: Promise<unknown>, text: string) => job.then(() => true, (e) => { if (wasDenied(e)) keepRefused(docKey, me.uid, text); else void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
+  const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }), text);
   const unmark = (id: string) => {
     if (teacher || modes.includes('edit')) unmarkComment(session.doc, id);
   };
@@ -749,7 +764,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now() }).catch(() => {});
   };
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => {});
-  const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }));
+  const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }), text);
   const deleteComment = async (id: string, rid: string | null) => {
     if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => {});
     const n = Object.keys(threads[id]?.r ?? {}).length;
@@ -930,7 +945,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     </OverflowToolbar>
   );
   // The menus go into the top bar, under the document's name, as in Google Docs.
-  const savedNote = besideSlot ? createPortal(<SaveState className={'cd-saved' + (saveStatus === 'error' ? ' error' : '')} status={saveStatus === 'saved' ? 'saved' : 'pending'} />, besideSlot) : null;
+  const savedNote = besideSlot && !notSaved ? createPortal(<SaveState className={'cd-saved' + (saveStatus === 'error' ? ' error' : '')} status={saveStatus === 'saved' ? 'saved' : 'pending'} />, besideSlot) : null;
   const inBar = (menus: ReactNode) => (menuSlot ? createPortal(menus, menuSlot) : menus);
   const pageTools0 = page && toolSlot
     ? createPortal(

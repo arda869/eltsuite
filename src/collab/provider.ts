@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { get, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, onValue, push, ref, remove, runTransaction, serverTimestamp, set, update, type DatabaseReference } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
-import { keepRefused, wordsIn } from './refused';
+import { draftPlace, draftsOf, keepRefused, keptChanged, notIn, wordsIn } from './refused';
 import { saveSuggestions } from './saveSuggestions';
 
 // Live shared documents: a Yjs document kept in the Realtime Database. Every change is a small
@@ -19,7 +19,23 @@ export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt
 const placeOf = (key: string) => (key.startsWith('notebookPages/') ? key : `collab/${key.replace(/[.#$[\]]/g, '_')}`);
 export const collabRef = (key: string, sub = '') => ref(rtdb, `${placeOf(key)}${sub ? '/' + sub : ''}`);
 
-export type SaveStatus = 'saved' | 'pending' | 'error' | 'refused';
+/** closed: this person can't open the document any more. */
+export type SaveStatus = 'saved' | 'pending' | 'error' | 'refused' | 'closed';
+/** The database said no, rather than not answering. */
+export const wasDenied = (e: unknown) => /permission.?denied/i.test(`${(e as { code?: string } | null)?.code ?? ''} ${(e as Error | null)?.message ?? ''}`);
+/** Whether this person can read the document now. Without a connection there is no answer, and it throws. */
+export const canRead = (key: string) => get(collabRef(key, 'init')).then(() => true, (e) => { if (wasDenied(e)) return false; throw e; });
+/** Listens to a part of a document. Access can arrive a moment after the page opens, so when it is refused it asks again. */
+export function listen(key: string, sub: string, f: (v: unknown) => void) {
+  let off = () => {}, timer = 0, done = false;
+  const on = () => { off = onValue(collabRef(key, sub), (s) => f(s.val()), () => { if (!done) timer = window.setTimeout(on, 3000); }); };
+  on();
+  return () => { done = true; window.clearTimeout(timer); off(); };
+}
+
+// Changes this page has sent and not heard about. The database shows them to the page at once, before it has taken them, and
+// takes them away again when it refuses: somebody who may only look by then would see words that are nowhere else.
+const sending = new Map<string, Promise<boolean>>();
 
 export class RtdbProvider {
   doc: Y.Doc;
@@ -30,6 +46,9 @@ export class RtdbProvider {
   /** Makes suggestions again of what this person wrote, on the text as it is now (onlySuggestions.ts), and gives their change. */
   mend: ((base: Y.Doc) => Uint8Array) | null = null;
   private tries = 0;
+  /** How often in a row the database has said no, and how often a change left from before may still be refused while access arrives. */
+  private denials = 0;
+  private patience = 0;
   private key: string;
   private uid: string;
   private writable: boolean;
@@ -47,6 +66,8 @@ export class RtdbProvider {
   /** Where this tab keeps what isn’t saved, and what it last put there. Two tabs never write in the same place. */
   private draft: { key: string; now: string } | null = null;
   private found = new Map<string, string>();
+  /** What was left on the device, until it is in the text on this page. */
+  private left: Uint8Array[] = [];
 
   // folds: may fold the list of changes into a snapshot. In a class notebook only a teacher's screen does.
   // suggests: can only suggest, so changes go through the server's check, one lot at a time, about a second after they are made.
@@ -60,13 +81,10 @@ export class RtdbProvider {
     if (this.writable) {
       try {
         // What was not saved last time, from every tab it was written in.
-        for (const k of Object.keys(localStorage)) if (k === this.draftKey() || k.startsWith(this.draftKey() + ':')) {
-          const stored = localStorage.getItem(k);
-          try { if (stored) { this.pending.push(unb64(stored)); this.found.set(k, stored); } } catch { /* not ours to read: it stays */ }
-        }
+        for (const { at, text } of draftsOf(key, uid)) try { const u = unb64(text); this.pending.push(u); this.left.push(u); this.found.set(at, text); } catch { /* not ours to read: it stays */ }
       } catch { /* Keep edits in memory if device storage is unavailable. */ }
     }
-    if (this.pending.length) this.saveStatus = 'pending';
+    if (this.pending.length) { this.saveStatus = 'pending'; this.patience = 3; }
     doc.on('update', this.onUpdate);
     if (this.writable) {
       window.addEventListener('pagehide', this.flush);
@@ -76,7 +94,6 @@ export class RtdbProvider {
     this.connect();
   }
 
-  private draftKey() { return `ll.collabDraft:${this.key}:${this.uid}`; }
   watchSave(listener: (status: SaveStatus) => void) {
     this.saveListeners.add(listener);
     listener(this.saveStatus);
@@ -89,27 +106,39 @@ export class RtdbProvider {
   retrySave() { if (this.writable) this.flush(); }
   private persist() {
     try {
-      const unsaved = [...(this.inFlight ? [this.inFlight] : []), ...this.pending], base = this.draftKey();
+      const unsaved = [...(this.inFlight ? [this.inFlight] : []), ...this.pending], base = draftPlace(this.key, this.uid);
       const kept = this.draft && localStorage.getItem(this.draft.key) === this.draft.now ? this.draft : null;
+      // This page has closed, and what it kept has been taken over by the one that opened the document next.
+      if (this.dead && this.draft && !kept) return;
       if (unsaved.length) {
         const key = kept?.key ?? (localStorage.getItem(base) === null ? base : `${base}:${this.doc.clientID}`), now = b64(Y.mergeUpdates(unsaved));
         localStorage.setItem(key, now);
         this.draft = { key, now };
+        this.tidy(key);
         return;
       }
       if (kept) localStorage.removeItem(kept.key);
       this.draft = null;
-      // Another tab may have written more since: what is there now is its own.
-      this.found.forEach((was, k) => { if (localStorage.getItem(k) === was) localStorage.removeItem(k); });
-      this.found.clear();
-    } catch { /* Keep the in-memory queue. */ }
+      this.tidy('');
+    } catch { /* Keep the in-memory queue. */ } finally { if (this.dead) keptChanged(); }
+  }
+  /** What was found on the device is in this page's own copy now, or saved. Another tab may have written more since: what is there now is its own. */
+  private tidy(mine: string) {
+    this.found.forEach((was, k) => { if (k !== mine && localStorage.getItem(k) === was) localStorage.removeItem(k); });
+    this.found.clear();
   }
   private connect() {
     void this.start().catch((e) => {
       console.error('collab sync', e);
+      // A document just shared can take a few seconds to open.
+      if (wasDenied(e) && ++this.denials >= 8) this.closed();
       if (!this.dead) this.startTimer = window.setTimeout(() => this.connect(), 2000);
     });
   }
+
+  private closed() { if (!this.dead && !this.key.startsWith('notebookPages/')) this.setSaveStatus('closed'); }
+  /** A change was refused, or the changes stopped coming: is the document still theirs to open? */
+  private look() { void canRead(this.key).then((yes) => { if (!yes) this.closed(); }, () => {}); }
 
   whenSynced(f: (p: RtdbProvider) => void) {
     if (this.synced) f(this);
@@ -128,13 +157,15 @@ export class RtdbProvider {
         const all = (list?.val() ?? {}) as Record<string, { u: string }>;
         for (const [k, v] of Object.entries(all)) {
           this.seen.add(k);
-          if (v?.u) Y.applyUpdate(this.doc, unb64(v.u), this);
+          this.take(k, v);
         }
-        for (const update of this.pending) Y.applyUpdate(this.doc, update, this);
+        // They may have been sent already, before this: the page has them all the same.
+        for (const update of this.left.splice(0)) Y.applyUpdate(this.doc, update, this);
       },
       this,
     );
     this.synced = true;
+    this.denials = 0;
     if (this.pending.length) this.timer = window.setTimeout(this.flush, 0);
     this.onSynced.splice(0).forEach((f) => f(this));
     // New changes from everyone else.
@@ -143,8 +174,8 @@ export class RtdbProvider {
         if (!c.key || this.seen.has(c.key)) return;
         this.seen.add(c.key);
         const v = c.val() as { u?: string; by?: string; c?: number };
-        if (v?.u && v.c !== this.doc.clientID) Y.applyUpdate(this.doc, unb64(v.u), this);
-      }),
+        if (v?.c !== this.doc.clientID) this.take(c.key, v);
+      }, () => { if (!this.dead) window.setTimeout(() => this.look(), 1000); }),
     );
     // Fold a long list into one snapshot, keeping only what was read.
     if (this.writable && this.folds && this.seen.size > 250) void this.compact();
@@ -157,6 +188,12 @@ export class RtdbProvider {
     this.offs.push(onChildAdded(aw, apply), onChildChanged(aw, apply), onChildRemoved(aw, (c) => c.key && removeAwarenessStates(this.awareness, [Number(c.key)], this)));
     onDisconnect(this.awRef).remove().catch(() => {});
     this.onAwareness({ added: [], updated: [this.doc.clientID], removed: [] }, 'local');
+  }
+
+  /** A change from the list goes into the text; one still on its way from this page, once the database has taken it. */
+  private take(k: string, v: { u?: string } | null) {
+    const add = () => { if (v?.u) Y.applyUpdate(this.doc, unb64(v.u), this); }, sent = sending.get(k);
+    if (sent) void sent.then((yes) => { if (yes && !this.dead) add(); }); else add();
   }
 
   private onUpdate = (u: Uint8Array, origin: unknown) => {
@@ -180,12 +217,19 @@ export class RtdbProvider {
     this.persist();
     const r = push(collabRef(this.key, 'u'));
     if (r.key) this.seen.add(r.key);
-    set(r, { u: b64(u), by: this.uid, c: this.doc.clientID, at: serverTimestamp() }).then(() => {
+    // Noted before it goes: the page hears of its own change while it is being sent.
+    const k = r.key ?? '';
+    let heard = (_: boolean) => {};
+    sending.set(k, new Promise((f) => { heard = f; }));
+    const sent = set(r, { u: b64(u), by: this.uid, c: this.doc.clientID, at: serverTimestamp() });
+    void sent.then(() => true, () => false).then((yes) => { sending.delete(k); heard(yes); });
+    sent.then(() => {
       this.inFlight = null;
       this.writing = false;
+      this.denials = 0;
       this.persist();
       this.setSaveStatus(this.pending.length ? 'pending' : 'saved');
-      if (this.pending.length && !this.dead) this.timer = window.setTimeout(this.flush, 0);
+      if (this.pending.length) this.timer = window.setTimeout(this.flush, 0);
     }).catch((e) => {
       console.error('collab', e);
       if (r.key) this.seen.delete(r.key);
@@ -194,6 +238,7 @@ export class RtdbProvider {
       this.writing = false;
       this.persist();
       this.setSaveStatus('error');
+      if (wasDenied(e) && ++this.denials % 5 === 2) this.look();
       if (!this.dead) this.timer = window.setTimeout(this.flush, 2000);
     });
   };
@@ -216,8 +261,11 @@ export class RtdbProvider {
         if (now && !this.dead) {
           Y.applyUpdate(base, now);
           Y.applyUpdate(this.doc, now, this);
+          const words = wordsIn(this.doc, u);
           this.mending = true;
           try { u = this.mend(base); } finally { this.mending = false; }
+          // Words in something a suggestion can't hold, such as a new table.
+          keepRefused(this.key, this.uid, notIn(this.doc, words));
           this.pending = [];
           this.inFlight = u;
           this.persist();
@@ -225,6 +273,7 @@ export class RtdbProvider {
         }
         base.destroy();
       }
+      if (verdict === 'refused' && this.patience > 0 && !this.dead) { this.patience--; verdict = 'again'; }
       if (verdict === 'refused') {
         // Nothing more is sent from here. The words stay on this device until the person has them (refused.ts).
         this.pending.unshift(u);
@@ -236,7 +285,7 @@ export class RtdbProvider {
         this.persist();
         return this.setSaveStatus('refused');
       }
-      if (verdict === 'ok') { this.tries = 0; this.inFlight = null; } else throw new Error('Not now');
+      if (verdict === 'ok') { this.tries = 0; this.patience = 0; this.inFlight = null; } else throw new Error('Not now');
     } catch (e) {
       console.error('collab', e);
       this.pending.unshift(u);
@@ -298,7 +347,7 @@ export function watchFlags(key: string, cb: (f: { lock?: boolean; shared?: boole
   let lock = false;
   let shared = false;
   const fire = () => cb({ lock, shared });
-  const a = onValue(collabRef(key, 'flags/shared'), (s) => ((shared = !!s.val()), fire()));
+  const a = listen(key, 'flags/shared', (v) => ((shared = !!v), fire()));
   const b = classId ? onValue(lockRef(classId, key), (s) => ((lock = !!s.val()), fire())) : () => {};
   return () => (a(), b());
 }

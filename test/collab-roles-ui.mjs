@@ -1,6 +1,6 @@
 // What somebody may do in a Collab document changes while they are writing in it: the real app, the real Firebase
 // libraries, the real rules and the real functions that give access, all in emulators. Each case says what should
-// happen, so the ones about a fault that isn't mended yet fail.
+// happen.
 // Run: node test/collab-roles-ui.mjs (--only=part of a name; needs Java and the emulators, as test/lesson-end.mjs does)
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -18,7 +18,7 @@ if (!base) {
   await buildApp(out); server = await serve(out, port); base = `http://127.0.0.1:${port}`;
   stop = await startEmulators();
 }
-const { cursorAfter, db, held, newDoc, person, plain, seed, setRole, text, until, wait, writeStart } = await import('./collab-roles/people.mjs');
+const { access, cursorAfter, db, held, newDoc, person, plain, seed, setRole, text, until, wait, writeStart } = await import('./collab-roles/people.mjs');
 const type = (p, words) => p.keyboard.type(words, { delay: 60 });
 const typedAs = async (key, words) => { const all = (await held(key)).lines.join('\n'); return all.match(new RegExp(`\\{\\+Lena: [^+]*${words}`)) ? 'a suggestion' : all.includes(words) ? 'plain text' : 'nowhere'; };
 const files = async () => (await db.collection('sharedDocs').where('owner', '==', 'lena').get()).size;
@@ -86,6 +86,59 @@ const cases = {
     assert.equal(await typedAs('f' + id, 'Bring hats'), 'a suggestion');
     assert.ok(plain((await held('f' + id)).lines).includes('Parents sign the form by Friday.'));
   },
+  'the words given back stay until they are done with, also after a reload': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', null); await wait(800); await lena.on();
+    const box = lena.p.locator('.cd-not-saved'); await box.waitFor({ timeout: 40000 });
+    await lena.p.reload(); await lena.p.getByText('You can’t open this file').waitFor({ timeout: 60000 }); await box.waitFor();
+    assert.equal((await box.getByRole('textbox').textContent()).trim(), 'Two of us need a ramp.');
+    await box.getByRole('button', { name: 'Copy your words' }).click(); await box.getByRole('button', { name: 'Copied' }).waitFor(); await box.getByRole('button', { name: 'Remove from here' }).click();
+    await box.waitFor({ state: 'detached' }); assert.equal((await lena.kept()).length, 0);
+    await setRole(id, 'lena', 'edit'); await until('the document to open', async () => (await text(lena.p))?.length, 30000); await wait(3000);
+    assert.equal(await typedAs('f' + id, 'need a ramp'), 'nowhere', 'what they were done with isn’t sent');
+  },
+  'they may only look now, in the middle of a sentence: the next letters aren’t shortcuts, and it doesn’t say saved': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' }), before = await files();
+    await lena.off(); await type(lena.p, ' We meet before'); await setRole(id, 'lena', 'view'); await until('Lena’s access to change', async () => (await access('f' + id, 'lena')) === 'read'); await lena.on();
+    await until('the page to know', async () => { await type(lena.p, 'nd'); return (await screen(lena.p)).includes('Viewing'); }, 40000);
+    await type(lena.p, ' Monday and we stand at the front.'); await wait(3000);
+    assert.equal(await files() - before, 0, 'no new document was made');
+    assert.equal(await typedAs('f' + id, 'We meet before'), 'nowhere'); assert.ok(!(await lena.p.locator('.cd-view').innerText()).includes('We meet before'), 'the page shows only what is saved');
+    assert.match(await screen(lena.p), NOT_SAVED); assert.equal(await lena.p.locator('.cd-saved[data-state=saved]').count(), 0);
+  },
+  'closed and opened again by itself: the cursor isn’t put in it, and what is kept is one copy': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    for (const words of [' One.', ' Two.']) {
+      await cursorAfter(lena.p, 'at nine.'); await lena.off(); await type(lena.p, words); await setRole(id, 'lena', null); await wait(800); await lena.on();
+      await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'), 40000); await wait(1500);
+      assert.equal((await lena.kept()).length, 1);
+      await setRole(id, 'lena', 'edit'); await until('the words to arrive', async () => (await typedAs('f' + id, words.trim())) !== 'nowhere', 40000);
+      assert.equal(await lena.p.evaluate(() => !!document.activeElement?.closest('.ProseMirror')), false);
+      await until('the copy to go', async () => !(await lena.kept()).length);
+    }
+  },
+  'taken out of the class: a learner is told, has their words, and it opens again when they are back': async () => {
+    const id = await newDoc({}, { classes: { c1: { role: 'edit', name: 'B1 Evening' } } }), key = 'f' + id, member = db.doc('classes/c1/members/mia');
+    await db.doc(`classes/c1/collabs/${key}`).set({ scope: 'class', modes: ['edit'], by: 'arda' }); await until('Mia’s access', async () => (await access(key, 'mia')) === 'edit');
+    const mia = await person(browser, base, 'mia');
+    try {
+      await mia.go(`/doc/k/${key}?t=Trip&c=c1&cn=B1&m=edit`); const page = mia.p.locator('.cd-host .ProseMirror'); await page.waitFor({ timeout: 90000 }); await wait(2500);
+      await page.click(); await type(mia.p, 'I will bring water.'); await until('Mia’s words', async () => (await typedAs(key, 'bring water')) !== 'nowhere');
+      await member.delete(); await until('Mia’s access to go', async () => (await access(key, 'mia')) === 'none'); await type(mia.p, ' And a hat.');
+      await mia.p.getByText('You can’t open this document any more').waitFor(); await mia.p.getByText('You may not be in this class any more. Ask the teacher to help.').waitFor();
+      await mia.p.locator('.cd-not-saved').getByText('And a hat.').waitFor(); assert.equal(await mia.p.getByRole('button', { name: 'Retry save' }).count(), 0);
+      await member.set({ learnerId: 'mia', name: 'Mia Reed' }); await until('the words to arrive', async () => (await typedAs(key, 'And a hat')) !== 'nowhere', 40000);
+      await until('the page to be back', async () => (await text(mia.p))?.join(' ').includes('And a hat.')); assert.equal(await mia.p.locator('.cd-not-saved').count(), 0);
+    } finally { await mia.close(); await member.set({ learnerId: 'mia', name: 'Mia Reed' }); }
+  },
+  'opened by the document’s link, by somebody who couldn’t open it before: nothing breaks': async (arda, lena, start) => {
+    for (let i = 0; i < 6; i++) {
+      const id = await newDoc({}), { link } = await arda.p.evaluate(async (id) => { const { files } = await window.__app(); return { link: await files.setDocumentLink(id, 'anyone', 'edit') }; }, id);
+      await lena.p.goto(`${base}/doc/${id}?share=${link.token}`, { waitUntil: 'commit' });
+      await lena.p.locator('.cd-host .ProseMirror').waitFor({ timeout: 60000 }); await wait(1500);
+      assert.equal(await lena.p.locator('.firestore-recovery').count(), 0, `time ${i + 1}`);
+    }
+  },
 };
 
 try {
@@ -102,7 +155,7 @@ try {
       if (roles.lena === 'comment') await lena.p.evaluate(() => document.querySelector('.cd-host .ProseMirror').editor.commands.setTextSelection({ from: 5, to: 16 }));
       return id;
     };
-    try { await run(arda, lena, start); console.log('PASS', name); } catch (e) { bad++; console.log('FAIL', name, '\n    ', String(e.message).replace(/\s+/g, ' ').slice(0, 260)); }
+    try { await run(arda, lena, start); console.log('PASS', name); } catch (e) { bad++; console.log('FAIL', name, '\n    ', String(e.message).replace(/\s+/g, ' ').slice(0, 1500)); }
     await lena.close();
   }
 } finally {

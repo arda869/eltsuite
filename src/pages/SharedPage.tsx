@@ -136,7 +136,7 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
       <div className="lesson-layout shv-page">
         <div className="center-col shv-doc">
           {sh.src.docKind === 'slides' ? <p className="hint">Slides are no longer part of ELT Suite.</p>
-            : sh.src.docKey && user && <CollabDoc docKey={sh.src.docKey} title={sh.title} modes={['view']} me={{ uid: user.uid, name: user.displayName || 'Teacher' }} classId="" display="inline" canDownload />}
+            : sh.src.docKey && user && <CollabDoc docKey={sh.src.docKey} title={sh.title} modes={['view']} me={{ uid: user.uid, name: user.displayName || 'Teacher' }} classId="" display="inline" canDownload onlyShown />}
         </div>
         {side && <aside className="shv-side">{side}</aside>}
       </div>
