@@ -39,3 +39,5 @@ html:root :is(.mini-again, .mini-answers) img.mini-shot { max-height: 36px; max-
 .mini-again li { align-items: center; }
 /* Whose pictures they are, small under the way to start. */
 .mini-card .mini-thanks { max-width: 44ch; margin: 8px auto 0; font-size: 12px; line-height: 1.4; opacity: 0.8; overflow-wrap: anywhere; }
+/* A gap in words that stand on a button or in a list, as on the plate. */
+.mini-ink .mini-gap { display: inline-block; width: 1.8em; height: 0.8em; margin-inline: 0.15em; border-bottom: 0.1em solid currentColor; }
