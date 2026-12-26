@@ -106,8 +106,8 @@ try {
   await shot(teacher, 'check, typing symbols', { fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click(); await page.getByText('You wrote this one.', { exact: false }).waitFor();
   assert.deepEqual(await page.locator('.sy-ipa .sy-diff').allInnerTexts(), ['ð', 'd', 'iː', 'ɪ']);
-  await page.getByRole('textbox', { name: 'This was clear' }).fill('“Station” was easy to understand.');
-  await page.getByRole('textbox', { name: 'Work on this' }).fill('Hold the sound in “leave” for longer.');
+  await page.getByRole('textbox', { name: 'This was clear' }).click(); await teacher.keyboard.type('“Station” was easy to understand.', { delay: 15 }); assert.equal(await page.getByRole('textbox', { name: 'This was clear' }).inputValue(), '“Station” was easy to understand.', 'the cursor stays in the box');
+  await page.getByRole('textbox', { name: 'Work on this' }).click(); await teacher.keyboard.type('Hold the sound in “leave” for longer.', { delay: 15 }); assert.equal(await page.getByRole('textbox', { name: 'Work on this' }).inputValue(), 'Hold the sound in “leave” for longer.', 'the cursor stays in the box');
   await shot(teacher, 'check, no suggestions', { fullPage: true });
   await page.getByRole('button', { name: 'Send to Mia' }).click(); await page.getByRole('region', { name: 'Sent' }).waitFor(); await page.getByText('Your own comments').waitFor();
   got = await handed(); assert.doesNotMatch(got.all, /[ˈ‿ɪð]/, 'no symbols on what the learner can read');

@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
+import { saidNothing } from '../functions/speaking/contract.js';
 
 const noFirebase = { name: 'no-firebase', setup(b) {
   b.onResolve({ filter: /\/firebase$/ }, () => ({ path: 'firebase', namespace: 'none' }));
   b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const app = {}, db = {}, rtdb = {}, auth = {}, storage = {};' }));
 } };
-const bundle = await build({ stdin: { contents: "export * from './src/tools/model.ts'; export * from './src/tools/nodes.ts'; export * from './src/pronunciation/model.ts'; export * from './src/figures/cells.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
+const bundle = await build({ stdin: { contents: "export * from './src/tools/model.ts'; export * from './src/tools/nodes.ts'; export * from './src/pronunciation/model.ts'; export * from './src/figures/cells.ts'; export * from './src/tools/writeExamples.ts'; export { WRITE_TEMPLATES } from './src/tools/templates.ts'; export { sentMistakes } from './src/feedback/sent.ts'; export { saidNothing } from './src/speaking/types.ts';", resolveDir: new URL('..', import.meta.url).pathname, loader: 'ts' },
   bundle: true, write: false, outdir: 'unused', format: 'esm', platform: 'browser', logLevel: 'error', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' }, plugins: [noFirebase] });
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
@@ -106,4 +107,26 @@ test('cells pasted into a chart fill it from there, and a figure that can’t be
   assert.deepEqual(all.unread, ['about 5']);
   assert.deepEqual(m.pasteInto(f, [['5'], ['6']], 0, 0, colour).series[0].values, [5, 6]);
   assert.deepEqual(f.series[0].values, [1, 2], 'the chart itself is not changed');
+});
+
+test('“They get back” shows a text of the kind the task asks for, with its marks on its own words', () => {
+  const E = m.WRITE_EXAMPLES;
+  for (const t of m.WRITE_TEMPLATES) assert.equal(m.exampleFor(t.write), E[t.id], t.id);
+  assert.equal(m.exampleFor({ prompt: 'Write an email to your teacher about a story you read.' }), E.email);
+  assert.equal(m.exampleFor({ prompt: '' }), E.essay);
+  for (const [name, e] of Object.entries(E)) {
+    const areas = Object.values(e.areas), once = (q) => assert.ok(new RegExp('(^|[^\\p{L}])' + q.replace(/[?.]/g, '\\$&') + '($|[^\\p{L}])', 'u').test(e.text.slice(Math.max(0, e.text.indexOf(q) - 1), e.text.indexOf(q) + q.length + 1)), `${name}: ${q}`);
+    [...e.good, ...e.slips, ...areas.flatMap((a) => a.good)].forEach(once);
+    assert.deepEqual(Object.keys(e.areas), ['', ...m.AREAS.write], name);
+    assert.ok(!/!/.test(JSON.stringify(e)));
+  }
+});
+test('for the next lesson: every code a learner was sent counts, whenever it was put on, and nothing else', () => {
+  const text = 'He go home. I am agree with you.', codes = [{ code: 'Agr', meaning: 'Agreement' }, { code: 'Gr', meaning: 'Grammar' }], on = (quote, code, kind = 'code') => ({ kind, code, quote, start: text.indexOf(quote) });
+  assert.deepEqual(m.sentMistakes(text, [on('am agree', 'Gr'), on('go', 'Agr'), on('go', 'Agr'), on('home', '✓'), on('you', undefined, 'comment')], codes, [{ quote: 'go', fix: 'goes' }]),
+    [{ label: 'Agreement', quote: 'go', fix: 'goes', line: 'He go home.' }, { label: 'Grammar', quote: 'am agree', fix: '', line: 'I am agree with you.' }]);
+});
+test('a conversation in which the learner said nothing is known as one', () => {
+  const t = (role, text) => ({ role, text, at: 1 });
+  for (const f of [m.saidNothing, saidNothing]) assert.deepEqual([f([]), f([t('partner', 'Hello.'), t('learner', ' ')]), f([t('learner', 'Hello.')])], [true, true, false]);
 });
