@@ -42,7 +42,8 @@ import { showUndo } from '../components/UndoToast';
 import { showToast } from '../components/Window';
 import { command } from '../lib/editorCommands';
 import { useNavigate } from 'react-router-dom';
-import { PdfCommentPins, usePdfComments } from './PdfComments';
+import { PdfPageComments } from './PdfComments';
+import { useFileComments, type FileTalk } from '../comments/fileNotes';
 import { RegionPicker, RegionToTaskDialog } from './RegionToTask';
 import { MediaBlock } from '../editor/MediaNode';
 import { goLive } from './edit/records';
@@ -83,7 +84,7 @@ const PdfDocument = Document.extend({ content: 'pdfBlock' });
 const NODES = [...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock];
 
 type Slots = { menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null; toolSlot?: HTMLElement | null };
-type Props = { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** What File does with the file itself. */ fileRows?: FileRows } & Slots;
+type Props = { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** Who has the file, and how somebody named with @ in a comment hears of it. */ known?: FileTalk['known']; onNamed?: FileTalk['onNamed']; /** What File does with the file itself. */ fileRows?: FileRows } & Slots;
 export function PdfFile({ canComment, ...p }: Props) {
   const { d, me } = p;
   const session = useCollabSession(d.docKey, me.uid);
@@ -95,7 +96,7 @@ export function PdfFile({ canComment, ...p }: Props) {
 }
 
 type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
-function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
+function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
   // The tool from the list that is open, and what the panel shows when none is.
@@ -254,7 +255,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
   const te = useTextEditing({ src: srcNow || 'file:' + d.id, rev: revNow, pageCount, cur, active: editingText, store, editor, awareness: session.provider.awareness, me, ocr });
   const { setup, put } = useSetup(session, editor, canEdit);
   const undoing = usePageHistory(editor, d.id, canEdit);
-  const comments = usePdfComments(d.id), trail = useMemo(() => trailOf(session.doc), [session, revNow]);
+  const comments = useFileComments(d.id), [openComment, setOpenComment] = useState<string | null>(null), talk: FileTalk = { d, list: comments, me, canWrite: canComment, canResolve: canEdit, known, onNamed }, trail = useMemo(() => trailOf(session.doc), [session, revNow]);
   const pagesNow = ((editor?.state.doc.firstChild?.attrs.pages as PageSize[] | undefined) ?? NONE);
   const zoom = useZoom(stage, pagesNow[cur] ?? pagesNow[0], spread);
   const isFile = srcNow === 'file:' + d.id;
@@ -535,7 +536,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
     : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
     : toolOn || placingComment ? <ToolPanel editor={editor} colours={wide} placing={placingComment} onClose={rest} />
     : inBox && canEdit ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : null;
-  const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ fileId: d.id, list: comments, trail, rev: revNow, me, canWrite: canComment, canResolve: canEdit, owner: d.owner === me.uid }} />;
+  const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); } }} />;
   const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' || saved === 'refused' || saved === 'closed' ? 'problem' : saved;
   return (
     <div className={'pdff pds' + (spread ? ' spread' : '') + (editingText ? ' editing-text' : '') + (wide ? '' : ' small')}>
@@ -559,7 +560,7 @@ function Inner({ d, canEdit, canComment, me, fileRows, menuSlot, besideSlot, too
               {pages.length > 0 && open === 'ab' && !ab.see && <AbLayer s={ab} pages={pages} exercises={toShow} />}
               {pages.length > 0 && open === 'scan' && <ScanLayer scan={scan} pages={pages} />}
               {pages.length > 0 && open === 'gaps' && <GapLayer gaps={gaps} pages={pages} show={showAnswers} focus={() => stage?.focus({ preventScroll: true })} />}
-              {pages.length > 0 && <PdfCommentPins fileId={d.id} pages={pages} trail={trail} rev={revNow} list={comments} me={me} canWrite={canComment} canResolve={canEdit} owner={d.owner === me.uid} placing={placingComment} onPlaced={() => setPlacingComment(false)} showDone={false} />}
+              {pages.length > 0 && <PdfPageComments talk={talk} pages={pages} trail={trail} rev={revNow} open={openComment} setOpen={setOpenComment} placing={placingComment} onPlaced={() => setPlacingComment(false)} />}
               {pages.length > 0 && <TextLayer te={te} pages={pages} active={editingText} />}
             </EditorClassContext.Provider>
           </div>

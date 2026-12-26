@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { OnPage } from '../comments/OnPage';
+import { joinLines, keepUnsent, paperOf, scrollerOf, unsentIn, type Place } from '../comments/model';
+import { UiIcon } from './UiIcon';
+import { tell } from '../lib/ask';
 import { addAnnotation, removeAnnotation, replyTo, updateAnnotation, type AnnColor, type Annotation, type Code } from '../lib/annotations';
 
 // Highlights, underlines and comments drawn over the task text. They are stored as a block
-// key plus character offsets, so they land on the same words at any text size or width.
+// key plus character offsets, so they land on the same words at any text size or width. The comments open on their
+// words, as in every other place (src/comments).
 
-const SKIP = '[data-qid], .q-num, .reveal-ans, .flag-icon, .grip, .ann-layer';
+const SKIP = '[data-qid], .q-num, .reveal-ans, .flag-icon, .grip, .ann-layer, .cx-layer';
 // Marker colours, and a deeper line of the same colour for highlights the class can see too.
 const COLORS: { key: AnnColor; bg: string; line: string }[] = [
   { key: 'yellow', bg: 'rgba(250, 216, 80, 0.5)', line: '#d9a514' },
@@ -85,14 +90,17 @@ export function AnnotationLayer({
   codes?: Code[]; // correction codes offered in the toolbar
 }) {
   const [boxes, setBoxes] = useState<Box[]>([]);
-  const [sel, setSel] = useState<{ bk: string; start: number; end: number; quote: string; x: number; y: number; sx: number; sy: number; rects: { x: number; y: number; w: number; h: number }[] } | null>(null);
+  const [sel, setSel] = useState<{ bk: string; start: number; end: number; quote: string; x: number; y: number; sx: number; sy: number } | null>(null);
   // The highlight under the pointer: its small menu (colour, who sees it, remove).
   const [hover, setHover] = useState<string | null>(null);
   const hoverOff = useRef(0);
   const [vis, setVis] = useState<'class' | 'private'>(forceVisibility ?? 'class');
-  const [commenting, setCommenting] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [reply, setReply] = useState('');
+  const [draft, setDraft] = useState<{ n: number; bk: string; start: number; end: number; quote: string } | null>(null), key = `task:${classId}/${taskId}`, [text, setNow] = useState(() => unsentIn({ key }, 'draft'));
+  const setText = (t: string) => { keepUnsent({ key }, 'draft', t); setNow(t); };
+  useEffect(() => { setDraft(null); setNow(unsentIn({ key }, 'draft')); setOpen(null); }, [key]);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  useEffect(() => { const t = window.setTimeout(() => setRoot(container.current), 0); return () => window.clearTimeout(t); });
   const layer = useRef<HTMLDivElement>(null);
   const list = annotations.filter((a) => a.target === 'task' && a.taskId === taskId);
 
@@ -142,7 +150,7 @@ export function AnnotationLayer({
     if (!root) return;
     const up = (e: MouseEvent) => {
       // Clicks in the annotation menus are not new selections.
-      if ((e.target as HTMLElement).closest?.('.ann-tools, .ann-thread, .ann-hov')) return;
+      if ((e.target as HTMLElement).closest?.('.ann-tools, .ann-hov, .cx-layer')) return;
       window.setTimeout(() => {
         const s = window.getSelection();
         if (!s || s.isCollapsed || !s.rangeCount) return setSel(null);
@@ -155,8 +163,7 @@ export function AnnotationLayer({
         if (end <= start) return setSel(null);
         const rect = r.getBoundingClientRect();
         const base = root.getBoundingClientRect();
-        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: rect.left - base.left + root.scrollLeft + rect.width / 2, y: rect.top - base.top + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top, rects: [...r.getClientRects()].filter((q) => q.width > 1).map((q) => ({ x: q.left - base.left + root.scrollLeft, y: q.top - base.top + root.scrollTop, w: q.width, h: q.height })) });
-        setCommenting('');
+        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: rect.left - base.left + root.scrollLeft + rect.width / 2, y: rect.top - base.top + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top });
       }, 0);
     };
     root.addEventListener('mouseup', up);
@@ -182,53 +189,61 @@ export function AnnotationLayer({
     return () => root.removeEventListener('mousemove', mv);
   }, [canAnnotate, container, boxes]);
 
-  async function make(kind: Annotation['kind'], color?: AnnColor, comment?: string, code?: string) {
-    if (!sel) return;
+  async function make(kind: Annotation['kind'], color?: AnnColor, comment?: string, code?: string, on: { bk: string; start: number; end: number; quote: string } | null = sel) {
+    if (!on) return;
     await addAnnotation(classId, {
       taskId,
       target: 'task',
-      bk: sel.bk,
-      start: sel.start,
-      end: sel.end,
-      quote: sel.quote,
+      bk: on.bk,
+      start: on.start,
+      end: on.end,
+      quote: on.quote,
       kind,
       ...(color ? { color } : {}),
       ...(code ? { code } : {}),
       visibility: forceVisibility ?? vis,
-      ...(learnerUidFor?.(sel.bk) ? { learnerUid: learnerUidFor(sel.bk) } : {}),
+      ...(learnerUidFor?.(on.bk) ? { learnerUid: learnerUidFor(on.bk) } : {}),
       replies: comment ? [{ by: me.uid, name: me.name, text: comment, at: Date.now(), teacher: true }] : [],
     });
     setSel(null);
     window.getSelection()?.removeAllRanges();
   }
 
-  const openAnn = boxes.find((b) => b.id === open);
+  // Comments, and the conversations on codes and highlights, open on their words.
+  const linesFor = (a: { bk?: string; start: number; end: number }) => { const block = root?.querySelector(`[data-bk="${CSS.escape(a.bk ?? '')}"]`) as HTMLElement | null, r = block && rangeFor(block, a.start, a.end); return r ? joinLines(r.getClientRects()) : []; };
+  const talks = list.filter((a) => a.kind === 'comment' || a.replies.length > 0), names = new Map(talks.flatMap((a) => a.replies.map((r) => [r.by, r.name])));
+  const whoSees = (shared: boolean, flip?: () => void) => forceVisibility ? <p className="cx-who-sees">Only you and this learner see it.</p> : flip
+    ? <button type="button" className={'cx-btn cx-who-sees' + (shared ? ' on' : '')} aria-pressed={shared} onMouseDown={(e) => e.preventDefault()} onClick={flip}><UiIcon name={shared ? 'groups' : 'lock'} size={15} /> {shared ? 'The class sees it' : 'Only teachers see it'}</button>
+    : null;
+  const end = () => { setDraft(null); setText(''); };
+  const place: Place = {
+    key, me: { id: me.uid, name: me.name }, people: [...names].map(([id, name]) => ({ id, name })), draft, text, setText, cancel: end, canReply: true, light: true, chosen: null, begin: () => {}, open, setOpen,
+    notes: talks.map((a) => ({ id: a.id, colour: paperOf(a.replies[0]?.by ?? ''), quote: a.quote, said: a.replies.length ? a.replies.map((r, i) => ({ key: String(i), id: r.by, name: r.name, text: r.text, at: r.at, mayDelete: canAnnotate && i === 0 })) : [{ key: '0', id: '', name: 'Teacher', text: '', at: a.at?.toMillis?.() ?? Date.now(), mayDelete: canAnnotate }] })),
+    send: (t) => { const d = draft!; end(); void make('comment', undefined, t, undefined, d).catch(() => { setDraft(d); setText(t); void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.'); }); },
+    linesOf: (id) => { const a = id === 'draft' ? draft : talks.find((x) => x.id === id); return a ? linesFor(a) : []; },
+    ground: () => { const sheet = (root!.closest('.frame-inner, .lesson-paper, .dc-op, .wn') ?? root!).getBoundingClientRect(), text = root!.getBoundingClientRect(); return { sheet, text, limit: document.documentElement.clientWidth }; },
+    typing: {}, setTyping: () => {}, back: () => {},
+    reply: (id, t) => replyTo(classId, id, { by: me.uid, name: me.name, text: t, at: Date.now(), ...(me.teacher ? { teacher: true } : {}) }).then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; }),
+    remove: canAnnotate ? (id) => { setOpen(null); void removeAnnotation(classId, id); } : undefined,
+    extra: canAnnotate ? (id) => { if (id === 'draft') return whoSees((forceVisibility ?? vis) === 'class', () => setVis((v) => (v === 'class' ? 'private' : 'class'))); const a = talks.find((x) => x.id === id), shared = a?.visibility !== 'private'; return whoSees(shared, () => void updateAnnotation(classId, id, { visibility: shared ? 'private' : 'class' })); } : undefined,
+  };
   return (
     <div className="ann-layer" ref={layer} aria-hidden={false}>
-      {boxes.map((b) =>
+      {boxes.filter((b) => b.a.kind !== 'comment').map((b) =>
         b.rects.map((r, i) => {
           const c = colorOf(b.a.color);
           const marker = b.a.kind === 'highlight';
           // Marker style: a little lower and shorter than the line, with soft uneven ends.
-          const st = marker ? { left: r.x - 1.5, top: r.y + r.h * 0.3, width: r.w + 3, height: r.h * 0.62, background: c.bg, ...(b.a.visibility !== 'private' ? { boxShadow: `inset 0 -2px 0 ${c.line}` } : {}) } : b.a.kind === 'comment' ? { left: r.x, top: r.y, width: r.w, height: r.h, background: 'rgba(217, 143, 99, 0.16)' } : { left: r.x, top: r.y, width: r.w, height: r.h };
+          const st = marker ? { left: r.x - 1.5, top: r.y + r.h * 0.3, width: r.w + 3, height: r.h * 0.62, background: c.bg, ...(b.a.visibility !== 'private' ? { boxShadow: `inset 0 -2px 0 ${c.line}` } : {}) } : { left: r.x, top: r.y, width: r.w, height: r.h };
           return <span key={b.id + i} className={'ann-mark k-' + b.a.kind + (b.a.visibility === 'private' ? ' private' : ' shared') + (hover === b.id ? ' hov' : '')} style={st} />;
         }),
       )}
-      {/* Writing the comment takes the browser's own selection away: the words it is about stay marked. */}
-      {sel && commenting !== '' && sel.rects.map((q, i) => <span key={'w' + i} className="ann-mark k-writing" style={{ left: q.x, top: q.y, width: q.w, height: q.h }} />)}
       {boxes
         .filter((b) => b.a.kind === 'code' && b.a.code)
         .map((b) => (
           <i key={'k' + b.id} className="ann-code-tag" style={{ left: b.rects[b.rects.length - 1].x + b.rects[b.rects.length - 1].w, top: b.rects[b.rects.length - 1].y - 10 }} title={b.a.replies[0]?.text}>
             {b.a.code}
           </i>
-        ))}
-      {boxes
-        .filter((b) => b.a.kind === 'comment' || b.a.replies.length > 0)
-        .map((b) => (
-          <button key={'c' + b.id} type="button" className={'ann-pin' + (open === b.id ? ' on' : '')} style={{ top: b.rects[0].y }} onClick={() => setOpen(open === b.id ? null : b.id)} title="Open the comment">
-            {b.a.replies.length || '+'}
-          </button>
         ))}
       {canAnnotate &&
         (() => {
@@ -253,45 +268,17 @@ export function AnnotationLayer({
             </span>
           );
         })()}
-      {openAnn && (
-        <div className="ann-thread" style={{ top: openAnn.rects[0].y }}>
-          <span className="eyebrow">
-            {openAnn.a.visibility === 'private' ? 'Private' : 'Class'} · “{openAnn.a.quote.slice(0, 40)}
-            {openAnn.a.quote.length > 40 ? '…' : ''}”
-          </span>
-          {openAnn.a.replies.map((r, i) => (
-            <span key={i} className={'ann-reply' + (r.teacher ? ' t' : '')}>
-              <strong>{r.name.split(' ')[0]}</strong> {r.text}
-            </span>
-          ))}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!reply.trim()) return;
-              replyTo(classId, openAnn.id, { by: me.uid, name: me.name, text: reply.trim(), at: Date.now(), ...(me.teacher ? { teacher: true } : {}) });
-              setReply('');
-            }}
-          >
-            <input aria-label="Reply" value={reply} placeholder="Reply" onChange={(e) => setReply(e.target.value)} />
-          </form>
-          {canAnnotate && (
-            <button type="button" className="btn link small" onClick={() => (removeAnnotation(classId, openAnn.id), setOpen(null))}>
-              Delete
-            </button>
-          )}
-        </div>
-      )}
+      {root && <OnPage place={place} host={root} scroller={scrollerOf(root)} />}
       {sel && canAnnotate && (
         createPortal(
-        <div className="ann-tools" style={{ position: 'fixed', left: Math.max(150, Math.min(window.innerWidth - 150, sel.sx)), top: Math.max(56, sel.sy) }} onMouseDown={(e) => (e.target as HTMLElement).tagName !== 'INPUT' && e.preventDefault()}>
-          {commenting !== '' || false ? null : null}
+        <div className="ann-tools" style={{ position: 'fixed', left: Math.max(150, Math.min(window.innerWidth - 150, sel.sx)), top: Math.max(56, sel.sy) }} onMouseDown={(e) => e.preventDefault()}>
           {COLORS.map((c) => (
             <button key={c.key} type="button" className="ann-sw" style={{ background: c.bg }} title={'Highlight ' + c.key} onClick={() => make('highlight', c.key)} />
           ))}
           <button type="button" className="ann-btn" title="Underline" onClick={() => make('underline')}>
             <u>U</u>
           </button>
-          <button type="button" className="ann-btn" title="Comment" onClick={() => setCommenting(' ')}>
+          <button type="button" className="ann-btn" title="Comment" onClick={() => { setDraft({ n: Date.now(), bk: sel.bk, start: sel.start, end: sel.end, quote: sel.quote }); setOpen(null); setSel(null); window.getSelection()?.removeAllRanges(); }}>
             Comment
           </button>
           {codes?.map((c) => (
@@ -302,20 +289,6 @@ export function AnnotationLayer({
           <button type="button" className={'ann-btn vis'} title="Who sees it" disabled={!!forceVisibility} onClick={() => setVis((v) => (v === 'class' ? 'private' : 'class'))}>
             {forceVisibility ? 'Private' : vis === 'class' ? 'Class sees it' : 'Only me'}
           </button>
-          {commenting !== '' && (
-            <form
-              className="ann-comment-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (commenting.trim()) make('comment', undefined, commenting.trim());
-              }}
-            >
-              <input aria-label="Write a comment, then press Enter" autoFocus value={commenting.trimStart()} placeholder="Write a comment, then press Enter" onChange={(e) => setCommenting(e.target.value || ' ')} />
-              <button type="submit" className="ann-btn">
-                Add
-              </button>
-            </form>
-          )}
         </div>,
         document.body,
         )

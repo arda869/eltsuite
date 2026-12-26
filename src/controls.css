@@ -8,7 +8,7 @@
 :root { --control-h: 40px; --control-r: 10px; --control-sm: 30px; }
 @media (max-width: 600px) { :root { --control-h: 44px; } }
 :where(.dp-bar, .dp.k-doc .dp-acts, .ps-dialog, .set-card, .ic-form, .teacher-password-actions, .dx-dialog-head, .ps-foot) { --control-h: 36px; }
-:where(.cd-pagebar.single-toolbar.ne-bar, .ca-paper-bar, .dx-pop-row, .pdff-ocr, .pcm-acts) { --control-h: 32px; }
+:where(.cd-pagebar.single-toolbar.ne-bar, .ca-paper-bar, .dx-pop-row, .pdff-ocr) { --control-h: 32px; }
 @media (min-width: 601px) {
   :where(.lib-shell, .rh-app-shell, .rhe-shell, .hq, .learners, .rp-bar, .ht-tile) { --control-h: 36px; }
 }

@@ -110,14 +110,6 @@
 .pdff-th-more { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); opacity: 0; cursor: pointer; }
 .pds-th-i:hover .pdff-th-more, .pdff-th-more:focus-visible, .pdff-th-more[aria-expanded=true] { opacity: 1; }
 .pds-coms { display: grid; gap: 12px; }
-.pds-com { display: grid; gap: 4px; padding: 12px; border-radius: 12px; box-shadow: 0 0 0 1px var(--pds-line); overflow-wrap: anywhere; }
-.pds-com.done { opacity: .75; }
-.pds-com-h { display: flex; align-items: center; gap: 8px; }
-.pds-com-h i { flex: none; width: 24px; height: 24px; border-radius: 12px; color: #fff; font: 700 12px/24px var(--sans); text-align: center; }
-.pds-com-h small { margin-left: auto; white-space: nowrap; }
-.pds-com-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pds-com-new { display: grid; justify-items: end; gap: 8px; }
-.pds-com-new textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px/1.4 var(--sans); resize: vertical; }
 
 /* What the screen has to say, at the foot of the pages */
 .pds-foot { position: absolute; z-index: 12; left: 12px; right: 12px; bottom: 12px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }

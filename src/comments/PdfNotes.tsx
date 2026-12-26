@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDoc, collection, deleteDoc, doc, updateDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { fromStack, toStack } from '../pdf/PdfStack';
 import type { PageSize } from '../pdf/pdfData';
 import type { Trail } from '../pdf/pagePlan';
-import { GOTO_SPOT, spotNow, type PdfComment } from '../pdf/PdfComments';
+import { spotNow } from '../pdf/PdfComments';
 import { OnPage } from './OnPage';
-import { paperOf, type Box, type Place, type Way } from './model';
+import { fileTalk, type FileComment, type FileTalk, type Spot } from './fileNotes';
+import { joinLines, keepUnsent, scrollerOf, unsentIn, type Box, type Place } from './model';
 
-// A PDF's comments as notes on its page: on words chosen with Select, or on the place pressed with Comment.
+// A PDF's comments on its pages: on words chosen with Select, or on the place pressed with Comment.
 
-type Spot = NonNullable<PdfComment['spot']>;
-type Props = { way: Way; stack: HTMLElement; fileId: string; pages: PageSize[]; me: { uid: string; name: string }; canWrite: boolean; canResolve: boolean; owner: boolean; trail: Trail; rev: number; list: PdfComment[]; placing: boolean; onPlaced: () => void };
+type Props = { talk: FileTalk; stack: HTMLElement; pages: PageSize[]; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void; placing: boolean; onPlaced: () => void };
+/** Where a comment is, in words, for the list. */
+export const pdfWhere = (trail: Trail, rev: number) => (c: FileComment) => { const s = spotNow(c, trail, rev); return s ? `On page ${s.page + 1}` : c.spot ? 'On a page that was deleted' : 'About the whole PDF'; };
 
-export function PdfNotes({ way, stack, fileId, pages, me, canWrite, canResolve, owner, trail, rev, list, placing, onPlaced }: Props) {
-  const [open, setOpen] = useState<string | null>(null), [draft, setDraft] = useState<{ quote: string; spot: Spot } | null>(null), [text, setText] = useState(''), [chosen, setChosen] = useState<{ quote: string; lines: Box[] } | null>(null);
-  const col = collection(db, 'sharedDocs', fileId, 'comments'), at = (id: string) => doc(db, 'sharedDocs', fileId, 'comments', id);
+export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placing, onPlaced }: Props) {
+  const { list, me, canWrite } = talk, key = 'file:' + talk.d.id, { notes, people, post, acts } = fileTalk(talk, pdfWhere(trail, rev));
+  const [draft, setDraft] = useState<{ n: number; quote: string; spot: Spot } | null>(null), [text, setTextNow] = useState(() => unsentIn({ key }, 'draft')), [chosen, setChosen] = useState<{ quote: string; lines: Box[] } | null>(null);
+  const setText = (t: string) => { keepUnsent({ key }, 'draft', t); setTextNow(t); };
   const scroller = useRef<HTMLElement | null>(null);
-  if (!scroller.current) { let e: HTMLElement | null = stack.parentElement; while (e && !/auto|scroll/.test(getComputedStyle(e).overflowY)) e = e.parentElement; scroller.current = e; }
+  if (!scroller.current) scroller.current = scrollerOf(stack.parentElement);
   // The words chosen on the page.
   useEffect(() => {
     if (!canWrite) return;
@@ -25,18 +26,18 @@ export function PdfNotes({ way, stack, fileId, pages, me, canWrite, canResolve, 
       const s = window.getSelection();
       if (document.activeElement?.closest?.('.cx-layer')) return;
       if (!s || s.isCollapsed || !s.rangeCount || !stack.contains(s.anchorNode) || !s.toString().trim()) return setChosen(null);
-      const lines = [...s.getRangeAt(0).getClientRects()].filter((b) => b.width > 2 && b.height > 4 && b.height < 90).reduce<Box[]>((out, b) => { const l = out.at(-1); if (l && Math.abs(b.top - l.top) < 6) { l.right = Math.max(l.right, b.right); l.left = Math.min(l.left, b.left); } else out.push({ left: b.left, top: b.top, right: b.right, bottom: b.bottom }); return out; }, []);
+      const lines = joinLines([...s.getRangeAt(0).getClientRects()].filter((b) => b.width > 2 && b.height > 4 && b.height < 90));
       setChosen(lines.length ? { quote: s.toString().replace(/\s+/g, ' ').trim().slice(0, 160), lines } : null);
     };
     document.addEventListener('selectionchange', f);
     return () => document.removeEventListener('selectionchange', f);
   }, [stack, canWrite]);
-  useEffect(() => { const f = (e: Event) => { const id = (e as CustomEvent<string>).detail; setOpen(id); }; window.addEventListener(GOTO_SPOT, f); return () => window.removeEventListener(GOTO_SPOT, f); }, []);
   const frac = (x: number, y: number) => { const r = stack.getBoundingClientRect(); return fromStack(pages, (x - r.left) / r.width, (y - r.top) / r.height); };
+  const start = (quote: string, spot: Spot) => { setDraft({ n: Date.now(), quote, spot }); setOpen(null); };
   const begin = () => {
     if (!chosen) return;
     const lines = chosen.lines.map((b) => { const a = frac(b.left, b.top + 1), z = frac(b.right, b.bottom - 1); return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }; }), first = frac(chosen.lines[0].left, chosen.lines[0].top + 1);
-    setDraft({ quote: chosen.quote, spot: { page: first.page, x: first.x, y: first.y, lines } }); setText(''); setOpen(null);
+    start(chosen.quote, { page: first.page, x: first.x, y: first.y, lines });
   };
   useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM' && chosen) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
   const boxes = (s: Spot): Box[] => {
@@ -45,27 +46,20 @@ export function PdfNotes({ way, stack, fileId, pages, me, canWrite, canResolve, 
     const p = one(s.x, s.y); return [{ left: p.left - 9, top: p.top - 9, right: p.left + 9, bottom: p.top + 9 }];
   };
   const spots = new Map(list.filter((c) => c.spot && !c.parent && !c.done).flatMap((c) => { const s = spotNow(c, trail, rev); return s ? [[c.id, { ...c.spot!, ...s }] as const] : []; }));
-  const said = (m: PdfComment) => ({ key: m.id, id: m.by, name: m.name, text: m.text, at: m.at, mine: m.by === me.uid || owner, re: m.re });
-  const people = [...new Map([...list.map((c) => ({ id: c.by, name: c.name })), { id: me.uid, name: me.name }].map((p) => [p.id, p])).values()];
   const place: Place = {
-    me: { id: me.uid, name: me.name }, people, light: true,
-    notes: list.filter((c) => spots.has(c.id)).map((c) => ({ id: c.id, colour: paperOf(c.by), quote: c.quote, said: [c, ...list.filter((r) => r.parent === c.id)].map(said) })),
-    draft: draft && { quote: draft.quote }, text, setText, cancel: () => { setDraft(null); setText(''); },
-    send: (t) => { const d = draft!; setDraft(null); setText(''); setChosen(null); window.getSelection()?.removeAllRanges(); void addDoc(col, { by: me.uid, name: me.name || 'Someone', text: t.slice(0, 2000), at: Date.now(), spot: d.spot, rev, ...(d.quote ? { quote: d.quote } : {}) }).catch(() => { setDraft(d); setText(t); }); },
+    key, me: { id: me.uid, name: me.name }, people, light: true, notes, ...acts,
+    draft, text, setText, cancel: () => { setDraft(null); setText(''); },
+    send: (t) => { const d = draft!; setDraft(null); setText(''); setChosen(null); window.getSelection()?.removeAllRanges(); void post(t, { spot: d.spot, rev, ...(d.quote ? { quote: d.quote } : {}) }).then((ok) => { if (!ok) { setDraft(d); setText(t); } }); },
     chosen: !draft && chosen ? chosen.lines[0] : null, begin, open, setOpen,
     linesOf: (id) => { const s = id === 'draft' ? draft?.spot : spots.get(id); return s ? boxes(s) : []; },
     ground: () => {
-      const wraps = [...stack.querySelectorAll('.pdf-pagewrap')].map((e) => e.getBoundingClientRect()), sheet = wraps[0] ?? stack.getBoundingClientRect(), side = scroller.current?.getBoundingClientRect(), limit = document.documentElement.clientWidth;
-      return { sheet, text: { left: sheet.left + sheet.width * .08, right: sheet.right - sheet.width * .08, top: sheet.top, bottom: sheet.bottom }, limit, free: (side?.right ?? limit) - sheet.right };
+      const wraps = [...stack.querySelectorAll('.pdf-pagewrap')].map((e) => e.getBoundingClientRect()), sheet = wraps[0] ?? stack.getBoundingClientRect(), side = scroller.current?.getBoundingClientRect(), limit = Math.min(document.documentElement.clientWidth, side?.right ?? 1e5);
+      return { sheet, text: { left: sheet.left + sheet.width * .08, right: sheet.right - sheet.width * .08, top: sheet.top, bottom: sheet.bottom }, limit, view: { left: Math.max(8, side?.left ?? 8), right: limit - 8 } };
     },
-    typing: {}, setTyping: () => {},
-    reply: (id, t) => addDoc(col, { by: me.uid, name: me.name || 'Someone', text: t.slice(0, 2000), at: Date.now(), parent: id }).then(() => true, () => false),
-    react: canWrite ? (_, key, e) => { const m = list.find((c) => c.id === key), re = { ...m?.re }; if (e) re[me.uid] = e; else delete re[me.uid]; void updateDoc(at(key), { re }); } : undefined,
-    remove: (_, key) => void deleteDoc(at(key)), done: canResolve ? (id) => void updateDoc(at(id), { done: true }) : undefined,
-    canReply: canWrite, back: () => {},
+    typing: {}, setTyping: () => {}, back: () => {},
   };
   return <>
-    {placing && <div className="pcm-catch" onPointerDown={(e) => { e.preventDefault(); setDraft({ quote: '', spot: frac(e.clientX, e.clientY) }); setText(''); setOpen(null); onPlaced(); }} aria-label="Click where the comment goes" />}
-    <OnPage place={place} way={way} host={stack} scroller={scroller.current ?? document.documentElement} onUndo={(id) => void updateDoc(at(id), { done: false })} />
+    {placing && <div className="cx-catch" onPointerDown={(e) => { e.preventDefault(); start('', frac(e.clientX, e.clientY)); onPlaced(); }} aria-label="Click where the comment goes" />}
+    <OnPage place={place} host={stack} scroller={scroller.current} />
   </>;
 }

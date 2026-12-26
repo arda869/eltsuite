@@ -592,7 +592,7 @@ function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr
   const { user } = useAuth();
   const mine = all.filter((a) => a.target === 'answer' && a.qid === qid), anns = mine.filter((a) => a.learnerUid === learnerUid);
   // A group has one set of codes, kept for each learner.
-  const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code) : []; };
+  const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code && a.replies[0]?.text === one.replies[0]?.text) : []; };
   const correct = (c: Correction) => void Promise.all(uids.map((uid) => setCorrection(classId, taskId, uid, qid, c)));
   const base = corr?.before ?? text;
   const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) =>
@@ -613,7 +613,7 @@ function WritingReview({ who, classId, taskId, learnerUid, uids, qid, text, corr
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
-      <AnswerMarkup talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
+      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
       {corr?.status === 'resubmitted' && (
         <>
           <span className="mk-k">After</span>

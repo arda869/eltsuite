@@ -9,11 +9,9 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { JSONContent } from '@tiptap/react';
-import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { newId } from '../lib/tasks';
-import { fmtTime } from '../lib/sound';
-import { useAuth } from '../lib/auth';
 import { registerElement } from '../editor/elementKinds';
 import { RichAttrField } from '../editor/RichAttrField';
 import { withRichWords } from '../editor/richWords';
@@ -21,7 +19,7 @@ import { AttrWords } from '../communicative/richText';
 
 // Teacher training: a language analysis, a lesson plan and an observation form. The trainer
 // fills one in as a model, or leaves it for trainees to complete (their answers come back like
-// any other task). Also: comments pinned to moments in a lesson video.
+// any other task).
 
 type Data = Record<string, string>;
 export type Fields = { fields: Data };
@@ -453,58 +451,6 @@ export const TTNode = Node.create({
 });
 export const newTTCustom = (def: TTFormDef) => ({ type: 'tt', attrs: { id: newId(), kind: 'custom', title: '', mode: 'complete', data: {}, def } });
 export const newTT = (kind: TTKind) => ({ type: 'tt', attrs: { id: newId(), kind, title: '', mode: ['observe','rehearsal','exam','reflection'].includes(kind) ? 'complete' : 'model', data: {} } });
-
-// ------------------------------------------------------------------ comments at moments in a video
-
-type Note = { id: string; t: number; text: string; by: string; name: string; at: number };
-const notesCol = (classId: string, key: string) => collection(db, 'classes', classId, 'ttnotes', key, 'c');
-
-export function TimeNotes({ classId, noteKey, time, seek, teacher }: { classId: string; noteKey: string; time: number; seek: (t: number) => void; teacher?: boolean }) {
-  const { user, profile } = useAuth();
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    if (!classId || !noteKey) return;
-    return onSnapshot(query(notesCol(classId, noteKey), orderBy('t')), (s) => setNotes(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Note, 'id'>) }))), () => {});
-  }, [classId, noteKey]);
-  const name = profile?.role === 'learner' ? profile.displayName : user?.displayName || 'Trainer';
-  const add = () => {
-    const t = Math.max(0, time);
-    if (!text.trim() || !user) return;
-    void addDoc(notesCol(classId, noteKey), { t, text: text.trim().slice(0, 1000), by: user.uid, name, at: Date.now() });
-    setText('');
-  };
-  return (
-    <div className="tn">
-      <div className="tn-add">
-        <span className="tn-at">{fmtTime(time)}</span>
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="A comment at this moment" aria-label="Comment" />
-        <button type="button" className="btn small-btn" disabled={!text.trim()} onClick={add}>
-          Add
-        </button>
-      </div>
-      {notes.length > 0 && (
-        <ol className="tn-list">
-          {notes.map((n) => (
-            <li key={n.id} className={Math.abs(time - n.t) < 2 ? 'now' : ''}>
-              <button type="button" className="tn-t" onClick={() => seek(n.t)}>
-                {fmtTime(n.t)}
-              </button>
-              <span className="tn-text">
-                <b>{n.name.split(' ')[0]}</b> {n.text}
-              </span>
-              {(teacher || n.by === user?.uid) && (
-                <button type="button" className="icon-btn" aria-label="Delete the comment" onClick={() => void deleteDoc(doc(notesCol(classId, noteKey), n.id))}>
-                  ×
-                </button>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
 
 // Is this class a teacher training course? Cached, for the editor and what trainees see.
 const kinds: Record<string, string> = {};

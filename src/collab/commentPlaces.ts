@@ -83,7 +83,9 @@ export const CommentPlaces = Extension.create<{ get: () => Look }>({
           const { tab, threads } = get();
           if (!threads) return;
           const list = placesOf(editor, tab, threads).map((p) => ({ ...p, on: !!threads[p.id] && !threads[p.id].resolved, mark: !!threads[p.id]?.spot }));
-          const want = list.filter((p) => !p.on || p.mark), now = JSON.stringify(want.map((p) => [p.id, p.from, p.to, p.on]));
+          // A comment marked as done never puts out the words of an open one.
+          const lit = list.filter((p) => p.on), want = list.flatMap((p) => p.on ? (p.mark ? [p] : []) : isWhole(editor, p) ? [p]
+            : lit.reduce((left, o) => left.flatMap((r) => (o.to <= r.from || o.from >= r.to ? [r] : [{ ...r, to: o.from }, { ...r, from: o.to }].filter((x) => x.to > x.from))), [p])), now = JSON.stringify(want.map((p) => [p.id, p.from, p.to, p.on]));
           if (now === last) return;
           last = now;
           editor.view.dispatch(editor.state.tr.setMeta(KEY, DecorationSet.create(editor.state.doc, want.map((p) => isWhole(editor, p) ? (p.on ? Decoration.node(p.from, p.to, { class: 'cm-whole', 'data-comment': p.id }) : Decoration.node(p.from, p.to, {})) : Decoration.inline(p.from, p.to, p.on ? { nodeName: 'span', class: 'cm-mark', 'data-comment': p.id } : { nodeName: 'span', class: 'cm-off' })))).setMeta('addToHistory', false));

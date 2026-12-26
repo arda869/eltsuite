@@ -4,10 +4,11 @@ import { UiIcon } from '../components/UiIcon';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 import { Emoji } from '../emoji/Emoji';
 import { EmojiWindow } from '../emoji/EmojiPicker';
+import { tell } from '../lib/ask';
 import { when } from '../collab/Comments';
-import { oftenLike, wrote, type Note, type Place, type Said, type Who } from './model';
+import { keepUnsent, oftenLike, unsentIn, wrote, type Note, type Place, type Said, type Who } from './model';
 
-// A comment and its answers, the same in every place and in each way of showing them.
+// A comment and its answers, the same in every place.
 
 const FACES: [string, string][] = [['👍', 'I agree'], ['❤️', 'Love it'], ['😄', 'That made me smile'], ['🎉', 'Well done'], ['💡', 'Good idea'], ['👏', 'Bravo']];
 export const Smile = ({ size = 18 }: { size?: number }) => <svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M8.6 14.2c1.8 2.3 5 2.3 6.8 0M9.2 9.8v.4M14.8 9.8v.4" strokeWidth="1.8" /></svg>;
@@ -23,7 +24,7 @@ function Words({ text, people }: { text: string; people: Who[] }) {
 }
 
 /** Where a comment or an answer is written. Enter sends, Shift+Enter makes a new line. */
-export function Write({ place, value, onChange, onSend, onLeave, label, sendLabel, auto, note, cancel }: { place: Place; value: string; onChange: (t: string) => void; onSend: (t: string) => void; onLeave: () => void; label: string; sendLabel: string; auto?: boolean; note: string; cancel?: boolean }) {
+export function Write({ place, value, onChange, onSend, onLeave, label, sendLabel, auto, note, cancel, onEsc }: { place: Pick<Place, 'me' | 'people' | 'setTyping'>; value: string; onChange: (t: string) => void; onSend: (t: string) => void; onLeave: () => void; label: string; sendLabel: string; auto?: boolean; note: string; cancel?: boolean; /** Escape puts it away and keeps the words; without it, it does what Cancel does. */ onEsc?: () => void }) {
   const box = useRef<HTMLTextAreaElement>(null), face = useRef<HTMLButtonElement>(null), list = useId();
   const [emoji, setEmoji] = useState(false), [on, setOn] = useState(0), [shut, setShut] = useState(''), [caret, setCaret] = useState(0), [here, setHere] = useState(false);
   useEffect(() => { if (auto) box.current?.focus({ preventScroll: true }); }, [auto]);
@@ -51,7 +52,7 @@ export function Write({ place, value, onChange, onSend, onLeave, label, sendLabe
             if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setOn((at + (e.key === 'ArrowDown' ? 1 : n - 1)) % n); return; }
             if (n && e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); take(at); return; }
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (who.length || (usual.length && on > 0)) take(at); else send(); return; }
-            if (e.key === 'Escape') { e.preventDefault(); if (n) setShut(who.length ? '@' : value); else if (!value.trim() || !cancel) onLeave(); }
+            if (e.key === 'Escape') { e.preventDefault(); if (n) setShut(who.length ? '@' : value); else (onEsc ?? onLeave)(); }
           }} />
         <span className="cx-tools">
           <button type="button" ref={face} className="cx-ib" aria-label="Add an emoji" data-tip="Emoji" onMouseDown={(e) => e.preventDefault()} onClick={() => setEmoji((v) => !v)}><Smile /></button>
@@ -101,16 +102,18 @@ function ReactButton({ s, place, note }: { s: Said; place: Place; note: string }
 }
 
 function One({ s, place, note, open, first, acts }: { s: Said; place: Place; note: string; open: boolean; first: boolean; acts?: ReactNode }) {
-  const [editing, setEditing] = useState(false), [text, setText] = useState(s.text), [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(s.text), [menu, setMenu] = useState(false);
+  const copy = () => { const l = place.link!(note); void navigator.clipboard.writeText(l).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }, () => void tell('We couldn’t copy that just now. Allow clipboard access for this site and try again.')); };
   const items = (): MenuItem[] => [
-    ...(place.edit && s.mine && !s.from ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(s.text); setEditing(true); } }] : []),
-    ...(place.remove && s.mine ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => place.remove!(note, s.key) }] : []),
+    ...(first && place.link ? [{ label: 'Copy link to this comment', icon: 'link', onClick: copy }] : []),
+    ...(place.edit && s.mayEdit ? [{ label: 'Edit', icon: 'edit', onClick: () => { setText(s.text); setEditing(true); } }] : []),
+    ...(place.remove && s.mayDelete ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => place.remove!(note, s.key) }] : []),
   ];
-  const has = open && s.mine && items().length > 0;
+  const has = open && items().length > 0;
   return (
     <div className="cx-one" data-menu-row>
       <span className="cx-face"><PersonFace id={s.from ? undefined : s.id} name={s.name} size={first ? 32 : 24} /></span>
-      <div className="cx-by"><b>{s.name}</b><time title={new Date(s.at).toLocaleString('en-GB')}>{when(s.at)}{s.edited ? ' · edited' : ''}</time></div>
+      <div className="cx-by"><b>{s.name}</b>{copied ? <time role="status">Link copied</time> : <time title={new Date(s.at).toLocaleString('en-GB')}>{when(s.at)}{s.edited ? ' · edited' : ''}</time>}</div>
       {open && !editing && <span className="cx-acts" onClick={(e) => e.stopPropagation()}>
         {place.react && <ReactButton s={s} place={place} note={note} />}
         {has && <button type="button" ref={moreRef(items)} className="cx-ib" aria-label="More options" aria-haspopup="menu" aria-expanded={menu} data-tip="More" onClick={(e) => { setMenu(true); openMore(e.currentTarget, items(), () => setMenu(false)); }}><UiIcon name="more" size={18} /></button>}
@@ -124,47 +127,52 @@ function One({ s, place, note, open, first, acts }: { s: Said; place: Place; not
   );
 }
 
-/** One comment. `open`: with its answers and a place to write one. */
-export function Talk({ n, place, open, finishing, onDone, close }: { n: Note; place: Place; open: boolean; finishing: boolean; onDone: () => void; close?: ReactNode }) {
-  const [text, setText] = useState(''), [all, setAll] = useState(false), scroll = useRef<HTMLDivElement>(null);
-  const [head, ...rest] = n.said, last = rest.at(-1), typing = place.typing[n.id] ?? [];
-  const hidden = open && !all && rest.length > 4 ? rest.length - 3 : 0;
+/** One comment with its answers, and a place to write one. */
+export function Talk({ n, place, finishing, onDone, close }: { n: Note; place: Place; finishing: boolean; onDone: () => void; close: ReactNode }) {
+  const [text, setText] = useState(() => unsentIn(place, n.id)), [all, setAll] = useState(false), scroll = useRef<HTMLDivElement>(null);
+  const [head, ...rest] = n.said, typing = place.typing[n.id] ?? [], hidden = !all && rest.length > 4 ? rest.length - 3 : 0;
   const many = rest.length, had = useRef(many);
-  useEffect(() => { if (open && many > had.current) scroll.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); had.current = many; }, [many]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (many > had.current) scroll.current?.scrollTo({ top: 1e6, behavior: 'smooth' }); had.current = many; }, [many]);
+  const type = (t: string) => { keepUnsent(place, n.id, t); setText(t); };
+  const leave = () => { place.setOpen(null); place.back(); };
   if (n.change) return (
     <div className="cx-talk is-change">
       <div className="cx-one">
         <span className="cx-face"><PersonFace id={head.id} name={head.name} size={32} /></span>
         <div className="cx-by"><b>{head.name}</b><time>{n.change.out && n.change.put ? 'Suggests a change' : n.change.put ? 'Suggests adding' : 'Suggests taking out'}</time></div>
-        {open && close && <span className="cx-acts">{close}</span>}
-        <p className="cx-said cx-swap">{n.change.out && <del>{n.change.out}</del>}{n.change.out && n.change.put && <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="to"><path d="M1 6h15M11.5 1.5 16 6l-4.5 4.5" /></svg>}{n.change.put && <ins>{n.change.put}</ins>}</p>
+        <span className="cx-acts">{close}</span>
+        <Swap change={n.change} />
       </div>
-      {place.accept && <div className="cx-yesno" onClick={(e) => e.stopPropagation()}><button type="button" className="cx-btn" onClick={() => place.accept!(n.id, false)}>Reject</button><button type="button" className="cx-btn main" onClick={() => place.accept!(n.id, true)}>Accept</button></div>}
+      {place.accept && <div className="cx-yesno"><button type="button" className="cx-btn" onClick={() => place.accept!(n.id, false)}>Reject</button><button type="button" className="cx-btn main" onClick={() => place.accept!(n.id, true)}>Accept</button></div>}
     </div>
   );
-  const done = place.done && <button type="button" className={'cx-ib cx-done' + (finishing ? ' on' : '')} aria-label="Mark as done" data-tip={finishing ? undefined : 'Mark as done'} onClick={onDone}>{finishing ? <Tick /> : <UiIcon name="check" size={18} />}</button>;
+  const done = !n.done && place.done && <button type="button" className={'cx-ib cx-done' + (finishing ? ' on' : '')} aria-label="Mark as done" data-tip={finishing ? undefined : 'Mark as done'} onClick={onDone}>{finishing ? <Tick /> : <UiIcon name="check" size={18} />}</button>;
   return (
     <div className="cx-talk">
       <div className="cx-scroll" ref={scroll}>
-        <One s={head} place={place} note={n.id} open={open} first acts={<>{done}{close}</>} />
-        {open && hidden > 0 && <button type="button" className="cx-earlier" onClick={() => setAll(true)}>Show {hidden} earlier replies</button>}
-        {open && rest.slice(hidden).map((s) => <One key={s.key} s={s} place={place} note={n.id} open first={false} />)}
+        <One s={head} place={place} note={n.id} open={!n.done} first acts={<>{done}{close}</>} />
+        {hidden > 0 && <button type="button" className="cx-earlier" onClick={() => setAll(true)}>Show {hidden} earlier replies</button>}
+        {rest.slice(hidden).map((s) => <One key={s.key} s={s} place={place} note={n.id} open={!n.done} first={false} />)}
       </div>
-      {!open && last && <span className="cx-more"><span className="cx-stack">{[...new Map(rest.map((s) => [s.id, s])).values()].slice(-3).map((s) => <PersonFace key={s.id} id={s.id} name={s.name} size={20} />)}</span>{rest.length === 1 ? '1 reply' : `${rest.length} replies`} · {when(last.at)}</span>}
-      {typing.length > 0 && <span className="cx-typing" role="status">{!open && <PersonFace id={typing[0].id} name={typing[0].name} size={20} />}<i /><i /><i /> {typing.length === 1 ? `${typing[0].name.split(' ')[0]} is writing` : `${typing.length} people are writing`}</span>}
-      {open && place.canReply && <Write place={place} note={n.id} auto value={text} onChange={setText} label="Reply" sendLabel="Send" onLeave={() => { place.setOpen(null); place.back(); }} onSend={(t) => { setText(''); void place.reply(n.id, t).then((ok) => { if (!ok) setText((now) => now || t); }); }} />}
+      {typing.length > 0 && <span className="cx-typing" role="status"><i /><i /><i /> {typing.length === 1 ? `${typing[0].name.split(' ')[0]} is writing` : `${typing.length} people are writing`}</span>}
+      {place.extra?.(n.id)}
+      {n.done && <div className="cx-was"><span><UiIcon name="check" size={16} /> Done</span>{place.reopen && <button type="button" className="cx-btn" onClick={() => place.reopen!(n.id)}>Open again</button>}</div>}
+      {place.canReply && !n.done && <Write place={place} note={n.id} auto value={text} onChange={type} label="Reply" sendLabel="Send" onLeave={leave} onSend={(t) => { type(''); void place.reply(n.id, t).then((ok) => { if (!ok) { keepUnsent(place, n.id, t); setText((now) => now || t); } }); }} />}
     </div>
   );
 }
+/** A suggested change of words: what goes out, and what comes in its place. */
+export const Swap = ({ change }: { change: { out: string; put: string } }) => <p className="cx-said cx-swap">{change.out && <del>{change.out}</del>}{change.out && change.put && <svg width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="to"><path d="M1 6h15M11.5 1.5 16 6l-4.5 4.5" /></svg>}{change.put && <ins>{change.put}</ins>}</p>;
 
-/** The comment being written. */
-export function Draft({ place, close, quote }: { place: Place; close?: ReactNode; quote?: boolean }) {
+/** The comment being written. Closing it keeps the words; Cancel lets them go. */
+export function Draft({ place, close, quote }: { place: Place; close: ReactNode; quote?: boolean }) {
   return (
     <div className="cx-talk is-new">
-      <div className="cx-one cx-me"><span className="cx-face"><PersonFace id={place.me.id} name={place.me.name} size={32} /></span><div className="cx-by"><b>{place.me.name}</b></div>{close && <span className="cx-acts">{close}</span>}</div>
+      <div className="cx-one cx-me"><span className="cx-face"><PersonFace id={place.me.id} name={place.me.name} size={32} /></span><div className="cx-by"><b>{place.me.name}</b></div><span className="cx-acts">{close}</span></div>
       {quote && place.draft?.quote && <p className="cx-quote">{place.draft.quote}</p>}
-      {place.codes && <div className="cx-codes" role="group" aria-label="Correction codes">{place.codes.map((c) => <button key={c.code} type="button" aria-label={c.meaning} data-tip={c.meaning} onMouseDown={(e) => e.preventDefault()} onClick={c.give}>{c.code}</button>)}</div>}
-      <Write place={place} note="draft" auto value={place.text} onChange={place.setText} label="Write a comment" sendLabel="Send" cancel onLeave={place.cancel} onSend={place.send} />
+      {place.codes && <div className="cx-codes" role="group" aria-label="Correction codes">{place.codes.map((c) => <button key={c.code} type="button" className={c.code.length > 5 ? 'plain' : undefined} aria-label={c.meaning} data-tip={c.meaning} onMouseDown={(e) => e.preventDefault()} onClick={c.give}>{c.code}</button>)}</div>}
+      {place.extra?.('draft')}
+      <Write place={place} note="draft" auto value={place.text} onChange={place.setText} label="Write a comment" sendLabel="Send" cancel onLeave={place.cancel} onEsc={place.shut} onSend={place.send} />
     </div>
   );
 }

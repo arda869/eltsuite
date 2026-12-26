@@ -5,7 +5,6 @@
 .wf-pass p { grid-column: 1 / -1; margin: 0; }
 .wf-wrong { color: var(--danger, #b3261e); font: 14px/1.5 var(--sans); }
 @media (max-width: 480px) { .wf-pass { grid-template-columns: 1fr; } }
-.cm-from { display: block; margin-top: 2px; color: var(--ink-soft, #66615b); font: 12px/1.4 var(--sans); }
 .wn.wf-win .wn-body { display: flex; flex-direction: column; gap: 16px; }
 .wf-win fieldset { border: 0; margin: 0; min-width: 0; }
 .wf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
