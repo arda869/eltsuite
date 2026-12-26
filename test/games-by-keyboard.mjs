@@ -319,7 +319,7 @@ for (const plain of [false, true]) {
       if (f.step === 'look') { await tabTo(p, 'Deal the cards'); await press(p, 'Enter'); await next(); return false; }
       if (f.step === 'ask') {
         // A card and what goes with it by number, then who (there is only one here), then Space to ask.
-        await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-minis button, .gf-choice, [data-next]')) > 0, 'what goes with the card', 5000); await held(p, 'a card chosen');
+        await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-minis button, .gf-choice, [data-next]')) > 0, 'what goes with the card', 5000); await p.waitForTimeout(200); await held(p, 'a card chosen'); // Only one left to ask for is chosen by itself, and “Ask Leo” has the keyboard a moment later.
         await press(p, n % 2 ? '1' : 'a'); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await p.waitForTimeout(200); await held(p, 'what to ask for'); await press(p, n % 2 ? 'Enter' : 'Space'); await next();
       } else if (f.step === 'answer') { const has = await game(p, (g) => g.s.fish.hands[g.s.fish.ask.to].includes(g.s.fish.ask.card)); await until(p, async () => (await on('[aria-keyshortcuts^=Y]:enabled')) > 0, 'the answers', 5000); await press(p, has ? (n % 2 ? '1' : 'y') : n % 2 ? '2' : 'n'); await next(); }
       else if (f.step === 'please') { await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the polite question', 5000); await press(p, 'Space'); await next(); }
