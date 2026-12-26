@@ -22,7 +22,8 @@ export async function lesson(s, kind, way, settings = {}, names = ['Mia', 'Leo']
   }, { names, way, kind, settings });
 }
 /** What the server holds: every ship and both pictures. A learner on their own has a room on their own device. */
-const roomOf = async (p, uid = '') => Object.entries(await stored(p)).find(([k, v]) => /\/activities\/[^/]+\/rooms\//.test(k) && (!uid || (k.includes('/rooms/solo-') && v.state.people[0].id === uid)))?.[1];
+const roomIn = (all, uid = '') => Object.entries(all).find(([k, v]) => /\/activities\/[^/]+\/rooms\//.test(k) && (!uid || (k.includes('/rooms/solo-') && v.state.people[0].id === uid)))?.[1];
+const roomOf = async (p, uid = '') => roomIn(await stored(p), uid);
 const until = async (p, what, test, uid) => { for (let n = 0; n < 240; n++) { const r = await roomOf(p, uid); if (r?.state?.grid && test(r.state.grid)) return r; await p.waitForTimeout(250); } const seen = await Promise.all(p.context().pages().map(x => x.locator('.gg-tell, .gg-acts button, [role="alert"]').allInnerTexts().catch(() => []))); throw Error(`Still waiting: ${what}. On the screens: ${JSON.stringify(seen)}. ${JSON.stringify((await roomOf(p, uid))?.state?.grid)?.slice(0, 700)}`); };
 /** The sentence for a square, and what is on it. */
 const words = (p, config, cell) => p.evaluate(async ({ config, cell }) => { const { gridWords } = await import('/src/communicative/gridgame/game.ts'), { sentenceAt, cellAt } = await import('/src/communicative/gridgame/sentences.ts'); return sentenceAt(gridWords(config), ...cellAt(cell)); }, { config, cell });
@@ -49,7 +50,8 @@ async function fits(p, name) {
 }
 /** A learner's device never holds what the other side has hidden. */
 async function sealed(s, d) {
-  const all = await stored(s.p), g = (await roomOf(s.p)).state.grid;
+  // The game and what each device was sent, as they were at one moment: a ship can sink between two readings.
+  const all = await stored(s.p), g = roomIn(all).state.grid;
   for (const [name, uid] of Object.entries(d.uids)) {
     const v = Object.entries(all).find(([k]) => k.endsWith(`/views/${uid}`))[1].state.grid, me = g.sides.a.who.includes(uid) ? 'a' : 'b', them = me === 'a' ? 'b' : 'a';
     if (g.ships) { assert.deepEqual(v.ships.fleet[me], g.ships.fleet[me], `${name} has their own ships`); assert.deepEqual(v.ships.fleet[them].map(x => x.id).sort(), [...(g.step === 'won' ? g.ships.fleet[them].map(x => x.id) : g.ships.sunk[them])].sort(), `${name} is only sent the other side’s sunk ships`); }
