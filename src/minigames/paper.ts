@@ -19,7 +19,8 @@ const has = (d?: Dress) => !!(d?.pic || d?.nodes);
 const credits = (g: MiniGame): Block[] => { const all = creditsOf(g); return all.length ? [{ kind: 'note', text: `Pictures: ${all.join('; ')}` }] : []; };
 const range = (a: number, count: number) => (count > 1 ? { label: `${a}–${a + count - 1}` } : {});
 
-/** What stands on paper for a minigame. Some have a paper version: a board to play on, sets or answers to circle, or a tray to
+/** A minigame as still words and pictures, for a slide (src/slides/live.ts). Nothing of it prints: a worksheet says Game 1, and
+ *  the lesson's QR code opens it (worksheet.ts). Some have a paper version: a board to play on, sets or answers to circle, or a tray to
  *  study and cover. The others are played on screen only, and one line says so. The only place that decides it, so a code to
  *  scan can stand here too (worksheet.ts prints whatever this gives). `before`: how many questions the task has had. */
 export function minigameOnPaper(attrs: JSONContent['attrs'], before = 0, marks: Marks = (nodes) => nodes.map((n) => ({ t: n.text ?? '' }))): MiniPaper {

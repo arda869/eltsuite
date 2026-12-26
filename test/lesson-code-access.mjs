@@ -144,6 +144,28 @@ try {
   assert.equal((await admin.doc('classes/theirs/media/safe').get()).exists, true);
   assert.equal((await admin.doc(`classes/${classId}/media/extra`).get()).exists, false);
 
+  // A minigame in the lesson: the same code opens it, at the link of its own.
+  const game = (id, extra) => ({ type: 'miniGame', attrs: { id, mini: { game: 'bridge', title: 'Private words', items: [{ w: 'secret', c: 'Private clue' }], ...extra } } });
+  await admin.doc(`${tasks}/g1`).set(task({}, game('game1'))); await admin.doc(`${tasks}/g2`).set(task({ hidden: true }, game('game2')));
+  const play = (gameId, taskId) => ({ gameId, taskId, video: false, title: 'Travel words' }), withGame = ask({ items: [item('quiet', 't3'), play('game1', 'g1')] });
+  await fails('invalid-argument', issueLessonCode(admin, auth(teacherId), ask({ items: [{ ...play('game1', 'g1'), mediaId: 'quiet' }] })));
+  await fails('permission-denied', issueLessonCode(admin, auth(learnerId), ask({ items: [play('game2', 'g2')] })));
+  assert.equal((await admin.collection('miniShares').get()).size, 0, 'a refused request makes no link');
+  const byLearner = await issueLessonCode(admin, auth(learnerId), withGame), shares = async () => (await admin.collection('miniShares').get()).docs;
+  assert.equal((await shares())[0].get('owner'), teacherId, 'a game a learner prints sends its scores to the class’s teacher');
+  const [, g] = (await open(byLearner.code)).items;
+  assert.deepEqual(g, { label: 'Game 1', video: false, game: true, state: 'ready', title: 'Travel words', link: (await shares())[0].get('code') });
+  assert.ok(!/secret|Private/.test(JSON.stringify(await open(byLearner.code))), 'no words of the game');
+  await issueLessonCode(admin, auth(coId), withGame);
+  assert.equal((await shares()).length, 1); assert.equal((await shares())[0].get('code'), g.link, 'printing again keeps the link');
+  await admin.doc(`${tasks}/g1`).update({ locked: true }); assert.equal((await open(byLearner.code)).items[1].state, 'locked'); await admin.doc(`${tasks}/g1`).update({ locked: false });
+  // A teacher turned the link off: a learner's print doesn't turn it on again, a teacher's does.
+  await (await shares())[0].ref.update({ code: null });
+  assert.deepEqual((await open(byLearner.code)).items[1], { label: 'Game 1', video: false, game: true, state: 'gone' });
+  await issueLessonCode(admin, auth(learnerId), withGame); assert.equal((await shares())[0].get('code'), null);
+  await issueLessonCode(admin, auth(teacherId), withGame); assert.equal((await open(byLearner.code)).items[1].state, 'ready');
+  await admin.doc(`${tasks}/g1`).set(task({}, media('quiet', 'none'))); assert.equal((await open(byLearner.code)).items[1].state, 'gone', 'a game taken out of the lesson ends on paper too');
+
   // A teacher deletes their account: what they printed closes at once.
   const co = (await issueLessonCode(admin, auth(coId), ask({ items: [item('rec1', 't1')] }))).code;
   assert.deepEqual((await open(co)).credit, { name: 'Kim Lee', org: 'Harbour School' });
@@ -192,6 +214,7 @@ try {
   await clearClassCodes(admin, classId);
   assert.deepEqual((await admin.collection('lessonCodes').get()).docs.map(d => d.id), ['keepkeepkeep'], 'a deleted class takes its codes, and only its own');
   assert.equal((await admin.collection('mediaQrGrants').where('classId', '==', classId).get()).size, 0);
+  for (const d of await shares()) await d.ref.delete(); // the next test in this database counts them
   console.log('PASS: one code for a printed lesson is made by its teachers and its learners only, can’t be read or listed, and checks every item each time it is opened.');
 } finally {
   await deleteApp(app);

@@ -1,7 +1,7 @@
 import { doc, setDoc } from './mock/firestore';
 import { communicativeFixture } from './communicative-fixtures';
 
-// A lesson to print: two recordings and a video (one recording is used twice), a board game moved to a worksheet, a task in versions
+// A lesson to print: two recordings and a video (one recording is used twice), a minigame, a board game moved to a worksheet, a task in versions
 // (Learner A, Learner B), strips to cut out and a game whose words only the teacher has.
 export async function seedPaperLesson(classId: string) {
   const db = {} as never;
@@ -34,7 +34,7 @@ export async function seedPaperLesson(classId: string) {
   await task('pl3', 3, 'Journey plans', 'Ask your partner for the missing details. Don’t look at your partner’s half.', ['The train leaves at ______ from platform 4.', 'It arrives in Porto at 10.55.', 'The hotel is in ______ Street.', 'Breakfast is from 7.00 to 9.30.'].map(p), { family: 'pl3', variant: 'A', variants: ['pl3b'] });
   await task('pl3b', 3.5, 'Journey plans', 'Ask your partner for the missing details. Don’t look at your partner’s half.', ['The train leaves at 7.20 from platform ______.', 'It arrives in Porto at ______.', 'The hotel is in Garden Street.', 'Breakfast is from ______ to 9.30.'].map(p), { family: 'pl3', variant: 'B' });
   await task('pl4', 4, 'The late train', 'Put the story in order with your group. Then tell it in your own words.', [strips]);
-  await task('pl5', 5, 'At the airport', 'Listen and watch. Which people have missed a flight?', [media('mAirport', 'At the airport', 'audio', 'after'), media('mStreets', 'Street interviews', 'video'), p('Write the names: ______')]);
+  await task('pl5', 5, 'At the airport', 'Listen and watch. Which people have missed a flight?', [media('mAirport', 'At the airport', 'audio', 'after'), media('mStreets', 'Street interviews', 'video'), p('Write the names: ______'), { type: 'miniGame', attrs: { id: 'mgTravel', mini: { game: 'odd', title: 'Which one goes?', items: [{ w: 'plane, train, *spoon, bus', c: '' }, { w: 'ticket, *cloud, passport, visa', c: '' }, { w: 'fly, land, *sing, board', c: '' }], settings: { time: 0, lives: 3, shuffle: false, sound: false, rush: false } } } }]);
   await task('pl6', 6, 'Explain it', 'Explain each word to your teammate. Don’t say the word.', [communicativeFixture('backToBoard'), media('mPlans', 'Weekend plans')]);
   await setDoc(doc(db, 'classes', classId, 'items', itemId, 'tasks', 'pl6', 'private', 'notes'), { text: 'Give each team two minutes.', doc: null });
   return itemId;

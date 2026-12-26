@@ -278,7 +278,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   // Duplicated, it is a game of its own: its answers are kept apart.
   await T.locator('.task-editor .ProseMirror').first().evaluate(async (el) => { const { freshIds } = await import('/src/lib/clip.ts'), e = el.editor; let n = null; e.state.doc.descendants((x) => { if (x.type.name === 'miniGame') n = x.toJSON(); }); e.commands.insertContentAt(e.state.doc.content.size, freshIds(n)); });
   const two = await minis(T); assert.equal(two.length, 2); assert.notEqual(two[0].id, two[1].id, 'a copy shares its answers with the first one');
-  // On paper: one line, and nothing to play. In the answer key: nothing.
+  // As still pictures (a slide): one line, and nothing to answer.
   const paper = await T.evaluate(async (mini) => { const { minigameOnPaper } = await import('/src/minigames/paper.ts'); const m = minigameOnPaper({ mini }); if (m.count || m.answers.length) throw Error('There is nothing to answer on paper.'); return m.blocks.flatMap((b) => b.runs ?? []).map((r) => r.t).join(''); }, two[0].mini);
   assert.equal(paper, 'Word bridge is played on screen.');
   // As a learner it is there to play.

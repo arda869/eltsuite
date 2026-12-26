@@ -227,8 +227,9 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   // A printed lesson's one QR code (functions/media/lesson-code.js): the same list has the same code.
   if (name === 'makeLessonCode') {
     if (localStorage.getItem('mock.lessonCodeFails')) throw Object.assign(Error('unavailable'), { code: 'functions/unavailable' });
-    let listening = 0, video = 0;
-    const entries = d.items.map((x: any) => ({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, ...x, grant: 'mock-grant' }));
+    let listening = 0, video = 0, games = 0;
+    for (const x of d.items.filter((y: any) => y.gameId)) { const ref = doc(db, 'miniShares', ['class', d.classId, d.itemId, x.taskId, x.gameId].join('_')); if (!(await getDoc(ref)).data()?.code) await setDoc(ref, { classId: d.classId, itemId: d.itemId, taskId: x.taskId, gameId: x.gameId, key: ['class', d.classId, d.itemId, x.taskId, x.gameId].join('/'), owner: (await import('./auth')).getAuth().currentUser?.uid, code: Array.from({ length: 12 }, () => '23456789abcdefghjkmnpqrstvwxyz'[Math.floor(Math.random() * 30)]).join(''), at: Date.now() }); }
+    const entries = d.items.map((x: any) => ({ label: x.gameId ? `Game ${++games}` : x.video ? `Video ${++video}` : `Listening ${++listening}`, ...x, grant: 'mock-grant' }));
     const key = JSON.stringify([d.classId, d.itemId, d.title, d.accent, entries]);
     const rows = await getDocs(collection(db, 'lessonCodes'));
     const old = rows.docs.find((x: any) => x.data().key === key);
@@ -242,10 +243,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (!saved) throw Object.assign(Error('This page isn’t here any more.'), { code: 'functions/not-found' });
     const item = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId))).data();
     const items = await Promise.all(saved.entries.map(async (e: any) => {
-      const said = { label: e.label, video: e.video };
-      if (!(await getDoc(doc(db, 'classes', saved.classId, 'media', e.mediaId))).exists()) return { ...said, state: 'gone' };
+      const said = { label: e.label, video: e.video, ...(e.gameId ? { game: true } : {}) };
+      if (!e.gameId && !(await getDoc(doc(db, 'classes', saved.classId, 'media', e.mediaId))).exists()) return { ...said, state: 'gone' };
       const task = (await getDoc(doc(db, 'classes', saved.classId, 'items', saved.itemId, 'tasks', e.taskId))).data();
       if (item?.locked || task?.locked) return { ...said, state: 'locked' };
+      if (e.gameId) { const link = (await getDoc(doc(db, 'miniShares', ['class', saved.classId, saved.itemId, e.taskId, e.gameId].join('_')))).data()?.code; return link ? { ...said, state: 'ready', title: e.title, link } : { ...said, state: 'gone' }; }
       return { ...said, state: 'ready', title: e.title, mediaId: e.mediaId, taskId: e.taskId, mode: 'button', grant: e.grant };
     }));
     return { data: { title: saved.title, accent: saved.accent, classId: saved.classId, itemId: saved.itemId, items, credit: { name: 'Teacher One', org: '' } } };

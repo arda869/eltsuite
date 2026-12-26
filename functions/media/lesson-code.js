@@ -1,5 +1,6 @@
 // One QR code for a whole printed lesson. The code opens a page (/p/<code>) with the lesson's name and what
-// there is to play: Listening 1, Listening 2, Video 1. The list is kept as it was printed, so Listening 2 stays
+// there is to play: Listening 1, Listening 2, Video 1, Game 1. A game opens at its own link
+// (functions/minigames/link.js). The list is kept as it was printed, so Listening 2 stays
 // Listening 2 after the lesson changes. Everything on it is checked again, one by one, each time it is opened:
 // the page never shows more than a code for each recording did (functions/media/script-access.js). The scripts
 // are not here: the player asks for each with its own grant, as before.
@@ -9,6 +10,8 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onDocumentDeleted } from 'firebase-functions/v2/firestore';
 import { accountGone, creditOf } from './public-media.js';
 import { teachesIn } from './places.js';
+import { gameLinkNow, makeGameLink } from '../minigames/link.js';
+import { gameIn } from '../minigames/play.js';
 import { issueMediaQrGrantForTeacher, qrGrant, savedMediaMode } from './script-access.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
@@ -29,9 +32,9 @@ const contentOf = async (ref, task) => (task.restricted ? (await ref.collection(
 export async function issueLessonCode(db, auth, input) {
   const { classId, itemId, title = '', accent = '', items } = input || {};
   if (![classId, itemId].every(id) || typeof title !== 'string' || !Array.isArray(items) || !items.length || items.length > MAX
-    || items.some(x => !x || !id(x.mediaId) || !id(x.taskId) || typeof x.title !== 'string' || typeof x.video !== 'boolean')
-    || new Set(items.map(x => x.mediaId)).size !== items.length)
-    throw new HttpsError('invalid-argument', 'Choose a lesson with a recording or a video.');
+    || items.some(x => !x || id(x.mediaId) === id(x.gameId) || !id(x.taskId) || typeof x.title !== 'string' || typeof x.video !== 'boolean')
+    || new Set(items.map(x => x.mediaId ?? x.gameId)).size !== items.length)
+    throw new HttpsError('invalid-argument', 'Choose a lesson with a recording, a video or a game.');
   if (!auth?.uid || auth.token?.proxyBy) throw denied();
   const cls = db.doc(`classes/${classId}`), itemRef = cls.collection('items').doc(itemId);
   const [classSnap, itemSnap, memberSnap, accountSnap] = await Promise.all([cls.get(), itemRef.get(), cls.collection('members').doc(auth.uid).get(), db.doc(`accounts/${auth.uid}`).get()]);
@@ -40,15 +43,24 @@ export async function issueLessonCode(db, auth, input) {
   if (!teacher && !memberSnap.exists) throw denied();
   if (!teacher && (itemSnap.get('hidden') || itemSnap.get('locked'))) throw denied();
 
-  let listening = 0, video = 0;
+  let listening = 0, video = 0, games = 0;
   const entries = [];
   for (const x of items) {
     const taskRef = itemRef.collection('tasks').doc(x.taskId), taskSnap = await taskRef.get();
     const task = taskSnap.data();
+    const closed = task && (task.hidden || task.locked || (task.restricted && !(task.allowed ?? []).includes(memberSnap.get('learnerId'))));
+    if (x.gameId) {
+      const game = task && task.kind !== 'section' ? gameIn(await contentOf(taskRef, task), x.gameId) : null;
+      if (!teacher && (!game || closed)) throw denied();
+      // The link is the class's: its scores go to the teacher who printed it, or the class's teacher when a learner did.
+      if (game) await makeGameLink(db, { classId, itemId, taskId: x.taskId, gameId: x.gameId }, classSnap.data(), teacher ? auth.uid : '');
+      entries.push({ label: `Game ${++games}`, title: x.title.trim().slice(0, 200), video: false, gameId: x.gameId, taskId: x.taskId });
+      continue;
+    }
     const mode = task && task.kind !== 'section' ? savedMediaMode(await contentOf(taskRef, task), x.mediaId) : null;
     // A learner's copy lists only what is in the tasks they have. It carries no grant: without signing in it
     // plays the sound, and the script stays closed, as a learner's printed codes always did.
-    if (!teacher && (!mode || task.hidden || task.locked || (task.restricted && !(task.allowed ?? []).includes(memberSnap.get('learnerId'))))) throw denied();
+    if (!teacher && (!mode || closed)) throw denied();
     const grant = teacher && mode && mode !== 'none' ? (await issueMediaQrGrantForTeacher(db, auth, { classId, itemId, taskId: x.taskId, mediaId: x.mediaId })).grant : '';
     entries.push({ label: x.video ? `Video ${++video}` : `Listening ${++listening}`, title: x.title.trim().slice(0, 200), video: x.video, mediaId: x.mediaId, taskId: x.taskId, grant });
   }
@@ -90,7 +102,14 @@ export async function openLessonCode(db, input) {
     return (await others).find(t => savedMediaMode(t.content, mediaId));
   };
   const items = await Promise.all(entries.map(async e => {
-    const said = { label: e.label, video: e.video };
+    const said = { label: e.label, video: e.video, ...(e.gameId ? { game: true } : {}) };
+    if (e.gameId) {
+      const taskSnap = await itemRef.collection('tasks').doc(e.taskId).get(), task = taskSnap.data();
+      if (itemSnap.get('locked') || taskSnap.get('locked')) return { ...said, state: 'locked' };
+      // Off, or taken out of its task: it isn't here. The link checks the rest each time it is opened.
+      const link = task && gameIn(await contentOf(taskSnap.ref, task), e.gameId) ? await gameLinkNow(db, { classId, itemId, taskId: e.taskId, gameId: e.gameId }) : null;
+      return link ? { ...said, state: 'ready', title: e.title, link } : { ...said, state: 'gone' };
+    }
     const taskRef = itemRef.collection('tasks').doc(e.taskId);
     const [media, taskSnap] = await Promise.all([cls.collection('media').doc(e.mediaId).get(), taskRef.get()]);
     if (!media.exists || media.get('public') !== true) return { ...said, state: 'gone' };
