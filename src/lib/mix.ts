@@ -35,6 +35,16 @@ export const clipLen = (c: Clip) => Math.max(0, c.b - c.a);
 export const clipEnd = (c: Clip) => c.at + clipLen(c);
 export const projectLen = (p: Project) => Math.max(0, ...p.tracks.flatMap((t) => t.clips.map(clipEnd)), ...p.lines.map((l) => l.b));
 
+// Two saved projects (trackStore) whose song parts sound the same. The words, markers, track names, Solo and whether the
+// vocals are on don’t change the parts; anything else might.
+export function sameSound(a?: string, b?: string): boolean {
+  const heard = (text?: string) => {
+    const { project: { lines: _lines, markers: _markers, ...p }, sources } = JSON.parse(text!) as { project: Project; sources: { id: string; classId: string; mediaId: string }[] };
+    return JSON.stringify({ ...p, tracks: p.tracks.map(({ name: _name, solo: _solo, mute, ...t }) => ({ ...t, mute: t.songRole === 'vocals' ? false : mute })), sources: sources.map((s) => [s.id, s.classId, s.mediaId]).sort() });
+  };
+  try { return heard(a) === heard(b); } catch { return false; }
+}
+
 // ------------------------------------------------------------------ filters
 
 // A biquad filter (RBJ cookbook), run over a whole buffer.

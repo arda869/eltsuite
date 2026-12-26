@@ -45,7 +45,7 @@ import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
 import { drawWave, sourcePeaks } from './wave';
 import { saveTracks, type OpenedProject, type TrackRef } from './trackStore';
-import { archiveAdd, dropStems, formatBytes, resourceFolderForClass, saveSound, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
+import { archiveAdd, dropStems, formatBytes, keptStems, resourceFolderForClass, saveSound, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
@@ -1238,11 +1238,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const store = async (made: Made, name: string, step: (stage: string, q: number) => void) => {
     const { way, blob, stems, vocalsOff, duration, sc, pauses, project } = made;
     if (stems) await project;
-    const stemSource=stems?await saveStems(classId,name,stems,sc,duration,vocalsOff):undefined;
+    const stemSource=stems?await saveStems(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
     step('Uploading', 0);
-    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(stemSource); throw e; });
+    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
     step('Adding it to My Files', 0.93);
-    const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round(((bytes + (stemSource?.bytes ?? 0)) * 4) / 3), home: { classId, mediaId }, script: sc, duration, way });
+    const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way });
     return { mediaId, archiveId };
   };
   // Without a connection a save would wait and never say so.
@@ -1318,7 +1318,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       setSaving({ stage: 'Keeping each track', p: base });
       const project = await keptOrAsk(keeping); // the old recording stays whole until everything is ready
       online();
-      const stemSource=stems?await saveStems(classId,title.trim()||replace.name,stems,sc,duration,vocalsOff):undefined;
+      const stemSource=stems&&user?(quality===openedQuality.current?await keptStems(user.uid,classId,recId,project,vocalsOff):undefined)??await saveStems(user.uid,classId,title.trim()||replace.name,folder,stems,sc,duration,vocalsOff):undefined;
       setSaving({ stage: 'Replacing it everywhere', p: base });
       const called = await replace.run(blob, { title: title.trim() || replace.name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stemSource}:{}), ...(project?{project}:{}) }, (q) => setSaving({ stage: 'Replacing it everywhere', p: base + q * (0.99 - base) }));
       await endDraft();

@@ -1,9 +1,10 @@
 import { inWords } from '../../functions/emoji/teaching.js';
 import type { Way } from '../../functions/speech/ways.js';
+import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
 import { markStep } from '../start/steps';
 import { writeNamedFile } from './fileNames';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, onSnapshot, orderBy, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
 import { mediaCol, mediaDoc } from './media';
@@ -130,7 +131,7 @@ async function saveClassScript(classId: string, id: string, script: ScriptLine[]
 }
 export type SongStemIds = {vocals:string;instrumental:string;vocalsOff?:boolean};
 export type SongStemBlobs = {vocals:Blob;instrumental:Blob};
-export type StemSource = {classId:string;stems:SongStemIds;/** Together, for the space the song takes. */bytes?:number};
+export type StemSource = {classId:string;stems:SongStemIds};
 // Where the learner’s player stops in a lesson: seconds, a name, a question, how long it waits (none: until they
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
@@ -267,24 +268,44 @@ export function soundUrl(classId: string, id: string, m: Manifest) {
   return blobCache.get(k)!;
 }
 
-// A song’s vocals and backing are parts of it: their sounds are kept and the song points at both, but they are not
-// files of their own in My Files. The song’s size there counts them. (Songs saved earlier have a file for each.)
-export async function saveStems(classId:string,name:string,blobs:SongStemBlobs,script:ScriptLine[],duration:number,vocalsOff=false):Promise<StemSource>{
-  let bytes=0;
-  const stems:SongStemIds={vocals:'',instrumental:'',...(vocalsOff?{vocalsOff:true}:{})};
+// What one save of a song’s parts made: the sounds the song points at, and their files in My Files.
+export type SavedStems = StemSource & {rows:string[]};
+// Each stem is a normal reusable resource with a file of its own, and the full recording links to both.
+export async function saveStems(uid:string,classId:string,name:string,folder:string,blobs:SongStemBlobs,script:ScriptLine[],duration:number,vocalsOff=false):Promise<SavedStems>{
+  folder=await resourceFolderForClass(uid,classId,folder);
+  const made:SavedStems={classId,stems:{vocals:'',instrumental:'',...(vocalsOff?{vocalsOff:true}:{})},rows:[]};
   try{
     for(const key of ['vocals','instrumental'] as const){
       const title=name+(key==='vocals'?' · Vocals':' · Sing-along backing');
       const saved=await saveSound(classId,blobs[key],{title,script,duration});
-      bytes+=saved.bytes;
-      stems[key]=saved.mediaId;
+      made.stems[key]=saved.mediaId;
+      made.rows.push(await archiveAdd(uid,{kind:'audio',name:title,folder,tags:[],size:Math.round(saved.bytes*4/3),home:{classId,mediaId:saved.mediaId},script,duration}));
     }
-  }catch(e){await dropStems({classId,stems});throw e;}
-  return {classId,stems,bytes};
+  }catch(e){await dropStems(uid,made);throw e;}
+  return made;
 }
-// For a save that didn’t finish: no song points at these parts, so they don’t stay and take up space.
-export async function dropStems({classId,stems}:StemSource):Promise<void>{
-  for(const id of [stems.vocals,stems.instrumental])if(id)await loadManifest(classId,id).then(m=>Promise.all([...(m?pieceIds(id,{...m,parts:m.parts??1}):[]),id].map(p=>deleteDoc(mediaRef(classId,p))))).catch(()=>{});
+// For a song that couldn’t be saved: only the parts that very save made go, and no song points at them.
+// A part whose file can’t be taken away keeps its sound, so the teacher can still delete it.
+export async function dropStems(uid:string,{classId,stems,rows}:SavedStems):Promise<void>{
+  for(const [k,id] of [stems.vocals,stems.instrumental].entries())if(id)try{
+    if(rows[k])await deleteDoc(doc(col(uid),rows[k]));
+    const m=await loadManifest(classId,id);
+    await Promise.all([...pieceIds(id,{...m,parts:m?.parts??1}),id].map(p=>deleteDoc(mediaRef(classId,p))));
+  }catch(e){console.warn('A part of a song that wasn’t saved was left',e);}
+}
+// The song’s parts as they are now, for a new save that sounds the same (sameSound in mix.ts): they aren’t made and
+// listed again. None when one is missing, or its file is in the recycle bin.
+export async function keptStems(uid:string,classId:string,mediaId:string,project:string|undefined,vocalsOff=false):Promise<StemSource|undefined>{
+  try{
+    const old=await loadManifest(classId,mediaId);
+    if(!old?.stems||!sameSound(old.project,project))return undefined;
+    const {vocals,instrumental}=old.stems;
+    for(const id of [vocals,instrumental]){
+      if((await loadManifest(classId,id))?.kind!=='audio')return undefined;
+      if((await getDocs(query(col(uid),where('home.mediaId','==',id)))).docs.some(d=>d.data().deletedAt))return undefined;
+    }
+    return {classId,stems:{vocals,instrumental,...(vocalsOff?{vocalsOff:true}:{})}};
+  }catch{return undefined;} // they are made again
 }
 export async function copySoundStems(source:StemSource,classId:string):Promise<SongStemIds>{
  if(source.classId===classId)return source.stems;
@@ -474,7 +495,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob, m
     for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
     throw e;
   }
-  const row = { size: Math.round(((bytes.length + (meta.stemSource?.bytes ?? 0)) * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
+  const row = { size: Math.round((bytes.length * 4) / 3), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
   if (!item.id) return meta.title || item.name;
   // A new name, with a number after it when the folder has that name already. The recording is saved either way.
   if (meta.title && meta.title !== item.name) {
