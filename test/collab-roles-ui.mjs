@@ -1,0 +1,113 @@
+// What somebody may do in a Collab document changes while they are writing in it: the real app, the real Firebase
+// libraries, the real rules and the real functions that give access, all in emulators. Each case says what should
+// happen, so the ones about a fault that isn't mended yet fail.
+// Run: node test/collab-roles-ui.mjs (--only=part of a name; needs Java and the emulators, as test/lesson-end.mjs does)
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { buildApp } from './collab-roles/build.mjs';
+import { startEmulators } from './collab-roles/emulators.mjs';
+import { serve } from './collab-roles/serve.mjs';
+
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7), port = Number(process.env.COLLAB_ROLES_PORT || 6343);
+let base = process.env.BASE_URL, out, server, stop, browser, bad = 0;
+if (!base) {
+  out = mkdtempSync(join(tmpdir(), 'collab-roles-app-'));
+  await buildApp(out); server = await serve(out, port); base = `http://127.0.0.1:${port}`;
+  stop = await startEmulators();
+}
+const { cursorAfter, db, held, newDoc, person, plain, seed, setRole, text, until, wait, writeStart } = await import('./collab-roles/people.mjs');
+const type = (p, words) => p.keyboard.type(words, { delay: 60 });
+const typedAs = async (key, words) => { const all = (await held(key)).lines.join('\n'); return all.match(new RegExp(`\\{\\+Lena: [^+]*${words}`)) ? 'a suggestion' : all.includes(words) ? 'plain text' : 'nowhere'; };
+const files = async () => (await db.collection('sharedDocs').where('owner', '==', 'lena').get()).size;
+const screen = (p) => p.evaluate(() => document.body.innerText);
+// Any plain words that say something wasn't saved.
+const NOT_SAVED = /(couldn|weren|wasn|aren|isn|haven|hasn)’t [^.]*save|not saved/i;
+
+const cases = {
+  'words from offline that can’t be saved any more: the page says so': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', 'view'); await wait(800); await lena.on();
+    await until('the page to know', async () => (await screen(lena.p)).includes('Viewing'), 40000); await wait(4000);
+    assert.equal(await typedAs('f' + id, 'need a ramp'), 'nowhere');
+    assert.match(await screen(lena.p), NOT_SAVED);
+  },
+  'words from offline in a file they can’t open any more: the page gives them back': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', null); await wait(800); await lena.on();
+    await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'), 40000); await wait(1500);
+    assert.match(await screen(lena.p), /need a ramp/);
+  },
+  'the file closes in the middle of a sentence: the next letters aren’t shortcuts': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' }), before = await files();
+    await type(lena.p, ' We meet before'); await setRole(id, 'lena', null);
+    await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'));
+    await type(lena.p, ' Monday and we stand at the front.'); await wait(3000);
+    assert.equal(await files() - before, 0, 'no new document was made');
+  },
+  'written offline as an editor, back as somebody who suggests: they are suggestions': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', 'suggest'); await wait(800); await lena.on();
+    await until('the words to arrive', async () => (await typedAs('f' + id, 'need a ramp')) !== 'nowhere', 40000);
+    assert.equal(await typedAs('f' + id, 'need a ramp'), 'a suggestion');
+  },
+  'left on the device, and later they may only suggest: nothing goes in as plain text': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', 'view'); await wait(800); await lena.on();
+    await until('the page to know', async () => (await screen(lena.p)).includes('Viewing'), 40000); await wait(3000);
+    await setRole(id, 'lena', 'suggest'); await wait(8000);
+    assert.notEqual(await typedAs('f' + id, 'need a ramp'), 'plain text');
+  },
+  'left on the device, then they may edit again: their own page has the words that are sent': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await lena.off(); await type(lena.p, ' Two of us need a ramp.'); await setRole(id, 'lena', 'view'); await wait(800); await lena.on();
+    await until('the page to know', async () => (await screen(lena.p)).includes('Viewing'), 40000); await wait(3000);
+    await setRole(id, 'lena', 'edit'); await until('the words to arrive', async () => (await typedAs('f' + id, 'need a ramp')) !== 'nowhere', 40000); await wait(4000);
+    assert.match(await screen(lena.p), /need a ramp/);
+  },
+  'taken out by mistake and put back: the open page comes back by itself': async (arda, lena, start) => {
+    const id = await start({ lena: 'edit' });
+    await setRole(id, 'lena', null); await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'));
+    await setRole(id, 'lena', 'edit'); await wait(8000);
+    assert.ok((await text(lena.p))?.length, 'the document is open again');
+  },
+  'a comment sent offline that was refused: its words are still somewhere': async (arda, lena, start) => {
+    const id = await start({ lena: 'comment' });
+    await lena.off(); await lena.p.keyboard.press('Control+Alt+m'); await lena.p.getByRole('textbox', { name: 'Your comment' }).fill('Could we leave later?'); await lena.p.keyboard.press('Enter');
+    await setRole(id, 'lena', null); await wait(800); await lena.on();
+    await until('the file to close', async () => (await screen(lena.p)).includes('You can’t open this file'), 40000); await wait(3000);
+    assert.ok(!(await screen(lena.p)).includes('Your words are still here') || (await lena.p.getByText('Could we leave later?').count()) > 0, 'the page says the words are there, and they aren’t');
+  },
+  'other people’s words and suggestions stay as they were': async (arda, lena, start) => {
+    const id = await start({ lena: 'suggest' });
+    await type(lena.p, ' Bring hats.'); await wait(1200); await setRole(id, 'lena', 'view'); await wait(3000);
+    assert.equal(await typedAs('f' + id, 'Bring hats'), 'a suggestion');
+    assert.ok(plain((await held('f' + id)).lines).includes('Parents sign the form by Friday.'));
+  },
+};
+
+try {
+  await seed();
+  browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
+  const arda = await person(browser, base, 'arda');
+  for (const [name, run] of Object.entries(cases)) {
+    if (only && !name.includes(only)) continue;
+    const lena = await person(browser, base, 'lena');
+    const start = async (roles) => {
+      const id = await newDoc(roles);
+      await arda.go('/doc/' + id); await arda.p.waitForFunction(() => document.querySelector('.cd-host .ProseMirror')?.editor?.isEmpty, null, { timeout: 90000 }); await wait(900); await writeStart(arda.p); await wait(800);
+      await lena.open('/doc/' + id); await cursorAfter(lena.p, 'at nine.');
+      if (roles.lena === 'comment') await lena.p.evaluate(() => document.querySelector('.cd-host .ProseMirror').editor.commands.setTextSelection({ from: 5, to: 16 }));
+      return id;
+    };
+    try { await run(arda, lena, start); console.log('PASS', name); } catch (e) { bad++; console.log('FAIL', name, '\n    ', String(e.message).replace(/\s+/g, ' ').slice(0, 260)); }
+    await lena.close();
+  }
+} finally {
+  await browser?.close(); server?.close(); stop?.(); if (out) rmSync(out, { recursive: true, force: true });
+}
+if (stop) await wait(5000);
+console.log(bad ? `${bad} failed` : 'PASS a document whose people change while they write');
+process.exit(bad ? 1 : 0);
