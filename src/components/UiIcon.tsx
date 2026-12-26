@@ -1,3 +1,4 @@
+import { BarDrawing } from './barIcons';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { AiMark } from './AiMark';
 import { Link } from 'react-router-dom';
@@ -121,7 +122,7 @@ const P: Record<string, ReactNode> = {
   underline: <><path d="M7 4.5v6a5 5 0 0 0 10 0v-6" /><path d="M5.5 20h13" /></>,
   strike: <><path d="M16.5 7.2C15.8 5.8 14.2 5 12.2 5 9.6 5 7.8 6.4 7.8 8.4c0 1.3.7 2.2 2.2 2.8M8 16.2c.7 1.7 2.4 2.8 4.6 2.8 2.7 0 4.6-1.4 4.6-3.6 0-.6-.1-1.1-.4-1.6" /><path d="M4.5 12h15" /></>,
   definition: <><path d="M5 4.5h10.5A1.5 1.5 0 0 1 17 6v13.5H6.5A1.5 1.5 0 0 1 5 18z" /><path d="M5 18a1.5 1.5 0 0 1 1.5-1.5H17M8.5 8.5h5M8.5 11.5h3.5" /><path d="M19.5 9v8" /></>,
-  ipa: <><path d="M4 18c0-6 2-10 4-10s2 4 0 6M12 8v10M12 5.5v.01" strokeWidth="1.8" /><path d="M15 18V9.5c0-1.4 1.1-2.5 2.5-2.5S20 8.1 20 9.5s-1.1 2.5-2.5 2.5" /></>,
+  ipa: <BarDrawing icon="ipa" line={1.6} />,
   stress: <><path d="M12 3.5v4" strokeWidth="2.2" /><path d="M4 19c1.5-4 3-6 4.5-6s2 3 3.5 3 2.5-6 4-6 2.5 4 4 9" /></>,
   gap: <><path d="M3.5 15.5h3M17.5 15.5h3" /><path d="M9 15.5h6" strokeWidth="2.2" /><path d="M4.5 9.5h4M15.5 9.5h4" /></>,
   dragGap: <><rect x="4" y="5" width="9" height="6" rx="2" /><path d="M8 18h11M16 14l-2-3M15.5 8.5 19 12" /></>,

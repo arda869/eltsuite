@@ -65,4 +65,6 @@ export function BarIcon({ icon, size, className, bar }: { icon: string; size: nu
   const drawn = ICONS[icon], px = barSize(size);
   return <svg className={className} width={px} height={px} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{typeof drawn === 'function' ? drawn(bar) : drawn}</svg>;
 }
+/** The same drawing inside another icon set's 24 × 24 box, with that set's line. */
+export const BarDrawing = ({ icon, line }: { icon: string; line: number }) => { const drawn = ICONS[icon]; return <svg width="24" height="24" viewBox="0 0 20 20" strokeWidth={line * 20 / 24} strokeLinejoin="round">{typeof drawn === 'function' ? drawn() : drawn}</svg>; };
 export const hasBarIcon = (icon: string) => Object.hasOwn(ICONS, icon);
