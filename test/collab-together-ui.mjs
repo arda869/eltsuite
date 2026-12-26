@@ -181,10 +181,10 @@ try {
       await t.getByRole('button', { name: 'Close version history' }).click();
       await goTab(1); assert.deepEqual(await lines(t), ['Words of tab two.'], 'and the other tab keeps its text');
       // A comment in the other tab: pressing it goes there, and done takes its mark away from here.
-      if (!(await t.locator('.cm-card').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
-      const card = t.locator('.cm-card', { hasText: 'Which tab?' });
-      await card.click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
-      await goTab(1); await card.getByRole('button', { name: 'Mark as done' }).click(); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
+      if (!(await t.locator('.cx-row').count())) await t.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
+      const card = t.locator('.cx-row', { hasText: 'Which tab?' });
+      await card.locator('.cx-row-go').click(); await until(() => lines(t), ['Words of tab one.'], 'the tab with its words opens');
+      await t.locator('.cx-pop').getByRole('button', { name: /^Mark as done/ }).click(); await goTab(1); await goTab(0); await until(() => t.locator('.cd-host .cm-mark').count(), 0, 'no mark is left behind');
       // Every tab is in the text download and in the count.
       const [file] = await Promise.all([t.waitForEvent('download'), pick(t, 'File', 'Download', 'Plain text (.txt)')]), txt = readFileSync(await file.path(), 'utf8');
       assert.ok(txt.includes('Words of tab one.') && txt.includes('Words of tab two.'), txt);

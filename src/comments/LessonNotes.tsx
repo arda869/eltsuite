@@ -50,7 +50,8 @@ export function LessonNotes({ talk, notes, lesson, open, setOpen }: { talk: File
   const setText = (t: string) => { keepUnsent({ key }, 'draft', t); setNow(t); };
   useEffect(() => { const f = () => setTask(now); f(); window.addEventListener(TASK, f); return () => window.removeEventListener(TASK, f); }, []);
   useEffect(() => { if (!lesson) return; const f = () => setFrame(document.querySelector<HTMLElement>('.frame-inner')); f(); const t = window.setInterval(f, 500); return () => window.clearInterval(t); }, [lesson]);
-  const body = () => document.querySelector<HTMLElement>(BODY);
+  // The editor has the task twice, to write in and to look at: the one on the screen.
+  const body = () => document.querySelector<HTMLElement>(`${BODY} .lesson-task-surface.is-editing > .lesson-task-surface__editor, ${BODY} .lesson-task-surface:not(.is-editing) > .lesson-task-surface__preview`) ?? document.querySelector<HTMLElement>(BODY);
   useEffect(() => {
     if (!frame || !talk.canWrite) return;
     const f = () => {
@@ -74,7 +75,7 @@ export function LessonNotes({ talk, notes, lesson, open, setOpen }: { talk: File
     chosen: !draft && chosen && task ? chosen.line : null, begin, open, setOpen,
     linesOf: (id) => { if (!lesson) return []; const c = id === 'draft' ? draft : by.get(id); return c?.task && c.task.id === task?.id ? words(c.quote, c.nth) : []; },
     ground: () => {
-      const root = frame ?? document.body, sheet = root.getBoundingClientRect(), text = (body() ?? root).getBoundingClientRect(), panel = document.querySelector('.fcm')?.getBoundingClientRect(), side = document.querySelector('.lesson-layout > .task-side, .sh-right')?.getBoundingClientRect();
+      const root = frame ?? document.body, sheet = root.getBoundingClientRect(), words = body(), text = (words?.querySelector('.ProseMirror, .task-body') ?? words ?? root).getBoundingClientRect(), panel = document.querySelector('.fcm')?.getBoundingClientRect(), side = document.querySelector('.lesson-layout > .task-side, .sh-right')?.getBoundingClientRect();
       const right = Math.min(panel?.left ?? 1e5, side?.width && side.left > text.left + 200 ? side.left : 1e5, document.documentElement.clientWidth);
       return { sheet, text, limit: Math.min(right, document.documentElement.clientWidth), view: { right: right - 8 } };
     },

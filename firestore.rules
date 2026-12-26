@@ -1307,7 +1307,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']))
           || ((fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role in ['edit', 'comment', 'suggest'])
             && (ownCommentWords() || ownReaction())));
-        allow delete: if working() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid);
+        allow delete: if working() && (resource.data.by == request.auth.uid || fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // Private answer guidance is visible to teachers with access to the file, never to learners.
       match /taskNotes/{rowId} {
@@ -1326,7 +1326,7 @@ service cloud.firestore {
       }
       match /{part}/{rowId} {
         allow read: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow write: if part != 'comments' && part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {

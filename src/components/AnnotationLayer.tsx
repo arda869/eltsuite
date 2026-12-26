@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { OnPage } from '../comments/OnPage';
-import { joinLines, keepUnsent, paperOf, scrollerOf, unsentIn, type Place } from '../comments/model';
+import { tellClass, useClassPeople } from '../comments/named';
+import { useAuth } from '../lib/auth';
+import { joinLines, keepUnsent, namedIn, paperOf, scrollerOf, unsentIn, type Place } from '../comments/model';
 import { UiIcon } from './UiIcon';
 import { tell } from '../lib/ask';
 import { addAnnotation, removeAnnotation, replyTo, updateAnnotation, type AnnColor, type Annotation, type Code } from '../lib/annotations';
@@ -78,6 +80,7 @@ export function AnnotationLayer({
   forceVisibility,
   learnerUidFor,
   codes,
+  itemId,
 }: {
   container: RefObject<HTMLElement>;
   annotations: Annotation[];
@@ -87,6 +90,7 @@ export function AnnotationLayer({
   me: { uid: string; name: string; teacher: boolean };
   forceVisibility?: 'private'; // discussion feedback: always private to one learner
   learnerUidFor?: (bk: string) => string | undefined; // which learner a block belongs to
+  itemId?: string; // the lesson: somebody named with @ in a comment the class sees is told
   codes?: Code[]; // correction codes offered in the toolbar
 }) {
   const [boxes, setBoxes] = useState<Box[]>([]);
@@ -210,20 +214,24 @@ export function AnnotationLayer({
   }
 
   // Comments, and the conversations on codes and highlights, open on their words.
+  const mine = useAuth().profile, mates = useClassPeople(itemId ? classId : '', '', me.teacher, mine?.role === 'learner' ? mine.learnerId : undefined);
+  const said = (t: string) => { const who = itemId ? namedIn(t, mates, me.uid) : []; if (who.length) tellClass(classId, { uid: me.uid, name: me.name }, who, { what: 'in a comment on a task', text: t, itemId: itemId!, taskId }); };
   const linesFor = (a: { bk?: string; start: number; end: number }) => { const block = root?.querySelector(`[data-bk="${CSS.escape(a.bk ?? '')}"]`) as HTMLElement | null, r = block && rangeFor(block, a.start, a.end); return r ? joinLines(r.getClientRects()) : []; };
-  const talks = list.filter((a) => a.kind === 'comment' || a.replies.length > 0), names = new Map(talks.flatMap((a) => a.replies.map((r) => [r.by, r.name])));
+  const talks = list.filter((a) => a.kind === 'comment' || a.replies.length > 0);
+  // Only people who can see the comment can be named in it.
+  const shown = draft ? (forceVisibility ?? vis) === 'class' : talks.find((a) => a.id === open)?.visibility !== 'private';
   const whoSees = (shared: boolean, flip?: () => void) => forceVisibility ? <p className="cx-who-sees">Only you and this learner see it.</p> : flip
     ? <button type="button" className={'cx-btn cx-who-sees' + (shared ? ' on' : '')} aria-pressed={shared} onMouseDown={(e) => e.preventDefault()} onClick={flip}><UiIcon name={shared ? 'groups' : 'lock'} size={15} /> {shared ? 'The class sees it' : 'Only teachers see it'}</button>
     : null;
   const end = () => { setDraft(null); setText(''); };
   const place: Place = {
-    key, me: { id: me.uid, name: me.name }, people: [...names].map(([id, name]) => ({ id, name })), draft, text, setText, cancel: end, canReply: true, light: true, chosen: null, begin: () => {}, open, setOpen,
+    key, me: { id: me.uid, name: me.name }, people: itemId && shown ? mates : [], draft, text, setText, cancel: end, canReply: true, light: true, chosen: null, begin: () => {}, open, setOpen,
     notes: talks.map((a) => ({ id: a.id, colour: paperOf(a.replies[0]?.by ?? ''), quote: a.quote, said: a.replies.length ? a.replies.map((r, i) => ({ key: String(i), id: r.by, name: r.name, text: r.text, at: r.at, mayDelete: canAnnotate && i === 0 })) : [{ key: '0', id: '', name: 'Teacher', text: '', at: a.at?.toMillis?.() ?? Date.now(), mayDelete: canAnnotate }] })),
-    send: (t) => { const d = draft!; end(); void make('comment', undefined, t, undefined, d).catch(() => { setDraft(d); setText(t); void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.'); }); },
+    send: (t) => { const d = draft!; end(); void make('comment', undefined, t, undefined, d).then(() => { if (shown) said(t); }, () => { setDraft(d); setText(t); void tell('We couldn’t save your comment just now. Check your connection and try again. Your words are still here.'); }); },
     linesOf: (id) => { const a = id === 'draft' ? draft : talks.find((x) => x.id === id); return a ? linesFor(a) : []; },
     ground: () => { const sheet = (root!.closest('.frame-inner, .lesson-paper, .dc-op, .wn') ?? root!).getBoundingClientRect(), text = root!.getBoundingClientRect(); return { sheet, text, limit: document.documentElement.clientWidth }; },
     typing: {}, setTyping: () => {}, back: () => {},
-    reply: (id, t) => replyTo(classId, id, { by: me.uid, name: me.name, text: t, at: Date.now(), ...(me.teacher ? { teacher: true } : {}) }).then(() => true, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; }),
+    reply: (id, t) => replyTo(classId, id, { by: me.uid, name: me.name, text: t, at: Date.now(), ...(me.teacher ? { teacher: true } : {}) }).then(() => { if (shown) said(t); return true; }, () => { void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; }),
     remove: canAnnotate ? (id) => { setOpen(null); void removeAnnotation(classId, id); } : undefined,
     extra: canAnnotate ? (id) => { if (id === 'draft') return whoSees((forceVisibility ?? vis) === 'class', () => setVis((v) => (v === 'class' ? 'private' : 'class'))); const a = talks.find((x) => x.id === id), shared = a?.visibility !== 'private'; return whoSees(shared, () => void updateAnnotation(classId, id, { visibility: shared ? 'private' : 'class' })); } : undefined,
   };

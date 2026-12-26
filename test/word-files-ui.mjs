@@ -73,11 +73,11 @@ try {
   say('a Word file with a password opens with its page, headers, notes, comments and changes');
   // Its comments are under their writers’ names, and nobody can put words in their mouths.
   await d.getByText(/^Comments \(\d+\)$/).first().click();
-  const thread = d.locator('.cm-card').filter({ hasText: 'Is it too hard?' }).first();
+  const thread = d.locator('.cx-row').filter({ hasText: 'Is it too hard?' }).first();
   await thread.waitFor();
   assert.match(await thread.innerText(), /Marta Silva/);
-  assert.match(await thread.innerText(), /From the Word file/);
-  await thread.click(); await shot('comments');
+  await thread.locator('.cx-row-go').click(); const talk = d.locator('.cx-pop'); await talk.waitFor();
+  assert.match(await talk.innerText(), /Marta Silva/); assert.match(await talk.innerText(), /From the Word file/); await shot('comments'); await d.keyboard.press('Escape');
   // The copy it started from goes once the document has its own.
   const id = d.url().match(/\/doc\/([^/?#]+)/)[1];
   await until(() => d.evaluate((id) => { const fs = JSON.parse(localStorage.getItem('mockfs')); return !Object.keys(fs).some((k) => k.startsWith(`sharedDocs/${id}/start/`)); }, id), 'the starting copy goes');

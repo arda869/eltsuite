@@ -158,21 +158,25 @@ try {
   await d.keyboard.press('Escape');
   await until(async () => (await tab('Header').count()) === 0, 'and goes with it');
 
-  // 7. Comments are a tab: writing one, and clicking its words.
+  // 7. A comment is written and read on its words; the tab is the list of them, and a row leads to the words.
   await para(1).scrollIntoViewIfNeeded(); await para(1).click({ position: { x: 60, y: 8 } });
   await editor((e) => { const a = e.state.selection.$from.start(); e.commands.setTextSelection({ from: a + 5, to: a + 22 }); e.view.focus(); });
   await d.waitForTimeout(300);
   await menuPick('Insert', 'Comment');
-  await pane.getByRole('textbox', { name: 'Your comment', exact: true }).fill('Could this be simpler?');
-  await pane.getByRole('button', { name: 'Comment', exact: true }).click();
-  await until(async () => (await tab('Comments (1)').getAttribute('aria-selected').catch(() => '')) === 'true', 'the comment is in its tab');
+  const talk = d.locator('.cx-pop');
+  await talk.locator('textarea').fill('Could this be simpler?'); await talk.getByRole('button', { name: 'Send', exact: true }).click();
+  await d.keyboard.press('Escape'); await tab('Comments (1)').click();
+  await pane.locator('.cx-row', { hasText: 'Could this be simpler?' }).waitFor();
   await shot('pane-comments');
   await tab('Text').click();
   const before = await box(para(3));
   await d.locator('.cd-host .cm-mark').first().click();
-  await until(async () => (await tab('Comments (1)').getAttribute('aria-selected')) === 'true', 'clicking the words opens the comment');
+  await talk.filter({ hasText: 'Could this be simpler?' }).waitFor(); assert.equal(await tab('Text').getAttribute('aria-selected'), 'true', 'clicking the words opens the comment there, and the pane stays as it was');
   assert.equal(await box(para(3)), before);
-  await d.getByRole('button', { name: 'Comments and suggestions', exact: true }).click();
+  await d.keyboard.press('Escape'); await until(async () => (await talk.count()) === 0, 'Esc closes it');
+  const list = d.getByRole('button', { name: 'Comments and suggestions', exact: true });
+  await list.click(); await pane.locator('.cx-row-go').click(); await talk.waitFor(); await d.keyboard.press('Escape');
+  await list.click();
   assert.equal(await tab('Text').getAttribute('aria-selected'), 'true', 'the button puts them away');
 
   // 8. Version history takes the pane until it is closed.

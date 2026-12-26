@@ -7018,7 +7018,7 @@ input.dg-cell-label:focus { outline: none; }
 .fcm { position: fixed; right: 12px; top: calc(var(--suite-header-height) + 12px); bottom: 12px; z-index: 41; width: min(384px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card, #fff); box-shadow: 0 0 0 1px var(--hair), 0 18px 46px rgba(40, 30, 20, .16); }
 .fcm-head { display: flex; align-items: center; gap: 8px; }
 .fcm-head b { flex: 1; font: 500 18px var(--serif); }
-.fcm-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.fcm-list { flex: 1; min-height: 0; margin: 0 -4px; padding: 4px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 /* Help and Comments sit beside the page, under its bar: the page narrows while one is open. */
 @media (min-width: 1101px) {
   html:root:has(.help-panel, .fcm) { --side-panel: 384px; }

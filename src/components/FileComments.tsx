@@ -14,7 +14,7 @@ const NAMES: Partial<Record<SharedDoc['kind'], string>> = { lesson: 'lesson', fl
 export function FileComments({ d, role, me, known, onNamed }: { d: SharedDoc; role: DocRole; me: { uid: string; name: string }; known?: FileTalk['known']; onNamed?: FileTalk['onNamed'] }) {
   const [panel, setPanel] = useState(false), [open, setOpen] = useState<string | null>(null), list = useFileComments(d.id), phone = usePhone();
   const box = useRef<HTMLDivElement>(null), talk: FileTalk = { d, list, me, ...mayIn(d, role, me.uid), known, onNamed }, name = NAMES[d.kind] ?? 'file';
-  const { notes, post } = fileTalk(talk, (c) => (c.task ? `In “${c.task.title || 'a task'}”` : `About the whole ${name}`));
+  const { notes, post } = fileTalk(talk, (c) => (c.task ? (c.task.title ? `In “${c.task.title}”` : 'In a task with no title') : `About the whole ${name}`));
   useEffect(() => {
     if (!panel) return;
     // On a wide screen the panel sits beside the page, so it stays while you work.

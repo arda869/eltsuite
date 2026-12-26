@@ -101,7 +101,7 @@
 .cx-dot.fin { background: var(--accent-text); color: var(--paper); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 24%, transparent); }
 .cx-dot-n { position: absolute; right: -5px; bottom: -5px; min-width: 16px; height: 16px; display: grid; place-items: center; padding: 0 3px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 700 12px/16px var(--sans); }
 .cx-dot-n.busy { display: flex; justify-content: center; gap: 2px; padding: 0 4px; background: var(--accent-text); } .cx-dot-n.busy i { width: 3px; height: 3px; }
-.phone .cx-dot::after { content: ''; position: absolute; inset: -4px -2px -4px -8px; } .phone .cx-dot-n { display: none; }
+.phone .cx-dot-n { display: none; }
 
 /* The open conversation: by its words, over everything, and it can be moved. */
 .cx-card { background: var(--paper); }
@@ -170,7 +170,10 @@ p.cx-who-sees { color: var(--muted); font-weight: 400; }
 .cx-layer.cx-foot .cx-box textarea { font-size: 16px; }
 .is-change .cx-by { flex-wrap: wrap; gap: 0 8px; }
 .cx-foot .cx-card.open .cx-scroll { max-height: 46vh; margin: 0 -12px; padding: 8px 12px 0; }
-.phone .cx-dot { border-radius: 9px 0 0 9px; }
+.phone .cx-dot { place-items: center end; padding-right: var(--in, 2px); border-radius: 15px; background: none; box-shadow: none; }
+.phone .cx-dot > :first-child { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cn) 80%, var(--paper)); }
+.phone .cx-dot:is(:hover, .on) > :first-child { box-shadow: 0 0 0 2px var(--accent-text); }
+.phone .cx-dot.change > :first-child { border-radius: 4px; } .phone .cx-dot.waiting > :first-child { box-shadow: none; }
 .cx-foot .cx-faces { right: -70px; } .cx-foot .cx-faces button { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { .cx-layer, .cx-layer * { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; } }
 @media print { .cx-layer, .cx-lits { display: none; } }

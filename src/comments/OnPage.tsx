@@ -111,15 +111,17 @@ export function OnPage({ place, host, scroller }: Props) {
   const inWindow = host.closest('.wn-back') ? ' in-window' : '';
 
   // Small faces by the page's edge, one for each comment, level with its words.
-  const s = phone ? 18 : 28, left = phone ? g.limit - s : Math.min(g.sheet.right - s - 8, g.limit - s - 8);
-  const y = level([...order.map((n) => n.id), ...(waiting ? ['draft'] : [])].map((id) => ({ id, want: (at[id][0].top + at[id][0].bottom) / 2 - s / 2, h: s })), place.open, 6);
+  // On a phone the face is as large as the page's margin lets it be, whole and clear of the words; what is pressed is 30 px.
+  const s = phone ? 30 : 28, left = phone ? g.limit - s : Math.min(g.sheet.right - s - 8, g.limit - s - 8), margin = g.limit - g.text.right, small = Math.max(10, Math.min(20, margin - 4)), off = Math.max(2, (Math.min(margin, 28) - small) / 2);
+  const inPhone = phone ? { ['--in' as string]: off + 'px' } : {};
+  const y = level([...order.map((n) => n.id), ...(waiting ? ['draft'] : [])].map((id) => ({ id, want: (at[id][0].top + at[id][0].bottom) / 2 - s / 2, h: s })), place.open, phone ? 0 : 6);
   const faces = <>{order.map((n) => { const last = n.said.length, busy = place.typing[n.id]?.length; return (
-    <button key={n.id} type="button" className={'cx-dot' + (front === n.id ? ' on' : '') + (n.change ? ' change' : '') + (fin === n.id ? ' fin' : '')} style={{ left, top: 0, width: s, height: s, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour) }} data-note={n.id} aria-haspopup="dialog" aria-label={`${said(n)}${last > 1 ? `, ${last - 1} ${last === 2 ? 'reply' : 'replies'}` : ''}`} aria-expanded={front === n.id} data-tip={front === n.id ? undefined : n.change ? `${n.said[0].name} suggests a change` : `${n.said[0].name}: ${n.said[0].text.slice(0, 80)}`}
+    <button key={n.id} type="button" className={'cx-dot' + (front === n.id ? ' on' : '') + (n.change ? ' change' : '') + (fin === n.id ? ' fin' : '')} style={{ left, top: 0, width: s, height: s, transform: `translateY(${y[n.id]}px)`, ...colour(n.colour), ...inPhone }} data-note={n.id} aria-haspopup="dialog" aria-label={`${said(n)}${last > 1 ? `, ${last - 1} ${last === 2 ? 'reply' : 'replies'}` : ''}`} aria-expanded={front === n.id} data-tip={front === n.id ? undefined : n.change ? `${n.said[0].name} suggests a change` : `${n.said[0].name}: ${n.said[0].text.slice(0, 80)}`}
       onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(n.id)} onBlur={() => setHover(null)} onClick={() => (front === n.id ? shut() : place.setOpen(n.id))}>
-      {fin === n.id ? <Tick size={16} /> : <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={phone ? 16 : s - 4} />}
+      {fin === n.id ? <Tick size={phone ? small : 16} /> : <PersonFace id={n.said[0].from ? undefined : n.said[0].id} name={n.said[0].name} size={phone ? small : s - 4} />}
       {busy ? <span className="cx-dot-n busy"><i /><i /><i /></span> : last > 1 && <span className="cx-dot-n">{last}</span>}
     </button>); })}
-    {waiting && <button type="button" className="cx-dot waiting" style={{ left, top: 0, width: s, height: s, transform: `translateY(${y.draft}px)`, ...colour(paperOf(place.me.id)) }} aria-label="Your comment, not sent yet" data-tip="Your comment, not sent yet" onClick={() => { place.setOpen(null); setAside(0); }}><UiIcon name="edit" size={phone ? 12 : 16} /></button>}
+    {waiting && <button type="button" className="cx-dot waiting" style={{ left, top: 0, width: s, height: s, transform: `translateY(${y.draft}px)`, ...colour(paperOf(place.me.id)), ...inPhone }} aria-label="Your comment, not sent yet" data-tip="Your comment, not sent yet" onClick={() => { place.setOpen(null); setAside(0); }}><UiIcon name="edit" size={phone ? small : 16} /></button>}
   </>;
   const add = place.chosen && !writing && at.chosen && <button type="button" className="cx-add" style={{ left: phone ? g.limit - 48 : Math.min(g.sheet.right - 42, g.limit - 44), top: (at.chosen[0].top + at.chosen[0].bottom) / 2 - 18 }} aria-label="Add a comment (Ctrl+Alt+M)" data-tip="Add a comment · Ctrl+Alt+M" onMouseDown={(e) => e.preventDefault()} onClick={place.begin}><AddIcon /></button>;
 
