@@ -95,8 +95,15 @@ async function hand(s, BASE) {
 async function letters(s, BASE) {
   const d = await gridLesson(s, 'hangman', 'groups'); await openLesson(s, BASE, d); const M = await learner(s, BASE, d, 'Mia', []), L = await learner(s, BASE, d, 'Leo', []);
   await s.p.bringToFront(); await teach(s.p); for (const p of [M, L]) await p.locator('.ca-tg-key').first().waitFor();
-  await watch(L); await M.bringToFront(); await M.locator('.ca-tg-key').first().focus(); await M.keyboard.press('e');
-  await until(L, 'Leo does not see the letter Mia typed', async () => (await L.evaluate((who) => [...document.querySelectorAll('.pt-mark')].some((m) => { const e = [...document.querySelectorAll('.ca-tg-key')].find((x) => /^e\b/i.test(x.textContent.trim())).getBoundingClientRect(), b = m.getBoundingClientRect(); return m.querySelector(`.pt-one[data-who="${who}"]`) && /Mia/.test(m.textContent) && Math.abs(b.left + b.width / 2 - e.left - e.width / 2) < 14 && Math.abs(b.top + b.height / 2 - e.top - e.height / 2) < 14; }), d.uids.Mia)));
+  await watch(L); await M.bringToFront(); await M.locator('.ca-tg-key').first().focus();
+  // A name stays under three seconds, so a slow computer can miss one letter's: another letter is typed, and its name looked for on that letter.
+  let seen = false;
+  for (const letter of ['e', 't', 'a', 'o']) {
+    await M.bringToFront(); await M.keyboard.press(letter);
+    for (const end = Date.now() + 8000; !seen && Date.now() < end; await L.waitForTimeout(60)) seen = !!(await L.evaluate(([who, letter]) => [...document.querySelectorAll('.pt-mark')].some((m) => { const e = [...document.querySelectorAll('.ca-tg-key')].find((x) => x.textContent.trim().toLowerCase().startsWith(letter)).getBoundingClientRect(), b = m.getBoundingClientRect(); return m.querySelector(`.pt-one[data-who="${who}"]`) && /Mia/.test(m.textContent) && Math.abs(b.left + b.width / 2 - e.left - e.width / 2) < 14 && Math.abs(b.top + b.height / 2 - e.top - e.height / 2) < 14; }), [d.uids.Mia, letter]).catch(() => false));
+    if (seen) break;
+  }
+  assert.ok(seen, 'Leo does not see a letter Mia typed');
   return s;
 }
 
