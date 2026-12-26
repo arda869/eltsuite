@@ -70,6 +70,13 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   const [missed, setMissed] = useState<Record<string, number>>({});
   const [fb, setFb] = useState<{ verdict: Verdict; typed: string; picked?: string; a?: Attempt; mode?: Mode } | null>(null);
   const [turned, setTurned] = useState(false);
+  // “Turn it over” goes when the card is turned. The cursor waits just before the two answers, on neither: Tab goes to them.
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!turned) return;
+    const t = window.setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) foot.current?.focus({ preventScroll: true }); }, 0);
+    return () => window.clearTimeout(t);
+  }, [turned]);
   const seen = useRef(new Set<string>()); // words whose answer was shown: the next time is with help
 
   const step = queue[0];
@@ -182,11 +189,11 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
           <div className="fl-flip">
             <FlashCard cfg={swapped} card={card} flipped={turned} onFlip={() => setTurned((x) => !x)} big sides={s} exId={rolesOf(cfg).example} />
           </div>
-          <div className="fl-foot">
+          <div className="fl-foot" ref={foot} tabIndex={-1} role="group" aria-label="How well did you know it?">
             {turned ? <>
-              <button type="button" className="btn" onClick={() => sortCard(false)}>Still learning</button>
-              <button type="button" className="btn primary fl-main" onClick={() => sortCard(true)}>I know it</button>
-            </> : <button type="button" className="btn primary fl-main" autoFocus onClick={() => setTurned(true)}>Turn it over</button>}
+              <button key="learning" type="button" className="btn" onClick={() => sortCard(false)}>Still learning</button>
+              <button key="know" type="button" className="btn primary fl-main" onClick={() => sortCard(true)}>I know it</button>
+            </> : <button key="turn" type="button" className="btn primary fl-main" autoFocus onClick={() => setTurned(true)}>Turn it over</button>}
           </div>
           {left}
         </div>

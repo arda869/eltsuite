@@ -142,7 +142,7 @@ html:root .fl-ic svg { width: 18px; height: 18px; }
 .fl-wide { width: 100%; height: 36px; justify-content: center; }
 .fl-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .fl-way { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 600 14px var(--sans); text-align: left; cursor: pointer; } .fl-way svg { color: var(--accent-text); } .fl-way:hover:not(:disabled) { background: var(--fl-soft); } .fl-way:disabled { opacity: 0.5; cursor: default; }
-.fl-cls { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--fl-soft); color: var(--ink); font: 14px var(--sans); text-decoration: none; } .fl-cls span { color: var(--muted); }
+.fl-cls { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--fl-soft); color: var(--ink); font: 14px var(--sans); text-decoration: none; } .fl-cls { flex-wrap: wrap; } .fl-cls span { color: var(--muted); } .fl-cls .fl-cls-r { flex-basis: 100%; color: var(--accent-text); }
 .fl-pane .st-who { padding: 14px 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--hair); } .fl-pane .st-who li { grid-template-columns: 1fr 80px; } .fl-pane .st-who .st-bar.small { width: 80px; } .fl-pane .st-who li .hint { grid-column: 1 / -1; }
 
 html:root .fl-pane .ipa-field .ipa-input { flex: 1 1 100%; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); }
@@ -189,6 +189,7 @@ html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-h
 .fl-flip .fc.big { --fc-w: min(640px, calc(100vw - 48px)); --fc-h: min(400px, 52vh); }
 .fl-q .st-options { width: 100%; } .fl-q .st-opt { min-height: 56px; font-size: 16px; transition: border-color 0.16s, background 0.16s; }
 .fl-foot { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; }
+.fl-foot:focus { outline: none; }
 .fl-foot .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 14px; font: 700 16px var(--sans); }
 .fl-foot .fl-main { min-width: 200px; }
 .fl-said { flex: 1; font: 700 16px/1.4 var(--sans); animation: fl-in 0.2s ease; } .fl-foot.ok .fl-said { color: var(--right); } .fl-foot.no .fl-said { color: var(--wrong); } .fl-said-a { font-weight: 400; color: var(--ink); }

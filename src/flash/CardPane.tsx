@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { IpaField } from '../editor/Ipa';
@@ -6,7 +7,7 @@ import { plainOf, type Card, type CardValue, type Field, type FlashConfig } from
 import { AlsoRight } from './AnswerCheck';
 import { Design, CreditLine, FieldInput, FieldRow, GapPicker, MediaInput } from './fields';
 import { FlashCard } from './FlashCard';
-import { MODES, studyOptions, WhoStudies, type Mode } from './Modes';
+import { MODES, studyOptions, WhoStudies, type ClassRecord, type Mode } from './Modes';
 import { extraFields, placeOf, type Part } from './places';
 import { reviewPlan } from './review';
 import type { SharedIn } from './SetPage';
@@ -21,10 +22,10 @@ export type Tab = 'card' | 'every' | 'practise';
 export const paneTabs = (canEdit: boolean): [Tab, string][] => [['card', 'This card'], ...(canEdit ? [['every', 'Every card'] as [Tab, string]] : []), ['practise', 'Practise']];
 const Setting = ({ name, hint, children }: { name: string; hint?: ReactNode; children: ReactNode }) => <div className="fl-set"><div className="fl-set-h"><b>{name}</b>{hint && <span>{hint}</span>}</div>{children}</div>;
 
-export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, putField, onPicture, onDelete, focusIpa, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner }: {
+export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, putField, onPicture, onDelete, focusIpa, progress, starred, shared, records, classKnown, onPractise, onMode, onShare, onWall, owner }: {
   set: string; cfg: FlashConfig; cards: Card[]; card?: Card; tab: Tab; canEdit: boolean; onConfig: (c: FlashConfig) => void;
   put: (card: Card, part: Part, v: CardValue) => void; putField: (card: Card, f: Field, v: CardValue) => void; onPicture: (card: Card) => void; onDelete: (card: Card) => void; focusIpa: number;
-  progress: Progress; starred: number; shared: SharedIn[]; classKnown: { known: number; learning: number; learners: number } | null;
+  progress: Progress; starred: number; shared: SharedIn[]; records: ClassRecord[]; classKnown: { known: number; learning: number; learners: number } | null;
   onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean;
 }) {
   const [turned, setTurned] = useState(false);
@@ -32,7 +33,7 @@ export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, p
   return (
     <div className="fl-pane">
         {tab === 'every' && canEdit ? <Design cfg={cfg} onChange={onConfig} sample={card ?? cards[0]} cards={cards} />
-          : tab === 'practise' ? <Practise {...{ set, cfg, cards, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner }} />
+          : tab === 'practise' ? <Practise {...{ set, cfg, cards, progress, starred, shared, records, classKnown, onPractise, onMode, onShare, onWall, owner }} />
           : !card ? <p className="fl-none">{cards.length ? 'Choose a word in the list to see its card here.' : 'Your first card will show here as soon as you type a word.'}</p>
           : <>
             <div className="fl-live">
@@ -106,7 +107,7 @@ function Ipa({ value, word, onSave }: { value: string; word: string; onSave: (v:
   return <span onBlur={flush}><IpaField value={t} word={word} onChange={(v) => { setT(v); pending.current = v.replace(/^\/|\/$/g, ''); window.clearTimeout(wait.current); wait.current = window.setTimeout(flush, 600); }} /></span>;
 }
 
-function Practise({ set, cfg, cards, progress, starred, shared, classKnown, onPractise, onMode, onShare, onWall, owner }: { set: string; cfg: FlashConfig; cards: Card[]; progress: Progress; starred: number; shared: SharedIn[]; classKnown: { known: number; learning: number; learners: number } | null; onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean }) {
+function Practise({ set, cfg, cards, progress, starred, shared, records, classKnown, onPractise, onMode, onShare, onWall, owner }: { set: string; cfg: FlashConfig; cards: Card[]; progress: Progress; starred: number; shared: SharedIn[]; records: ClassRecord[]; classKnown: { known: number; learning: number; learners: number } | null; onPractise: () => void; onMode: (m: Mode) => void; onShare?: () => void; onWall: () => void; owner: boolean }) {
   const voice = useVoice();
   const heard = listening(cfg, cards, voice);
   let k = 0, l = 0;
@@ -129,14 +130,14 @@ function Practise({ set, cfg, cards, progress, starred, shared, classKnown, onPr
         {!heard.on && heard.why && <span className="fl-hint" role="note">Spell is off. {heard.why} Add recordings to the cards, or open the set on a device with an English voice.</span>}
       </Setting>
       <Setting name="Your class" hint={shared.length ? undefined : 'Share the set and learners practise a copy of it. You see how well they know each word.'}>
-        {shared.map((s) => <a key={s.itemId} className="fl-cls" href={`/class/${s.classId}/lesson/${s.itemId}`}><b>{s.className}</b><span>{s.due ? `Due ${new Date(s.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}` : 'No due date'}</span></a>)}
+        {shared.map((s) => <Link key={s.itemId} className="fl-cls" to={`/class/${s.classId}/lesson/${s.itemId}`}><b>{s.className}</b><span>{s.due ? `Due ${new Date(s.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}` : 'No due date'}</span><span className="fl-cls-r">See the results{((n) => (n && shared.length > 1 ? `. ${n === 1 ? '1 learner has' : `${n} learners have`} practised.` : ''))(records.filter((r) => r.itemId === s.itemId).length)}</span></Link>)}
         {classKnown && classKnown.learners > 0 && <>{bar(classKnown.known, classKnown.learning)}<span className="fl-hint">{classKnown.learners === 1 ? '1 learner has' : `${classKnown.learners} learners have`} practised. {classKnown.known} of {cards.length} words are known by most of them.</span></>}
         <span className="fl-set-r">
           {onShare && <button type="button" className="btn small-btn" onClick={onShare}>{shared.length ? 'Share with another class' : 'Share with a class'}</button>}
           <button type="button" className="btn small-btn" onClick={onWall}>Show in class</button>
         </span>
       </Setting>
-      {owner && <WhoStudies set={set} total={cards.length} />}
+      {owner && <WhoStudies set={set} total={cards.length} learners={records} />}
     </>
   );
 }
