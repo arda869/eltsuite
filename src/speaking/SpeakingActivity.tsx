@@ -171,7 +171,7 @@ export function SpeakingActivity({ config: initialConfig, classId, itemId = '', 
       {feedback&&<Feedback value={feedback} teacherCrit={sessions.find(s=>s.id===sessionId.current)?.teacherCrit} checked={!!sessions.find(s=>s.id===sessionId.current)?.checkedBy}/>}
       {!!turns.length&&<details className="speak-transcript"><summary>Your conversation · {turns.filter(t=>t.role==='learner').length} speaking turns</summary><Transcript turns={turns}/></details>}
       {!active&&sessions[0]&&!sessions[0].feedback&&sessions[0].feedbackState!=='waiting'&&sessions[0].status==='ended'&&<AiButton type="button" className="btn" onClick={()=>{sessionId.current=sessions[0].id;turnRef.current=sessions[0].turns;void finish();}}>Get feedback for last attempt</AiButton>}
-      {!active&&!feedback&&sessions.filter(s=>s.feedback).slice(0,1).map(s=><details key={s.id}><summary>Feedback from your last attempt</summary><Feedback value={s.feedback!} teacherCrit={s.teacherCrit} checked={!!s.checkedBy}/><Transcript turns={s.turns}/></details>)}
+      {!active&&!feedback&&sessions.filter(s=>s.feedback).slice(0,1).map(s=><details key={s.id} open={!!s.checkedBy}><summary>Feedback from your last attempt</summary><Feedback value={s.feedback!} teacherCrit={s.teacherCrit} checked={!!s.checkedBy}/><Transcript turns={s.turns}/></details>)}
     </>}
     {error&&<p className="speak-error" role="alert">{error}</p>}
   </section>;

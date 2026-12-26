@@ -281,6 +281,10 @@ export const taskCatalogue = [
     "description": "Learners hand in files: a photo of their work, a Word or PowerPoint file, a recording or a short video. You choose which kinds, how large and how many, and open each one when you mark."
   },
   {
+    "key": "pronunciation",
+    "description": "Words to tell apart, a sentence to record and questions to talk about. Learners record again after your feedback."
+  },
+  {
     "key": "speaking",
     "description": "A private AI conversation for every learner, with a teacher-set time limit, live monitoring and feedback focused on your lesson."
   },

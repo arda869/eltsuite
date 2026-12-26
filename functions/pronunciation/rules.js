@@ -195,7 +195,7 @@ const NOTE_ORDER = ['held', 'th', 'r', 'vowel-colour', 'final-voice', 'added-vow
  * What to say. `feedback` is what learners get back: { kind: 'general' | 'areas' | 'mark', areas: [ids] }.
  * `proven` is the list of areas checked against real recordings.
  */
-export function judge(analysis, practice, { kind = 'general', areas = [], proven = PROVEN_AREAS } = {}) {
+export function judge(analysis, practice, { kind = 'general', areas = [], proven = PROVEN_AREAS, all = false } = {}) {
   const words = analysis?.words ?? [], pauses = new Set((analysis?.pauses ?? []).map(p => p.after));
   const lastOf = i => i === words.length - 1 || pauses.has(i);
   const smooth = smoothOf(words), pairs = practice.pairs ?? [], chosen = new Set(chosenWords(practice));
@@ -212,12 +212,12 @@ export function judge(analysis, practice, { kind = 'general', areas = [], proven
   const groups = [];
   for (const f of found.filter(wanted).sort((a, b) => rank(b) - rank(a) || a.at - b.at)) {
     const same = groups.find(g => g.kind === f.kind && g.area === f.area && (g.kind !== 'other-sound' || (g.sound === f.sound && g.heard === f.heard)));
-    if (same) { if (!same.words.includes(f.word) && same.words.length < 3) same.words.push(f.word); same.unsure ||= !sure(f); continue; }
+    if (same) { if (!same.words.includes(f.word) && (all || same.words.length < 3)) same.words.push(f.word); same.unsure ||= !sure(f); continue; }
     const partner = plainWord(partnerOf(pairs, f.word));
     groups.push({ id: `${f.area}-${f.kind}-${f.word}`, area: f.area, kind: f.kind, words: [f.word], at: f.at, ...(f.sound ? { sound: f.sound } : {}), ...(f.heard ? { heard: f.heard } : {}), ...(f.other ? { other: f.other } : {}), ...(Number.isInteger(f.part) ? { part: f.part, heardPart: f.heardPart } : {}),
       ...(partner && ['too-short', 'too-long', 'no-puff', 'missing-start', 'missing-end', 'missing', 'other-sound'].includes(f.kind) ? { partner } : {}), unsure: !sure(f), ...(isProven(f) ? {} : { unproven: true }) });
   }
-  const work = groups.slice(0, 2);
+  const work = all ? groups : groups.slice(0, 2); // all: for the testing kit (scripts/pronunciation-check.mjs)
 
   // One thing that was clear: what they practised first, then another word that carries the meaning.
   const troubled = new Set(found.map(f => f.word));

@@ -8,4 +8,4 @@ export const SURE: number, MAYBE: number, LONGER: number, SAME: number;
 export const SOUNDS: Set<string>;
 export function smoothOf(words: WordHeard[]): (w: WordHeard) => boolean;
 export const COMMENT_AREAS: string[];
-export function judge(analysis: Analysis, practice: Pick<Practice, 'pairs' | 'text' | 'main' | 'stress'>, options?: { kind?: 'general' | 'areas' | 'mark'; areas?: string[]; proven?: Record<string, unknown> }): Verdict;
+export function judge(analysis: Analysis, practice: Pick<Practice, 'pairs' | 'text' | 'main' | 'stress'>, options?: { kind?: 'general' | 'areas' | 'mark'; areas?: string[]; all?: boolean; proven?: Record<string, unknown> }): Verdict;
