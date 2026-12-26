@@ -16,7 +16,9 @@ const pair = (n, a, b) => [['A', a], ['B', b]].map(([v, text]) => ({ title: `Ste
 const lesson = { tasks: [
   { ...pair(1, 'Only A reads the oak tree.', 'x')[0], notes: para('Give out the sheets in pairs.') }, pair(1, 'x', 'Only B reads the elm tree.')[1],
   ...pair(2, 'Only A reads the red door.', 'Only B reads the blue door.'),
-  { title: 'Together', instructions: 'Now compare.', content: para('Everyone reads the last line.') }] };
+  { title: 'Together', instructions: 'Now compare.', content: { type: 'doc', content: [{ type: 'textBox', attrs: { style: 'speech', side: 'left' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'What did you read?' }] }] }, ...para('Everyone reads the last line.').content] } }] };
+/** The colour of a speech bubble, and the tint its page's accent should give it. */
+const tints = (accent) => { const b = [...document.querySelectorAll('.tbox.s-speech .bubble')].find((el) => el.offsetParent), probe = document.createElement('i'); probe.style.background = `color-mix(in srgb, ${accent || getComputedStyle(b).getPropertyValue('--accent')} 14%, var(--paper, #fff))`; b.append(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove(); return { is: getComputedStyle(b).backgroundColor, want, accent: getComputedStyle(b).getPropertyValue('--accent').trim() }; };
 /** The words of each printed page, in the page: { band, foot, body, marks beside tasks }. */
 const pagesOf = (page, html) => page.evaluate(async (html) => {
   const f = Object.assign(document.createElement('iframe'), { srcdoc: html }); f.style.cssText = 'width:900px;height:1200px;position:fixed;left:-2000px'; document.body.append(f);
@@ -71,6 +73,7 @@ try {
   await learner.getByRole('radio', { name: 'Learner B', exact: true }).click();
   await learner.getByText('Only B reads the blue door.').waitFor(); assert.equal(await learner.getByText(/Only A reads/).count(), 0); await learner.getByText('Everyone reads the last line.').waitFor();
   pass('as a learner, one learner’s tasks show at a time');
+  const onScreen = await learner.page().evaluate(tints, '#d77869'); assert.equal(onScreen.is, onScreen.want, 'as a learner, a bubble takes the colour of the worksheet’s level');
 
   await page.getByRole('button', { name: 'Download PDF', exact: true }).click();
   const print = page.getByRole('dialog').last(); await print.getByRole('checkbox', { name: 'Learner A', exact: true }).waitFor();
@@ -90,6 +93,10 @@ try {
   const inClass = await page.evaluate(() => [...document.querySelector('.prv-frame:not(.getting-ready)').contentDocument.querySelectorAll('.page')].map((p) => ({ letter: p.querySelector('.band h1 .vsign')?.textContent ?? '', beside: p.querySelectorAll('.ex-head .vsign').length, a: /Only A reads/.test(p.textContent), b: /Only B reads/.test(p.textContent) })).filter((p) => p.a || p.b));
   assert.deepEqual(inClass, [{ letter: 'A', beside: 0, a: true, b: false }, { letter: 'B', beside: 0, a: false, b: true }]);
   pass('a class it was added to prints the same two sheets');
+  await page.goto(`${base}/class/${placed.c}/lesson/${placed.i}`); await page.locator('.task-list :is(.task-pick, button)', { hasText: 'Together' }).first().click(); await page.locator('.tbox.s-speech .bubble').first().waitFor();
+  const mine = await page.evaluate(tints), ofClass = await page.evaluate(async (c) => (await import('/src/lib/themes.ts')).theme(JSON.parse(localStorage.mockfs)[`classes/${c}`].themeColor).accent, placed.c);
+  assert.deepEqual([mine.is, mine.accent], [mine.want, ofClass], 'in a class, a bubble takes the class’s colour');
+  pass('a speech bubble takes the colour of its worksheet or its class');
 
   // A worksheet that is only cards to cut out: nothing but the cards, unless a task says something or only some of it is printed.
   const cut = await page.evaluate(async () => {
@@ -105,6 +112,16 @@ try {
   assert.equal((await pagesOf(page, cut.said)).length, 2, 'a task with an instruction keeps its page'); assert.equal((await pagesOf(page, cut.page)).length, 1, 'the page alone still prints when it is chosen');
   assert.match((await pagesOf(page, cut.two)).map((p) => p.body).join(), /Worksheet 1.*Worksheet 2/, 'two sets of cards keep their numbers');
   pass('a worksheet that is only cards prints the cards and no page about them');
+
+  // One accent colour on a sheet: its numbers, speech bubbles and page number take the colour of its level, as its header does.
+  const colours = await page.evaluate(async () => {
+    const [{ sheetAccent, collectionLevelColour }, { hubSheetLook }] = await Promise.all([import('/src/lib/collectionHeader.ts'), import('/src/resourceHub/ResourceLessonPdf.ts')]);
+    const pack = { title: 'Uncontrolled Practice', accent: '#529c9b', paperAccent: '#529c9b' };
+    return { levels: ['A1', 'A2', 'B2'].map((level) => [hubSheetLook({ level, editorSections: [] }, pack).accent, collectionLevelColour(level)]), other: sheetAccent({ title: 'Quick starts', accent: '#111111', paperAccent: '#222222' }, 'A1') };
+  });
+  for (const [used, level] of colours.levels) assert.equal(used, level);
+  assert.equal(new Set(colours.levels.map(([c]) => c)).size, 3); assert.equal(colours.other, '#222222', 'a collection without levels keeps its own colour');
+  pass('a pack’s worksheet has one accent colour, its level’s');
 
   // Taught live: the teacher only says "In groups", and partners get different sheets, the same letter in every task.
   await page.goto(`${base}/class/${placed.c}/lesson/${placed.i}`);

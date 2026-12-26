@@ -7,6 +7,7 @@ import { generatedAnswerLinesForSection } from './hubAnswerKey';
 import { mediumOf } from './hubFacts';
 import { hasAnswers } from '../lib/teacherNotes';
 import { flattenWithSections, type Density, type Paper, type TeacherGuide } from '../lib/worksheet';
+import { sheetAccent } from '../lib/collectionHeader';
 import { allVersionsAndNotesHtml, allVersionsHtml, worksheetHtml } from '../lib/worksheetHtml';
 import { worksheetPdf } from '../lib/pdfMake';
 import { sheetPictures, sheetSounds } from '../lib/sheetMedia';
@@ -18,7 +19,7 @@ type Options = { activity: HubActivity; collection?: HubCollection; learnerIds: 
 /** What the styles of an activity's printed pages depend on. */
 export const hubSheetLook = (activity: HubActivity, collection: HubCollection | undefined, density: Density = 'cozy', paper: 'a4' | 'letter' = 'a4') => ({
   lessonStyle: lessonStyleOf(activity), header: true, key: false, notes: false, qr: false, paper: (paper === 'a4' ? 'A4' : 'Letter') as Paper,
-  columns: 1 as const, density, size: 'standard' as const, clear: false, exam: false, marks: false, accent: collection?.paperAccent || collection?.accent || '#a06b50',
+  columns: 1 as const, density, size: 'standard' as const, clear: false, exam: false, marks: false, accent: sheetAccent(collection, activity.level),
 });
 
 /** The worksheet's rows and print options, as Print in Classes makes them. */

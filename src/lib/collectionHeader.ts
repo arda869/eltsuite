@@ -27,6 +27,8 @@ export function openFloorSvg(level = 'B1'): string {
  * that breaks up into the level colour, as words do in fast speech). Black and white uses one dark grey for the level. */
 export type PackArt = 'tangle' | 'breakout' | 'dissolve';
 export const packArtOf = (name = ''): PackArt | null => /uncontrolled practice/i.test(name) ? 'tangle' : /outside the gap/i.test(name) ? 'breakout' : /^\s*decoding\b/i.test(name) ? 'dissolve' : null;
+/** A worksheet's one accent colour: its class's, or in a published pack the colour of its level, as in its header. Numbers, speech bubbles and the page number all take it. */
+export const sheetAccent = (collection: { title?: string; accent?: string; paperAccent?: string } | undefined, level = '') => packArtOf(collection?.title) ? collectionLevelColour(level) : collection?.paperAccent || collection?.accent || '#a06b50';
 export const packColour = (level = '', mono = false) => mono ? '#3b3833' : collectionLevelColour(level);
 const G1 = '#ecebe7', G2 = '#dedbd5', G3 = '#c9c5be', G4 = '#a9a49d';
 /** A number from 0 to 1 that is always the same for the same place, so the drawing never changes. */

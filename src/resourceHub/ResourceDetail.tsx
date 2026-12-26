@@ -1,3 +1,4 @@
+import { sheetAccent } from '../lib/collectionHeader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Window } from '../components/Window';
 import { useNavigate } from 'react-router-dom';
@@ -88,6 +89,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   const learners = learnersIn(activity), [as, setAs] = useState('');
   const who = learners.includes(as) ? as : learners[0];
   const versionPosition = (index: number) => { const section = learnerSections[index]; return section.versionGroup ? learnerSections.filter(item => item.versionGroup === section.versionGroup).indexOf(section) : 0; };
+  const accent = sheetAccent(collection, activity.level);
   const kicker = [collection?.title, position && of ? `Activity ${two(position)} of ${two(of)}` : ''].filter(Boolean).join(' · ');
 
   return <><Window className="hb-pv rh-app-shell" bodyClassName="hb-pv-body" steady title={activity.title} kicker={kicker} onClose={onClose} outsideCloses={!dialog}
@@ -109,7 +111,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
         </section> : <section className="hb-pv-left is-learner" aria-label="As a learner">
           <div className="hb-pv-tools"><p className="hb-muted">Try it as your learners will on screen. Your answers here aren’t saved.</p>
             {learners.length > 0 && <><span className="hb-grow" /><div className="seg small-seg" role="radiogroup" aria-label="Whose tasks">{learners.map(name => <button key={name} type="button" role="radio" aria-checked={name === who} className={name === who ? 'on' : ''} onClick={() => setAs(name)}>{name}</button>)}</div></>}</div>
-          <div className="hb-pv-stage is-screen rhe-class-preview">{learnerSections.length ? learnerSections.map((section, index) => who && section.versionLabel && section.versionLabel !== who ? null : <LearnerTaskCard key={section.id} title={activity.title} section={who ? { ...section, versionLabel: undefined } : section} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition(index)} />) : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
+          <div className="hb-pv-stage is-screen rhe-class-preview" style={{ ['--accent' as string]: accent, ['--accent-text' as string]: `color-mix(in srgb, ${accent} 60%, var(--ink))` }}>{learnerSections.length ? learnerSections.map((section, index) => who && section.versionLabel && section.versionLabel !== who ? null : <LearnerTaskCard key={section.id} title={activity.title} section={who ? { ...section, versionLabel: undefined } : section} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition(index)} />) : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
         </section>}
         <aside className="hb-act-side hb-pv-side">
           {(activity.description || activity.summary) && <p className="hb-pv-lead">{activity.description || activity.summary}</p>}

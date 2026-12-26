@@ -1,3 +1,4 @@
+import { packArtOf, sheetAccent } from '../lib/collectionHeader';
 import { PageFrame } from '../components/PageFrame';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -298,6 +299,8 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
   // Publishing leaves the draft one step on from what teachers see; a change takes it further.
   const waiting = dirty || (draft.publishedRevision == null ? draft.revision > 0 : draft.revision > draft.publishedRevision + 1);
   const editing = busy !== 'publishing';
+  // A published pack's worksheets take the colour of their level.
+  const byLevel = !!packArtOf(draft.title);
   const picture = (kind: 'cover' | 'header', now: string, add: string, replace: string, about: string) => <label className={`rhe-drop${kind === 'header' ? ' rhe-drop-wide' : ''}${now ? ' has' : ''}`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void upload(event.dataTransfer.files?.[0], kind); }}>{now && <img src={now} alt="" />}<span className="rhe-drop-text"><b>{now ? replace : add}</b><small>{about}</small></span><input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={!!busy} onChange={event => { void upload(event.target.files?.[0], kind); event.target.value = ''; }} /></label>;
   return <div className="rhe-collection-editor">
     <header className="rhe-page-head">
@@ -314,7 +317,7 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
       <section className="rhe-identity-preview" aria-label="How it looks in the Hub">
         <span className="rh-kicker">How it looks in the Hub</span>
         <div className="rhe-identity-card" style={{ ['--id-accent' as string]: draft.accent }}><div className="rhe-identity-cover">{draft.cover ? <img src={draft.cover} alt="" /> : <span>Add a cover</span>}</div><div className="rhe-identity-copy"><strong>{draft.title || 'Collection name'}</strong><p>{draft.promise || 'One sentence that tells teachers what this collection is for.'}</p></div></div>
-        <div className="rhe-identity-paper" style={{ ['--id-accent' as string]: draft.paperAccent }}><div className="rhe-identity-band">{draft.headerImage ? <img src={draft.headerImage} alt="" /> : null}<span className="rhe-identity-name">Name</span><b>{draft.title || 'Collection name'}</b></div><i /><i /><i /><span className="rhe-identity-chip">1</span></div>
+        <div className="rhe-identity-paper" style={{ ['--id-accent' as string]: sheetAccent(draft, 'B1') }}><div className="rhe-identity-band">{draft.headerImage ? <img src={draft.headerImage} alt="" /> : null}<span className="rhe-identity-name">Name</span><b>{draft.title || 'Collection name'}</b></div><i /><i /><i /><span className="rhe-identity-chip">1</span></div>
         <p className="rhe-preview-note">Its card in the Hub, and the top of a printed page.</p>
       </section>
       <div className="rhe-identity-form">
@@ -323,7 +326,7 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
           {picture('cover', draft.cover, 'Add a cover', 'Replace the cover', 'Drop a picture here or choose one. JPG, PNG or WebP, at least 500 × 500.')}
           {picture('header', draft.headerImage, 'Add a page header (optional)', 'Replace the page header', 'Shown at the top of printed pages. At least 700 × 150.')}
         </div>{draft.headerImage && <button type="button" className="rhe-identity-remove" disabled={!!busy} onClick={() => patch({ headerImage: '' })}>Remove the page header</button>}</section>
-        <section className="rhe-identity-step"><h3><span>3</span>Colours</h3><div className="rhe-identity-colours">{([['accent', 'On screen'], ['paperAccent', 'On paper']] as const).map(([key, label]) => <label key={key} className="rhe-swatch"><input type="color" value={/^#[0-9a-fA-F]{6}$/.test(draft[key]) ? draft[key] : seed.accent} disabled={!editing} onChange={event => patch(key === 'accent' ? { accent: event.target.value } : { paperAccent: event.target.value })} /><span><b>{label}</b><small>{draft[key]}</small></span></label>)}</div></section>
+        <section className="rhe-identity-step"><h3><span>3</span>Colours</h3><div className="rhe-identity-colours">{([['accent', 'On screen'], ['paperAccent', 'On paper']] as const).filter(([key]) => key === 'accent' || !byLevel).map(([key, label]) => <label key={key} className="rhe-swatch"><input type="color" value={/^#[0-9a-fA-F]{6}$/.test(draft[key]) ? draft[key] : seed.accent} disabled={!editing} onChange={event => patch(key === 'accent' ? { accent: event.target.value } : { paperAccent: event.target.value })} /><span><b>{label}</b><small>{draft[key]}</small></span></label>)}</div>{byLevel && <p className="hint">On paper, each worksheet takes the colour of its level.</p>}</section>
         <div className="rhe-visibility"><div><strong>Show it to teachers</strong><span>When this is off, the collection stays here in Publishing and leaves the Resource Hub, and the public site, when you publish.</span></div><button type="button" role="switch" aria-label="Show it to teachers" aria-checked={draft.visible !== false} disabled={!editing} className={draft.visible !== false ? 'on' : ''} onClick={() => patch({ visible: draft.visible === false })}><span /></button></div>
       </div>
     </div>
