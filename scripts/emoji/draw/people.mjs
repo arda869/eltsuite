@@ -53,10 +53,8 @@ const gestures = {
 };
 
 /* ---------- Jobs: what they wear, and one thing they hold ---------- */
-const lapels = (c) => P('M24 43l8 18h-4l-8-17zM40 43l-8 18h4l8-17z', c);
 const vee = (c) => P('M24.5 42l7.5 13 7.5-13-3.5-1.5h-8z', c);
 const tie = (c, end = 60) => PS(`M30.5 46h3l2 ${end - 49.5}-3.5 3.5-3.5-3.5z`, c, 1.5);
-const buttons = (c, x = 32) => O(x, 52, 1.6, c) + O(x, 57.5, 1.6, c);
 const peaked = (crown, band, badge, brim = 'coal') => move(0, -4, P('M12.5 9c5-4 12-5.5 19.5-5.5s14.5 1.5 19.5 5.5c1.5 1.5 0 3-1.5 4l-4 3.5h-28l-4-3.5c-1.5-1-3-2.5-1.5-4z', crown) + P('M17.5 15h29v6.5c-9-2.5-20-2.5-29 0z', band) + P('M17.5 21c9-2.5 20-2.5 29 0c-1.5 2.5-7 3.5-14.5 3.5s-13-1-14.5-3.5z', brim) + badge);
 const hard = (c, badge = '') => P('M16 19c0-10 6-15 16-15s16 5 16 15z', c) + P('M28.5 3.5h7l1 15h-9z', deep(c)) + S('M14.5 19.5h35', deep(c), 4) + badge;
 const cross = (x, y, s, c) => S(`M${x} ${y - s}v${2 * s}M${x - s} ${y}h${2 * s}`, c, 2.6);
