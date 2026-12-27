@@ -47,28 +47,30 @@ export function popup(s: Sheet): World {
   return {
     load: (i, start, mark) => {
       ready = true; index = i; from = start; wave = -1; over = !!(mark.r || mark.x); won = 9; tried = mark.w ?? []; answer = kind.answer(words[i]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
-      dens.forEach((d) => { d.gone = true; d.joy = false; }); if (over) { dens[2].word = answer; dens[2].gone = false; } hits();
+      dens.forEach((d) => { d.gone = true; d.joy = false; }); if (over) { dens[2].word = answer; dens[2].gone = false; dens[2].joy = !!mark.r; } hits();
     },
     change: (mark: MiniMark, before: MiniMark) => {
       tried = mark.w ?? [];
       if ((mark.n ?? 0) > (before.n ?? 0)) { const said = tried[tried.length - 1], d = dens.find((x) => !x.gone && x.word === said); api.sound('wrong'); api.say(`Not ${said}.`); if (d) { d.shake = 0; d.gone = true; } }
-      if (mark.r && !before.r) { over = true; won = 0; api.sound('word'); let d = dens.find((x) => !x.gone && x.word === answer); if (!d) { d = dens[2]; d.word = answer; } dens.forEach((x) => { x.gone = x !== d; }); d.joy = true; }
+      if (mark.r && !before.r) { over = true; won = 0; api.sound('word'); let d = dens.find((x) => !x.gone && x.word === answer); if (!d) { d = dens[2]; d.word = answer; } d.gone = false; d.joy = true; }
       else if (mark.x && !before.x) { over = true; api.sound('lost'); dens.forEach((x) => { x.gone = true; }); dens[2].word = answer; dens[2].gone = false; }
       hits();
     },
     press: (id) => { const d = dens[Number(id.slice(1)) - 1]; if (!d || d.gone || over) return; if (d.word === answer) api.right(); else api.wrong(d.word); },
     tick: (dt, now) => {
-      if (!ready) return; won += dt; const t = Math.max(0, now - from - 0.35), n = Math.floor(t / WAVE), into = t - n * WAVE;
+      if (!ready) return; won += dt; if (over && won > 1.1 && won < 8 && dens.some((d) => d.joy)) dens.forEach((d) => { if (!d.joy) d.gone = true; }); const t = Math.max(0, now - from - 0.35), n = Math.floor(t / WAVE), into = t - n * WAVE;
       if (!over && now - from > 0.35 && n !== wave) { wave = n; send(); }
       s.scene('book', book); s.g.save(); s.g.beginPath(); page(s.g); s.g.clip();
       ROWS.forEach((row, r) => {
         for (const i of row) {
           const d = dens[i], [x, y, w, h] = HOLES[i].map((v, k) => v * (k % 2 ? 750 : 1000)), want = !d.gone && (over || into < UP) ? 1 : 0; d.shake += dt;
           d.up = clamp(d.up + (want ? 1 : -1) * dt * (calm ? 5 : d.shake < 0.45 ? 0 : want ? 3.6 : 5), 0, 1); if (d.up < 0.01) continue;
-          const e = want ? 1 - (1 - d.up) ** 3 + (calm ? 0 : Math.sin(d.up * Math.PI) * 0.1) : ease(d.up), X = x + shake(d.shake, calm) * 14, Y = y + (1 - e) * (h + 40) - (d.joy && !calm ? Math.abs(Math.sin(won * 7)) * 16 * Math.max(0, 1 - won / 2) : 0), turn = calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.02 + shake(d.shake, calm) * 0.05, size = h / 250, how = over && d.word === answer ? 'right' : d.shake < 0.6 ? 'wrong' : 'plain', who = FRIENDS[d.who];
-          s.put(s.piece('friend' + who, [-90, -130, 90, 262], (c) => friend(c, who)), X, Y - h * 0.13, { turn, size });
+          const e = want ? 1 - (1 - d.up) ** 3 + (calm ? 0 : Math.sin(d.up * Math.PI) * 0.1) : ease(d.up), X = x + shake(d.shake, calm) * 14, Y = y + (1 - e) * (h + 40) - (d.joy && !calm && won < 0.6 ? Math.sin((won / 0.6) * Math.PI) * 14 : 0), turn = calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.02 + shake(d.shake, calm) * 0.05, size = h / 250, how = over && d.word === answer ? 'right' : d.shake < 0.6 ? 'wrong' : 'plain', who = FRIENDS[d.who];
+          // Tapped for the right answer: the friend goes down behind the hill and leaves its word standing.
+          const drop = d.joy ? clamp((won - (calm ? 0 : 0.12)) / 0.24, 0, 1) : 0, low = drop * drop * h * 1.25;
+          if (drop < 1) s.put(s.piece('friend' + who, [-90, -130, 90, 262], (c) => friend(c, who)), X, Y - h * 0.13 + low, { turn, size });
           s.put(s.label(d.word, w - 24, h * 0.4, { how, most: 56, sh: 2 }), X, Y + h * 0.235, { turn });
-          for (const k of [-1, 1]) s.put(s.piece('paw' + who, [-20, -20, 20, 20], (c) => c.disc(0, 0, 13, COAT[who][0], 1, 16)), X + k * (w * 0.5 - 60), Y + h * 0.035 + k * turn * (w * 0.5 - 60), { turn });
+          if (!d.joy) for (const k of [-1, 1]) s.put(s.piece('paw' + who, [-20, -20, 20, 20], (c) => c.disc(0, 0, 13, COAT[who][0], 1, 16)), X + k * (w * 0.5 - 60), Y + h * 0.035 + k * turn * (w * 0.5 - 60), { turn });
         }
         s.put(hill(r), 0, 0);
       });
