@@ -77,41 +77,33 @@ export async function neverLost(s, base, axe, out) {
   assert.match(p.url(), /\/sound|\/recording/, 'G F left the editor');
   await editor(p);
 
-  // Discard asks, Escape keeps everything.
-  await choose(p, 'File', 'Discard changes');
-  const q = askBox(p); await q.waitFor();
-  assert.match(await q.innerText(), /Discard this recording\?[\s\S]*Everything you’ve recorded or changed since you last saved goes\. You can’t undo this\./);
-  await axe(p, 'Recording editor: the discard question', out);
-  await button(p, 'Keep editing').click(); await q.waitFor({ state: 'detached' });
-  assert.equal(await clips(p), 3);
+  // Nothing to discard: it keeps itself, so File has no Save and no Discard, and leaving asks nothing.
+  const q = askBox(p);
+  await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).click();
+  const file = await p.locator('.document-menu-popup').first().innerText(); assert.doesNotMatch(file, /^Save$|Discard/m); await p.keyboard.press('Escape');
 
-  // Leaving asks too, with all three ways on.
-  await p.locator('.ed-mark .suite-icon').click(); await q.waitFor();
-  for (const name of ['Keep editing', 'Discard recording', 'Save and leave']) await button(p, name).waitFor();
-  await p.keyboard.press('Escape'); await q.waitFor({ state: 'detached' });
-
-  // The draft: written a few seconds after a change, offered after a reload.
+  // Until it is in My Files the draft has it: closed while offline, it is offered after a reload.
+  const line = (on) => p.evaluate((v) => { Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => v }); window.dispatchEvent(new Event(v ? 'online' : 'offline')); }, on);
+  await openNew(p, base, demo, { name: 'Two of us' }); await line(false); await editor(p); await says(p, /You’re offline/);
+  await p.locator('.sx-clip:not(.sfx)').first().click({ position: { x: 200, y: 20 } }); await p.keyboard.press('s'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip:not(.sfx)').length === 2);
   await p.waitForTimeout(3500);
   p.once('dialog', (d) => d.accept());
   await p.goto(`${base}/media/recording/new?as=teacher`);
   await q.waitFor({ timeout: 30000 });
   const offer = await q.innerText();
   assert.match(offer, /Carry on with your unsaved recording\?/);
-  assert.match(offer, /We kept what you were doing today at \d\d:\d\d: “At the café”, 2 tracks, 0:12\./);
-  assert.match(offer, /Kept in this browser until you save or start again\./);
+  assert.match(offer, /We kept what you were doing today at \d\d:\d\d: “Two of us”, 1 track, 0:12\./);
+  assert.match(offer, /Kept in this browser until it’s in My Files, or you start again\./);
   await axe(p, 'Recording editor: the draft question', out);
   await button(p, 'Carry on').click(); await editor(p);
-  assert.equal(await clips(p), 3, 'the split came back');
-  assert.equal(await p.locator('.sx-name').inputValue(), 'At the café');
+  assert.equal(await clips(p), 2, 'the split came back');
+  assert.equal(await p.locator('.sx-name').inputValue(), 'Two of us');
   // The sound itself came back, not only the shape of it.
   await p.locator('.sx-clip:not(.sfx) canvas').first().waitFor();
 
-  // Discarded: gone for good, so nothing is offered next time.
-  await choose(p, 'File', 'Discard changes'); await q.waitFor();
-  await button(p, 'Discard recording').click();
-  await p.waitForURL(/\/media$/);
-  await openReady(p, base, demo);
-  assert.equal(await q.count(), 0, 'A discarded recording must not be offered again');
+  // Carried on with, it goes to My Files, so nothing is offered next time.
+  await p.locator('.ed-mark .suite-icon').click(); await p.waitForURL(/\/media$/, { timeout: 60000 }); await p.locator('.af-row, .af-card', { hasText: 'Two of us' }).first().waitFor();
+  await openReady(p, base, demo, { name: 'At the station' });
   assert.equal(await clips(p), 2);
   await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
 
@@ -125,18 +117,16 @@ export async function neverLost(s, base, axe, out) {
   await p.waitForURL(/\/my-files|\/archive/);
 }
 
-// An uploaded sound opens in the editor from a file or a lesson. It is nowhere else yet, so leaving asks at once.
+// An uploaded sound opens in the editor from a file or a lesson. It is in My Files at once, so leaving asks nothing.
 export async function uploadKept(s, base) {
   const { p } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   await p.goto(`${base}/my-files?as=teacher`); await button(p, '+ New').waitFor({ timeout: 30000 });
   const data = await p.evaluateHandle((bytes) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(bytes)], 'Bus stop.wav', { type: 'audio/wav' })); return d; }, [...wav(4)]);
   for (const type of ['dragenter', 'dragover', 'drop']) await p.locator('.ma-main, main').first().dispatchEvent(type, { dataTransfer: data });
-  await editor(p); const q = askBox(p), box = p.getByRole('dialog', { name: 'Recording editor' });
-  await p.locator('.ed-mark .suite-icon').last().click(); await q.waitFor({ timeout: 10000 });
-  for (const name of ['Discard recording', 'Save and leave']) await button(p, name).waitFor();
-  await button(p, 'Keep editing').click(); await q.waitFor({ state: 'detached' }); assert.equal(await clips(p) > 0, true);
-  await p.locator('.ed-mark .suite-icon').last().click(); await q.waitFor(); await button(p, 'Save and leave').click(); await box.waitFor({ state: 'detached', timeout: 60000 });
+  await editor(p); const box = p.getByRole('dialog', { name: 'Recording editor' });
+  assert.equal(await clips(p) > 0, true); assert.equal(await p.locator('.sx-tools button').count(), 0, 'My Files has nothing more to add it to');
+  await p.locator('.ed-mark .suite-icon').last().click(); await box.waitFor({ state: 'detached', timeout: 60000 }); assert.equal(await askBox(p).count(), 0);
   await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/teacher1/archive/') && v.name === 'Bus stop'));
 }
 
@@ -248,19 +238,12 @@ export async function controlsInReach(s, base, axe, out) {
   await p.keyboard.press('Escape'); await invite.waitFor({ state: 'detached' });
   await body(p); await p.keyboard.press('?'); await p.locator('.sc-panel').waitFor(); await axe(p, 'Recording editor: shortcuts', out); await p.keyboard.press('Escape');
 
-  // Ctrl S asks only what to call it, the first time, and nothing else. Saved, it is back in the list.
-  await openNew(p, base, demo, { name: 'Recording', seconds: 4 }); await editor(p); await body(p);
-  await p.keyboard.press('Control+s');
-  const ask = askBox(p); await ask.getByText('What should it be called?').waitFor(); await axe(p, 'Recording editor: what to call it', out);
-  assert.match(await p.locator('.ask-input').inputValue(), /^Recording, \d{1,2} [A-Z][a-z]+$/, 'a new recording has a name filled in');
-  await p.locator('.ask-input').fill('Second one'); await button(p, 'Save').last().click();
-  await p.getByText('“Second one” is in My Files.').waitFor({ timeout: 60000 }); await p.waitForURL(/\/media$/);
-  await p.locator('.af-row, .af-card', { hasText: 'Second one' }).first().waitFor();
-
-  // An uploaded file has a name already: it is saved under it, with nothing asked.
+  // Ctrl S does nothing a teacher has to answer: it is in My Files already, under its name.
   await openNew(p, base, demo, { name: 'Station announcement', seconds: 4 }); await editor(p); await body(p);
   await p.keyboard.press('Control+s');
-  await p.getByText('“Station announcement” is in My Files.').waitFor({ timeout: 60000 }); await p.waitForURL(/\/media$/);
+  await p.waitForFunction(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith('users/teacher1/archive/') && v.name === 'Station announcement'), null, { timeout: 60000 });
+  assert.equal(await askBox(p).count(), 0); await editor(p);
+  await p.locator('.ed-mark .suite-icon').click(); await p.waitForURL(/\/media$/); await p.locator('.af-row, .af-card', { hasText: 'Station announcement' }).first().waitFor();
 }
 
 export async function replacing(s, base, axe, out) {
@@ -270,10 +253,10 @@ export async function replacing(s, base, axe, out) {
   const { id } = await savedSound(p, demo);
   await p.goto(`${base}/media/recording/${id}?as=teacher`); await editor(p); await body(p);
   await p.getByRole('group', { name: 'Recording script' }).waitFor();
-  // Nothing has changed: there is nothing to save.
-  assert(await p.locator('.sx-tools').getByRole('button', { name: 'Save', exact: true }).isDisabled());
+  // Lessons play it, so a change waits for Update lessons. Nothing has changed yet.
+  assert(await p.locator('.sx-tools').getByRole('button', { name: 'Update lessons', exact: true }).isDisabled());
   await p.getByLabel('Script at 0:00').fill('A table for two, please, by the window.'); await body(p);
-  // Save says where learners will hear it, and asks nothing else.
+  // It says where learners will hear it, and asks nothing else.
   await p.keyboard.press('Control+s');
   const q = askBox(p); await q.waitFor();
   const text = await q.innerText();
@@ -283,7 +266,7 @@ export async function replacing(s, base, axe, out) {
   for (const b of await q.locator('button').all()) { assert.ok(await contrast(b) >= 4.5, `${await b.innerText()} is hard to read`); await reachable(p, b, await b.innerText()); }
   await axe(p, 'Recording editor: replace question', out);
   await button(q, 'Cancel').click(); await q.waitFor({ state: 'detached' });
-  await p.waitForFunction(() => /Save/.test(document.activeElement?.textContent ?? ''));
+  await p.waitForFunction(() => /Update lessons/.test(document.activeElement?.textContent ?? ''));
   await p.keyboard.press('Control+s'); await q.waitFor();
   await button(q, 'Save').click();
   await p.getByText('“At the café” is up to date.').waitFor({ timeout: 60000 });

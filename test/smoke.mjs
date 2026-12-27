@@ -17,6 +17,7 @@ import {chatJourneys} from './chat-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
+import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
@@ -31,6 +32,7 @@ import { boxDrawn } from './pdf-box-drawn.mjs';
 import { boxesOnGaps, gapsToLesson, learnersOnPdf } from './pdf-answers.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
+import { fromTask, keepsItself, notKept, twoPlaces } from './recording-keeps.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -2368,9 +2370,13 @@ const J = {
   },
   'Tuesday wishlist: Resources columns, full width and cut move':async b=>{const s=await session(b,{owner:true});await resourcesLayout(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: Cut in ordinary fields preserves text':async b=>{const s=await session(b,{owner:true});await fieldCut(s,BASE,axe,A11Y_FOUND);return s;},
-  'Recording editor: unsaved work is asked about, kept as a draft and offered again':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
-  'Recording editor: an uploaded sound is asked about before it is left':async b=>{const s=await session(b);await uploadKept(s,BASE);return s;},
+  'Recording editor: a draft until it is in My Files, offered again after a crash':async b=>{const s=await session(b);await neverLost(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: an uploaded sound is in My Files before it is left':async b=>{const s=await session(b);await uploadKept(s,BASE);return s;},
   'Record together: the invitation has a link in the chat, and no raw address on Home':async b=>{const s=await session(b);await invitation(s,BASE);return s;},
+  'Recording editor: a recording keeps itself in My Files, once, with its tracks':async b=>{const s=await session(b);await keepsItself(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: when it can’t be kept: offline, no space, a slow connection':async b=>{const s=await session(b);await notKept(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: made for a task, it is in My Files and Add puts it in the task':async b=>{const s=await session(b);await fromTask(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: two tabs, deleted elsewhere, and lessons that play it':async b=>{const s=await session(b);await twoPlaces(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: Delete, volume, lines, script, dragging, menus and Ctrl S':async b=>{const s=await session(b);await controlsInReach(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: the whole of an edit from the keyboard':async b=>{const s=await session(b);await keyboardOnly(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: Shift Delete, zoom that keeps its place, and effects to search':async b=>{const s=await session(b);await quickEdits(s,BASE,axe,A11Y_FOUND);return s;},
@@ -2410,6 +2416,9 @@ const J = {
   'Minigames: the start page has a tile for every game, word sets to start from, and your own games':async b=>{const s=await session(b);return minigamesHome(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a game’s page, its words and settings, saved on their own, at every size':async b=>{const s=await session(b);return minigameFile(s,BASE,axe,A11Y_FOUND);},
   'Fast typing: Enter and Tab go on to a new row or box, and no letter is lost':async b=>{const s=await session(b);return typingAhead(s,BASE);},
+  'Minigames before Play: every game shows its own first scene, sharp, and keeps nothing running':async b=>{const s=await session(b);return beforePlay(s,BASE,axe,A11Y_FOUND);},
+  'Minigames before Play: several in a lesson are drawn one at a time':async b=>{const s=await session(b);return manyBefore(s,BASE);},
+  'Minigames: a new one opens with sample words, which give way and aren’t shared by accident':async b=>{const s=await session(b);return sampleWords(s,BASE,axe,A11Y_FOUND);},
   'Minigames: typing and pasting a list, and changing game without losing it':async b=>{const s=await session(b);return minigameTyping(s,BASE);},
   'Minigames: one from My Files goes into a class lesson and a lesson file as a copy of its own':async b=>{const s=await session(b);return ownMinigames(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a link to play without an account, its scores, and its QR code on paper':async b=>{const s=await session(b);return minigameLink(s,BASE,axe,A11Y_FOUND);},
@@ -5297,16 +5306,17 @@ const J = {
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
     await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
     await s.p.getByRole('button',{name:'Mute Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');if(await s.p.locator('.sx-tname',{hasText:'Speaker 1'}).count())throw Error('The empty track a recording starts with stayed beside the song');
-    await s.p.getByRole('button',{name:'Save',exact:true}).click();const naming=s.p.getByRole('dialog').filter({hasText:'What should it be called?'});await naming.getByRole('textbox').fill('Classroom song');await naming.getByRole('button',{name:'Save',exact:true}).click();
+    // It is in My Files before it has a name; its two parts take the name it is given.
     await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.includes('/media/')&&v.stems));
-    // Saving goes on to the recording's own address; the page left behind shows the same tracks for a moment.
-    await s.p.waitForURL(/\/media\/recording\//);await reopened();
+    await s.p.locator('.sx-name').fill('Classroom song');await s.p.keyboard.press('Tab');
+    await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k,v])=>/^users\/teacher1\/archive\//.test(k)&&/^Classroom song/.test(v.name)).length===3);
+    await reopened();
     const saved=await s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return Object.entries(fs).filter(([k,v])=>k.includes('/media/')&&v.stems).map(([k,v])=>({key:k,stems:v.stems}));});if(saved.length!==1)throw Error('Separate tracks were not persisted');
     // The song and its two parts are files; each has its own size, and the song’s doesn’t count the parts again.
     const files=()=>s.p.evaluate(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),size=id=>Object.entries(fs).filter(([k])=>k.includes('/media/'+id+'_p')).reduce((n,[,v])=>n+v.size,0);return Object.entries(fs).filter(([k,v])=>/^users\/teacher1\/archive\//.test(k)&&/song/i.test(v.name)).map(([,v])=>({name:v.name,media:v.home.mediaId,right:Math.abs(v.size-size(v.home.mediaId)*4/3)<2})).sort((a,b)=>a.name.localeCompare(b.name));});
     const three=await files();if(three.map(f=>f.name).join()!=='Classroom song,Classroom song · Sing-along backing,Classroom song · Vocals'||three.some(f=>!f.right))throw Error('The song and its parts in My Files: '+JSON.stringify(three));
-    // Saved again with a marker: nothing about the parts has changed, so they aren’t made or listed twice.
-    await s.p.evaluate(()=>document.activeElement?.blur?.());await s.p.keyboard.press('p');await s.p.locator('.sx-flag').waitFor();await s.p.getByRole('button',{name:'Save',exact:true}).click();await s.p.getByText('“Classroom song” is up to date.').waitFor();
+    // Kept again with a marker: nothing about the parts has changed, so they aren’t made or listed twice.
+    await s.p.locator('.sx-menus').getByRole('menuitem',{name:'Add',exact:true}).click();await s.p.getByRole('menuitem',{name:'Marker'}).first().click();await s.p.locator('.sx-flag').waitFor();await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(v=>v.stems&&/"markers":\[\{/.test(v.project??'')));await s.p.waitForTimeout(800);
     const again=await files(),now=await s.p.evaluate(k=>JSON.parse(localStorage.getItem('mockfs'))[k].stems,saved[0].key);if(JSON.stringify(again)!==JSON.stringify(three)||now.vocals!==saved[0].stems.vocals||now.instrumental!==saved[0].stems.instrumental||!now.vocalsOff)throw Error('Saving again: '+JSON.stringify([again,now]));
     // A first save that fails takes back only what it made itself.
     const left=await s.p.evaluate(async()=>{const api=await import('/src/lib/archive.ts'),keys=()=>Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>/\/media\/|\/archive\//.test(k)).sort().join(),was=keys(),b=new Blob([new Uint8Array(500)]);const made=await api.saveStems('teacher1','user:teacher1','Half saved','',{vocals:b,instrumental:b},[],1),between=keys();await api.dropStems('teacher1',made);return [between!==was,keys()===was];});if(!left[0]||!left[1])throw Error('A save that didn’t finish left parts, or took others: '+left);
@@ -5943,7 +5953,7 @@ const J = {
     await p.locator('.dp-title').first().fill('Trip notes, day two'); await p.goBack(); await see(p, '.af-open:has-text("Trip notes, day two")', 'the new title, saved on leaving');
     return s;
   },
-  'Recordings and video have an address, and leaving saves what is not saved yet': async (b) => {
+  'Recordings and video have an address: a recording keeps itself as it is left, a video asks': async (b) => {
     const s = await session(b); const p = s.p;
     await p.goto(`${BASE}/media`); await see(p, '.af-list, .af-empty', 'Media Editor');
     const id = await p.evaluate(async () => {
@@ -5956,12 +5966,10 @@ const J = {
     const mute = p.getByRole('button', { name: /^Mute/ }).first();
     // Nothing changed: Back just goes back.
     await row.dblclick(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
-    // Something changed: it asks, stays when told to, and saves before it leaves.
-    await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack();
-    await p.getByRole('button', { name: 'Keep editing' }).click(); await name.waitFor();
-    if (!p.url().includes(`/media/recording/${id}`)) throw Error('Keep editing should stay in the editor, at its address.');
-    await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
-    // Video asks the same way (SOW-018).
+    // Something changed: Back takes it to My Files first and asks nothing.
+    await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
+    if (!await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.title === 'Station' && /"mute":true/.test(v.project ?? '')))) throw Error('The change should be in My Files.');
+    // A video is saved by the teacher, so it asks (SOW-018).
     await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await p.waitForTimeout(300); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
   },
@@ -6612,10 +6620,10 @@ const J = {
     await p.locator('.sx-tools').waitFor({ timeout: 30000 });
     const sound = await zones();
     check(sound, 'Recording editor');
-    if (/Saved/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Save') throw Error('Recording editor tools: ' + JSON.stringify(sound));
+    if (/Saved/.test(sound.app) || sound.icon !== 28 || sound.list.map((t) => t.name).join('|') !== 'Update lessons') throw Error('Recording editor tools: ' + JSON.stringify(sound));
     // The rest is in its menus, in the same place as a document’s, and nothing in them is lost.
     const inMenu = async (menu, names) => { await p.locator('.sx-menus').getByRole('menuitem', { name: menu, exact: true }).click(); for (const name of names) await p.getByRole('menuitem', { name }).first().waitFor(); await p.keyboard.press('Escape'); };
-    await inMenu('File', ['Save as a new recording…', 'Download', 'Discard changes']);
+    await inMenu('File', ['Update lessons…', 'Save as a new recording…', 'Download', 'Discard changes']);
     await inMenu('Add', ['Speech…', 'Song…', 'Recording on a new track', 'Recording with others…', 'Marker']);
     await axe(p, 'Recording editor top bar', A11Y_FOUND);
     // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.

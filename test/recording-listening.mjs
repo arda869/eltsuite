@@ -57,16 +57,16 @@ export async function markers(s, base, axe, out) {
   await p.keyboard.type('Play it again?'); await card.getByRole('button', { name: 'Delete' }).click(); await card.waitFor({ state: 'detached' });
   await playhead(p, 12); await p.keyboard.press('p'); await flag(p, 'Marker').waitFor(); // a plain one stays with the teacher
   await quiet(p); await choose(p, 'File', 'Save as a new recording…'); await p.locator('.ask-input').fill('After the film 2'); await button(p, 'Save').last().click();
-  await p.waitForFunction(({ c, n }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.startsWith(`classes/${c}/media/`) && k.split('/').length === 4 && v.pauses?.length).length === n, { c: demo.classId, n: 1 }, { timeout: 60000 });
-  const saved = (await media(p, demo.classId)).find((m) => m.pauses?.length);
+  await p.waitForFunction(({ c, n }) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.startsWith(`classes/${c}/media/`) && k.split('/').length === 4 && v.pauses?.length).length === n, { c: demo.classId, n: 2 }, { timeout: 60000 });
+  const saved = (await media(p, demo.classId)).find((m) => m.pauses?.length && m.title === 'After the film 2');
   assert.deepEqual(saved.pauses.map(({ id: _, ...x }) => x), [{ t: 7, name: 'Maya', ask: 'What does Maya ask Tom?' }]);
   const script = (m) => p.evaluate(({ c, m }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/mediaScripts/${m}`]?.script, { c: demo.classId, m });
   assert.deepEqual((await script(saved.id)).map((l) => [l.who, l.text, l.t, l.e]), (await script(before.id)).map((l) => [l.who, l.text, l.t, l.e]), 'the saved script is as before');
-  assert.equal((await media(p, demo.classId)).find((m) => m.id === before.id).pauses, undefined, 'the first recording isn’t touched');
+  assert.deepEqual((await media(p, demo.classId)).find((m) => m.id === before.id).pauses, saved.pauses, 'the first one kept its own changes first'); assert.equal((await media(p, demo.classId)).filter((m) => /^After the film/.test(m.title) && !/track/.test(m.title)).length, 2);
   // Still there when it is opened again.
   const newId = await p.evaluate((m) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([, v]) => v?.home?.mediaId === m)[0].split('/').pop(), saved.id); assert.notEqual(newId, id);
   await p.goto(`${base}/media/recording/${newId}?as=teacher`); await p.locator('.sx-flag[aria-label="Maya, pause point at 0:07.0"]').waitFor({ timeout: 30000 }); assert.equal(await p.locator('.sx-flag').count(), 2);
-  // Saved over itself with a second pause point, the same sound has both.
+  // With a second pause point, the same sound has both.
   await flag(p, 'Marker').click(); await card.getByRole('switch', { name: 'Pause point' }).check(); await p.keyboard.press('Escape'); await quiet(p); await save(p);
   await p.waitForFunction(({ c, m }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/media/${m}`]?.pauses?.length === 2, { c: demo.classId, m: saved.id }, { timeout: 60000 });
 }
@@ -143,9 +143,10 @@ export async function downloads(s, base, axe, out) {
   await p.setViewportSize({ width: 1440, height: 900 });
   const tracks = [...DIALOGUE.tracks.slice(0, 2), { ...DIALOGUE.tracks[2], clips: [clip('x1', 9.4, 0.5, { src: 'sfx:cups', a: 0, b: 0.5, caption: 'cups and spoons' })] }];
   await openSaved(p, base, demo, { ...DIALOGUE, tracks, markers: [{ id: 'k', t: 7, name: 'Marker 1', pause: true, ask: 'Who speaks?' }] });
-  // Renamed and not saved: the files say the new name.
+  // Renamed: the files say the new name.
   await p.locator('.sx-tname', { hasText: 'Maya' }).click(); await p.locator('.sx-pane').getByLabel('Name').fill('Zoe'); await quiet(p); await p.keyboard.press('Escape');
-  const seconds = await total(p); await p.waitForTimeout(1500); const was = await doc(p);
+  // It keeps itself first, so what is written after that would be a download’s doing.
+  await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v?.home && v.script?.some((l) => l.who === 'Zoe')), null, { timeout: 60000 }); const seconds = await total(p); await p.waitForTimeout(1500); const was = await doc(p);
   // File, then Download: every kind with its size beside it, inside the screen.
   const kinds = async () => { await choose(p, 'File'); await p.locator('.document-menu-popup').getByRole('menuitem', { name: 'Download', exact: true }).click(); await p.locator('.document-submenu').waitFor(); };
   for (const [width, height] of [[1024, 560], [1440, 900]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(200); await kinds(); await inside(p, p.locator('.document-submenu'), `Download at ${width}`); if (width === 1440) await axe(p, 'Recording editor: Download', out); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); }

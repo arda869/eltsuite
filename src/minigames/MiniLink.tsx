@@ -16,7 +16,7 @@ export async function miniSheet(url: string, title: string, game: string) {
 
 const why = (e: unknown, plain: string) => (/(permission-denied|failed-precondition)/.test(String((e as { code?: string })?.code)) ? (e as Error).message : plain);
 
-export function MiniLink({ place, uid, title, game, needs, before }: { place: MiniPlace; uid: string; title: string; game: MiniKind; needs: string; /** Anything still to be kept goes first, so players have it. */ before: () => Promise<unknown> }) {
+export function MiniLink({ place, uid, title, game, needs, sure, before }: { place: MiniPlace; uid: string; title: string; game: MiniKind; needs: string; /** Asked before anyone gets the game: it may still have sample words. */ sure?: () => Promise<boolean>; /** Anything still to be kept goes first, so players have it. */ before: () => Promise<unknown> }) {
   const { share, scores, error, retry } = useMiniLink(place, uid);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [copied, setCopied] = useState(false), [svg, setSvg] = useState('');
   const code = share?.code ?? '', url = code && miniAddress(code);
@@ -30,7 +30,7 @@ export function MiniLink({ place, uid, title, game, needs, before }: { place: Mi
     try { await work(); } catch (e) { setSaid(why(e, plain)); }
     setBusy(false);
   };
-  const on = () => run(async () => { await before(); await linkOn(place); }, 'We couldn’t turn the link on just now. Check your connection and try again.');
+  const on = async () => { if (!(await (sure?.() ?? true))) return; await run(async () => { await before(); await linkOn(place); }, 'We couldn’t turn the link on just now. Check your connection and try again.'); };
   const off = async () => {
     if (await ask('Turn off this link? It stops working at once, and so do QR codes you’ve printed. If you turn it on again, the link is a new one. The scores stay here. You can’t undo this.', { ok: 'Turn off the link', danger: true })) await run(() => linkOff(place), 'We couldn’t turn the link off just now. Check your connection and try again.');
   };

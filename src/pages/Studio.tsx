@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import type { From } from '../lib/openFile';
 import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
-import { changedSince, findUses, loadManifest, lessonTracks, loadTeacherManifest, replaceSound, soundUrl, useArchive, type ArchiveItem, type Manifest } from '../lib/archive';
+import { changedSince, loadManifest, lessonTracks, loadTeacherManifest, replaceSound, soundUrl, useArchive, usesOf, type ArchiveItem, type Manifest } from '../lib/archive';
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
 import { EditorBarYours, EditorMark, useMediaPlace } from '../media/EditorBar';
@@ -74,13 +74,14 @@ function SavedRecording() {
         setManifest(m);
         if (m.kind === 'link' || m.video) return;
         // Saved with its tracks: open each track again, not the mix.
+        let mixOnly = false;
         const saved = parseProject(m.project ?? (m.aiGenerated ? await lessonTracks(classId, mediaId, m) : undefined));
         if (saved) {
           try {
             const opened = await openProject(saved);
             const firstId = Object.keys(opened.sources)[0];
             if (active && firstId) { setSource({ buffer: bufferOf(opened.sources[firstId], opened.rate), name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], opened, way: m.way, aiMade: m.aiGenerated }); return; }
-          } catch { if (active) setStemWarning('Some of the separate tracks are unavailable, so the mixed recording is open instead. It can still be edited and saved.'); }
+          } catch { if (active) setStemWarning('Some of the separate tracks are unavailable, so the mixed recording is open instead. What you change is kept as a new recording, and this one stays as it is.'); mixOnly = true; }
         }
         const url = await soundUrl(classId, mediaId, m);
         const response = await fetch(url);
@@ -91,7 +92,7 @@ function SavedRecording() {
           const read=async(id:string)=>{const manifest=await loadManifest(classId,id);if(!manifest)throw Error('missing stem');const response=await fetch(await soundUrl(classId,id,manifest));if(!response.ok)throw Error('unavailable stem');return decodeSound(await response.blob());};
           const [vocals,instrumental]=await Promise.all([read(m.stems.vocals),read(m.stems.instrumental)]);stems={vocals,instrumental};
         }catch{if(active)setStemWarning('A separate song track is unavailable. The original recording is open and can still be used.');}} 
-        if (active) setSource({ buffer:stems?.vocals||buffer, name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], way: m.way, aiMade: m.aiGenerated && !m.stems,...(stems?{songStems:true,songVocalsMuted:!!m.stems?.vocalsOff,extra:[{name:'Sing-along backing',buffer:stems.instrumental,at:0}]}:{}) });
+        if (active) setSource({ buffer:stems?.vocals||buffer, name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], way: m.way, aiMade: m.aiGenerated && !m.stems, mixOnly,...(stems?{songStems:true,songVocalsMuted:!!m.stems?.vocalsOff,extra:[{name:'Sing-along backing',buffer:stems.instrumental,at:0}]}:{}) });
       } catch (e) { if (active) setError((e as Error).message === 'missing' ? 'gone' : 'failed'); }
     })();
     return () => { active = false; opened.current = ''; };
@@ -108,13 +109,17 @@ function SavedRecording() {
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
     source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(s, __, going) => { showToast(s.mediaId ? `“${s.title}” is in My Files.` : `“${s.title}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}
-    replace={{ name: item.name, uses: () => findUses(item), changed: () => changedSince(classId, mediaId, manifest!), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
+    replace={source.mixOnly && item.id ? undefined : { name: item.name, ...(item.id ? { file: { archiveId: item.id, v: manifest!.v ?? 0 } } : {}), uses: () => usesOf(uid, item), changed: () => changedSince(classId, mediaId, manifest!), run: (blob, meta, progress) => replaceSound(uid, item, blob, meta, progress) }}
   /> : <Loader label="Opening the recording" />}</main></div>;
 }
 
 // A new recording: a blank one that is kept in My Files.
 // ?start=speech or ?start=song opens Make speech or Make song at once, over the blank recording.
+// New… opens another one: each has an editor of its own.
 export function SoundUploadStudio() {
+  return <NewRecording key={useLocation().key} />;
+}
+function NewRecording() {
   const [query] = useSearchParams();
   const start = query.get('start');
   const { user } = useAuth();

@@ -38,19 +38,24 @@ function firstLevel(): Level {
 }
 
 /** Starts a world on this canvas. Fails when the device has no WebGL, and the game shows its plain version. */
-export async function openWorld<A extends { calm: boolean }, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
+export async function openWorld<A extends { calm: boolean; /** Asked between the long parts of the start; false: stop, nobody waits for it any more. */ rest?: () => Promise<boolean> }, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
   const font = await loadFont();
   let level = firstLevel();
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = level > 0; gl.shadowMap.type = T.PCFSoftShadowMap;
   gl.toneMapping = T.NeutralToneMapping;
+  const rest = async () => { if (!api.rest || (await api.rest())) return; gl.dispose(); gl.forceContextLoss(); throw new Error('Not wanted any more'); };
+  await rest();
   const kit = new Kit(font, level === 2, file.look), stage = new Stage(kit, api);
   const pm = new T.PMREMGenerator(gl), around = new RoomEnvironment(), env = pm.fromScene(around, 0.04);
   around.dispose(); pm.dispose();
   stage.scene.environment = env.texture; stage.scene.environmentIntensity = file.around;
+  await rest();
   const upright = (r: Room) => r.frame.h > r.frame.w;
   stage.tall = upright(room);
   const world = file.make(stage);
+  // The card is still pressed while the scene behind it is made ready (cover.ts): the shaders come on their own time.
+  if (api.rest) { await rest(); await gl.compileAsync(stage.scene, stage.cam); await rest(); }
   // The frame's camera, opened out to the whole canvas.
   const lens = stage.cam.clone();
   let at = room, on = false, sized = false;

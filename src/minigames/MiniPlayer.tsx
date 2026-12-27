@@ -16,6 +16,7 @@ import { keyed, MINI_WHOLE } from './together';
 import { ARROWS, choiceOf, notForGame, pressesIt, stepTo, WASD } from '../lib/gameKeys';
 import { Dressed, MiniCloset, pictureFrom, Worn, WornClue, type Closet } from './Worn';
 import { canDraw } from '../lib/canDraw';
+import { coverKey, coverOf, keptCover, quick } from './cover';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import './minigames.css';
@@ -258,6 +259,24 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     } catch (e) { if (!off()) { console.warn('The game is shown without its world.', e); plain(); } }
   }, [api, close, closet, commit, follow, seed]);
 
+  // Before Play: the scene it opens with, drawn once when the card is seen, and drawn again a moment after its words change.
+  const [cover, setCover] = useState<{ of: string; url: string } | null>(null), [seen, setSeen] = useState(false);
+  useEffect(() => { const e = root.current; if (!e || seen) return; const w = new IntersectionObserver((x) => { if (x.some((y) => y.isIntersecting)) setSeen(true); }, { rootMargin: '200px' }); w.observe(e); return () => w.disconnect(); }, [seen, words.length]);
+  const sight = `${game.game}:${look}`, wide = Math.round(size.w / 40), high = Math.round(size.h / 40);
+  useEffect(() => {
+    if (inside || start || !seen || !words.length || !wide || !high || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const was = now.current.play, p = !was || was.d ? newPlay(was?.k || seed, 0, was, game) : was, key = coverKey(game, look, p, room.current), kept = keptCover(key);
+    if (kept) { setCover({ of: sight, url: kept }); return; }
+    let off = false;
+    const wait = window.setTimeout(() => {
+      if (!quick(look)) return;
+      const dress = async () => (closet.look ? (await import('./dressDraw')).dressFor(game, look, closet.picture) : null);
+      void coverOf(key, { game, look, play: p, room: room.current, api: api(p), dress, off: () => off }).then((url) => { if (url && !off) setCover({ of: sight, url }); });
+    }, cover ? 700 : 0);
+    return () => { off = true; window.clearTimeout(wait); };
+  }, [inside, start, seen, wide, high, game, look, seed, closet, play?.go, play?.d]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scene = !inside && cover?.of === sight ? cover.url : '';
+
   const begin = () => {
     if (saidIn(game).length) { const v = voiceNow(); v.warm(); v.prepare(saidIn(game)); }
     setWaiting(false); sounds.current!.warm(); sounds.current!.play('go');
@@ -440,6 +459,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         style={{ '--plate': `${shape.plate.h}px`, '--plate-w': `${shape.plate.w}px`, '--text': `${shape.text}px`, '--col': `${shape.col}px`, ...(shape.card ? { '--cx': `${shape.card.x}px`, '--cy': `${shape.card.y}px`, '--cw': `${shape.card.w}px` } : {}), '--pic': `${shape.pic}px`, '--st': `${size.safe.top}px`, '--sl': `${size.safe.left}px`, '--sr': `${size.safe.right}px`, '--sb': `${size.safe.bottom}px` } as CSSProperties}>
         <span ref={safe} className="mini-safe" aria-hidden="true" />
         <div className={'mini-back' + (playing ? ' is-soft' : WORDLESS.has(`${game.game}:${look}`) ? '' : ' is-signs')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
+        {scene && <div className="mini-scene" aria-hidden="true"><img src={scene} alt="" /></div>}
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
@@ -484,7 +504,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             {hasIt && <span className={'mini-pill' + (has === me ? ' mini-turn' : '')}>{hasIt}</span>}
           </div>
         </>}
-        {!inside && !over && <div className="mini-cover"><div className="mini-card">
+        {!inside && !over && <div className="mini-cover is-start"><div className={'mini-card' + (size.w < 520 ? ' is-narrow' : '')}>
           <h3>{title}</h3>
           <p>{many(words.length, kind.noun)}{timeLeft(game, 0) ? ` · ${clockWords(game.settings.time)}` : ''}</p>
           <p className="mini-how">{kind.touch} <span className="mini-keys">{kind.keys}</span></p>

@@ -337,7 +337,7 @@ export function StudioSession() {
     return (
       <div className="studio">
         <main className="studio-sound">
-          <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the session" onBack={() => setEditing(null)} onSaved={() => { setEditing(null); setSaved(true); }} />
+          <SoundEditor rec={'together:' + id} source={editing} classId={'user:' + me.uid} backLabel="Back to the session" onBack={() => setEditing(null)} onKept={() => setSaved(true)} onSaved={() => { setEditing(null); setSaved(true); }} />
         </main>
       </div>
     );

@@ -4,6 +4,9 @@ const idOf = (p) => p.url().split('/doc/')[1].split(/[?#]/)[0];
 const sideways = async (p, where) => { const x = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (x > 1) throw Error(`${where} scrolls sideways by ${x} px.`); };
 const SIZES = [[1440, 900], [390, 844], [320, 568], [844, 390], [667, 375]];
 
+/** A new game opens with sample words. Cleared, it is an empty one with no name. */
+const fresh = async (p) => { await p.getByRole('button', { name: 'Clear the samples', exact: true }).click(); await p.locator('.mini-sample').waitFor({ state: 'detached' }); await p.waitForFunction(() => /^Untitled minigame( \(\d+\))?$/.test(document.querySelector('.dp-title')?.value)); };
+
 export async function minigamesHome(s, base, axe, found) {
   const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
   // From the apps grid, between Resource Hub and People, and from Search.
@@ -41,7 +44,7 @@ export async function minigamesHome(s, base, axe, found) {
   await p.getByLabel('Group 1', { exact: true }).waitFor(); await p.getByRole('tab', { name: 'Words and groups', exact: true }).waitFor();
   // The list says which game and how many words; rename, copy, delete and undo.
   await p.goto(base + '/minigames'); const row = (t) => p.locator('.af-row', { hasText: t }), menu = (t, item) => p.getByRole('button', { name: `More for ${t}`, exact: true }).click().then(() => p.getByRole('menuitem', { name: item, exact: true }).click());
-  await row('Around town').getByText('Word bridge · 8 words').waitFor(); await row('Untitled minigame').getByText('Speed sort · No words yet').waitFor();
+  await row('Around town').getByText('Word bridge · 8 words').waitFor(); await row('Can you count it?').getByText('Speed sort · 12 words').waitFor();
   await menu('Around town', 'Rename'); await p.getByRole('dialog').or(p.getByRole('alertdialog')).last().getByRole('textbox').fill('Town race'); await p.keyboard.press('Enter'); await row('Town race').waitFor();
   await menu('Town race', 'Make a copy'); await row('Town race (copy)').getByText('Word bridge · 8 words').waitFor();
   await menu('Town race (copy)', 'Delete'); await row('Town race (copy)').waitFor({ state: 'detached' }); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await row('Town race (copy)').waitFor();
@@ -54,7 +57,8 @@ export async function minigameFile(s, base, axe, found) {
   const p = s.p; await p.setViewportSize({ width: 1440, height: 900 });
   await p.goto(base + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Maze run/ }).click(); await p.waitForURL('**/doc/*');
   const id = idOf(p), saved = (f, arg) => p.waitForFunction(([id, f, arg]) => new Function('m', 'arg', 'return ' + f)(JSON.parse(localStorage.getItem('mockfs'))['sharedDocs/' + id], arg), [id, f, arg]);
-  // Empty: it says what the game needs, and takes you to the words.
+  // It opens with samples; cleared, it says what the game needs, and takes you to the words.
+  await fresh(p);
   await p.getByText('Maze run needs 4 words, each with a clue.').waitFor(); await axe(p, 'A new minigame', found);
   await p.getByRole('button', { name: 'Add words', exact: true }).click(); await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Word 1');
   // Typing alone fills it: Enter goes on to the clue, then to the next word.
@@ -101,7 +105,7 @@ export async function minigameTyping(s, base) {
   const at = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label')), on = (label) => p.waitForFunction((l) => document.activeElement?.getAttribute('aria-label') === l, label).catch(async () => { throw Error(`The focus should be in ${label}, not ${await at()}.`); });
   const paste = (label, text) => p.getByLabel(label, { exact: true }).evaluate((e, text) => { const d = new DataTransfer(); d.setData('text/plain', text); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, text);
   const words = async () => (await mini(p, idOf(p)))?.mini.items.filter((i) => i.w || i.c).map((i) => i.w + '|' + i.c).join(' / '), has = async (want) => { for (let n = 0; n < 60; n++) { if (await words() === want) return; await p.waitForTimeout(100); } throw Error(`The list should be “${want}”, not “${await words()}”.`); };
-  await open(/^Pop-ups/); await p.getByRole('button', { name: 'Add words', exact: true }).click(); await on('Word 1');
+  await open(/^Pop-ups/); await fresh(p); await p.getByRole('button', { name: 'Add words', exact: true }).click(); await on('Word 1');
   const top = await p.getByLabel('Word 2', { exact: true }).evaluate((e) => e.getBoundingClientRect().top);
   for (const t of ['lamp', 'It gives light.', 'desk']) { await p.keyboard.type(t, { delay: 5 }); await p.keyboard.press('Tab'); }
   await on('Clue 2'); await has('lamp|It gives light. / desk|');
@@ -116,13 +120,13 @@ export async function minigameTyping(s, base) {
   const all = 'lamp|It gives light. / desk| / ice-cream|It is cold. / lunch|At 12:30. / rug|It lies on the floor.'; await has(all);
   await p.keyboard.press('ControlOrMeta+z'); await has('lamp|It gives light. / desk|'); await p.keyboard.press('ControlOrMeta+y'); await has(all);
   // A quiz: the word game has the right answer, and changing back has every answer again.
-  await open(/^Top prize/); await p.getByLabel('Question, question 1', { exact: true }).click();
+  await open(/^Top prize/); await fresh(p); await p.getByLabel('Question, question 1', { exact: true }).click();
   for (const t of ['He … up at seven.', 'gets', 'get', 'getting', 'is get']) { await p.keyboard.type(t); await p.keyboard.press('Tab'); } await on('Question, question 2');
   const quiz = 'gets | get | getting | is get|He … up at seven.'; await has(quiz);
   const game = async (name) => { await p.getByRole('tab', { name: 'Game', exact: true }).click(); await p.getByRole('radio', { name }).check({ force: true }); };
   await game(/^Pop-ups/); await has('gets|He … up at seven.'); await game(/^Speed sort/); await has('gets|'); await p.getByText('Speed sort needs a group for each word.', { exact: false }).waitFor(); await game(/^Top prize/); await has(quiz);
   // What to change in a Bug hunt stands in whole lines, not a word a line.
-  await p.goto(base + '/minigames'); await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: /^Sentence/ }).click(); await p.locator('.mk-cards').getByRole('button', { name: /^Bug hunt/ }).click(); await p.waitForURL('**/doc/*'); await p.getByLabel('Correct sentence 1', { exact: true }).or(p.locator('.mini-words [data-part="w"]').first()).first().click();
+  await p.goto(base + '/minigames'); await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: /^Sentence/ }).click(); await p.locator('.mk-cards').getByRole('button', { name: /^Bug hunt/ }).click(); await p.waitForURL('**/doc/*'); await fresh(p); await p.getByLabel('Correct sentence 1', { exact: true }).or(p.locator('.mini-words [data-part="w"]').first()).first().click();
   for (const t of ['I go home.', 'I go home.']) { await p.keyboard.type(t); await p.keyboard.press('Tab'); }
   const line = p.locator('.mini-wrong li').first(); await line.waitFor(); const tall = await line.evaluate((e) => ({ h: e.getBoundingClientRect().height, line: parseFloat(getComputedStyle(e).lineHeight) || 20 }));
   if (process.env.MINI_SHOTS) await p.screenshot({ path: `${process.env.MINI_SHOTS}/bugs.png` });
@@ -136,6 +140,7 @@ export async function minigameLink(s, base, axe, found) {
   await p.goto(base + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Pop-ups/ }).click(); await p.waitForURL('**/doc/*');
   const id = idOf(p), share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Share a link to play…', exact: true }).click(); };
   // Without words there is nothing to share yet.
+  await fresh(p);
   await share(); const turnOn = p.getByRole('button', { name: 'Turn on the link', exact: true }); await turnOn.waitFor(); if (!(await turnOn.isDisabled())) throw Error('A game without words can’t have a link.');
   const words = [['lamp', 'It gives light.'], ['desk', 'You work at this.'], ['shelf', 'You put books on this.']];
   await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByLabel('Word 1', { exact: true }).click();
