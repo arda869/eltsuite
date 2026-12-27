@@ -1,3 +1,4 @@
+import { ClassSelect } from '../../components/ClassPick';
 import type { ReactNode } from 'react';
 import { AiExamples } from '../../ai/kit';
 import { NSelect } from '../../components/Select';
@@ -37,12 +38,9 @@ export function Topic({ kind, topic, onTopic, own, onOwn, who, onWho, classes, k
 }
 
 function WhoFor({ who, onWho, classes, song, disabled }: { who: Who; onWho: (w: Who) => void; classes: ClassDoc[]; song: boolean; disabled: boolean }) {
-  const known = !who.classId || classes.some((c) => c.id === who.classId);
+  const picked = classes.find((c) => c.id === who.classId), known = !who.classId || !!picked;
   return <div className="mks-row">
-    <Field label="Who is it for?"><NSelect aria-label="Who is it for?" disabled={disabled} value={known ? who.classId : ''} onChange={(e) => { const c = classes.find((x) => x.id === e.target.value); onWho(c ? whoIn(c) : { ...anyone, level: who.level, ageGroup: who.ageGroup, courseType: who.courseType }); }}>
-      {classes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.level ? ` · ${c.level}` : ''}</option>)}
-      <option value="">{classes.length ? 'Not for a class' : 'Any learners'}</option>
-    </NSelect></Field>
+    <Field label="Who is it for?"><ClassSelect label="Who is it for?" disabled={disabled} classes={classes} last={classes.length ? 'Not for a class' : 'Any learners'} caption={known && who.classId ? [picked?.name, picked?.level].filter(Boolean).join(' · ') : undefined} value={known ? who.classId : ''} onChange={(id) => { const c = classes.find((x) => x.id === id); onWho(c ? whoIn(c) : { ...anyone, level: who.level, ageGroup: who.ageGroup, courseType: who.courseType }); }} /></Field>
     {!who.classId && <>
       <LevelField who={who} onWho={onWho} song={song} disabled={disabled} />
       <Field label="Age group"><NSelect aria-label="Age group" disabled={disabled} value={who.ageGroup} onChange={(e) => onWho({ ...who, ageGroup: e.target.value })}>{AGE_GROUPS.filter((a) => !song || a !== 'Mixed ages').map((a) => <option key={a}>{a}</option>)}</NSelect></Field>

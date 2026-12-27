@@ -126,15 +126,6 @@
 .rh-copy-body { display:grid; grid-template-columns:1fr 1fr; gap:28px; min-height:0; }
 .rh-copy-main,.rh-copy-parts { min-width:0; }
 .rh-copy-body h3:not(:first-child) { margin-top:25px; }
-.rh-class-list { display:flex; flex-direction:column; gap:8px; }
-.rh-class-card { display:flex; align-items:center; gap:11px; width:100%; padding:10px 12px; border:1px solid #e1ded4; border-radius:11px; background:#fff; color:#302e28; text-align:left; cursor:pointer; }
-.rh-class-avatar { display:grid; place-items:center; flex:none; width:37px; height:37px; border-radius:11px; background:var(--rh-chosen); color:var(--rh-word); font:700 18px var(--serif); }
-.rh-class-card span:nth-child(2) { flex:1; min-width:0; }
-.rh-class-card b,.rh-class-card small { display:block; }
-.rh-class-card b { overflow:hidden; font:700 13px var(--sans); text-overflow:ellipsis; white-space:nowrap; }
-.rh-class-card small { margin-top:3px; color:var(--muted); font:500 12px var(--sans); }
-.rh-radio { flex:none; width:17px; height:17px; border:1.5px solid #b7b7a8; border-radius:50%; }
-.rh-class-card.selected .rh-radio { border:5px solid var(--rh-word); background:var(--paper); }
 .rh-copy-class-summary { display:flex; align-items:center; gap:10px; margin-bottom:18px; padding:10px 11px; border:1px solid var(--hair); border-radius:11px; background:var(--surface); }
 .rh-copy-class-summary>span:nth-child(2) { flex:1; min-width:0; }
 .rh-copy-class-summary b,.rh-copy-class-summary small { display:block; }

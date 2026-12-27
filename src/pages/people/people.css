@@ -45,9 +45,9 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 :root[data-theme='dark'] :is(.pp-shell, .pp-mini).is-learner .pp-plus { background: var(--accent); color: #1d1b19; }
 .pp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex: none; margin: 12px 0 0; padding: 0 12px; }
 .pp-chips { display: flex; gap: 2px; min-width: 0; }
-.pp-chips button { height: 30px; padding: 0 9px; border: 0; border-radius: 15px; background: none; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; }
+.pp-chips button { height: 30px; padding: 0 9px; border: 0; border-radius: 8px; background: none; font: 600 13px var(--sans); color: var(--muted); cursor: pointer; white-space: nowrap; }
 .pp-chips button:hover { background: var(--menu-hover); }
-.pp-chips button.on { background: var(--row-on); color: color-mix(in srgb, var(--accent-text) 80%, var(--ink)); }
+.pp-chips button.on { background: var(--row-on); color: var(--ink); }
 /* Message settings opens inside the list's card, under the line it is in. */
 .pp-find, .pp-bar { position: relative; z-index: 3; }
 .pp-side .msg-set { position: static; }

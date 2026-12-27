@@ -100,8 +100,8 @@ export async function pictureAndCode(s, base, axe, found) {
   // The code: from My Files, kept with a class.
   await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Sound or video as a QR code' }).click();
   await p.getByRole('dialog').getByText('At the station').first().click();
-  const cls = p.getByLabel('Keep it with'); await cls.waitFor();
-  if (!(await cls.inputValue())) await cls.selectOption({ index: 1 });
+  const cls = p.getByRole('button', { name: 'Keep it with' }); await cls.waitFor();
+  if ((await cls.innerText()).trim() === 'Choose a class') { await cls.click(); await p.getByRole('option').first().click(); }
   if (axe) await axe(p, 'PDF: a sound as a QR code', found);
   await shot(p, 'qr-window');
   await tool(p, 'Put it on the page').click();

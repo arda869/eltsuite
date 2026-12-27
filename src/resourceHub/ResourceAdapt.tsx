@@ -1,3 +1,4 @@
+import { ClassRows } from '../components/ClassPick';
 import { AiButton } from '../components/AiMark';
 import { useEffect, useRef, useState } from 'react';
 import { WinActions, Window } from '../components/Window';
@@ -138,7 +139,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
         <div className="rh-adapt-body">
           <div className="rh-adapt-setup">
             <h3>1 · Which class?</h3>
-            {classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to adapt this activity.</p> : <div className="rh-adapt-classes" role="group" aria-label="Which class?">{classes.map(row => <button type="button" key={row.id} aria-pressed={classId === row.id} className={`rh-class-card ${classId === row.id ? 'selected' : ''}`} onClick={() => changeRequest(changes, instruction, row.id)} disabled={busy}><span className="rh-class-avatar">{row.name.slice(0, 1).toUpperCase()}</span><span><b>{row.name}</b><small>{row.level || 'Class'} · {row.learnerCount ?? 0} {(row.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}</small></span><span className="rh-radio" aria-hidden="true" /></button>)}</div>}
+            {classes === null ? <p className="rh-muted">Loading your classes…</p> : classes.length === 0 ? <p className="rh-empty">No classes yet. Make a class first, then come back to adapt this activity.</p> : <div className="rh-adapt-classes"><ClassRows label="Which class?" classes={classes} picked={[classId]} onPick={id => changeRequest(changes, instruction, id)} disabled={busy} /></div>}
             {selectedClass && <>
               <h3>2 · Where should it go?</h3>
               <div className="rh-adapt-where" role="radiogroup" aria-label="Where should it go?">

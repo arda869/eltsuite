@@ -1,3 +1,4 @@
+import { ClassSelect } from '../../components/ClassPick';
 import { notice } from '../../schwa/store';
 import { Window } from '../../components/Window';
 import { useEffect, useMemo, useState } from 'react';
@@ -169,7 +170,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
           <div className="ttb-two">
             <div className="field">
               <span>Class</span>
-              <Select label="Class" value={s.classId ?? ''} options={classes.map((x) => ({ v: x.id, label: x.name }))} onChange={pickClass} placeholder="Choose a class" />
+              <ClassSelect value={s.classId ?? ''} classes={classes} onChange={pickClass} />
             </div>
             <div className="field">
               <span>Lesson to teach</span>

@@ -1,9 +1,10 @@
+import { MultiSelect } from '../../components/Select';
+import { ClassSelect } from '../../components/ClassPick';
 import { useState, type CSSProperties } from 'react';
 import { theme } from '../../lib/themes';
 import { addSession, useZones, type Session, type SessionKind } from '../../lib/sessions';
 import { cityOf, clockIn, localZone, sameClock } from '../../lib/tz';
 import { defaultVideo, makeTeamsMeeting, videoLabel, warmTeams, type VideoPrefs } from '../../lib/meetings';
-import { Select, MultiSelect } from '../../components/Select';
 import { UiIcon } from '../../components/UiIcon';
 import { tell } from '../../lib/ask';
 import type { ClassDoc } from '../../lib/classes';
@@ -96,7 +97,7 @@ export function QuickCreate({ start, end, classes, colleagues, lastClass, me, pr
         classes.length ? (
           <div className="ttb-quick-row" style={{ ['--ev' as string]: theme(c?.themeColor).accent } as CSSProperties}>
             <i className="ttb-dot" aria-hidden="true" />
-            <Select label="Class" value={classId} options={classes.map((x) => ({ v: x.id, label: x.name }))} onChange={setClassId} placeholder="Choose a class" />
+            <ClassSelect value={classId} classes={classes} onChange={setClassId} />
           </div>
         ) : (
           <span className="hint">You don’t have any classes yet. Add one first, or make this a meeting.</span>

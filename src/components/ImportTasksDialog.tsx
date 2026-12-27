@@ -1,3 +1,4 @@
+import { ClassSelect } from './ClassPick';
 import { WinActions, Window } from './Window';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { NSelect } from './Select';
@@ -76,14 +77,7 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
         <div className="it-pick">
           <label className="field">
             Class
-            <NSelect value={fromClass} onChange={(e) => setFromClass(e.target.value)}>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.id === classId ? ' (this class)' : ''}
-                </option>
-              ))}
-            </NSelect>
+            <ClassSelect value={fromClass} classes={classes} note={(c) => (c.id === classId ? 'this class' : undefined)} onChange={setFromClass} />
           </label>
           <label className="field">
             Lesson

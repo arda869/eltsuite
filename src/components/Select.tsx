@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 // A drop-down in the app's own style, in place of the browser's: the choice with a chevron, and
 // a list under it with a tick by the current one. Arrow keys, Enter and Escape work.
 
-export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string };
+export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode };
 
 // Keep the menu in the same visual workspace so local light/dark palettes apply.
 // A modal takes priority so its menu stays above the modal scrim.
@@ -16,7 +16,7 @@ const menuHost = (trigger: HTMLElement | null) =>
   trigger?.closest('dialog, [role="dialog"]') ?? trigger?.closest('.dz, .vx, .sx') ?? document.body;
 
 // search: type to narrow the list (a combobox); on by default for long lists.
-export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption, listWidth = 200 }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** The list’s least width, for long words under a narrow button. */ listWidth?: number; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: string }) {
+export function Select<T extends string>({ value, options: all, onChange, label, placeholder = 'Choose…', className = '', disabled, search, id, triggerProps, caption, listWidth = 200 }: { value: T; options: Option<T>[]; onChange: (v: T) => void; label: string; placeholder?: string; className?: string; disabled?: boolean; search?: boolean; id?: string; triggerProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; /** The list’s least width, for long words under a narrow button. */ listWidth?: number; /** Shown on the button in place of the chosen value (a small bar's “Size”). The list still marks the chosen one. */ caption?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const typing = search ?? all.length > 7;
@@ -33,9 +33,11 @@ export function Select<T extends string>({ value, options: all, onChange, label,
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
+    const width = Math.min(Math.max(r.width, listWidth), window.innerWidth - 16);
+    // As wide as it will be before it is measured, or its words wrap and it seems taller than it is.
+    if (list.current) list.current.style.width = width + 'px';
     const h = list.current?.offsetHeight ?? 200;
     const up = r.bottom + 6 + h > window.innerHeight - 8 && r.top > h + 14;
-    const width = Math.min(Math.max(r.width, listWidth), window.innerWidth - 16);
     // Opening upwards, the list keeps its bottom by the button, so typing to find does not leave it floating.
     setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: up ? r.top - 6 - h : r.bottom + 6, width, up, bottom: window.innerHeight - r.top + 6 });
   }, [open]);
@@ -140,19 +142,19 @@ export function Select<T extends string>({ value, options: all, onChange, label,
             {typing && !options.length && <span className="sel-none">Nothing matches.</span>}
             <div id={uid + '-list'} role="listbox" aria-label={label}>
             {options.map((o, i) => (
-              <button key={o.v} id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} data-value={o.v} className={'sel-o' + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
-                <span className="sel-tick" aria-hidden="true">
+              <button key={o.v} id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className={'sel-o' + (o.pic ? ' has-pic' : '') + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
+                {o.pic ?? <span className="sel-tick" aria-hidden="true">
                   {o.icon ? <UiIcon name={o.icon} size={16} /> : o.v === value && (
                     <svg width="12" height="12" viewBox="0 0 12 12">
                       <path d="M2.5 6.3 5 8.7 9.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   )}
-                </span>
+                </span>}
                 <span className="sel-t">
                   {o.label}
                   {o.hint && <span className="hint">{o.hint}</span>}
                 </span>
-              {o.icon && o.v === value && <span className="sel-choice-check" aria-hidden="true">✓</span>}
+              {(o.icon || o.pic) && o.v === value && <span className="sel-choice-check" aria-hidden="true">{o.pic ? <UiIcon name="check" size={16} /> : '✓'}</span>}
               </button>
             ))}
             </div>

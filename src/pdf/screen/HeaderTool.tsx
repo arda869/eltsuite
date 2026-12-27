@@ -1,8 +1,8 @@
+import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useAuth } from '../../lib/auth';
-import { NSelect } from '../../components/Select';
 import type { Stamp } from '../edit/types';
 import type { PageSize } from '../pdfData';
 import { toStack, useSpread } from '../PdfStack';
@@ -46,7 +46,7 @@ export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { heade
       <h3>At the top</h3>
       <Switch label="A line for the name" on={!!header.name} set={(name) => put({ name })} />
       <label className="pds-f"><span>Class</span><input value={cls} maxLength={60} placeholder="B1 Evening" onChange={(e) => setCls(e.target.value)} onBlur={() => cls !== (header.cls ?? '') && put({ cls })} onKeyDown={(e) => e.key === 'Enter' && put({ cls })} /></label>
-      {!!classes?.length && <NSelect aria-label="Use the name of one of your classes" value="" onChange={(e) => { const c = classes.find((x) => x.id === e.target.value); if (c) put({ cls: c.name }); }}><option value="">Use one of your classes…</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NSelect>}
+      {!!classes?.length && <ClassSelect label="Use the name of one of your classes" value="" placeholder="Use one of your classes…" classes={classes} onChange={(id) => { const c = classes.find((x) => x.id === id); if (c) put({ cls: c.name }); }} />}
       <h3>At the foot</h3>
       <label className="pds-f"><span>Unit</span><input value={unit} maxLength={80} placeholder="Unit 6 · Things we keep" onChange={(e) => setUnit(e.target.value)} onBlur={() => unit !== (header.unit ?? '') && put({ unit })} onKeyDown={(e) => e.key === 'Enter' && put({ unit })} /></label>
       <Switch label="Page number" on={!!header.number} set={(number) => put({ number })} />
