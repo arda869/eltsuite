@@ -6,7 +6,8 @@ import { useAuth } from '../lib/auth';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
-import { newMini, type MiniKind } from '../minigames/model';
+import type { MiniKind } from '../minigames/model';
+import { withSamples } from '../minigames/samples';
 import { TOOL, type ToolKind } from '../tools/model';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { MAX_PDF, openPdf } from '../pdf/pdfData';
@@ -51,7 +52,11 @@ export function useMake() {
 
   const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => void run('Making your lesson…', failed('lesson'), (me) => newSharedDoc(me, 'lesson', '', '', { mode })));
   const blankDoc = () => void run('Making your document…', failed('document'), (me) => newSharedDoc(me, 'doc'));
-  const blankMini = (game: MiniKind) => void run('Making your minigame…', failed('minigame'), (me) => newSharedDoc(me, 'minigame', '', '', { mini: newMini(game) }));
+  // It opens with words to play with, which say that they are samples.
+  const blankMini = (game: MiniKind) => void run('Making your minigame…', failed('minigame'), async (me) => {
+    const { sampleSet } = await import('./wordSets'), t = sampleSet(game);
+    return newSharedDoc(me, 'minigame', t.name, '', { mini: withSamples(game, t.name, t.items, t.settings) });
+  });
   const blankTool = (kind: ToolKind) => void run(`Making your ${TOOL[kind].thing}…`, failed(TOOL[kind].thing), (me) => newSharedDoc(me, kind));
   const blankCards = () => void run('Making your cards…', failed('set of cards'), (me) => newSharedDoc(me, 'flash'));
   const fromTemplate = (t: StartTemplate, el: HTMLElement) => {

@@ -43,7 +43,7 @@ export type MiniSettings = {
 // with one of our voices, or the teacher's own. voice.ts plays them, voiceMake.ts makes them.
 export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
 // aside: lists typed for games that need another kind of list (change.ts).
-export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; aside?: Aside };
+export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; aside?: Aside; /** The lines a new game came with (samples.ts). */ sample?: { name: string; lines: string[] } };
 // What a finished game hands back. missed holds the words that took more than one try.
 export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
 

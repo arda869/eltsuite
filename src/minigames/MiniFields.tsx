@@ -12,6 +12,7 @@ import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
 import { MINI_GAMES, MINI_LOOKS, MINI_SETTINGS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { pastedRows, useOneStep } from './pasted';
+import { cleared, isSample, samplesLeft, theirs, typedOver } from './samples';
 import { MiniStyle } from './together';
 import { pictureOf } from './worlds';
 import './mini-fields.css';
@@ -47,8 +48,25 @@ export function leftOut({ game, items }: Pick<MiniGame, 'game' | 'items'>): stri
 
 /** space: where the game's pictures are kept (media.ts). Without it, none can be added. */
 export function MiniWords(p: Fields & { space?: string }) {
-  return kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} left={leftOut(p.game)} /> : <WordList {...p} />;
+  return <><SampleNote {...p} />{kindOf(p.game.game).card ? <QuizFields {...p} most={MOST_WORDS} left={leftOut(p.game)} /> : <WordList key={p.game.sample ? 'sample' : 'own'} {...p} />}</>;
 }
+/** Says which lines are samples, for as long as there are any. */
+function SampleNote({ game, onChange }: Fields) {
+  const left = samplesLeft(game), all = left === game.items.length, now = useRef(game); now.current = game;
+  if (!left) return null;
+  const clear = () => { const was = game; onChange(cleared(game)); showUndo('Cleared the samples.', () => onChange({ ...now.current, items: was.items, sample: was.sample })); };
+  return (
+    <div className="mini-sample">
+      <p>{all ? 'These are samples, so you can try the game. Type over them, or clear them and start your own list.' : left === 1 ? 'One of these is still a sample.' : `${left} of these are still samples.`}</p>
+      <span><button type="button" className="btn small-btn" onClick={clear}>Clear the samples</button><button type="button" className="btn small-btn" onClick={() => onChange(theirs(game))}>Keep them</button></span>
+    </div>
+  );
+}
+/** A sample is chosen whole when its field is opened, so typing takes its place. */
+const chooseAll = (el: EventTarget) => window.setTimeout(() => {
+  const box = (el as HTMLElement).closest?.('.mini-box') ?? document.activeElement?.closest('.mini-box'), field = document.activeElement as HTMLElement | null;
+  if (field?.isContentEditable && (!box || box.contains(field))) window.getSelection()?.selectAllChildren(field);
+}, 60);
 function WordList({ game: given, onChange, space }: Fields & { space?: string }) {
   // Lines saved for another game are shown as they are meant. What is typed here now stays as it is typed.
   const [old] = useState(() => new Set(given.items.filter((i) => unmeant(i, given.game)).map((i) => i.w)));
@@ -72,7 +90,8 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
   const set = (i: number, part: Side, doc: Parameters<typeof withWords>[3], text: string) => {
     const it = now.current.items[i], long = part === 'w' ? most : 160; if (!it) return;
     const kept = doc && docWords(doc).length > long ? shortDoc(doc, long) : doc;
-    swap(i, withWords(it, part, kept ? docWords(kept) : text.slice(0, long), kept));
+    const next = withWords(it, part, kept ? docWords(kept) : text.slice(0, long), kept);
+    swap(i, part === 'w' ? typedOver(now.current, it, next) : next);
   };
   const add = () => { goTo.current = [items.length, 'w']; put([...items, { w: '', c: '' }]); };
   const remove = (i: number) => {
@@ -95,7 +114,9 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
   };
   // Rows from a spreadsheet, or a list of lines, fill the words from here on.
   const fill = (rows: string[][], i: number, part: 'w' | 'c') => {
-    const next = [...items];
+    // A list pasted into the samples takes their place.
+    const next = samplesLeft(game) === items.length ? [] : [...items];
+    if (!next.length) i = 0;
     rows.forEach((r, k) => {
       const was = next[i + k] ?? { w: '', c: '' };
       next[i + k] = r.length > 1 && part === 'w' && !one ? withWords(withWords(was, 'w', r[0].slice(0, most)), 'c', r[1].slice(0, 160)) : withWords(was, part, r[0].slice(0, part === 'w' ? most : 160));
@@ -115,7 +136,7 @@ function WordList({ game: given, onChange, space }: Fields & { space?: string })
   const field = (x: MiniItem, i: number, part: Side) => {
     const name = part === 'w' ? word : clue;
     return (
-      <span className="mini-box" data-side={part} onPasteCapture={(e) => paste(e, i, part)}>
+      <span className="mini-box" data-side={part} data-sample={isSample(game, x) || undefined} onFocusCapture={isSample(game, x) ? (e) => chooseAll(e.target) : undefined} onPasteCapture={(e) => paste(e, i, part)}>
         <CardField tools="marks" lazy ownUndo label={`${name} ${i + 1}`} placeholder={name} name={`${name.toLowerCase()} ${i + 1}`} fieldAttrs={{ 'data-part': part, 'data-one-line': '' }} doc={keptDoc(x, part)} text={x[part]} onChange={(doc, text) => set(i, part, doc, text)} onKey={(e) => key(e, i, part)} />
         {space !== undefined && !(odd && part === 'w') && pictureIn(game.game, part) && !many(x, part) && <PictureOf item={x} game={game.game} side={part} k={partsIn(game.game, part, x)[0]?.k ?? 0} name={nameOf(x, i, part)} space={space} onChange={(it) => swap(i, it)} />}
       </span>

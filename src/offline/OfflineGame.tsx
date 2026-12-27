@@ -1,6 +1,7 @@
 import { useContext, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
 import { MiniStyle } from '../minigames/together';
+import { sureOfSamples } from '../minigames/samples';
 import type { GameSource } from './gameSource';
 
 // Downloading one game as a file, wherever its settings are: a minigame’s own page, a game in a lesson, and the games with
@@ -12,6 +13,7 @@ export function useOfflineGame() {
   const [making, setMaking] = useState(false), on = useRef(false);
   const download = async (game: GameSource) => {
     if (on.current) return;
+    if (game.mini?.sample && !(await sureOfSamples(game.mini, 'Download it'))) return;
     on.current = true; setMaking(true);
     let say = 'We couldn’t download the game just now. Refresh the page and try again. Your game is still here.';
     try { say = await (await import('./export')).downloadOfflineLesson({ game }); } catch { /* said below */ }

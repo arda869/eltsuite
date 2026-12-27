@@ -246,3 +246,6 @@ export const WORD_SETS: WordSetTemplate[] = [...WORDS,
 const CLUE_GAMES: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit'];
 export const CARD_SETS: CardSetTemplate[] = WORD_SETS.filter((t) => CLUE_GAMES.includes(t.game) && t.items.every((i) => i.w && i.c))
   .map(({ id, name, level, group, items }) => ({ app: 'flashcards', id, name, level, group, items, about: `${level}, ${items.length} cards` }));
+
+/** The words a new game of this kind opens with: Jobs where a clue is asked, else the game's first set. */
+export const sampleSet = (game: MiniKind): WordSetTemplate => WORD_SETS.find((t) => (CLUE_GAMES.includes(game) ? t.id === 'jobs' : t.game === game))!;
