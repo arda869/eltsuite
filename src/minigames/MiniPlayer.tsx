@@ -17,7 +17,7 @@ import { keyed, MINI_WHOLE } from './together';
 import { ARROWS, choiceOf, notForGame, pressesIt, stepTo, WASD } from '../lib/gameKeys';
 import { Dressed, MiniCloset, pictureFrom, Worn, WornClue, type Closet } from './Worn';
 import { canDraw } from '../lib/canDraw';
-import { coverKey, coverOf, keptCover, quick } from './cover';
+import { coverKey, coverOf, fetchWorlds, keptCover, quick } from './cover';
 import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
@@ -333,7 +333,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (kept) { setCover({ of: sight, url: kept }); return; }
     let off = false;
     const wait = window.setTimeout(() => {
-      if (!quick(look)) return;
+      if (!quick(look)) { if (canDraw(flat)) fetchWorlds(); return; }
       const dress = async () => (closet.look ? (await import('./dressDraw')).dressFor(game, look, closet.picture) : null);
       void coverOf(key, { game, look, play: p, room: before, api: api(p), dress, off: () => off }).then((url) => { if (url && !off) setCover({ of: sight, url }); });
     }, cover ? 700 : 0);

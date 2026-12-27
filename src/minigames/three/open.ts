@@ -18,6 +18,8 @@ const loadFont = () => (fontOnce ??= Promise.all([
   new TTFLoader().loadAsync('/fonts/lilita/LilitaOne-Regular.ttf').then((d) => new FontLoader().parse(d as unknown as FontData)),
   document.fonts?.load('40px "Lilita One"').catch(() => null), document.fonts?.load('700 40px Karla').catch(() => null), document.fonts?.load('500 40px Fraunces').catch(() => null),
 ]).then(([f]) => f).catch((e) => { fontOnce = null; throw e; }));
+// The letters come while the rest of the game's code is still on its way, not after it.
+void loadFont().catch(() => {});
 
 /** The canvas, and where the frame stands in it, in pixels. */
 export type Room = { w: number; h: number; frame: { x: number; y: number; w: number; h: number } };
