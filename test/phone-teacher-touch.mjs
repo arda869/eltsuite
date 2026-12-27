@@ -29,7 +29,7 @@ async function goesBack(s, BASE) {
   await f.goto(`${BASE}/classes`); await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor();
   // A menu, the apps, and a window with a list open over it: the top one first.
   await lesson(f).getByRole('button', { name: /^More for/ }).tap(); await f.locator('.ctx-sheet').waitFor(); await back(f); assert.equal(await f.locator('.ctx-sheet').count(), 0, 'Back closes a menu');
-  await f.getByRole('button', { name: 'All apps' }).tap(); await f.locator('.apps-grid-menu').waitFor(); await back(f); assert.equal(await f.locator('.apps-grid-menu').count(), 0, 'Back closes the apps');
+  await f.getByRole('button', { name: 'Apps', exact: true }).tap(); await f.locator('.pho-apps').first().waitFor(); await back(f); assert.equal(await f.locator('.pho-apps').count(), 0, 'Back closes the apps');
   await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Who can open it' }).tap(); await f.locator('.sel-list').waitFor();
   await back(f); assert.deepEqual([await f.locator('.sel-list').count(), await windows()], [0, 1], 'the list closes, and the window under it stays');
   await back(f); assert.equal(await windows(), 0, 'then the window'); assert.equal(await where(f), cls, 'and the page stays');
@@ -40,8 +40,8 @@ async function goesBack(s, BASE) {
   await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await more('Share…'); await f.locator('.wn').waitFor(); await f.reload(); await lesson(f).waitFor(); assert.equal(await windows(), 0);
   await back(f); await until(f, 'after a reload, one Back leaves the page', async () => (await where(f)) === '/classes');
   // A link pressed in something open: it goes there, and Back comes to the page it was pressed on, with nothing over it.
-  await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await f.getByRole('button', { name: 'All apps' }).tap(); await f.locator('.apps-grid-menu a[href="/timetable"]').first().tap(); await until(f, 'the link goes nowhere', async () => (await where(f)) === '/timetable');
-  await back(f); assert.equal(await where(f), cls, 'one Back from the link'); assert.equal(await f.locator('.apps-grid-menu').count(), 0);
+  await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await f.getByRole('button', { name: 'Apps', exact: true }).tap(); await f.locator('.pho-apps a[href="/my-files"]').first().tap(); await until(f, 'the link goes nowhere', async () => (await where(f)) === '/my-files');
+  await back(f); assert.equal(await where(f), cls, 'one Back from the link'); assert.equal(await f.locator('.pho-apps').count(), 0);
   // Teaching: a tool closes first, one Back never ends or leaves the lesson, and a second straight after does leave the page.
   await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
   await f.getByRole('button', { name: 'Class tools' }).tap(); await f.locator('.ct-pop').waitFor(); await back(f); assert.equal(await f.locator('.ct-pop').count(), 0, 'Back closes the tools');

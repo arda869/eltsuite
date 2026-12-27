@@ -384,3 +384,16 @@ html:root .sp-results { padding-inline: 4px; }
 html[data-phone] .suite-up { display: block; overflow: hidden; color: var(--muted); font: 500 13px/16px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
 html:root[data-phone] .suite-mark:has(> .pho-back) { gap: 4px; }
 html:root[data-phone] .topbar.suite-topbar .suite-mark > .pho-back { margin-left: -4px; }
+
+/* A phone's start pages and places: Search, Schwa and you, 44 px each to press. The other places are along the bottom
+   (src/components/phone/TeacherPlaces.tsx). */
+html:root[data-phone] .topbar.suite-topbar.is-start { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; }
+html:root[data-phone] .suite-topbar.is-start :is(.sp-pill-label, .sp-pill > kbd) { display: none; }
+html:root[data-phone] .suite-topbar.is-start > .right { gap: 0; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill > .ui-icon { width: 20px; height: 20px; color: var(--ink); }
+html:root[data-phone] .suite-topbar.is-start :is(.sw-spot, .sw-btn) { width: 44px; height: 44px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar { margin: 4px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar::before { content: ''; position: absolute; inset: -4px; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon { position: relative; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon::before { content: ''; position: absolute; inset: -8px; }

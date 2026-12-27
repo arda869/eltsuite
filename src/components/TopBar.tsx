@@ -23,6 +23,7 @@ import { SchwaSpot } from '../schwa/SchwaSpot';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
 import { PhoneBack } from './phone/PhoneBack';
+import { TeacherPlaces } from './phone/TeacherPlaces';
 import { usePhone } from '../lib/useMedia';
 import { Chevron } from './Chevron';
 import { useLeaving } from '../lib/leaving';
@@ -77,9 +78,11 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   // Start pages and places: Search in the middle, then Messages, the apps and you. Inside a file or lesson,
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
+  // On a phone they are along the bottom (TeacherPlaces): the bar keeps Search, Schwa and you.
+  const below = usePhone() && start;
   // A learner's bar is the same on every page (LearnerBar.tsx).
   if (user && profile?.role === 'learner') return <LearnerBar classId={profile.classId} title={here.title ?? app.name} on={onPeople(pathname) ? 'messages' : null}>{children}</LearnerBar>;
-  return (
+  return (<>
     <header className={'topbar suite-topbar' + (here.file ? ' is-file' : '') + (start ? ' is-start' : '') + (!teacher && children ? ' has-tabs' : '') + (className ? ' ' + className : '')}>
       {start ? (
         <div className="bar-left">
@@ -102,13 +105,14 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
         {teacher && !here.file && !here.noApps && <SchwaSpot />}
-        {!here.short && <MessagesButton />}
-        {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
+        {!here.short && !below && <MessagesButton />}
+        {teacher && !!user && !here.noApps && !below && <AppsGridButton current={app.k} />}
         {here.end}
         <AccountMenu />
       </div>
     </header>
-  );
+    {below && !here.noApps && <TeacherPlaces />}
+  </>);
 }
 
 // Every app this person can open, as large tiles behind the apps grid.

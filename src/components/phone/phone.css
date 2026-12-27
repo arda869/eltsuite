@@ -1,11 +1,18 @@
 /* The parts every phone screen shares (index.ts says what each is for). Only phones ever show them. */
-:root { --phone-bar: 0px; --pho-on: var(--app-c, var(--accent)); --pho-on-text: var(--app-deep, var(--accent-text)); }
+:root { --phone-bar: 0px; --pho-on: var(--app-c, var(--accent)); --pho-on-text: color-mix(in srgb, var(--app-deep, var(--accent-text)) 86%, #000); }
 :root[data-theme='dark'] { --pho-on-text: color-mix(in srgb, var(--app-c, var(--accent)) 62%, #fff); }
 html[data-phone][data-phone-bar] { --phone-bar: calc(64px + env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 500px) { html[data-phone][data-phone-bar] { --phone-bar: calc(48px + env(safe-area-inset-bottom)); } }
 html[data-phone][data-keyboard] { --phone-bar: 0px; }
-html[data-phone-bar] body { padding-bottom: var(--phone-bar); }
-html[data-phone-main] body { padding-bottom: calc(var(--phone-bar) + 88px); }
+/* A page that scrolls inside itself (frame.css) ends above the bar, and its last row clear of the main button. */
+html[data-phone][data-phone-bar] body { --suite-dock-space: var(--phone-bar); }
+html[data-phone][data-phone-main] :is(.shell:not(.wide, .ttb-shell, :has(> .page-frame)), .dp)::after { content: ''; flex: none; display: block; height: 88px; }
+html:root[data-phone][data-phone-main] .shell.shell > .page-frame { padding-bottom: 88px; }
+/* What floats at the foot of a page is above the bar, and above the main button where there is one. */
+html[data-phone] { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); }
+html[data-phone][data-phone-main]:not([data-keyboard]) { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 88px); }
+html:root:is([data-phone-bar], [data-phone-main])[data-phone] :is(.undo-toast-wrap, .wn-toast-wrap, .conn-banner, .update-banner, .toasts, .fj, .ma-toast, .hq-toast, .spelling-toast, .paste-notes-wrap, .gs-guide, .ttb-toast) { bottom: var(--pho-foot); }
+html:root[data-phone-bar][data-phone] .ma-fab { bottom: calc(var(--phone-bar) + 16px); }
 
 /* The bar along the bottom */
 .pho-bar { position: fixed; inset: auto 0 0; z-index: 60; box-sizing: border-box; height: var(--phone-bar); padding: 6px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; border-top: 1px solid var(--hair); background: var(--paper); }
@@ -26,7 +33,7 @@ html:root .pho-back { flex: none; display: grid; place-items: center; box-sizing
 html:root .pho-back:active { background: var(--menu-hover); }
 
 /* The main button */
-.pho-main { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); z-index: 45; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 56px; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 18px; background: var(--app-deep, var(--accent-strong, #9c6644)); color: #fff; font: 600 16px/1 var(--sans); box-shadow: 0 6px 18px rgba(60, 40, 20, .24); cursor: pointer; }
+.pho-main { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); z-index: 45; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 56px; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 18px; background: var(--pho-main, var(--app-deep, var(--accent-strong, #9c6644))); color: #fff; font: 600 16px/1 var(--sans); box-shadow: 0 6px 18px rgba(60, 40, 20, .24); cursor: pointer; }
 .pho-main > span { display: inline-block; max-width: 200px; margin-left: 8px; overflow: hidden; white-space: nowrap; line-height: 1.3; }
 .pho-main.is-small { padding: 0 17px; } .pho-main.is-small > span { display: none; }
 html[data-keyboard] .pho-main { display: none; }

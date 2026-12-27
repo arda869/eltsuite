@@ -22,6 +22,7 @@ import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
+import { PhoneMain, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
@@ -103,7 +104,7 @@ const store = {
     }
   },
 };
-const NARROW = '(max-width: 700px)';
+const NARROW = '(max-width: 700px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)'; // a phone on its side too
 const narrowNow = () => window.matchMedia(NARROW).matches;
 function useNarrow() {
   const [n, setN] = useState(narrowNow);
@@ -171,7 +172,7 @@ function Week() {
   const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const narrow = useNarrow();
+  const narrow = useNarrow(), phone = usePhone();
   // Phones show a day, three days or the schedule; weeks and months need a bigger screen.
   useEffect(() => {
     if (narrow && (view === 'week' || view === 'month')) setViewNow('day');
@@ -551,9 +552,9 @@ function Week() {
             )}
           </div>
         </section>
-        <button type="button" className="ttb-fab" aria-label="New" onClick={addNew}>
+        {phone ? <PhoneMain label="Add" onClick={addNew} /> : <button type="button" className="ttb-fab" aria-label="New" onClick={addNew}>
           <UiIcon name="plus" size={24} />
-        </button>
+        </button>}
       </main>
       {pending && (
         <Pop key={pending.start + ':' + pending.end} at={pending.at} label="Add to the calendar" onClose={() => setPending(null)} width={340} className="ttb-pop-quick">
