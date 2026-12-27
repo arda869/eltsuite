@@ -186,5 +186,6 @@ export function creditsOf(p: VideoProject, assets: Pick<VideoAsset, "id" | "name
     const a = by.get(c.asset);
     return a?.credit || (a?.provenance ? `“${a.name}”, made with AI in ELT Suite` : "");
   });
-  return [...new Set(lines.filter(Boolean))];
+  // A finished video used in another one brings all its lines.
+  return [...new Set(lines.flatMap((l) => l.split("\n")).filter(Boolean))];
 }

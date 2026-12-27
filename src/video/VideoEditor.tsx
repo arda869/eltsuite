@@ -133,7 +133,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     () =>
       (archive ?? [])
         .filter((a) => a.home && !a.link && !a.deletedAt && ["video", "audio", "image"].includes(a.kind))
-        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: a.kind as VideoAsset["kind"], type: "", size: a.size, parts: 1, duration: a.duration ?? 0, description: "", voice: "", org: "", readers: [], createdAt: 0, ready: true, credit: a.credit })),
+        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: a.kind as VideoAsset["kind"], type: "", size: a.size, parts: 1, duration: a.duration ?? 0, description: "", voice: "", org: "", readers: [], createdAt: 0, ready: true, credit: a.credit || a.credits?.join("\n") })),
     [archive],
   );
   const assets = useMemo(() => [...library, ...filed], [library, filed]);

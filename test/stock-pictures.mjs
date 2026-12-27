@@ -150,5 +150,60 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
       await l.ctx.close();
       return s;
     },
+    'Stock videos: find one in the Media Editor, add it, and its credit is in the finished video’s details': async (b) => {
+      const s = await session(b), p = s.p;
+      await guard(s.ctx, s.errors);
+      await p.setViewportSize({ width: 1440, height: 900 });
+      const openAdd = async () => {
+        await p.getByRole('button', { name: 'Upload a video, picture or sound', exact: true }).click();
+        const win = p.getByRole('dialog', { name: 'Add a video, picture or sound' });
+        await win.waitFor();
+        return win;
+      };
+      await p.goto(`${BASE}/media/video/new`);
+      let win = await openAdd();
+      if (await win.getByText('Stock videos and pictures', { exact: true }).count()) throw Error('Stock shows with no key');
+      await PUT(p, 'admin/stock', KEYED);
+      await win.getByText('Stock videos and pictures', { exact: true }).click();
+      const kinds = (await win.getByRole('radio').allInnerTexts()).map((x) => x.trim()).join();
+      if (kinds !== 'Videos,Photos,Drawings') throw Error('What it can look for: ' + kinds);
+      const box = win.getByLabel('Search stock videos and pictures');
+      await box.fill('rain');
+      await box.press('Enter');
+      const tiles = win.locator('.inline-image-list button');
+      await tiles.nth(11).waitFor();
+      if (await tiles.first().locator('.ps-time').innerText() !== '0:08') throw Error('A video says how long it is');
+      await axe(p, 'Stock videos, results at 1440');
+      await p.setViewportSize({ width: 390, height: 844 });
+      await axe(p, 'Stock videos, results at 390');
+      await p.setViewportSize({ width: 1440, height: 900 });
+      // No room: the reason shows, the window stays and nothing is added.
+      await p.evaluate(() => localStorage.setItem('mockStockCopy', 'space'));
+      await tiles.first().click();
+      await win.getByRole('alert').filter({ hasText: 'There may not be enough space' }).waitFor();
+      await p.evaluate(() => localStorage.removeItem('mockStockCopy'));
+      await tiles.first().click();
+      await win.waitFor({ state: 'detached', timeout: 30000 });
+      await p.locator('.sx-tl .sx-clip').first().waitFor();
+      await p.locator('.vx-credit', { hasText: 'via Pixabay. Source: https://pixabay.com/videos/stand-in-300/' }).waitFor();
+      const kept = await p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^videoAssets\/stock_[^/]+$/.test(k) && v.ready));
+      if (kept.length !== 1 || !kept[0][1].credit.includes('Pixabay Content License')) throw Error('One file, with its credit: ' + JSON.stringify(kept));
+      // The finished video has the credit in its details, and it can be copied.
+      await p.getByLabel('Video name').fill('Rainy day');
+      await p.getByRole('button', { name: 'Finish', exact: true }).click();
+      const w = p.getByRole('dialog', { name: 'Finish the video' });
+      await w.waitFor();
+      if (!await w.getByLabel(/Add to My Files/).isChecked()) await w.getByLabel(/Add to My Files/).click();
+      if (await w.getByLabel(/Download a copy/).isChecked()) await w.getByLabel(/Download a copy/).click();
+      await w.getByRole('button', { name: 'Make the video' }).click();
+      await p.locator('.ed-note', { hasText: 'Your video is ready.' }).waitFor({ timeout: 90000 });
+      const made = await p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^users\/teacher1\/archive\/[^/]+$/.test(k) && v.videoProject).map(([, v]) => v));
+      const film = made.find((v) => v.name === 'Rainy day');
+      if (film?.credits?.length !== 1 || film.credits[0] !== kept[0][1].credit) throw Error('The finished video’s credits: ' + JSON.stringify(film?.credits));
+      // A recording has none of this.
+      await p.goto(`${BASE}/media/recording/new`);
+      await p.locator('.sx-tools').waitFor();
+      if (await p.getByText(/stock/i).count()) throw Error('Recording mode must not offer stock');
+    },
   };
 };
