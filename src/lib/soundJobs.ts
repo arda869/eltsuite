@@ -44,7 +44,7 @@ async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[
   let mine = helpers.find((x) => !x.busy);
   while (!mine && helpers.length >= MOST) { await new Promise<void>((r) => (later ? lateQueue : queue).push(r)); mine = helpers.find((x) => !x.busy); }
   if (!mine) {
-    try { const made = { h: new Helper(() => { broken = true; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
+    try { const made = { h: new Helper(() => { broken = navigator.onLine !== false; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
     catch { broken = true; throw new Error('no-worker'); }
   }
   mine.busy = true;
@@ -103,6 +103,8 @@ export async function stretched(x: Float32Array, rate: number, speed: number, pr
   }
 }
 
+/** The maker of MP3s, here before it is needed: without a connection it couldn't be fetched any more. */
+export const mp3Ready = () => void import('./mp3Parts').catch(() => {});
 // One stretch of a sound as MP3. `get` makes it ready when its turn comes, so only a few are in memory at once.
 export async function mp3Part(get: () => Promise<Float32Array>, rate: number, kbps: number, part: Mp3Part, later = false): Promise<Uint8Array> {
   try {
