@@ -10,6 +10,7 @@ import { UiIcon } from '../components/UiIcon';
 import { FloatBy } from '../components/FloatBy';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { broadcast, useLiveAudio } from '../lib/liveAudio';
+import { NotUpYet, SoundComing } from './SoundComing';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
@@ -49,6 +50,7 @@ export type Engine = { vocalsOn?:boolean;setVocalsOn?:(on:boolean)=>void;
   setVolume: (v: number) => void;
   broken?: boolean; // the file itself couldn't be loaded; retry asks for it again
   retry?: () => void;
+  coming?: Manifest; // it is in the lesson and still on its way up
   m: Manifest | null | undefined;
   ready: boolean;
   playing: boolean;
@@ -71,7 +73,8 @@ export type Engine = { vocalsOn?:boolean;setVocalsOn?:(on:boolean)=>void;
 
 export function useEngine(classId: string, mediaId: string, given?: Manifest | null): Engine {
   const live = useManifest(given !== undefined ? '' : classId, given !== undefined ? '' : mediaId);
-  const m = given !== undefined ? given : live;
+  const known = given !== undefined ? given : live, coming = known?.coming ? known : undefined;
+  const m = coming ? null : known;
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -124,7 +127,11 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     media.oncanplay = () => setReady(true);
     // A page in the background gets no animation frames, but the sound plays on.
     media.ontimeupdate = () => { if (document.hidden && !media.paused) setTime(media.currentTime); };
+    // A voice note in a chat and this never play at once.
+    const other = (e: Event) => { if ((e as CustomEvent).detail === 'voice') media.pause(); };
+    window.addEventListener('elt:sound', other);
     media.onplay = () => {
+      window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'player' }));
       setPlaying(true);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
@@ -146,6 +153,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
     );
     return () => {
       cancelled = true;
+      window.removeEventListener('elt:sound', other);
       cancelAnimationFrame(raf);
       media.pause();
       media.removeAttribute('src');
@@ -270,7 +278,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
   }, []);
   const media = useCallback(() => el.current, []);
   const host = useCallback((h: HTMLElement | null) => setHostEl(h), []);
-  return { vocalsOn,setVocalsOn:chooseVocals,m, ready, playing, time, duration, ends, error, broken, retry, video, host, play, pause, seek, rate, setRate, volume, setVolume, duck, muted, setMuted, media };
+  return { vocalsOn,setVocalsOn:chooseVocals,m, coming, ready, playing, time, duration, ends, error, broken, retry, video, host, play, pause, seek, rate, setRate, volume, setVolume, duck, muted, setMuted, media };
 }
 
 // ------------------------------------------------------------------ the sound wave
@@ -767,6 +775,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // A learner can't check a file or its address: only try it again.
   const problem = e.broken && !teacher ? <>We couldn’t play this. Check your connection and try again. <button type="button" className="btn small-btn" onClick={e.retry}>Try again</button></> : e.error;
   if (e.m === undefined) return inline ? <span className="mp mp-wait" /> : <div className="mp mp-wait" />;
+  if (e.coming) return <SoundComing classId={classId} mediaId={mediaId} m={e.coming} teacher={!!teacher} inline={inline} />;
   if (e.m === null) return inline ? <span className="mp mp-missing">This sound or video is no longer in this class.</span> : <div className="mp mp-missing">This sound or video is no longer in this class.</div>;
   const name = title || e.m.title || (e.video ? 'Video' : 'Listening');
   // Only phrasing elements here, so a video remains valid inside a paragraph or dialogue line.
@@ -862,6 +871,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
           <Karaoke lines={lines} time={e.time} duration={e.duration || e.m.duration || 0} onSeek={(t) => (e.seek(t), !e.playing && !used && e.play())} />
         </>
       )}
+      {teacher && <NotUpYet classId={classId} mediaId={mediaId} />}
       {scriptStatus}
       {canToggleScript && (
         <button type="button" className="mp-script-btn" aria-expanded={!!showScript} onClick={() => setOpen(!showScript)}>

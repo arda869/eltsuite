@@ -61,11 +61,11 @@ try {
   await t.evaluate(() => localStorage.setItem('mockSpoken', 'down')); await b.evaluate(() => { sessionStorage.clear(); }); await b.reload(); await slow.waitFor();
   await slow.getByRole('button', { name: 'Listen', exact: true }).click(); await slow.getByText('We couldn’t get the sound just now. Try again.').waitFor(); await slow.getByText('2 plays left', { exact: false }).waitFor();
   await two.getByRole('button', { name: 'Listen' }).first().click(); await two.getByText('We couldn’t get the sound just now. Try again.').waitFor(); await shot(b, 'dictation-no-sound');
-  await slow.getByRole('button', { name: 'Skip this one' }).click(); await slow.getByText('You skipped this one.', { exact: false }).waitFor();
-  await two.getByRole('button', { name: 'Skip this one' }).click(); await two.getByRole('button', { name: 'bed', exact: true }).click();
+  await slow.getByRole('button', { name: 'Skip the sentence' }).click(); await slow.getByText('You skipped the sentence.', { exact: false }).waitFor();
+  await two.getByRole('button', { name: 'Skip the word' }).click(); await two.getByRole('button', { name: 'bed', exact: true }).click();
   const kept = async () => t.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('mockfs')))); await until(async () => /"noSound":true/.test(await kept()), 'the skip to be kept');
   await b.getByRole('button', { name: 'Check answers', exact: true }).click();
-  await slow.getByText('No sound, so this one isn’t marked.').waitFor(); await two.getByText('No sound, so this one isn’t marked.').waitFor(); await shot(b, 'dictation-skipped-checked');
+  await slow.getByText('There was no sound, so the sentence isn’t marked.').waitFor(); await two.getByText('There was no sound, so the word isn’t marked.').waitFor(); await shot(b, 'dictation-skipped-checked');
   assert.equal(await b.getByText('will check', { exact: false }).count(), 0, 'nobody is asked to mark it either');
   assert.equal(await b.locator('[data-qid="dict"] .wrong, [data-qid="pairs"] .wrong').count(), 0, 'nothing is wrong for want of a sound');
   await b.close();

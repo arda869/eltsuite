@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useParams } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
 import { askThrough } from '../lib/aiVoice';
-import { miniNeeds } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { MiniPlayer } from '../minigames/MiniPlayer';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
 import { checkNickname, guestSounds, openGuest, sendResult } from '../minigames/share';

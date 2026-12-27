@@ -1,0 +1,87 @@
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AppSetupDialog } from '../../components/AppSetup';
+import { NSelect } from '../../components/Select';
+import { TopBar } from '../../components/TopBar';
+import { UiIcon } from '../../components/UiIcon';
+import { AFTER, chime, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../../lib/chat';
+import { useLeaving } from '../../lib/leaving';
+import { useDismiss } from '../../lib/useDismiss';
+
+// Sounds, and (for teachers) an email when messages wait unread.
+export function MsgSettings({ uid }: { uid: string }) {
+  const [open, setOpen] = useState(false);
+  const [sounds, setS] = useState(soundsOn());
+  const [appOpen, setAppOpen] = useState(false);
+  const prefs = useMsgPrefs(uid || undefined);
+  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
+  useLeaving(menu, open);
+  return (
+    <span className="msg-set" ref={ref}>
+      {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
+      <button type="button" className="cd-icon" aria-label="Message settings" data-tip="Sounds, read receipts and email" onClick={() => setOpen((o) => !o)}>
+        <UiIcon name="bell" size={15} />
+      </button>
+      {open && (
+        <span ref={menu} className="menu msg-set-menu" role="menu">
+          <label className="switch-row">
+            <span>
+              Sounds
+              <span className="hint">A soft chime when a message comes in</span>
+            </span>
+            <input type="checkbox" checked={sounds} onChange={(e) => (setSounds(e.target.checked), setS(e.target.checked), e.target.checked && chime('in'))} />
+          </label>
+          <button type="button" className="btn link small msg-push-link" onClick={() => (setAppOpen(true), setOpen(false))}>
+            Notifications on this device…
+          </button>
+          {uid && (
+            <>
+              <label className="switch-row">
+                <span>
+                  Read receipts
+                  <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read, and you don’t see when others have'}</span>
+                </span>
+                <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
+              </label>
+              <label className="switch-row">
+                <span>
+                  Email me about unread messages
+                  <span className="hint">A short summary of what’s waiting</span>
+                </span>
+                <input type="checkbox" checked={prefs.email} onChange={(e) => saveMsgPrefs(uid, { email: e.target.checked, after: prefs.after })} />
+              </label>
+              {prefs.email && (
+                <label className="field msg-after">
+                  When they stay unread for
+                  <NSelect aria-label="When they stay unread for" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
+                    {AFTER.map(([m, l]) => (
+                      <option key={m} value={m}>
+                        {l}
+                      </option>
+                    ))}
+                  </NSelect>
+                </label>
+              )}
+            </>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function PrivateMessages() {
+  return (
+    <div className="shell">
+      <TopBar />
+      <div className="msg-empty msg-private">
+        <UiIcon name="lock" size={30} />
+        <strong>Messages are private</strong>
+        <span className="hint">Learners’ messages are only for the people in each chat. Viewing as a learner doesn’t open them, and teachers can’t read them.</span>
+        <Link className="btn" to="/">
+          Back
+        </Link>
+      </div>
+    </div>
+  );
+}

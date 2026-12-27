@@ -18,6 +18,7 @@ import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
 import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
 import { credit, hubShare } from './brand';
+import { creditLines, CREDITS_TITLE } from './pictureCredits';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
 import { isReading } from '../editor/readingLooks';
@@ -297,6 +298,7 @@ function block(b: Block): string {
   switch (b.kind) {
     // Only slides read these: paper has their activity, cards and answers in places of their own.
     case 'live': return '';
+    case 'activity': return HERE.get(b.at) ?? '';
     case 'form':
       return `<div class="form">${b.title ? `<p class="form-t">${esc(b.title)}</p>` : ''}${b.peer ? '<p class="form-name">Classmate’s name <span class="line"></span></p>' : ''}${b.items.map(formItem).join('')}${b.score ? scorePaperHtml(b.score) : ''}</div>`;
     case 'draw':
@@ -392,11 +394,11 @@ const exNum = (num: number) => STYLE === 'exam' ? `<b class="ex-n"><span class="
 const markBox = (n: number) => `<span class="markbox"><span class="mb-blank"></span><span class="mb-max">${n}</span></span>`;
 
 // Two columns, as on screen: what is before the teacher's Next column and what comes after it, across the page. Young
-// learners' columns stand one under the other on screen, so they do here. A page break in the task, or a side with
-// nothing to print, keeps them one under the other too, as does a task too tall for a page (foldColumns).
+// learners' columns stand one under the other on screen, so they do here. A page break in the task, an activity that
+// needs the page's width (a maze, a board), or a side with nothing to print, keeps them one under the other too, as does a task too tall for a page (foldColumns).
 function sideBySide(t: WsTask): { at: number; wide: boolean } | null {
   const at = t.blocks.findIndex((b) => b.kind === 'nextcolumn'), b = t.blocks[at];
-  if (b?.kind !== 'nextcolumn' || STYLE === 'young' || t.blocks.some((x) => x.kind === 'pagebreak')) return null;
+  if (b?.kind !== 'nextcolumn' || STYLE === 'young' || t.blocks.some((x) => x.kind === 'pagebreak' || (x.kind === 'activity' && isWide(t, x.at)))) return null;
   const has = (list: Block[]) => list.some((x) => block(x).trim());
   return has(t.blocks.slice(0, at)) && has(t.blocks.slice(at + 1)) ? { at, wide: !!b.wide } : null;
 }
@@ -492,6 +494,12 @@ const sheetPieces = (pieces: ActivityPrintPiece[], form: PaperForm) => pieces.fi
 // What learners cut out of an activity that prints in the lesson: the role cards of a case conference.
 const cutPieces = (t: WsTask, c: ActivityConfig) => isInline(t, c) ? activityPieces(t, c).filter((p) => p.cutout) : [];
 
+// A version's sheet: its task with its activities where they stand, then those that end it or have a design of their own.
+const versionHtml = (v: WsTask, no: number) => {
+  const pieces = (at: number) => activityPieces(v, v.activities![at]).filter((p) => !p.teacher).map((p) => p.html);
+  return withActivities(v, (at) => inPieces(pieces(at)), (own, last) => taskUnit(own, no, false) + (v.activities ?? []).map((c, at) => (last.includes(at) || !isInline(v, c) ? pieces(at).join('') : '')).join(''));
+};
+
 /** The worksheets a lesson prints, in order, with their numbers. */
 export function worksheetsOf(items: WsItem[], alone = false): Worksheet[] {
   ALONE = alone;
@@ -509,7 +517,7 @@ export function worksheetsOf(items: WsItem[], alone = false): Worksheet[] {
       done.add(t.family!);
       const letters = family.map((v, n) => versionLetter(v.variant) || String.fromCharCode(65 + n));
       add({ ...base, key: `${t.family}:versions`, title: t.title.trim() || 'Versions', form: VERSIONS_PAPER.form, letters, line: VERSIONS_PAPER.line, each: letters.length > 2 ? 'One set for each group' : VERSIONS_PAPER.each,
-        sheets: () => family.map((v, n) => ({ html: `${taskUnit({ ...v, variant: undefined }, base.taskNo, false)}${(v.activities ?? []).flatMap((c) => activityPieces(v, c)).filter((p) => !p.teacher).map((p) => p.html).join('')}`, form: 'portrait' as const, letter: letters[n] })) });
+        sheets: () => family.map((v, n) => ({ html: versionHtml({ ...v, variant: undefined }, base.taskNo), form: 'portrait' as const, letter: letters[n] })) });
     }
     const own = (t.activities ?? []).filter((c) => (isInline(t, c) ? cutPieces(t, c).length > 0 : kindOf(t, c).form !== 'teacher'));
     const cards = (t.cutouts ?? []).filter((c) => c.cards.length);
@@ -541,7 +549,45 @@ function worksheetLines(t: WsTask, sheets: Worksheet[], num: number): string {
   return [...own, ...words].join('');
 }
 // The activities that print here, in their task.
-const inLesson = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c)).flatMap((c) => activityPieces(t, c).filter((p) => !p.cutout && !p.teacher && (!p.letter || p.letter === 'A')).map((p) => p.html));
+const inLesson = (t: WsTask, only?: number) => (t.activities ?? []).flatMap((c, at) => (isInline(t, c) && (only === undefined || only === at) ? activityPieces(t, c).filter((p) => !p.cutout && !p.teacher && (!p.letter || p.letter === 'A')).map((p) => p.html) : []));
+const isWide = (t: WsTask, at: number) => { const c = t.activities?.[at]; return !!c && isInline(t, c) && WIDE_KINDS.includes(c.kind); };
+const inPieces = (pieces: string[]) => pieces.map((html) => `<div class="pa-piece">${html}</div>`).join('');
+/** What a block holds, changed: a box, a part, panels, a diagram and a table with more than text in its cells. */
+const within = (b: Block, change: (list: Block[]) => Block[]): Block =>
+  b.kind === 'callout' || b.kind === 'subtask' ? { ...b, blocks: change(b.blocks) }
+    : b.kind === 'panels' ? { ...b, panels: b.panels.map((p) => ({ ...p, blocks: change(p.blocks) })) }
+      : b.kind === 'diagram' ? { ...b, cells: b.cells.map((c) => ({ ...c, blocks: change(c.blocks) })) }
+        : b.kind === 'table' && b.cellBlocks ? { ...b, cellBlocks: b.cellBlocks.map((r) => r.map((c) => c && change(c))) } : b;
+/** A task's blocks with its activities where they stand, and only those that print here: one on a worksheet of its own,
+ *  and a box with nothing else in it, leave nothing behind. */
+function activitiesInPlace(t: WsTask, here = (c: ActivityConfig) => isInline(t, c)): Block[] {
+  if (!t.activities?.length) return t.blocks;
+  const keep = (list: Block[]): Block[] => list.flatMap((b): Block[] => {
+    if (b.kind === 'activity') return t.activities![b.at] && here(t.activities![b.at]) ? [b] : [];
+    const own = within(b, keep);
+    const empty = own.kind === 'callout' && b.kind === 'callout' && !!b.blocks.length && !own.blocks.length;
+    return empty && !(isReading(b.box?.style) && (String(b.box?.label ?? '').trim() || b.box?.src)) ? [] : [own];
+  });
+  return keep(t.blocks);
+}
+/** The same for Word, which has a line in the place of each activity. */
+export const wordBlocks = (t: WsTask) => activitiesInPlace(t, (c) => isInline(t, c) && c.kind !== 'speaking');
+// The pieces of the task being printed, by the place of their activity: block() puts each where it stands.
+let HERE = new Map<number, string>();
+/** Prints a task with each activity's pieces where it stands. draw gets the task, and the activities that end it (last):
+ *  they stand under everything, across both columns, and not indented as a part of the task is. */
+function withActivities(t: WsTask, pieces: (at: number) => string, draw: (t: WsTask, last: number[]) => string): string {
+  const last: number[] = [];
+  const ends = (list: Block[]): Block[] => { const b = list.at(-1); if (b?.kind !== 'activity') return list; last.unshift(b.at); return ends(list.slice(0, -1)); };
+  let blocks = ends(activitiesInPlace(t));
+  const left = (list: Block[]): number => list.reduce((n, b) => { let own = b.kind === 'activity' ? 1 : 0; within(b, (inner) => { own += left(inner); return inner; }); return n + own; }, 0);
+  // The only one left ends the last part of the task: it ends the task.
+  const part = blocks.at(-1);
+  if (part?.kind === 'subtask' && part.blocks.at(-1)?.kind === 'activity' && left(blocks) === 1) blocks = [...blocks.slice(0, -1), { ...part, blocks: ends(part.blocks) }];
+  const outer = HERE;
+  HERE = new Map((t.activities ?? []).map((_, at) => [at, last.includes(at) ? '' : pieces(at)]));
+  try { return draw({ ...t, blocks }, last); } finally { HERE = outer; }
+}
 // Learner A's half is in the task; the others' are on the last page of the lesson, and the task says which page.
 const halves = (t: WsTask) => (t.activities ?? []).filter((c) => isInline(t, c) && isPairSheet(c.kind)).flatMap((c) => activityPieces(t, c).filter((p) => p.letter && p.letter !== 'A').map((p) => ({ ...p, key: `${t.id ?? ''}:${c.id}:${p.letter}` })));
 const whoIsWhere = (t: WsTask) => { const others = halves(t); return others.length ? `<p class="ws-ref ab-ref"><span><b>${learnerHtml('A')}</b> This is yours.</span>${others.map((h) => `<span><b>${learnerHtml(h.letter ?? '')}</b> Go to page <b class="ab-page" data-half="${esc(h.key)}">…</b>.</span>`).join('')}</p>` : ''; };
@@ -553,14 +599,12 @@ function halvesSource(tasks: WsTask[], numbers: Map<WsTask, number>, band: strin
 const onlyCards = (t: WsTask) => {
   const said = t.instructions?.trim() || (t.instrRuns ?? []).some((r) => r.t?.trim());
   const own = (t.activities ?? []).filter((c) => c.kind !== 'speaking'), sets = (t.cutouts ?? []).filter((c) => c.cards.length);
-  return !said && !t.blocks.length && own.length + sets.length > 0 && (t.activities ?? []).every((c) => !isInline(t, c) && kindOf(t, c).form === 'cards');
+  return !said && !t.blocks.some((b) => b.kind !== 'activity') && own.length + sets.length > 0 && (t.activities ?? []).every((c) => !isInline(t, c) && kindOf(t, c).form === 'cards');
 };
-/** Whether an activity of this task prints in the lesson itself. */
-export const printsInLesson = (t: WsTask) => (t.activities ?? []).some((c) => isInline(t, c) && c.kind !== 'speaking');
 function wholeTask(t: WsTask, num: number, marks: boolean, sheets: Worksheet[]): string {
-  const pieces = inLesson(t);
-  const attrs = ((t.activities ?? []).some((c) => isInline(t, c) && WIDE_KINDS.includes(c.kind)) ? ' data-wide="1"' : '') + (pieces.length > 1 ? ' data-flow="1"' : '');
-  return taskUnit(t, num, marks, worksheetLines(t, sheets, num) + whoIsWhere(t), pieces.map((html) => `<div class="pa-piece">${html}</div>`).join(''), attrs);
+  const attrs = ((t.activities ?? []).some((_, at) => isWide(t, at)) ? ' data-wide="1"' : '') + (inLesson(t).length > 1 ? ' data-flow="1"' : '');
+  const pieces = (at: number) => inPieces(inLesson(t, at));
+  return withActivities(t, pieces, (own, last) => taskUnit(own, num, marks, worksheetLines(t, sheets, num) + whoIsWhere(t), last.map(pieces).join(''), attrs));
 }
 // A task in versions: its instruction once, and who takes which worksheet.
 const familyTask = (t: WsTask, num: number, sheets: Worksheet[]) => taskUnit({ ...t, variant: undefined, blocks: [] }, num, false, worksheetLines(t, sheets, num));
@@ -716,7 +760,7 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(${cols}, 1fr); column-gap: ${L.gap}mm; padding: ${L.pad}mm var(--side) 0; }
 .later > .cols { padding-top: var(--side); }
 .col { height: 100%; overflow: hidden; }
-.ws-credit { margin-top: 6mm; padding-top: 2.5mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; }
+.ws-credit.ws-credit { padding: 2.5mm 0 .6mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; } .ws-credit.ws-credit.more { padding-top: 0; border-top: 0; } .ws-credit span { overflow-wrap: anywhere; } .ws-credit a { color: inherit; text-decoration: none; }
 .foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: ${small ? 11 : 14}mm; padding-left: var(--side); font: 500 6.8pt Karla, sans-serif; color: #4b4843; }
 .foot-l { display: flex; flex-direction: column; gap: .5mm; min-width: 0; padding-right: 4mm; }
 .foot-note { font: 400 5.6pt/1.3 Karla, sans-serif; color: #8a847d; }
@@ -798,6 +842,9 @@ table.puzzle td i { position: absolute; top: .2mm; left: .5mm; font: 700 5pt Kar
 .ex-body > .pa-piece { margin: 1mm 0 0; --pa-w: ${room(pw - 2 * L.side - 6)}mm;${opts.lessonStyle === 'young' ? ' margin-left: -5mm;' : opts.lessonStyle === 'exam' ? ' margin-left: 5.8mm;' : ''} }
 .ex-body > .pa-piece:has(.pa-timer-line) { margin-left: 0; }
 .ex-body > .pa-piece:not(:first-child) { margin-top: 3mm; } .ex-body > .pa-piece + .pa-piece { margin-top: 5mm; }
+/* What comes after it, and one in a part of the task, a box or a column: as wide as what it is in. */
+.ex-body .pa-piece:not(:last-child) { margin-bottom: 3mm; }
+.ex-body :is(.subex-b, .callout, .ws-box) .pa-piece { --pa-w: ${room(pw - 2 * L.side - 20)}mm; margin-top: 2mm; } .ex-body .ws-two .pa-piece { --pa-w: ${room((pw - 2 * L.side) / 2 - 8)}mm; }
 
 /* A worksheet of its own: the lesson's header band on its first page, with its number, its task and how many to
    print above the title. */
@@ -1108,7 +1155,8 @@ function inlineHtml(task: WsTask) {
   const cards = (task.cutouts ?? []).flatMap(set => set.cards.map(card =>
     `<section class="paper-card"><strong>${card.titleRuns ? runs(card.titleRuns) : esc(card.title)}</strong>${card.blocks.map(block).join('')}</section>`
   ));
-  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}${(task.activities ?? []).flatMap(c => printed(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(task) })).filter(p => !p.teacher).map(p => p.html).join('')}</div>`;
+  HERE = new Map((task.activities ?? []).map((c, at) => [at, printed(c, { mono: MONO, media: MEDIA, renderItem: item => (task.activityBlocks?.[item.id] ?? []).map(block).join(''), words: cardWords(task) }).filter(p => !p.teacher).map(p => p.html).join('')]));
+  return `<div class="doc-worksheet">${task.blocks.map(block).join('')}${cards.join('')}</div>`;
 }
 // A flashcard's words with their language marks (sentence stress, weak forms, linking, word stress,
 // IPA, grammar labels, symbols…), drawn the way a worksheet draws them, and only the styles those marks
@@ -1122,6 +1170,15 @@ export function marksCss(accent: string) {
   const root = css.match(/:root\s*\{[^}]*\}/g)?.find((r) => r.includes('--pw')) ?? '';
   return `${root}\n${rulesFor(css, (sel) => /(^|[\s,>+~(])\.(pr-|ph-|subs|sym|ipa|stw)/.test(sel))}`;
 }
+/** Who made the pictures, in small print after the last task: before the worksheets and the answer key. A long list goes on in
+ *  the next column or page, a few lines at a time. */
+function creditUnits(tasks: WsTask[], opts: Options): string[] {
+  const lines = creditLines(tasks.flatMap((t) => [...(t.credits ?? []), ...(opts.notes && !opts.learner ? t.noteCredits ?? [] : [])]));
+  const said = lines.map((l) => `<span>${l.map((p) => (p.url ? `<a href="${esc(p.url)}">${esc(p.t)}</a>` : esc(p.t))).join('')}</span>`), out: string[] = [];
+  for (let i = 0; i < said.length; i += CREDITS_TOGETHER) out.push(`<div class="unit ws-credit${i ? ' more' : ''}">${i ? '' : `<b>${CREDITS_TITLE}</b>`}${said.slice(i, i + CREDITS_TOGETHER).join('')}</div>`);
+  return out;
+}
+const CREDITS_TOGETHER = 8;
 export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
@@ -1144,7 +1201,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   }
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
-  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*$/)?.[0] ?? '' };
+  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credits: opts.lesson === false ? [] : creditUnits(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])), opts), layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*?(?=<div class="unit ws-credit|$)/)?.[0] ?? '' };
 }
 
 export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
@@ -1325,7 +1382,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   const units: string[] = [];
   const numOf = taskNumbers(items);
   // An activity on its own (the paper preview in its editor) is only itself: its worksheet, or its part of a lesson's page.
-  const alone = !opts.header && tasks.length === 1 && !tasks[0].title.trim() && !tasks[0].instructions?.trim() && !tasks[0].blocks.length;
+  const alone = !opts.header && tasks.length === 1 && !tasks[0].title.trim() && !tasks[0].instructions?.trim() && !tasks[0].blocks.some((b) => b.kind !== 'activity');
   const allSheets = worksheetsOf(items, alone);
   const sheets = opts.sheets ? allSheets.filter((w) => opts.sheets!.includes(w.key)) : allSheets;
   // Nothing but cards to cut out, and no instruction: the cards are the whole worksheet, so no page only names them.
@@ -1370,6 +1427,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 
   const closing = units.length && opts.lesson !== false ? codeEnd(items) : '';
   if (closing) units.push(closing);
+  if (!alone && opts.lesson !== false) units.push(...creditUnits(tasks, opts));
 
   // For the teacher: each exercise's answers and, when chosen, its teacher's notes.
   const anyAnswers = hasRealAnswers(tasks);
@@ -1580,7 +1638,7 @@ ${templates}
         // The last one on the measuring page has no space after it.
         if (i === units.length - 1 && i) pad = out.length ? out[out.length - 1].gap : 0;
         var head = u.classList.contains('section'), brk = u.getAttribute('data-break') || (force ? 'page' : null);
-        var one = { h: h, gap: pad, head: head, wide: TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
+        var one = { h: h, gap: pad, head: head, wide: u.classList.contains('ws-credit') && out.length ? out[out.length - 1].wide : TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
         if (!cut) { out.push(one); return; }
         out.push({ h: h.map(function (x) { return x * cut; }), gap: pad, head: false, wide: one.wide, solid: solid, brk: brk }, { h: h.map(function (x) { return x * (1 - cut); }), gap: pad, head: false, wide: one.wide, solid: solid, brk: 'page' });
       });
@@ -1607,7 +1665,7 @@ ${templates}
       splits = plan.splits; pageNo = 0;
       if (plan.tight) units.forEach(function (u) { u.classList.add('t' + plan.tight); });
     }
-    var cols = newPage(bandId), ci = 0, wideNow = false, part = false;
+    var cols = newPage(bandId), ci = 0, wideNow = false, part = false, wasWide = false;
     // A wide task (a grid, a table, a maze) goes across the page, whatever the lesson's columns: under what
     // is on the page already if there is room for it there, else on a page of its own. What follows goes on in
     // columns under it. "part" says this is only a part of a page: a task that doesn't fit moves to the next page
@@ -1658,7 +1716,9 @@ ${templates}
         col = cols[ci];
       }
       if (!u.classList.contains('ws-force')) {
-        setWide(isWide(u) || (u.classList.contains('section') && isWide(units[i + 1])));
+        // The picture credits are as wide as the task above them: they never need new columns, or a page, of their own.
+        if (!u.classList.contains('ws-credit')) wasWide = isWide(u) || (u.classList.contains('section') && isWide(units[i + 1]));
+        setWide(wasWide);
         col = cols[ci];
       }
       // A page break in a task: what comes before it ends the page; the rest starts a new one.
@@ -1733,10 +1793,10 @@ ${templates}
     flow('u-key', 'band-key');
     COLS = lessonCols;
     ${teacher ? 'evenOut(Array.prototype.slice.call(pagesEl.querySelectorAll(\'.key-page\')).pop());' : ''}
-    ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.
+    // A final split may advance to an unused column. Do not print an empty trailing sheet.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.ws-sheet)')).forEach(function (page) {
       if (!page.querySelector('.unit')) page.remove();
-    });` : ''}
+    });
     if (!preparing) { ${worksheetMeasurementScript(opts.fitReportId)} }
     // The lesson and the teacher's pages are numbered separately; each worksheet says its own number.
     var numbered = pagesEl.querySelectorAll('.page:not(.ws-sheet):not(.key-page)');

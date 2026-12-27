@@ -64,8 +64,8 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
           {fb.verdict !== 'right' && fb.typed && onOverride && <button type="button" className="btn" onClick={onOverride}>I was right</button>}
           <button ref={go} type="submit" className="btn primary fl-main">Continue</button>
         </> : silent ? <>
-          <span className="fl-said" role="status">We couldn’t get the sound just now. Try again, or skip this one. It won’t count.</span>
-          <button type="button" className="btn" onClick={onSkip}>Skip this one</button>
+          <span className="fl-said" role="status">We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.</span>
+          <button type="button" className="btn" onClick={onSkip}>Skip the word</button>
           <button type="button" className="btn primary fl-main" onClick={() => onHear?.()}>Try again</button>
         </> : writing ? <>
           <button type="button" className="btn" onClick={() => onWrite?.('')}>Show me</button>

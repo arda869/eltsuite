@@ -38,7 +38,7 @@ export function elevenTranscriptSegments(body, duration) {
   return segments.slice(0, 2000);
 }
 
-export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider, language, short = false } = {}) {
+export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider, language, short = false, costMetadata } = {}) {
   if (!TRANSCRIPTION_MODELS.includes(model)) throw Error('The selected transcription model is not supported.');
   const eleven = model.startsWith('scribe_'), body = new FormData();
   const currentKey = eleven ? apiKey : await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
@@ -47,19 +47,21 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
   if (eleven) {
     body.set('model_id', model); body.set('diarize', 'true'); body.set('timestamps_granularity', 'word');
     body.set('tag_audio_events', 'false'); body.set('no_verbatim', 'false');
+    if (language) { body.set('language_code', language); body.set('diarize', 'false'); }
   } else {
     body.set('model', model); body.set('response_format', 'diarized_json');
     // A sound of a word or two is heard whole: looking for where speech starts can lose it. `short` is under 30 seconds.
     if (!short) body.set('chunking_strategy', 'auto');
+    if (language) body.set('language', language);
   }
-  if (language) body.set(eleven ? 'language_code' : 'language', language);
   const response = await fetchImpl(eleven ? 'https://api.elevenlabs.io/v1/speech-to-text' : 'https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST', headers: eleven ? { 'xi-api-key': currentKey } : { Authorization: `Bearer ${currentKey}` }, body, signal: AbortSignal.timeout(timeout),
+    method: 'POST', headers: eleven ? { 'xi-api-key': currentKey } : { Authorization: `Bearer ${currentKey}` }, body, signal: AbortSignal.timeout(timeout), ...(costMetadata ? { costMetadata } : {}),
   });
   if (!response.ok) throw Error('The transcription service is unavailable. Your recording is safe; ask a super admin to check the model, key permissions and allowance.');
   const data = await response.json(), segments = eleven ? elevenTranscriptSegments(data, duration) : transcriptSegments(data, duration);
   if (!segments.length && !allowEmpty) throw Error('No speech was detected. Your recording is unchanged.');
-  return { segments };
+  // A service that gives a time for each word also gives those back, for one voice in one language.
+  return { segments, ...(eleven && language ? { words: data.words } : {}) };
 }
 
 export async function checkTranscriptionModel(model, { key, fetchImpl = trackedFetch, timeout = 45000 } = {}) {

@@ -218,7 +218,7 @@ export function DocPage() {
             <span ref={setLessonViewSlot} className="lf-view-slot" />
             {d && role && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
             {takeButton}
-            {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
+            {d && teacher && <button type="button" className="btn primary dp-share" data-shared={others > 0 || !!d.link} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share it once its upload has finished' : undefined} onClick={() => setSharing(true)}><UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share</button>}
           </span>
         </TopBar>
       ) : (
@@ -236,7 +236,7 @@ export function DocPage() {
           {d && role && (tool || ['flash', 'lesson', 'minigame'].includes(kind)) && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
           {takeButton}
           {d && teacher && (
-            <button type="button" className={'btn dp-share' + (tool ? '' : ' primary')} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
+            <button type="button" className={'btn dp-share' + (tool ? '' : ' primary')} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share it once its upload has finished' : undefined} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
               kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
               { label: 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
               ...(kind === 'minigame' ? ['sep' as const, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) }] : []),

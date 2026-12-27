@@ -87,7 +87,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
-    ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
+    ...(kind === 'file' || kind === 'pdf' ? { uploadStatus: 'uploading' } : {}),
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
@@ -132,7 +132,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     return () => (a(), b());
   }, [uid, round]);
   const retry = useCallback(() => setRound((n) => n + 1), []);
-  const ready = (d: SharedDoc) => d.kind !== 'file' || d.uploadStatus !== 'uploading';
+  const ready = (d: SharedDoc) => (d.kind !== 'file' && d.kind !== 'pdf') || d.uploadStatus !== 'uploading';
   return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
@@ -225,6 +225,11 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
+  // A minigame arrives as a game to play in the chat. Colleagues can open its file from there too.
+  if (d.kind === 'minigame' && !copy) return sendEach(me, people, async (p, chatId) => {
+    const { gameMessage, gameReady } = await import('./chatGames');
+    return gameReady(d) ? gameMessage(d, me, chatId, note, p.role === 'teacher') : fileCard(d, me, text, note);
+  });
   return sendEach(me, people, () => fileCard(d, me, text, note, copy));
 }
 

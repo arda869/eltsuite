@@ -1,3 +1,4 @@
+import { byTouch } from '../lib/touch';
 import { useMemo, useState } from 'react';
 import { formatBytes, inTree, leafOf, parentOf, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { FolderIcon } from './FileIcon';
@@ -109,7 +110,7 @@ export function FileBrowser({ uid, kind, multiple, onPick, busy, onUpload, addLa
       </div>
       {multiple && items.length > 0 && (
         <div className="fb-foot">
-          <span className="hint">{picked.length ? `${picked.length} chosen` : pics ? 'Click pictures to choose them. Double-click adds one straight away.' : 'Click to choose.'}</span>
+          <span className="hint">{picked.length ? `${picked.length} chosen` : pics ? byTouch() ? 'Tap pictures to choose them.' : 'Click pictures to choose them. Double-click adds one straight away.' : byTouch() ? 'Tap to choose.' : 'Click to choose.'}</span>
           {picked.length > 0 && <button type="button" className="fb-up" onClick={() => setPicked([])}>Clear</button>}
           <button type="button" className="fb-add" disabled={!picked.length || busy} onClick={() => onPick(mine.filter((i) => picked.includes(i.id)))}>
             {addLabel ? addLabel(picked.length) : `Add ${picked.length > 1 ? picked.length : ''}`.trim()}

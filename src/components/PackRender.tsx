@@ -10,7 +10,7 @@ import { dictationSays, pairSays } from '../lib/sayWhat';
 import { SpeakerIcon } from './SayButton';
 import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { heldAt } from '../lib/keptPlaces';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -630,11 +630,11 @@ function Dictation({ id, data, value, onChange, result, locked, num, hideAnswers
       </span>
       {failed && !result && !now && (
         <span className="pq-nosound" role="status">
-          {skipped ? 'You skipped this one. It won’t be marked. You can still try the sound again.' : failed}
-          {!skipped && !locked && !here && <button type="button" className="btn small-btn" onClick={() => onChange?.({ noSound: true })}>Skip this one</button>}
+          {skipped ? 'You skipped the sentence. A skipped sentence isn’t marked. You can still try the sound again.' : failed}
+          {!skipped && !locked && !here && <button type="button" className="btn small-btn" onClick={() => onChange?.({ noSound: true })}>Skip the sentence</button>}
         </span>
       )}
-      {skipped && (result || !failed) ? <span className="hint pq-nosound">No sound, so this one isn’t marked.</span> : !result ? (
+      {skipped && (result || !failed) ? <span className="hint pq-nosound">There was no sound, so the sentence isn’t marked.</span> : !result ? (
         <input className="gap-input pq-dict-input" value={v} disabled={locked} placeholder="Type what you hear" aria-label="Type what you hear" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onChange={(e) => onChange?.(e.target.value)} />
       ) : (
         <div className="pq-dict-result">
@@ -690,8 +690,8 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
             );
           })}
           {result && v[i] === result.k.map?.[i] && TICK}
-          {v[i] === NO_SOUND ? <span className="pq-nosound">{result ? 'No sound, so this one isn’t marked.' : 'You skipped this one. It won’t be marked.'}</span>
-            : silent[i] && !result && <span className="pq-nosound" role="status">{silent[i]}{!locked && v[i] < 0 && <button type="button" className="btn small-btn" onClick={() => put(i, NO_SOUND)}>Skip this one</button>}</span>}
+          {v[i] === NO_SOUND ? <span className="pq-nosound">{result ? 'There was no sound, so the word isn’t marked.' : 'You skipped the word. A skipped word isn’t marked.'}</span>
+            : silent[i] && !result && <span className="pq-nosound" role="status">{silent[i]}{!locked && v[i] < 0 && <button type="button" className="btn small-btn" onClick={() => put(i, NO_SOUND)}>Skip the word</button>}</span>}
         </span>
       ))}
     </div>

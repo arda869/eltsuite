@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
 import { useAuth } from '../lib/auth';
 import { addTask } from '../lib/tasks';
-import { uploadPicture } from '../editor/PackNode';
+import { uploadPicture } from '../lib/uploadPicture';
 import { fromStack, getPdf } from './PdfStack';
 import { ocrWordsOf } from './ocr';
 import type { PageSize } from './pdfData';

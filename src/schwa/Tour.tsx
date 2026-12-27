@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { lessMotion } from '../lib/motion';
 import { Schwa, type Moving } from './engine.js';
 import { find, pickedCount, PLACES, readStep, type Step } from './places';
+import { usePhone } from '../lib/useMedia';
 import { useGiveWay } from './giveWay';
 import { rest, schwa, setSchwa, useSchwa, type About } from './store';
 
@@ -19,6 +20,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   const [legs, setLegs] = useState<Leg[]>([]);
   const [i, setI] = useState(0);
   const [lost, setLost] = useState('');
+  const phone = usePhone(), [low, setLow] = useState(false); // on a phone the line is at the foot of the screen, or at the top when the button is there
   const layer = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), me = useRef<Moving>();
   const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, rect: '', el: null as HTMLElement | null, keys: false, place: null as null | { name: string; ready: boolean } });
 
@@ -93,6 +95,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       if (key === a.rect) return;
       const first = !a.rect;
       a.rect = key;
+      setLow(b.bottom > innerHeight - 220);
       const g = ring.current!;
       g.hidden = false;
       Object.assign(g.style, { left: `${b.left - 4}px`, top: `${b.top - 4}px`, width: `${b.width + 8}px`, height: `${b.height + 8}px`, borderRadius: `${Math.min(24, (parseFloat(getComputedStyle(target).borderRadius) || 6) + 4)}px` });
@@ -119,7 +122,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   useGiveWay(lineBox, `${i}/${legs.length}${lost}`);
   const leg = legs[i], stop = <button type="button" className="sw-no" onClick={() => end.current(false)}>{lost ? 'Close' : 'Stop'}</button>;
   const line = (
-    <div className={'sw-line is-steps' + (spot ? '' : ' is-loose')} ref={lineBox} role="group" aria-label={`Schwa is showing: ${title}`}>
+    <div className={'sw-line is-steps' + (phone ? ' is-phone' + (low ? ' is-high' : '') : spot ? '' : ' is-loose')} ref={lineBox} role="group" aria-label={`Schwa is showing: ${title}`}>
       <span className="sw-says" role="status">{lost ? <span className="sw-lost">{lost}</span> : leg ? <>{legs.length > 1 && <span className="sw-n">{i + 1} of {legs.length}</span>} {leg.say}</> : 'Here it is.'}</span>
       {lost && <button type="button" className="btn small-btn" onClick={() => setSchwa({ now: { mode: 'open' } })}>Ask again</button>}
       {stop}
@@ -127,6 +130,6 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   );
   return <>
     {createPortal(<div className="sw-layer" ref={layer} aria-hidden="true"><div className="sw-ring" ref={ring} hidden /></div>, document.body)}
-    {spot ? createPortal(line, spot) : createPortal(line, document.body)}
+    {spot && !phone ? createPortal(line, spot) : createPortal(line, document.body)}
   </>;
 }

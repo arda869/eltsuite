@@ -1,4 +1,5 @@
 import { useLeaving } from '../lib/leaving';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState } from 'react';
 import { LearnerNews } from './LearnerNews';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -27,6 +28,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
   const [menu, setMenu] = useState(false);
   const menuEl = useRef<HTMLDivElement>(null);
   useLeaving(menuEl, menu);
+  useBackCloses(menu, () => setMenu(false));
   const [busy, setBusy] = useState(false);
   // An online class in the timetable: going live opens the video room too.
   const opened = useRef(false);

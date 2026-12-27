@@ -4,7 +4,7 @@ export const AI_FEATURES = [
  ['lyrics','Lyric drafts',10],['song','Songs',3],['videoPlan','Video plans',10],['videoScene','Video scenes',24],['videoImage','Video reference images',10],
  ['designerImage','Definition pictures',10],['definitions','Teaching definitions',30],['paperInstructions','Paper instructions',60],['flashcards','Flashcard drafts',30],['linguistics','Applied linguistics analysis',12],
  ['lessonImage','Lesson images',12],['lessonAudio','Lesson recordings',12],['speakingPractice','Speaking conversations',10],['speakingFeedback','Speaking feedback',10],['writingFeedback','Writing feedback',120],['pronunciation','Pronunciation suggestions',120],['schwa','Schwa’s answers',30],
- ['aiRoutingCheck','AI model connection checks',20,true],['videoConvert','Videos made into MP4',40,true],['spokenWords','AI voice for words and sentences',800,true]
+ ['aiRoutingCheck','AI model connection checks',20,true],['voiceNotes','Voice notes written down',40,true],['videoConvert','Videos made into MP4',40,true],['spokenWords','AI voice for words and sentences',800,true]
 ].map(([id,label,defaultLimit,internal])=>({id,label,defaultLimit,...(internal?{internal:true}:{})}));
 // Features that are gone. Nothing uses them now, but allowances, release states and costs saved while they were
 // here still name them: those stay readable and can be saved again, so one never stops the others working.

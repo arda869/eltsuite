@@ -6,6 +6,8 @@ export const MARK_COLORS: { k: string; bg: string; label: string }[] = [
 ];
 export const INK_COLORS: { k: string; c: string; label: string }[] = [
   { k: 'ink', c: '#23211d', label: 'Black' },
+  { k: 'red', c: '#a4473b', label: 'Red' },
+  { k: 'green', c: '#3f7a4f', label: 'Green' },
   { k: 'blue', c: '#2b4c9e', label: 'Blue' },
   { k: 'plum', c: '#7a4fa3', label: 'Purple' },
   { k: 'amber', c: '#c07a12', label: 'Amber' },

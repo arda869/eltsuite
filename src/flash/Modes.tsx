@@ -807,7 +807,7 @@ function Spell({ cfg, cards, study, opts, onClose }: AskProps) {
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
         : <QuestionCard key={i} kind="listen" s={s} answer={s.front} accent={opts.accent} fb={fb} onHear={say} sound={heard.now} onSkip={() => setI(i + 1)} onWrite={answerWith} onNext={() => (setFb(null), setI(i + 1))}>
-          <span className="fl-left">{i + 1} of {usable.length} {usable.length === 1 ? 'word' : 'words'}{left > 0 && i === 0 ? `. ${left === 1 ? '1 card has' : `${left} cards have`} no words to write, so ${left === 1 ? 'it isn’t' : 'they aren’t'} asked here.` : ''}</span>
+          <span className="fl-left">{i + 1} of {usable.length} {usable.length === 1 ? 'word' : 'words'}{left > 0 && i === 0 ? `. ${left === 1 ? '1 card has' : `${left} cards have`} no words to write, so ${left === 1 ? 'that card isn’t' : 'those cards aren’t'} asked here.` : ''}</span>
         </QuestionCard>}
     </Full>
   );

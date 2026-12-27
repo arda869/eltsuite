@@ -13,7 +13,7 @@ const output=new URL('../../functions/songs/.jobs-test.mjs',import.meta.url);
 await build({entryPoints:[new URL('../../functions/songs/index.js',import.meta.url).pathname],outfile:output.pathname,bundle:true,platform:'node',format:'esm',packages:'external'});const originalFetch=globalThis.fetch;let musicCalls=0,lyricCalls=0,lastLyricInput,lyricRejectCode='';
 globalThis.fetch=async(url,opts)=>{
  if(String(url).includes('generativelanguage.googleapis.com')){musicCalls++;return {ok:true,json:async()=>({steps:[{type:'model_output',content:[{type:'audio',data:Buffer.alloc(1000,1).toString('base64'),mime_type:'audio/mpeg'}]}]})};}
- if(String(url).includes('api.openai.com')){lyricCalls++;if(lyricRejectCode)return {ok:false,status:429,json:async()=>({error:{code:lyricRejectCode,message:'PRIVATE_PROVIDER_DETAIL'}})};lastLyricInput=JSON.parse(JSON.parse(opts.body).input);return {ok:true,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({lyrics:'A fresh draft.\nSing along.'})}]}],usage:{input_tokens:100,output_tokens:30}})};}
+ if(String(url).includes('api.openai.com')){lyricCalls++;if(lyricRejectCode)return {ok:false,status:429,json:async()=>({error:{code:lyricRejectCode,message:'PRIVATE_PROVIDER_DETAIL'}})};lastLyricInput=JSON.parse(JSON.parse(opts.body).input);return {ok:true,json:async()=>({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({title:'A fresh song',lyrics:'A fresh draft.\nSing along.'})}]}],usage:{input_tokens:100,output_tokens:30}})};}
  return originalFetch(url,opts);
 };
 try{

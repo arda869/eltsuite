@@ -32,6 +32,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     keeper ??= suggestionKeeper(suggestStore());
     return { data: { status: await keeper(uid, d) } };
   }
+  if (name === 'voiceNoteWords') return { data: { state: await (await import('./voice')).writeWords(`chats/${d.chatId}/msgs/${d.msgId}`) } };
   // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.
   if (name === 'deletedComment') {
     const { getAuth } = await import('./auth');

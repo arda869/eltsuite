@@ -3,13 +3,16 @@ import { shortLink } from '../shortLink';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { moreRef, openMore, type MenuItem } from '../../components/ContextMenu';
-import { MARK_COLORS, THICK, ToolOptions, pdfStore, penOnly, setPenOnly, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
+import { INK_COLORS, MARK_COLORS, THICK, ToolOptions, pdfStore, penOnly, setPenOnly, setPdfTool, toolHint, usePdfTool } from '../PdfNodes';
 import { PdfThumb } from '../PdfStack';
 import { CommentList, WholeComment } from '../../comments/List';
 import { fileTalk, type FileTalk } from '../../comments/fileNotes';
 import { pdfWhere } from '../../comments/PdfNotes';
 import type { PageSize } from '../pdfData';
 import type { Trail, Unit } from '../pagePlan';
+import { textColor } from '../../lib/textColours';
+import { useRoving } from './roving';
+import { WordControls } from './WordControls';
 import { Ic, Panel, Seg, Switch, type IconName } from './ui';
 
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
@@ -28,15 +31,16 @@ export function Resting({ tab, setTab, pages, comments, onClose }: { tab: 'pages
   );
 }
 export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }: PagesProps) {
+  const rove = useRoving('.pdff-th, .pdff-th-more');
   return (
     <>
-      <div className="pds-thumbs">
+      <div className="pds-thumbs" {...rove}>
         {pages.map((p, i) => {
           const u = units.find((x) => x.from === i + 1), was = units.find((x) => x.to === i);
           return [
             (u || (was && !units.some((x) => i + 1 >= x.from && i + 1 <= x.to))) && <h3 key={'u' + i} className="pds-unit">{u ? u.name : 'Other pages'}</h3>,
             <span key={i} className="pds-th-i" data-menu-row>
-              <button type="button" className={'pdff-th' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'page' : undefined} aria-label={`Page ${i + 1}`} onClick={() => go(i)}><PdfThumb src={src} n={i + first} size={p} rev={rev} wide={112} /><span className="pdff-th-n">{i + 1}</span></button>
+              <button type="button" className={'pdff-th' + (i === cur ? ' on' : '')} aria-current={i === cur ? 'page' : undefined} aria-label={`Page ${i + 1}`} onClick={() => go(i)}><PdfThumb src={src} n={i + first} size={p} rev={rev} wide={112} over={i} /><span className="pdff-th-n">{i + 1}</span></button>
               {menu && <button type="button" ref={moreRef(() => menu(i))} className="pdff-th-more" aria-label={`Page ${i + 1}: more`} disabled={!!busy} onClick={(e) => openMore(e.currentTarget, menu(i))}><Ic n="more" size={14} /></button>}
             </span>,
           ];
@@ -45,24 +49,26 @@ export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }:
     </>
   );
 }
-export type CommentsProps = { talk: FileTalk; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void };
-function CommentsTab({ talk, trail, rev, open, setOpen }: CommentsProps) {
+export type CommentsProps = { /** Comment is on: the next click on a page puts one there. */ placing?: boolean; talk: FileTalk; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void };
+function CommentsTab({ placing, talk, trail, rev, open, setOpen }: CommentsProps) {
   const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">
+      {placing && <p className="pds-lead" role="status">Click on the page where the comment goes. Comment stays on until you choose Select.</p>}
       <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? 'No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.' : 'No comments yet.'} />
       {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can view this file. To comment, ask its owner.</p>}
     </div>
   );
 }
 
-const NAME: Record<string, [string, IconName]> = { mark: ['Highlight', 'mark'], draw: ['Draw', 'draw'], shape: ['Shapes', 'shape'], erase: ['Eraser', 'erase'], text: ['Text box', 'text'], comment: ['Comment', 'comment'] };
+const NAME: Record<string, [string, IconName]> = { mark: ['Highlight', 'mark'], draw: ['Draw', 'draw'], shape: ['Shapes', 'shape'], erase: ['Eraser', 'erase'], text: ['Text box', 'text'] };
 // What the chosen tool can do, and how to use it.
-export function ToolPanel({ editor, placing, colours = true, onClose }: { editor: Editor; placing: boolean; /** false: they are beside the page already (Palette) */ colours?: boolean; onClose: () => void }) {
-  const st = usePdfTool(editor), k = placing ? 'comment' : st.tool, [title, icon] = NAME[k] ?? NAME.text;
+export function ToolPanel({ editor, colours = true, onClose }: { editor: Editor; /** false: they are beside the page already (Palette) */ colours?: boolean; onClose: () => void }) {
+  const st = usePdfTool(editor), k = st.tool, [title, icon] = NAME[k] ?? NAME.text;
   return (
     <Panel icon={icon} title={st.pending ? st.pending.label : title} onClose={onClose}>
-      <p className="pds-lead">{placing ? 'Click on the page where the comment goes.' : k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
+      <p className="pds-lead">{k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
+      {(k === 'mark' || k === 'text') && !st.pending && <p className="hint">With the keyboard: the arrows move over the page{k === 'mark' ? ', Shift takes more words' : ''}, and Enter {k === 'mark' ? 'highlights' : 'puts it there'}.</p>}
       {(k === 'shape' || (colours && (k === 'mark' || k === 'draw'))) && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
       {k === 'draw' && <><h3>Thickness</h3><Seg label="Thickness" value={String(st.thick ?? 1)} set={(v) => { pdfStore(editor).thick = +v; setPdfTool(editor, 'draw'); }} options={THICK.map((t) => ({ ...t }))} />
         <Switch label="Only the pen writes" hint="Your finger moves the page. This turns on by itself when you use a pen." on={penOnly()} set={setPenOnly} /></>}
@@ -74,10 +80,10 @@ export function ToolPanel({ editor, placing, colours = true, onClose }: { editor
 export function Palette({ editor }: { editor: Editor }) {
   const st = usePdfTool(editor);
   if (st.pending || !['draw', 'erase', 'mark'].includes(st.tool)) return null;
-  const mark = st.tool === 'mark', INKS = [{ k: 'red', c: '#a6463a', label: 'Red' }, { k: 'blue', c: '#2b5c94', label: 'Blue' }, { k: 'green', c: '#4e6e52', label: 'Green' }, { k: 'ink', c: '#2f2c28', label: 'Black' }];
+  const mark = st.tool === 'mark', INKS = INK_COLORS.slice(0, 4);
   return (
     <span className="pds-palette" role="toolbar" aria-label={mark ? 'Highlighter colours' : 'Pen colours'}>
-      {(mark ? MARK_COLORS.map((c) => ({ k: c.k, c: c.bg.replace(/[\d.]+\)$/, '.9)'), label: c.label })) : INKS).map((c) => { const v = mark || c.k === 'ink' ? c.k : c.c, on = st.tool !== 'erase' && (mark ? st.color === c.k : (st.ink ?? 'ink') === v); return <button key={c.k} type="button" aria-label={c.label} aria-pressed={on} className={on ? 'on' : ''} onClick={() => setPdfTool(editor, mark ? 'mark' : 'draw', v)}><i style={{ background: c.c }} /></button>; })}
+      {(mark ? MARK_COLORS.map((c) => ({ k: c.k, c: c.bg.replace(/[\d.]+\)$/, '.9)'), label: c.label })) : INKS).map((c) => { const v = c.k, on = st.tool !== 'erase' && (mark ? st.color === c.k : (st.ink ?? 'ink') === v); return <button key={c.k} type="button" aria-label={c.label} aria-pressed={on} className={on ? 'on' : ''} onClick={() => setPdfTool(editor, mark ? 'mark' : 'draw', v)}><i style={{ background: c.c }} /></button>; })}
       {!mark && <><span className="pal-sep" /><button type="button" aria-label="Eraser" aria-pressed={st.tool === 'erase'} className={st.tool === 'erase' ? 'on' : ''} onClick={() => setPdfTool(editor, st.tool === 'erase' ? 'draw' : 'erase')}><Ic n="erase" size={20} /></button><button type="button" aria-label="Tick" onClick={() => { pdfStore(editor).shape = 'tick'; setPdfTool(editor, 'shape', st.ink); }}><Ic n="tick" size={20} /></button></>}
     </span>
   );
@@ -92,7 +98,9 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
   const pos = d ? $from.before(d) : $from.pos, a = (d ? $from.node(d) : chosen!).attrs as { tone: string; key: boolean; fs: number | null; art?: Art | null };
   const set = (more: Partial<typeof a>) => editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...editor.state.doc.nodeAt(pos)!.attrs, ...more }));
   const drop = () => { editor.view.dispatch(editor.state.tr.delete(pos, pos + editor.state.doc.nodeAt(pos)!.nodeSize)); editor.commands.blur(); };
-  const hold = (e: React.MouseEvent) => e.preventDefault(), size = a.fs ?? 11;
+  const hold = (e: React.MouseEvent) => e.preventDefault(), size = a.fs ?? 11, on = (k: string) => editor.isActive(k), hex = on('textColor') ? textColor(editor.getAttributes('textColor').color as string) : undefined;
+  // With the whole box chosen, a change is for all of its words.
+  const words = () => { const n = editor.state.doc.nodeAt(pos)!; return d ? editor.chain().focus() : editor.chain().focus().setTextSelection({ from: pos + 2, to: pos + n.nodeSize - 2 }); };
   return (
     a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
       <p className="hint">Drag it by its handle, or use the arrow keys.{a.art.kind === 'pic' ? ' Drag its corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
@@ -103,8 +111,9 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>{a.art.kind === 'qr' ? 'Delete the code' : 'Delete the picture'}</button>
     </Panel> : <Panel icon="text" title="Text box" onClose={onClose}>
       <h3>The words</h3>
+      <WordControls look={{ size, bold: on('bold'), italic: on('italic'), u: on('underline'), colour: hex, align: (['center', 'right', 'justify'] as const).find((k) => editor.isActive({ textAlign: k })) ?? 'left' }} own={{ c: '#2b2a28', label: 'The usual colour' }}
+        onSize={(by) => set({ fs: Math.max(5, Math.min(60, size + by)) })} toggle={(k) => void words().toggleMark({ b: 'bold', i: 'italic', u: 'underline' }[k]).run()} onColour={(color) => void (color ? words().setMark('textColor', { color }) : words().unsetMark('textColor')).run()} onAlign={(k) => void words().setTextAlign(k).run()} />
       {fmt}
-      <span className="pds-row"><span>Size</span><span className="pte-size" role="group" aria-label="Size"><button type="button" aria-label="Smaller" onMouseDown={hold} onClick={() => set({ fs: Math.max(5, size - 1) })}><Ic n="minus" size={14} /></button><output aria-label="Size">{size}</output><button type="button" aria-label="Bigger" onMouseDown={hold} onClick={() => set({ fs: Math.min(60, size + 1) })}><Ic n="plus" size={14} /></button></span></span>
       <h3>The box</h3>
       <span className="seg pds-seg" role="radiogroup" aria-label="Look">{([['clear', 'No background'], ['paper', 'White'], ['note', 'Note']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={(a.tone || 'paper') === k} className={(a.tone || 'paper') === k ? 'on' : ''} onMouseDown={hold} onClick={() => set({ tone: k })}>{l}</button>)}</span>
       <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />

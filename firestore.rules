@@ -1261,6 +1261,19 @@ service cloud.firestore {
     function inChat(c) { return signedIn() && chatKey() in c.members; }
     // The class decides: no messages; only with teachers (or groups the teacher makes); or freely.
     function msgMode() { return classData(myClass()).get('messaging', {}).get('mode', 'free'); }
+    // A voice note: a small sound kept with the chat, its length and its levels. The organisation decides whether there are
+    // any (policy.voiceNotes): a teacher's own, or the one a learner's class belongs to. Its words are the server's.
+    function voiceOrg() { return learnerAccount() ? classData(myClass()).get('org', null) : acct(request.auth.uid).get('org', null); }
+    function voiceAllowed() {
+      return !(voiceOrg() is string) || !exists(/databases/$(database)/documents/orgs/$(voiceOrg()))
+        || get(/databases/$(database)/documents/orgs/$(voiceOrg())).data.get('policy', {}).get('voiceNotes', true) != false;
+    }
+    function voiceNote(v) {
+      return v is map && v.keys().hasOnly(['media', 'parts', 'secs', 'levels', 'from']) && v.media is string && v.media.size() > 0 && v.media.size() < 60
+        && v.parts is int && v.parts > 0 && v.parts <= 4 && v.secs is number && v.secs > 0 && v.secs <= 310 && v.levels is list && v.levels.size() <= 120
+        && (!('from' in v) || (v.from is map && v.from.keys().hasOnly(['chat', 'msg'])))
+        && voiceAllowed();
+    }
     function learnerMayStart(c) {
       let other = c.members.size() == 2 ? (c.members[0] == chatKey() ? c.members[1] : c.members[0]) : '';
       let role = c.roles.get(other, '');
@@ -1719,6 +1732,12 @@ service cloud.firestore {
             && request.resource.data.usage.learners == resource.data.get('usage', {}).get('learners', 0) + 1
             && (resource.data.get('limits', {}).get('learners', -1) < 0 || request.resource.data.usage.learners <= resource.data.get('limits', {}).get('learners', -1)))
         );
+      // What its learners' pages need to know, and nothing else of the organisation: whether voice notes are on.
+      match /shown/messages {
+        allow get: if signedIn();
+        allow create, update: if (isOwner() || (active() && adminOfOrg(id)))
+          && request.resource.data.keys().hasOnly(['voiceNotes']) && request.resource.data.voiceNotes is bool;
+      }
       // What its admins changed (see logOrg in lib/admin.ts): the owner and the organisation's
       // admins read it and add to it, each entry signed with their own uid. Nobody edits or deletes one.
       match /log/{entry} {
@@ -1827,6 +1846,13 @@ service cloud.firestore {
     match /quiet/{uid} {
       allow read, write: if isSelf(uid);
     }
+    function playIsPossible(p) {
+      return p.keys().hasOnly(['by', 'name', 'at', 's', 'r', 'of', 'sec', 'st', 'goes']) && p.keys().hasAll(['by', 'name', 'at', 's', 'r', 'of', 'sec', 'goes'])
+        && p.by == chatKey() && p.name is string && p.name.size() <= 120 && p.at is number
+        && p.s is int && p.s >= 0 && p.s <= 1000000 && p.of is int && p.of >= 0 && p.of <= 1000 && p.r is int && p.r >= 0 && p.r <= p.of
+        && p.sec is int && p.sec >= 0 && p.sec <= 86400 && p.goes is int && p.goes >= 1 && p.goes <= 9999
+        && (!('st' in p) || (p.st is int && p.st >= 0 && p.st <= 3));
+    }
     match /chats/{id} {
       allow read: if inChat(resource.data);
       allow create: if working() && inChat(request.resource.data) && request.resource.data.members.size() <= 60
@@ -1844,10 +1870,17 @@ service cloud.firestore {
           && (!learnerAccount() || request.resource.data.get('role', 'learner') == 'learner')
           && (!learnerAccount() || msgMode() != 'off')
           && (!learnerAccount() || request.resource.data.get('blocks', 0) == 0
-            || classData(myClass()).get('messaging', {}).get('learnerElements', true) == true);
+            || classData(myClass()).get('messaging', {}).get('learnerElements', true) == true)
+          && (request.resource.data.get('voice', null) == null || voiceNote(request.resource.data.voice));
         allow update: if working() && inChat(chatOf(id)) && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          // each person says only for themselves that they have heard a voice note
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['heard'])
+            && request.resource.data.heard.toSet() == resource.data.get('heard', []).toSet().union([chatKey()].toSet()))
           // the sender changes what it says, never who sent it or when
-          || (resource.data.by == chatKey() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['by', 'name', 'role', 'at'])));
+          || (resource.data.by == chatKey() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['by', 'name', 'role', 'at'])
+            // a voice note only goes, or comes back with Undo: never another sound in its place
+            && (request.resource.data.get('voice', null) == resource.data.get('voice', null) || request.resource.data.get('voice', null) == null
+              || (resource.data.get('deleted', false) == true && voiceNote(request.resource.data.voice)))));
         allow delete: if working() && resource.data.by == chatKey();
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
@@ -1859,6 +1892,18 @@ service cloud.firestore {
           allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
           allow delete: if working() && who == chatKey();
         }
+        // Minigames in a message: each person's best go, written by them alone. The sender sees them all, the others as with answers.
+        match /games/{game}/plays/{who} {
+          allow read: if inChat(chatOf(id)) && (who == chatKey()
+            || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
+            || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
+              && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/games/$(game)/plays/$(chatKey()))));
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && playIsPossible(request.resource.data)
+            && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('blocks', 0) > 0
+            && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by != chatKey()
+            // The best is never made worse, and every write is another go.
+            && (resource == null || (request.resource.data.s >= resource.data.s && request.resource.data.goes > resource.data.goes));
+        }
       }
       match /media/{mediaId} {
         allow read: if inChat(chatOf(id));
@@ -1867,7 +1912,14 @@ service cloud.firestore {
         allow update: if working() && inChat(chatOf(id))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
       }
+      // The words of a voice note, by its message: our server writes them (functions/messaging/voice-notes.js).
+      match /voice/{mid} {
+        allow read: if inChat(chatOf(id));
+        allow write: if false;
+      }
     }
+    // How much of a person's voice notes was written down today: the server's count.
+    match /voiceNoteUse/{key} { allow read, write: if false; }
 
     function aiAdmin() {
       return isOwner() && request.auth.token.get('email_verified', false) == true

@@ -171,7 +171,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
   for (const t of ready) {
     const got = await voicesFor([...saysIn(t.content), ...saysIn(t.instrDoc)], embed, lesson.space);
     Object.assign(voices, got.voices); silent.push(...got.missing);
-    if (got.missing.length) gaps.push({ task: t.title || 'Untitled task', what: 'Sound', say: `We couldn’t get the sound for ${got.missing.length === 1 ? `“${short(got.missing[0])}”` : `${got.missing.length} words or sentences`}. You can say ${got.missing.length === 1 ? 'it' : 'them'} aloud.` });
+    if (got.missing.length) gaps.push({ task: t.title || 'Untitled task', what: 'Sound', say: `We couldn’t get the sound for ${got.missing.length === 1 ? `“${short(got.missing[0])}”` : `${got.missing.length} words or sentences`}. You can say the words aloud.` });
   }
 
   const person = auth.currentUser ? (await getDoc(doc(db, 'users', auth.currentUser.uid)).catch(() => null))?.data() : undefined;
@@ -258,7 +258,7 @@ export async function downloadOfflineLesson(source: OfflineSource): Promise<stri
     let file = await makeOfflineFile(source);
     // Asked before anything is saved: the file is silent there, for good.
     while (file.silent.length) {
-      const many = file.silent.length, go = await askChoice(`We couldn’t get the sound for ${many === 1 ? `“${short(file.silent[0])}”` : `${many} words or sentences`} in this ${what}. In the file, nobody will hear ${many === 1 ? 'it' : 'them'}.`, { ok: 'Try again', alt: 'Download without the sound', ...(many > 1 ? { list: file.silent.slice(0, 6).map(short) } : {}) });
+      const many = file.silent.length, go = await askChoice(`We couldn’t get the sound for ${many === 1 ? `“${short(file.silent[0])}”` : `${many} words or sentences`} in this ${what}. Nobody will hear ${many === 1 ? 'that part' : 'those parts'} in the file.`, { ok: 'Try again', alt: 'Download without the sound', ...(many > 1 ? { list: file.silent.slice(0, 6).map(short) } : {}) });
       if (go === 'cancel') return '';
       if (go === 'alt') break;
       file = await makeOfflineFile(source);

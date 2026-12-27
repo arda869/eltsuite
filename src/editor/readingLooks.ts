@@ -1,3 +1,4 @@
+import { besidePhoto } from '../lib/pictureCredits';
 import type { JSONContent } from '@tiptap/core';
 
 // The ten reading texts that look like the real thing: a magazine feature, a newspaper cutting, a menu…
@@ -398,9 +399,9 @@ export function boxWords(attrs: Record<string, unknown>): { before: { t: string;
   const stars = starsOf(m);
   const joined = (parts: unknown[]) => parts.map((p) => String(p ?? '').trim()).filter(Boolean).join(' · ');
   const before = {
-    feature: [l(meta, 'kick'), l(label, 'head'), l(m.intro, 'intro'), l(joined([m.byline, attrs.src && m.credit]), 'small')],
+    feature: [l(meta, 'kick'), l(label, 'head'), l(m.intro, 'intro'), l(joined([m.byline, attrs.src && besidePhoto(m.credit)]), 'small')],
     cutting: [l(m.paper, 'strong'), l(joined([meta, m.extra, m.price]), 'small'), l(label, 'head'), l(m.intro, 'intro'), l(m.byline, 'small')],
-    interview: [l(meta, 'kick'), l(label, 'head'), l(m.intro, 'intro'), l(joined([attrs.src && m.caption, attrs.src && m.credit]), 'small')],
+    interview: [l(meta, 'kick'), l(label, 'head'), l(m.intro, 'intro'), l(joined([attrs.src && m.caption, attrs.src && besidePhoto(m.credit)]), 'small')],
     profiles: [l(joined([meta, label]).replace(' · ', ' '), 'head')],
     quiz: [l(joined([meta, label]).replace(' · ', ' '), 'head'), l(m.intro, 'strong')],
     review: [l(meta, 'kick'), l(label, 'head'), l(joined([stars, m.extra]), 'small')],

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { notSession } from './classes';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { useAuth } from './auth';
 import { OWNER_EMAIL } from './phonAudio';
@@ -78,6 +78,8 @@ export type OrgPolicy = {
   stock?: boolean; // false: its teachers can't search stock pictures (functions/stock/search.js checks it too)
   externalTrainees?: boolean; // teacher trainers may add teachers from outside the organisation to training classes
   recordLessons?: boolean; // teachers may record online lessons (off until turned on, and only once a super admin has turned recording on)
+  voiceNotes?: boolean; // false: its teachers and learners can't send voice notes; older ones still play
+  voiceWords?: boolean; // false: what is said in a voice note isn't written down, so no voice goes to the transcription service
   recordCallMedia?: boolean; // false: call attendance keeps who joined and when, but not microphone or camera
 };
 export type Org = { id: string; name: string; plan: Plan; limitGb: number; adminEmails: string[]; teachers: Record<string, { name: string; email: string; title?: string; gb?: number; trainer?: boolean; invite?: string; tags?: string[] }>; tags?: Record<string, { name: string }>; perTeacherGb?: number; drives?: Record<string, { name: string; quotaGb: number; access?: DriveAccess }>; brand?: Brand; libraryName?: string; ttForms?: Record<string, { id: string; name: string; about?: string; fields: { id: string; label: string; kind: 'short' | 'long' | 'rating' | 'check'; hint?: string }[] }>; outside?: 'anyone' | 'org'; policy?: OrgPolicy; allow?: { trainers?: boolean; apps?: Record<string, boolean> }; limits?: OrgLimits; usage?: OrgUsage; createdAt?: unknown }; // allow: what the owner lets the organisation turn on
@@ -327,6 +329,8 @@ export const saveBrand = (o: Org, brand: Brand) => updateDoc(doc(db, 'orgs', o.i
 export const saveOutside = (o: Org, outside: 'anyone' | 'org') => updateDoc(doc(db, 'orgs', o.id), { outside });
 // Keys set to undefined are dropped, so a setting can go back to the teacher.
 export const savePolicy = (o: Org, p: OrgPolicy) => updateDoc(doc(db, 'orgs', o.id), { policy: JSON.parse(JSON.stringify({ ...(o.policy ?? {}), ...p })) });
+// Learners can't read their organisation, only this one line of it (firestore.rules), so both are saved together.
+export const saveVoiceNotes = (o: Org, on: boolean) => { const b = writeBatch(db); b.update(doc(db, 'orgs', o.id), { 'policy.voiceNotes': on }); b.set(doc(db, 'orgs', o.id, 'shown', 'messages'), { voiceNotes: on }); return b.commit(); };
 
 // The organisation's shared drives: folders its admins keep. Each drive says who can edit,
 // comment, view or not see it: everyone, teachers with a tag, or one teacher. A folder follows its
@@ -586,7 +590,6 @@ export const onlyAdmin = (o: Org, email: string) => o.adminEmails.includes(lower
 // Saying yes: the teacher adds themselves to the organisation, as the invitation allows. A teacher is in one
 // organisation at a time, so the same write takes them out of the one they are in (from), and out of its admins.
 export async function acceptInvite(inv: OrgInvite, me: { uid: string; name: string; email: string }, from?: Org | null) {
-  const { writeBatch } = await import('firebase/firestore');
   const b = writeBatch(db);
   const { arrayUnion } = await import('firebase/firestore');
   // An invitation as an admin also makes them one of the organisation's admins.

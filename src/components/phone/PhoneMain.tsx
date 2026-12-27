@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { usePhone } from '../../lib/useMedia';
 import { UiIcon } from '../UiIcon';
@@ -6,7 +6,7 @@ import './phone.css';
 
 // The one main button of a phone screen. Going down a list it is only its icon, so it covers less; going up, or back
 // at the top, its word is there again. Its page gets room at the end, so the last row is never under it.
-export function PhoneMain({ label, icon = 'plus', onClick, style }: { label: string; icon?: string; onClick: () => void; style?: CSSProperties }) {
+export function PhoneMain({ label, icon = 'plus', onClick, style }: { label: string; icon?: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void; style?: CSSProperties }) {
   const phone = usePhone(), [small, setSmall] = useState(false);
   useLayoutEffect(() => {
     if (!phone) return;

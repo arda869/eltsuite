@@ -97,7 +97,16 @@ const mode = (p, name) => p.locator(`.st-mode:has(strong:text-is("${name}"))`);
 async function write(p, typed) {
   await p.getByLabel('Your answer').fill(typed);
   await p.getByRole('button', { name: 'Check', exact: true }).click();
-  await p.locator('.st-fb').waitFor();
+  await p.locator('.fl-foot .fl-said').waitFor();
+}
+/** What it says about the answer just given: 'Right' and nothing else, when the answer is right. */
+const verdict = async (p) => (await p.locator('.fl-foot .fl-said').innerText()).trim();
+/** Back to the ways to practise, and into another. Learn, Write and Spell fill the window and close; the others lead back. */
+async function next(p, name) {
+  const full = p.locator('.fl-full').getByRole('button', { name: 'Close', exact: true });
+  await (await full.count() ? full : p.getByRole('button', { name: 'All ways to study' })).click();
+  await p.locator('.st-mode:visible, .fl-way:visible').first().waitFor();
+  await (await mode(p, name).count() ? mode(p, name) : tile(p, name)).click();
 }
 
 const look = { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' };
@@ -145,8 +154,7 @@ const cases = {
     await shot(s.p, 'marks-flashcards');
     if (shots) { await s.p.setViewportSize({ width: 390, height: 844 }); await shot(s.p, 'marks-flashcards-phone'); await s.p.setViewportSize({ width: 1440, height: 900 }); }
     // Learn: the choices are the meanings, with their marks.
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    await mode(s.p, 'Learn').click();
+    await next(s.p, 'Learn');
     await s.p.locator('.st-opt').first().waitFor();
     for (let i = 0; i < 4 && !(await s.p.locator('.st-opt .pr-sd').count()); i++) {
       await s.p.locator('.st-opt').first().click();
@@ -154,28 +162,25 @@ const cases = {
     }
     assert.ok(await s.p.locator('.st-opt .pr-sd').count(), 'a choice keeps its weak vowel');
     // Match: the tiles.
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    await mode(s.p, 'Match').click();
+    await next(s.p, 'Match');
     await s.p.getByRole('button', { name: 'Start', exact: true }).click();
     await s.p.locator('.st-tile .pr-ss').waitFor();
     await s.p.locator('.st-tile .pr-sd').waitFor();
     await shot(s.p, 'marks-match');
     // Write: the prompt has the marks; the answer is the plain words.
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    await mode(s.p, 'Write').click();
+    await next(s.p, 'Write');
     for (let i = 0; i < 4; i++) {
-      const prompt = (await s.p.locator('.st-prompt-t').innerText()).trim();
-      const marked = await s.p.locator('.st-prompt-t .pr-sd').count();
+      const prompt = (await s.p.locator('.fl-hint-m').innerText()).trim();
+      const marked = await s.p.locator('.fl-hint-m .pr-sd').count();
       const word = { postpone: 'put off', 'take care of': 'look after', 'stop trying': 'give up', 'leave the ground': 'take off' }[prompt];
       assert.ok(word, 'Write shows a meaning: ' + prompt);
       if (word === 'put off') assert.ok(marked, 'the meaning keeps its mark in the prompt');
       await write(s.p, word);
-      assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', `“${word}” is right, marks or not`);
+      assert.equal(await verdict(s.p), 'Right', `“${word}” is right, marks or not`);
       await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
     }
     // Test: written answers.
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    await mode(s.p, 'Test').click();
+    await next(s.p, 'Test');
     for (const k of ['True or false', 'Written', 'Matching']) await s.p.getByRole('checkbox', { name: k, exact: true }).uncheck();
     await s.p.getByRole('button', { name: 'Start the test', exact: true }).click();
     await s.p.locator('.st-tq .st-prompt-t .pr-ss').first().waitFor();
@@ -291,12 +296,14 @@ const cases = {
     // Learners: Write shows the meaning and the sentence with the gap.
     await ways(s.p);
     await tile(s.p, 'Write').click();
-    await s.p.locator('.st-prompt .st-cue.gapped', { hasText: 'We had to ________ the trip.' }).waitFor();
-    assert.equal((await s.p.locator('.st-prompt-t').innerText()).trim(), 'postpone');
+    // The gap is where the learner writes, in the sentence itself, with nothing of the answer around it.
+    await s.p.locator('.fl-sentence input[aria-label="Your answer"]').waitFor();
+    assert.equal(await s.p.locator('.fl-sentence').evaluate((el) => [...el.childNodes].map((n) => (n.nodeName === 'INPUT' ? '________' : n.textContent)).join('').trim()), 'We had to ________ the trip.');
+    assert.equal((await s.p.locator('.fl-hint-m').innerText()).trim(), 'postpone');
     await shot(s.p, 'p1-gap-learner-write');
     if (shots) { await s.p.setViewportSize({ width: 390, height: 844 }); await shot(s.p, 'p1-gap-learner-write-phone'); await s.p.setViewportSize({ width: 1440, height: 900 }); }
     await write(s.p, 'put off');
-    assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right');
+    assert.equal(await verdict(s.p), 'Right');
   },
 
   async '4 Spell is off with a reason when there is nothing to say'(s) {
@@ -326,13 +333,13 @@ const cases = {
     const id = await seedSet(s.p, 'No sound', WORDS.slice(1).map((c) => ({ f: { word: c.f.word, meaning: c.f.meaning } })), FIELDS);
     await openSet(s.p, id);
     await tile(s.p, 'Spell').click();
-    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip this one. It won’t count.').waitFor();
+    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
     await shot(s.p, 'p1-spell-no-sound');
     await s.p.locator('.fl-left', { hasText: '1 of 3 words' }).waitFor();
-    await s.p.getByRole('button', { name: 'Skip this one', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Skip the word', exact: true }).click();
     await s.p.locator('.fl-left', { hasText: '2 of 3 words' }).waitFor();
     // The sound is back: it is heard, and answered as ever.
-    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip this one. It won’t count.').waitFor();
+    await s.p.getByText('We couldn’t get the sound just now. Try again, or skip the word. A skipped word doesn’t count.').waitFor();
     await s.p.evaluate(() => localStorage.removeItem('mockSpoken'));
     await s.p.getByRole('button', { name: 'Try again', exact: true }).click();
     await s.p.waitForFunction(() => window.__spoken.length > 0);
@@ -364,19 +371,18 @@ const cases = {
     assert.ok(asked + answered >= 2, 'the marked card keeps its marks in Review, asked and answered');
     assert.ok(answered, 'the answer side keeps its marks in Review');
     // Spell: the voice reads the expression; the hint is the meaning, with its weak vowel marked.
-    await s.p.getByRole('button', { name: 'All ways to study' }).click();
-    await mode(s.p, 'Spell').click();
+    await next(s.p, 'Spell');
     let hinted = 0;
     for (let i = 0; i < 4; i++) {
       await s.p.waitForFunction((n) => window.__spoken.length > n, i);
       const said = await s.p.evaluate(() => window.__spoken.at(-1)[0]);
       if (said === 'put off') {
-        await s.p.locator('.st-spell-hint .pr-sd').waitFor();
+        await s.p.locator('.fl-hint-m .pr-sd').waitFor();
         hinted++;
         await shot(s.p, 'marks-listen-and-write');
       }
       await write(s.p, said);
-      assert.equal((await s.p.locator('.st-fb strong').first().innerText()).trim(), 'Right', `“${said}” is right: the answer is the plain words`);
+      assert.equal(await verdict(s.p), 'Right', `“${said}” is right: the answer is the plain words`);
       await s.p.getByRole('button', { name: 'Continue', exact: true }).click();
     }
     assert.equal(hinted, 1, 'the hint keeps its mark in Spell');
@@ -402,9 +408,8 @@ const cases = {
       return addItem(classId, null, 'Preview', 0, 'flashcards', null, { deck: await takeDeck(id), deckUse: { ways: ['flashcards', 'write', 'spell'], who: 'individual', ask: 'back' } });
     }, { id, classId });
     await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
-    await s.p.getByRole('button', { name: 'Change the set or how it’s used' }).click();
     await s.p.getByText('Our AI voice reads the cards.', { exact: false }).waitFor();
-    await s.p.getByRole('button', { name: 'Preview what learners get' }).click();
+    await s.p.getByRole('button', { name: 'See each question' }).click();
     const dlg = s.p.getByRole('dialog', { name: 'What learners get' });
     await dlg.waitFor();
     const write = dlg.locator('.deck-preview-w', { has: s.p.locator('strong', { hasText: /^Write$/ }) });

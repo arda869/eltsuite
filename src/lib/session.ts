@@ -13,7 +13,7 @@ export async function claimClass(classId: string, _uid: string) {
 }
 
 export type Reaction = 'thumbsup' | 'heart' | 'laugh' | 'wow' | 'clap';
-export type Signal = { name: string; learnerId: string; hand?: boolean; stuck?: boolean; reaction?: Reaction | null; reactionAt?: number; handAt?: number };
+export type Signal = { name: string; learnerId: string; hand?: boolean; stuck?: boolean; reaction?: Reaction | null; reactionAt?: number; handAt?: number; stuckAt?: number };
 
 export function setSignal(classId: string, uid: string, patch: Partial<Signal>) {
   const r = ref(rtdb, `sessions/${classId}/signals/${uid}`);

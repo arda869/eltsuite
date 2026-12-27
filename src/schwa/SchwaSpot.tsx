@@ -1,18 +1,20 @@
 import { useCallback, useId } from 'react';
 import { BODY, CURL, LIDS, SMILE } from './still';
 import { openSchwa, rest, setSchwa, schwa, useSchwa } from './store';
+import { usePhone } from '../lib/useMedia';
 import './schwa.css';
 
 // Schwa's place in the bar, where Help used to be. Asleep it is this still picture and nothing runs. What it says,
 // its window and Show me are drawn here too, but by Stage.tsx, which loads when they are needed.
-export function SchwaSpot() {
-  const { on, now } = useSchwa();
+/** `start`: the bar of a start page or a place, the only one a phone has it on. */
+export function SchwaSpot({ start }: { start?: boolean }) {
+  const { on, now } = useSchwa(), phone = usePhone();
   const id = useId();
   const place = useCallback((el: HTMLSpanElement | null) => {
     if (el) setSchwa({ spot: el });
     else window.setTimeout(() => { if (schwa().spot && !schwa().spot!.isConnected) setSchwa({ spot: null }); });
   }, []);
-  if (!on) return null;
+  if (!on || (phone && !start)) return null;
   const open = now.mode === 'open', away = now.mode !== 'doze';
   return (
     <span className={'sw-spot is-' + now.mode} ref={place}>

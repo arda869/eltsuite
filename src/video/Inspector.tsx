@@ -102,6 +102,7 @@ export function ClipSettings({ p, clip, clipTrack, asset, name, locked, setClip,
           )}
         </Fold>
       </div>
+      {asset?.credit && <div className="vx-credit"><b>Credit</b><span>{asset.credit}</span><small>Added to the finished video’s details for you.</small></div>}
       <div className="sx-dos vx-dos">{dos.map((d) => <Do key={d.label} icon={d.icon} off={d.off} danger={d.danger} onClick={d.run}>{d.label}</Do>)}</div>
     </>
   );

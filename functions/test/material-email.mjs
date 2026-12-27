@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
+import { likeTheRealDatabase } from '../../test/emulator-collision.mjs';
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('A disposable Firestore emulator is required.');
 const require = createRequire(new URL('../package.json', import.meta.url));
 const { initializeApp } = require('firebase-admin/app');
@@ -127,8 +128,8 @@ pass('Only the kinds we download, checked by what is in them, and 10 MB in all')
 
 // Never twice.
 box = []; let same = id();
-await call({ id: same }); await call({ id: same }); await Promise.all([call({ id: same }), call({ id: same })]); assert.equal(box.length, 1);
-same = id(); box = []; await Promise.all([call({ id: same }), call({ id: same }), call({ id: same })]); assert.equal(box.length, 1, 'three presses at once send one');
+await call({ id: same }); await call({ id: same }); await Promise.all([likeTheRealDatabase(() => call({ id: same })), likeTheRealDatabase(() => call({ id: same }))]); assert.equal(box.length, 1);
+same = id(); box = []; await Promise.all([likeTheRealDatabase(() => call({ id: same })), likeTheRealDatabase(() => call({ id: same })), likeTheRealDatabase(() => call({ id: same }))]); assert.equal(box.length, 1, 'three presses at once send one');
 box = []; assert.deepEqual((await call({ to: [{ key: 'lena' }, { email: 'lena@example.com' }] })).results, ['sent', 'sent']); assert.equal(box.length, 1, 'one person named twice gets one');
 const day = `materialEmailDays/arda_${new Date().toISOString().slice(0, 10)}`, count = async () => (await db.doc(day).get()).get('count');
 let was = await count(); same = id(); box = [];
