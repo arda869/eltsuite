@@ -6,8 +6,11 @@
 .fix-spot:focus-visible { outline: 2px solid var(--accent-text); }
 .fix-spot.quiet:focus-visible { outline: 0; }
 .fix-back { position: fixed; z-index: 1299; inset: 0; }
+/* Notices don’t lie over the words: an Undo waits behind, and a message is at the top. */
+body:has(.fix-sheet) .undo-toast-wrap { visibility: hidden; }
+html:root body:has(.fix-sheet) .wn-toast-wrap { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: 16px; right: 16px; width: auto; max-width: none; transform: none; text-align: center; }
 /* Room to scroll the last line of a task above it. */
-.task-frame.is-fixing { padding-bottom: 60dvh; }
+.task-frame.is-fixing .frame-body::after { content: ''; display: block; height: 100dvh; }
 .fix-sheet {
   position: fixed; z-index: 1300; left: 0; right: 0; bottom: var(--kb, 0px); box-sizing: border-box; max-height: calc(var(--vv-h, 100dvh) - 8px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));

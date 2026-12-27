@@ -1736,14 +1736,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // At once, inside the tap: a phone opens its keyboard only then.
     if (was) flushSync(() => setFix({ at, was, text: was, quiet }));
   };
-  const [fixQuiet, setFixQuiet] = useState(false);
-  const fixing: Fixing | null = useMemo(() => (mayFix && draft ? { open: fix?.at ?? '', quiet: fix?.quiet ?? fixQuiet, words: new Map(linesOf(draft).map((l) => [l.at, l.text])), press: (at) => openFix(at, false) } : null), [mayFix, draft, fix?.at, fix?.quiet, fixQuiet]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fixing: Fixing | null = useMemo(() => (mayFix && draft ? { open: fix?.at ?? '', words: new Map(linesOf(draft).map((l) => [l.at, l.text])), press: (at) => openFix(at, false) } : null), [mayFix, draft, fix?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   const fixAt = fix && draft && mayFix ? findLine(draft, fix.at, fix.was) : null;
   const closeFix = () => {
-    const at = fixAt ?? fix?.at;
-    setFixQuiet(!!fix?.quiet);
+    const at = fixAt ?? fix?.at, quiet = !!fix?.quiet;
     setFix(null);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.fix-spot[data-fix="${at}"]`)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      const spot = document.querySelector<HTMLElement>(`.fix-spot[data-fix="${at}"]`);
+      // Opened with a finger: the place is kept for a screen reader, with no ring around it.
+      if (quiet && spot) { spot.classList.add('quiet'); spot.addEventListener('blur', () => spot.classList.remove('quiet'), { once: true }); }
+      spot?.focus({ preventScroll: true });
+    });
   };
   /** Words put right in the open task, the way everything else in it is changed and saved. False when they aren't there now. */
   const putWords = useRef<(at: string, was: string, text: string) => boolean>(() => false);

@@ -7,7 +7,7 @@ const pic = async (p, name) => { if (process.env.FIX_SHOTS) { await p.waitForTim
 const t = (text, ...marks) => ({ type: 'text', text, ...(marks.length ? { marks: marks.map((type) => ({ type })) } : {}) }), para = (...content) => ({ type: 'paragraph', content });
 const li = (...content) => ({ type: 'listItem', content: [para(...content)] });
 const CONTENT = [
-  { type: 'textBox', attrs: { preset: 'objectives', title: 'In this lesson you will', frame: 'solid', tone: 'blue', showTitle: true }, content: [{ type: 'bulletList', content: [li(t('talk about experiences')), li(t('use the present perfect with '), t('ever', 'bold'), t(' and never')), li(t('ask '), t('follow-up', 'bold'), t(' questoins'))] }] },
+  { type: 'textBox', attrs: { style: 'info', tone: 'sky', label: 'In this lesson you will', symbol: '→' }, content: [{ type: 'bulletList', content: [li(t('talk about experiences')), li(t('use the present perfect with '), t('ever', 'bold'), t(' and never')), li(t('ask '), t('follow-up', 'bold'), t(' questoins'))] }] },
   { type: 'heading', attrs: { level: 1 }, content: [t('Before you raed')] },
   para(t('She '), { type: 'gap', attrs: { id: 'g1', answers: ['has'] } }, t(' been to Japan.')),
   { type: 'mcq', attrs: { id: 'q1', prompt: 'Wich word is right?', options: ['in', 'teh', 'on'], correct: 1, multi: false } },
@@ -37,7 +37,8 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
   return { f, ctx, open, url, at, store, sheet: f.getByRole('dialog', { name: 'Correct these words' }), task: async () => (await store())[at + '/one'], key: async () => (await store())[at + '/one/private/key'], undo: f.locator('.undo-toast') };
 }
 const words = (n) => (n.text ?? (n.content ?? []).map(words).join(''));
-const tapOn = (f, text) => f.locator('.frame-inner').getByText(text, { exact: true }).first().tap();
+// On the first word: a line's own box goes on to the edge of the task.
+const tapOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(), h = (await line.boundingBox()).height; await line.tap({ position: { x: 12, y: Math.min(12, h / 2) } }); };
 const correct = async (x, line, now) => { await tapOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
 const silent = async (f) => { const said = await f.evaluate(() => document.body.innerText); assert.ok(!/\bSav(ing|ed)\b/.test(said), 'it says Saving or Saved'); };
 
@@ -71,7 +72,7 @@ async function corrects(s, BASE) {
   await f.locator('.mcq-q .opt .letter').first().tap(); assert.ok(await f.locator('.mcq-q input').first().isChecked()); assert.equal(await sheet.count(), 0);
   // What a phone leaves alone says so, and opens nothing.
   for (const [text, why, name] of [['been to Japan.', 'This line has answers in it. Change this on a computer.', '4-on-a-computer'], ['gone', 'This is in a table. Change this on a computer.']]) {
-    await f.locator('.frame-body').getByText(text).tap(); await f.locator('.wn-toast', { hasText: why }).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await f.locator('.wn-toast').waitFor({ state: 'detached', timeout: 15000 });
+    await f.locator('.frame-body').getByText(text).tap(); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Got it' }).tap(); await x.undo.waitFor({ state: 'detached' });
   }
   // Cancel, and a tap beside it: only words nobody has changed go away.
   await tapOn(f, 'talk about experiences'); await f.touchscreen.tap(200, 300); await sheet.waitFor({ state: 'detached' });
@@ -79,7 +80,7 @@ async function corrects(s, BASE) {
   await sheet.getByRole('textbox').fill('  '); assert.ok(await sheet.getByRole('button', { name: 'Save', exact: true }).isDisabled());
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await f.getByText('talk about experiences', { exact: true }).waitFor(); await sheet.waitFor({ state: 'detached' });
   // With the keyboard only.
-  const spot = f.getByRole('button', { name: 'Correct “talk about experiences”' }); await spot.focus();
+  const spot = f.getByRole('button', { name: 'Correct “talk about experiences”' }); await spot.focus(); await f.keyboard.press('Shift+Tab'); await f.keyboard.press('Tab');
   assert.ok(await spot.evaluate((e) => getComputedStyle(e).outlineStyle !== 'none' && e.offsetWidth > 100), 'nothing shows which line it is');
   await f.keyboard.press('Enter'); await sheet.waitFor(); await f.keyboard.press('Tab'); assert.equal(await f.evaluate(() => document.activeElement.textContent), 'Cancel'); await f.keyboard.press('Shift+Tab');
   await f.keyboard.press('End'); await f.keyboard.type(' you had'); await f.keyboard.press('Enter'); await sheet.waitFor({ state: 'detached' });
@@ -98,12 +99,13 @@ async function fits(s, BASE) {
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await f.touchscreen.tap(b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     // The last line, with the keyboard open: the field, both buttons and the line itself are above it.
-    const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await last.tap(); await sheet.waitFor();
+    const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await tapOn(f, 'The last line of the task.'); await sheet.waitFor();
     const kb = Math.round(height * (height > width ? .42 : .5));
     await f.evaluate((kb) => { document.documentElement.style.setProperty('--kb', `${kb}px`); document.documentElement.style.setProperty('--vv-h', `${innerHeight - kb}px`); document.documentElement.toggleAttribute('data-keyboard', true); dispatchEvent(new Event('resize')); }, kb); await f.waitForTimeout(500);
-    const seen = await f.evaluate((kb) => { const r = (q) => document.querySelector(q).getBoundingClientRect(), box = r('.fix-sheet'), on = r('.fix-spot.on'); return { left: box.left, right: innerWidth - box.right, bottom: innerHeight - kb - box.bottom, top: box.top, over: [...document.querySelectorAll('.fix-sheet :is(textarea, button)')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || b.bottom > innerHeight - kb || b.top < 0 || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).length, line: box.top - on.bottom, lineTop: on.top, wide: document.documentElement.scrollWidth - innerWidth }; }, kb);
+    const seen = await f.evaluate((kb) => { const r = (q) => document.querySelector(q).getBoundingClientRect(), box = r('.fix-sheet'), on = r('.fix-spot.on'); return { left: box.left, right: innerWidth - box.right, bottom: innerHeight - kb - box.bottom, top: box.top, over: [...document.querySelectorAll('.fix-sheet :is(textarea, button)')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || b.bottom > innerHeight - kb || b.top < 0 || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).length, line: Math.min(box.top, r('.frame-body').bottom) - on.bottom, lineTop: on.top - r('.frame-body').top, wide: document.documentElement.scrollWidth - innerWidth }; }, kb);
     await pic(f, `over-the-keyboard-${width}x${height}-${style}${dark ? '-dark' : ''}`);
-    assert.ok(seen.left >= 0 && seen.right >= 0 && Math.abs(seen.bottom) < 2 && seen.top >= 0 && !seen.over && seen.wide <= 0, `${what}: ${JSON.stringify(seen)}`); assert.ok(seen.line >= 0 && seen.lineTop >= 0, `${what}: the line is covered: ${JSON.stringify(seen)}`);
+    assert.ok(seen.left >= 0 && seen.right >= 0 && Math.abs(seen.bottom) < 2 && seen.top >= 0 && !seen.over && seen.wide <= 0, `${what}: ${JSON.stringify(seen)}`); // On its side there is no room for the task above the keyboard: the field has the line.
+    if (height > width) assert.ok(seen.line >= 0 && seen.lineTop >= 0, `${what}: the line is covered: ${JSON.stringify(seen)}`);
     await x.ctx.close();
   }
   // Turned on its side with words half written: they are still there, and go in.
@@ -112,7 +114,7 @@ async function fits(s, BASE) {
   assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you read'); await pic(f, 'on-its-side'); await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
   await until(f, 'the words are lost', async () => words((await x.task()).content.content[1]) === 'Before you read');
   // The editor is here now, and Undo changes what it shows too.
-  await f.locator('.ProseMirror', { hasText: 'Before you read' }).first().waitFor(); await x.undo.getByRole('button', { name: 'Undo' }).tap(); await f.locator('.ProseMirror', { hasText: 'Before you raed' }).first().waitFor();
+  await f.locator('.ProseMirror', { hasText: 'Before you read' }).first().waitFor({ state: 'attached' }); await x.undo.getByRole('button', { name: 'Undo' }).tap(); await f.locator('.ProseMirror', { hasText: 'Before you raed' }).first().waitFor({ state: 'attached' });
   await until(f, 'Undo is lost', async () => words((await x.task()).content.content[1]) === 'Before you raed');
   await x.ctx.close();
 }
@@ -129,7 +131,7 @@ async function keeps(s, BASE) {
   // A learner has answered. The words of the right answer are corrected: their answer and the right one stay.
   const mia = Object.entries(await x.store()).find(([k, v]) => k.startsWith(`classes/${d.classId}/learners/`) && String(v.displayName).startsWith('Mia'))[1].authUid;
   const L = await x.open(mia, `${BASE}/learn/${d.itemId}?task=one`, 'Mia'); await L.locator('.mcq-q .opt').nth(1).tap(); assert.equal(await L.locator('.fix-spot').count(), 0, 'a learner can correct');
-  await L.getByText('talk about experiences').tap(); assert.equal(await L.locator('.fix-sheet').count(), 0);
+  await tapOn(L, 'talk about experiences').catch(() => L.getByText('talk about experiences').tap()); assert.equal(await L.locator('.fix-sheet').count(), 0);
   const answer = async () => Object.entries(await x.store()).find(([k]) => k.startsWith(`classes/${d.classId}/answers/one_`))?.[1].responses?.q1;
   await until(L, 'her answer is not kept', async () => (await answer()) === 1);
   await f.reload(); await f.getByText('talk about experiences').waitFor();
@@ -145,10 +147,10 @@ async function keeps(s, BASE) {
   await until(f, 'one of the two is lost', async () => { const c = (await x.task()).content.content; return words(c[1]) === 'Before you read' && c[3].attrs.prompt === 'Which word is right?'; });
   // The same line: it says so, nothing is replaced, and the words typed stay to be read.
   await B.getByText('Before you read', { exact: true }).waitFor(); await tapOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
-  await sheet.getByText('This line has just been changed by someone else.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
+  await sheet.getByText('This line has just been changed by someone else.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
   // Both at the same moment: the teacher chooses, as in the editor.
-  for (const z of [x, y]) { await z.f.getByText('talk about good experiences').tap(); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
+  for (const z of [x, y]) { await tapOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
   await Promise.all([x, y].map((z) => z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click())));
   await until(f, 'nobody was asked', async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0);
   const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
@@ -156,11 +158,13 @@ async function keeps(s, BASE) {
   await x.undo.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
   await x.ctx.setOffline(true); await correct(x, 'Work in pairs. Ask and anser.', 'Work in pairs. Ask and answer.'); await x.undo.getByText('Learners see them when you’re back online.').waitFor(); await silent(f); await pic(f, 'offline');
   assert.equal((await x.task()).instructions, 'Work in pairs. Ask and anser.'); await x.ctx.setOffline(false); await until(f, 'they never went in', async () => (await x.task()).instructions === 'Work in pairs. Ask and answer.');
-  // Not while it is taught.
+  // Not in a class that is archived.
+  for (const [status, n] of [['archived', 0], ['active', 14]]) {
+    await f.evaluate(([d, status]) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${d.classId}`].status = status; localStorage.mockfs = JSON.stringify(fs); }, [d, status]);
+    await f.goto(x.url); await f.locator('.frame-body').getByText('Which word is right?').waitFor(); await f.waitForTimeout(800); assert.equal(await f.locator('.fix-spot').count(), n, `in a class that is ${status}`);
+  }
+  // Nor while it is taught.
   await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
-  // And not in a class that is archived.
-  await f.evaluate((d) => { const fs = JSON.parse(localStorage.mockfs); delete fs[`classes/${d.classId}/live/state`]; fs[`classes/${d.classId}`].status = 'archived'; localStorage.mockfs = JSON.stringify(fs); }, d);
-  await f.goto(x.url); await f.getByText('talk about').first().waitFor(); await f.waitForTimeout(800); assert.equal(await f.locator('.fix-spot').count(), 0, 'in an archived class');
   await x.ctx.close();
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { lineAt, wordsBox } from './FixSpot';
-import { showToast } from './Window';
+import { showDone } from './UndoToast';
 import './fix-words.css';
 
 // On a phone a teacher sees a lesson as learners see it. A tap on plain words opens them at the foot of the screen, above
@@ -34,7 +34,7 @@ export function tapWords(e: MouseEvent<HTMLElement>, open: (at: string) => void)
     const b = wordsBox(spot), room = Math.max(0, REACH - b.height / 2), dx = Math.max(b.left - x, x - b.right, 0), dy = Math.max(b.top - y, y - b.bottom, 0);
     if (dy <= room && dx <= REACH && dy + dx < by) { near = spot; by = dy + dx; }
   }
-  if (onSomething(t, x, y)) return void showToast(whyNot(t));
+  if (onSomething(t, x, y)) return void showDone(whyNot(t), 'Got it', () => {});
   if (near) go(near);
 }
 
@@ -50,11 +50,10 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
     const show = () => {
       const spot = document.querySelector(`.fix-spot[data-fix="${at}"]`), top = box.current?.getBoundingClientRect().top;
       if (!spot || top === undefined) return;
-      const b = wordsBox(spot), over = b.bottom + 16 - top;
-      if (over <= 0) return;
-      for (let el = spot.parentElement, left = over; el && left > 0; el = el.parentElement) {
-        if (el !== document.scrollingElement && !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
-        const from = el.scrollTop; el.scrollTop += left; left -= el.scrollTop - from;
+      for (let el = spot.parentElement; el; el = el.parentElement) {
+        const page = el === document.scrollingElement;
+        if (!page && !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        el.scrollTop += Math.max(0, wordsBox(spot).bottom + 16 - (page ? top : Math.min(top, el.getBoundingClientRect().bottom)));
       }
     };
     show();
