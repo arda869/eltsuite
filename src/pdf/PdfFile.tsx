@@ -651,7 +651,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     : chosen ? <ItemPanel editor={editor} item={chosen} onClose={leaveBox} />
     : inBox && canEdit && !placingComment ? (wide ? <BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /> : <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} sign={signing} onClose={leaveBox} /></ElementTabs></section>)
     : toolOn ? <ToolPanel editor={editor} colours={wide} onClose={rest} /> : null;
-  const pagesProps = { src, rev: revNow, first, pages, units, cur, go: (i: number) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }, commentsProps = { talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); }, placing: placingComment };
+  const pagesProps = { src, rev: revNow, first, pages, units, cur, go: (i: number) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }, commentsProps = { talk, trail, rev: revNow, open: openComment, setOpen: (id: string | null) => { setOpenComment(id); if (id && phone) setDrawer(false); }, placing: placingComment };
   // A learner's copy stands over the pages. What was in the hand is put down first.
   const learnersTab = given.list.length > 0 && { g: given, onOpen: (id: string) => void (async () => { await openTool(null); given.setWho(id); if (!side) setDrawer(false); })(), onMark: () => { setTab('pages'); if (!side) setDrawer(true); } };
   const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={pagesProps} comments={commentsProps} learners={learnersTab && <LearnersTab {...learnersTab} />} />;
