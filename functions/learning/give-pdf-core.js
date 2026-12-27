@@ -81,6 +81,16 @@ const MAX_PARTS = 80, SAY = {
   teacher: 'Something only you should see is still on the learners’ page, so nothing was given to the class. Look at your boxes for teachers and try again.',
 };
 const box = b => ({ type: 'pdfBox', attrs: { page: b.attrs.page | 0, ...Object.fromEntries(['x', 'y', 'w', 'h', 'fs'].map(k => [k, Number(b.attrs[k]) || 0])) }, content: b.content });
+/** The boxes in the order they are read, whatever order the teacher made them in: page by page, row by row, left to right.
+ *  The keyboard and a screen reader go from box to box in this order. */
+export function readingOrder(boxes) {
+  const n = (b, k) => Number(b.attrs[k]) || 0, rows = [];
+  for (const b of [...boxes].sort((a, c) => (n(a, 'page') | 0) - (n(c, 'page') | 0) || n(a, 'y') - n(c, 'y'))) {
+    const row = rows.at(-1), first = row?.[0];
+    if (first && (n(first, 'page') | 0) === (n(b, 'page') | 0) && n(b, 'y') - n(first, 'y') < Math.min(n(first, 'h'), n(b, 'h')) / 2) row.push(b); else rows.push([b]);
+  }
+  return rows.flatMap(row => row.sort((a, c) => n(a, 'x') - n(c, 'x')));
+}
 const num = (v, to) => typeof v === 'number' && v > 0 && v < to;
 
 async function fileFor(db, uid, id) {
@@ -119,7 +129,7 @@ export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(),
   const wrong = answerLeft(read, boxes, hidden);
   if (wrong) throw new GiveError('failed-precondition', SAY[wrong], wrong);
   const src = `media:pdf-${copy}`;
-  const { content, key } = splitKey({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src, pages: pages.map(p => ({ w: p.w, h: p.h })), title, inLesson: true }, ...(boxes.length ? { content: boxes.map(box) } : {}) }, { type: 'paragraph' }] });
+  const { content, key } = splitKey({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src, pages: pages.map(p => ({ w: p.w, h: p.h })), title, inLesson: true }, ...(boxes.length ? { content: readingOrder(boxes).map(box) } : {}) }, { type: 'paragraph' }] });
   if (boxesHoldAnswers(content)) throw new GiveError('failed-precondition', SAY.answer, 'answer');
   const order = (await root.collection('items').get()).docs.reduce((n, d) => Math.max(n, Number(d.get('order')) || 0), -1) + 1;
   await Promise.all(chunks.map((c, k) => root.collection('media').doc(`pdf-${copy}_p${k}`).set({ part: k, data: c, size: Math.round(c.length * 0.75) })));

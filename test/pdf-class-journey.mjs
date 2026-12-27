@@ -49,7 +49,7 @@ export async function givenToClass(s, base, axe, found) {
   if (axe) await axe(mia, 'Learner: Home with a PDF', found);
   await card.click(); const f = mia.locator('.pdf-ans-in'); await f.nth(6).waitFor({ timeout: 60000 });
   await mia.getByText('0 of 7 answered').waitFor();
-  for (const [i, v] of ['sushi', 'have', 'ate', 'has been', 'have finished', 'have seen', 'I have been to Istanbul with my sister.'].entries()) await f.nth(i).fill(v);
+  for (const [i, v] of ['have', 'ate', 'sushi', 'has been', 'have finished', 'have seen', 'I have been to Istanbul with my sister.'].entries()) await f.nth(i).fill(v);
   await mia.getByText('7 of 7 answered').waitFor();
   // Her pen and highlighter.
   const page = mia.locator('.pdf-pagewrap').first(), r = await page.boundingBox(), P = (x, y) => [r.x + r.width * x, r.y + r.height * y];
@@ -75,7 +75,7 @@ export async function givenToClass(s, base, axe, found) {
   await p.bringToFront(); await p.getByRole('tab', { name: 'Learners' }).click();
   await p.getByText(/^1 of \d+ handed in/).waitFor({ timeout: 30000 });
   const who = (n) => p.locator('.gv-list button', { hasText: n }); assert.match(await who('Mia').innerText(), /Handed in · 5 of 6 right/); assert.match(await who('Leo').innerText(), /Started · 1 of 7 answered/); assert.ok(await p.getByText('Not opened yet').count() > 0);
-  await who('Mia').click(); const over = p.locator('.gv-over'); await over.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 }); assert.match(await over.innerText(), /Istanbul/); assert.equal(await over.locator('.gv-ink path').count(), 2); await shot(p, 'b3-learners');
+  await who('Mia').click(); const over = p.locator('.gv-over'); await over.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 }); await until(async () => (await over.locator('textarea').evaluateAll((l) => l.map((x) => x.value))).join().includes('Istanbul'), 'the teacher reads her sentence'); assert.equal(await over.locator('.gv-ink path').count(), 2); await shot(p, 'b3-learners');
   if (axe) await axe(p, 'PDF: a learner’s copy', found);
   await p.getByRole('button', { name: /Mark Mia/ }).click(); const box = await over.locator('.pdf-pagewrap').first().boundingBox(), Q = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await p.getByText('Mia sees your marks when you give the copy back.').waitFor();

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts, degrees } from 'pdf-lib';
 import * as lib from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { answerLeft, boxesHoldAnswers } from '../functions/learning/give-pdf-core.js';
+import { answerLeft, boxesHoldAnswers, readingOrder } from '../functions/learning/give-pdf-core.js';
 import { readPdfWith } from '../functions/learning/read-pdf.js';
 
 const W = 595, H = 842, SIZE = 12;
@@ -42,6 +42,10 @@ test('a box only teachers see stops it when its words are on the page', async ()
   const s = await sheet('', (d, p, font) => p.drawText('Ask about habits', { x: 60, y: 200, size: SIZE, font })), hidden = [{ page: 0, x: 0.05, y: 0.7, w: 0.6, h: 0.2, text: 'Ask about habits' }];
   assert.equal(await check(s, hidden), 'teacher');
   assert.equal(await check(await sheet(''), hidden), '');
+});
+test('a learner goes from box to box in reading order', () => {
+  const b = (n, page, x, y, h = 0.03) => ({ n, attrs: { page, x, y, w: 0.1, h } });
+  assert.equal(readingOrder([b('f', 1, 0.1, 0.1), b('c', 0, 0.6, 0.203), b('e', 0, 0.1, 0.3, 0.3), b('a', 0, 0.1, 0.2), b('d', 0, 0.2, 0.25), b('b', 0, 0.4, 0.2)]).map((x) => x.n).join(''), 'abcdef');
 });
 test('boxes that still hold an answer are noticed', () => {
   assert.ok(boxesHoldAnswers({ content: [{ type: 'gap', attrs: { id: 'a', answers: ['walks'] } }] }));
