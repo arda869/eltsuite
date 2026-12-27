@@ -39,6 +39,14 @@ export function useKeptWork(uid: string, kind: MakeKind) {
       start();
       return write(() => drafts.dropMake(gone));
     },
+    /** On its way to My Files: it stays kept, and isn't offered here, until what this returns is called. */
+    handOver: () => {
+      const gone = { uid, kind, id: id.current }, was = free.current;
+      void flush();
+      free.current = null;
+      start();
+      return () => void write(() => drafts.dropMake(gone)).then(() => was?.());
+    },
     /** One the teacher doesn't want any more. */
     remove: (m: KeptMake) => { setList((l) => l.filter((x) => x.id !== m.id)); void write(() => drafts.dropMake(m)); },
     /** Carries on with one: its sounds, and from now on it is the one being kept. */

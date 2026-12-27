@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AiLive } from '../../ai/live/AiLive';
 import { suiteWork } from '../../ai/live/words';
 import { AiButton } from '../../components/AiMark';
@@ -12,6 +13,7 @@ import type { Manifest } from '../../lib/archive';
 import { encodeMp3, savedQ } from '../../lib/audioEncode';
 import { useTeacherClasses } from '../../lib/coteach';
 import { keyLabel } from '../../lib/keys';
+import { recordingEditorUrl } from '../../lib/recordingScript';
 import { decodeSound } from '../../lib/sound';
 import { exactMp3, fileName, wavFile } from '../../lib/soundFiles';
 import { loadSongLesson } from '../../lib/songs';
@@ -20,9 +22,7 @@ import { useMedia, usePhone } from '../../lib/useMedia';
 import { WAYS, type Way } from '../../lib/listeningWays';
 import { WAY_NAMES, wayTitle } from '../../../functions/speech/ways.js';
 import type { KeptMake } from '../draftStore';
-import { KeepEditing } from '../newRecording';
 import { MediaPlayer } from '../Player';
-import type { Picked } from '../MediaDialog';
 import type { SoundSource } from '../SoundEditor';
 import { short } from '../Timeline';
 import { WayChoice } from '../WayChoice';
@@ -31,7 +31,7 @@ import { lines as nLines, voices as nVoices } from './cost';
 import { useKeptWork } from './kept';
 import { LinePane, Script, VoicesPane } from './ListeningWords';
 import { closeMaker, makerShown, type Maker } from './maker';
-import { buildListening, buildSong, editorSource, mixOf, saveBuilt, songLines, type Built } from './put';
+import { buildListening, buildSong, editorSource, mixOf, sendUp, songLines, type Built, type Sent } from './put';
 import { Another, Hearing, SongSettings, Versions } from './SongParts';
 import { MoreWho, Topic } from './Topic';
 import { useListening, type ListeningWork } from './useListening';
@@ -50,7 +50,7 @@ import './make.css';
 type Kept = { work: ListeningWork | SongWork; who: Who };
 export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /** Opens it in Media Editor, with its tracks. */ onEdit: (source: SoundSource) => void }) {
   const { kind, place } = maker, song = kind === 'song', thing = song ? 'song' : 'listening', title = song ? 'Make a song' : 'Make a listening';
-  const phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone;
+  const navigate = useNavigate(), phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone;
   const keep = useKeptWork(uid, kind);
   const goRef = useRef<(s: Step) => void>(() => {}), go = useCallback((s: Step) => goRef.current(s), []);
   const l = useListening({ keep, step: go }), whoNow = useRef<Who>(anyone);
@@ -99,7 +99,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   useEffect(() => { if (s.work.pending && !s.busy && !s.error) void s.run('recover'); }, [s.work.pending?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------- the finished sound
-  const [stored, setStored] = useState<{ key: string; picked: Picked } | null>(null);
+  const [stored, setStored] = useState<{ key: string; it: Sent } | null>(null);
   const [mode, setMode] = useState<SongMode>('full'), songSound = song && s.version ? s.blobOf(mode) ?? s.full : undefined;
   const soundIs = song ? JSON.stringify([s.version?.id, s.version?.asOne, s.stems?.status === 'complete']) : l.key, savedIs = JSON.stringify([soundIs, called]);
   const [out, setOut] = useState<{ key: string; url: string; script: Manifest['script']; seconds: number; samples?: Float32Array; rate?: number; built?: Built } | null>(null);
@@ -128,40 +128,34 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const listenFirst = !song && l.unheard;
 
   // ---------------------------------------------------------------- where it goes
-  const [saving, setSaving] = useState<number | null>(null), [failed, setFailed] = useState('');
+  const [failed, setFailed] = useState('');
   // The last choice is the one chosen next time.
   const [where, setWhereNow] = useState<'head' | 'end'>(() => { try { return localStorage.getItem(`ll.addAt.${kind}`) === 'end' ? 'end' : 'head'; } catch { return 'head'; } });
   const setWhere = (w: 'head' | 'end') => { setWhereNow(w); try { localStorage.setItem(`ll.addAt.${kind}`, w); } catch { /* private window */ } };
   const head = place.into === 'recording' ? place.head() : null;
-  const doneWith = () => { void keep.done(); closeMaker(kind); };
+  // It is in the lesson or My Files at once, and goes up in the panel at the bottom right. What was made stays kept
+  // in this browser until it is up.
+  const doneWith = (it?: Sent) => { if (it) void it.whenIn.then(keep.handOver()); else void keep.done(); closeMaker(kind); };
   const build = async () => (song ? buildSong(await s.made()) : out?.built ?? buildListening(rowsOf(l.work.lines, l.cast, l.takes), l.work.way));
-  const store = async (): Promise<Picked | null> => {
-    if (stored?.key === savedIs) return stored.picked;
-    setSaving(0); setFailed('');
-    try {
-      const { mediaId, archiveId } = await saveBuilt(await build(), { uid, classId: place.classId, folder: place.folder ?? '', name: called }, setSaving);
-      const picked: Picked = { mediaId, archiveId, kind: 'audio', title: called };
-      setStored({ key: savedIs, picked });
-      return picked;
-    } catch (e) {
-      if (!(e instanceof KeepEditing)) { console.error(e); setFailed(`We couldn’t save it just now. Check your connection and try again. Your ${thing} is still here.`); }
-      return null;
-    } finally { setSaving(null); }
+  const send = (): Sent => {
+    if (stored?.key === savedIs) return stored.it;
+    const blob = song ? s.full! : wavFile(out!.samples!, out!.rate!);
+    const it = sendUp(build, { uid, classId: place.classId, folder: place.folder ?? '', name: called }, { blob, script: out!.script ?? [], seconds: out!.seconds },
+      phone || place.into !== 'files' ? undefined : (p) => navigate(recordingEditorUrl(place.classId, p.mediaId, p.archiveId)));
+    setStored({ key: savedIs, it });
+    return it;
   };
   const finish = async () => {
-    if (saving !== null) return;
+    setFailed('');
     if (place.into === 'recording') {
       try { if (song) place.onSong(await s.made(), head === null ? 'end' : where); else place.onSpeech(rowsOf(l.work.lines, l.cast, l.takes), head === null ? 'end' : where, l.work.way); }
       catch (e) { console.error(e); return setFailed(`We couldn’t add it just now. Your ${thing} is still here. Try again.`); }
       return doneWith();
     }
-    const picked = await store();
-    if (!picked) return;
-    if (place.into === 'files') showToast(`“${picked.title}” is in My Files.`);
-    else { place.onPick(picked); showToast(`“${picked.title}” is in your ${place.into}.`); }
-    doneWith();
+    const it = send();
+    if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in your ${place.into}.`); }
+    doneWith(it);
   };
-  const toFiles = async () => { const p = await store(); if (p) showToast(`“${p.title}” is in My Files.`); };
   const toEditor = async () => { setFailed(''); try { const b = await build(); await keep.flush(); onEdit(editorSource(b, called)); closeMaker(kind); } catch (e) { console.error(e); setFailed('We couldn’t open it in Media Editor just now. Try again.'); } };
   const download = async () => {
     setFailed('');
@@ -175,15 +169,16 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   };
 
   // ---------------------------------------------------------------- closing and minimising
-  const working = busy || saving !== null || (song && step === 2 && s.separating);
+  const working = busy || (song && step === 2 && s.separating);
   const run = l.run, detail = song ? (s.making === 'lyrics' ? 'Writing the lyrics…' : s.busy ? 'Making the song…' : 'Making the sing-along…') : run ? `Making the voices… ${Math.min(run.done + 1, run.ids.length)} of ${run.ids.length}` : 'Writing the script…';
-  const activity = useAiActivity({ inWindow: true, active: working, title: song ? 'Your song' : 'Your listening', detail: saving !== null ? 'Saving…' : detail, error, progress: run ? run.done / run.ids.length : song && s.separating && !s.busy ? s.stems?.progress : undefined, enabled: true });
+  const activity = useAiActivity({ inWindow: true, active: working, title: song ? 'Your song' : 'Your listening', detail, error, progress: run ? run.done / run.ids.length : song && s.separating && !s.busy ? s.stems?.progress : undefined, enabled: true });
   useEffect(() => { makerShown(kind, !activity.minimised); }, [kind, activity.minimised]);
   useEffect(() => { if (activity.minimised) activity.restore(); }, [maker.asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = async () => {
-    if (busy || saving !== null) return activity.minimise();
+    if (busy) return activity.minimise();
     l.stop();
-    if (stored?.key === savedIs || !some) return doneWith();
+    if (stored?.key === savedIs) return doneWith(stored.it);
+    if (!some) return doneWith();
     await keep.flush();
     if (keep.failed && await askChoice(`Close without “${called}”? This browser couldn’t keep it, so its words and sounds go. You can’t undo this.`, { ok: 'Close it', cancel: 'Stay here', danger: true }) !== 'ok') return;
     showToast(`“${called}” is kept. Open ${title} to carry on.`);
@@ -192,7 +187,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
 
   // ---------------------------------------------------------------- the steps
   const topic = song ? s.work.brief.prompt : l.work.topic, own = song ? s.work.own : l.work.own;
-  const hasWords = song ? !!s.words : written(l.work.lines).length > 0, off = busy || saving !== null;
+  const hasWords = song ? !!s.words : written(l.work.lines).length > 0, off = busy;
   const writeOk = !off && !!(topic.trim() || song && (s.work.brief.focus.trim() || who.lessonId)) && (song ? styleReady(s.work.brief.style) : true);
   const write = () => (song ? void s.run('lyrics') : void l.draft({ level: who.level, context: contextOf(who, cls, lesson) }));
   const useOwn = () => { if (!song) return l.useOwn(); s.setError(''); const b = s.work.brief; s.patch({ brief: { ...b, lyrics: s.work.own!.replace(/\r\n?/g, '\n'), title: b.title || nameFrom(b.prompt || s.work.own!, 'Song') }, before: s.words ? { title: b.title, lyrics: b.lyrics } : undefined }); go(1); };
@@ -210,7 +205,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
         : l.ready ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button>
           : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
       : listenFirst ? <button type="button" className="btn primary mks-main" disabled={off || !out} onClick={() => setPress((n) => n + 1)}>Listen to it</button>
-        : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{saving !== null ? `Saving… ${Math.round(saving * 100)}%` : place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
+        : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
 
   const said = written(l.work.lines).length, problem = failed || mixing || error;
   const tell = problem ? '' : busy ? (song ? 'You can minimise this and carry on.' : run ? 'You can minimise this and carry on. Finished lines are kept.' : 'You can minimise this and carry on.')
@@ -238,7 +233,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       {song && !s.current && <button type="button" className="mks-link" disabled={off} onClick={() => s.choose(s.work.at)}>Use this song’s words and settings again</button>}
       {head !== null && <fieldset className="mks-where" disabled={off}><legend>Where it goes</legend>{([['head', `At the playhead · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
       <div className="mks-stack">
-        {place.into !== 'recording' && place.into !== 'files' && <button type="button" className="btn" disabled={off || !out || listenFirst || stored?.key === savedIs} onClick={() => void toFiles()}>{stored?.key === savedIs ? 'Saved in My Files' : 'Save to My Files'}</button>}
+        {place.into !== 'recording' && place.into !== 'files' && <button type="button" className="btn" disabled={off || !out || listenFirst || stored?.key === savedIs} onClick={send}>{stored?.key === savedIs ? 'In My Files' : 'Save to My Files'}</button>}
         {place.into !== 'recording' && !phone && <button type="button" className="btn" disabled={off || !out} onClick={() => void toEditor()}>Open in Media Editor</button>}
         <button type="button" className="btn" disabled={!out} onClick={() => void download()}>Download</button>
       </div>
