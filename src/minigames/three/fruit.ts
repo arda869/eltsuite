@@ -16,7 +16,7 @@ export type FruitDress = {
   into?: V3; party?: string[];
   /** This one is in the basket now, and stays there. */
   keep: (i: number) => void;
-  /** The crates it is thrown from, left and right, and where a fruit that falls bursts: how high, and how near. */
+  /** The crates it is thrown from, left and right, and where a fruit that falls bursts: how high (on top of what is in the crate, or on the table), and how near. */
   crates: [T.Object3D, T.Object3D]; down: { y: number; z: number };
   /** The creatures and the clouds. near: where the highest fruit is, from the left (-1) to the right (1). */
   tick: (dt: number, t: number, cheer: number, sad: number, near: number) => void;
@@ -91,7 +91,7 @@ function orchard(stage: Stage): FruitDress {
 
   return {
     fruit: (i) => fruit(kit, FRUIT[i]), sign: (i) => ({ wood: '#fffaf0', edge: FRUIT[i].c, ink: '#26160c' }),
-    crates: from, down: { y: floor + 0.12, z: -1.2 },
+    crates: from, down: { y: floor + 1.5, z: -1.4 },
     keep: (i) => { if (full >= HEAP.length) return; const o = fruit(kit, FRUIT[i]); o.scale.setScalar(0.36); o.position.set(...HEAP[full]); o.rotation.z = [0.4, -0.3, 0.1, -0.2][full++ % 4]; basket.add(o); },
     tick: (dt, t, cheer, sad, near) => {
       hero.blink((t % 4.7) < 0.13 ? 0.12 : sad ? 0.55 : 1); hero.look(near, 1);
@@ -116,7 +116,7 @@ export function fruits(stage: Stage, dress: FruitDress): World {
   const confetti = kit.confetti(34, dress.party); scene.add(confetti);
   let cheer = 0, sad = 0, landed = false;
   // A wrong one bursts where it falls: drops, and a stain that goes away.
-  const drop = kit.sph, spill = picks.map((p) => { const m = kit.keep(new T.MeshStandardMaterial({ color: FRUIT[p.i].c, roughness: 0.3, transparent: true, depthWrite: false })), stain = new T.Mesh(kit.keep(new T.CircleGeometry(1, 28)), m), drops = Array.from({ length: DROPS }, (_, n) => { const o = new T.Mesh(drop, kit.toy(FRUIT[p.i].c, { rough: 0.3 })); o.scale.setScalar(0.09 + (n % 3) * 0.035); return o; }), g = group(stain, ...drops); stain.rotation.x = -Math.PI / 2; g.visible = false; scene.add(g); return { g, m, stain, drops, q: 9 }; });
+  const drop = kit.sph, spill = picks.map((p) => { const m = kit.keep(new T.MeshStandardMaterial({ color: FRUIT[p.i].c, roughness: 0.3, transparent: true, depthWrite: false })), stain = new T.Mesh(kit.keep(new T.CircleGeometry(1, 28)), m), drops = Array.from({ length: DROPS }, (_, n) => { const o = new T.Mesh(drop, kit.toy(FRUIT[p.i].c, { rough: 0.3 })); o.scale.setScalar(0.13 + (n % 3) * 0.045); return o; }), g = group(stain, ...drops); stain.rotation.x = -Math.PI / 2; g.visible = false; scene.add(g); return { g, m, stain, drops, q: 9 }; });
   // How each crate gives when a fruit goes up out of it.
   const kick = [9, 9], sizes = dress.crates.map((c) => c.scale.y), up: boolean[] = [];
 
