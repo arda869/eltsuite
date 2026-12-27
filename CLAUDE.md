@@ -309,6 +309,17 @@ the call history (`/timetable?history`, one call `?call=<id>`, `CallHistory.tsx`
 (`SessionPop.tsx`) has its lesson, groups, who is waiting and Start teaching. Video is offered only when the
 session is online and its lesson, if it has one, is an online lesson.
 
+## Which lesson a class time has
+
+`lessonOf(o, items)` in `src/lib/sessions.ts` decides it, once, for Home, Classes, the class's banner, Calendar, Start
+teaching and a learner's Home: the lesson dated to that start (`schedule.at`); else the session's own `itemId`, in a
+repeating session only in the week of that lesson's date; else “No lesson yet”. `comingUp` gives the next times with
+their lessons, `suggested` the next lesson in the list, which is only offered, never saved. Never read a session's
+`itemId` by itself. Moving or taking out a time carries the lessons dated to it (`lessonDates`).
+
+The top of a lesson's first printed page is on its card in My Files and Lessons (`src/lib/lessonPages.ts`,
+`src/components/LessonPage.tsx`): drawn one at a time, only on the screen, and kept in the browser.
+
 ## Recording an online lesson
 
 Off until a super admin turns it on (Super Admin → Apps, `admin/recording.on`; `solo` for teachers with no

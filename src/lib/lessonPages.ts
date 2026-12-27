@@ -78,7 +78,7 @@ async function make(uid: string, c: ClassDoc, item: Item): Promise<LessonPages |
 }
 
 // ---------------------------------------------------------------- on a lesson's card
-// The top of the first page, small. Each is drawn once and kept in this browser, the latest few hundred for each
+// The first page, small; the card shows its top. Each is drawn once and kept in this browser, the latest few hundred for each
 // person. It is looked at again when its card says something changed, after the lesson was open here, and once a
 // day for what a colleague or another computer changed; that look reads the tasks and draws only if they differ.
 
@@ -114,7 +114,7 @@ async function run() {
   }
   busy = false;
 }
-/** The top of the lesson's first page. Null when it couldn't be made or its card has gone; empty when nothing prints. */
+/** The lesson's first page. Null when it couldn't be made or its card has gone; empty when nothing prints. */
 export const cardPage = (l: CardLesson, wanted: () => boolean) => new Promise<string | null>((done) => { line.push({ l, wanted, done }); void run(); });
 
 async function card(l: CardLesson): Promise<string> {
@@ -141,19 +141,19 @@ async function card(l: CardLesson): Promise<string> {
   // Home may have drawn this very page already.
   const home = await kvGet<Kept>(key(uid));
   const page = home?.lesson === l.itemId && home.look === sheet.look ? home.pages[0] : (await draw(sheet.html, 1))[0];
-  return keep(sheet.look, await topOf(page));
+  return keep(sheet.look, await small(page));
 }
 
-/** The top of a page, at twice the size a card shows it. */
-async function topOf(page: string): Promise<string> {
+/** The page at twice the size a card shows it. Narrow cards show most of it. */
+async function small(page: string): Promise<string> {
   const img = new Image();
   img.src = page;
   await img.decode();
   const c = document.createElement('canvas'), k = Math.min(1, 560 / img.naturalWidth);
   c.width = Math.round(img.naturalWidth * k);
-  c.height = Math.min(Math.round(img.naturalHeight * k), Math.round(c.width * 0.75));
+  c.height = Math.round(img.naturalHeight * k);
   const g = c.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
-  g.drawImage(img, 0, 0, c.width, Math.round(img.naturalHeight * k));
+  g.drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85);
 }
