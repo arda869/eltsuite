@@ -43,6 +43,8 @@ export function useLessonPaste(get: () => LessonTaker) {
   }, []);
 }
 
+/** Nothing was pasted, and why. */
+const refuse = (text: string) => showToast(text, true);
 const cantOpen = (kind?: Thing['kind']) => (kind ? `We couldn’t open the ${inSentence(kind)}. The ${inSentence(kind)} may be deleted, or not shared with you.` : 'You can’t open what this link leads to, so only the link was pasted.');
 const notNow = (kind: Thing['kind']) => `We couldn’t paste the ${inSentence(kind)} just now. Check your connection and try again.`;
 /** Work that takes a moment shows in the panel at the bottom right, like other copies, and can be tried again there. */
@@ -51,17 +53,17 @@ async function shown(name: string, work: () => Promise<() => void>, sorry: strin
   let waiting: Promise<() => void> | null = first;
   const quick = await Promise.race([first.then((put) => ({ put }), (e: unknown) => ({ e })), new Promise<null>((r) => window.setTimeout(() => r(null), 700))]);
   if (quick && 'put' in quick) return quick.put();
-  if (quick) { console.error(quick.e); return showToast(sorry); }
+  if (quick) { console.error(quick.e); return refuse(sorry); }
   let then = () => {};
-  await copying(name, async () => { const p = waiting ?? work(); waiting = null; then = await p; return ''; }, () => then());
+  await copying(name, async () => { const p = waiting ?? work(); waiting = null; then = await p; return ''; }, () => then(), sorry);
 }
 
 /** New tasks in the open lesson. */
 async function intoLesson(t: Thing, l: LessonTaker) {
   const { findThing, tasksInto } = await import('./bring');
   const f = await findThing(t.from, l.uid, t).catch(() => undefined);
-  if (f === undefined) return showToast(notNow(t.kind));
-  if (!f || f === 'closed') return showToast(cantOpen(t.kind));
+  if (f === undefined) return refuse(notNow(t.kind));
+  if (!f || f === 'closed') return refuse(cantOpen(t.kind));
   await shown(f.thing.name, async () => { const put = await tasksInto(f, l.uid, l.lesson(), await l.place()); return () => l.done(put); }, notNow(t.kind));
 }
 /** The elements where the cursor is. */
@@ -70,14 +72,14 @@ async function intoText(t: Thing, to: Taker) {
   try {
     const { elementsOf, findThing, noteUse } = await import('./bring');
     const f = await findThing(t.from, to.uid, t).catch(() => undefined);
-    if (f === undefined) return showToast(notNow(t.kind));
-    if (!f || f === 'closed') return showToast(cantOpen(t.kind));
+    if (f === undefined) return refuse(notNow(t.kind));
+    if (!f || f === 'closed') return refuse(cantOpen(t.kind));
     await shown(f.thing.name, async () => {
       const made = await elementsOf(f, to.uid, to.space);
       return () => {
-        if (editor.isDestroyed || !editor.isEditable) return showToast(`The ${inSentence(t.kind)} wasn’t pasted, because the task was closed. Open the task, then paste again.`);
+        if (editor.isDestroyed || !editor.isEditable) return refuse(`The ${inSentence(t.kind)} wasn’t pasted, because the task was closed. Open the task, then paste again.`);
         const last = editor.state.doc.content.size; // tried again later, the text may be shorter
-        if (!putElements(editor, Math.min(spot.at.from, last), Math.min(spot.at.to, last), made.content, !!to.topOnly?.(keyOf(t.kind)), to.step)) return showToast(cantGo(t.kind, 'field', has));
+        if (!putElements(editor, Math.min(spot.at.from, last), Math.min(spot.at.to, last), made.content, !!to.topOnly?.(keyOf(t.kind)), to.step)) return refuse(cantGo(t.kind, 'field', has));
         editor.view.focus();
         if (to.task && task) void noteUse(f, { ...to.task, taskId: task, nodeId: made.nodeId });
         if (t.kind === 'talk' && to.host === 'lesson') showToast('AI conversation pasted. Choose “Let learners start” when you’re ready.');
@@ -92,7 +94,7 @@ async function fromLink(link: string, from: NonNullable<ReturnType<typeof thingI
   const f = await findThing(from, to.uid).catch(() => undefined);
   // Not something to paste, or no connection: a link is what was asked for.
   if (!f) return;
-  if (f === 'closed') return showToast(cantOpen());
+  if (f === 'closed') return refuse(cantOpen());
   const kind = f.thing.kind;
   if (isWhole(kind) ? to.host !== 'lesson' : !takes(to.host, kind, has)) return;
   await shown(f.thing.name, async () => {
@@ -132,17 +134,17 @@ export function pasteThing(at: Element | null, html: string, text: string, plain
     }
     if (!lesson?.can() || covered(at)) return false;
     const l = lesson;
-    void import('./bring').then(({ findThing }) => findThing(from, l.uid)).then((f) => (f === 'closed' ? showToast('You can’t open what this link leads to, so nothing was pasted.') : f ? intoLesson(f.thing, l) : undefined), () => {});
+    void import('./bring').then(({ findThing }) => findThing(from, l.uid)).then((f) => (f === 'closed' ? refuse('You can’t open what this link leads to, so nothing was pasted.') : f ? intoLesson(f.thing, l) : undefined), () => {});
     return true;
   }
   const kind = copied.kind, inLesson = !field ? !covered(at) : taker?.host === 'lesson' || !!field.closest('.instr-editor');
   if (lesson && inLesson && (isWhole(kind) || !field)) {
-    if (lesson.can()) void intoLesson(copied, lesson); else showToast('This lesson can’t be changed here, so nothing was pasted.');
+    if (lesson.can()) void intoLesson(copied, lesson); else refuse('This lesson can’t be changed here, so nothing was pasted.');
     return true;
   }
   if (taker && takes(taker.host, kind, has)) { void intoText(copied, taker); return true; }
   const spot: Spot = !field ? 'nowhere' : taker ? taker.host : field.closest('.instr-editor') ? 'instruction' : 'field';
-  showToast(cantGo(kind, spot, has));
+  refuse(cantGo(kind, spot, has));
   return true;
 }
 takeWith(pasteThing);

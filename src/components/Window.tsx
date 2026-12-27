@@ -626,7 +626,7 @@ export function ProgressMarkIcon({ mark }: { mark: ProgressMark }) {
 
 // ------------------------------------------------------------------ toast
 
-type ToastMsg = { id: number; text: string };
+type ToastMsg = { id: number; text: string; note?: boolean };
 let pushToast: ((t: ToastMsg) => void) | null = null;
 let toastId = 1;
 /** Long enough to read: 2.5 seconds, more for a longer message. */
@@ -635,15 +635,16 @@ const toastTime = (text: string) => Math.max(2500, text.length * 65);
  * It never takes focus; screen readers hear it. */
 /** Whether a notice shown now would be seen: its place on the page is there. */
 export const canToast = () => !!pushToast;
-export function showToast(text: string) {
-  if (pushToast) pushToast({ id: toastId++, text });
+/** note: nothing was done, and this says why, so there is no tick. */
+export function showToast(text: string, note = false) {
+  if (pushToast) pushToast({ id: toastId++, text, note });
   else console.info(text);
 }
 
-function ToastBody({ text }: { text: string }) {
+function ToastBody({ text, note }: { text: string; note?: boolean }) {
   return (
-    <div className="wn-toast" style={{ ['--toast-time' as string]: `${toastTime(text)}ms` }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.5L16 9.5" /></svg>
+    <div className={'wn-toast' + (note ? ' is-note' : '')} style={{ ['--toast-time' as string]: `${toastTime(text)}ms` }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d={note ? 'M12 11.5V16M12 8v.1' : 'm8 12.5 2.6 2.5L16 9.5'} /></svg>
       <span>{text}</span>
     </div>
   );
@@ -662,7 +663,7 @@ export function ToastHost() {
     const timer = window.setTimeout(() => setT(null), toastTime(t.text));
     return () => window.clearTimeout(timer);
   }, [t]);
-  return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} />}</div>, document.body);
+  return createPortal(<div className="wn-toast-wrap" role="status" aria-live="polite">{t && <ToastBody key={t.id} text={t.text} note={t.note} />}</div>, document.body);
 }
 
 /** The toast as a component, for screens that show it from their own state. It goes to the app's

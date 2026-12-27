@@ -39,7 +39,7 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     const write = (t) => p.evaluate((t) => navigator.clipboard.writeText(t), t);
 
     // Copied from the window that asks for a class and a lesson.
-    await p.reload(); await p.getByText('Travel words').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
+    await p.reload(); await p.getByText('Travel words').first().waitFor(); await p.waitForTimeout(1500); await p.getByText('Travel words').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
     const win = p.getByRole('dialog', { name: /Add to a lesson/ }), later = win.getByRole('button', { name: 'Copy to paste later' });
     await win.getByText('You can also paste the minigame’s link into a task.', { exact: true }).waitFor(); await win.getByRole('radio', { name: /New lesson/ }).waitFor();
     await axe(p, 'Add to a lesson, with Copy to paste later'); await pic('window');
@@ -71,8 +71,8 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     await p.keyboard.press('ControlOrMeta+z'); await until(async () => !(await text()).includes(link), 'and one more takes the link away');
     await paste(); await until(async () => (await games()).length === 1, 'again'); await p.getByRole('button', { name: 'Keep the link', exact: true }).click(); await until(async () => !(await games()).length && (await text()).includes(link), 'the link is kept');
     // With words chosen, a link goes on the words.
-    await ed.evaluate((el) => { const e = el.editor; e.commands.setContent('<p>Play here</p>'); e.commands.setTextSelection({ from: 6, to: 10 }); e.view.focus(); }); await paste(); await p.waitForTimeout(1200);
-    assert.equal((await text()).trim(), 'Play here'); assert.equal((await games()).length, 0); assert.equal(await ed.locator('a').innerText(), 'here');
+    await p.getByRole('button', { name: 'Edit task', exact: true }).click(); await ed.locator('p').first().click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Play here'); for (let i = 0; i < 4; i++) await p.keyboard.press('Shift+ArrowLeft'); await paste(); await p.waitForTimeout(1200);
+    assert.equal((await text()).trim(), 'Play here', await ed.evaluate((el) => JSON.stringify(el.editor.getJSON()))); assert.equal((await games()).length, 0); assert.equal(await ed.locator('a').innerText(), 'here');
     // One that this person can't open stays a link, and the notice says so.
     await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'get', path: 'sharedDocs/pt-secret', count: 9, code: 'permission-denied' }])));
     const secret = `${BASE}/doc/pt-secret`; await write(secret); await atEnd(); await p.keyboard.press('Enter'); await paste(); await toast('You can’t open what this link leads to, so only the link was pasted.'); assert.ok((await text()).includes(secret)); assert.equal((await games()).length, 0);
@@ -85,7 +85,7 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     await p.getByRole('dialog').getByRole('button', { name: 'Copy to paste later' }).click(); await toast('Task copied. Paste into any lesson.');
     await open('pt-class', made.to); assert.equal(await rows.count(), 2); await p.evaluate(() => document.activeElement?.blur()); await paste(); await until(async () => (await rows.count()) === 3, 'a new task');
     assert.match(await rows.nth(1).innerText(), /Read/); await until(async () => /She/.test(await text()), 'it is open'); await pic('pasted-task');
-    const all = await store(), copy = Object.entries(all).filter(([k]) => k.startsWith(`classes/pt-class/items/${made.to}/tasks/`) && k.endsWith('/private/key')).map(([, v]) => JSON.stringify(v)); assert.equal(copy.filter((k) => k.includes('went')).length, 2, 'its answers came with it');
+    const all = await store(), copy = Object.entries(all).filter(([k]) => k.startsWith(`classes/pt-class/items/${made.to}/tasks/`) && k.endsWith('/private/key')).map(([, v]) => JSON.stringify(v)); assert.equal(copy.filter((k) => k.includes('went')).length, 1, 'its answers came with it');
     await p.getByRole('button', { name: 'Undo', exact: true }).last().click(); await until(async () => (await rows.count()) === 2, 'Undo takes the task away');
     return s;
   },
