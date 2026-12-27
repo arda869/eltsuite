@@ -79,7 +79,7 @@ async function homeAndClass(s, BASE) {
   await p.goto(`${BASE}/`); await p.locator('#hm-next').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
   const desk = await p.evaluate(() => window.__desk); assert.equal(desk.length, 1, `Home changed its mind: ${desk.join(' → ')}`); assert.equal(desk[0], 'The first thing');
   // The class and Home say the time the same way.
-  await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.cw-next-when').waitFor(); assert.match(await p.locator('.cw-next-when').innerText(), /(Today|Tomorrow), \d\d:\d\d/i);
+  await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.ch-when').waitFor(); assert.match(await p.locator('.ch-when').innerText(), /(Today|Tomorrow), \d\d:\d\d/i);
   // Results, from a lesson low in the list, opens at its top.
   await p.setViewportSize({ width: 1200, height: 500 });
   const row = p.locator('.cw-row', { hasText: 'The later lesson' }).first(); await row.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

@@ -13,7 +13,7 @@ const PX = HOUR / 60;
 const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
-export type GridEv = { o: Occurrence; title: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
+export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean }
@@ -287,7 +287,7 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
       ) : (
         <>
           <b>{ev.title}</b>
-          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${time} · ${ev.where}`}</span>
+          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${time} · ${(mins < 75 && ev.lesson) || ev.where}` /* an hour has room for one of them */}</span>
           {mins >= 75 && ev.sub && <span>{ev.sub}</span>}
         </>
       )}
