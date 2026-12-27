@@ -238,7 +238,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await shot(p, 'stock-9-credits-1440');
       // A recording has none of this.
       await p.goto(`${BASE}/media/recording/new`);
-      await p.locator('.sx-tools').waitFor();
+      await p.locator('.rs-art').first().waitFor();
       if (await p.getByText(/stock/i).count()) throw Error('Recording mode must not offer stock');
     },
   };
