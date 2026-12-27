@@ -17,6 +17,8 @@ const mic = (d) => d.addInitScript(() => {
 const live = (d) => d.evaluate(() => window.mic.all.filter((t) => t.readyState === 'live').length);
 const kept = (d) => d.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith('users/teacher1/archive/') && v.kind === 'audio' && !v.deletedAt).map(([k, v]) => ({ id: k.split('/').pop(), ...v })));
 const takes = (d) => d.evaluate(() => new Promise((ok) => { const r = indexedDB.open('elt-drafts', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result.filter((k) => String(k).startsWith('take|')).length); }; }; }));
+// Back, once a window that was closed has left the browser's history too: a moment, shorter than a person takes.
+const back = async (d) => { await d.waitForFunction(() => !history.state?.over); await d.goBack(); };
 const button = (d, name) => d.getByRole('button', { name, exact: true });
 const secs = async (d) => { const [m, s] = (await d.locator('.pm-time').innerText()).split(':'); return m * 60 + +s; };
 const today = () => `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
@@ -40,7 +42,7 @@ async function record(s, BASE, axe) {
     await button(d, 'Cancel').tap(); await ask.getByText(/^The \d+ seconds? you’ve recorded will go\. You can’t undo this\.$/).waitFor(); await d.waitForTimeout(400); await fingers(d, '.pho-sheet', `the question ${at}`); await axe(d, `Delete this recording ${at}`); await pic(d, `ask-${w}`);
     await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);
     await button(d, 'Back to Media Editor').tap(); await ask.waitFor(); await button(d, 'Close').tap(); await ask.waitFor({ state: 'detached' });
-    await d.goBack(); await ask.waitFor(); assert.match(d.url(), /\/media\/recording\/new/); await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);
+    await back(d); await ask.waitFor(); assert.match(d.url(), /\/media\/recording\/new/); await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);
     assert.equal((await kept(d)).length, 0);
     // Stop: it can be heard, it is in My Files under the day's name, and its script comes.
     await button(d, 'Stop').tap(); const name = d.getByRole('textbox', { name: 'Name' }); await name.waitFor({ timeout: 30000 }); assert.equal(await name.inputValue(), today()); assert.equal(await live(d), 0, 'the microphone is still on');
@@ -63,7 +65,7 @@ async function record(s, BASE, axe) {
     await row.locator('a').tap(); await name.waitFor(); await button(d, 'Pause').waitFor(); await d.getByText('Of course.').waitFor(); await d.getByRole('link', { name: 'Back to Media Editor' }).tap(); await row.waitFor();
     await row.scrollIntoViewIfNeeded(); const b = await row.boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); await d.locator('.row-swipe').getByRole('button', { name: 'Delete' }).tap(); if (w === 390) { await d.getByText('A lesson uses it:').waitFor(); await button(d, 'Delete recording').tap(); } await row.waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row.waitFor();
     // See all: the whole list, and the other ways to make a sound or a video.
-    await button(d, 'See all').tap(); await d.locator('.af-row', { hasText: 'At the café' }).waitFor(); await button(d, 'Make').tap(); await d.getByRole('button', { name: /^Make speech/ }).waitFor(); await wide(d, at); await d.waitForTimeout(400); await axe(d, `Ways to make a recording ${at}`); await pic(d, `ways-${w}`); await button(d, 'Close').tap(); await d.goBack(); await button(d, 'Record').waitFor();
+    await button(d, 'See all').tap(); await d.locator('.af-row', { hasText: 'At the café' }).waitFor(); await button(d, 'Make').tap(); await d.getByRole('button', { name: /^Make speech/ }).waitFor(); await wide(d, at); await d.waitForTimeout(400); await axe(d, `Ways to make a recording ${at}`); await pic(d, `ways-${w}`); await button(d, 'Close').tap(); await back(d); await button(d, 'Record').waitFor();
     await d.context().close();
   }
 }
