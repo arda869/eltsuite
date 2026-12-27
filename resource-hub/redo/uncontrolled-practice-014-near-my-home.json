@@ -2638,7 +2638,10 @@
      ]
     },
     "versionGroup": "step3",
-    "version": "A"
+    "version": "A",
+    "print": {
+     "gap": "long"
+    }
    },
    {
     "title": "What else?",
@@ -2710,7 +2713,10 @@
      ]
     },
     "versionGroup": "step3",
-    "version": "B"
+    "version": "B",
+    "print": {
+     "gap": "long"
+    }
    },
    {
     "title": "The same",
@@ -2771,7 +2777,7 @@
      ]
     },
     "print": {
-     "gap": "medium"
+     "gap": "long"
     }
    },
    {
