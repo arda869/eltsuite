@@ -533,7 +533,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
             </button>
           </span>
         </div>
-        {questionIds(content).length > 0 && (
+        {/* With two people there are no others to ask about. */}
+        {c.members.length > 2 && questionIds(content).length > 0 && (
           <span className="chat-actions">
             <label className="chat-opt" data-tip="Each person sees the others’ answers once they’ve sent their own. You always see everyone’s.">
               <input type="checkbox" checked={shareAns} onChange={(e) => setShareAns(e.target.checked)} />
