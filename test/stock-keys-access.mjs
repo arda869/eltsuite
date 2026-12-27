@@ -16,6 +16,9 @@ try {
     await setDoc(doc(db, 'admin', 'stock'), facts);
     await setDoc(doc(db, 'stockKeyState', 'pexels'), { set: true, last4: '7f2c', checkedAt: 1797465600000, secretVersion: '1' });
     await setDoc(doc(db, 'stockKeyAudit', 'a'), { action: 'save', service: 'pexels', at: 1797465600000, by: 'owner' });
+    await setDoc(doc(db, 'stockSearches', 'abc'), { service: 'pixabay', pictures: [], at: 1 });
+    await setDoc(doc(db, 'stockUse', 'pixabay'), { counts: {} });
+    await setDoc(doc(db, 'stockTeacherUse', 'teacher'), { counts: {} });
   });
   const as = (uid, email, extra = {}) => env.authenticatedContext(uid, { email, email_verified: true, ...extra }).firestore();
   const owner = as('owner', 'ardanurioglu@gmail.com');
@@ -43,6 +46,13 @@ try {
     await assertFails(getDoc(doc(db, 'stockKeyState', 'pexels')));
     await assertFails(setDoc(doc(db, 'stockKeyState', 'pexels'), { set: false }));
     await assertFails(getDoc(doc(db, 'stockKeyAudit', 'a')));
+  }
+
+  // So do the kept searches and the counts: nobody reads what was searched, or clears their own count.
+  for (const db of [owner, second, teacher, learner]) for (const [name, id] of [['stockSearches', 'abc'], ['stockUse', 'pixabay'], ['stockTeacherUse', 'teacher']]) {
+    await assertFails(getDoc(doc(db, name, id)));
+    await assertFails(setDoc(doc(db, name, id), { counts: {} }));
+    await assertFails(deleteDoc(doc(db, name, id)));
   }
 
   // Other admin switches work as before: super admins write them, teachers don't.

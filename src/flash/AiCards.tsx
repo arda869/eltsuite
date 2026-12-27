@@ -60,7 +60,7 @@ function PicturePick({ d, change }: { d: CardDraft; change: (patch: Partial<Card
   const find = async () => {
     setState('busy');
     try {
-      setPics((await searchPictures(d.find!, 1, 'photograph')).slice(0, 4));
+      setPics((await searchPictures(d.find!, 1, 'photo')).pics.slice(0, 4));
       setState('');
     } catch {
       setState('error');

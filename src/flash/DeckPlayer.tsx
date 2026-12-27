@@ -163,7 +163,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
   const learnerId = learner ? profile.learnerId : '';
   const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey, ...(itemId ? { itemId } : {}) } } : null;
   const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || view ? undefined : deck.title} done={use.who === 'individual' ? use.done : undefined} />;
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || view ? undefined : deck.title} name={title || deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
   // The teacher's one sentence about what the set is for, above the cards.
   const goal = use.goal ? <p className="deck-goal">{use.goal}</p> : null;

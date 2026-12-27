@@ -5,6 +5,7 @@ import { tellClass, useClassPeople } from '../comments/named';
 import { useAuth } from '../lib/auth';
 import { joinLines, keepUnsent, namedIn, paperOf, scrollerOf, unsentIn, type Place } from '../comments/model';
 import { UiIcon } from './UiIcon';
+import { zoomOf } from '../lib/zoom';
 import { tell } from '../lib/ask';
 import { addAnnotation, removeMark, replyTo, updateAnnotation, type AnnColor, type Annotation, type Code } from '../lib/annotations';
 
@@ -111,14 +112,14 @@ export function AnnotationLayer({
   const measure = useCallback(() => {
     const root = container.current;
     if (!root) return;
-    const base = root.getBoundingClientRect();
+    const base = root.getBoundingClientRect(), z = zoomOf(root);
     const out: Box[] = [];
     for (const a of list) {
       const block = root.querySelector(`[data-bk="${CSS.escape(a.bk ?? '')}"]`) as HTMLElement | null;
       if (!block) continue;
       const r = rangeFor(block, a.start, a.end);
       if (!r) continue;
-      const rects = [...r.getClientRects()].filter((x) => x.width > 1).map((x) => ({ x: x.left - base.left + root.scrollLeft, y: x.top - base.top + root.scrollTop, w: x.width, h: x.height }));
+      const rects = [...r.getClientRects()].filter((x) => x.width > 1).map((x) => ({ x: (x.left - base.left) / z + root.scrollLeft, y: (x.top - base.top) / z + root.scrollTop, w: x.width / z, h: x.height / z }));
       if (rects.length) out.push({ id: a.id, rects, a });
     }
     setBoxes(out);
@@ -166,8 +167,8 @@ export function AnnotationLayer({
         const end = offsetIn(a, r.endContainer, r.endOffset);
         if (end <= start) return setSel(null);
         const rect = r.getBoundingClientRect();
-        const base = root.getBoundingClientRect();
-        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: rect.left - base.left + root.scrollLeft + rect.width / 2, y: rect.top - base.top + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top });
+        const base = root.getBoundingClientRect(), z = zoomOf(root);
+        setSel({ bk: a.dataset.bk!, start, end, quote: r.toString().slice(0, 200), x: (rect.left - base.left + rect.width / 2) / z + root.scrollLeft, y: (rect.top - base.top) / z + root.scrollTop, sx: rect.left + rect.width / 2, sy: rect.top });
       }, 0);
     };
     root.addEventListener('mouseup', up);
@@ -181,9 +182,9 @@ export function AnnotationLayer({
     if (!root) return;
     const mv = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest?.('.ann-hov')) return window.clearTimeout(hoverOff.current);
-      const base = root.getBoundingClientRect();
-      const x = e.clientX - base.left + root.scrollLeft;
-      const y = e.clientY - base.top + root.scrollTop;
+      const base = root.getBoundingClientRect(), z = zoomOf(root);
+      const x = (e.clientX - base.left) / z + root.scrollLeft;
+      const y = (e.clientY - base.top) / z + root.scrollTop;
       const hit = boxes.find((b) => b.a.kind !== 'comment' && b.rects.some((r) => x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 2 && y <= r.y + r.h + 2));
       window.clearTimeout(hoverOff.current);
       if (hit) setHover(hit.id);

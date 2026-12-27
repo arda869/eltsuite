@@ -62,11 +62,14 @@ export function ownTouch(target: Element | null, root: Element): boolean {
   }
   return false;
 }
-/** The tap a browser may still make of a finger that moved something. */
+/** The tap a browser may still make of a finger that moved something. Only that one: the next finger down is a new tap, and
+    what the app presses itself (the next picture) always counts, however late a busy phone gets round to it. */
 function noTap() {
-  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+  const stop = (e: Event) => { if (!e.isTrusted) return; e.preventDefault(); e.stopPropagation(); };
+  const over = () => { window.removeEventListener('click', stop, true); window.removeEventListener('pointerdown', over, true); };
   window.addEventListener('click', stop, true);
-  window.setTimeout(() => window.removeEventListener('click', stop, true), 60);
+  window.addEventListener('pointerdown', over, true);
+  window.setTimeout(over, 60);
 }
 const on = (list: [string, (e: never) => void][], to: EventTarget, opts?: AddEventListenerOptions) => {
   for (const [k, f] of list) to.addEventListener(k, f as EventListener, opts);
@@ -258,24 +261,31 @@ export function useBackCloses(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const me = { close: () => now.current() };
-    if (!overs.length) window.addEventListener('popstate', wentBack);
+    if (!overs.length && !going) window.addEventListener('popstate', wentBack);
     overs.push(me);
-    if (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
+    settle();
     return () => {
       const i = overs.indexOf(me);
       if (i < 0) return; // Back closed it
       overs.splice(i, 1);
-      window.setTimeout(() => {
-        if (!overs.length) window.removeEventListener('popstate', wentBack);
-        const spare = steps() - overs.length;
-        if (spare > 0) history.go(-spare);
-      }, 0);
+      window.setTimeout(settle, 0);
     };
   }, [open]);
 }
 const overs: { close: () => void }[] = [];
 const steps = () => Number(history.state?.over) || 0;
+/** We asked the browser to go back and it hasn't yet: its history still says the old place, so nothing is worked out from it. */
+let going = false;
+/** As many steps in the history as things open. */
+function settle() {
+  if (going) return;
+  const spare = steps() - overs.length;
+  if (spare > 0) { going = true; history.go(-spare); return; }
+  while (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: steps() + 1 }, '');
+  if (!overs.length) window.removeEventListener('popstate', wentBack);
+}
 function wentBack() {
+  if (going) { going = false; return settle(); }
   for (const n = steps(); overs.length > n;) overs.pop()!.close();
   if (!overs.length) window.removeEventListener('popstate', wentBack);
 }

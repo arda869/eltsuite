@@ -28,6 +28,19 @@ test('a credit is short: the name, the maker, the licence and where it came from
   assert.equal(shortAddress('https://www.example.org/a/'), 'example.org/a');
 });
 
+test('pictures from Pixabay and Pexels are credited the same way, once for each maker', () => {
+  // The form functions/stock writes: the same as Wikimedia Commons'.
+  const stock = (name, who, licence, via, at) => pic(`“${name}” by ${who}, ${licence}, via ${via}. Source: ${at}`, 'Rain');
+  assert.deepEqual(said(
+    stock('rain, window, weather', 'Test Maker', 'Pixabay Content License', 'Pixabay', 'https://pixabay.com/photos/rain-1/'),
+    stock('rain, window, weather', 'Test Maker', 'Pixabay Content License', 'Pixabay', 'https://pixabay.com/photos/rain-1/'),
+    stock('Rain on a window', 'Other Maker', 'Pexels License', 'Pexels', 'https://www.pexels.com/photo/7/'),
+  ), [
+    '“rain, window, weather” by Test Maker, Pixabay Content License, Pixabay, pixabay.com/photos/rain-1',
+    '“Rain on a window” by Other Maker, Pexels License, Pexels, pexels.com/photo/7',
+  ]);
+});
+
 test('each source once, and two pictures by one maker share a line', () => {
   const cat = commons('Cat', 'Ann, Lee', 7);
   assert.deepEqual(said(pic(cat), pic(cat), pic(commons('Dog', 'Ann, Lee', 8)), pic(commons('Map', '', 9, 'Public domain'))), [

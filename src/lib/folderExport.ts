@@ -389,33 +389,49 @@ function minigame(d: SharedDoc): OutFile[] {
   return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode(inWords('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'))) }];
 }
 // A lesson, as the Word worksheet teachers download from it.
-async function worksheet(title: string, tasks: ExportTask[], accent: string): Promise<OutFile[]> {
+async function worksheet(title: string, tasks: ExportTask[], accent: string, key = true): Promise<OutFile[]> {
   const { flattenWithSections, lessonDocx } = await import('./worksheet');
   const items = flattenWithSections(tasks.filter((t) => !t.hidden));
-  const blob = await lessonDocx(title, items, { header: true, key: true, accent });
+  const blob = await lessonDocx(title, items, { header: true, key, accent });
   return [{ name: safe(title) + '.docx', data: await bytes(blob) }];
 }
-async function lessonFile(d: SharedDoc): Promise<OutFile[]> {
+async function lessonFile(d: SharedDoc, key = true): Promise<OutFile[]> {
   const rows = (await getDocs(query(collection(db, 'sharedDocs', d.id, 'tasks'), orderBy('order')))).docs.map((x) => x.data() as ExportTask & { kind: string });
-  return worksheet(d.title, rows, '#d98f63');
+  return worksheet(d.title, rows, '#d98f63', key);
 }
-export async function classLessonFiles(c: ClassLesson): Promise<OutFile[]> {
+export async function classLessonFiles(c: Pick<ClassLesson, 'classId' | 'itemId' | 'title'>, key = true): Promise<OutFile[]> {
   const { gatherLesson } = await import('./transfer');
   const [l, cls] = await Promise.all([gatherLesson(c.classId, c.itemId), getDoc(doc(db, 'classes', c.classId)).catch(() => null)]);
-  return worksheet(l.title || c.title, l.tasks, theme(cls?.data()?.themeColor as ThemeKey).accent);
+  return worksheet(l.title || c.title, l.tasks, theme(cls?.data()?.themeColor as ThemeKey).accent, key);
+}
+/** A lesson as the Print screen makes it to begin with: the whole of it, each of its versions. */
+export async function lessonPdf(classId: string, itemId: string, key: boolean): Promise<OutFile[]> {
+  const [{ gatherLesson }, { fileLessonOf }, { flattenWithSections, printedVersions }, { sheetPictures, sheetSounds }, { allVersionsHtml, worksheetHtml }, { pdfName, worksheetPdf }, { lessonStyleOf }] = await Promise.all([import('./transfer'), import('./tasks'), import('./worksheet'), import('./sheetMedia'), import('./worksheetHtml'), import('./pdfMake'), import('./lessonStyle')]);
+  const file = fileLessonOf(classId), [l, home] = await Promise.all([gatherLesson(classId, itemId), getDoc(file ? doc(db, 'sharedDocs', file) : doc(db, 'classes', classId)).then((s) => s.data(), () => undefined)]);
+  const space = file ? 'user:' + String(home?.owner ?? '') : classId, style = lessonStyleOf(home as Parameters<typeof lessonStyleOf>[0]);
+  const versions = printedVersions(l.tasks).map((v) => ({ letter: v.letter ?? '', items: flattenWithSections(l.tasks, v.ids, style) })), every = versions.flatMap((v) => v.items);
+  if (!every.some((x) => x.kind === 'task')) throw new Error('empty');
+  const [media, sounds] = await Promise.all([sheetPictures(space, every), sheetSounds(space, every)]);
+  const o = { lessonStyle: style, header: true, key, qr: false, paper: 'A4' as const, columns: 1 as const, density: l.density, accent: theme(home?.themeColor as ThemeKey).accent, origin: location.origin, media, sounds };
+  return [{ name: pdfName(l.title) + '.pdf', data: await worksheetPdf(versions.length > 1 ? allVersionsHtml(l.title, versions, o) : worksheetHtml(l.title, versions[0].items, o)) }];
+}
+/** A Collab document as a Word file by itself. */
+export async function documentWord(d: SharedDoc): Promise<OutFile[]> {
+  const [{ docxBlob }, brand, { json, o }] = await Promise.all([import('../collab/export'), brandMark().catch(() => null), collabParts(d)]);
+  return [{ name: safe(d.title) + '.docx', data: await bytes(await docxBlob(json, d.title, o, brand)) }];
 }
 
 // A map or a chart is a picture. A conversation or a writing task is a worksheet, like the task it becomes.
-async function toolFile(d: SharedDoc): Promise<OutFile[]> {
+async function toolFile(d: SharedDoc, key = true): Promise<OutFile[]> {
   if ((d.kind === 'map' || d.kind === 'chart') && d.tool?.figure) {
     const { figureDataUrl } = await import('../figures/FigureCanvas');
     return [{ name: `${d.title.replace(/[\\/:*?"<>|]/g, '-')}.png`, data: new Uint8Array(await (await fetch(figureDataUrl(d.tool.figure))).arrayBuffer()) }];
   }
   const { taskFrom } = await import('../tools/toLesson');
   const { nodeId: _n, ...task } = await taskFrom(d.kind as ToolKind, d.title, d.tool, 'look');
-  return worksheet(d.title, [{ kind: 'task', ...task, title: '' }], '#a3523a');
+  return worksheet(d.title, [{ kind: 'task', ...task, title: '' }], '#a3523a', key);
 }
-export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
+export async function sharedDocFiles(d: SharedDoc, key = true): Promise<OutFile[]> {
   const brand = await brandMark().catch(() => null);
   switch (d.kind) {
     case 'game':
@@ -429,7 +445,7 @@ export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
     case 'talk':
     case 'write':
     case 'say':
-      return toolFile(d);
+      return toolFile(d, key);
     case 'flash':
       return flash(d, brand);
     case 'pd':
@@ -437,7 +453,7 @@ export async function sharedDocFiles(d: SharedDoc): Promise<OutFile[]> {
     case 'pdf':
       return pdfFile(d);
     case 'lesson':
-      return lessonFile(d);
+      return lessonFile(d, key);
     case 'file': {
       const { loadAnyFile, extOf } = await import('./fileStore');
       const x = extOf(d.file?.name ?? '');
