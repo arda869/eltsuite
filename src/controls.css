@@ -73,3 +73,10 @@
   .lesson-layout.learner:has(> .center-col > .live-float) > .task-list { padding-bottom: 84px; }
   .lesson-layout.learner.no-left > .center-col:has(> .live-float) .frame-foot { padding-left: 216px; }
 }
+
+/* A field someone types in by touch is at least 16 px, or an iPhone zooms the page in and leaves it there. One rule for the
+   whole suite: a page doesn't set its own. Left out are the fields that are larger already (names, scores, handwriting)
+   and those inside a task, which follow the task's text (styles.css, 2104). */
+@media (pointer: coarse) {
+  html:root body :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit']), select, textarea):not(.task-title, .task-body *, .frame-body *, .dp-title, .fd-name, .fd-rename, .lf-title, .adm-orgname, .adm-drivename, .gd-name, .sx-name, .lesson-title, .cal-title-in, .sp-input, .add-bar *, .tm-unit *, .mark-score *, .ipa-input *, .ipa-pop *, .note-compose *, .an-card *, .rc-sheet *) { font-size: 16px !important; }
+}

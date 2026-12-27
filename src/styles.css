@@ -3273,8 +3273,11 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
   .topbar { gap: 8px 8px; }
   .topbar .desktop-only, .topbar .save-state { display: none; }
   .topbar-right { gap: 6px; }
-  :is(.mode-btn, .mode-go) .mode-label { display: none; }
-  .mode-btn, .mode-go { padding: 0 8px; gap: 4px; }
+  .mode-btn:not(.is-primary) .mode-label { display: none; }
+  /* The lesson's main action says its name: the words, not the picture. */
+  .mode-go > .ui-icon, .mode-btn.is-primary:has(.mode-label) > .ui-icon { display: none; }
+  .mode-btn, .mode-go { padding: 0 8px; gap: 4px; white-space: nowrap; }
+  .topbar.is-file .vc-join { justify-content: center; gap: 0; width: 36px; padding: 0; font-size: 0; }
   .mode-btn.mode-more { width: 30px; padding: 0; }
   .topbar .right .avatar { width: 32px; height: 32px; }
 }

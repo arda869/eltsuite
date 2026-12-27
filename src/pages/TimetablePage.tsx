@@ -1,4 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useBackCloses } from '../lib/backStep';
 import { db } from '../lib/firebase';
 import { canTeachLive, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -147,12 +148,14 @@ function Week() {
   const [view, setViewNow] = useState<View>(() => {
     if (linked) return 'day';
     const saved = VIEWS.find((v) => v.k === store.get('view'))?.k;
-    return narrowNow() ? (saved === 'schedule' || saved === 'three-days' ? saved : 'day') : saved ?? 'week';
+    // A phone starts with what is coming up; an empty day says nothing. After that, the view chosen last.
+    return narrowNow() ? (saved && saved !== 'week' && saved !== 'month' ? saved : 'schedule') : saved ?? 'week';
   });
   const [anchor, setAnchor] = useState(() => linked ?? startOfDay(Date.now()));
   const [dir, setDir] = useState(0);
   const [side, setSide] = useState(() => store.get('side') !== '0');
   const [drawer, setDrawer] = useState(false);
+  useBackCloses(drawer, () => setDrawer(false));
   const [hidden, setHidden] = useState<string[]>(() => (store.get('hidden') ?? '').split(',').filter(Boolean));
   const [lastClass, setLastClass] = useState(() => store.get('class'));
   const [pending, setPending] = useState<{ start: number; end: number; at: Anchor; title?: string } | null>(null);

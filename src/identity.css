@@ -141,6 +141,8 @@ html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='men
 html:root .topbar.suite-topbar.is-start { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; column-gap: 16px; align-items: center; }
 /* A small tablet, or a phone on its side: Search gives way before the app's name does. */
 @media (max-width: 960px) { html:root .topbar.suite-topbar.is-start { grid-template-columns: auto minmax(0, 560px) auto; justify-content: space-between; } }
+/* A phone on its side keeps the class's name, as it does upright. */
+@media (max-height: 500px) and (min-width: 701px) { html:root .classes-shell .suite-topbar.is-start .suite-mark > .suite-names { display: flex; } }
 html:root .suite-topbar.is-start > .bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
 html:root .suite-topbar.is-start > .bar-search { display: flex; justify-content: center; min-width: 0; }
 html:root .suite-topbar.is-start > .right { justify-self: end; margin-left: 0; gap: 8px; }
