@@ -67,6 +67,7 @@ import { smallFaultJourneys } from './small-faults.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
+import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
@@ -1600,7 +1601,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },

@@ -5,7 +5,7 @@ const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + 
 const store = (p, path) => p.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)).map(([, v]) => v), path);
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 /** The same teacher, on a device they touch. Its own store starts as a copy of the first one's. */
-async function device(s, width, height) {
+export async function device(s, width, height) {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
   const ctx = await s.ctx.browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(([l, x]) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); }, kept);

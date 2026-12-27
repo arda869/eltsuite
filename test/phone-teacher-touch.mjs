@@ -1,0 +1,140 @@
+// A teacher's phone, worked with fingers: real touches (swipe, hold, two fingers) and the phone's own Back. Journeys of test/smoke.mjs.
+import assert from 'node:assert/strict';
+import { device } from './phone-teacher.mjs';
+
+const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
+const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
+/** Fingers on the glass: `path` is where each of them goes, one step after another. `rest`: how long they stay first. */
+async function touch(p, path, { rest = 0, step = 25, last } = {}) {
+  const c = await p.context().newCDPSession(p), at = (l) => l.map(([x, y], id) => ({ x, y, id }));
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(path[0]) }); await p.waitForTimeout(rest);
+  for (const l of path.slice(1)) { await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(l) }); await p.waitForTimeout(step); }
+  await last?.();
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await p.waitForTimeout(450);
+}
+const line = (x, y, dx, dy, n = 10) => Array.from({ length: n + 1 }, (_, i) => [[x + (dx * i) / n, y + (dy * i) / n]]);
+const swipe = (p, x, y, dx, dy, o) => touch(p, line(x, y, dx, dy), o);
+const spread = (p, x, y, from, to) => touch(p, Array.from({ length: 11 }, (_, i) => { const d = from + ((to - from) * i) / 10; return [[x, y - d], [x, y + d]]; }));
+const hold = (p, x, y) => touch(p, [[[x, y]]], { rest: 750 });
+const middle = async (l) => { await l.scrollIntoViewIfNeeded(); const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+/** The phone's Back. */
+const back = async (p) => { await p.evaluate(() => history.back()); await p.waitForTimeout(500); };
+const where = (p) => p.evaluate(() => location.pathname);
+const store = (p, path) => p.evaluate((k) => JSON.parse(localStorage.mockfs)[k], path);
+const lesson = (f) => f.locator('.cw-row').filter({ has: f.getByRole('button', { name: /^More for (?!the topic)/ }) }).first();
+
+async function goesBack(s, BASE) {
+  const { demo: d } = s, f = await device(s, 390, 844), cls = `/class/${d.classId}`;
+  const windows = () => f.locator('.wn-back').count(), more = async (what) => { await lesson(f).getByRole('button', { name: /^More for/ }).tap(); await f.getByRole('menuitem', { name: what }).tap(); };
+  await f.goto(`${BASE}/classes`); await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor();
+  // A menu, the apps, and a window with a list open over it: the top one first.
+  await lesson(f).getByRole('button', { name: /^More for/ }).tap(); await f.locator('.ctx-sheet').waitFor(); await back(f); assert.equal(await f.locator('.ctx-sheet').count(), 0, 'Back closes a menu');
+  await f.getByRole('button', { name: 'All apps' }).tap(); await f.locator('.apps-grid-menu').waitFor(); await back(f); assert.equal(await f.locator('.apps-grid-menu').count(), 0, 'Back closes the apps');
+  await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Who can open it' }).tap(); await f.locator('.sel-list').waitFor();
+  await back(f); assert.deepEqual([await f.locator('.sel-list').count(), await windows()], [0, 1], 'the list closes, and the window under it stays');
+  await back(f); assert.equal(await windows(), 0, 'then the window'); assert.equal(await where(f), cls, 'and the page stays');
+  // Closed with its own button: the next Back is the page's, once.
+  await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Done' }).tap(); await until(f, 'the window stays', async () => !(await windows()));
+  await back(f); assert.equal(await where(f), '/classes', 'after a window closed by its button, one Back leaves the page');
+  // A reload with a window open: the window has gone, and one Back leaves.
+  await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await more('Share…'); await f.locator('.wn').waitFor(); await f.reload(); await lesson(f).waitFor(); assert.equal(await windows(), 0);
+  await back(f); await until(f, 'after a reload, one Back leaves the page', async () => (await where(f)) === '/classes');
+  // A link pressed in something open: it goes there, and Back comes to the page it was pressed on, with nothing over it.
+  await f.locator(`a[href="${cls}"]`).first().tap(); await lesson(f).waitFor(); await f.getByRole('button', { name: 'All apps' }).tap(); await f.locator('.apps-grid-menu a[href="/timetable"]').first().tap(); await until(f, 'the link goes nowhere', async () => (await where(f)) === '/timetable');
+  await back(f); assert.equal(await where(f), cls, 'one Back from the link'); assert.equal(await f.locator('.apps-grid-menu').count(), 0);
+  // Teaching: a tool closes first, one Back never ends or leaves the lesson, and a second straight after does leave the page.
+  await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
+  await f.getByRole('button', { name: 'Class tools' }).tap(); await f.locator('.ct-pop').waitFor(); await back(f); assert.equal(await f.locator('.ct-pop').count(), 0, 'Back closes the tools');
+  await back(f); await f.getByText('Press Back again to leave. The lesson stays on.').waitFor(); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'one Back leaves a live lesson');
+  await f.waitForTimeout(3600); await back(f); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'a Back much later is a first one again');
+  await back(f); await until(f, 'Back twice stays in the lesson', async () => !(await f.locator('.lesson-layout.teaching').count()));
+  await f.context().close();
+}
+
+/** Something in the store before a phone opens on it. */
+const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(docs)) fs[k] = { ...fs[k], ...v }; localStorage.mockfs = JSON.stringify(fs); }, docs);
+
+async function lists(s, BASE) {
+  const { demo: d } = s, now = Date.now(), said = { by: 'mia', name: 'Mia Chan', role: 'learner', at: now - 6e4, text: 'Is the lesson at six?' };
+  await put(s.p, { 'chats/touch': { kind: 'dm', title: '', members: ['teacher1', 'mia'], names: { teacher1: 'Arda', mia: 'Mia Chan' }, roles: { teacher1: 'teacher', mia: 'learner' }, createdBy: 'teacher1', classId: null, at: now - 9e6, lastAt: said.at, last: { id: 'm1', ...said }, seen: { teacher1: now - 8e6 }, read: {}, got: {}, hidden: {} }, 'chats/touch/msgs/m1': { ...said, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: said.text }] }] }, blocks: 0, mentions: [], key: {} } });
+  const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}`);
+  const row = lesson(f); await row.waitFor(); const id = (await row.getAttribute('id')).slice(5), hidden = async () => !!(await store(f, `classes/${d.classId}/items/${id}`)).hidden, was = await hidden();
+  const [x, y] = await middle(row);
+  // A little to the left and back again: nothing. Far enough: hidden, or shown, with Undo.
+  await touch(f, [...line(x + 80, y, -120, 0, 8), ...line(x - 40, y, 110, 0, 6)]); assert.equal(await hidden(), was, 'taken back, it changes nothing');
+  await swipe(f, x + 80, y, -170, 0, { last: () => pic(f, 'lesson-swiped') }); await until(f, 'the lesson isn’t hidden', async () => (await hidden()) !== was); assert.equal(await where(f), `/class/${d.classId}`);
+  await f.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(f, 'Undo doesn’t bring it back', async () => (await hidden()) === was);
+  // Held: the row's own menu, and lifting the finger opens nothing.
+  const [hx, hy] = await middle(row); await hold(f, hx - 40, hy); await f.getByRole('menuitem', { name: /from learners|to learners/ }).waitFor(); assert.equal(await where(f), `/class/${d.classId}`, 'holding opens the lesson');
+  assert.equal(await f.getByRole('menuitem', { name: 'Copy the link' }).count(), 0, 'the browser’s own rows are in it');
+  // A sheet goes down with the finger: a little, and it is back; further, and it closes.
+  const sheet = f.locator('.ctx-sheet'), top = async () => (await sheet.boundingBox()).y, from = await top();
+  await touch(f, line(195, from + 40, 0, 60, 12), { step: 40 }); await until(f, 'it doesn’t come back', async () => Math.abs((await top()) - from) < 1);
+  await swipe(f, 195, from + 40, 0, 260); assert.equal(await sheet.count(), 0, 'pulled down, it stays');
+  // The chats: read, and unread again.
+  await f.goto(`${BASE}/people`); const chat = f.locator('.pp-row:has(.pp-new)').first(); await chat.waitFor(); const name = await chat.locator('b').first().innerText(), same = f.locator('.pp-row').filter({ hasText: name }).first();
+  let [cx, cy] = await middle(chat); await swipe(f, cx + 80, cy, -180, 0); await until(f, 'the chat isn’t read', async () => !(await same.locator('.pp-new').count())); assert.ok(!/[?&]c=/.test(f.url()), 'the swipe opens the chat');
+  [cx, cy] = await middle(same); await swipe(f, cx + 80, cy, -180, 0); await until(f, 'the chat isn’t unread', async () => !!(await same.locator('.pp-new').count()));
+  await f.context().close();
+}
+
+async function calendar(s, BASE) {
+  const soon = new Date(); soon.setDate(soon.getDate() + 1); soon.setHours(18, 0, 0, 0);
+  await put(s.p, { [`classes/${s.demo.classId}/items/${s.demo.itemId}`]: { schedule: { at: +soon } } });
+  const f = await device(s, 390, 844); await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.waitFor();
+  assert.equal(await view.getAttribute('aria-checked'), 'true', 'a phone starts with what is coming up');
+  await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const title = f.locator('.ttb-title'), first = await title.innerText();
+  await swipe(f, 300, 500, -200, 0, { last: () => pic(f, 'day-swiped') }); const next = await title.innerText(); assert.notEqual(next, first); assert.equal(await f.locator('.ttb-pop').count(), 0, 'a swipe adds nothing');
+  await swipe(f, 90, 500, 200, 0); assert.equal(await title.innerText(), first);
+  // Up and down is still the hours.
+  const hours = f.locator('.ttb-scroll'), up = await hours.evaluate((e) => (e.scrollTop = 300)); await swipe(f, 200, 600, 8, -200); assert.equal(await title.innerText(), first); assert.ok((await hours.evaluate((e) => e.scrollTop)) > up + 50, 'the hours don’t scroll');
+  const tall = () => f.locator('.ttb-body').evaluate((e) => e.offsetHeight), was = await tall();
+  await spread(f, 200, 500, 40, 80); const more = await tall(); assert.ok(more > was * 1.4, `two fingers apart: ${was} to ${more}`); await pic(f, 'hours-taller');
+  await spread(f, 200, 500, 100, 40); assert.ok((await tall()) < more * 0.7);
+  await f.getByRole('button', { name: 'Days and calendars' }).tap(); const now = await tall(); await f.getByRole('button', { name: 'Taller hours' }).tap(); await until(f, 'the button does nothing', async () => (await tall()) > now);
+  await back(f); assert.equal(await f.locator('.ttb-drawer-scrim').count(), 0, 'Back closes the side'); assert.equal(await where(f), '/timetable');
+  // The view chosen last is there next time.
+  await f.reload(); await view.waitFor(); assert.equal(await f.getByRole('radio', { name: 'Day', exact: true }).getAttribute('aria-checked'), 'true');
+  // A session's card goes down with the finger.
+  await view.tap(); await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); const card = f.locator('.ttb-pop'); await card.waitFor(); await f.waitForTimeout(300); const r = await card.boundingBox();
+  await swipe(f, 195, r.y + 12, 0, 220); assert.equal(await card.count(), 0, 'pulled down, the card stays');
+  await f.context().close();
+}
+
+async function work(s, BASE) {
+  const { p: T, ctx, demo: d } = s, at = `classes/${d.classId}/items/${d.itemId}/tasks`;
+  const write = (id, order, title) => ({ kind: 'task', title, instructions: 'Write about a place you know well. '.repeat(30), order, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'writing', attrs: { id, minWords: 0, points: 10, rubric: 'none', criteria: [] } }] } });
+  await T.evaluate(({ at, tasks }) => { const fs = JSON.parse(localStorage.mockfs); for (const k in fs) if (k.startsWith(at + '/')) delete fs[k]; for (const [id, t] of Object.entries(tasks)) { fs[`${at}/${id}`] = t; fs[`${at}/${id}/private/key`] = {}; } localStorage.mockfs = JSON.stringify(fs); }, { at, tasks: { one: write('w', 0, 'A place you know'), two: write('x', 1, 'A place you’d like to see') } });
+  const M = await ctx.newPage(); await M.goto(`${BASE}/dev.html?as=Mia`); await M.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  for (const id of ['one', 'two']) { await M.goto(`${BASE}/learn/${d.itemId}?task=${id}`); await M.locator('.writing-q textarea').fill('A small village near the sea, with one shop.'); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await until(M, `${id} was not handed in`, () => M.evaluate((id) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, a]) => k.includes('/answers/') && a.taskId === id && a.checked), id)); }
+  await M.close();
+  const f = await device(s, 390, 844);
+  await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 15000 }); await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(600);
+  const say = f.getByLabel('A comment for the learner'), sub = () => f.locator('.wn').innerText(), first = await sub();
+  const seen = await f.locator('.mark-paper').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top, innerHeight, document.activeElement.tagName]; });
+  assert.ok(seen[0] >= 0 && seen[0] < seen[1] / 2, `what the learner wrote isn’t where it opens: ${seen}`); assert.ok(!/INPUT|TEXTAREA/.test(seen[2]), 'the keyboard is open');
+  for (const field of [say, f.locator('.mark-score input')]) assert.ok((await field.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))) >= 16, 'a field smaller than 16 px');
+  await say.fill('A clear picture of the place.');
+  const [x, y] = await middle(f.locator('.am-text').first());
+  // Words being chosen are not a swipe.
+  await f.locator('.am-text').first().evaluate((e) => getSelection().selectAllChildren(e)); await swipe(f, x + 100, y, -200, 0); assert.equal(await sub(), first, 'words are being chosen'); await f.evaluate(() => getSelection().removeAllRanges()); await f.waitForTimeout(300);
+  const [x1, y1] = await middle(f.locator('.am-text').first()); await swipe(f, x1 + 100, y1, -200, 0); await until(f, 'the next work isn’t there', async () => (await sub()) !== first && !!(await f.locator('.am-text').count())); assert.equal(await say.inputValue(), '');
+  assert.equal((await f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, a]) => k.includes('/answers/') && a.marks && Object.keys(a.marks).length).length)), 0, 'a swipe sends nothing');
+  const [x2, y2] = await middle(f.locator('.am-text').first()); await swipe(f, x2 - 100, y2, 200, 0); await until(f, 'what was written has gone', async () => (await say.inputValue()) === 'A clear picture of the place.');
+  // The tasks of a lesson, looking through it and teaching.
+  await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=one`); const title = f.locator('.task-title').first(); await title.waitFor(); await f.waitForTimeout(500);
+  const both = async (what) => { await swipe(f, 320, 420, -220, 0); await until(f, `${what}: the next task`, async () => /like to see/.test(await title.innerText())); await swipe(f, 80, 420, 220, 0); await until(f, `${what}: the task before`, async () => /you know/.test(await title.innerText())); };
+  await both('Looking through'); await swipe(f, 80, 420, 220, 0); assert.ok(/you know/.test(await title.innerText()), 'there is nothing before the first');
+  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await both('Teaching');
+  // On its side: the arrows and the answers are on the screen, and the end of the task can be reached.
+  await f.setViewportSize({ width: 844, height: 340 }); await f.waitForTimeout(500);
+  const out = await f.locator('.frame-foot button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'the foot is cut off sideways'); await pic(f, 'sideways');
+  await f.context().close();
+}
+
+export const phoneTeacherTouchJourneys = {
+  'A phone’s Back closes what is open first: a menu, a list over a window, the apps, a tool; and never leaves a live lesson at once': goesBack,
+  'Fingers on a teacher’s lists: a lesson to the left hides it with Undo, held it opens its menu, a sheet pulled down closes, a chat is read or unread': lists,
+  'Fingers on the calendar: sideways is the next day, two fingers make the hours taller, a card is pulled down': calendar,
+  'Fingers on work and lessons: sideways is the next one, nothing written is lost or sent, and the foot stays when the phone is on its side': work,
+};
