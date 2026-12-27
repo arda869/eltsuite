@@ -1,0 +1,86 @@
+/* ----------------------------------------------------------------------------------------------
+   How ELT Suite moves. One small set of times and curves, used by everything that moves in the app.
+   Motion shows what changed, or where something came from. It is quick, it never holds up the next
+   click or key, nothing loops or bounces, and only opacity and position move where that is possible.
+
+     --t-leave  something goes: a fade, where it stands
+     --t-show   something arrives over the page, or a mark appears: menus, windows, tooltips, ticks
+     --t-move   something changes place or turns: a switch, the chosen part of a row, a chevron, a notice
+     --t-pane   something wide moves: a side pane
+     --e-out    for what arrives; --e-move for what goes from one place to another
+
+   With less motion asked for on the device, every one of these times is nothing.
+   Left alone: typing, paper, exams, minigames and communicative activities, which have motion of their own.
+   ---------------------------------------------------------------------------------------------- */
+:root {
+  --t-leave: 90ms;
+  --t-show: 120ms;
+  --t-move: 180ms;
+  --t-pane: 220ms;
+  --e-out: cubic-bezier(.2, .8, .2, 1);
+  --e-move: cubic-bezier(.3, 0, .2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-leave: 0s; --t-show: 0s; --t-move: 0s; --t-pane: 0s; }
+}
+
+/* What goes: a picture of it fades where it stood (src/lib/leaving.ts). The real thing is already gone. */
+[data-leaving], html:root [data-leaving][data-leaving] { pointer-events: none !important; animation: suite-leave var(--t-leave) ease-out forwards !important; }
+[data-leaving] * { animation: none !important; transition: none !important; }
+@keyframes suite-leave { to { opacity: 0; } }
+
+/* A switch: the knob slides and the track takes its colour. */
+@property --knob { syntax: '<length>'; inherits: false; initial-value: 12px; }
+html:root :is(.switch-row input[type='checkbox'], input[type='checkbox'].switch) { --knob: 12px; background-image: radial-gradient(circle at var(--knob) 12px, #fff 8.5px, transparent 9.5px); transition: --knob var(--t-move) var(--e-move), background-color var(--t-move) var(--e-move); }
+html:root :is(.switch-row input[type='checkbox'], input[type='checkbox'].switch):checked { --knob: 30px; }
+html:root :is(.set-toggle, .mode-switch, .pd-switch-k), html:root :is(.set-toggle, .pd-switch-k)::after, html:root .mode-switch span { transition-duration: var(--t-move); transition-timing-function: var(--e-move); }
+
+/* A choice of two or more in one row: the light part slides to the one chosen. Where a browser can't
+   follow it, the colour changes in place. It slides only for the person using the row, never as a page
+   opens or a pane is made wider. */
+:is(.seg, .el-seg, .sh-switch) > button { transition: background-color var(--t-show) var(--e-move), color var(--t-show) var(--e-move); }
+@supports (anchor-name: --a) and (anchor-scope: --a) {
+  :where(.seg, .el-seg, .sh-switch) { --seg-on: var(--card, var(--paper)); position: relative; isolation: isolate; anchor-scope: --seg-chosen; }
+  :where(.sh-switch) { --seg-on: var(--paper); }
+  :where(.el-seg) { --seg-on: var(--paper); }
+  .dz-map-side .dz-map-pair-seg { --seg-on: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
+  :root[data-theme='dark'] .seg { --seg-on: #45423d; }
+  :root :is(.sx, .sx-card, .rt) .seg:not(.wn *) { --seg-on: var(--paper); }
+  html:root:root :is(.seg, .el-seg, .sh-switch):not(.ts-pop *) > button.on:not(:disabled) { anchor-name: --seg-chosen; background: transparent; box-shadow: none; transition: color var(--t-show) var(--e-move); }
+  :is(.seg, .el-seg, .sh-switch):not(.ts-pop *):has(> button.on:not(:disabled))::before {
+    content: ''; position: absolute; z-index: -1; position-anchor: --seg-chosen; inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: 6px; background: var(--seg-on); box-shadow: 0 1px 2px rgba(51, 48, 44, .12); pointer-events: none;
+  }
+  .sh-switch:has(> button.on:not(:disabled))::before { border-radius: 7px; box-shadow: 0 1px 3px rgba(51, 48, 44, .14); }
+  :root[data-theme='dark'] .seg:has(> button.on:not(:disabled))::before { box-shadow: none; }
+  :is(.seg, .el-seg, .sh-switch):not(.ts-pop *):focus-within::before { transition: inset var(--t-move) var(--e-move); }
+}
+
+/* A tick box in a list of settings: the box fills and its tick grows in. */
+@media (forced-colors: none) {
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox'] {
+    --tick: var(--ink); --tick-on: var(--paper);
+    appearance: none; -webkit-appearance: none; box-sizing: border-box; position: relative; flex: none; display: inline-grid; place-content: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--paper)); border-radius: 4px; background: var(--paper); cursor: pointer;
+    transition: background-color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move);
+  }
+  html:root .s2-check > input[type='checkbox'] { --tick: var(--accent-text); width: 18px; height: 18px; }
+  html:root[data-theme='dark'] :is(.el-check, .check-row, .s2-check) > input[type='checkbox'] { --tick: var(--accent); --tick-on: #1d1b18; }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']::before {
+    content: ''; width: 10px; height: 10px; background: var(--tick-on); opacity: 0; scale: .6;
+    -webkit-mask: var(--tick-mask) center / contain no-repeat; mask: var(--tick-mask) center / contain no-repeat;
+    transition: opacity var(--t-show) var(--e-out), scale var(--t-show) var(--e-out);
+  }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']:is(:checked, :indeterminate) { border-color: var(--tick); background: var(--tick); }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']:is(:checked, :indeterminate)::before { opacity: 1; scale: 1; }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']:indeterminate::before { height: 2px; -webkit-mask: none; mask: none; }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox']:disabled { opacity: .5; cursor: default; }
+}
+:root { --tick-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.4 4.8 9 10 3.2'/%3E%3C/svg%3E"); }
+
+/* A section that opens: its chevron turns, and what is in it comes down into place. The room it takes
+   opens at once, so nothing under it is still moving when it is clicked. */
+html:root :is(.ui-chevron, .inv-details .ui-chevron, .set-chev), html:root :is(.lesson-support-tools > summary, .chevron-after)::after { transition: transform var(--t-move) var(--e-move); }
+.el-fold > .el-sec-body { animation: suite-open var(--t-move) var(--e-out) backwards; }
+@keyframes suite-open { from { opacity: 0; translate: 0 -4px; } }
