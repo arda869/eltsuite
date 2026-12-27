@@ -1,4 +1,5 @@
 import { useShortcutPlace } from '../../lib/shortcuts';
+import { useBackCloses } from '../../lib/backStep';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
@@ -141,6 +142,7 @@ function People() {
   useEffect(() => setPane(false), [cur?.id, person?.key, wide]);
   const panRef = useRef<HTMLElement>(null);
   const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about')?.focus());
+  useBackCloses(pane, () => closePane());
   useEffect(() => {
     if (!pane) return;
     panRef.current?.querySelector<HTMLElement>('.pp-pan-x')?.focus();

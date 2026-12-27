@@ -1,4 +1,6 @@
+import { byTouch } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
+import { useBackCloses } from '../lib/backStep';
 import { useLeaving } from '../lib/leaving';
 import { SaveState } from '../components/SaveState';
 import { FixContext, FixSpot, type Fixing } from '../components/FixSpot';
@@ -662,6 +664,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const addTime = (secs: number) => live?.timer && setLive(classId, { timer: { endsAt: Math.max(serverNow(), live.timer.endsAt) + secs * 1000, total: live.timer.total + secs } });
   // The class's tools: open from the bar when there is no pane for them; the timer's settings open among them.
   const [toolsOpen, setToolsOpen] = useState(false);
+  // A stray Back never leaves the class. A second one does, and the lesson stays on.
+  useBackCloses(teachingHere, () => showToast('Press Back again to leave. The lesson stays on.'), 3000);
+  useBackCloses(toolsOpen || timerMenu, () => (setTimerMenu(false), setToolsOpen(false)));
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
   const [paneTab, setPaneTab] = useState<PaneTab>('task');
   const [popTab, setPopTab] = useState<PaneTab>('task'); // the same tabs, in the live answers' own window
@@ -793,6 +798,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   };
   const exportRef = useRef<HTMLDivElement>(null), exportMenu = useRef<HTMLDivElement>(null);
   useLeaving(exportMenu, exportOpen);
+  useBackCloses(exportOpen && !toolsOpen, () => setExportOpen(false));
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
   const [actionTool, setActionTool] = useState<'edit' | 'answers' | 'next' | null>(null);
@@ -2266,6 +2272,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const toolsInPane = teachScreen && panels.right && !panels.compact && !phone && !present && ((callDocked && !popout) || (liveReady && !!livePlace.page));
   const closeTools = () => (setToolsOpen(false), setTimerMenu(false), setExportOpen(false));
   const useTool = (act: () => void) => () => (closeTools(), act());
+  // Start video, in the tools: the call takes their place.
+  useEffect(() => { if (callHere) closeTools(); }, [callHere]); // eslint-disable-line react-hooks/exhaustive-deps
   const pollNow = !!(live?.poll?.open || live?.liveQuiz);
   // Where the video will be: over every tab of the pane until the call starts.
   const videoStart = c && videoHere && !callDocked ? <TeacherLiveVideo c={c} live={live} teachingHere groupSets={groupSets} itemId={itemId} docked={callDocked} only="buttons" /> : null;
@@ -2302,7 +2310,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const toolsShown = !toolsInPane && (toolsOpen || timerMenu);
   const teachTools = teachScreen ? (
     <span className="tb-teach" role="group" aria-label="Teaching tools">
-      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely` : 'Bring everyone to the task you’re on, and keep them with you'}>
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Press to let them move freely` : 'Bring everyone to the task you’re on, and keep them with you'}>
         <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
         <span className="tbar-label">Follow me</span>
       </button>
@@ -2943,7 +2951,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
                 </div>
                 <div className="frame-foot">
-                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : 'Click a question to show its answer to the class'}</span>
+                  <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : `${byTouch() ? 'Tap' : 'Click'} a question to show its answer to the class`}</span>
                   <span className="foot-acts">
                     {!preview && qCount > 0 && (
                       <ShowAnswers key={task.id} shown={revealN} total={qCount} some={revealN !== 0 || singles.length > 0} onShow={setReveal} onHide={hideAnswers} />
@@ -3003,18 +3011,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {task && draft && !planShown && !viewer && !preview && !present && !boardView && (!nb.open || teachingHere) && (
             <PresenterNotes pane={notesPane} hasNotes={!!notes.trim()}>
               {teachingHere && !editWhileTeaching && !notesEditing ? (
-                <div className="pn-read" onClick={() => setNotesEditing(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setNotesEditing(true)} data-tip="Click to edit">
-                  {notes.trim() ? task && notesFor === task.id && <NotesView doc={notesDoc} text={notes} /> : <span className="pn-empty">Click to add notes</span>}
+                <div className="pn-read" onClick={() => setNotesEditing(true)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setNotesEditing(true)} data-tip="Edit your notes">
+                  {notes.trim() ? task && notesFor === task.id && <NotesView doc={notesDoc} text={notes} /> : <span className="pn-empty">Add notes</span>}
                 </div>
               ) : teachingHere && !editWhileTeaching ? (
                 <div className="pn-editing">
-                  {notesEditor('pn-editor', 'Click to add notes')}
+                  {notesEditor('pn-editor', 'Add notes')}
                   <button type="button" className="btn small-btn" onClick={() => setNotesEditing(false)}>
                     Done
                   </button>
                 </div>
               ) : (
-                notesEditor('pn-editor', 'Click to add notes')
+                notesEditor('pn-editor', 'Add notes')
               )}
             </PresenterNotes>
           )}

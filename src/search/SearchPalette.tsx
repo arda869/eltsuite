@@ -1,4 +1,5 @@
 import { searchOpened, useSchwaSearch } from '../schwa/hooks';
+import { useBackCloses } from '../lib/backStep';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -62,6 +63,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { input.current?.focus(); }, []);
+  useBackCloses(true, onClose);
   useEffect(() => { setSel(0); setMore(null); }, [dq, filter]);
 
   const hits = useMemo(() => search(filter === 'all' ? entries : entries.filter((e) => e.group === filter || (filter === 'Messages' && (e.group === 'Chats' || e.group === 'Discussions'))), dq), [entries, dq, filter]);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useBackCloses } from '../lib/backStep';
 import QRCode from 'qrcode';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -26,6 +27,7 @@ export function JoinProjector({ className, classCode, classId, lesson, lessonCod
   }, [classCode, lessonCode]);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackCloses(true, onClose);
   const url = lessonCode ? sessionJoinLink(lessonCode) : lesson ? lessonJoinLink(classCode, classId, lesson.id) : classJoinLink(classCode);
 
   const address = (lessonCode ? sessionJoinLink('') : `${learnOrigin()}/join`).replace(/^https?:\/\//, '');

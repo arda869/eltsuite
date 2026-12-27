@@ -1,4 +1,5 @@
 import { daysAgo } from '../../lib/days';
+import { useBackCloses } from '../../lib/backStep';
 import { Window } from '../../components/Window';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -221,6 +222,7 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
   const host = useContext(PortalHost);
   const ref = useRef<HTMLDivElement>(null);
   const hid = useId();
+  useBackCloses(true, onClose);
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('.hq-drawer-x')?.focus();

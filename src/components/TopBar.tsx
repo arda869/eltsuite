@@ -1,4 +1,5 @@
 import { wearAppColour } from '../lib/appTint';
+import { useBackCloses } from '../lib/backStep';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';
@@ -127,6 +128,7 @@ function AppsList({ onPick, current }: { onPick: () => void; current?: string })
 
 // One menu at the top is open at a time; a click outside or Escape closes it.
 function useTopMenu(me: string, open: boolean, setOpen: (v: boolean) => void, ref: RefObject<HTMLElement>, back?: RefObject<HTMLElement>) {
+  useBackCloses(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return;
     window.dispatchEvent(new CustomEvent('top-menu', { detail: me }));
@@ -197,6 +199,7 @@ export function AccountMenu() {
   const menu = useRef<HTMLDivElement>(null);
   useLeaving(menu, open);
   const ME = 'account';
+  useBackCloses(open, () => setOpen(false));
   // Only one menu at the top is open at a time: opening one closes the other.
   useEffect(() => {
     if (!open) return;

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useBackCloses } from '../lib/backStep';
 import { createPortal } from 'react-dom';
 import { doc, updateDoc } from 'firebase/firestore';
 import { answerOf, type Answer } from '../../functions/schwa/answers.js';
@@ -98,6 +99,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
     window.addEventListener('top-menu', other); document.addEventListener('mousedown', press); document.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('top-menu', other); document.removeEventListener('mousedown', press); document.removeEventListener('keydown', key, true); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useBackCloses(true, () => close());
   // Put away when the window goes, however it is closed: the bar's picture leaves with it.
   const gone = useRef(false);
   gone.current = away;

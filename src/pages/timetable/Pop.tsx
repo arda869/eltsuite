@@ -1,4 +1,5 @@
 import { Window } from '../../components/Window';
+import { useBackCloses } from '../../lib/backStep';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -51,6 +52,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
   const back = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useBackCloses(true, onClose);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;

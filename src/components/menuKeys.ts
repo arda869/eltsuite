@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { useBackCloses } from '../lib/backStep';
 import { useLeaving } from '../lib/leaving';
 
 // Where the pointer was last moved to or pressed.
@@ -18,6 +19,7 @@ const refocus = (el: HTMLElement) => {
 // first: put focus on the first item (opened from the keyboard) rather than on the menu itself.
 export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: () => void, first = false) {
   useLeaving(ref, open);
+  useBackCloses(!!open, close);
   const back = useRef<HTMLElement | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;

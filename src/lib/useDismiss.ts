@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { useBackCloses } from './backStep';
 
 // Menus and pop-ups close when you click anywhere else, or press Escape.
 export function useDismiss<T extends HTMLElement = HTMLElement>(open: boolean, close: () => void) {
   const ref = useRef<T>(null);
   const fn = useRef(close);
   fn.current = close;
+  useBackCloses(open, close);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent | TouchEvent) => {

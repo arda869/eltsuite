@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
+import { useBackCloses } from '../lib/backStep';
 import { WinCloseIcon } from './Window';
 import '../editor/element-bar.css';
 import '../editor/element-tab.css';
@@ -23,6 +24,7 @@ export function useOnePanel(on: boolean, close: () => void) {
 
 export const SidePanel = forwardRef<HTMLDivElement, { title: string; label: string; asked: boolean; onClose: () => void; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'title'>>(function SidePanel({ title, label, asked, onClose, children, ...rest }, ref) {
   useOnePanel(true, onClose);
+  useBackCloses(asked, onClose);
   return (
     <div {...rest} ref={ref} className={'el-win el-sheet' + (asked ? ' is-asked' : '')} role="dialog" aria-label={label}>
       <div className="el-win-head">

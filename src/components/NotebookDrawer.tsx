@@ -1,4 +1,5 @@
 import { useLeaving } from '../lib/leaving';
+import { useBackCloses } from '../lib/backStep';
 import { useEffect, useState, type RefObject, useRef } from 'react';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { canLearnerAdd } from '../lib/notebook';
@@ -15,6 +16,7 @@ export function NotebookDrawer({ open, onClose, classId, c, me, items, topics, r
   }, [open, onClose]);
   const drawer = useRef<HTMLDivElement>(null);
   useLeaving(drawer, open);
+  useBackCloses(open, onClose);
   if (!open) return null;
   return (
     <div ref={drawer} className="nb-drawer-scrim" onClick={onClose}>
