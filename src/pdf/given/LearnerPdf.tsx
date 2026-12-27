@@ -119,7 +119,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         <header className="gv-head">
           <div className="gv-what">
             <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.')}</strong>
-            {item.due && <span className={!done && item.due < serverNow() ? 'late' : ''}>{done ? 'Handed in' : `Hand in by ${day(item.due)}`}</span>}
+            {item.due && !done && <span className={item.due < serverNow() ? 'late' : ''}>{`Hand in by ${day(item.due)}`}</span>}
           </div>
           {!done && !closed && loaded && <div className="gv-tools" role="toolbar" aria-label="Tools">
             {([['write', 'textBox', 'Write'], ['mark', 'highlight', 'Highlight'], ['pen', 'draw', 'Pen']] as const).map(([k, icon, label]) => <button key={k} type="button" aria-pressed={at === k} className={at === k ? 'on' : ''} onClick={() => pick(k)}><BarIcon icon={icon} size={18} /><span>{label}</span></button>)}

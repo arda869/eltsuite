@@ -52,9 +52,9 @@
 @media (max-width: 700px) {
   .gv-card { margin: 0; border-width: 0; border-radius: 0; }
   .gv-head { padding: 12px 16px; border-radius: 0; }
-  .gv-tools { flex: 1 1 100%; order: 3; justify-content: space-between; }
-  .gv-tools button { height: 44px; padding: 0 8px; }
-  .gv-tools button.one { width: 44px; }
+  .gv-tools { flex: 1 1 100%; order: 3; min-width: 0; box-sizing: border-box; gap: 0; justify-content: space-between; }
+  .gv-tools button { height: 44px; padding: 0 8px; gap: 4px; font-size: 13px; }
+  .gv-tools button.one { width: 40px; padding: 0; }
   .gv-in { height: 44px; }
   .gv-more { padding: 8px 16px; }
   .gv-page { padding: 12px 0; }

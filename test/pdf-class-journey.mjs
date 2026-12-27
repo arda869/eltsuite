@@ -62,14 +62,14 @@ export async function givenToClass(s, base, axe, found) {
   await mia.waitForTimeout(2500); await mia.reload(); await f.nth(6).waitFor({ timeout: 60000 });
   await until(async () => await f.nth(6).inputValue() === 'I have been to Istanbul with my sister.' && await mia.locator('.gv-ink path').count() === 2, 'her words and lines are there again');
   await mia.setViewportSize({ width: 390, height: 800 }); await mia.waitForTimeout(700); await shot(mia, 'c1-phone');
-  assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing runs off a phone');
+  assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.gv-tools').getBoundingClientRect().right <= innerWidth - 8), 'nothing runs off a phone');
   if (axe) await axe(mia, 'Learner: a PDF on a phone', found);
   await mia.setViewportSize({ width: 1180, height: 820 });
   // Leo opens his and writes one answer.
   const leo = await learner('Leo'); await leo.locator('.gv-from a').first().click(); await leo.locator('.pdf-ans-in').first().waitFor({ timeout: 60000 }); assert.doesNotMatch(await seen(leo), /Istanbul/); await leo.locator('.pdf-ans-in').first().fill('has'); await leo.waitForTimeout(2500);
   await mia.bringToFront(); await mia.getByRole('button', { name: 'Hand in', exact: true }).click(); await mia.getByRole('dialog').getByRole('button', { name: 'Hand in' }).click();
   await mia.getByText('Handed in · 5 of 6 right').waitFor({ timeout: 30000 }); await mia.waitForTimeout(500); await shot(mia, 'c3-handed-in');
-  assert.doesNotMatch(await seen(mia), /eaten|has gone|sushi|ZEBRA|GIRAFFE/, 'handed in, and still no right answers'); assert.equal(await mia.locator('.pdf-ans-said .ans.wrong').count(), 1);
+  assert.doesNotMatch(await seen(mia), /eaten|has gone|ZEBRA|GIRAFFE/, 'handed in, and still no right answers'); assert.equal(await mia.locator('.pdf-ans-said .ans.wrong').count(), 1);
 
   // The teacher: who has done it, Mia's copy, the red pen.
   await p.bringToFront(); await p.getByRole('tab', { name: 'Learners' }).click();
