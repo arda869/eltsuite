@@ -75,6 +75,15 @@ export function useNewHere(items: NewHere[], when?: Here['when']) {
   }, []);
 }
 export const newHere = () => heres.at(-1);
+/** A page's own things in N's list, each with a letter that is free: the teacher may have given theirs to something else. `only`: nothing else is in the list. */
+export function withLetters(items: NewHere[], only = false): NewHere[] {
+  const { letter } = choicesNow(), used = new Set(only ? [] : COMMANDS.filter((c) => c.group === 'New').map((c) => letter[c.id]));
+  return items.map((h) => {
+    const l = [h.letter, ...h.label.toUpperCase().replace(/[^A-Z]/g, ''), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((x) => !used.has(x)) ?? '';
+    used.add(l);
+    return { ...h, letter: l };
+  });
+}
 
 // Pages where something is written, marked, taught or played: a lesson, a document or file, a recording, a game. A letter
 // pressed there with the cursor nowhere is nearly always writing, so G and N don't open their lists. A part of another

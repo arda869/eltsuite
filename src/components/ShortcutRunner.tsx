@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { leftKey } from '../lib/keys';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { oldKey, toldOnce } from '../lib/oldKeys';
-import { COMMANDS, choicesNow, comboOf, covered, isWorkPage, keysForLearner, label, loadKeys, newHere, placeNow, pressed, type Cmd, type NewHere } from '../lib/shortcuts';
+import { COMMANDS, choicesNow, comboOf, covered, isWorkPage, keysForLearner, label, loadKeys, newHere, placeNow, pressed, withLetters, type Cmd, type NewHere } from '../lib/shortcuts';
 import { SHORTCUTS } from '../lib/shortcutTable';
 import { newSharedDoc } from '../lib/sharedDocs';
 import { AppLogo } from './AppGrid';
@@ -13,8 +13,6 @@ import { showToast } from './Window';
 
 const LOGO: Record<string, string> = { '/': 'home', '/classes': 'classes', '/my-files': 'files', '/people': 'people', '/timetable': 'timetable', '/resource-hub': 'resourcehub', '/collab': 'collab', '/media': 'media' };
 const ICON: Partial<Record<Cmd['id'], string>> = { 'go-settings': 'settings', 'new-doc': 'page', 'new-lesson': 'lessonDevices', 'new-recording': 'mic', 'new-video': 'video' };
-// What a page's own things in N's list may fall back to, when a teacher has given their letter to something else.
-const free = (want: string, name: string, used: Set<string>) => [want, ...name.toUpperCase().replace(/[^A-Z]/g, ''), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((x) => !used.has(x)) ?? '';
 
 // The shortcuts that work on every page: G and N with their lists, Save, Print, and the keys teachers chose themselves.
 export function ShortcutRunner() {
@@ -46,9 +44,9 @@ export function ShortcutRunner() {
     };
     // `only`: inside a file, its own things alone.
     const list = (group: 'Go to' | 'New', here: NewHere[] = [], only = false) => {
-      const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group), used = new Set(rows.map((c) => letter[c.id]));
+      const { letter } = choicesNow(), rows = only ? [] : COMMANDS.filter((c) => c.group === group);
       openLetters(group === 'New' ? 'New…' : 'Go to…', [
-        ...here.map((h) => { const l = free(h.letter, h.label, used); used.add(l); return { label: h.label, icon: h.icon, letter: l, onClick: h.run }; }),
+        ...withLetters(here, only).map((h) => ({ label: h.label, icon: h.icon, letter: h.letter, onClick: h.run })),
         ...rows.map((c) => ({ label: c.label, icon: ICON[c.id], drawn: c.to && LOGO[c.to] ? <AppLogo k={LOGO[c.to]} size={24} /> : undefined, letter: letter[c.id], onClick: () => void run(c) })),
       ]);
     };

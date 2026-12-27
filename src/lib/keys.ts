@@ -9,8 +9,8 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.
 // "Mod+Shift+K" → "⌘⇧K" on a Mac, "Ctrl+Shift+K" elsewhere.
 export function keyLabel(combo: string): string {
   const parts = combo.split('+').map((p) => p.trim());
-  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫', Delete: '⌫' };
-  const pc: Record<string, string> = { Mod: 'Ctrl', Up: '↑', Down: '↓', Left: '←', Right: '→' };
+  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫', Delete: '⌫', PageUp: 'Page Up', PageDown: 'Page Down' };
+  const pc: Record<string, string> = { Mod: 'Ctrl', Up: '↑', Down: '↓', Left: '←', Right: '→', PageUp: 'Page Up', PageDown: 'Page Down' };
   return isMac ? parts.map((p) => mac[p] ?? p).join('') : parts.map((p) => pc[p] ?? p).join('+');
 }
 

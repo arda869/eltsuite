@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { keyLabel } from '../lib/keys';
-import { COMMANDS, label, pressed, placeNow, rowsOf, useKeys, type PlaceId } from '../lib/shortcuts';
+import { COMMANDS, label, pressed, newHere, placeNow, rowsOf, useKeys, withLetters, type PlaceId } from '../lib/shortcuts';
 import { PLACES } from '../lib/shortcutTable';
 import { useAuth } from '../lib/auth';
 import { Window } from './Window';
@@ -42,6 +42,12 @@ export function ShortcutsHost() {
   const here = [...new Set<PlaceId>([...open, 'everywhere'])].filter((p) => !learner || open.includes(p) || LEARNER_PLACES.includes(p));
   const rest = (learner ? LEARNER_PLACES : (Object.keys(PLACES) as PlaceId[])).filter((p) => !here.includes(p));
   const own = COMMANDS.filter((c) => c.id !== 'search' && combo[c.id]);
+  // What the list of G or N has in this place: N has the page's own things first, and in a lesson only those.
+  const lettersOf = (id: string, p: PlaceId): [string, string][] => {
+    const ours = p === 'lesson' && id === 'make' ? [] : COMMANDS.filter((c) => c.group === (id === 'go' ? 'Go to' : 'New')).map((c): [string, string] => [letter[c.id], c.label]);
+    const page = id === 'make' && open.includes(p) ? withLetters(newHere()?.items() ?? [], p === 'lesson') : [];
+    return [...page.map((h): [string, string] => [h.letter, h.label]), ...ours];
+  };
   const section = (p: PlaceId) => {
     const rows = rowsOf(p, combo.search);
     if (p === 'everywhere') rows.push(...own.map((c) => ({ id: c.id, keys: [combo[c.id]!], what: c.group === 'Go to' ? `Go to ${c.label}` : c.group === 'New' ? `New: ${c.label}` : c.label })));
@@ -54,7 +60,7 @@ export function ShortcutsHost() {
           {rows.map((r) => (
             <div key={r.id} className="sc-row">
               <dt><Keys keys={r.keys} /></dt>
-              <dd>{r.what}{(r.id === 'go' || r.id === 'make') && <span className="sc-letters">{COMMANDS.filter((c) => c.group === (r.id === 'go' ? 'Go to' : 'New')).map((c) => <span key={c.id}><kbd>{label(letter[c.id])}</kbd> {c.label}</span>)}</span>}</dd>
+              <dd>{r.what}{(r.id === 'go' || r.id === 'make') && <span className="sc-letters">{lettersOf(r.id, p).map(([l, what]) => <span key={what}><kbd>{label(l)}</kbd> {what}</span>)}</span>}</dd>
             </div>
           ))}
         </dl>
