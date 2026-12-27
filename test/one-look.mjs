@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const look = (l) => l.evaluate((e) => { const s = getComputedStyle(e), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); const of = (x) => { c.clearRect(0, 0, 1, 1); c.fillStyle = x; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }; const light = (x) => { const [r, g, b] = of(x); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }; return { h: Math.round(e.getBoundingClientRect().height * 2) / 2, r: parseFloat(s.borderTopLeftRadius), back: light(s.backgroundColor), solid: of(s.backgroundColor)[3] > 250, ink: light(s.color) }; });
 
-const seed = (p, demo) => p.evaluate(async (id) => { const m = await import('/test/hub-fit-seed.ts'); await m.seedFitClasses(id); await m.seedFitHub(); }, demo.classId);
+const seed = (p, demo) => p.evaluate(async (id) => { const m = await import('/test/hub-fit-seed.ts'); await m.seedFitClasses(id); await m.seedFitHub({ pilot: true }); }, demo.classId);
 
 async function buttonsAndPlaces({ p, demo }, BASE, axe) {
   await seed(p, demo);
@@ -41,6 +41,36 @@ async function whichClass({ p, demo }, BASE, axe) {
   await options.filter({ hasText: 'Marta' }).click(); await p.getByRole('button', { name: 'For Marta. Change class' }).waitFor();
 }
 
+async function sameCover({ p, demo }, BASE, axe) {
+  await seed(p, demo);
+  const set = await p.evaluate(async () => {
+    const { doc, updateDoc, setDoc, serverTimestamp } = await import('/test/mock/firestore.ts');
+    await updateDoc(doc({}, 'classes/fit-teens'), { themeColor: 'ochre' }); await updateDoc(doc({}, 'classes/fit-marta'), { themeColor: 'plum', cover: 'preset:books' });
+    await setDoc(doc({}, 'sharedDocs/onelook'), { kind: 'flash', owner: 'teacher1', ownerName: 'Elif', title: 'Travel words', path: '', docKey: 'konelook', members: {}, memberIds: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(), flash: { fields: [{ id: 'word', name: 'Expression', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' } });
+    await setDoc(doc({}, 'sharedDocs/onelook/cards/c0'), { order: 0, f: { word: 'ticket', meaning: 'a small piece of paper' } }); return 'onelook';
+  });
+  const covers = async (box) => { const out = {}; for (const name of ['A2 Teens', 'Marta']) { const row = box.locator('.cls-row', { hasText: name }); await row.waitFor(); out[name] = await row.locator('.cls-pic').evaluate((e) => [getComputedStyle(e).getPropertyValue('--accent').trim(), e.innerHTML].join(' ')); } return out; };
+  const top = () => p.locator('.wn:visible').last();
+  await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Present perfect: experiences').first().waitFor();
+  await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: /^Copy…/ }).first().click(); await p.getByRole('menuitem', { name: /^To another class/ }).first().click();
+  const copy = await covers(top()); assert.notEqual(copy['A2 Teens'], copy.Marta, 'the two classes have covers of their own');
+  await p.goto(`${BASE}/doc/${set}`); await p.locator('.fl-tools').waitFor(); await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share' }).last().click(); await p.getByRole('menuitem', { name: /^With a class/ }).last().click();
+  assert.deepEqual(await covers(top()), copy, 'Share shows the same covers as Copy');
+  const hub = async (button, title) => { await p.goto(`${BASE}/resource-hub`); await p.getByText('Class habits survey').first().click(); await p.locator('.hb-pv').getByRole('button', { name: button }).click(); const w = p.getByRole('dialog', { name: title }); await w.waitFor(); const change = w.getByRole('button', { name: 'Change', exact: true }); await w.locator('.cls-row').or(change).first().waitFor(); if (await change.isVisible()) await change.click(); return w; };
+  const add = await hub(/^Add to/, /^Add to/); assert.deepEqual(await covers(add), copy, 'the Hub’s Add window shows the same covers as Copy');
+  // What doesn't fit is reached by scrolling, and fades at the edge until then.
+  const body = add.locator('.wn-body'), foot = add.locator('.wn-foot'), last = add.locator('.rh-copy-main > :last-child');
+  const at = () => body.evaluate((e) => ({ more: e.scrollHeight - e.clientHeight - e.scrollTop, fade: getComputedStyle(e, '::after').backgroundImage }));
+  const start = await at(); assert.ok(start.more > 20 && start.fade.includes('gradient'), `the Add window is longer than its frame, with a fade: ${JSON.stringify(start)}`);
+  await pic(p, 'hub-add'); await body.evaluate((e) => { e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(200);
+  const [end, sill, frame] = [await last.boundingBox(), await foot.boundingBox(), await body.boundingBox()]; assert.ok(end.y + end.height <= sill.y && end.y + end.height <= frame.y + frame.height - 16, 'the last words are clear of the foot and the fade');
+  assert.ok((await at()).more < 2, 'the Add window scrolls to its end'); await axe(p, 'The Hub’s Add window'); await pic(p, 'hub-add-end');
+  const adapt = await hub(/^Adapt/, /^Adapt/); assert.deepEqual(await covers(adapt), copy, 'the Hub’s Adapt window shows the same covers as Copy'); await axe(p, 'The Hub’s Adapt window'); await pic(p, 'hub-adapt');
+  // On a phone the same rows fit.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
+  const over = await adapt.locator('.cls-row').evaluateAll((all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.height < 44 || e.scrollWidth > e.clientWidth + 1; }).length); assert.equal(over, 0, 'a class row does not fit a phone'); await pic(p, 'phone-hub-adapt');
+}
+
 async function settingsOnTheRight({ p }, BASE, axe) {
   for (const [at, label, fields, modes] of [
     ['/writing-feedback', 'task settings', ['Name', 'What learners read', 'At least how many words'], ['They write', 'They get back']],
@@ -71,5 +101,6 @@ async function settingsOnTheRight({ p }, BASE, axe) {
 export const oneLookJourneys = {
   'One look: main buttons are 36 px high with 10 px corners, and where you are is a pale tint, in every app': buttonsAndPlaces,
   'Which class is asked one way: the class’s cover, name, level and learners, in windows and drop-downs': whichClass,
+  'A class has the same cover in Copy, Share and the Resource Hub’s Add and Adapt windows, and Add shows there is more below': sameCover,
   'Writing feedback, Pronunciation and AI conversation: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
 };

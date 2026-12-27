@@ -123,6 +123,8 @@
 .rh-field input { width:100%; min-height:40px; padding:9px 11px; border:1px solid var(--field-line); border-radius:9px; background:#fff; color:#302e28; font:500 13px var(--sans); }
 .rh-field input:focus { outline:2px solid var(--rh-plum, #8b3d6b); outline-offset:1px; }
 
+/* Add and Adapt: what is below the window’s edge fades out there. At the end the fade lies in the empty space under it. */
+.rh-dialog > .wn-body::after { content:''; position:sticky; z-index:1; bottom:-24px; flex:none; height:40px; margin:-32px 0 -24px; border-radius:0 0 14px 14px; background:linear-gradient(transparent, var(--paper) 88%); pointer-events:none; }
 .rh-copy-body { display:grid; grid-template-columns:1fr 1fr; gap:28px; min-height:0; }
 .rh-copy-main,.rh-copy-parts { min-width:0; }
 .rh-copy-body h3:not(:first-child) { margin-top:25px; }
