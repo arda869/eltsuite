@@ -26,6 +26,7 @@ import { audioUrl as mediaUrl } from '../lib/media';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import { PictureViewer } from '../components/PictureViewer';
+import { byTouch } from '../lib/touch';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
 import { uploadPictures } from './uploadPictures';
@@ -122,17 +123,20 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
       {children}
-      {canEnlarge && viewerOpen && createPortal(<LessonPictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} onClose={() => { setViewerOpen(false); requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
+      {canEnlarge && viewerOpen && createPortal(<LessonPictureViewer url={url} alt={alt || 'Picture'} crop={crop} ar={ar} filter={filter} tags={tags} tagAttrs={tagAttrs} label={label} opener={opener.current} onClose={(to) => { setViewerOpen(false); if (to) to.click(); else requestAnimationFrame(() => opener.current?.focus()); }} />, document.body)}
     </span>
   );
 }
 
 // A lesson's picture in the shared viewer, with its crop, corner label and the words placed on it.
-function LessonPictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, onClose }: { url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: () => void }) {
+function LessonPictureViewer({ url, alt, crop, ar, filter, tags, tagAttrs, label, opener, onClose }: { opener: HTMLElement | null; url: string; alt: string; crop?: string; ar?: number; filter?: string; tags?: PicTag[]; tagAttrs?: Record<string, unknown>; label?: string; onClose: (to?: HTMLElement) => void }) {
+  // With a finger, the other pictures of the same task are a swipe away.
+  const [near] = useState(() => { const all = byTouch() ? [...(opener?.closest('.task-frame, .task-body')?.querySelectorAll<HTMLElement>('.can-enlarge') ?? [])] : []; return { all, at: opener ? all.indexOf(opener) : -1 }; });
+  const beside = (n: number) => { const to = near.all[near.at + n]; return to?.isConnected ? () => onClose(to) : undefined; };
   const cs = cropStyles(crop, ar);
   const image = <img src={url} alt={alt} draggable={false} style={{ ...cs.img, filter: filterCss(filter) }} />;
   return (
-    <PictureViewer name={alt} label={`Enlarged picture: ${alt}`} onClose={onClose}>
+    <PictureViewer name={alt} label={`Enlarged picture: ${alt}`} onClose={() => onClose()} others={near.all.length > 1 && near.at >= 0 ? { place: `${near.at + 1} of ${near.all.length}`, onPrev: beside(-1), onNext: beside(1) } : undefined}>
       {cs.box ? <span className="pic-crop" style={cs.box}>{image}</span> : image}
       {label && <span className="pic-label">{label}</span>}
       {(tags ?? []).map((t) => <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>)}
