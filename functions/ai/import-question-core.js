@@ -800,7 +800,7 @@ var eachNode = (n, see) => {
   n.content?.forEach((c2) => eachNode(c2, see));
 };
 var same = (a, b) => (a.type === b.type || howOfNode(a) === "one" && howOfNode(b) === "one") && a.attrs?.kind === b.attrs?.kind;
-function keepPlaces(content, key, before) {
+function keepPlaces(content, key, before, reworded = false) {
   if (!before) return { content, key };
   const was = /* @__PURE__ */ new Map();
   eachNode(before, (n) => {
@@ -819,7 +819,7 @@ function keepPlaces(content, key, before) {
     }
     if (!how || how !== "cards" && !key[id]) return inside;
     const kept0 = old.attrs?.kept, a = partsOf(old), b = partsOf(how === "cards" ? n : inside), kept = {};
-    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols);
+    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && (reworded && how === "one" && places(kept0?.cols, a.cols ?? []).length === b.cols.length ? kept0?.cols : settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols));
     if (rows) kept.rows = rows;
     if (cols) kept.cols = cols;
     if (b.each) {
@@ -884,7 +884,7 @@ var printOf = (s) => {
 };
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
 var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
-function splitKey(content, keepActivities = false, before) {
+function splitKey(content, keepActivities = false, before, reworded = false) {
   const key = {};
   const activities = {};
   const dropAnswers = [];
@@ -1019,7 +1019,7 @@ function splitKey(content, keepActivities = false, before) {
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
   };
-  return { ...keepPlaces(fillBanks(pub), key, before), activities };
+  return { ...keepPlaces(fillBanks(pub), key, before, reworded), activities };
 }
 function mergeKey(saved, savedKey) {
   const content = shownContent(saved, { key: savedKey }), key = shownKey(savedKey);

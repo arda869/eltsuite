@@ -91,7 +91,7 @@ export const countWords = (s: string) => splitWords(s).filter((w) => /[\p{L}\p{N
 const pairOn = (a: Record<string, any>) => a.mode === 'slots' && !!a.pair && typeof a.pair === 'object' && a.pair.off !== true; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** `before`: the learners' copy saved now, when this is saved over it. Its answers keep meaning what they did (keptPlaces.ts). */
-export function splitKey(content: JSONContent, keepActivities = false, before?: JSONContent | null): { content: JSONContent; key: AnswerKey; activities: Record<string, JSONContent> } {
+export function splitKey(content: JSONContent, keepActivities = false, before?: JSONContent | null, reworded = false): { content: JSONContent; key: AnswerKey; activities: Record<string, JSONContent> } {
   const key: AnswerKey = {};
   const activities: Record<string, JSONContent> = {};
   const dropAnswers: string[] = [];
@@ -246,7 +246,7 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
     if (n.content) out.content = n.content.map(fillBanks);
     return out;
   };
-  return { ...keepPlaces(fillBanks(pub), key, before), activities };
+  return { ...keepPlaces(fillBanks(pub), key, before, reworded), activities };
 }
 
 // Merging: public content + key -> editor content ---------------------------------
