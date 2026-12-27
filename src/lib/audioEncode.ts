@@ -64,7 +64,7 @@ function stretchOf(mono: Float32Array, rate: number, q: (typeof SOUND_QUALITY)[n
   return remember(`${q.k}|${rate}|${part.skip}|${part.keep ?? ''}|${markOf(x)}`, () => mp3Part(() => atRate(x, rate, q.rate), q.rate, q.kbps, part, later));
 }
 
-async function atRate(x: Float32Array, rate: number, to: number): Promise<Float32Array> {
+export async function atRate(x: Float32Array, rate: number, to: number): Promise<Float32Array> {
   if (rate === to) return x.slice();
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil((x.length / rate) * to)), to);
   const src = off.createBufferSource();

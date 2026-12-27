@@ -19,11 +19,13 @@ import { NOT_KEPT } from './unsavedWork';
 
 const rowOf = async (uid: string, mediaId: string) => { const found = await getDocs(query(collection(db, 'users', uid, 'archive'), where('home.mediaId', '==', mediaId))); return found.docs[0] ? archiveGet(uid, found.docs[0].id) : null; };
 
+// Without a file of its own it is a new one, whatever it was made from; one whose file was made just before the browser closed is that file.
+const idOf = (d: Draft) => (d.away?.file ? d.rec : d.id);
+
 async function put(d: Draft): Promise<void> {
   const { uid } = d, to = d.away!, { classId } = to;
   if (navigator.onLine === false) throw new Stuck('offline');
-  // A new one whose file was made just before the browser closed is that file.
-  const id = d.rec === 'new' ? d.id : d.rec;
+  const id = idOf(d);
   const row = to.file ? await archiveGet(uid, to.file.archiveId) : await rowOf(uid, id), there = await loadManifest(classId, id);
   if (to.file && (!row || row.deletedAt || row.purgeRequestedAt)) throw new Stuck('gone');
   if (row && (there?.v ?? 0) !== (to.file?.v ?? 0)) throw new Stuck('changed');
@@ -50,14 +52,17 @@ async function put(d: Draft): Promise<void> {
   await archiveAdd(uid, { kind: 'audio', name, folder: await resourceFolderForClass(uid, classId, to.folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: meta.script, duration, way: meta.way, kept: true, tracks });
 }
 
+const now = new Set<string>();
 export async function goOnKeeping(uid: string) {
   for (const d of await onlyFree(await drafts.away(uid))) {
+    if (now.has(d.id)) continue;
+    now.add(d.id);
     const free = holdDraft(d);
     let why: Why = 'failed';
     void goesOn({
-      name: d.title.trim() || 'Recording', mediaId: () => (d.rec === 'new' ? d.id : d.rec), why: () => (why === 'used' ? 'Lessons use this recording now. Open it to see what you changed.' : NOT_KEPT[why]),
+      name: d.title.trim() || 'Recording', mediaId: () => idOf(d), why: () => (why === 'used' ? 'Lessons use this recording now. Open it to see what you changed.' : NOT_KEPT[why]),
       run: () => put(d).then(() => true, (e) => { console.warn(e); why = e instanceof Stuck ? e.why : navigator.onLine ? 'failed' : 'offline'; if (why === 'used' || why === 'changed' || why === 'gone') void drafts.stay(d).finally(free); return false; }),
-      done: async () => { await drafts.remove(d); free(); showToast(`“${d.title.trim() || 'Recording'}” is in My Files.`); },
+      done: async () => { await drafts.remove(d); free(); now.delete(d.id); showToast(`“${d.title.trim() || 'Recording'}” is in My Files.`); },
     });
   }
 }

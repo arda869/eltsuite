@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import type { From } from '../lib/openFile';
 import { useAuth } from '../lib/auth';
 import { Loader } from '../components/Loader';
-import { changedSince, loadManifest, lessonTracks, loadTeacherManifest, replaceSound, soundUrl, useArchive, usesOf, type ArchiveItem, type Manifest } from '../lib/archive';
+import { changedSince, loadManifest, lessonTracks, loadTeacherManifest, replaceSound, soundUrl, useArchive, usesOf, whenTracksCome, type ArchiveItem, type Manifest } from '../lib/archive';
 import { bufferOf, decodeSound } from '../lib/sound';
 import { SoundEditor, type SavedSound, type SoundSource } from '../media/SoundEditor';
 import { EditorBarYours, EditorMark, useMediaPlace } from '../media/EditorBar';
@@ -61,22 +61,32 @@ function SavedRecording() {
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [stemWarning,setStemWarning]=useState('');
   const [error, setError] = useState('');
+  const [coming, setComing] = useState(false), [asOne, setAsOne] = useState(false), [looked, look] = useState(0);
   const opened = useRef('');
   const { from, finish } = useFinish();
   useEffect(() => {
     if (!classId || !mediaId || opened.current === classId + '/' + mediaId) return;
     opened.current = classId + '/' + mediaId;
-    let active = true;
+    let active = true, stopLooking = () => {};
     (async () => {
       try {
         await stillGoing(mediaId); // closed a moment ago: its tracks are still on their way
         const m = await loadTeacherManifest(classId, mediaId);
         if (!m) throw Error('missing');
         if (!active) return;
+        // Its tracks are still coming from the browser it was made in: never opened as one track, unless the teacher says so.
+        if (m.tracksComing && !m.project && !asOne) {
+          setComing(true);
+          opened.current = '';
+          stopLooking = whenTracksCome(classId, mediaId, () => { setComing(false); look((n) => n + 1); });
+          if (uid) void import('../media/goOn').then((g) => g.goOnKeeping(uid)).catch(() => {}); // it may have been this one
+          return;
+        }
         setManifest(m);
         if (m.kind === 'link' || m.video) return;
         // Saved with its tracks: open each track again, not the mix.
-        let mixOnly = false;
+        let mixOnly = !!m.tracksComing && !m.project;
+        if (mixOnly) setStemWarning('It’s open as one track. What you change is kept as a new recording, and this one stays as it is.');
         const saved = parseProject(m.project ?? (m.aiGenerated ? await lessonTracks(classId, mediaId, m) : undefined));
         if (saved) {
           try {
@@ -97,8 +107,8 @@ function SavedRecording() {
         if (active) setSource({ buffer:stems?.vocals||buffer, name: archived?.name || m.title || 'Recording', timedScript: m.script ?? archived?.script ?? [], way: m.way, aiMade: m.aiGenerated && !m.stems, mixOnly,...(stems?{songStems:true,songVocalsMuted:!!m.stems?.vocalsOff,extra:[{name:'Sing-along backing',buffer:stems.instrumental,at:0}]}:{}) });
       } catch (e) { if (active) setError((e as Error).message === 'missing' ? 'gone' : 'failed'); }
     })();
-    return () => { active = false; opened.current = ''; };
-  }, [classId, mediaId]);
+    return () => { active = false; opened.current = ''; stopLooking(); };
+  }, [classId, mediaId, uid, asOne, looked]);
   // Include the lesson copy even when a legacy resource omitted it from its copy map.
   const item: ArchiveItem | null = manifest ? archived ? { ...archived, copies: { ...archived.copies, ...(archived.home?.classId !== classId ? { [classId]: mediaId } : {}) } } : {
     id: '', kind: 'audio', name: manifest.title || 'Recording', folder: '', tags: [], size: 0, createdAt: 0, home: { classId, mediaId },
@@ -108,6 +118,10 @@ function SavedRecording() {
   if (error || missing) return <div className="studio"><StudioBar title="Recording" classId={classId} done={false} /><main className="dp-msg">{error === 'failed'
     ? <><h1>We couldn’t open this recording</h1><p>Check your connection and try again.</p></>
     : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
+  if (coming && !manifest) return <div className="studio"><StudioBar title={archived?.name || 'Recording'} classId={classId} done={false} /><main className="dp-msg"><h1>The tracks of this recording are still arriving</h1>
+    <p>They’re coming from the browser it was made in. It opens here by itself when they’re all here.</p>
+    <p>If you don’t want to wait, open it as one track. What you change is then kept as a new recording, and this one stays as it is.</p>
+    <button type="button" className="btn" onClick={() => { setComing(false); setAsOne(true); }}>Open it as one track</button></main></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
     source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(s, __, going) => { showToast(s.mediaId ? `“${s.title}” is in My Files.` : `“${s.title}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}

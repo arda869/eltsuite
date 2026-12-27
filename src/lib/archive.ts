@@ -140,7 +140,7 @@ export type StemSource = {classId:string;stems:SongStemIds};
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
 export type PausePoint = { id: string; t: number; name: string; ask?: string; wait?: number; answer?: boolean };
-export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
+export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; /** Its separate tracks are still on their way from the browser it was made in: until they are here it is never saved over. */ tracksComing?: boolean; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
 
 // The pieces a sound is kept in, by id. A new version’s pieces are numbered from `first`, so they never go over
 // the ones learners are still playing. A sound that was never replaced has no `first`: its pieces start at 0.
@@ -154,7 +154,7 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Its own id, so that sending it again after the browser closed never makes a second one. */ id?: string }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Its own id, so that sending it again after the browser closed never makes a second one. */ id?: string; tracksComing?: boolean }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const ref = meta.id ? mediaRef(classId, meta.id) : doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
@@ -176,7 +176,7 @@ export async function saveSound(classId: string, blob: Blob, meta: { title: stri
     throw e;
   }
   if (isClassSpace(classId)) await saveClassScript(classId, ref.id, meta.script ?? []);
-  const m: Manifest = { kind: 'audio', title: meta.title, type: blob.type || 'audio/mpeg', size: 0, parts, ...(!isClassSpace(classId) ? {script: meta.script ?? []} : {}), duration: meta.duration ?? 0, public: true, ...(meta.video ? { video: true } : {}), ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.stems?{stems:meta.stems}:{}), ...(project?{project}:{}), ...(meta.way ? { way: meta.way } : {}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}) };
+  const m: Manifest = { kind: 'audio', title: meta.title, type: blob.type || 'audio/mpeg', size: 0, parts, ...(!isClassSpace(classId) ? {script: meta.script ?? []} : {}), duration: meta.duration ?? 0, public: true, ...(meta.tracksComing ? { tracksComing: true } : {}), ...(meta.video ? { video: true } : {}), ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.stems?{stems:meta.stems}:{}), ...(project?{project}:{}), ...(meta.way ? { way: meta.way } : {}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}) };
   await setDoc(ref, m);
   onProgress?.(1);
   return { mediaId: ref.id, bytes: bytes.length };
@@ -215,6 +215,12 @@ export async function setManifestScript(classId: string, id: string, script: Scr
     return;
   }
   await updateDoc(mediaRef(classId, id), { script });
+}
+
+/** Its tracks are here, or it has changed some other way (or gone): it can be looked at again. */
+export function whenTracksCome(classId: string, id: string, then: () => void) {
+  let done = false;
+  return onSnapshot(mediaRef(classId, id), (s) => { if (!done && !(s.data() as Manifest | undefined)?.tracksComing) { done = true; then(); } }, () => {});
 }
 
 export async function loadManifest(classId: string, id: string): Promise<Manifest | null> {
@@ -533,7 +539,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | 
     for (const { place, old, stems } of ready) {
       const { classId, mediaId } = place;
       // The old tracks go with the old sound: kept beside a new one, the editor would open the wrong recording.
-      const {stems:_previous,script:_oldScript,pauses:_oldPauses,project:_oldProject,way:_oldWay,...previous}=old??{};
+      const {stems:_previous,script:_oldScript,pauses:_oldPauses,project:_oldProject,way:_oldWay,tracksComing:_arrived,...previous}=old??{};
       const put = (change: Pick<WriteBatch, 'set'>) => {
       if(isClassSpace(classId))change.set(generatedScriptRef(classId,mediaId),classScript(meta.script,!!old?.aiGenerated));
       change.set(mediaRef(classId, mediaId), { ...previous, ...(meta.title?{title:meta.title}:{}), ...(stems??(blob?undefined:old?.stems)?{stems:stems??old?.stems}:{}), ...(meta.project?{project:meta.project}:{}), ...(meta.way?{way:meta.way}:{}), ...(meta.videoProject?{videoProject:meta.videoProject}:{}), ...(meta.pauses?.length ? { pauses: meta.pauses } : {}), kind: 'audio', ...(blob ? { type: blob.type || 'audio/mpeg', parts, first: v } : {}), size: 0, duration: meta.duration, ...(!isClassSpace(classId)?{script:meta.script}:{}), public: true, v });

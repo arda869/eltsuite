@@ -44,7 +44,7 @@ const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => (
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, soundOf, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
-import { encodeMp3, encodeSoFar, savedQ, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
+import { atRate, encodeMp3, encodeSoFar, savedQ, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
 import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { MixPlayer } from './mixPlayer';
@@ -927,8 +927,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       }
       // Recording starts a moment after pressing; line it up with what was playing.
       const latency = Math.min(0.25, (ctx.current?.baseLatency ?? 0) + (ctx.current?.outputLatency ?? 0.05)), from = performance.now();
-      const ahead = encodeAhead(() => new Blob(chunks, { type: r.mimeType || 'audio/webm' }), () => (performance.now() - from) / 1000, async (x, is, off) => {
-        if (is !== rate) return;
+      const ahead = encodeAhead(() => new Blob(chunks, { type: r.mimeType || 'audio/webm' }), () => (performance.now() - from) / 1000, async (said, is, off) => {
+        const x = await atRate(said, is, rate);
         // Alone on its track, the recording is this take as it is: the sound learners hear can be made ahead as well.
         const alone = at === 0 && (!target || (!target.noise && !target.echo && !target.even)) && !p.tracks.some((t) => t.clips.length);
         if (alone) {
@@ -946,14 +946,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         try {
           const b = await decodeSound(new Blob(chunks, { type: r.mimeType || 'audio/webm' }));
           let d = toMono(b);
-          if (b.sampleRate !== rate) {
-            const off = new OfflineAudioContext(1, Math.ceil((d.length / b.sampleRate) * rate), rate);
-            const s = off.createBufferSource();
-            s.buffer = bufferOf(d, b.sampleRate);
-            s.connect(off.destination);
-            s.start();
-            d = (await off.startRendering()).getChannelData(0).slice();
-          }
+          if (b.sampleRate !== rate) d = await atRate(d, b.sampleRate, rate); // as encodeAhead has it, or its work is done twice
           const id = newId();
           // The track it was recorded on, as things are now. If that has gone, the take gets a track of its own.
           const home = (x: Project) => x.tracks.find((t) => t.id === recTrack.current) ?? x.tracks.find((t) => t.kind === 'voice' && !t.clips.length);
@@ -1250,12 +1243,12 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     return { ...made, name: title.trim() || 'Recording', base: 0.7 };
   };
   // A new recording in the same class and folder, with its place in My Files.
-  const store = async (made: Made, name: string, step: (stage: string, q: number) => void, more: { kept?: boolean; tracks?: { classId: string; mediaId: string }[] } = { kept: true }, id?: string) => {
+  const store = async (made: Made, name: string, step: (stage: string, q: number) => void, more: { kept?: boolean; tracks?: { classId: string; mediaId: string }[] } = { kept: true }, first: { id?: string; tracksComing?: boolean } = {}) => {
     const { way, blob, stems, vocalsOff, duration, sc, pauses, project } = made;
     if (stems) await project;
     const stemSource=stems?await saveStems(user!.uid,classId,name,folder,stems,sc,duration,vocalsOff):undefined;
     step('Uploading', 0);
-    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project, id }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
+    const { mediaId, bytes } = await saveSound(classId, blob, { title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource?{stems:stemSource.stems}:{}), project, ...first }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
     step('Adding it to My Files', 0.93);
     const archiveId = await archiveAdd(user!.uid, { kind: 'audio', name, folder:await resourceFolderForClass(user!.uid,classId,folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way, ...more }).catch(async (e) => { void dropMedia(classId, mediaId).catch(() => {}); if (stemSource) await dropStems(user!.uid, stemSource); throw e; });
     return { mediaId, archiveId };
@@ -1426,7 +1419,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (!f) {
         const more = { blob: blob!, stems, vocalsOff, duration, sc: script, pauses, way, project: Promise.resolve(undefined) };
         // The sound learners hear goes first, so it can be put in a lesson straight away; its tracks join it below.
-        const { mediaId, archiveId } = await store(more, name, () => {}, { kept: true, tracks }, once.current ? undefined : draftId.current.id).finally(sent);
+        const { mediaId, archiveId } = await store(more, name, () => {}, { kept: true, tracks }, { tracksComing: true, ...(once.current ? {} : { id: draftId.current.id }) }).finally(sent);
         once.current = true;
         file.current = { mediaId, archiveId, v: 0 };
         name = (await archiveGet(uid, archiveId).catch(() => null))?.name ?? name;
@@ -1943,7 +1936,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     });
   };
   // Closed before all of it was there: the next time ELT Suite is open it goes by itself (goOn.ts). A song’s parts need the editor.
-  const awayNow = () => { const f = file.current; return left.current && !p.tracks.some((t) => t.songRole) ? { classId, folder, quality, way: source.way, ...(f ? { file: { archiveId: f.archiveId, v: f.v } } : {}), ...(tracksToGo.current ? { tracks: true } : {}) } : undefined; };
+  // Also when only its tracks are missing: they are what every other browser waits for.
+  const awayNow = () => { const f = file.current, w = work.current, only = tracksToGo.current && keptNow.current?.sound === soundOf(w.project) && keptNow.current.quality === w.quality; return (left.current || tracksToGo.current) && !w.project.tracks.some((t) => t.songRole) ? { classId, folder, quality: w.quality, way: source.way, ...(f ? { file: { archiveId: f.archiveId, v: f.v } } : {}), ...(only ? { tracks: true } : {}) } : undefined; };
   // It is in My Files as it is now: the draft goes, until the next change.
   const dropDraft = () => { const k = kept.current; window.clearTimeout(k.timer); k.at = null; k.line = k.line.then(() => drafts.remove(draftId.current)).catch(() => {}); };
   // Once it has a file, a draft of it is offered when that recording is opened again.
