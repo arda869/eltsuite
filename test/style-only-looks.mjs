@@ -70,7 +70,9 @@ const footOrder = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => [.
 
 /** The foot's line, size and buttons: the same places in every style. */
 const footPlaces = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => { const card = f.closest('.task-frame').getBoundingClientRect(), foot = f.getBoundingClientRect(), n = Math.round, first = f.querySelector('.hint, .score, .exam-clock');
-  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, `words from ${first ? n(first.getBoundingClientRect().x - foot.x) : ''}`, ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
+  // On an upright phone the words are in the middle, where a bolder clock starts a little earlier: there their middle is compared.
+  const words = () => { if (!first) return 'words from '; const r = first.getBoundingClientRect(); return getComputedStyle(first).textAlign === 'center' ? `words around ${n(r.x + r.width / 2 - foot.x)}` : `words from ${n(r.x - foot.x)}`; };
+  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, words(), ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
 
 /** One run in one style: everything that must be the same in the others. */
 async function lesson(style) {
