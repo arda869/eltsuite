@@ -137,7 +137,7 @@ export type StemSource = {classId:string;stems:SongStemIds};
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
 export type PausePoint = { id: string; t: number; name: string; ask?: string; wait?: number; answer?: boolean };
-export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number };
+export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
 
 // The pieces a sound is kept in, by id. A new version’s pieces are numbered from `first`, so they never go over
 // the ones learners are still playing. A sound that was never replaced has no `first`: its pieces start at 0.

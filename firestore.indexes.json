@@ -66,6 +66,36 @@
       ]
     },
     {
+      "collectionGroup": "media",
+      "fieldPath": "project",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "media",
+      "fieldPath": "stems",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mediaScripts",
+      "fieldPath": "project",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "aiCaptures",
       "fieldPath": "expireAt",
       "ttl": true,
