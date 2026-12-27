@@ -261,24 +261,31 @@ export function useBackCloses(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const me = { close: () => now.current() };
-    if (!overs.length) window.addEventListener('popstate', wentBack);
+    if (!overs.length && !going) window.addEventListener('popstate', wentBack);
     overs.push(me);
-    if (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
+    settle();
     return () => {
       const i = overs.indexOf(me);
       if (i < 0) return; // Back closed it
       overs.splice(i, 1);
-      window.setTimeout(() => {
-        if (!overs.length) window.removeEventListener('popstate', wentBack);
-        const spare = steps() - overs.length;
-        if (spare > 0) history.go(-spare);
-      }, 0);
+      window.setTimeout(settle, 0);
     };
   }, [open]);
 }
 const overs: { close: () => void }[] = [];
 const steps = () => Number(history.state?.over) || 0;
+/** We asked the browser to go back and it hasn't yet: its history still says the old place, so nothing is worked out from it. */
+let going = false;
+/** As many steps in the history as things open. */
+function settle() {
+  if (going) return;
+  const spare = steps() - overs.length;
+  if (spare > 0) { going = true; history.go(-spare); return; }
+  while (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: steps() + 1 }, '');
+  if (!overs.length) window.removeEventListener('popstate', wentBack);
+}
 function wentBack() {
+  if (going) { going = false; return settle(); }
   for (const n = steps(); overs.length > n;) overs.pop()!.close();
   if (!overs.length) window.removeEventListener('popstate', wentBack);
 }
