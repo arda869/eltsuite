@@ -153,5 +153,8 @@ export async function shareSends(s, base, axe, out) {
   assert.equal(await email.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), true, 'The email window fits a phone');
   await shot('9-phone-email');
   await p.setViewportSize({ width: 1300, height: 900 });
+  // The messages and the email that were made to fail are the only things that went wrong.
+  const other = (s.errors ?? []).filter((e) => !/its message did not go|^Error: internal|HttpsError|unavailable/.test(e));
+  assert.deepEqual(other, []); if (s.errors) s.errors.length = 0;
   return s;
 }
