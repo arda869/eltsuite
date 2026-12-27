@@ -82,6 +82,9 @@ test('search finds things by teachers’ words', () => {
   assert.equal(first('text box'), 'Reading text');
   assert.equal(first('callout'), 'Information box');
   assert.equal(first('/table'), 'Table');
+  assert.equal(first('hangman'), 'Word bridge');
+  assert.equal(first('quiz game'), 'Top prize');
+  assert.equal(first('quiz show'), 'Top prize');
 });
 
 // The very name typed comes first, whatever else it matches: “Put in order” is not “Order and rank · put

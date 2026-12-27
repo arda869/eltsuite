@@ -1,3 +1,4 @@
+import { MINI_ENTRIES } from './miniEntries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -266,6 +267,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     const out: Entry[] = [];
     // What is in an app that is off for this teacher isn't found either (components/AppGate).
     const has = (...apps: string[]) => !teacher || apps.some((k) => appOn(k));
+    if (teacher && has('minigames')) out.push(...MINI_ENTRIES);
     for (const a of SUITE_APPS) if (a.to && (teacher ? !a.only && (a.k === 'people' ? has('messages', 'colleagues') : has(switchOf(a.k))) : !a.teacher)) out.push({ key: 'app:' + a.k, group: 'Apps', title: a.name, text: a.about, to: a.to, icon: a.k, keys: OLD_NAMES[a.k] });
     if (teacher) {
       if (has('timetable')) out.push({ key: 'calls:history', group: 'Apps', title: 'Call history', text: 'Who came to your classes, meetings and calls, and for how long', sub: 'Calendar', to: '/timetable?history', icon: 'timetable', keys: 'Rooms attendance recent calls video call' });

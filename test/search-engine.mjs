@@ -19,4 +19,12 @@ assert.deepEqual(S.search(list, 'present perfect').map((h) => h.e.key), ['c', 'd
 assert.deepEqual(S.search(list, 'demo').map((h) => h.e.key), ['c'], 'where something is counts too');
 assert.equal(S.search(list, 'zzz').length, 0);
 assert.equal(S.search(list, '   ').length, 0);
+// What teachers call a game finds it by our name for it.
+await build({ entryPoints: ['src/search/miniEntries.ts'], bundle: true, outfile: 'node_modules/.cache/search-minis-test.mjs', format: 'esm', platform: 'node', logLevel: 'silent' });
+const { MINI_ENTRIES } = await import(new URL('../node_modules/.cache/search-minis-test.mjs', import.meta.url));
+const minis = MINI_ENTRIES.map(S.indexed);
+for (const [q, name] of [['hangman', 'Word bridge'], ['quiz game', 'Top prize'], ['quiz show', 'Top prize'], ['word bridge', 'Word bridge']]) {
+  const h = S.search(minis, q)[0];
+  assert.equal(h?.e.title, name, q); assert.equal(h.snippet, undefined, 'the words that found it are not shown');
+}
 console.log('search engine: ok');

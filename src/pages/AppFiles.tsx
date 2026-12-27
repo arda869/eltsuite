@@ -135,7 +135,9 @@ export function AppFiles({ app }: { app: AppKey }) {
   const drives = useDrive(org);
   const stars = useStars(uid);
   const [tab, setTab] = useState<Tab>(tool ? 'mine' : 'recent');
-  const [gameGroup, setGameGroup] = useState<MiniGroup>('words');
+  const [gameGroup, setGameGroup] = useState<MiniGroup>('words'), wanted = params.get('game');
+  // A game found in Search: the kind it belongs to is open.
+  useEffect(() => { if (app === 'minigames' && wanted) setGameGroup(miniGroup(wanted)); }, [app, wanted]);
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
   const [sort, setSort] = useState<Sort | null>(null);
