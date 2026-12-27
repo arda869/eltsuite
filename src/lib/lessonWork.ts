@@ -38,7 +38,7 @@ export function workDone(item: { id: string; taskCount?: number; work?: LessonWo
   const w = item.work;
   if (!w || w.of !== item.id || w.n !== item.taskCount) return null;
   const mine = w.units.filter((u) => !u.to || !learnerId || u.to.includes(learnerId));
-  const done = mine.filter((u) => answers.some((a) => u.t.includes(a.taskId) && (a.checked || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own))));
+  const done = mine.filter((u) => answers.some((a) => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own))));
   return { done: done.length, of: mine.length };
 }
 

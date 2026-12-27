@@ -175,7 +175,51 @@ async function discussionCards(s, BASE) {
   await M.close(); calm(s);
 }
 
+// A lesson that was all speaking has no answers, but somebody has taken part. Being on the class list isn’t taking part.
+async function speakingIsWork(s, BASE) {
+  const { p, demo: d } = s; await p.setViewportSize({ width: 1440, height: 900 });
+  const names = await p.evaluate(async ({ classId: C, itemId }) => {
+    const { doc, setDoc } = await import('/test/mock/firestore.ts'), { initialActivity, transition } = await import('/src/communicative/state.ts');
+    const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`classes/${C}/answers/`) || k.startsWith(`classes/${C}/surveyResponses/`) || k.startsWith(`classes/${C}/items/${itemId}/tasks/`)) delete fs[k];
+    localStorage.mockfs = JSON.stringify(fs);
+    const who = Object.entries(fs).filter(([k, v]) => k.startsWith(`classes/${C}/learners/`) && v.authUid).map(([k, v]) => ({ id: v.authUid, learnerId: k.split('/').pop(), name: v.displayName }));
+    const card = (n) => ({ id: 'w' + n, title: 'Have you ever been to place ' + n + '?' }), config = { id: 'ask', kind: 'survey', instruction: 'Ask.', settings: {}, items: [1, 2].map((n) => ({ ...card(n), options: ['Yes', 'No'] })) };
+    let state = transition(config, initialActivity(config, who), { type: 'start' }, { id: 'teacher1', teacher: true }, 1);
+    for (const x of config.items) state = transition(config, state, { type: 'answer', itemId: x.id, value: 'Yes' }, { id: who[0].id, teacher: false }, 2);
+    const put = (path, data) => setDoc(doc({}, ...path.split('/')), data);
+    await put(`classes/${C}/items/${itemId}/tasks/talk`, { kind: 'task', title: 'Talk', instructions: '', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: 'ask', kind: 'survey', sealed: true }, content: [] }] } });
+    await setDoc(doc({}, 'classes', C, 'items', itemId), { taskCount: 1, work: { of: itemId, n: 1, units: [] } }, { merge: true });
+    await put(`classes/${C}/activities/talk_ask/rooms/class`, { name: 'Whole class', config, state });
+    await put(`classes/${C}/activities/talk_ask`, { itemId, taskId: 'talk', activityId: 'ask', roomIds: ['class'], updatedAt: 1 });
+    return who.map((x) => x.name);
+  }, d);
+  await p.goto(`${BASE}/class/${d.classId}?tab=reports`);
+  await until(p, 'Reports says nobody has started', async () => (await p.locator('.rp').first().innerText()).includes(`1 of ${names.length} learners has finished a whole lesson.`));
+  const text = await p.locator('.rp').first().innerText(); assert.ok(!text.includes('Nobody has started yet'));
+  assert.equal(await p.getByRole('button', { name: new RegExp(names[0] + '’s answers') }).count(), 0, 'there are no answers to open');
+  calm(s);
+}
+
+// The version above a task’s title is as wide as its words, with the teacher’s tools beside it.
+async function versionPill(s, BASE) {
+  const { p, demo: d } = s; await p.setViewportSize({ width: 1440, height: 900 });
+  await p.evaluate(({ classId, itemId }) => {
+    const fs = JSON.parse(localStorage.mockfs), root = `classes/${classId}/items/${itemId}/tasks/`; for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+    const task = (id, order, words, more) => { fs[root + id] = { kind: 'task', title: 'Find the differences', instructions: '', order, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: words }] }] }, ...more }; };
+    task('ab', 0, 'There is a cat.', { family: 'ab', variant: 'Learner A', variants: ['ab-b'] }); task('ab-b', 1, 'There is a dog.', { family: 'ab', variant: 'Learner B' });
+    localStorage.mockfs = JSON.stringify(fs);
+  }, d);
+  await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await p.getByRole('button', { name: 'End the lesson' }).first().waitFor({ timeout: 30000 });
+  const pill = p.locator('.frame-head .ver-badge').first(); await pill.waitFor(); await p.locator('.frame-head > .task-tools').first().waitFor();
+  if (process.env.SMOKE_SHOT) await p.screenshot({ path: process.env.SMOKE_SHOT });
+  const { all, words } = await pill.evaluate((e) => ({ all: e.getBoundingClientRect().width, words: e.querySelector('.vname').getBoundingClientRect().width }));
+  assert.ok(all < words + 40, `the version is ${Math.round(all)} px wide for ${Math.round(words)} px of words`);
+  calm(s);
+}
+
 export const classLiveJourneys = {
+  'Reports: a lesson that was all speaking has been started by those who took part': speakingIsWork,
+  'Teach live: the version above a task is as wide as its words': versionPill,
   'Discussion: the empty board and the card are whole': discussionCards,
   'Printing: the words, the cards, the answer key and the lesson plan’s worksheets are true': printing,
   'Lesson editor: Delete removes the block that is chosen': deleteChosen,

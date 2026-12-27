@@ -28,7 +28,8 @@
 .task-tools .tp-pick.is-small { height: 30px; margin: 0; padding: 0 12px; border: 1px solid var(--hair-strong); background: var(--paper); }
 .task-tools .tp-menu { left: auto; right: 0; top: 36px; width: 320px; }
 .task-tools .tp-v { width: 30px; height: 30px; }
-.frame-head:has(> .task-tools) > :is(.ver-badge, .aid-row, .task-title) { padding-right: var(--tools, 0px); }
+.frame-head:has(> .task-tools) > :is(.aid-row, .task-title) { padding-right: var(--tools, 0px); }
+.frame-head:has(> .task-tools) > .ver-badge { max-width: calc(100% - var(--tools, 0px)); } /* as wide as its words */
 .frame-head.has-tools { --tools: 340px; }
 .frame-head.has-faces { --tools: 160px; }
 @media (max-width: 1180px) {
