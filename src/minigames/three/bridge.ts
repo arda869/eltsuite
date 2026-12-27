@@ -93,7 +93,7 @@ export function bridgeWorld(stage: Stage): World {
       cloud.position.set(0, -0.86, 0.05);
       const g = group(b, cloud); g.position.copy(home); g.scale.setScalar(k); g.rotation.y = (0.5 - x) * 0.35; g.visible = !used.has(i); word.add(g);
       if (rack && i % most === 0) { const r = rack(wide * (inRow + 0.35), k); r.position.set(stage.point(0.5, y, { z: 2.4 }).x, home.y, 2.4); word.add(r); racks.push(r); }
-      tiles.push({ ch, g, block: b, cloud, home, size: k, used: used.has(i), shake: 9, held: null, hit: { id: 't' + i, label: ch, x, y, w, h, drag: true } });
+      tiles.push({ ch, g, block: b, cloud, home, size: k, used: used.has(i), shake: 9, held: null, hit: { id: 't' + i, label: ch, x, y, w, h, drag: true, body: g } });
     });
     say();
   };

@@ -107,7 +107,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           <section className="hq-stock-row" aria-labelledby="hq-stock-free">
             <div className="hq-stock-about">
               <h2 id="hq-stock-free">Sounds and music</h2>
-              <p>Sound effects come from our own library and music from Make song. They need no key.</p>
+              <p>Sound effects come from our own library and music from Make a song. They need no key.</p>
             </div>
           </section>
           <p className="hq-stock-safe">
@@ -290,7 +290,7 @@ function ServiceRow({ service, onChange, onUnsure, say }: { service: Service; on
               </button>
             </div>
             <p className="hq-stock-meta">
-              Teachers can search it for pictures.
+              Teachers can search it for pictures and videos.
             </p>
             <p className="hq-stock-meta">
               {service.checkedAt ? <><UiIcon name="check" size={14} />{checkedOn(service.checkedAt)}</> : 'Not checked here yet. Choose Change and paste it again to check it.'}

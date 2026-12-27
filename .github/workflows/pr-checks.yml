@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      release:
+        description: Every other check a release makes before it deploys, a quarter on each of four machines
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -42,6 +47,27 @@ jobs:
           for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
           echo "$failed of 5 runs failed"
           test "$failed" = 0
+
+  # The checks between the screens and the deploy, before a release starts. They are read from deploy.yml.
+  release:
+    name: Release checks (${{ matrix.part }} of 4)
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: python3 -c "import yaml" || pip install --user pyyaml
+      - run: python3 scripts/release-checks.py ${{ matrix.part }}/4
 
   # Every journey before a release starts, the same way the release runs them (deploy.yml), so a fault doesn't stop it.
   screens:
@@ -79,7 +105,7 @@ jobs:
 
   verify:
     name: Build, smoke and accessibility
-    if: ${{ !inputs.journey && !inputs.screens }}
+    if: ${{ !inputs.journey && !inputs.screens && !inputs.release }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

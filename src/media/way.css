@@ -7,7 +7,6 @@
 .way-seg button:disabled { opacity: .55; cursor: default; }
 .way-about b { font-weight: 500; color: var(--ink); }
 .ai-ask-facts > .way { flex-basis: 100%; }
-.speech-dialog .way { margin: 0 0 16px; }
 .lt .way-now, .sx-pane .way-now { display: flex; justify-content: space-between; gap: 12px; margin: 0; font-size: 13px; }
 .way-now dt { color: var(--muted); }
 .way-now dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }

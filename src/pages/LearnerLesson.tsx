@@ -116,6 +116,8 @@ import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { chooseLevel, familyOf, isVariant, roomOf, useGroupSets, useMyLevels, useTaskBodies } from '../lib/groups';
 import { TaskRenderer } from '../components/TaskRenderer';
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { SayLesson } from '../pronunciation/SayActivity';
 import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
@@ -1219,7 +1221,8 @@ export function LearnerLesson() {
                   notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag}
-                /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
+                /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>
               {!allNotBegun && <div className="frame-foot">

@@ -18,7 +18,7 @@ function download(blob: Blob, title: string) {
 
 // Finish: the pictures and sound are put together in this tab, the MP4 is made here or on our servers, and the
 // one file goes to My Files, to the downloads, or both. before: the finished video it takes the place of.
-export async function makeVideo({ engine, project, projectId, choices: c, uid, space, before, progress }: { engine: VideoEngine; project: VideoProject; projectId: string; choices: FinishChoices; uid: string; space: string; before: ArchiveItem | null; progress: (m: Making) => void }): Promise<Finished> {
+export async function makeVideo({ engine, project, projectId, credits, choices: c, uid, space, before, progress }: { engine: VideoEngine; project: VideoProject; projectId: string; credits: string[]; choices: FinishChoices; uid: string; space: string; before: ArchiveItem | null; progress: (m: Making) => void }): Promise<Finished> {
   const seconds = duration(project), type = recordAs(c.format);
   if (!type) throw Error('This browser can’t make videos. Use Chrome or Edge on a computer. Your project is still here.');
   const at = (stage: Making['stage']) => (p: number) => progress({ stage, p: Math.min(1, p), seconds });
@@ -45,12 +45,12 @@ export async function makeVideo({ engine, project, projectId, choices: c, uid, s
     save(0);
     try {
       if (c.replace && before) {
-        await replaceSound(uid, before, blob, { script, duration: seconds, videoProject: projectId }, save);
+        await replaceSound(uid, before, blob, { script, duration: seconds, videoProject: projectId, credits }, save);
         Object.assign(out, { archiveId: before.id, mediaId: before.home?.mediaId });
       } else {
         const { mediaId } = await saveSound(space, blob, { title: project.title, script, duration: seconds, video: true, videoProject: projectId }, save);
         out.mediaId = mediaId;
-        out.archiveId = await archiveAdd(uid, { name: project.title, kind: 'video', folder: await resourceFolderForClass(uid, space), tags: [], size: blob.size, home: { classId: space, mediaId }, script, duration: seconds, videoProject: projectId });
+        out.archiveId = await archiveAdd(uid, { name: project.title, kind: 'video', folder: await resourceFolderForClass(uid, space), tags: [], size: blob.size, home: { classId: space, mediaId }, script, duration: seconds, videoProject: projectId, ...(credits.length ? { credits } : {}) });
       }
     } catch (e) {
       // Making it took as long as the video plays, so it isn't thrown away.

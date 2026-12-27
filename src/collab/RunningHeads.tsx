@@ -1,3 +1,4 @@
+import { barBottom } from './barBottom';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import Collaboration from '@tiptap/extension-collaboration';
@@ -275,7 +276,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
       hf.point.current = null;
       if (hit) editor.commands.setTextSelection(hit.pos); else editor.commands.setTextSelection(editor.state.doc.content.size);
       // In sight, clear of the toolbar and the ruler, which stay at the top as the page scrolls.
-      const at = wrap.current?.getBoundingClientRect(), bar = parseFloat(getComputedStyle(editor.view.dom).getPropertyValue('--cd-bar-bottom')) || 0, scroller = scrollerOf(editor.view.dom);
+      const at = wrap.current?.getBoundingClientRect(), bar = barBottom(editor.view.dom), scroller = scrollerOf(editor.view.dom);
       if (at) scroller.scrollTop += at.top < bar + 56 ? at.top - bar - 56 : at.bottom > window.innerHeight - 88 ? at.bottom - window.innerHeight + 88 : 0;
       editor.view.dom.focus({ preventScroll: true });
     }, 0);

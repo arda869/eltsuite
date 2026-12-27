@@ -176,7 +176,7 @@ async function blockUnits(c: Ctx, b: Block, names: Names): Promise<Unit[]> {
       const [pic, answered] = await Promise.all([c.draw({ block: plain }, wide), again ? c.draw({ block: again, full: true }, wide) : null]);
       return pic ? [...line('title', { bold: true, keep: true }), ...line('prompt', { keep: true }), { ...drawn(pic, altOf(b), answered, { name: NAMES[b.kind], aside: b.kind === 'clock' }), ...(own.sentence ? { keep: true } : {}) }, ...line('sentence', { italic: true, align: 'center', gap: 0.4 })] : [];
     }
-    case 'cue': return [];
+    case 'cue': case 'activity': return []; // an activity is a live block here (worksheet.ts, keyed)
     case 'panels': return panelUnits(c, b);
     case 'diagram': return diagramUnits(c, b, await cellTexts(b.cells.map((x) => x.blocks)));
     case 'media': { const s = c.sounds[b.id]; return s ? [soundUnit(c, s)] : []; }

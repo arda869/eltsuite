@@ -4,6 +4,7 @@ import { keyLines, type WsItem, type WsTask, type Run } from '../lib/worksheet';
 import { taskNumbers } from '../lib/worksheetHtml';
 import { versionLetter } from '../lib/identity';
 import type { LessonStyle } from '../lib/lessonStyle';
+import { creditLines, CREDITS_TITLE, type CreditLine } from '../lib/pictureCredits';
 import type { CardLook } from './look';
 import { CARD, LEAST, mix, readable, SLIDE, themeFor, themeOf, type Deck, type El, type LeftOut, type Para, type Slide, type Theme } from './deck';
 import { heightOf, linesOf, textOf, widest } from './text';
@@ -141,7 +142,17 @@ export async function composeDeck(all: WsItem[], o: SlideOptions): Promise<Deck>
     }
     slides.push(...mine);
   }
+  slides.push(...creditSlides(th, creditLines(items.flatMap((i) => (i.kind === 'task' ? i.task.credits ?? [] : [])))));
   return { title: o.title, slides, left, theme: th };
+}
+/** Who made the pictures: the last slide, in the smallest size a slide has, or two when there are many. */
+function creditSlides(th: Theme, lines: CreditLine[]): Slide[] {
+  if (!lines.length) return [];
+  const { x, w, foot } = inside(th), y = CARD.y + 0.5, title: Para[] = [say(th, CREDITS_TITLE, 22, { face: th.label, bold: true })], top = y + heightOf(title, w) + 0.15;
+  const paras = lines.map((l): Para => { const p = say(th, ' ', LEAST, { face: th.label, color: th.soft }), [look] = p.runs; return { ...p, before: 5, runs: l.map((r) => ({ ...look, t: r.t, ...(r.url ? { link: r.url } : {}) })) }; });
+  const pages: Para[][] = [[]];
+  for (const p of paras) { const last = pages[pages.length - 1]; if (last.length && heightOf([...last, p], w) > foot - top) pages.push([p]); else last.push(p); }
+  return pages.map((page, i) => ({ kind: 'credits', name: pages.length > 1 ? `${CREDITS_TITLE}, ${i + 1} of ${pages.length}` : CREDITS_TITLE, back: th.back, notes: [], number: true, els: [...cardOf(th), ...textEls(CREDITS_TITLE, title, { x, y, w, h: top - y }, th), ...textEls('Credits', page, { x, y: top, w, h: heightOf(page, w) }, th)] }));
 }
 const TEACHER = ['How to play', 'Words to call', 'Differences'];
 const isReveal = (_t: WsTask, heading: string) => heading !== 'Answers' && !TEACHER.includes(heading);

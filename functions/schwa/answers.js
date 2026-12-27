@@ -128,7 +128,7 @@ const A = [
 
   // Recording and PDF
   ['record', 'How do I record a listening?', 'audio voice microphone make recording own', 'Open Media Editor and press Blank recording.', ['@media', 'button:Blank recording*']],
-  ['speech', 'Can AI voices read my text?', 'text to speech dialogue ai voice read aloud listening generate', 'Yes. Open Media Editor and press Make speech.', ['@media', 'button:Make speech*']],
+  ['speech', 'Can AI voices read my text?', 'text to speech dialogue ai voice read aloud listening generate', 'Yes. Open Media Editor and press Make a listening. In a lesson, it’s in Add, under Sound or video.', ['@media', 'button:Make a listening*']],
   ['video', 'How do I make a video?', 'edit film clips captions subtitles', 'Open Media Editor and press Blank video.', ['@media', 'button:Blank video*']],
   ['record-together', 'How do I record with a colleague?', 'two voices together remote interview dialogue', 'Open Media Editor and press Record together.', ['@media', 'button:Record together*']],
   ['pdf', 'How do I write on a PDF?', 'upload annotate highlight coursebook page scan', 'Open PDF and press Upload a PDF. The tools for writing are above the page.', ['@pdf', 'button:Upload a PDF*']],

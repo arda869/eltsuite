@@ -56,6 +56,8 @@ function room({ kit, scene }: Stage) {
   const o = new T.Mesh(kit.keep(new T.PlaneGeometry(56, 28)), kit.keep(new T.MeshBasicMaterial({ map, fog: false }))); o.position.set(0, -9, -13); o.rotation.x = -0.63; scene.add(o);
 }
 
+/** Seconds until the hammer is on the mole: the sound, the sparks and the flat mole all come then. */
+export const LANDS = 0.07;
 /** The soft hammer. It lies on the machine, comes down on a mole and goes back. */
 function hammer({ kit, scene }: Stage, brass: T.Material, calm: boolean) {
   const g = new T.Group(), head = mesh(kit.cap(0.36, 0.5, 28), kit.mat('#2b2326', { rough: 0.7, coat: 0.2 })), stick = mesh(kit.cap(0.085, 1.9, 16), kit.mat('#a8713f', { rough: 0.45, coat: 0.7 }), 0, 0, 1.2);
@@ -71,11 +73,11 @@ function hammer({ kit, scene }: Stage, brass: T.Material, calm: boolean) {
     tick: (dt: number) => {
       if (q > 0.7) return 0;
       q += dt; if (q > 0.7) { lie(); return 0; }
-      // Up and over, down at 0.16 seconds, a moment there, and back.
-      const over = ease(q / 0.09), back = ease((q - 0.32) / 0.38), high = over * (q < 0.09 ? 1 : q < 0.16 ? 1 - ((q - 0.09) / 0.07) ** 2 : 0);
+      // It is over the mole at once, down after LANDS, a moment there, and back.
+      const over = Math.min(1, 0.55 + q / 0.05), back = ease((q - 0.24) / 0.42), high = q < LANDS ? 1 - (q / LANDS) ** 2 : 0;
       g.position.lerpVectors(rest, to, over * (1 - back)); g.position.y += high * 1.1 + Math.sin(back * Math.PI) * 0.9;
       g.rotation.set(high * 1.1, 0.24 * (1 - over * (1 - back)), 0);
-      return q < 0.15 ? 0 : clamp(1 - (q - 0.15) / 0.22, 0, 1);
+      return q < LANDS - 0.02 ? 0 : clamp(1 - (q - LANDS) / 0.24, 0, 1);
     },
   };
 }

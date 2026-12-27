@@ -179,12 +179,13 @@ export function nativeTask(t, index, namespace = '') {
     const annotated=content.flatMap(annotate);content.splice(0,content.length,...annotated);
     for(const [i,d] of definitions.entries())if(!seen.has(i))content.push({type:'paragraph',content:[{type:'text',text:d.term,marks:[{type:'definition',attrs:{data:{meaning:d.meaning,example:d.example}}}]}]});
     if(body===t){
-      const images=(t.preparedMedia??[]).filter(m=>m.kind==='image').map((m,i)=>({type:'picture',attrs:{src:'media:'+m.mediaId,alt:m.alt,size:t.imageLayout==='stacked'?'full':'m',mark:String(i+1)}}));
+      const images=(t.preparedMedia??[]).filter(m=>m.kind==='image').map((m,i)=>({type:'picture',attrs:{src:'media:'+m.mediaId,alt:m.alt,size:t.imageLayout==='stacked'?'full':'m',mark:String(i+1),...(m.credit?{credit:m.credit}:{})}}));
       const imageQuestion=[t,...(t.subTasks??[])].some(part=>part.inlineElements?.some(e=>
         e.kind==='pq-label'||e.kind.startsWith('ca-')&&images.length>=e.data.cards?.length&&e.data.cards?.some(card=>!card.picture)||e.kind==='pq-speaking'&&/\b(?:photos?|pictures?|images?)\b/i.test(`${e.prompt} ${e.data?.prompt??''}`)
       ));
       if(images.length&&!imageQuestion)content.unshift(...(t.imageLayout==='stacked'?images.map(image=>({type:'paragraph',content:[image]})):[{type:'paragraph',content:images}]));
-      for(const m of (t.preparedMedia??[]).filter(m=>m.kind==='image'&&m.credit))content.push(p('Photo: '+m.credit));
+      // A picture carries its own credit, shown at the end of the lesson. One used only in a question has a line.
+      if(imageQuestion)for(const m of (t.preparedMedia??[]).filter(m=>m.kind==='image'&&m.credit))content.push(p('Photo: '+m.credit));
       for(const m of (t.preparedMedia??[]).filter(m=>m.kind==='audio'))content.unshift({type:'media',attrs:{media:m.mediaId,kind:'audio',title:m.existing?m.title:m.title+' · AI-generated audio',scriptMode:'none'}});
     }
     for(const [j,d] of (body.structures??[]).entries()) {

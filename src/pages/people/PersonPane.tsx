@@ -9,7 +9,8 @@ import { MoreButton } from '../../components/MoreButton';
 import { chatTitle, removeFromGroup, type Chat, type Person } from '../../lib/chat';
 import { managesGroup } from '../../lib/groupMembers';
 import { whoLine, type Directory } from '../../lib/directory';
-import { AddToGroup, leaveTheGroup, renameTheGroup } from '../MessagesPage';
+import { leaveTheGroup, renameTheGroup } from '../../lib/groupActions';
+import { later } from '../../components/later';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
@@ -20,7 +21,9 @@ import { answersOf, since, type Mate, type Thing } from './book';
 import { Face, GroupFace, ThingRow } from './parts';
 import { groupLine } from './PeopleHome';
 
-// The person beside the chat: who they are and what is between you. Every part has a real source; a
+const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGroup));
+
+// The person beside the chat: who they are. What you have shared is on its own tab (SharedMaterials.tsx). Every part has a real source; a
 // part with nothing in it is left out, or says how to fill it.
 
 export type Between = { theirs: Thing[]; mineTo: Thing[]; classes: Thing[]; loading: boolean };
@@ -39,17 +42,10 @@ function Pane({ label, face, name, edit, lines, onClose, children }: { label: st
   );
 }
 
-const kindOf = (t: Thing) => t.meta.split(' · ')[0];
-
-export function ColleaguePane({ m, st, known, org, uid, between, onGone, onClose }: { m: Mate; st?: Status; known: boolean; org: Org | null; uid: string; between: Between; onGone: () => void; onClose: () => void }) {
+export function ColleaguePane({ m, st, known, org, uid, classes, onGone, onClose }: { m: Mate; st?: Status; known: boolean; org: Org | null; uid: string; classes: Thing[]; onGone: () => void; onClose: () => void }) {
   const asks = !!org?.policy?.profiles && m.inOrg;
   const profile = useTeacherProfile(asks ? m.id : undefined);
   const answers = answersOf(org, profile);
-  const [all, setAll] = useState(false);
-  const both = useMemo(() => [
-    ...between.theirs.map((t) => ({ ...t, meta: 'folder' in t.icon ? t.meta : `${kindOf(t)} from ${m.first}` })),
-    ...between.mineTo.map((t) => ({ ...t, stop: undefined, meta: 'folder' in t.icon ? t.meta : `${kindOf(t)} from you` })),
-  ].sort((a, b) => b.at - a.at), [between.theirs, between.mineTo, m.first]);
   const remove = async () => {
     if (!(await ask(`Remove ${m.name} from your colleagues? What you’ve shared stays shared until you stop sharing it.`, { ok: 'Remove' }))) return;
     try {
@@ -61,30 +57,10 @@ export function ColleaguePane({ m, st, known, org, uid, between, onGone, onClose
   };
   return (
     <Pane label={`About ${m.first}`} face={<Face m={m} size={72} st={st} />} name={m.name} lines={[m.title || 'Teacher', m.orgName ?? '']} onClose={onClose}>
-      <section aria-labelledby="pp-p-between">
-        <h3 className="pp-k" id="pp-p-between">Between you</h3>
-        {between.loading ? (
-          <p className="pp-none" role="status">One moment…</p>
-        ) : !both.length ? (
-          <p className="pp-none">Nothing shared yet. Lessons and files you share with each other show here.</p>
-        ) : all ? (
-          <>
-            {!!between.theirs.length && <><h4 className="pp-sub">From {m.first}</h4><ul className="pp-things">{between.theirs.map((t) => <ThingRow key={t.key} t={t} />)}</ul></>}
-            {!!between.mineTo.length && <><h4 className="pp-sub">From you</h4><ul className="pp-things">{between.mineTo.map((t) => <ThingRow key={t.key} t={t} />)}</ul></>}
-            <button type="button" className="pp-link" aria-expanded="true" onClick={() => setAll(false)}>Show less</button>
-          </>
-        ) : (
-          <>
-            <ul className="pp-things">{both.slice(0, 3).map((t) => <ThingRow key={t.key} t={t} />)}</ul>
-            {(both.length > 3 || !!between.mineTo.length) && <button type="button" className="pp-link" aria-expanded="false" onClick={() => setAll(true)}>See all {both.length}</button>}
-          </>
-        )}
-      </section>
-
-      {!!between.classes.length && (
+      {!!classes.length && (
         <section aria-labelledby="pp-p-classes">
           <h3 className="pp-k" id="pp-p-classes">You teach together</h3>
-          <ul className="pp-things">{between.classes.map((t) => <ThingRow key={t.key} t={t} />)}</ul>
+          <ul className="pp-things">{classes.map((t) => <ThingRow key={t.key} t={t} />)}</ul>
         </section>
       )}
 

@@ -235,7 +235,9 @@ The picture window has a Stock pictures tab when a service in `functions/stock/s
 leave, the same search is kept 24 hours (`stockSearches`) and each service’s limit is never reached. A chosen picture
 is copied, never linked, and keeps its credit on the picture and in My Files in the same form as Wikimedia’s. The
 window is `src/editor/PictureSearch.tsx`, shared with Wikimedia Commons. How each service’s terms are met is written
-in `services.js`: read them again before adding one, and add its row to the Trust pages first.
+in `services.js`. In the Media Editor's Add window the same search finds videos and pictures: `stockCopy` with `to: 'video'`
+puts the file in `videoAssets` on the server, once for each teacher, and the finished video's `credits` (`creditsOf` in
+`src/video/model.ts`) show in its Details in My Files. Recording mode has none of it. For the terms, read them again before adding one, and add its row to the Trust pages first.
 
 ## GIF search
 

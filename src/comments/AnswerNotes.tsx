@@ -58,7 +58,8 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
   const byKeys = (e: React.KeyboardEvent) => {
     if (!root || e.target !== root || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape' && sel) { e.preventDefault(); e.stopPropagation(); window.getSelection()?.removeAllRanges(); return setSel(null); }
-    if (e.key === 'Enter' && sel) { e.preventDefault(); return firstCode.current?.closest('.mk-codes-all')?.querySelector<HTMLElement>('[tabindex="0"]')?.focus(); }
+    if (e.key === 'Enter' && (sel || !window.getSelection()?.isCollapsed)) { // the browser tells us of chosen words a moment later
+      e.preventDefault(); return firstCode.current?.closest('.mk-codes-all')?.querySelector<HTMLElement>('[tabindex="0"]')?.focus(); }
     const way = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'Home' || e.key === 'End' ? 0 : null;
     if (way === null) return;
     const all = [...words(root).map((t) => t.data).join('').matchAll(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)];

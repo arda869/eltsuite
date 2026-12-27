@@ -16,6 +16,8 @@ export type VideoAsset = {
   createdAt: number;
   ready: boolean;
   visualStyle?: string;
+  credit?: string; // who made it, its licence and where it is from, for a picture or video that needs one
+  stock?: { service: string; id: string; title: string; by: string; page: string; taken: number };
   provenance?: { provider: string; prompt: string; references: string[] };
   // characters: the style their variations are drawn in, and the variations made so far
   // (`${view}.${pose}.${face}` → the id of a `character-variant` asset)
@@ -176,3 +178,14 @@ export function validProject(p: VideoProject): boolean {
 }
 export const time = (s: number) =>
   `${Math.floor(Math.max(0, s) / 60)}:${(Math.max(0, s) % 60).toFixed(1).padStart(4, "0")}`;
+
+// What the finished video has to thank: a line for each credited thing in it, and for what AI made, once each.
+export function creditsOf(p: VideoProject, assets: Pick<VideoAsset, "id" | "name" | "credit" | "provenance">[]): string[] {
+  const by = new Map(assets.map((a) => [a.id, a]));
+  const lines = p.tracks.filter((t) => t.kind === "audio" ? !t.mute : !t.hidden).flatMap((t) => t.clips).map((c) => {
+    const a = by.get(c.asset);
+    return a?.credit || (a?.provenance ? `“${a.name}”, made with AI in ELT Suite` : "");
+  });
+  // A finished video used in another one brings all its lines.
+  return [...new Set(lines.flatMap((l) => l.split("\n")).filter(Boolean))];
+}

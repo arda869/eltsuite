@@ -1,5 +1,6 @@
 // Quicker everyday editing in recordings (SOW-027): the keyboard, speech at the playhead, reading from a script on
 // any take, the count-in and the microphone, zooming, Shift Delete, the effects and saving with its tracks.
+import { choose as pick, listening, main, maker, ownLyrics, ownScript } from './makers.mjs';
 import assert from 'node:assert/strict';
 import { choose, tab } from './recording-editor.mjs';
 
@@ -291,35 +292,32 @@ export async function atThePlayhead(s, base, axe, out, ai) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   await openSaved(p, base, demo); await p.evaluate(() => ['speech', 'song'].forEach((k) => localStorage.removeItem('ll.addAt.' + k)));
-  const before = await names(p), menu = (name) => choose(p, 'Add', name === 'Make song' ? 'Song…' : 'Speech…');
+  const before = await names(p), menu = (name) => choose(p, 'Add', name + '…'), d = maker(p, 'Make a listening');
   const added = async () => (await names(p)).filter((n) => !before.includes(n));
-  const speak = async (words, where) => {
-    await menu('Make speech'); await p.getByLabel('Dialogue line 1', { exact: true }).fill(words);
-    await button(p, 'Make the voice for line 1').click(); await ai.review(p, 'Speech and dialogue'); await button(p, 'Listen to line 1').waitFor();
-    if (where) await p.getByRole('radio', { name: where }).check();
-    await axe(p, 'Make speech: where it goes', out);
-    await button(p, 'Add to timeline').click(); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });
+  const speak = async (words, where, look) => {
+    await menu('Make a listening'); await ownScript(d, words); await main(d, 'Make the voices').click(); await listening(d);
+    if (look) await look();
+    if (where) await d.getByRole('radio', { name: where }).check();
+    await axe(p, 'Make a listening: where it goes', out);
+    await main(d, 'Add to the recording').click(); await d.waitFor({ state: 'detached' });
   };
-  await playhead(p, 14.4); await menu('Make speech');
-  assert(await p.getByRole('radio', { name: 'At the playhead · 0:14.4' }).isChecked(), 'the playhead is chosen to start with');
-  await p.keyboard.press('Escape'); await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' });
-  await speak('Two tickets, please.'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n + 2, before.length);
+  await playhead(p, 14.4); await menu('Make a listening'); await d.waitFor(); await p.keyboard.press('Escape'); await d.waitFor({ state: 'detached' });
+  await speak('Two tickets, please.', '', async () => assert(await d.getByRole('radio', { name: 'At the playhead · 0:14.4' }).isChecked(), 'the playhead is chosen to start with')); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n + 2, before.length);
   let now = await added(); assert.equal(now.length, 2, `only the new clip and its line are new: ${now.join(' | ')}`);
   assert.match(now.find((n) => n.includes(', clip,')), /, clip, 0:14\.4 to /); assert.match(now.find((n) => n.includes(', line,')), /, line, 0:14\.4 to .*: Two tickets, please\.$/);
   await p.keyboard.press('Control+z'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n, before.length);
   await speak('See you there.', 'At the end'); await p.waitForFunction((n) => document.querySelectorAll('.sx-clip, .sx-line').length === n + 2, before.length);
   now = await added(); assert.equal(now.length, 2); for (const n of now) assert.match(n, /, 0:22\.\d to /);
-  await menu('Make speech'); assert(await p.getByRole('radio', { name: 'At the end' }).isChecked(), 'the last choice is the one chosen next time'); await p.keyboard.press('Escape');
-  await p.getByRole('radio', { name: 'At the end' }).waitFor({ state: 'detached' }); await p.keyboard.press('Control+z');
+  await p.keyboard.press('Control+z');
+  await speak('And again.', '', async () => assert(await d.getByRole('radio', { name: 'At the end' }).isChecked(), 'the last choice is the one chosen next time')); await p.keyboard.press('Control+z');
 
   // A song has the same choice, of its own: left alone, it goes at the playhead.
   await p.evaluate(() => document.activeElement?.blur()); await playhead(p, 5);
-  await menu('Make song'); const d = p.getByRole('dialog', { name: 'Make a song for your class' });
-  await d.getByRole('radio', { name: 'Adults', exact: true }).check(); await d.getByRole('button', { name: 'Next: music' }).click(); await d.getByRole('radio', { name: 'Pop', exact: true }).check(); await d.getByRole('radio', { name: '30 seconds', exact: true }).check(); await d.getByRole('button', { name: 'Next: lyrics' }).click();
-  await d.getByLabel('Lyrics', { exact: true }).fill('Hello, hello, sing with me.'); await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check(); await d.getByRole('button', { name: 'Make song', exact: true }).click(); await ai.back(p, 'Classroom song');
-  assert(await d.getByRole('radio', { name: 'At the playhead · 0:05.0' }).isChecked()); await axe(p, 'Make song: where it goes', out);
-  await p.waitForFunction(() => [...document.querySelectorAll('.song-dialog button')].some((b) => /Add song to timeline/.test(b.textContent) && !b.disabled), null, { timeout: 60000 });
-  await d.getByRole('button', { name: 'Add song to timeline' }).click(); await d.waitFor({ state: 'hidden' });
+  await menu('Make a song'); const e = maker(p, 'Make a song');
+  await e.waitFor(); await pick(p, e, 'Music style', 'Pop'); await pick(p, e, 'Length', '30 seconds');
+  await ownLyrics(e, 'Hello, hello, sing with me.'); await main(e, 'Make the song').click(); await ai.back(p, 'Your song');
+  assert(await e.getByRole('radio', { name: 'At the playhead · 0:05.0' }).isChecked()); await axe(p, 'Make a song: where it goes', out);
+  await e.locator('button:not(:disabled)', { hasText: 'Add to the recording' }).click({ timeout: 60000 }); await e.waitFor({ state: 'detached' });
   const song = (await added()).filter((n) => n.includes(', clip,')); assert(song.length > 0 && song.every((n) => /, clip, 0:05\.0 to /.test(n)), song.join(' | '));
 }
 export { fakeMic, openSaved, playhead, select, button, clip, track, line, DIALOGUE, has, at, focused };

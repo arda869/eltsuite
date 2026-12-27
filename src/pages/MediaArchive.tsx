@@ -1,5 +1,5 @@
 import { makingFile, useMakeFile } from '../lib/useMaking';
-import { fetchFilePage } from '../lib/fetchAhead';
+import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -19,7 +19,6 @@ import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
-import { ShareDialog as DocShareDialog } from './DocPage';
 import { SharePeople } from '../components/SharePeople';
 import { copiesOfLesson } from '../lib/emailCopies';
 import { shareLesson, sendLessonInChat, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
@@ -28,8 +27,7 @@ import { usePhone } from '../lib/useMedia';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
-import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
-import { RecordTogether } from './StudioSession';
+import { ChainIcon, FolderDetail } from './FolderDetail';
 import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
@@ -59,12 +57,12 @@ import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { MediaPlayer } from '../media/Player';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
-import { MediaDialog, type MediaTab } from '../media/MediaDialog';
-import { WorksheetDialog } from '../components/WorksheetDialog';
+import type { MediaTab } from '../media/MediaDialog';
+import { openMaker } from '../media/make/maker';
 import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
@@ -72,6 +70,7 @@ import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { CantDownload, Stopped, leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
+import { inOrder } from '../lib/atOnce';
 import { addJobs, copying, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
 import { pageOf, pdfJob, type MadePdf } from '../lib/pdfJob';
 import { PdfPreview } from '../components/PdfPreview';
@@ -79,8 +78,15 @@ import { aheadOf, foldersAhead, useAhead } from '../lib/ahead';
 import { normalFileName, placeNamedFiles } from '../lib/fileNames';
 import { saveUpload } from '../lib/uploadToFiles';
 import { savedQ } from '../lib/audioEncode';
-import type { PicQuality } from '../editor/PackNode';
+import type { PicQuality } from '../lib/picturePrepare';
 import { isImageFile, openPictures, pictureOfDoc, pictureOfHandIn, pictureOfItem } from '../lib/pictures';
+import { later } from '../components/later';
+const DocShareDialog = later(() => import('./DocPage').then((m) => m.ShareDialog));
+const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
+const RecordTogether = later(() => import('./StudioSession').then((m) => m.RecordTogether));
+const TaskDetail = later(() => import('./LibraryParts').then((m) => m.TaskDetail));
+const TaskWindow = later(() => import('./LibraryParts').then((m) => m.TaskWindow));
+const WorksheetDialog = later(() => import('../components/WorksheetDialog').then((m) => m.WorksheetDialog));
 
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -173,6 +179,7 @@ let lastUpload: Promise<unknown> = Promise.resolve();
 export function MediaArchive() {
   const { user } = useAuth();
   const uid = user?.uid;
+  useEffect(() => fetchNextPage(fetchFilePage), []);
   const quota = useSpaceLimit();
   const acct = useAccount(uid);
   const dir = useDirectory();
@@ -271,7 +278,7 @@ export function MediaArchive() {
     return () => document.removeEventListener('paste', paste);
   }, []);
   // Every way of adding files comes here. One PDF opens to write on, and one sound or video opens its editor.
-  // Several are all kept, one after another; Word files then ask, one at a time, what they should become.
+  // Several are all kept, in the order they were chosen; Word files then ask, one at a time, what they should become.
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => void (here.current = false); }, []);
   // Added while others are still going up: after them, so their names never mix. Leaving the site is asked about first.
@@ -288,7 +295,7 @@ export function MediaArchive() {
     ids.forEach((id) => setJob(id, { stop: () => setJob(id, { state: 'stopped', stop: undefined }) }));
     const words: File[] = [];
     // One file, with its place in the panel. A file that failed is tried again the same way.
-    const one = async (f: File, id: number, ask = false) => {
+    const one = async (f: File, id: number, ask = false, turn?: () => Promise<unknown>) => {
       if (jobOf(id)?.state === 'stopped') return;
       const kind = uploadKind(f);
       if (ask && kind === 'word' && f.size <= MAX_FILE && here.current) return void (words.push(f), dropJob(id));
@@ -296,16 +303,21 @@ export function MediaArchive() {
       setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined, ...(canStop ? { stop: () => setJob(id, { state: 'stopped', stop: undefined }) } : { stop: undefined }) });
       let made = '';
       const at = (part: number): void => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, part < 1 ? { part } : { part, says: 'Finishing…', stop: undefined }); };
-      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at })) || ''; });
+      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at, turn })) || ''; });
       if (jobOf(id)?.state === 'stopped') return;
       if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
       setJob(id, { state: 'done', part: 1, says: undefined, stop: undefined, ...(made ? { open: () => navigate(`/doc/${made}`) } : {}) });
       return made;
     };
     const run = async () => {
-      for (const [k, f] of files.entries()) {
-        const id = await one(f, ids[k], true);
+      // Pictures next to each other go three at a time; anything else has its turn alone.
+      for (let k = 0; k < files.length;) {
+        let end = k;
+        while (end < files.length && uploadKind(files[end]) === 'picture') end++;
+        if (end > k) { const from = k; await inOrder(files.slice(k, end), (f, i, turn) => one(f, ids[from + i], true, turn)); k = end; continue; }
+        const id = await one(files[k], ids[k], true);
         if (alone && names === 1 && id && here.current) open(`/doc/${id}`);
+        k++;
       }
       // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
       if (!here.current) for (const f of words) await one(f, addJobs([{ way: 'up', name: f.name, state: 'waiting' }])[0]);
@@ -1468,7 +1480,7 @@ export function MediaArchive() {
     </Window>
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
-        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
+        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} onMake={(kind) => openMaker(kind, { into: 'files', classId: space, folder })} />}
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
@@ -1604,6 +1616,13 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           />
         </span>
       </div>
+      {!!item.credits?.length && (
+        <div className="field">
+          <span>Credits</span>
+          <ul className="ma-credits">{item.credits.map((c) => <li key={c}>{c}</li>)}</ul>
+          <button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(item.credits!.join('\n')).then(() => setDl('Credits copied.'), () => setDl('We couldn’t copy the credits. Select them and copy them instead.'))}>Copy the credits</button>
+        </div>
+      )}
       <span className="ma-detail-acts">
         <button
           type="button"

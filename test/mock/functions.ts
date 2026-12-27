@@ -702,9 +702,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
     if (d.expectedModel && d.expectedModel !== model) throw Object.assign(Error('The voice model changed. Reload the available voices.'), { code: 'functions/failed-precondition' });
     if (model.startsWith('eleven_') !== d.voice.startsWith('elevenlabs:') || model.startsWith('gemini-') !== d.voice.startsWith('google:')) throw Error('Choose a voice from the current provider.');
+    if (localStorage.getItem('mockVoiceDelayMs')) await new Promise(r => setTimeout(r, Number(localStorage.getItem('mockVoiceDelayMs'))));
     localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
-    if (d.text.includes('FAIL_TEST')) throw Error('Test voice unavailable.');
+    if (d.text.includes('FAIL_TEST') || d.text === localStorage.getItem('mockVoiceFailOn')) throw Object.assign(Error('We couldn’t make this voice just now.'), { details: { charged: false } });
     // One second a line, or as long as the words take when a test needs people over each other.
     const n=localStorage.getItem('mockVoiceByLength')?Math.round(24000*Math.max(0.4,d.text.length/14)):24000,bytes=new Uint8Array(n*2), view=new DataView(bytes.buffer);
     for(let i=0;i<n;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
@@ -718,7 +719,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const {messyScript}=await import('../../functions/speech/messy.js');
     return {data:{lines:messyScript(d.rewrite.lines,d.rewrite.keep),by:'ai'}};
   }
-  if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'}))}};
+  if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:d.name?'':'Natural conversational English'})),
+    ...(d.name?{title:'Moving the meeting',people:d.speakers.map((s,i)=>({id:s.id,name:d.name.includes(s.id)?['Alex','Priya','Sam','Maya','Leo','Nina','Tom','Ana'][i]:s.name,voice:i%2?'higher':'lower'}))}:{})}};
   if (name === 'convertVideo') {
     // The stand-in gives back the same file under the name of an MP4, or refuses when a test asks it to.
     if (localStorage.getItem('mockConvertFail')) { localStorage.removeItem('mockConvertFail'); throw Error('Conversion failed.'); }
@@ -768,11 +770,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if(name!=='recordingSongResult'){
       localStorage.setItem('mockSongLastRequest',JSON.stringify({name,...d}));
       const delay=Number(sessionStorage.getItem('mockSongDelayMs')||0);if(delay>0)await new Promise(resolve=>setTimeout(resolve,Math.min(delay,5000)));
-      if(d.brief.style.includes('FAIL_TEST'))throw Error('Test music service unavailable.');
+      if(d.brief.style.includes('FAIL_TEST'))throw Object.assign(Error('The song couldn’t be made just now.'),{details:{charged:false}});
       jobs[d.id]={kind:name==='recordingLyrics'?'lyrics':'song',lyrics:d.brief.lyrics};sessionStorage.setItem(key,JSON.stringify(jobs));return {data:{status:'complete'}};
     }
     const job=jobs[d.id];if(!job)throw Object.assign(Error('Creation not found. Your lyrics are kept.'),{code:'functions/not-found'});
-    if(job.kind==='lyrics')return {data:{status:'complete',lyrics:'Every morning, here we go!\nTime to learn and time to grow!'}};
+    if(job.kind==='lyrics')return {data:{status:'complete',title:'Here we go',lyrics:'Every morning, here we go!\nTime to learn and time to grow!'}};
     if(d.metaOnly)return {data:{status:'complete',stems:job.stems||null}};
     const bytes=new Uint8Array(44+240000),view=new DataView(bytes.buffer),write=(at:number,s:string)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i);};
     write(0,'RIFF');view.setUint32(4,bytes.length-8,true);write(8,'WAVEfmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,24000,true);view.setUint32(28,48000,true);view.setUint16(32,2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,240000,true);

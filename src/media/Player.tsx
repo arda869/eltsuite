@@ -10,6 +10,7 @@ import { UiIcon } from '../components/UiIcon';
 import { FloatBy } from '../components/FloatBy';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { broadcast, useLiveAudio } from '../lib/liveAudio';
+import { NotUpYet, SoundComing } from './SoundComing';
 import { PauseCard, PauseTicks, usePausePoints, type PauseUse } from './PausePoints';
 
 // Playing sound and video: a stored recording, a sound or video file on the web, or YouTube.
@@ -49,6 +50,7 @@ export type Engine = { vocalsOn?:boolean;setVocalsOn?:(on:boolean)=>void;
   setVolume: (v: number) => void;
   broken?: boolean; // the file itself couldn't be loaded; retry asks for it again
   retry?: () => void;
+  coming?: Manifest; // it is in the lesson and still on its way up
   m: Manifest | null | undefined;
   ready: boolean;
   playing: boolean;
@@ -71,7 +73,8 @@ export type Engine = { vocalsOn?:boolean;setVocalsOn?:(on:boolean)=>void;
 
 export function useEngine(classId: string, mediaId: string, given?: Manifest | null): Engine {
   const live = useManifest(given !== undefined ? '' : classId, given !== undefined ? '' : mediaId);
-  const m = given !== undefined ? given : live;
+  const known = given !== undefined ? given : live, coming = known?.coming ? known : undefined;
+  const m = coming ? null : known;
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -270,7 +273,7 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
   }, []);
   const media = useCallback(() => el.current, []);
   const host = useCallback((h: HTMLElement | null) => setHostEl(h), []);
-  return { vocalsOn,setVocalsOn:chooseVocals,m, ready, playing, time, duration, ends, error, broken, retry, video, host, play, pause, seek, rate, setRate, volume, setVolume, duck, muted, setMuted, media };
+  return { vocalsOn,setVocalsOn:chooseVocals,m, coming, ready, playing, time, duration, ends, error, broken, retry, video, host, play, pause, seek, rate, setRate, volume, setVolume, duck, muted, setMuted, media };
 }
 
 // ------------------------------------------------------------------ the sound wave
@@ -615,10 +618,14 @@ function PlayerWave({ e, classId, mediaId, lines, locked, range, onRange }: { e:
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses }: { /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses, press = 0, onPlay }: { /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
   const teacher = editing || teaching;
   const e = useEngine(classId, mediaId, manifest);
   useEffect(() => { if (!active) e.pause(); }, [active]);
+  // A press before the sound is here plays it when it is. A new sound doesn't start by itself for an old press.
+  const answered = useRef(press);
+  useEffect(() => { if (press !== answered.current && e.ready) { answered.current = press; e.play(); } }, [press, e.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (e.playing) onPlay?.(); }, [e.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<boolean|null>(null);
   const [scriptRecovery,setScriptRecovery]=useState(''),[scriptRetry,setScriptRetry]=useState(0);
   const [privateScript,setPrivateScript]=useState<{key:string;lines:ScriptLine[]}|null>(null);
@@ -763,6 +770,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // A learner can't check a file or its address: only try it again.
   const problem = e.broken && !teacher ? <>We couldn’t play this. Check your connection and try again. <button type="button" className="btn small-btn" onClick={e.retry}>Try again</button></> : e.error;
   if (e.m === undefined) return inline ? <span className="mp mp-wait" /> : <div className="mp mp-wait" />;
+  if (e.coming) return <SoundComing classId={classId} mediaId={mediaId} m={e.coming} teacher={!!teacher} inline={inline} />;
   if (e.m === null) return inline ? <span className="mp mp-missing">This sound or video is no longer in this class.</span> : <div className="mp mp-missing">This sound or video is no longer in this class.</div>;
   const name = title || e.m.title || (e.video ? 'Video' : 'Listening');
   // Only phrasing elements here, so a video remains valid inside a paragraph or dialogue line.
@@ -854,10 +862,11 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
       {e.error && !e.video && <p className="mp-error">{problem}</p>}
       {showScript && (
         <>
-          {editing && scriptMode !== 'karaoke' && <span className="mp-note">{scriptMode === 'none' ? 'Script: only you see it' : scriptMode === 'after' ? tr('Script: learners see it after listening') : tr('Script: learners open it with a button')}</span>}
+          {editing && scriptMode !== 'karaoke' && <span className="mp-note mp-for">{scriptMode === 'none' ? 'Script: only you see it' : scriptMode === 'after' ? tr('Script: learners see it after listening') : tr('Script: learners open it with a button')}</span>}
           <Karaoke lines={lines} time={e.time} duration={e.duration || e.m.duration || 0} onSeek={(t) => (e.seek(t), !e.playing && !used && e.play())} />
         </>
       )}
+      {teacher && <NotUpYet classId={classId} mediaId={mediaId} />}
       {scriptStatus}
       {canToggleScript && (
         <button type="button" className="mp-script-btn" aria-expanded={!!showScript} onClick={() => setOpen(!showScript)}>

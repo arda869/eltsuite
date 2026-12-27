@@ -152,7 +152,7 @@ export function safariWorld(stage: Stage): World {
   for (let i = 0; i < WALK.most; i++) {
     const board = set.sign(), sign = board.children[0] as Sign, g = group(board);
     g.visible = false; scene.add(g);
-    walkers.push({ word: '', g, beast: beasts[i], sign, board, x: -1, out: 0, shy: 9, rise: 1, hit: { id: 'a' + i, label: '', x: -1, y: 0.6, w: 0.3, h: 0.5, key: String(i + 1) } });
+    walkers.push({ word: '', g, beast: beasts[i], sign, board, x: -1, out: 0, shy: 9, rise: 1, hit: { id: 'a' + i, label: '', x: -1, y: 0.6, w: 0.3, h: 0.5, key: String(i + 1), body: g } });
   }
   // What the camera sees: four corners round one animal.
   const corner = kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 1 }), view = new T.Group(), arm = kit.box(0.62, 0.1, 0.06, 0.03);

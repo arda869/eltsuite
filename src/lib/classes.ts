@@ -173,9 +173,9 @@ export const deleteTopic = (classId: string, topicId: string) => deleteDoc(doc(d
 
 // A new lesson (its type is `mode`) or new self-practice. New exams can't be made: a lesson file that
 // was meant to become one (`ltype`) becomes self-practice.
-export async function addItem(classId: string, topicId: string | null, title: string, order: number, asked: Item['type'] = 'lesson', due: number | null = null, extra: Partial<Pick<Item, 'deck' | 'deckUse' | 'mode' | 'schedule'>> = {}) {
+export async function addItem(classId: string, topicId: string | null, title: string, order: number, asked: Item['type'] = 'lesson', due: number | null = null, extra: Partial<Pick<Item, 'deck' | 'deckUse' | 'mode' | 'schedule'>> = {}, id?: string) {
   const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
-  const ref = doc(collection(db, 'classes', classId, 'items'));
+  const all = collection(db, 'classes', classId, 'items'), ref = id ? doc(all, id) : doc(all);
   await setDoc(ref, { topicId, type, title, order, hidden: false, locked: false, ...(due ? { due } : {}), ...extra, createdAt: serverTimestamp() });
   if (type === 'lesson') markStep('lesson');
   return ref.id;

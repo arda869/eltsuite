@@ -140,7 +140,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
       const text = line(kit, m.text, s.w * PICK.type, s.w * 0.9, '#ffffff'), leafy = kit.bake(set.pick(s.w, h));
       text.position.z = 0.19; const g = group(leafy, text); g.position.copy(s.at); g.position.y -= api.calm ? 0 : 4 + i * 0.4; top.add(g);
       const off = said.includes(chose(hunt, k, m.text)); g.visible = !off;
-      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: PICK.h, key: String(i + 1) } });
+      picks.push({ g, ok: m.ok, text: m.text, to: s.at, shake: 9, off, hit: { id: 'o' + i, label: m.text, x, y, w: PICK.w, h: PICK.h, key: String(i + 1), body: g } });
     });
     if (k >= 0) api.say(`Choose the right words: ${picks.filter((p) => !p.off).map((p) => p.text).join(', ')}.`);
     say();
