@@ -615,10 +615,12 @@ function PlayerWave({ e, classId, mediaId, lines, locked, range, onRange }: { e:
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses }: { /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, bare, mute: preset, onMute, below, inline, active = true, pauses, press = 0, onPlay }: { /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
   const teacher = editing || teaching;
   const e = useEngine(classId, mediaId, manifest);
   useEffect(() => { if (!active) e.pause(); }, [active]);
+  useEffect(() => { if (press) e.play(); }, [press]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (e.playing) onPlay?.(); }, [e.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<boolean|null>(null);
   const [scriptRecovery,setScriptRecovery]=useState(''),[scriptRetry,setScriptRetry]=useState(0);
   const [privateScript,setPrivateScript]=useState<{key:string;lines:ScriptLine[]}|null>(null);

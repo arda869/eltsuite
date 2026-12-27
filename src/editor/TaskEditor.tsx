@@ -79,7 +79,8 @@ import { SubTask, newSubTask } from './SubTask';
 import { RemovedStoryboard } from './RemovedNode';
 import { LinkCard } from './LinkCard';
 import { ADD_MEDIA, askForMedia, MediaBlock, InlineMedia, newInlineMedia, newMedia } from './MediaNode';
-import { MediaDialog, type MediaTab } from '../media/MediaDialog';
+import { MediaDialog, type MediaTab, type Picked } from '../media/MediaDialog';
+import { useMaker } from '../media/make/maker';
 import { UploadBlock, newUpload } from './UploadNode';
 import { CollabBlock, newCollab } from './CollabNode';
 import { BLOCKS } from './coursebook';
@@ -1025,6 +1026,15 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   }, []);
   // Sound or video, as with pictures and PDFs: choose it first, then the player goes in.
   const [mediaOpen, setMediaOpen] = useState<MediaTab | null>(null);
+  // One made with AI (Make a listening, Make a song) can take a while: it goes where the cursor is when it is added.
+  const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'lesson';
+  const putMedia = (p: Picked) => {
+    if (!editor || editor.isDestroyed) return;
+    leaveSelection(editor);
+    const media = newMedia();
+    editor.chain().focus().insertContent([{ ...media, attrs: { ...media.attrs, media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : `user:${auth.currentUser?.uid ?? ''}` } }, { type: 'paragraph' }]).run();
+  };
+  const make = useMaker({ classId: mediaPlace, lessonId, into: mediaInto, onPick: putMedia });
   useEffect(() => {
     const open = (event: Event) => {
       const asked = (event as CustomEvent<{ editor: Editor; tab: MediaTab }>).detail;
@@ -1185,12 +1195,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       {inRow && rowHost ? createPortal(toolbar, rowHost) : toolbar}
       {picOpen && editor && <PictureDialog editor={editor} classId={classId} onClose={() => setPicOpen(false)} />}
       {pdfOpen && editor && <PdfPick classId={classId} onClose={() => setPdfOpen(false)} onPick={(n) => (setPdfOpen(false), leaveSelection(editor), editor.chain().focus().insertContent([n, { type: 'paragraph' }]).run())} />}
-      {mediaOpen && editor && <MediaDialog classId={classId || `user:${auth.currentUser?.uid ?? ''}`} tab={mediaOpen} onClose={() => setMediaOpen(null)} onPick={(p) => {
-        setMediaOpen(null);
-        leaveSelection(editor);
-        const media = newMedia();
-        editor.chain().focus().insertContent([{ ...media, attrs: { ...media.attrs, media: p.mediaId, archiveId: p.archiveId, kind: p.kind, title: p.title, space: classId ? '' : `user:${auth.currentUser?.uid ?? ''}` } }, { type: 'paragraph' }]).run();
-      }} />}
+      {mediaOpen && editor && <MediaDialog classId={mediaPlace} tab={mediaOpen} into={mediaInto} onClose={() => setMediaOpen(null)} onPick={(p) => { setMediaOpen(null); putMedia(p); }} onMake={make} />}
       {gallery && (
         <InsertGallery
           commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}

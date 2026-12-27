@@ -61,6 +61,7 @@ import { useImageSrc } from '../editor/PackNode';
 import { MediaPlayer } from '../media/Player';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
+import { openMaker } from '../media/make/maker';
 import { MediaDialog, type MediaTab } from '../media/MediaDialog';
 import { WorksheetDialog } from '../components/WorksheetDialog';
 import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
@@ -1458,7 +1459,7 @@ export function MediaArchive() {
     </Window>
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
-        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
+        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} onMake={(kind) => openMaker(kind, { into: 'files', classId: space, folder })} />}
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
