@@ -1,6 +1,7 @@
 export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './accounts/index.js';
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
+export { emailMaterial } from './notifications/material-email.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
