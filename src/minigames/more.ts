@@ -4,6 +4,31 @@ import { playable } from './model';
 // What Balloon pop, Fruit catch and Speed sort add to the rules (rules.ts): the groups words are sorted into, how
 // long a word waits, and where a balloon or a fruit is at a moment. Nothing is drawn here.
 
+// How quickly things go ----------------------------------------------------------------
+
+/** Easier at first and a little quicker at the end: how fast things move for the k-th question of n (from 0). Only the
+ * place of the question counts, never how anybody is doing, so it is the same on every screen. */
+export const quickness = (k: number, n: number) => { const at = (Math.max(0, k) + 0.5) / Math.max(1, n); return at < 0.25 ? 0.85 : at <= 0.75 ? 1 : 1.15; };
+/** Seconds it takes to read these: never less than three. */
+export const toRead = (all: string[]) => Math.max(3, 1.2 + 0.45 * all.reduce((n, w) => n + plain(w).split(' ').length, 0));
+
+/** The same for Balloon pop and Fruit catch: a longer choice is never in the air for less time than it takes to read. */
+export const pickPace = (game: string, k: number, n: number, all: string[]) => Math.min(quickness(k, n), game === 'fruit' ? (FLIGHT * 0.8) / Math.max(...all.map((w) => toRead([w])), 3) : 9);
+
+/** Pop-ups: when a lot comes up and goes. up: seconds its words stay up to be read; wave: from one lot to the next. */
+export const PEEK = 0.35, STEPS_UP = [0, 0.16, 0.4];
+export const popTimes = (k: number, n: number, all: string[]) => { const at = (Math.max(0, k) + 0.5) / Math.max(1, n), up = Math.max(at < 0.25 ? 5.2 : at <= 0.75 ? 4.5 : 3.8, toRead(all)); return { up, wave: up + 1.25 }; };
+/** How far up the j-th of a lot is, `into` seconds after the lot began: 0 down, 0.2 when only its ears are to be seen, 1 up. */
+export const popAt = (into: number, j: number, up: number, calm = false) => { const t = into - (calm ? 0 : STEPS_UP[j % 3]); return t < 0 || t > PEEK + up ? 0 : t < PEEK && !calm ? 0.2 : 1; };
+/** How far out it is drawn on its way up: its ears first, then all of it with a small spring. */
+export const popRise = (up: number, calm = false) => { if (up <= 0.2) return up * 1.1; const k = (up - 0.2) / 0.8; return 0.22 + 0.78 * (1 - (1 - k) ** 3 + (calm ? 0 : Math.sin(k * Math.PI) * 0.11)); };
+/** The three that come up: the right word and two others, each in its slot. One that was tried already gives its slot to
+ * the next one nobody has tried, so the right word is not left alone. */
+export function popWords(answer: string, others: string[], tried: string[], mixed: <X>(list: X[], seed: string) => X[], seed: string): string[] {
+  const all = mixed(others, seed), spare = all.slice(2).filter((w) => !tried.includes(w)), two = all.slice(0, 2).map((w) => (tried.includes(w) ? spare.shift() ?? w : w));
+  return mixed([0, 1, 2], seed + 'w').map((i) => [answer, ...two][i]).filter((w) => w !== undefined);
+}
+
 // Speed sort ---------------------------------------------------------------------------
 
 export const MOST_GROUPS = 4;
@@ -96,11 +121,19 @@ export function fruitAt(t: number, i: number, calm = false): Place | null {
 }
 /** A fruit nobody wants drops into the grass. */
 export const fruitGone = (p: Place, q: number): Place => ({ ...p, y: p.y + 0.6 * q - 24 * q * q, lean: p.lean + (p.x > 0 ? -1 : 1) * Math.min(0.5, q * q * 3) });
+/** Seconds until a fruit that falls from height `from` is down at height `to`: it bursts there. */
+export const fallsFor = (from: number, to: number) => { const h = Math.max(0, from - to); return (0.6 + Math.sqrt(0.36 + 96 * h)) / 48; };
+/** Where drop n of a burst fruit is, q seconds after: to the side, up and nearer, in units. null: it is down. */
+export const DROPS = 12;
+export function dropOf(n: number, q: number): [number, number, number] | null {
+  const a = (n / DROPS) * Math.PI * 2 + 0.4, out = 1.5 + ((n * 7) % 5) * 0.42, up = 3 + ((n * 5) % 4) * 0.9, y = up * q - 11 * q * q; return q < 0 || y < 0 ? null : [Math.cos(a) * out * q, y, Math.sin(a) * out * q];
+}
 /** How near the basket a caught fruit is, 0 to 1, and where its word is then. */
-export const caughtBy = (q: number, calm = false) => part(q / (calm ? 0.4 : 0.85));
+export const CATCH = 0.48;
+export const caughtBy = (q: number, calm = false) => part(q / (calm ? 0.4 : CATCH));
 export const BASKET = -2.3;
 export function catchAt(p: Place, q: number, calm = false): Place {
-  const k = caughtBy(q, calm), e = k * k * (2 - k), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : 0.85)) / 0.3);
+  const k = caughtBy(q, calm), e = k * k * (2 - k), y = Math.min(1.6, Math.max(-3, p.y)), up = smooth((q - (calm ? 0.4 : CATCH)) / 0.3);
   return { x: p.x * (1 - e), y: y + (BASKET - y) * e + (calm ? 0 : Math.sin(k * Math.PI) * 1.6) + up * 1.35, z: 1.2 * e, lean: calm ? 0 : p.lean * (1 - k), size: 1 - e * 0.45 };
 }
 

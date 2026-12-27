@@ -45,6 +45,7 @@ export class Sounds {
   private hiss: AudioBuffer | null = null;
   private step = 0;
   private side = 0;
+  private pops = 0;
   /** How many in a row were right: the right answer's notes go up with it. */
   streak = 0;
   music: MiniMusic | null = null;
@@ -109,7 +110,7 @@ export class Sounds {
     const up = Math.min(4, Math.max(0, this.streak - 1));
     switch (name) {
       case 'tap': this.note(420, 0, 0.07, 0.22, 'triangle', 560); this.air(2400, 1800, 0.015, 0.16); break;
-      case 'place': this.wood(step5(Math.min(this.step++, 7)), 0, 0.42); this.knock(170, 0, 0.4); break;
+      case 'place': if (this.game === 'echo') { const n = step5(Math.min(this.step++, 7)); [0, 0.22, 0.44].forEach((at, i) => this.wood(n, at, 0.42 * [1, 0.45, 0.2][i])); break; } this.wood(step5(Math.min(this.step++, 7)), 0, 0.42); this.knock(170, 0, 0.4); break;
       // Soft wood, lower and quieter than what is right.
       case 'wrong': this.step = 0; this.note(220, 0, 0.16, 0.34, 'triangle', 205, 0.004, 900); this.note(165, 0.12, 0.26, 0.34, 'triangle', 150, 0.004, 800); this.knock(120, 0, 0.3); this.air(500, 260, 0.05, 0.2); break;
       case 'word': {
@@ -119,7 +120,8 @@ export class Sounds {
         this.bell(step5(3 + up), v.sign, 0.4, 0.34); this.bell(step5(5 + up), v.sign + 0.09, 0.8, 0.38); break;
       }
       case 'lost': this.step = 0; [392, 349, 294].forEach((f, i) => this.note(f, i * 0.16, 0.34, 0.3, 'triangle', f, 0.01, 1400)); break;
-      case 'pop': this.note(260, 0, 0.12, 0.3, 'sine', 620); this.air(900, 1600, 0.05, 0.12); break;
+      // Several in a row are never on the same note.
+      case 'pop': { const k = [1, 1.19, 1.41][this.pops++ % 3]; this.note(260 * k, 0, 0.12, 0.3, 'sine', 620 * k); } this.air(900, 1600, 0.05, 0.12); break;
       case 'burst': this.air(2800, 900, 0.09, 0.8); this.note(190, 0, 0.09, 0.6, 'sine', 60); break;
       case 'coin': this.bell(1175, 0, 0.18, 0.16); this.bell(1568, 0.05, 0.2, 0.1); break;
       case 'hop': this.note(330, 0, 0.12, 0.14, 'sine', 480); this.air(700, 1300, 0.08, 0.08); break;

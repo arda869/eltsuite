@@ -1,17 +1,17 @@
 import * as T from 'three';
 import { kindOf } from '../kinds';
-import { choicesFor, mix, wordsOf, type MiniMark } from '../rules';
+import { popAt, popRise, popTimes, popWords } from '../more';
+import { choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
-import { machine, mole } from './arcade';
+import { LANDS, machine, mole } from './arcade';
 import { at, clamp, ease, group, mesh, type Pal, type PalLook, type Sign } from './kit';
 import type { Stage } from './stage';
 
 // Pop-ups: five burrows in a garden. A few of our friends come up at a time, each with a word, and duck away again.
 
-const WAVE = 5.2, UP = 4.5; // seconds from one lot to the next, and how long they stay up
 const HOLES: [number, number][] = [[-2.05, -2.05], [2.05, -2.05], [0, 0.05], [-2.05, 2.1], [2.05, 2.1]];
 const LOOKS: PalLook[] = [{ body: '#5a8dff', belly: '#e6eeff', ears: 'bear' }, { body: '#ff7f50', belly: '#fff0dc', ears: 'cat' }, { body: '#b07bff', belly: '#f3e8ff', ears: 'bunny' }, { body: '#2fbf8f', belly: '#e0fff1', ears: 'bear' }, { body: '#ffb52e', belly: '#fff6dc', ears: 'cat' }];
-type Den = { g: T.Group; pal: Pal; sign: Sign; word: string; y: number; up: number; shake: number; gone: boolean; /** Seconds since it was tapped for the right answer; -1: it wasn't. */ hit: number };
+type Den = { g: T.Group; pal: Pal; sign: Sign; /** Which of its lot it is: they come up one after another. */ turn: number; word: string; y: number; up: number; shake: number; gone: boolean; /** Seconds since it was tapped for the right answer; -1: it wasn't. */ hit: number };
 
 /** How high the garden's ground is here. */
 const hill = (x: number, z: number) => 0.2 * Math.sin(x * 0.32 + 0.6) * Math.cos(z * 0.3) + Math.max(0, -z - 6) * 0.13;
@@ -68,14 +68,15 @@ export function popupWorld(stage: Stage): World {
     pal.scale.setScalar(1.36); pal.arms('hold'); pal.look(x > 0.1 ? -0.6 : x < -0.1 ? 0.6 : 0, 0);
     sign.position.set(0, 0.7, 0.86); sign.rotation.x = -0.3;
     g.position.set(x, y - 3.2, z + 0.05); g.rotation.x = -0.14; g.rotation.y = -x * 0.04; g.visible = false; scene.add(g);
-    return { g, pal, sign, word: '', y, up: 0, shake: 9, gone: true, hit: -1 };
+    return { g, pal, sign, turn: 0, word: '', y, up: 0, shake: 9, gone: true, hit: -1 };
   });
   const confetti = kit.confetti(api.calm ? 0 : 34); scene.add(confetti);
 
   // The hammer on the mole that was tapped, and which one is under it.
   let under: Den | null = null;
   const knock = (d: Den) => { if (d.up < 0.4) return; under = d; hammer?.hit(d.g.position.x, d.y + 2.05, d.g.position.z + 0.1); };
-  let index = 0, from = 0, wave = -1, now = 0, answer = '', others: string[] = [], over = false, told = '';
+  let burst: { x: number; y: number; z: number; q: number } | null = null;
+  let index = 0, from = 0, wave = -1, now = 0, answer = '', others: string[] = [], over = false, told = '', long = { up: 4.5, wave: 5.75 };
   const hits = () => {
     const list = over ? [] : dens.map((d, i) => ({ d, i })).filter(({ d }) => !d.gone && d.up > 0.45);
     const key = list.map(({ d, i }) => i + d.word).join('|'); if (key === told) return; told = key;
@@ -86,10 +87,9 @@ export function popupWorld(stage: Stage): World {
   };
   /** Who comes up this time: the right word and two others, each in a burrow of its own. Words already tried stay away. */
   const send = (tried: string[]) => {
-    const seed = `${api.seed}:${index}:${wave}`, show = mix([answer, ...mix(others, seed).slice(0, 2)], seed + 'w'), where = mix([0, 1, 2, 3, 4], seed + 'h');
+    const seed = `${api.seed}:${index}:${wave}`, show = popWords(answer, others, tried, mix, seed), where = mix([0, 1, 2, 3, 4], seed + 'h');
     dens.forEach((d) => { d.gone = true; d.hit = -1; d.pal.arms('hold'); });
-    show.forEach((w, k) => { const d = dens[where[k]]; if (d.word !== w) { d.word = w; d.sign.say(w); } d.gone = tried.includes(w); d.shake = 9; });
-    if (!api.calm) api.sound('pop');
+    show.forEach((w, k) => { const d = dens[where[k]]; d.turn = k; if (d.word !== w) { d.word = w; d.sign.say(w); } d.gone = tried.includes(w); d.shake = 9; });
   };
   let tried: string[] = [];
   const press = (id: string) => {
@@ -100,6 +100,7 @@ export function popupWorld(stage: Stage): World {
     load: (i, start, mark) => {
       index = i; from = start; wave = -1; over = !!(mark.r || mark.x); tried = mark.w ?? [];
       answer = kind.answer(words[i]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
+      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(i), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
       dens.forEach((d) => { d.gone = true; d.hit = -1; });
       if (over) { const d = dens[2]; d.word = answer; d.sign.say(answer); d.gone = false; d.hit = mark.r ? 9 : -1; }
       hits();
@@ -114,7 +115,7 @@ export function popupWorld(stage: Stage): World {
         over = true; api.sound('word');
         let d = dens.find((x) => !x.gone && x.word === answer); if (!d) { d = dens[2]; d.word = answer; d.sign.say(answer); }
         d.gone = false; d.hit = 0; knock(d); // it goes down its burrow and leaves its word standing; the others stay a moment
-        confetti.at(d.g.position.x, d.y + 1.6, d.g.position.z + 0.6, 1);
+        burst = { x: d.g.position.x, y: d.y + 1.6, z: d.g.position.z + 0.6, q: api.calm || !hammer ? 0 : LANDS };
       } else if (mark.x && !before.x) {
         over = true; api.sound('lost'); dens.forEach((x) => { x.gone = true; });
         const d = dens[2]; d.word = answer; d.sign.say(answer); d.gone = false; d.pal.arms('hold');
@@ -123,22 +124,23 @@ export function popupWorld(stage: Stage): World {
     },
     press,
     tick: (dt, g) => {
-      now = g; const down = hammer?.tick(dt) ?? 0;
-      const t = Math.max(0, g - from - 0.35), n = Math.floor(t / WAVE), into = t - n * WAVE;
+      now = g; if (burst && (burst.q -= dt) <= 0) { confetti.at(burst.x, burst.y, burst.z, 1); burst = null; } const down = hammer?.tick(dt) ?? 0;
+      const t = Math.max(0, g - from - 0.35), n = Math.floor(t / long.wave), into = t - n * long.wave;
       if (!over && g - from > 0.35 && n !== wave) { wave = n; send(tried); }
       const won = dens.find((d) => d.hit >= 0);
       dens.forEach((d, i) => {
         if (d.hit >= 0) d.hit += dt; else if (won && won.hit > 1.1) d.gone = true;
-        const want = !d.gone && (over || into < UP) ? 1 : 0, speed = api.calm ? 5 : d.shake < 0.45 ? 0 : want ? 4.5 : 6;
-        d.shake += dt; d.up = clamp(d.up + (want ? 1 : -1) * dt * speed, 0, 1);
-        const e = want ? 1 - (1 - d.up) ** 3 + (api.calm ? 0 : Math.sin(d.up * Math.PI) * 0.09) : ease(d.up), shake = d.shake < 0.45 ? Math.sin(d.shake * 42) * 0.12 * (1 - d.shake / 0.45) : 0;
+        const aim = d.gone ? 0 : over ? 1 : popAt(into, d.turn, long.up, api.calm), want = aim > d.up ? 1 : 0, speed = api.calm ? 5 : d.shake < 0.45 ? 0 : want ? (aim < 1 ? 1.6 : 4.5) : 6;
+        if (aim === 1 && d.up <= 0.21 && d.up + dt * speed > 0.21 && !over && !api.calm) api.sound('pop');
+        d.shake += dt; d.up = want ? Math.min(aim, d.up + dt * speed) : Math.max(aim, d.up - dt * speed);
+        const e = aim ? popRise(d.up, api.calm) : ease(d.up), shake = d.shake < 0.45 ? Math.sin(d.shake * 42) * 0.12 * (1 - d.shake / 0.45) : 0;
         d.g.visible = d.up > 0.01;
         d.g.position.y = d.y - (1 - e) * 2.75 + (api.calm ? 0 : Math.sin(now * 2.2 + i) * 0.035 * d.up);
         d.g.position.x = HOLES[i][0] + shake; d.g.rotation.z = (api.calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.03) + shake * 0.4;
         // Tapped: flat for a moment under the blow, then down the burrow. Its word stays, with a small jump.
-        const drop = d.hit < 0 ? 0 : clamp((d.hit - (api.calm ? 0 : 0.16)) / 0.24, 0, 1), jump = api.calm || d.hit < 0 || d.hit > 0.6 ? 0 : Math.sin((d.hit / 0.6) * Math.PI);
+        const drop = d.hit < 0 ? 0 : clamp((d.hit - (api.calm ? 0 : 0.2)) / 0.22, 0, 1), jump = api.calm || d.hit < 0 || d.hit > 0.6 ? 0 : Math.sin((d.hit / 0.6) * Math.PI);
         d.pal.position.y = -drop * drop * 2.6; d.pal.visible = drop < 1; d.sign.position.y = 0.7 + jump * 0.22;
-        { const k = Math.max(hammer && d === under ? down : 0, api.calm || d.hit < 0 || drop >= 1 ? 0 : Math.min(1, d.hit / 0.08)); d.pal.scale.set(1.36 * (1 + k * 0.12), 1.36 * (1 - k * 0.24), 1.36 * (1 + k * 0.12)); }
+        { const k = Math.max(hammer && d === under ? down : 0, api.calm || d.hit < 0 || drop >= 1 ? 0 : hammer ? 0 : clamp((d.hit - 0.03) / 0.04, 0, 1)); d.pal.scale.set(1.36 * (1 + k * 0.2), 1.36 * (1 - k * 0.45), 1.36 * (1 + k * 0.2)); }
         d.pal.blink(!api.calm && (now + i * 1.1) % 3.9 > 3.78 ? 0.1 : 1);
       });
       if (!api.calm) flies.forEach(({ g: f, y }, i) => { const a = 0.5 + Math.sin(now * 9 + i) * 0.6; f.children[0].rotation.z = a; f.children[1].rotation.z = -a; f.position.y = y + Math.sin(now * 1.5 + i) * 0.2; });

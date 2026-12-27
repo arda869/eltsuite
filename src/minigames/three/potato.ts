@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { MiniMark, MiniSteer } from '../rules';
-import { FRIENDS, holder, nextHolder, passedTo, seats, type Passed, type Person } from '../soundRules';
+import { FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed, type Person } from '../soundRules';
 import { meadow, picnic, PICNIC, seatAt, seatBoxes, type Cam, type Spot } from '../places';
 import type { Hit, World } from '../world';
 import { at, COLOURS, ease, group, mesh, type Pal, type V3 } from './kit';
@@ -124,12 +124,13 @@ export function potatoWorld(stage: Stage): World {
     return { ...o, id: p.id, now: pose(), from: pose(), to: pose(), q: 1, gone: false };
   };
   // The potato, with a curl of steam.
+  const glow = kit.keep(new T.SpriteMaterial({ map: mistOf(kit, 1).map, transparent: true, depthWrite: false, opacity: 0, blending: T.AdditiveBlending })), halo = new T.Sprite(glow); halo.scale.setScalar(3.4); halo.position.z = -0.4;
   const potato = new T.Group(), hot = set.potato, mist = set.lively ? null : mistOf(kit, set.steam[0]), steam = Array.from({ length: 6 }, (): T.Object3D => { if (mist) return new T.Sprite(mist); const o = mesh(kit.ball, kit.mat('#ffffff', { rough: 1, coat: 0, glow: '#ffffff', glowBy: 0.4, opacity: set.steam[0] }), 0, 0, 0, 0.1); o.castShadow = false; return o; });
-  potato.add(hot, ...steam); potato.scale.setScalar(0.86); scene.add(potato);
+  potato.add(halo, hot, ...steam); potato.scale.setScalar(0.86); scene.add(potato);
   const lumps = Array.from({ length: 22 }, (_, i) => { const o = mesh(kit.ball, cream, 0, 0, 0, kit.rr(0.12, 0.34)); o.visible = false; o.userData.v = [kit.rr(-5, 5), kit.rr(3, 8.5), kit.rr(-3, 3), i]; scene.add(o); return o; });
   const puff = kit.cloud(kit.cloudMat(set.puff, 0.4), 1.6, 9); puff.visible = false; scene.add(puff);
 
-  let index = 0, now = 0, over = false, done = 9, to: string | null = null, n = 0, holding = '', who = '', fly = 9, was = new T.Vector3(), second = 0;
+  let index = 0, now = 0, over = false, done = 9, to: string | null = null, n = 0, holding = '', who = '', fly = 9, was = new T.Vector3(), ticked = 0, start = 0, beat = 9, caught = true, warm = 0, boom = false;
   // One screen for everyone: the potato goes round friends with no names, and any press passes it on.
   const alone = () => api.people().length < 2, everyone = () => (alone() ? FRIENDS : api.people());
   const hit: Hit = { id: 'potato', label: 'Pass the potato', x: 0.5, y: 0.6, w: 0.3, h: 0.5, key: ' ' };
@@ -157,12 +158,15 @@ export function potatoWorld(stage: Stage): World {
   };
   const names = () => everyone().map((p) => p.id + p.name).join('|');
   const bang = (fresh: boolean) => {
-    over = true; done = fresh ? 0 : 2; potato.visible = false; api.hits([]);
+    over = true; done = fresh ? (api.calm ? 0 : -HUSH) : 2; api.hits([]); if (!fresh || api.calm) burst(fresh); else boom = true;
+  };
+  const burst = (fresh: boolean) => {
+    boom = false; potato.visible = false; if (fresh) api.sound('splat');
     for (const s of sitting.values()) { s.mash.visible = !s.gone; s.figure.arms('up'); }
     if (fresh) lumps.forEach((l) => { l.position.copy(potato.position); });
   };
-  const load = (i: number, _from: number, m: MiniMark) => {
-    index = i; over = !!(m.r || m.x); n = m.p ?? 0; to = null; done = 9;
+  const load = (i: number, from: number, m: MiniMark) => {
+    index = i; start = from; ticked = heatAt(api.seed, i, Math.max(0, now - from)).tick; boom = false; over = !!(m.r || m.x); n = m.p ?? 0; to = null; done = 9;
     for (const s of sitting.values()) s.mash.visible = false;
     potato.visible = true; puff.visible = false; lumps.forEach((l) => { l.visible = false; });
     who = names(); seat(sitting.size === 0); say(); if (over) bang(false);
@@ -173,11 +177,11 @@ export function potatoWorld(stage: Stage): World {
     steer: (m: MiniSteer | null) => {
       const next = passedTo(m), k = Number((m?.v as Passed | undefined)?.n) || 0;
       if (next === null || over || (next === to && k <= n)) return;
-      to = next; n = Math.max(n, k); api.sound('hop'); seat(false); say();
+      to = next; n = Math.max(n, k); api.sound('throw'); caught = false; seat(false); say();
     },
     change: (m, before) => {
       n = Math.max(n, m.p ?? 0);
-      if ((m.r || m.x) && !(before.r || before.x)) { bang(true); api.sound('splat'); api.say(`The potato went off after ${n === 1 ? '1 pass' : `${n} passes`}.`); }
+      if ((m.r || m.x) && !(before.r || before.x)) { bang(true); api.say(`The potato went off after ${n === 1 ? '1 pass' : `${n} passes`}.`); }
     },
     press: () => {
       // It has to land before it can be passed on.
@@ -188,9 +192,10 @@ export function potatoWorld(stage: Stage): World {
     tick: (dt, g) => {
       now = g; const calm = api.calm, list = names();
       if (!over && list !== who) { who = list; for (const [id, s] of sitting) if (!everyone().some((p) => p.id === id)) s.gone = false; seat(false); say(); }
-      // The same beat from the start of the round to its end, so it gives nothing away.
-      if (!over && Math.floor(now) !== second) { second = Math.floor(now); api.sound('tock'); }
-      fly += dt / (calm ? 0.25 : 0.55);
+      // How hot it is comes and goes, and is no sign of the end (heatAt).
+      const { heat, tick } = heatAt(api.seed, index, Math.max(0, now - start)); if (!over && tick !== ticked) { ticked = tick; api.sound('tock'); beat = 0; } beat += dt; warm += (heat / 2 - warm) * Math.min(1, dt * 3);
+      fly += dt / (calm ? 0.25 : THROW); if (fly >= 1 && !caught) { caught = true; api.sound('catch'); }
+      if (boom && done + dt >= 0) burst(true);
       for (const [id, s] of sitting) {
         s.q = Math.min(1, s.q + dt / (calm ? 0.3 : 0.55)); const k = ease(s.q), hop = calm || s.q >= 1 ? 0 : Math.sin(k * Math.PI) * (set.lively ? 0.45 : 0.12);
         const mix = (a: number, b: number) => a + (b - a) * k; put(s, { p: s.from.p.clone().lerp(s.to.p, k), s: mix(s.from.s, s.to.s), r: mix(s.from.r, s.to.r), w: mix(s.from.w, s.to.w) }); s.g.position.y += hop;
@@ -203,10 +208,11 @@ export function potatoWorld(stage: Stage): World {
       if (h && !over) {
         const goal = hands(h), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 0.4 : 2.1) : 0;
         potato.position.lerpVectors(was, goal, k); potato.position.y += up + (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * (set.lively ? 0.1 : 0.04));
-        potato.scale.setScalar(set.size * h.g.scale.x); potato.rotation.z = calm || !set.lively ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.12;
-        steam.forEach((o, i) => { const q = (now * 0.7 + i / steam.length) % 1; const side = i % 2 ? 1 : -1; o.position.set(side * (0.5 + q * 0.75) + Math.sin(i * 2.4 + q * 6) * 0.1, 0.35 + q * 1.35, 0.1); o.scale.setScalar((0.05 + q * 0.11 * (1 - q) * 4) * set.steam[1]); });
+        potato.scale.setScalar(set.size * h.g.scale.x * (1 + (calm ? 0 : 0.1 * Math.max(0, 1 - beat / 0.22)))); glow.color.setRGB(1, 0.35, 0.1); glow.opacity = warm * 0.5; potato.rotation.z = calm || !set.lively ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.12;
+        steam.forEach((o, i) => { const q = (now * 0.7 + i / steam.length) % 1; o.visible = i < 2 + warm * 4.2; const side = i % 2 ? 1 : -1; o.position.set(side * (0.5 + q * 0.75) + Math.sin(i * 2.4 + q * 6) * 0.1, 0.35 + q * 1.35, 0.1); o.scale.setScalar((0.05 + q * 0.11 * (1 - q) * 4) * set.steam[1]); });
       }
-      if (over) {
+      if (over && done < 0) { done += dt; if (!calm) potato.scale.setScalar(potato.scale.x * (1 + dt * 1.4)); }
+      else if (over) {
         done += dt; const k = Math.min(1, done / 0.8);
         puff.visible = done < 0.8; puff.position.copy(potato.position); puff.scale.setScalar(0.5 + k * 1.6 * (calm ? 0.5 : 1)); if (done > 0.45) puff.scale.multiplyScalar(Math.max(0.01, 1 - (done - 0.45) / 0.35));
         lumps.forEach((l) => { const [a, b, c] = l.userData.v as number[]; l.visible = !calm && done < 1.4; l.position.set(potato.position.x + a * done, potato.position.y + b * done - 6.5 * done * done, potato.position.z + c * done); });

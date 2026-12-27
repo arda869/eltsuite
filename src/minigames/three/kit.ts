@@ -193,14 +193,16 @@ export class Kit {
   /** Words painted flat, always readable: as large as fits, on two lines when that is larger. One unit wide. */
   words(text: string, aspect: number, ink: string): Words {
     const m = this.keep(new T.MeshBasicMaterial({ transparent: true, fog: false, toneMapped: false, depthWrite: false })), o = new T.Mesh(this.keep(new T.PlaneGeometry(1, 1 / aspect)), m), g = group(o) as Words;
-    g.set = (s, i = ink, pic) => {
+    g.set = (s, i = ink, pic, most) => {
       // Words with formatting or a picture are drawn by the one place that knows how. Another ink than the sign's own is a sign out of the game.
       const board = aspect > 1.5, d = this.dress, dressed = s && d && ((x: CanvasRenderingContext2D, w: number, h: number) => d.draw(x, s, w / 2, h / 2, w * (board ? 0.88 : 0.93), h * (board ? 0.82 : 0.86), { hand: HANDS[this.look], ink: i, flat: i !== ink, lines: aspect < 2.4 ? 3 : 2 }, pic));
-      this.drop(m.map); m.map = this.keep((dressed && drawn(aspect, dressed)) || paint(s, aspect, i, this.look === 'adult' ? ADULT : YOUNG)); m.needsUpdate = true;
+      this.drop(m.map); m.map = this.keep((dressed && drawn(aspect, dressed)) || paint(s, aspect, i, this.look === 'adult' ? ADULT : YOUNG, most)); m.needsUpdate = true;
     };
     g.set(text);
     return g;
   }
+  /** The largest letters that fit every one of these on a face of this shape: words that stand together are written in one size. */
+  oneSize(all: string[], aspect: number) { const x = document.createElement('canvas').getContext('2d')!; return Math.min(...all.filter(Boolean).map((s) => fitted(x, s, aspect, this.look === 'adult' ? ADULT : YOUNG).size)); }
   /** A board with a word on it, facing the front. */
   sign({ w = 1.95, h = 0.66, wood = '#f3c98b', edge = '#b87a45', ink = '#4a2c1a' } = {}): Sign {
     const face = this.words('', w / h, ink), g = group(mesh(this.box(w + 0.12, h + 0.12, 0.12, 0.05), this.mat(edge)), mesh(this.box(w, h, 0.16, 0.07), this.mat(wood, { rough: 0.75 }), 0, 0, 0.02), face) as Sign;
@@ -219,7 +221,7 @@ export class Kit {
 }
 export type PalLook = { body?: string; belly?: string; ears?: 'cat' | 'bunny' | 'bear' | 'horn'; scarf?: string; mood?: 'happy' | 'grump'; glow?: number; /** Without them it can be given legs of its own. */ feet?: boolean };
 export type Pal = T.Group & { arms: (how: 'down' | 'up' | 'cheer' | 'hold' | 'hide') => void; look: (x: number, y: number) => void; blink: (open: number) => void };
-export type Words = T.Group & { set: (text: string, ink?: string, /** Its picture, where the game says when it is seen. */ pic?: HTMLImageElement | null) => void };
+export type Words = T.Group & { set: (text: string, ink?: string, /** Its picture, where the game says when it is seen. */ pic?: HTMLImageElement | null, /** No larger than this (oneSize). */ most?: number) => void };
 export type Sign = T.Group & { say: (text: string, ink?: string) => void; size: [number, number] };
 export type Burst = T.Group & { at: (x: number, y: number, z: number, size?: number) => void; tick: (dt: number) => void };
 const GOLD = ['#f0c27c', '#fff1d6', '#d98f63', '#c9ccd4', '#e0ab57'];
@@ -243,9 +245,9 @@ function drawn(aspect: number, draw: (x: CanvasRenderingContext2D, w: number, h:
   const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 / aspect); if (!draw(c.getContext('2d')!, c.width, c.height)) return null;
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-function paint(text: string, aspect: number, ink: string, font: (n: number) => string) {
-  const w = 768, h = Math.round(w / aspect), c = document.createElement('canvas'); c.width = w; c.height = h;
-  const x = c.getContext('2d')!, parts = text.split(' ');
+/** A word on a face `aspect` times as wide as it is high: its lines, and how large they can be. */
+function fitted(x: CanvasRenderingContext2D, text: string, aspect: number, font: (n: number) => string) {
+  const w = 768, h = Math.round(w / aspect), parts = text.split(' ');
   // On a board, room at the sides and for the tails of g, p and y.
   const board = aspect > 1.5;
   const fit = (lines: string[]) => { x.font = font(100); const wide = Math.max(1, ...lines.map((l) => x.measureText(l).width)); return Math.min(((w * (board ? 0.85 : 0.93)) / wide) * 100, (h * (board ? 0.72 : 0.78)) / lines.length); };
@@ -253,6 +255,10 @@ function paint(text: string, aspect: number, ink: string, font: (n: number) => s
   // Three lines only where the face is nearly as high as it is wide.
   if (aspect < 2.4 && parts.length > 2 && parts.length < 14) for (let i = 1; i < parts.length - 1; i++) for (let k = i + 1; k < parts.length; k++) { const three = [parts.slice(0, i).join(' '), parts.slice(i, k).join(' '), parts.slice(k).join(' ')], s = fit(three); if (s > size * 1.12) { best = three; size = s; } }
   for (let i = 1; i < parts.length; i++) { const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = fit(two); if (s > size * 1.12) { best = two; size = s; } }
+  return { best, size, w, h, board };
+}
+function paint(text: string, aspect: number, ink: string, font: (n: number) => string, most = Infinity) {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, f = fitted(x, text, aspect, font), { best, w, h, board } = f, size = Math.min(f.size, most); c.width = w; c.height = h;
   x.font = font(size); x.fillStyle = ink; x.textAlign = 'center';
   // A word with a tail (cup, big) sits a little higher, so that the tail keeps clear of the edge below it.
   const tail = /[gjpqyQ,;]/.test(best[best.length - 1]) ? 0.075 : 0;

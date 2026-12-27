@@ -14,7 +14,7 @@ import type { Stage } from './stage';
 type State = 'idle' | 'wrong' | 'odd' | 'rest';
 type Stand = { g: T.Group; face: Face; state: State; /** Seconds since it became that. */ q: number; home: T.Vector3 };
 type Now = { n: number; i: number; found: boolean; over: boolean; won: boolean; /** How much of the time is left, 1 to 0. null: no hurry. */ left: number | null; calm: boolean; fresh: boolean };
-type Place = { stands: Stand[]; lay: (n: number, i: number) => { p: V3; s: number }[]; /** What can be pressed of each, round its middle. */ half: [number, number]; mid: number; tick: (dt: number, now: number, s: Now) => void };
+type Place = { stands: Stand[]; lay: (n: number, i: number) => { p: V3; s: number }[]; /** What can be pressed of each, round its middle. */ half: [number, number]; mid: number; /** How wide a word's place is for its height. */ aspect: number; tick: (dt: number, now: number, s: Now) => void };
 
 /** Two rows: the longer one on top. */
 const rows = (n: number, wide: number, narrow: number, top: number, low: number): V3[] => { const a = Math.ceil(n / 2), b = n - a, line = (k: number, y: number): V3[] => Array.from({ length: k }, (_, x) => [(x - (k - 1) / 2) * (k > 2 ? narrow : wide), y, 0]); return [...line(a, top), ...line(b, low)]; };
@@ -26,8 +26,8 @@ function shown(stage: Stage, r: Place): World {
     const c = api.now(); if (!c || !all[c.i]) return null;
     const k = markOf(c.play, c.i), set = shownSet(all[c.i], c.i, seedOf(c.play)), list = JSON.stringify([c.i, set]);
     if (list !== words) {
-      words = list; i = c.i; n = set.length; const places = r.lay(n, i);
-      r.stands.forEach((s, x) => { s.g.visible = x < n; if (x >= n) return; s.home.set(...places[x].p); s.g.position.copy(s.home); s.g.scale.setScalar(places[x].s); s.face.set(set[x]); s.state = 'idle'; s.q = 9; });
+      words = list; i = c.i; n = set.length; const places = r.lay(n, i), size = stage.kit.oneSize(set.map((t) => t.w), r.aspect);
+      r.stands.forEach((s, x) => { s.g.visible = x < n; if (x >= n) return; s.home.set(...places[x].p); s.g.position.copy(s.home); s.g.scale.setScalar(places[x].s); s.face.set(set[x], undefined, size); s.state = 'idle'; s.q = 9; });
     }
     const found = !!k.p || !!k.r;
     set.forEach((t, x) => {
@@ -63,7 +63,7 @@ function timer(kit: Kit, r: number, colour: string, hurry: string) {
   return { o, set: (left: number) => { disc.setDrawRange(Math.round((1 - left) * 96) * 3, Math.round(left * 96) * 3); m.color.copy(left < 0.25 ? b : a); } };
 }
 
-/** A toy shelf in a child's room. Every toy on it is the same but for the sign it holds. */
+/** A toy shelf in a child's room. No two toys on it are alike, so none of them stands out: only the words tell them apart. */
 export function toyShelfWorld(stage: Stage): World {
   const { scene, kit } = stage, F = -4.5;
   scene.background = new T.Color('#ffd9c2'); scene.fog = new T.Fog('#ffd9c2', 30, 70);
@@ -95,28 +95,45 @@ export function toyShelfWorld(stage: Stage): World {
   dial.o.position.z = 0.19; hands.position.z = 0.22; watch.add(dial.o, hands, mesh(kit.sph, kit.mat('#43264a'), 0, 0, 0.23, 0.07));
   for (const s of [-1, 1]) { const bell = mesh(kit.keep(new T.SphereGeometry(0.27, 24, 12, 0, 6.3, 0, 1.6)), kit.toy('#ffc53d'), s * 0.5, 0.66, 0); bell.rotation.z = -s * 0.65; const leg = mesh(kit.cap(0.07, 0.22, 10), kit.toy('#ffc53d'), s * 0.45, -0.72, 0); leg.rotation.z = s * 0.5; watch.add(bell, leg); }
   watch.position.set(0, 3.42, -0.3); watch.scale.setScalar(0.72); scene.add(watch);
-  // The toys. One kind for a set, another for the next.
-  const KINDS = [{ body: '#ffb3c4', belly: '#fff2f5', ears: 'bunny' }, { body: '#ffb45e', belly: '#fff0d6', ears: 'cat' }, { body: '#b79cf2', belly: '#f1eaff', ears: 'bear' }, { body: '#7fd6b4', belly: '#e9fbf3', ears: 'horn' }] as const, made: Pal[][] = [];
+  // The toys: five friends, who change places from one set to the next.
+  const KINDS = [{ body: '#ffb3c4', belly: '#fff2f5', ears: 'bunny' }, { body: '#ffb45e', belly: '#fff0d6', ears: 'cat' }, { body: '#b79cf2', belly: '#f1eaff', ears: 'bear' }, { body: '#7fd6b4', belly: '#e9fbf3', ears: 'horn' }, { body: '#8cc4ff', belly: '#eaf5ff', ears: 'bear' }] as const;
   const stands = Array.from({ length: 5 }, (): Stand => {
     const board = new T.Group(), f = face(stage, 2.72, 1.08, '#4a2c1a'); board.add(mesh(kit.box(3.02, 1.36, 0.16, 0.12), kit.mat('#d98d4d', { rough: 0.6 })), mesh(kit.box(2.86, 1.2, 0.2, 0.1), kit.mat('#ffedcc', { rough: 0.75, coat: 0.1 }), 0, 0, 0.02), f); f.position.z = 0.125; board.position.set(0, 0.68, 0.98);
     const g = group(board); scene.add(g); return { g, face: f, state: 'idle', q: 9, home: new T.Vector3() };
   });
-  const kindFor = (i: number) => { const k = i % KINDS.length; made[k] ??= stands.map((s) => { const p = kit.pal(KINDS[k]); for (const x of [-1, 1]) p.add(mesh(kit.sph, kit.mat(KINDS[k].body, { rough: 0.55, sheen: '#ffffff', coat: 0.15 }), x * 0.5, 0.762, 0.62, [0.12, 0.1, 0.11])); p.scale.setScalar(1.66); s.g.add(p); return p; }); return k; };
-  const fun = kit.confetti(40); scene.add(fun); let party = false, kind = -1;
+  const friends = KINDS.map((k): Pal => { const p = kit.pal(k); for (const x of [-1, 1]) p.add(mesh(kit.sph, kit.mat(k.body, { rough: 0.55, sheen: '#ffffff', coat: 0.15 }), x * 0.5, 0.762, 0.62, [0.12, 0.1, 0.11])); p.scale.setScalar(1.66); return p; }), on: Pal[] = [];
+  /** The one that doesn't belong goes away from those beside it, and they close up. How far each goes, and which way. */
+  let apart: number[] = [];
+  const fun = kit.confetti(40); scene.add(fun); let party = false;
   return shown(stage, {
-    stands, half: [1.52, 1.18], mid: 1.02,
-    lay: (n, i) => { kind = kindFor(i); made.forEach((all, k) => all.forEach((p) => { p.visible = k === kind; })); return rows(n, 4.6, 3.72, TOP, LOW).map((p) => ({ p: [p[0], p[1], -0.9] as V3, s: n > 4 ? 1.12 : 1.2 })); },
+    stands, half: [1.52, 1.18], mid: 1.02, aspect: 2.72 / 1.08,
+    lay: (n, i) => {
+      apart = []; stands.forEach((s, x) => { const p = friends[(x * 2 + i) % friends.length]; on[x] = p; s.g.add(p); });
+      return rows(n, 4.6, 3.72, TOP, LOW).map((p) => ({ p: [p[0], p[1], -0.9] as V3, s: n > 4 ? 1.12 : 1.2 }));
+    },
     tick: (dt, now, s) => {
       watch.visible = s.left !== null || s.found || s.over; if (s.left !== null) { dial.set(s.left); hands.rotation.z = -(1 - s.left) * Math.PI * 2; watch.rotation.z = !s.calm && s.left < 0.25 ? Math.sin(now * 30) * 0.06 : 0; }
       if (s.won && !party && !s.calm && !s.fresh) fun.at(0, 1.4, 3, 1.4); party = s.won; fun.tick(dt);
-      stands.slice(0, s.n).forEach((x, k) => {
-        const p = made[kind][k], b = (now + k * 1.37) % 4.4, y = s.calm ? 0 : Math.abs(Math.sin(now * 2 + k * 0.9)) * 0.03;
-        p.position.set(0, y + 0.13, 0); p.rotation.z = 0; p.blink(!s.calm && b > 4.28 ? 0.1 : 1); p.arms('hold'); p.look(x.state === 'rest' ? clamp(-x.home.x, -1, 1) : 0, x.state === 'odd' ? 0.6 : 0.1);
+      const at = stands.slice(0, s.n), odd = at.findIndex((x) => x.state === 'odd');
+      if (odd < 0) apart = []; else if (!apart.length) apart = at.map((x) => {
+        const row = at.filter((y) => y.home.y === x.home.y), mates = row.filter((y) => y.state !== 'odd'), mid = mates.reduce((t, y) => t + y.home.x, 0) / (mates.length || 1), last = x.home.x === Math.max(...row.map((y) => y.home.x)) || x.home.x === Math.min(...row.map((y) => y.home.x)), wide = 3.08 * x.g.scale.x;
+        if (x.state === 'odd') return row.length > 1 && last ? Math.sign(x.home.x) * (W / 2 - 0.2 - wide / 2 - Math.abs(x.home.x)) : 0;
+        const order = mates.map((y) => y.home.x).sort((p, q) => p - q), here = order.indexOf(x.home.x) - (mates.length - 1) / 2, together = mates.every((_, k) => !k || order[k] - order[k - 1] < 5);
+        return together ? mid + here * (wide + 0.04) - x.home.x : 0;
+      });
+      at.forEach((x, k) => {
+        const p = on[k], b = (now + k * 1.37) % 4.4, y = s.calm ? 0 : Math.abs(Math.sin(now * 2 + k * 0.9)) * 0.03, wrong = x.state === 'wrong' ? ease(clamp(x.q / (s.calm ? 0.2 : 0.45), 0, 1)) : 0, to = (from: number, long: number) => ease(clamp((x.q - from) / (s.calm ? 0.2 : long), 0, 1)) * (apart[k] ?? 0);
+        p.position.set(0, y * (1 - wrong) + 0.13, 0); p.rotation.set(0, 0, 0); p.blink(wrong ? 0.45 : !s.calm && b > 4.28 ? 0.1 : 1); p.arms('hold');
+        p.look(x.state === 'rest' && odd >= 0 ? clamp(stands[odd].home.x - x.home.x, -1, 1) : 0, wrong ? -0.8 : x.state === 'odd' ? 0.6 : 0.1);
+        x.g.position.copy(x.home); x.g.rotation.set(0, 0, 0);
         if (x.state === 'odd') {
           // Forward from the others, at the edge of its shelf. They all stay in sight: the reason is in how it differs from them.
-          const t = ease(clamp(x.q / (s.calm ? 0.2 : 0.7), 0, 1)); x.g.position.set(x.home.x * (1 + 0.06 * t), x.home.y + (s.calm ? 0 : Math.sin(t * Math.PI) * 0.8), x.home.z + 1.25 * t); if (t >= 1 && !s.calm) x.g.position.y += Math.abs(Math.sin(now * 5)) * 0.14;
-        } else { x.g.position.copy(x.home); if (x.state === 'wrong') { x.g.position.x += s.calm || x.q > 0.6 ? 0 : Math.sin(x.q * 40) * 0.12; p.position.y = -0.62 * ease(x.q / 0.5); } }
-        x.face.dim(x.state === 'wrong' ? 0.45 : x.state === 'rest' ? 0.85 : 1);
+          const t = ease(clamp(x.q / (s.calm ? 0.2 : 0.7), 0, 1)); x.g.position.set(x.home.x + (apart[k] ?? 0) * t, x.home.y + (s.calm ? 0 : Math.sin(t * Math.PI) * 0.8), x.home.z + 0.9 * t); if (t >= 1 && !s.calm) x.g.position.y += Math.abs(Math.sin(now * 5)) * 0.14;
+        } else if (wrong) {
+          // The friend and its sign are one thing: they step back into the shelf together, and turn away a little.
+          x.g.position.z -= 0.55 * wrong; x.g.rotation.y = (x.home.x > 0.1 ? -1 : 1) * 0.3 * wrong; x.g.rotation.x = -0.07 * wrong; x.g.position.x += to(0, 0.5);
+        } else if (x.state === 'rest') x.g.position.x += to(0.25, 0.5);
+        x.face.dim(x.state === 'wrong' ? 0.5 : x.state === 'rest' ? 0.88 : 1);
       });
     },
   });
@@ -158,7 +175,7 @@ export function galleryWorld(stage: Stage): World {
   // A leather bench to sit on.
   const bench = new T.Group(), hide = kit.mat('#5a3423', { rough: 0.5, coat: 0.4, sheen: '#d99a6a' }); for (let k = -2; k <= 2; k++) bench.add(mesh(kit.box(1.02, 0.34, 1.3, 0.12), hide, k * 1.0, 0.98, 0)); bench.add(mesh(kit.box(5, 0.12, 1.2, 0.03), dark, 0, 0.76, 0)); for (const x of [-2.2, 2.2]) for (const z of [-0.45, 0.45]) { const l = mesh(kit.cyl(0.05, 0.035, 0.76, 12), brass, x, 0.38, z); l.rotation.z = -x * 0.03; bench.add(l); } bench.position.set(0, F - 0.05, 3.6); scene.add(bench);
   return shown(stage, {
-    stands, half: [W / 2 + 0.26, H / 2 + 0.26], mid: 0,
+    stands, half: [W / 2 + 0.26, H / 2 + 0.26], mid: 0, aspect: (W * 0.86) / (H * 0.78),
     lay: (n) => { watch.position.set(n > 4 ? 5.5 : 0, n > 4 ? 3.85 : 3.6, -0.98); return rows(n, 5.1, 3.84, 1.72, -1.62).map((p) => ({ p: [p[0], p[1], -1] as V3, s: n > 4 ? 0.98 : 1.24 })); },
     tick: (dt, _, s) => {
       watch.visible = s.left !== null || s.found || s.over; if (s.left !== null) { dial.set(s.left); hands.rotation.z = -(1 - s.left) * Math.PI * 2; }
