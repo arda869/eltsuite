@@ -1,7 +1,7 @@
 import type { About } from './store';
 
 // Where things are: how a step of an answer or a tip finds its button on the page as it is now. A step that finds
-// nothing says so; Schwa never points at an empty place. test/schwa-places.mjs walks every written step.
+// nothing says so; Schwa never points at an empty place. test/schwa-journeys.mjs walks every written step.
 
 export type Step = { kind: string; name: string; say: string; done?: 'press' | 'one' | 'more' | 'drag' };
 

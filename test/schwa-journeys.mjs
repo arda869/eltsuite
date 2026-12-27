@@ -20,7 +20,7 @@ export async function follow(p, steps, title) {
     if (/can’t find/.test(line)) return `lost: ${line}`;
     const [, i, of] = line.match(/(\d+) of (\d+)/) ?? [0, 1, 1];
     if (i === of) {
-      const named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, at);
+      const named = await wait(p, async () => p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at), 4000);
       if (!named) return 'the last step is covered or is not a control';
       const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option):(.*)$/)?.[2];
       if (want && !want.split('|').some((w) => named.toLowerCase().includes(w.split('*')[0].replace(/…$/, '').trim().toLowerCase()))) return `points at “${named.slice(0, 60)}”, not ${want}`;
@@ -116,6 +116,7 @@ async function speaks({ p }, BASE, { axe }) {
   await p.evaluate(() => document.activeElement?.blur());
   await signal(p, Array(3).fill([['moved', { n: 1, to: 'f' }]]), 'several');
   must(await p.evaluate(() => document.activeElement === document.body), 'A tip took the focus');
+  await line(p).waitFor();
   await axe(p, 'A tip from Schwa');
   const over = await p.evaluate(() => { const l = document.querySelector('.sw-line').getBoundingClientRect(); return [...document.querySelectorAll('header button, header a, header input')].filter((e) => !e.closest('.sw-spot')).some((e) => { const r = e.getBoundingClientRect(); return r.width && r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }) || l.left < 0; });
   must(!over, 'The tip covered something in the bar');
@@ -235,5 +236,7 @@ export const schwaJourneys = (axe) => ({
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
   'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
-  'Schwa: every written “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p); await tipPlaces(s.p, B, s.demo); },
+  // In parts, so no one part is long.
+  ...Object.fromEntries([0, 1, 2].map((n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ANSWERS.filter((_, i) => i % 3 === n).map((a) => a.id)); }])),
+  'Schwa: every tip’s “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await tipPlaces(s.p, B, s.demo); },
 });

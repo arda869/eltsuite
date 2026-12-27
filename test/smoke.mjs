@@ -580,7 +580,7 @@ const J = {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 24 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, the apps grid and you. Inside a file
       // or lesson, the same without Search (Ctrl+K still searches).
-      if (r.right.join(' ') !== (!apps ? 'pml account-anchor' : 'pml apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
+      if (r.right.join(' ') !== (!apps ? 'pml account-anchor' : (/lesson/i.test(r.where) ? '' : 'sw-spot ') + 'pml apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be ${!apps ? '' : 'Schwa, '}Messages, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
       if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.

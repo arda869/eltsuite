@@ -2,7 +2,7 @@
 // teacher's device (src/schwa/match.ts); when none fits, the server may choose one of these, never write one
 // (index.js). One answer is [id, question, other words for it, answer, where it is].
 //
-// Where it is: a place first, then one press at a time. test/schwa-places.mjs walks them all in the practice app,
+// Where it is: a place first, then one press at a time. test/schwa-journeys.mjs walks them all in the practice app,
 // so rename a button there and here together.
 //   @class       a place: the page Schwa goes to first (src/schwa/places.ts)
 //   menu:File    a menu above a lesson or a file
