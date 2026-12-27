@@ -106,7 +106,7 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
     if (!l) return;
     const rev = revOf(), edits = inForce(m, rev), same = JSON.stringify(edits) === JSON.stringify(l.edits), known = l.rev === rev;
     l.rev = rev;
-    if (same) return known ? undefined : ring(src);
+    if (same) { if (!known) ring(src); return; }
     l.edits = edits;
     l.version++;
     ring(src);
