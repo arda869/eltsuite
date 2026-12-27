@@ -46,7 +46,7 @@ export async function shareSends(s, base, axe, out) {
   await btn('Send').click();
   await said(dialog, 'Shared with Amira.');
   let got = await cards('t-amira', 'sd-plan');
-  assert.equal(got.length, 1); assert.match(got[0].text, /^Have a look at week 3\. http/); assert.equal(got[0].file.title, 'Term plan: adult general English');
+  assert.equal(got.length, 1); assert.equal(got[0].text, 'Have a look at week 3.', 'No address in the words'); assert.equal(got[0].file.title, 'Term plan: adult general English');
   assert.equal((await fs('sharedDocs/sd-plan')).members['t-amira'].role, 'edit');
   // A new role, and the window opened again, send nothing.
   await dialog.getByRole('button', { name: 'What Amira Haddad can do' }).click();
@@ -134,14 +134,22 @@ export async function shareSends(s, base, axe, out) {
   // ---- the cards in the chat
   await p.goto(`${base}/people?c=${dm('t-amira')}`);
   await p.locator('.msg-file').getByText('Term plan: adult general English').waitFor(); await shot('3-card-in-chat');
+  const under = await p.locator('.bub-box:has(> .msg-file)').last().evaluate((b) => b.querySelector('.bub-meta').getBoundingClientRect().top - b.querySelector('.msg-file').getBoundingClientRect().bottom);
+  assert.ok(under >= 0, 'The time stands under the card, not on it');
+  for (const row of await p.locator('.pp-row').allInnerTexts()) assert.doesNotMatch(row, /https?:|www\./, 'The list of chats shows no address');
+  await p.locator('.pp-row', { hasText: 'Amira Haddad' }).getByText('You: Have a look at week 3.', { exact: true }).waitFor();
 
   // ---- a phone
   await p.setViewportSize({ width: 390, height: 844 });
   await openShare(); await pick('Tom', 'Tom');
   if (axe) await axe(p, 'Sharing on a phone', out);
   assert.equal(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), true, 'The Share window fits a phone');
+  assert.equal(await dialog.getByRole('button', { name: 'Cancel' }).count(), 0, 'On a phone the × is the way back');
+  const [send, foot] = await Promise.all([btn('Send').boundingBox(), dialog.locator('.wn-foot').boundingBox()]);
+  assert.ok(send.width > foot.width - 40 && send.y > (await btn('Copy link').boundingBox()).y, 'Send has the whole width, under the two others');
   await shot('8-phone-share');
   await btn('Send an email').click(); await email.waitFor();
+  assert.ok((await email.getByRole('textbox', { name: 'Message' }).boundingBox()).height >= 96, 'Room for about four lines');
   assert.equal(await email.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), true, 'The email window fits a phone');
   await shot('9-phone-email');
   await p.setViewportSize({ width: 1300, height: 900 });

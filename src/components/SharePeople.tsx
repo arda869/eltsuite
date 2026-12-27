@@ -110,7 +110,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
   );
   return (
     <ShareShell name={name} onClose={onClose} link={link} linkNote={linkNote} onEmail={email && !busy ? () => setEmailing(true) : undefined} actions={picked.length > 0 ? <>
-      <button type="button" className="btn" disabled={!!busy} onClick={() => (setPicked([]), setNote(''), setFailed(''))}>Cancel</button>
+      <button type="button" className="btn s2-cancel" disabled={!!busy} onClick={() => (setPicked([]), setNote(''), setFailed(''))}>Cancel</button>
       <button type="button" className="btn primary" disabled={!!busy} onClick={() => void go()}>{busy || (copying ? 'Send a copy' : telling ? 'Send' : 'Share')}</button>
     </> : undefined}>
       <AddPeople

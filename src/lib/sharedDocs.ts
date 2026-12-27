@@ -221,13 +221,11 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const shareAgain = (d: SharedDoc, uid: string, was: NonNullable<SharedDoc['members']>[string]) => updateDoc(doc(col, d.id), { [`members.${uid}`]: was, memberIds: arrayUnion(uid) });
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
-// A card to open it, with the link in its words, in each person's own chat with you.
+// A card to open it, in each person's own chat with you. With `copy` it asks at once whether to make a copy of their own.
 export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
-  // With `copy` the link asks at once whether to make a copy of their own.
-  const link = docLink(d.id) + (copy ? '?copy' : '');
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
-  return sendEach(me, people, () => fileCard(d, me, `${text} ${link}`, note));
+  return sendEach(me, people, () => fileCard(d, me, text, note, copy));
 }
 
 // How much space a document takes: everything stored for it, measured now and then.
@@ -372,10 +370,10 @@ export function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], 
   const text = note.trim() || `I shared the folder “${f.name}” with you.`;
   return sendEach(me, people, (p) => {
     // Teachers open the folder in Files; learners get a link to each file they can open.
-    if (p.role === 'teacher') return placeCard({ kind: 'folder', title: f.name, to: `/archive?folder=${f.id}` }, me, `${text} ${window.location.origin}/archive?folder=${f.id}`, note);
+    if (p.role === 'teacher') return placeCard({ kind: 'folder', title: f.name, to: `/archive?folder=${f.id}` }, me, text, note);
     const links = docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
     return {
-      text: `${text} ${links.map((l) => l.href).join(' ')}`,
+      text,
       content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, ...links.map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l.label, marks: [{ type: 'link', attrs: { href: l.href } }] }] }))] },
       blocks: 0,
     };

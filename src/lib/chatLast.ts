@@ -1,10 +1,15 @@
 // The line a chat shows in the list and on Home: its last message in a few words. Changing or deleting that
 // message changes the line too, so nobody goes on reading words that were taken back.
-type Said = { text?: string; share?: { title: string } | null; blocks?: number; mentions?: string[]; deleted?: boolean };
+import { saidIn } from '../../functions/messaging/preview.js';
+
+type Said = { text?: string; share?: { title: string } | null; file?: { title: string } | null; place?: { title: string } | null; blocks?: number; mentions?: string[]; deleted?: boolean };
 export type LastLine = { id?: string; text: string; name: string; by: string; mentions?: string[]; deleted?: boolean };
 
 export const DELETED = 'Message deleted';
-export const previewOf = (m: Said) => (m.deleted ? DELETED : (m.text ?? '').trim() || (m.share ? `Shared “${m.share.title}”` : m.blocks ? 'Sent a task element' : 'Sent a picture')).slice(0, 140);
+export const previewOf = (m: Said) => (m.deleted ? DELETED : saidIn(m)).slice(0, 140);
+
+/** The line as it is shown. One saved before addresses were left out still has them. */
+export const lineOf = (l?: { text?: string }) => saidIn({ text: l?.text });
 
 // A chat someone deleted from their own list is hidden[them] = when. Opening it again leaves what was
 // written before out of sight; a half on the time says it is open again, with nothing new in it yet.

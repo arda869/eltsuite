@@ -8,7 +8,7 @@ import { useArchive } from '../../lib/archive';
 import { useAuth } from '../../lib/auth';
 import { sendMsg, type Chat, type Person } from '../../lib/chat';
 import { ago } from '../../lib/activity';
-import { docLink, KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
+import { KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
 import { fileCard, shareCard } from '../../lib/sendMaterial';
 import { createShare } from '../../lib/sharing';
 import { useLibrary } from '../ArchiveLibrary';
@@ -40,7 +40,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
 
   const sendFile = async (d: SharedDoc) => {
     await shareToRead(d, people);
-    await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}. ${docLink(d.id)}`));
+    await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}.`));
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {
     const id = await createShare(s);

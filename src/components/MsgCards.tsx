@@ -1,3 +1,4 @@
+import './msg-cards.css';
 import { useLocation } from 'react-router-dom';
 import { FileLink } from '../lib/openFile';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -75,7 +76,7 @@ function FileAway({ to, className, children }: { to: string; className: string; 
   return onPeople(pathname) ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
 }
 /** Sent with “Get a copy”: opening it asks the person to make their own. */
-export const sentAsCopy = (m: Msg) => /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
+export const sentAsCopy = (m: Msg) => !!m.file?.copy || /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
 export function FileCard({ id, hint, copy }: { id: string; hint?: Msg['file']; copy?: boolean }) {
   const d = useSharedDoc(id);
   const kind = (d?.kind ?? hint?.kind ?? 'doc') as DocKind;

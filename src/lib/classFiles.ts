@@ -123,7 +123,7 @@ export async function shareLesson(l: ClassLesson, people: Person[]) {
 }
 /** The lesson as a card, in the chat with each of them. */
 export const sendLessonInChat = (l: ClassLesson, me: Person, people: Person[], note = '') =>
-  sendEach(me, people, () => placeCard({ kind: 'lesson', title: l.title, to: new URL(lessonLink(l)).pathname }, me, `${note.trim() || `I shared the lesson “${l.title}” (${l.className}) with you, so we can work on it together.`} ${lessonLink(l)}`, note));
+  sendEach(me, people, () => placeCard({ kind: 'lesson', title: l.title, to: new URL(lessonLink(l)).pathname }, me, note.trim() || `I shared the lesson “${l.title}” (${l.className}) with you, so we can work on it together.`, note));
 export async function unshareLesson(l: ClassLesson, uid: string) {
   await updateDoc(doc(db, 'classes', l.classId, 'items', l.itemId), { [`editors.${uid}`]: deleteField() });
 }

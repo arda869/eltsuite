@@ -13,8 +13,8 @@ export type Told = { sent: Person[]; notAllowed: Person[]; failed: Person[] };
 const words = (note: string): JSONContent | null => (note.trim() ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: note.trim() }] }] } : null);
 
 /** A file in My Files. `text` is what the list of chats and a notification say; the note stands over the card. */
-export const fileCard = (d: { id: string; title: string; kind: string; ownerName?: string }, me: Person, text: string, note = ''): Message =>
-  ({ text, content: words(note), file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName || me.name }, blocks: 0 });
+export const fileCard = (d: { id: string; title: string; kind: string; ownerName?: string }, me: Person, text: string, note = '', copy = false): Message =>
+  ({ text, content: words(note), file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName || me.name, ...(copy ? { copy } : {}) }, blocks: 0 });
 /** A read-only copy (a class lesson, a task, a picture or a sound), opened from the chat. */
 export const shareCard = (s: { id: string; title: string; kind: string }, me: Person, note = ''): Message =>
   ({ text: note.trim(), content: words(note), share: { id: s.id, title: s.title, kind: s.kind, ownerName: me.name }, blocks: 0 });
