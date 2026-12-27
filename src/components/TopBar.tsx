@@ -21,6 +21,8 @@ import { MessagesButton } from './MessagesButton';
 import { SchwaSpot } from '../schwa/SchwaSpot';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
+import { PhoneBack } from './phone/PhoneBack';
+import { usePhone } from '../lib/useMedia';
 import { Chevron } from './Chevron';
 import { useLeaving } from '../lib/leaving';
 import { TextSizePanel } from './TextSizeControl';
@@ -317,14 +319,18 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
   useAppColour(learner ? null : look?.colour ?? app.color);
   const mark = useRef<HTMLDivElement>(null);
   useMenusFit(mark, menus !== undefined);
+  // On a phone every open place (a class, a lesson, a file; for a learner, a file) has the thin arrow up one step, and
+  // the name of where it goes above its own. An app's start keeps its icon.
+  const handheld = usePhone() && !!user && !home && (!!file || (!learner && trail.length > 0));
   return (<>
     <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={user ? { ['--app' as string]: look?.colour ?? app.color } : undefined}>
-      <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
+      {handheld ? <PhoneBack label={up.label} to={up.to} state={learner ? undefined : up.state} /> : <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
-      </Link>
+      </Link>}
       {menus !== undefined ? (
         <span className="suite-names">
+          {handheld && <span className="suite-up">{up.label}</span>}
           <span className="suite-line">
             <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
             {beside}
@@ -332,7 +338,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
           </span>
         </span>
       ) : <span className="suite-names">
-        <nav className="suite-path" aria-label="Breadcrumb">
+        {handheld ? <span className="suite-path">{kicker ?? <span className="suite-k">{up.label}</span>}{note && <span className="suite-note">{note}</span>}</span> : <nav className="suite-path" aria-label="Breadcrumb">
           {kicker ?? (trail.length ? trail.map((c, i) => (
             <Fragment key={c.to + i}>
               {i > 0 && <span className="suite-sep" aria-hidden="true">·</span>}
@@ -340,7 +346,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
             </Fragment>
           )) : home ? <span className="suite-k">ELT Suite</span> : <Link className="suite-k" to="/">ELT Suite</Link>)}
           {note && <span className="suite-note">{note}</span>}
-        </nav>
+        </nav>}
         <b className="suite-title" {...(heading ? { role: 'heading', 'aria-level': 1 } : {})}>{name}</b>
       </span>}
     </div>

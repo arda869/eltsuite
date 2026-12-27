@@ -9340,7 +9340,7 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
   .pt-task > svg { flex: none; }
 }
 /* A lesson's bar on a phone has room for its name, not the way to it. */
-@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark .suite-path:not(:has(.pt-live)) { display: none; } }
+@media (max-width: 700px) { html:root .suite-topbar.is-file .suite-mark:not(:has(> .pho-back)) .suite-path:not(:has(.pt-live)) { display: none; } }
 .mode-btn { white-space: nowrap; }
 
 .commons-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

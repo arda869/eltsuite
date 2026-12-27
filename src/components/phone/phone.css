@@ -37,6 +37,7 @@ html[data-keyboard] .pho-main { display: none; }
 .pho-sheet { position: absolute; inset: auto 0 0; box-sizing: border-box; width: 100%; max-width: 640px; max-height: calc(100% - 56px - env(safe-area-inset-top)); margin: 0 auto; overflow: auto; overscroll-behavior: contain; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--paper); color: var(--ink); outline: none; animation: pho-rise var(--t-pane) var(--e-out); }
 html[data-keyboard] .pho-sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100%) - 24px); }
 @media (orientation: landscape) and (max-height: 500px) { .pho-sheet { max-height: calc(100% - 12px); } }
+html:root body .pho-sheet:focus-visible { outline: none; }
 .pho-sheet > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0 0 4px; padding-top: 13px; background: var(--paper); }
 .pho-grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--hair-strong); }
 .pho-sheet h2 { margin: 0; font: 600 20px/1.3 var(--serif); }
