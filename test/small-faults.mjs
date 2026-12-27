@@ -73,7 +73,9 @@ async function examStartAndHandIn(s, BASE) {
 async function homeAndClass(s, BASE) {
   const { p, demo: d } = s;
   // A session of the calendar comes before the lesson with a time of its own. Home waits for the calendar.
-  await lesson(p, d, 'later', [[gap('q1', 'went')]], { schedule: { at: Date.now() + 26 * 3600e3 }, title: 'The later lesson' });
+  // Tomorrow at midday: “in 26 hours” is the day after tomorrow once it is late in the evening.
+  const noon = await p.evaluate(() => { const t = new Date(); t.setDate(t.getDate() + 1); return t.setHours(12, 0, 0, 0); });
+  await lesson(p, d, 'later', [[gap('q1', 'went')]], { schedule: { at: noon }, title: 'The later lesson' });
   await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); fs['sessions/first'] = { owner: 'teacher1', ownerName: 'Arda', kind: 'meeting', title: 'The first thing', classId: null, itemId: null, start: Date.now() + 3600e3, mins: 30, attendees: [], online: false, tz: 'Europe/London', at: Date.now() }; localStorage.mockfs = JSON.stringify(fs); });
   await p.addInitScript(() => { window.__desk = []; new MutationObserver(() => { const t = document.getElementById('hm-next')?.textContent; if (t && window.__desk.at(-1) !== t) window.__desk.push(t); }).observe(document, { childList: true, subtree: true, characterData: true }); });
   await p.goto(`${BASE}/`); await p.locator('#hm-next').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
