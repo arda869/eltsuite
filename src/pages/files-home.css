@@ -101,6 +101,7 @@
 .fh-cd.c1 { display: grid; place-items: center; padding: 8px; box-sizing: border-box; text-align: center; }
 .fh-cd.c1 b { font: 600 15px/1.25 var(--serif); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 /* In dark the board is dark and what lies on it is still paper. */
+:root[data-theme='dark'] .fh-prev i { background: #4b4845; }
 :root[data-theme='dark'] .fh-prev:is(.pdf, .cards) { background: var(--surface); }
 :root[data-theme='dark'] :is(.fh-page, .fh-cd) { --ink: #262420; background: #f7f5f1; }
 :root[data-theme='dark'] .fh-prev.rec .fh-cap { color: var(--muted); }

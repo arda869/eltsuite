@@ -208,7 +208,7 @@
    a message and ⋯ keep their own click. */
 .lr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .lr-tools .btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; min-height: 36px; }
-.lr-tools .search { width: 220px; height: 36px; box-sizing: border-box; }
+.lr-tools .af-q { width: 220px; height: 36px; box-sizing: border-box; }
 ul.lr-list { list-style: none; margin: 0; padding: 0; }
 ul.lr-list > li.lr-row { border-radius: 0; }
 ul.lr-list > li.lr-row:first-child { border-top: 0; border-radius: 15px 15px 0 0; }
@@ -232,7 +232,7 @@ li.lr-row .lang-chip button { opacity: .75; display: inline-grid; place-items: c
 li.lr-row .lang-add { display: inline-grid; place-items: center; border-style: solid; }
 li.lr-row .lang-add.none { width: auto; padding: 0 12px; border-color: transparent; color: var(--soft); font: 13px/1 var(--sans); }
 li.lr-row .lang-add.none:is(:hover, :focus-visible) { border-color: var(--field-line); color: var(--ink); }
-.lr-pin, .lr-own { flex: none; width: 104px; height: 30px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 999px; font: 600 13px/1 var(--sans); white-space: nowrap; }
+.lr-pin, .lr-own { flex: none; width: 104px; height: 30px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 8px; font: 600 13px/1 var(--sans); white-space: nowrap; }
 .lr-pin { border: 1px solid var(--hair-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
 .lr-pin:hover { background: linear-gradient(var(--menu-hover), var(--menu-hover)), var(--paper); }
 .lr-pin.on { border-color: transparent; background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
@@ -253,7 +253,7 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
 @media (max-width: 640px) {
   .lr-tools { width: 100%; justify-content: stretch; }
   .lr-tools .btn { flex: 1 1 auto; justify-content: center; height: 44px; }
-  .lr-tools .search { flex: 1 1 100%; width: auto; height: 44px; }
+  .lr-tools .af-q { flex: 1 1 100%; width: auto; height: 44px; }
   .cw-head:has(.lr-tools) { flex-wrap: wrap; }
   li.lr-row { flex-wrap: wrap; gap: 8px 12px; padding: 12px 8px 12px 12px; }
   .lr-who { flex: 1 1 calc(100% - 160px); }

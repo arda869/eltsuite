@@ -75,7 +75,7 @@ async function lessons(s, BASE) {
   const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You write lessons on a computer or a tablet.' });
   const told = async (what) => { await said.waitFor({ timeout: 8000 }).catch(() => assert.fail(`${what}: nothing says a phone can’t`)); await pic(f, what.replace(/ /g, '-')); await said.getByRole('button', { name: 'Got it', exact: true }).tap(); await said.waitFor({ state: 'detached' }); assert.equal(await had(), n, `${what} made something`); };
   await f.goto(`${BASE}/`); await f.locator('.hm-make').waitFor(); const n = await had();
-  await f.locator('.hm-make').tap(); await f.getByRole('menuitem', { name: 'Lesson', exact: true }).tap(); await told('Home, Make');
+  await f.locator('.hm-make').tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
   assert.equal(new URL(f.url()).pathname, '/');
   await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('My Files, New');
   await f.goto(`${BASE}/lessons`); const cards = f.locator('.mk-card'); await cards.first().waitFor();
@@ -92,7 +92,7 @@ async function lessons(s, BASE) {
   await f.context().close();
   // A tablet writes lessons as before.
   const t = await device(s, 820, 1180);
-  await t.goto(`${BASE}/`); await t.locator('.hm-make').tap(); await t.getByRole('menuitem', { name: 'Lesson', exact: true }).tap();
+  await t.goto(`${BASE}/`); await t.locator('.hm-make').tap(); await t.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap();
   await t.waitForURL(/\/doc\//); await t.locator('.frame-body .ProseMirror, .task-frame .ProseMirror').first().waitFor(); await t.context().close();
 }
 

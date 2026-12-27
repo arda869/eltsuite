@@ -25,7 +25,8 @@ import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
 import { isTaught, nextLesson } from '../lib/classList';
-import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
+import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
@@ -54,17 +55,6 @@ const ago = (ms: number) => {
   if (h < 24) return `${h} h ago`;
   return daysAgo(ms);
 };
-
-// Everything you can make, in the Make menu, and the app it is made in.
-const MAKE: { app: string; label: string; icon: string; make?: DocKind; to?: string }[] = [
-  { app: 'lessons', label: 'Lesson', icon: 'lessonDevices', make: 'lesson' },
-  { app: 'collab', label: 'Collab document', icon: 'page', make: 'doc' },
-  { app: 'files', label: 'Flashcards', icon: 'cards', make: 'flash' },
-  { app: 'files', label: 'Reading Journal', icon: 'notebook', make: 'pd' },
-  { app: 'media', label: 'Recording', icon: 'mic', to: '/media/recording/new' },
-  { app: 'media', label: 'Video', icon: 'video', to: '/media/video/new' },
-  { app: 'pdf', label: 'PDF', icon: 'annotate', to: '/pdf' },
-];
 
 /** The names of these tasks, as they arrive. '' for one that has none, or can't be read. */
 function useTaskNames(paths: string[]) {
@@ -133,9 +123,9 @@ export function HomePage() {
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
-  const make = async (k: DocKind) => {
+  const make = async (k: DocKind, mode?: LessonMode) => {
     if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
-    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
+    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', mode ? { mode } : undefined);
     open(`/doc/${id}`);
   };
 
@@ -195,7 +185,7 @@ export function HomePage() {
   const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } | null => {
     if (liveNow) {
       const item = (items[liveNow.id] ?? []).find((i) => i.id === live[liveNow.id]?.itemId);
-      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
+      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item && item.title !== liveNow.name ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
     }
     if (next) {
       const now = next.o ? isNow(next.o) : next.at <= Date.now();
@@ -203,7 +193,7 @@ export function HomePage() {
       const kick = now ? `Now · ${time(next.at)}` : `Next · ${dayAndTime(next.at)}`;
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
       const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
-      if (next.c) return { c: next.c, text: said(kick, next.title, `${next.c.name}${next.o?.s.online ? ' · online' : ''}${last ? ` · Last time: ${last.title}` : ''}`, <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
+      if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
@@ -235,7 +225,7 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, MAKE.filter((m) => appOn(m.app)).map((m) => ({ label: m.label, icon: m.icon, onClick: () => (m.make ? void make(m.make) : navigate(m.to!)) })))}><UiIcon name="plus" size={16} /> Make</button>
+          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '')}>

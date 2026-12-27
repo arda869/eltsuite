@@ -86,7 +86,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make, () => make('lesson', undefined, { ltype: NEW_SELF_PRACTICE, title: 'Untitled self-practice' })))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make, { selfPractice: () => make('lesson', undefined, { ltype: NEW_SELF_PRACTICE, title: 'Untitled self-practice' }) }))}>
               + New
             </button>
           </span>
