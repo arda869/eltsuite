@@ -6557,6 +6557,8 @@ const J = {
     // Once the teacher shares the results, the learner opens the exam and sees what they wrote, with no reload.
     await p.evaluate((c) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/old-exam`].examReleased = true; localStorage.setItem('mockfs', JSON.stringify(fs)); }, classId);
     await p.goto(`${BASE}/learn/old-exam`);
+    // The results come first, with each part to open.
+    await p.getByRole('heading', { level: 1, name: /^Your results, / }).waitFor({ timeout: 30000 }); await p.getByRole('link', { name: /Finish the sentence/ }).click();
     const wrote = p.locator('.gap-result[data-qid="g"] .ans');
     await wrote.waitFor({ timeout: 30000 });
     if ((await wrote.innerText()).trim() !== 'go') throw Error('A learner’s exam answers should show as soon as the results are shared.');
