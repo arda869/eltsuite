@@ -43,7 +43,7 @@ export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: 
                       <i aria-hidden="true" />
                       <span className="ttb-srow-t">{clockRange(ev.o.start, ev.o.end)}</span>
                       <span className="ttb-srow-n">
-                        <b>{ev.o.s.title || 'Untitled'}</b>
+                        <b>{ev.title}</b>
                         <span className="hint">{[ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
                       </span>
                       {ev.online && <UiIcon name="video" size={14} />}

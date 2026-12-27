@@ -1,5 +1,5 @@
 import { wearAppColour } from '../lib/appTint';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';

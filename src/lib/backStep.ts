@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { byTouch } from './touch';
 
 // The phone's Back closes what is on top (a window, a sheet, a menu), never the page under it. One way for the whole
-// app: useBackCloses(open, close), called where windows and sheets are made (Window.tsx, menuKeys.ts, Pop.tsx …).
+// app: useBackCloses(open, close), from touch.ts, called where windows and sheets are made (Window.tsx, menuKeys.ts, Pop.tsx …).
 //
 // What is open puts a step in the browser's history: the same page and address, with `win` saying how many are open
 // (1 the first, 2 one over it). Back goes down a step and the top one closes. One closed with its own button leaves
@@ -60,16 +60,18 @@ if (put) {
   });
 }
 
+/** Something is open: Back runs `close` until it is taken away again (what this gives back). */
+export function over(close: () => void, wait = 0) {
+  const me: Layer = { close, wait, asked: -1e9 };
+  layers.push(me);
+  steps();
+  return () => { layers.splice(layers.indexOf(me), 1); };
+}
+
 /** While `open`, the phone's Back runs `close` and the page stays. `wait`: when `close` leaves it open, how long until
     Back is heard again; a second Back before that leaves the page. */
 export function useBackCloses(open: boolean, close: () => void, wait = 0) {
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
-    if (!open || !byTouch()) return;
-    const me: Layer = { close: () => latest.current(), wait, asked: -1e9 };
-    layers.push(me);
-    steps();
-    return () => { layers.splice(layers.indexOf(me), 1); };
-  }, [open, wait]);
+  useEffect(() => (open && byTouch() ? over(() => latest.current(), wait) : undefined), [open, wait]);
 }

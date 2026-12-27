@@ -1,15 +1,26 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { dayAndTime } from '../lib/days';
+import { letGo, lessonOf, occurrences, type Session } from '../lib/sessions';
 import { DateTimeField } from './DateTimeField';
 import { Window } from './Window';
 
 export const toLocal = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-// When a lesson happens, with its own video link, or when self-practice is due.
-export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; onClose: () => void }) {
+// The class's next times that no other lesson has: up to three.
+const freeTimes = (sessions: Session[], items: Item[], item: Item, now = Date.now()) =>
+  occurrences(sessions, now, now + 60 * 864e5).filter((o) => { const has = lessonOf(o, items); return o.s.kind === 'class' && o.start > now - 3600e3 && (!has || has.id === item.id); })
+    .map((o) => o.start).filter((t, i, all) => all.indexOf(t) === i).slice(0, 3);
+const theirs = (name: string) => `${name}${/s$/i.test(name) ? '’' : '’s'}`;
+
+// When a lesson happens, with its own video link, or when self-practice is due. A lesson's class offers its next times first.
+export function ItemDateWindow({ c, item, items, sessions, onClose }: { c: ClassDoc; item: Item; items: Item[]; sessions: Session[]; onClose: () => void }) {
   const lesson = item.type === 'lesson';
   const [at, setAt] = useState(lesson ? (item.schedule?.at ? toLocal(item.schedule.at) : '') : item.due ? toLocal(item.due) : '');
+  // Worked out once, when the window opens: a choice never moves while the teacher reads it.
+  const [times] = useState(() => (lesson ? freeTimes(sessions, items, item) : [])), name = useId();
+  const [pick, setPick] = useState<number | 'other'>(() => (item.schedule?.at ? times.find((t) => toLocal(t) === toLocal(item.schedule!.at)) ?? 'other' : times[0] ?? 'other'));
   const [url, setUrl] = useState(item.schedule?.url ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -20,12 +31,13 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
     const link = url.trim();
     // Unchanged, the moment is kept: in the hour that comes twice, the words alone would give the first of the two.
     const was = lesson ? item.schedule?.at : item.due;
-    const ms = clear || !at ? null : was && at === toLocal(was) ? was : new Date(at).getTime();
+    const ms = clear ? null : pick !== 'other' ? pick : !at ? null : was && at === toLocal(was) ? was : new Date(at).getTime();
     if (ms && withLink && link && !/^https:\/\//i.test(link)) return setError('The video link should start with https://');
     setBusy(true);
     setError('');
     try {
       await updateItem(c.id, item.id, lesson ? { schedule: ms ? { at: ms, ...(link ? { url: link } : {}) } : null } : { due: ms });
+      if (lesson) await letGo(sessions, item.id, ms);
       onClose();
     } catch {
       setError('We couldn’t save the date just now. Check your connection and try again.');
@@ -44,10 +56,21 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         {had && <button type="button" className="btn" disabled={busy} onClick={() => void save(true)}>Take the date off</button>}
-        <button type="submit" className="btn primary" disabled={busy || (!at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="submit" className="btn primary" disabled={busy || (pick === 'other' && !at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
       </>}
     >
-      <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus />
+      {times.length > 0 && (
+        <fieldset className="dt-times">
+          <legend>{theirs(c.name)} next times</legend>
+          {[...times, 'other' as const].map((t) => (
+            <label key={t} className={pick === t ? 'on' : ''}>
+              <input type="radio" name={name} checked={pick === t} data-autofocus={pick === t || undefined} onChange={() => setPick(t)} />
+              {t === 'other' ? 'Another time…' : dayAndTime(t)}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {pick === 'other' && <DateTimeField label="Date and time" time={lesson ? undefined : '23:59'} value={at} onChange={setAt} focus={!times.length} />}
       {withLink && (
         <label className="field"><span>Video link (if you want one)</span>
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={c.meeting?.url ? 'The class link, if you leave this empty' : 'For example, a Zoom or Meet link'} />

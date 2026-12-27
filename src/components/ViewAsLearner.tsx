@@ -1,5 +1,5 @@
 import { useLeaving } from '../lib/leaving';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState } from 'react';
 import { loadPins, openAsLearner } from '../lib/proxy';
 import { UiIcon } from './UiIcon';

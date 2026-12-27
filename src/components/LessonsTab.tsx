@@ -1,5 +1,5 @@
 import { rowsWillMove } from '../lib/rowMotion';
-import { useRowSwipe } from '../lib/rowSwipe';
+import { useRowSwipe } from '../lib/touch';
 import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,6 +9,9 @@ import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTIC
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
+import { useAppOn } from '../lib/admin';
+import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
+import { NextBanner } from './NextBanner';
 import { ask, tell } from '../lib/ask';
 import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -44,7 +47,7 @@ export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
-type RowData = { edits: boolean; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
+type RowData = { edits: boolean; sessions: Session[]; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
 const LIST = '.cw-topic, .cw-row';
@@ -161,7 +164,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       </span>
       {date && <span className="cw-date" data-tip={item.type === 'lesson' ? dayAndTime(item.schedule!.at) : dayAndTime(item.due!)}>{date}</span>}
       <MoreButton label={`More for ${item.title}`} items={menu} />
-      {win === 'date' && <ItemDateWindow c={c} item={item} onClose={() => setWin('')} />}
+      {win === 'date' && <ItemDateWindow c={c} item={item} items={items} sessions={data.sessions} onClose={() => setWin('')} />}
       {win === 'copy' && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setWin('')} onDone={say} />}
       {win === 'share' && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId: c.id, itemId: item.id }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setWin('')} />}
       {win === 'recap' && <RecapDialog c={c} item={item} items={list} onClose={() => setWin('')} />}
@@ -222,6 +225,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
   const folds = useFolds(c.id);
   const [adding, setAdding] = useState<Adding | null>(null);
+  // The class's times: none, for a teacher without Calendar.
+  const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
+  const sessions = useMemo(() => (withCalendar ? times : []), [times, withCalendar]);
   const byTopic = (id: string) => items.filter((i) => i.topicId === id).sort((a, b) => a.order - b.order);
   const loose = items.filter((i) => !i.topicId || !topics.some((t) => t.id === i.topicId)).sort((a, b) => a.order - b.order);
   const folded = (t: Topic) => folds.isFolded(t.id, allTaught(byTopic(t.id)) > 0);
@@ -249,7 +255,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // Work to mark opens in a window of its own, for the teachers who can mark in this class.
   const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
-  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, sessions: sessions ?? [], online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
@@ -286,7 +292,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     <div className="lessons">
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. When the teacher adds them, they appear here.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
-      <NextLesson c={c} items={items} edits={teaches} />
+      <NextLesson c={c} items={items} topics={topics} sessions={sessions} edits={teaches} />
       {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
@@ -344,43 +350,32 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
   );
 }
 
-// The next lesson by date: what it is and the way straight into it. While a lesson is being taught, the way
-// back to that one.
-function NextLesson({ c, items, edits }: { c: ClassDoc; items: Item[]; edits: boolean }) {
+// The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
+// dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
+function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false);
   const [live, setLive] = useState<LiveState | null>(null);
   useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
-  if (now) return (
-    <section className="cw-next" aria-label="Teaching now">
-      <div className="cw-next-text">
-        <p className="cw-next-when"><span className="live-dot" aria-hidden="true" /> Teaching now</p>
-        <h2>{now.title}</h2>
-        <p className="cw-next-what"><ItemTile item={now} size="sm" />{kindLabel(now)}</p>
-        <div className="cw-next-acts"><Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link></div>
-      </div>
-    </section>
-  );
-  const next = nextLesson(items);
+  if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
+    acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;
+  if (!items.some((i) => i.type === 'lesson')) return null;
+  // Its place is kept while the class's times come in.
+  if (!sessions) return <div className="ch-next is-coming" aria-hidden="true" />;
+  const coming = comingUp(sessions, { [c.id]: items })[0], next = coming?.item ?? suggested(items, topics);
   if (!next) return null;
-  const mode = modeOfItem(next), at = next.schedule!.at, to = `/class/${c.id}/lesson/${next.id}`;
-  const tasks = next.taskCount ?? 0;
-  const link = next.schedule!.url || (c.video?.url ? '' : c.meeting?.url);
-  return (
-    <section className="cw-next" aria-label="Next lesson">
-      <div className="cw-next-text">
-        <p className="cw-next-when">Next lesson · {dayAndTime(at)}</p>
-        <h2>{next.title}</h2>
-        <p className="cw-next-what"><ItemTile item={next} size="sm" />{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{next.hidden ? ' · hidden from learners' : ''}</p>
-        <div className="cw-next-acts">
-          {!edits ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
-          <Link className={'btn' + (edits ? '' : ' primary')} to={to}>Open the lesson</Link>
-          {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
-        </div>
-      </div>
-      {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}
-    </section>
-  );
+  const mode = modeOfItem(next), to = `/class/${c.id}/lesson/${next.id}`, tasks = next.taskCount ?? 0;
+  const link = next.schedule?.url || (c.video?.url ? '' : c.meeting?.url);
+  return <>
+    <NextBanner c={c} when={coming ? whenNext(coming, 'Next lesson') : 'Next lesson · No date yet'} title={next.title}
+      what={<><ItemTile item={next} size="sm" /><span>{kindLabel(next)} · {tasks ? countOf(tasks, 'task') : 'no tasks yet'}{coming?.item ? '' : ` · ${FROM_LIST}`}{next.hidden ? ' · hidden from learners' : ''}</span></>}
+      acts={<>
+        {!edits ? null : canTeachLive(mode) ? <Link className="btn primary" to={`${to}?teach=1`}>Teach live</Link> : <button type="button" className="btn primary" onClick={() => setPrinting(true)}>Print</button>}
+        <Link className={'btn' + (edits ? '' : ' primary')} to={to}>Open the lesson</Link>
+        {hasVideoRoom(mode) && (link ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><UiIcon name="video" size={16} /> Open the meeting link</a> : c.video?.url ? <VideoButton c={c} teacher /> : null)}
+      </>} />
+    {printing && <WorksheetDialog classId={c.id} itemId={next.id} onClose={() => setPrinting(false)} />}
+  </>;
 }
 
 // AI conversations whose feedback waits to be checked, on a line of their own: they open on their own page.

@@ -63,12 +63,16 @@ import { moreJourneys } from './minigames-more-live.mjs';
 import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
+import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
+import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
+import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
+import { phoneLearnerJourneys } from './phone-learner.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
@@ -1601,7 +1605,8 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneLearnerJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -3755,11 +3760,13 @@ const J = {
     if (await f.evaluate(() => getComputedStyle(document.querySelector('.picture-viewer-backdrop')).animationName) !== 'none') throw Error('The picture still fades in with reduced motion.');
     await axe(f, 'A picture from My Files on a phone', A11Y_FOUND);
     if (shots) await f.screenshot({ path: shots + '/view-2.png' });
-    const swipe = (from, to) => f.evaluate(([a, z]) => {
-      const el = document.querySelector('.picture-viewer-stage'), touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
-      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(a)], changedTouches: [touch(a)] }));
-      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(z)] }));
-    }, [from, to]);
+    // A real finger (src/lib/touch.ts follows it).
+    const finger = await phone.newCDPSession(f);
+    const swipe = async (from, to) => {
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 450 }] });
+      for (let i = 1; i <= 8; i++) { await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 8, y: 450 }] }); await f.waitForTimeout(20); }
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
     await swipe(320, 80);
     await f.getByRole('dialog', { name: 'Picture: Mountain walk', exact: true }).getByRole('img').waitFor();
     await swipe(80, 320);
@@ -4136,11 +4143,16 @@ const J = {
     await s.p.getByRole('button', { name: 'Create my account', exact: true }).click();
     if (await s.p.locator('.welcome,.hm').count()) throw Error('Teacher UI opened before account setup completed');
     await see(s.p, '.hm', 'signup opens the teacher home after setup');
-    await see(s.p, '.gs-line', 'new teacher can see Get started');
+    await see(s.p, '.hm-look', 'new teacher can try the demo class');
     console.log('Signup: profile confirmed and teacher home opened');
     const uid = await s.p.evaluate(() => sessionStorage.getItem('mockuid'));
     const profile = await s.p.evaluate(id => JSON.parse(localStorage.getItem('mockfs'))['users/' + id], uid);
     if (profile.role !== 'teacher' || profile.displayName !== 'New Teacher') throw Error('New teacher profile was not confirmed');
+    // The rest of the steps follow the first class.
+    if (await s.p.locator('.gs-line').count()) throw Error('Get started repeats the first step on the first Home');
+    await s.p.evaluate(id => { const f = JSON.parse(localStorage.getItem('mockfs')); f['classes/first-class'] = { teacherId: id, name: 'My first class', level: 'B1', status: 'active', themeColor: 'flame', learnerCount: 0, joinCode: 'FIRST1' }; localStorage.setItem('mockfs', JSON.stringify(f)); }, uid);
+    await s.p.goto(BASE + '/');
+    await see(s.p, '.gs-line', 'new teacher can see Get started');
     await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
     await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
     await s.p.waitForURL('**/collab');
@@ -4666,7 +4678,7 @@ const J = {
       await axe(s.p, 'Class invitation', A11Y_FOUND);
       if (process.env.SHOT) await s.p.screenshot({ path: process.env.SHOT });
       await card.getByRole('button', { name: yes ? 'Accept' : 'Decline', exact: true }).click();
-      if (yes) { await card.waitFor({ state: 'detached' }); await s.p.locator('.cw-cover').waitFor(); }
+      if (yes) { await card.waitFor({ state: 'detached' }); await s.p.locator('.cw-top').waitFor(); }
       else { await s.p.waitForURL(/\/classes$/); await s.p.getByText('Asked class').waitFor({ state: 'detached' }); }
     }
     return s;
@@ -8740,13 +8752,19 @@ const J = {
     await card.getByRole('button', { name: `Open ${lesson}` }).waitFor();
     await s.p.waitForTimeout(200); if (await lines() !== '-L-') throw Error('Only the second time should have the lesson: ' + await lines());
     const itemAt = () => s.p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.mockfs)[`classes/${classId}/items/${itemId}`].schedule?.at ?? null, demo);
-    const one = (await saved()).find((x) => x.itemId); if (await itemAt() !== one.start) throw Error('The lesson should show the date it was chosen for.');
+    const [one, ...more] = await saved(), second = new Date(one.start); second.setDate(second.getDate() + 7);
+    if (await itemAt() !== +second) throw Error('The lesson should show the date it was chosen for.');
+    if (more.length || one.itemId || one.repeat?.count !== 3) throw Error('Choosing a lesson for one time should leave the session as it is.');
     await s.p.locator('.ttb-toast').getByRole('button', { name: 'Undo' }).click();
     await s.p.waitForFunction(() => document.querySelectorAll('.ttb-srow').length === 3 && [...document.querySelectorAll('.ttb-srow')].every((x) => x.innerText.includes('No lesson yet')));
     if (await itemAt() !== null) throw Error('Undo should take the lesson’s date away again.');
     // Changing the time still asks which.
     await rows.nth(1).click(); await card.getByRole('button', { name: 'Edit', exact: true }).click(); await s.p.locator('.ttb-scope').waitFor(); await s.p.keyboard.press('Escape');
-    // Home: one button, which says where it goes, and the class's card says it has no lesson.
+    // Home: the next lesson in the list, offered and not saved.
+    await s.p.goto(BASE + '/'); await s.p.locator('.hm-desk').getByText('the next lesson in your list').waitFor(); await s.p.locator('.hm-acts').getByRole('link', { name: 'Open the lesson' }).waitFor();
+    if (await itemAt() !== null || (await saved()).some((x) => x.itemId)) throw Error('Home saved the lesson it only offers.');
+    // Without a lesson: one button, which says where it goes, and the class's card says it has no lesson.
+    await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`classes/${classId}/items/`)) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, demo);
     await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('link', { name: 'Open the class' }).waitFor();
     if (await s.p.locator('.hm-acts').getByRole('button').count()) throw Error('Home has a second button to the same class.');
     await s.p.locator('.hm-cards').getByText('No lesson yet', { exact: true }).waitFor();

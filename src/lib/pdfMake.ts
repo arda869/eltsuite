@@ -102,12 +102,13 @@ export async function worksheetPdf(html: string, paper: 'A4' | 'Letter' | 'A5' =
   });
 }
 
-/** Pictures of the printed pages (the first `max`), for previews: the same layout as the PDF, as JPEGs. */
-export async function worksheetPictures(html: string, { max = Infinity, pixelRatio = 1, quality = 0.85 }: { max?: number; pixelRatio?: number; quality?: number } = {}): Promise<{ pages: string[]; count: number }> {
+/** Pictures of the printed pages (the first `max`), for previews: the same layout as the PDF, as JPEGs.
+ *  `start` measures something on the first page while it is laid out. */
+export async function worksheetPictures(html: string, { max = Infinity, pixelRatio = 1, quality = 0.85 }: { max?: number; pixelRatio?: number; quality?: number } = {}, start?: (page: HTMLElement) => number): Promise<{ pages: string[]; count: number; start?: number }> {
   return withLaidOutPages(html, async (pages, d) => {
-    const out: string[] = [];
+    const out: string[] = [], from = start?.(pages[0]); // measured before a fallback renderer can touch the page
     for (let i = 0; i < Math.min(max, pages.length); i++) out.push(await pagePicture(pages[i], d, i, pixelRatio, quality));
-    return { pages: out, count: pages.length };
+    return { pages: out, count: pages.length, ...(from === undefined ? {} : { start: from }) };
   });
 }
 

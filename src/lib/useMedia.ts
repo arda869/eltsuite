@@ -12,8 +12,9 @@ export function useMedia(q: string) {
   }, [q]);
   return on;
 }
-// Phones: teaching, marking and messages work; building lessons waits for a larger screen.
-export const PHONE = '(max-width: 640px)';
+// Phones, upright or on their side: teaching, marking and messages work; building lessons waits for a larger screen.
+// This is the one place that says what a phone is. In CSS it is html[data-phone] (lib/viewport.ts keeps it).
+export const PHONE = '(max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
 export const usePhone = () => useMedia(PHONE);
 // Narrower than this, a document's tabs and comments are panels over the page (a phone or an upright tablet).
 export const NARROW = '(max-width: 860px)';

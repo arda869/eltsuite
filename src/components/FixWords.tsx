@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
-import { useBackCloses } from '../lib/backStep';
-import { usePullDown } from '../lib/pullDown';
+import { useBackCloses, usePullDown } from '../lib/touch';
 import { lineAt, wordsBox } from './FixSpot';
 import { showDone } from './UndoToast';
 import './fix-words.css';

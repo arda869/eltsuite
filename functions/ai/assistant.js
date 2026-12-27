@@ -19,7 +19,7 @@ import { resourceAdapt } from './resource-adapt.js';
 import { resourceHubImportDraft, resourceHubImportStatus } from './resource-import.js';
 import { generateChecked } from './recovery.js';
 import { taskMediaContext, taskMediaGuidance, checkTaskMediaPlan, prepareActivityAssets } from './task-media.js';
-import { mediaRequests, mediaInstructions } from './media-contract.js';
+import { askBegins, looseBegins, mediaRequests, mediaInstructions, messyLines } from './media-contract.js';
 import { listeningAgain, listeningFacts } from './listening-again.js';
 import { scriptRules } from '../speech/ways.js';
 import { collectMemories, selectedMemories } from './memories.js';
@@ -173,7 +173,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (!['outline', 'plan', 'activities'].includes(d.action) || !id(d.requestId)) fail('Choose a generation action.');
   if (!model.value()) throw new HttpsError('failed-precondition', 'Choose a model on the server before enabling generation.');
   try { checkModel(model.value()); } catch (e) { throw new HttpsError('failed-precondition', e.message); }
-  const way=brief.listeningWay,wayRules=way?'\n'+scriptRules(way):'';
+  const way=brief.listeningWay,wayRules=way?'\n'+scriptRules(way)+(way==='messy'?'\n'+messyLines:''):'';
   let revision;try{revision=revisionInput(d,brief,cls.get('kind')==='training');}catch(e){fail(e.message);}
   if(revision&&d.action==='plan'){d.outline=outlineFromPlan(revision.current);d.approved=true;}
   if (d.action === 'plan') {
@@ -235,7 +235,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   try {
     const shownApproved=d.action==='plan'?d.outline:d.plan;
     showLessonWork({action:d.action,approved:shownApproved,current:revision?.current??null,level:brief.level,evidence});
-    const schema=generationSchema(d.action==='outline'?outlineSchema:d.action==='activities'?(cls.get('kind')==='training'?trainingActivitySchema:activitySchema):planSchema);
+    const schema=generationSchema(d.action==='outline'?outlineSchema:d.action==='activities'?(way==='messy'?askBegins:x=>x)(cls.get('kind')==='training'?trainingActivitySchema:activitySchema):planSchema);
     const contract=stageContract(d.action,schema,d.action==='plan'?d.outline:d.plan);
     const reserveExtra = () => db.runTransaction(async tx => {
       const [b,j,q,g]=await Promise.all([tx.get(budget),tx.get(job),tx.get(quota),tx.get(globalQuota)]);
@@ -305,7 +305,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
           const revised=await generate({apiKey:undefined,model:model.value(),schema:revisionSchema,name:'editorial_repair',timeoutMs:Math.min(180000,remaining),
           input:{brief,creationType,classMedia:payload.classMedia,sourceEvidence:sources,classProfile:payload.classProfile,requestedChanges:revision?.instructions??'Repair every reported editorial defect while keeping all correct content.',currentDraft:value,editorialReview:review},
           instructions:editorialStandard+'\n'+mediaInstructions+'\n'+revisionInstructions+'\nRepair all reported defects and criteria below 4. Use targeted replacements. Preserve approved stage IDs, order, titles, aims, participation patterns and minutes. Preserve all correct content and source attributions. Fix dependent answer keys and scripts together. Do not merely claim a fix in notes.'+(d.action==='activities'?wayRules:'')});
-          try {const patched=applyRevision(value,revised.value,schema);return {...revised,value:d.action==='plan'?preserveStageContract(patched,revision?revision.current:d.outline,revision?['id','minutes']:undefined):patched};} catch(cause) {const error=new GenerationError('editorial_patch');error.detail=String(cause.message||'Invalid replacement').slice(0,500);error.usage=revised.usage;throw error;}
+          try {const patched=applyRevision(value,revised.value,looseBegins(schema));return {...revised,value:d.action==='plan'?preserveStageContract(patched,revision?revision.current:d.outline,revision?['id','minutes']:undefined):patched};} catch(cause) {const error=new GenerationError('editorial_patch');error.detail=String(cause.message||'Invalid replacement').slice(0,500);error.usage=revised.usage;throw error;}
         },
         check: value => {
           if(d.action!=='activities')validate(schema,value);

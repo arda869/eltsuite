@@ -1,6 +1,5 @@
 import { Window } from '../../components/Window';
-import { useBackCloses } from '../../lib/backStep';
-import { usePullDown } from '../../lib/pullDown';
+import { useBackCloses, usePullDown } from '../../lib/touch';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 

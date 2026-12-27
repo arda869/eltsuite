@@ -1,12 +1,10 @@
-import { usePullDown } from '../lib/pullDown';
-import { PageSwipe } from '../lib/pageSwipe';
+import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
 import { ActivitySideSlot } from '../communicative/sideSlot';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WinPopOutIcon } from './Window';
 import { keyWithSame, shownAnswers, shownContent, shownKey } from '../lib/keptPlaces';
-import { byTouch } from '../lib/touch';
 import { calAttrs, calendarResponseText } from '../lib/calendar';
 import { clockResponseText } from '../lib/clock';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';

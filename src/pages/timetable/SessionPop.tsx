@@ -59,6 +59,7 @@ type Props = {
   o: Occurrence;
   c?: ClassDoc;
   uid: string;
+  name: string; // what this time is called
   item?: Item;
   online: boolean; // taught online: the only time video is offered
   waiting: Presence[];
@@ -76,7 +77,7 @@ type Props = {
 
 // A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
 // video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
-export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete }: Props) {
+export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete }: Props) {
   const s = o.s;
   const isClass = s.kind === 'class';
   const people = isClass ? [] : [s.owner, ...(s.attendees ?? [])].filter((k) => k && k !== uid);
@@ -90,7 +91,7 @@ export function SessionPop({ o, c, uid, item, online, waiting, groupSetId, learn
   const tasks = item?.taskCount ?? 0;
   // The class’s name comes first; the session's own title, only when it says something else.
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
-  const own = isClass && s.title && s.title !== c?.name && s.title !== item?.title ? s.title : '';
+  const own = isClass && name && name !== c?.name && name !== item?.title ? name : '';
   const link = joinUrl(s);
   const go = sessionGo(s, item, online);
   return (

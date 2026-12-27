@@ -43,12 +43,12 @@ function ForTeacher({ uid }: { uid: string }) {
   const here = ready && !!prefs?.bar && of('schwa').on && !sharing, first = here && !!prefs?.first;
   useEffect(() => { setSchwa(here ? { on: true, first } : { on: false, first: false, now: { mode: 'doze' } }); }, [here, first]);
   useEffect(() => () => setSchwa({ on: false, first: false, now: { mode: 'doze' } }), []);
-  useEffect(() => { if (first && prefs) void import('./watch').then((m) => m.tellWatch({ kept: prefs.kept, busy })); }, [first, prefs, busy]);
-  useEffect(() => { if (first && prefs) void import('./watch').then((m) => m.arrived(pathname)); }, [first, prefs, pathname]);
+  useEffect(() => { if (first && prefs) void import('./watch').then((m) => m.tellWatch({ kept: prefs.kept, busy })).catch(() => {}); }, [first, prefs, busy]);
+  useEffect(() => { if (first && prefs) void import('./watch').then((m) => m.arrived(pathname)).catch(() => {}); }, [first, prefs, pathname]);
   useEffect(() => {
     if (!first) return;
     let last = 0;
-    const active = () => { const t = Date.now(); if (t - last < 500) return; last = t; void import('./watch').then((m) => m.tellWatch({ input: t })); };
+    const active = () => { const t = Date.now(); if (t - last < 500) return; last = t; void import('./watch').then((m) => m.tellWatch({ input: t })).catch(() => {}); };
     const press = (e: PointerEvent) => {
       active();
       const at = e.target as Element | null;

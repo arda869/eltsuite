@@ -1,6 +1,5 @@
 import { useRef, type RefObject } from 'react';
 import { byTouch, glide, useSwipe } from './touch';
-import './row-swipe.css';
 
 // A row of a list goes to the left under a finger, and what that does shows in the room it leaves (its words are
 // data-swipe-does, drawn by row-swipe.css). Let go early, it goes back. The row's ••• has the same thing in it.

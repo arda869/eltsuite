@@ -1,5 +1,5 @@
 import { useLeaving } from '../lib/leaving';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState } from 'react';
 import { LearnerNews } from './LearnerNews';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isLive, liveRef, setLive, type LiveState } from '../lib/live';
 import { callStartError, NoRoomError, takeRoom, useOpenCall } from '../lib/calls';
-import { isNow, occurrences, useClassSessions } from '../lib/sessions';
+import { isNow, isSeries, occurrences, useClassSessions } from '../lib/sessions';
 import { joinClassVideo, VideoButton } from './VideoCall';
 import { quietNow } from '../lib/status';
 import { tell } from '../lib/ask';
@@ -34,7 +34,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
   const opened = useRef(false);
   useEffect(() => {
     if (only || !teachingHere || opened.current || !c.video?.url) return; // the one in the bar does the work
-    const now = occurrences(sessions, Date.now() - 6 * 3600e3, Date.now() + 3600e3).find((o) => isNow(o, 20) && o.s.online && (!o.s.itemId || o.s.itemId === itemId));
+    const now = occurrences(sessions, Date.now() - 6 * 3600e3, Date.now() + 3600e3).find((o) => isNow(o, 20) && o.s.online && (isSeries(o.s) || !o.s.itemId || o.s.itemId === itemId));
     if (now && !open) {
       opened.current = true;
       void joinClassVideo(c, true);

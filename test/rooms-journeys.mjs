@@ -117,6 +117,8 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       need(!(await p.locator('.suite-topbar').getByRole('button', { name: /video|camera|microphone|leave|record/i }).count()), `The call's controls are in the live bar at ${width} px`);
     }
     // Words being typed stay, and the call isn't joined again, when the video comes first and back.
+    // Empty notes are folded to their bar while teaching.
+    await p.locator('.pn-closed').click();
     await p.getByText('Add notes').click(); await p.locator('.pn-body .ProseMirror').focus(); await p.keyboard.type('Remember the date');
     await pane.getByRole('button', { name: 'Video first' }).click(); await p.locator('.rm-stage').waitFor();
     await axe(p, 'Rooms: video first', out);

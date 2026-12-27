@@ -100,6 +100,22 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 @keyframes st-fly-r { to { transform: translateX(60%) rotate(10deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .st-fc-card, .st-fc-card.fly-l, .st-fc-card.fly-r { animation: none; } }
 .st-fc-tools { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; gap: 4px; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--paper) 88%, transparent); }
+.st-way { position: absolute; z-index: 3; top: 12px; left: 50%; translate: -50% 0; padding: 6px 14px; border-radius: 999px; background: var(--accent-strong, var(--accent)); color: #fff; font: 700 15px/1.3 var(--sans); white-space: nowrap; opacity: 0; pointer-events: none; }
+.st-way.know { background: color-mix(in srgb, var(--right) 82%, #000); }
+[data-going='right'] > .st-way.know, [data-going='left'] > .st-way.learn { opacity: var(--sure, 0); }
+[data-going] > .st-fc-tools { opacity: 0; }
+/* What is pressed is 44 px, though what is drawn is smaller. */
+@media (hover: none) and (pointer: coarse) {
+  .st-say, .st-star { position: relative; } .st-say::after, .st-star::after { content: ''; position: absolute; inset: -7px; }
+  .st-fc-tools { gap: 14px; }
+  .fl-undo { position: relative; } .fl-undo::after { content: ''; position: absolute; inset: -14px -8px; }
+}
+/* A phone on its side: the whole card and both answers on the screen. */
+@media (max-height: 500px) {
+  .st-fc-card .fc.big { --fc-h: clamp(120px, calc(100dvh - 246px), 390px); }
+  .st-table { gap: 8px; padding: 0; } .st-table > .st-sort { margin-top: 4px; }
+  .deck-page:has(.st-fc-card) { margin-top: 0; } .st:has(.st-fc-card) { padding-top: 0; gap: 8px; }
+}
 .st-sort { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 16px; width: min(620px, 92vw); }
 .st-sort-b { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border: 1.5px solid; border-radius: 12px; background: var(--paper); font: 700 14px var(--sans); cursor: pointer; }
 .st-sort-b.learn { border-color: color-mix(in srgb, var(--accent) 70%, var(--paper)); color: var(--accent-text); }

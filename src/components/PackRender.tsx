@@ -1,5 +1,6 @@
 import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
+import { carry } from '../lib/touch';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, scorePack, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
@@ -161,6 +162,7 @@ function Categorise({ id, data, value, onChange, result, locked, num, hideAnswer
       draggable={!locked}
       disabled={locked && !result}
       onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))}
+      onPointerDown={(e) => !locked && carry(e, { onto: '.pq-col, .pq-pool', within: e.currentTarget.closest('.pq-cat-q'), start: () => setPicked(i), drop: (to) => { if (to) put(i, to.matches('.pq-pool') ? -1 : [...to.parentElement!.children].indexOf(to)); else setPicked(null); } })}
       onClick={() => !locked && (a[i] >= 0 && picked === null ? put(i, -1) : setPicked(picked === i ? null : i))}
     >
       <ListWords attrs={attrs} list="item" text={items[i]} classId={classId} />
@@ -336,6 +338,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
             <button
               key={i}
               type="button"
+              data-pin={i}
               className={'pq-pin' + (a[i] >= 0 ? ' filled' : '') + (picked !== null ? ' ready' : '') + st}
               style={{ left: `${p.x}%`, top: `${p.y}%` }}
               disabled={locked}
@@ -354,7 +357,7 @@ function LabelQ({ id, data, value, onChange, result, locked, num, classId = '', 
         <div className="pq-pool">
           {labels.map((l, i) =>
             a.includes(i) ? null : (
-              <button key={i} type="button" className={'bank-word' + (picked === i ? ' picked' : '')} disabled={locked} draggable={!locked} onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))} onClick={() => setPicked(picked === i ? null : i)}>
+              <button key={i} type="button" className={'bank-word' + (picked === i ? ' picked' : '')} disabled={locked} draggable={!locked} onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))} onPointerDown={(e) => !locked && carry(e, { onto: '.pq-pin', within: e.currentTarget.closest('.pq-label-q'), start: () => setPicked(i), drop: (to) => { if (to) place(Number(to.dataset.pin), i); else setPicked(null); } })} onClick={() => setPicked(picked === i ? null : i)}>
                 <ListWords attrs={attrs} list="label" text={l} classId={classId} />
               </button>
             ),
@@ -424,6 +427,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
                 <button
                   key={k}
                   type="button"
+                  data-gap={g}
                   className={'pq-gslot' + (a[g] >= 0 ? ' filled' : '') + (picked !== null ? ' ready' : '') + st}
                   disabled={locked}
                   onClick={() => (picked !== null ? place(g, picked) : a[g] >= 0 && onChange?.(a.map((x, i) => (i === g ? -1 : x))))}
@@ -448,6 +452,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
               disabled={locked}
               draggable={!locked}
               onDragStart={(e) => (e.dataTransfer.setData('text/plain', String(i)), setPicked(i))}
+              onPointerDown={(e) => !locked && carry(e, { hold: 260, onto: '.pq-gslot', within: e.currentTarget.closest('.pq-gapped-q'), start: () => setPicked(i), drop: (to) => { if (to) place(Number(to.dataset.gap), i); else setPicked(null); } })}
               onClick={() => setPicked(picked === i ? null : i)}
             >
               <span className="letter">{L[i]}</span>

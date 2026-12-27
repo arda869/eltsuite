@@ -1,5 +1,5 @@
 import { searchOpened, useSchwaSearch } from '../schwa/hooks';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';

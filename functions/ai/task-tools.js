@@ -10,7 +10,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { generate } from './provider.js';
 import { activitySchema, activityInstructions, checkActivities, nativeTask, taskCreationSchema, taskCreationCatalogue } from './activities.js';
 import { taskMediaContext, checkTaskMediaPlan, prepareActivityAssets, taskMediaGuidance } from './task-media.js';
-import { mediaRequests } from './media-contract.js';
+import { askBegins, mediaRequests, messyLines } from './media-contract.js';
 import { listeningAgain, listeningFacts } from './listening-again.js';
 import { isWay } from '../speech/ways.js';
 import { scriptRules } from '../speech/ways.js';
@@ -195,6 +195,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   else {
     const training=cls.get('kind')==='training';
     schema=d.mode==='next'?taskCreationSchema(training):structuredClone(training?trainingActivitySchema:activitySchema);
+    if(way==='messy')schema=askBegins(schema);
     const taskSchema=schema.properties.tasks.items;
     schema.properties.tasks.maxItems=1;
     taskSchema.properties.roles.maxItems=0;
@@ -208,7 +209,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   if(input.isFirstActivity)instructions+='\nThis lesson has no previous activities. Create a self-contained first activity using the teacher direction, lesson title, level and class goals. Supply all input and instructions it needs. Use any supplied classMedia when relevant. Do not assume the class has covered it before. Offer two distinct appropriate starting points when asked for ideas.';
   if(input.includeImage)instructions+='\nThe teacher requested a picture learners will use in this activity. Include exactly one image in mediaPlan. Use an existing Resources picture only when its metadata fits the task; otherwise request a new illustration or licensed photograph. Give learners a concrete action with the image. Do not claim the picture is already prepared; it must finish preparing before the activity is added.';
   instructions+='\n'+taskMediaGuidance;
-  if(way)instructions+='\n'+scriptRules(way);
+  if(way)instructions+='\n'+scriptRules(way)+(way==='messy'?'\n'+messyLines:'');
   const checkValue=value=>{
    if(d.mode==='edit')applyTaskTextEdits(selected,value);
    else if(d.mode==='answers'){const seen=new Set();for(const e of value.entries){const m=missing.find(x=>x.taskId===e.taskId&&x.questionId===e.questionId);if(!m||seen.has(e.taskId+':'+e.questionId))throw Error('Return only missing answers, once per question.');seen.add(e.taskId+':'+e.questionId);checkedKey(taskQuestions(scope.find(t=>t.id===e.taskId).content).get(e.questionId),JSON.parse(e.answerJson));}}

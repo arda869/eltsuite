@@ -1,5 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { E, T, lessMotion } from './motion';
+export { useBackCloses } from './backStep';
+export { usePullDown } from './pullDown';
+export { useRowSwipe } from './rowSwipe';
+export { usePageSwipe, PageSwipe } from './pageSwipe';
 
 /* Fingers on the page, one way everywhere. Mouse and keyboard are left alone: each of these only adds to a button.
 
@@ -9,7 +13,10 @@ import { E, T, lessMotion } from './motion';
      carry(e, …)       from onPointerDown: a thing is picked up, goes with the finger and is put down on a place.
                        With `hold` it is picked up after that long (a line of a list), so a quick move still scrolls
      glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
-     useBackCloses()   the phone's Back closes what is open over the page, not the page
+     useBackCloses()   the phone's Back closes what is open over the page, the newest first, not the page (backStep.ts)
+     usePullDown()     a sheet at the foot of the screen goes down with the finger and closes (pullDown.ts)
+     useRowSwipe()     a row of a list to the left does one thing of its menu (rowSwipe.ts)
+     usePageSwipe()    sideways is the next or the one before: a day, a task, a learner's work (pageSwipe.tsx)
 
    The first four give back a function that takes them away. In React: useEffect(() => swipe(ref.current!, {…}), []).
    What swipe leaves alone: the screen's edges (Back is the phone's), an up and down scroll, a page made larger, words
@@ -248,27 +255,6 @@ export function glide(el: HTMLElement, { from, to, time = T.move }: { from: Keyf
   run.onfinish = end;
   window.setTimeout(end, time + 120);
 }
-
-/** Back closes what is open (a picture, a sheet) and leaves the page where it is. Closed another way, its step in the
-    browser's history goes too. One step serves one after another (the next picture). */
-export function useBackCloses(open: boolean, close: () => void) {
-  const now = useRef(close);
-  now.current = close;
-  useEffect(() => {
-    if (!open) return;
-    backUsers++;
-    if (!history.state?.over) history.pushState({ ...(history.state ?? {}), over: 1 }, '');
-    let gone = false;
-    const pop = () => { if (!history.state?.over) { gone = true; now.current(); } };
-    window.addEventListener('popstate', pop);
-    return () => {
-      window.removeEventListener('popstate', pop);
-      backUsers--;
-      if (!gone) window.setTimeout(() => { if (!backUsers && history.state?.over) history.back(); }, 0);
-    };
-  }, [open]);
-}
-let backUsers = 0;
 
 /** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */
 export const byTouch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;

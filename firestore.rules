@@ -144,7 +144,8 @@ service cloud.firestore {
     match /resourceHubPreviews/{id} {
       allow read: if isTeacher() || isOwner();
       allow create, update: if isOwner()
-        && request.resource.data.keys().hasOnly(['pages', 'count', 'edition', 'madeAt', 'look', 'print'])
+        && request.resource.data.keys().hasOnly(['pages', 'count', 'start', 'edition', 'madeAt', 'look', 'print'])
+        && (!('start' in request.resource.data) || (request.resource.data.start is number && request.resource.data.start >= 0 && request.resource.data.start <= 1))
         && request.resource.data.pages is list && request.resource.data.pages.size() <= 2
         && request.resource.data.count is int && request.resource.data.edition is int && request.resource.data.madeAt is int;
       allow delete: if isOwner();

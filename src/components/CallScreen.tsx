@@ -1,5 +1,5 @@
 import { copyText } from '../lib/copyText';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';

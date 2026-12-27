@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { useLeaving } from '../lib/leaving';
 
 // Where the pointer was last moved to or pressed.

@@ -1,5 +1,6 @@
 import type { Project, Track, Line, Clip, Spoken } from './mix';
-import { ROOM, roomSound, type Way } from '../../functions/speech/ways.js';
+import { NOISE_GAIN, ROOM, roomSound, type Way } from '../../functions/speech/ways.js';
+import { breaksOff } from '../../functions/speech/talk.js';
 import { projectLen } from './mix';
 import type { SpeechTake } from './speech';
 export type SpeechInsertion = { speakerId: string; speaker: string; text: string; gap: number; take: SpeechTake; /** How it was said, kept with the line. */ ai?: Omit<Spoken, 'src' | 'said'> };
@@ -15,7 +16,7 @@ export function atRate(take: SpeechTake, rate: number): Float32Array {
 /** The room's sound, again and again from one moment to another. */
 export function roomClips(from: number, to: number, src: string, long: number, id: () => string): Clip[] {
   const clips: Clip[] = [];
-  for (let at = from; at < to - 0.05; at += long) clips.push({ id: id(), src, a: 0, b: Math.min(long, to - at), at, gain: 1, fx: '', fadeIn: at === from ? 0.3 : 0, fadeOut: to - at <= long ? Math.min(0.5, (to - at) / 2) : 0 });
+  for (let at = from; at < to - 0.05; at += long) clips.push({ id: id(), src, a: 0, b: Math.min(long, to - at), at, gain: 1, fx: '', fadeIn: at === from ? 0.3 : 0, fadeOut: to - at <= long + 0.05 ? Math.min(0.5, (to - at) / 2) : 0 });
   return clips;
 }
 /** A quiet room from one moment to another, on a track of its own: the same sound, repeated. */
@@ -31,6 +32,7 @@ export function speechTimeline(project: Project, rows: SpeechInsertion[], rate: 
   let cursor = start ?? projectLen(project), previousStart = cursor;
   const tracks: Track[] = [], lines: Line[] = [], sources: { id: string; name: string; samples: Float32Array }[] = [];
   const bySpeaker = new Map<string, Track>();
+  let host: { clip: Clip; text: string } | undefined; // the turn a listener’s noise doesn’t take
   rows.forEach((row, i) => {
     let track = bySpeaker.get(row.speakerId);
     if (!track) {
@@ -41,11 +43,15 @@ export function speechTimeline(project: Project, rows: SpeechInsertion[], rate: 
     previousStart = at;
     const samples = atRate(row.take, rate);
     const src = id(), duration = samples.length / rate;
-    const clip: Clip = { id: id(), src, a: 0, b: duration, at, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 };
+    // A listener’s noise is quieter, and whoever is cut off drops away. Only where they really are over each other.
+    const over = i > 0 && at < cursor - 0.001, noise = over && row.ai?.begins === 'over';
+    const clip: Clip = { id: id(), src, a: 0, b: duration, at, gain: noise ? NOISE_GAIN : 1, fx: '', fadeIn: 0, fadeOut: 0 };
     track.clips.push(clip);
+    if (over && host && row.ai?.begins === 'cuts' && breaksOff(host.text)) host.clip.fadeOut = Math.min(host.clip.b, cursor - at);
+    if (!noise) host = { clip, text: row.text };
     lines.push({ id: id(), text: row.text, who: row.speaker, track: track.id, a: at, b: at + duration, ...(row.ai ? { ai: { ...row.ai, src, said: row.text } } : {}) });
     sources.push({ id: src, name: `${row.speaker} · ${row.text.slice(0,50)}`, samples });
-    cursor = at + duration;
+    cursor = Math.max(cursor, at + duration);
   });
   const firstVoice = project.tracks.find(t => t.kind === 'voice')?.id;
   if (start !== undefined) for (const track of [...tracks]) {

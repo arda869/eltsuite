@@ -1,5 +1,5 @@
 import { useLeaving } from '../lib/leaving';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { useEffect, useState, type RefObject, useRef } from 'react';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { canLearnerAdd } from '../lib/notebook';

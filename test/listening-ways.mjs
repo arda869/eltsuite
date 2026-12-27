@@ -96,6 +96,28 @@ try {
   const one = (await media()).find((m) => m.title === 'At the station, line 2 (Natural)'); assert.equal(one.way, 'natural'); assert.deepEqual(JSON.parse(one.project).project.lines.map((l) => l.text), [LINES[1]]);
   pass('the whole recording and one line, made again beside the first');
 
+  // ---------------------------------------------------- a calm recording made Fast and messy, and back
+  const open = async (title) => { const m = (await media()).find((x) => x.title === title); const file = await p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([, v]) => v?.home?.mediaId === id)[0].split('/').pop(), m.id); await p.goto(`${BASE}/media/recording/${file}`); await p.locator('.daw-lcd').waitFor(); await tab(p, 'Sound').click(); await p.locator('.lt .el-fold-top', { hasText: 'Another way of speaking' }).click(); await button('Make it again as…').click(); await win.waitFor(); };
+  await p.evaluate(() => localStorage.setItem('mockVoiceByLength', '1')); await open('At the station (Careful)');
+  await win.getByRole('radio', { name: 'Fast and messy' }).click(); assert.match(await win.innerText(), /People hesitate, cut in and talk over each other, so the words change a little\. The facts stay the same\./);
+  assert.equal(await win.getByRole('button', { name: /^Make it again/ }).count(), 0, 'the script comes first'); await shot('12-messy-first');
+  const paid = Number(await stored('mockVoiceCallCount')); await win.getByRole('button', { name: /^Write the new script/ }).click();
+  const script = win.getByRole('list', { name: 'The new script' }); await script.waitFor(); assert.equal(Number(await stored('mockVoiceCallCount')), paid, 'nobody has spoken yet');
+  assert.deepEqual(JSON.parse(await stored('mockRewrite')).lines.map((l) => l.text), LINES);
+  const shown = await script.getByRole('listitem').allInnerTexts(); assert(shown.some((t) => /\(at the same time\)$/.test(t)) && shown.some((t) => /\(cuts in\)$/.test(t)), shown.join('\n'));
+  await shot('13-messy-script'); await axe('[role=dialog]', 'the new script');
+  assert.match(await win.getByRole('button', { name: /^Make it again/ }).innerText(), new RegExp(`${shown.length}`), 'the button says what the voices cost');
+  await win.getByRole('button', { name: /^Make it again/ }).click(); await win.waitFor({ state: 'hidden' }); assert.equal(Number(await stored('mockVoiceCallCount')), paid + shown.length);
+  const messyOne = JSON.parse((await media()).find((m) => m.title === 'At the station (Fast and messy)').project).project;
+  assert.equal(messyOne.lines.length, shown.length); assert(messyOne.lines.some((l) => l.ai.begins === 'over')); assert(messyOne.tracks.some((t) => t.clips.some((c) => c.gain === 0.6)), 'a noise is quieter'); assert(messyOne.tracks.some((t) => t.room));
+  { const noise = messyOne.lines.find((l) => l.ai.begins === 'over'); assert(messyOne.lines.some((l) => l.track !== noise.track && l.a < noise.a && l.b > noise.b), 'inside the other person’s line'); }
+  await open('At the station (Fast and messy)'); await win.getByRole('radio', { name: 'Fast and messy' }).click(); assert.match(await win.innerText(), /the voices say them again/); assert.equal(await win.getByRole('button', { name: /^Write the new script/ }).count(), 0);
+  await win.getByRole('radio', { name: 'Natural' }).click(); assert.match(await win.innerText(), /go back to how they were/); await win.getByRole('button', { name: /^Make it again/ }).click(); await win.waitFor({ state: 'hidden' });
+  assert.deepEqual(JSON.parse((await media()).find((m) => m.title === 'At the station (Natural)').project).project.lines.map((l) => l.text), LINES, 'the first words come back');
+  await open('At the station (Careful)'); await p.evaluate(() => localStorage.setItem('mockRewriteFail', '1')); await win.getByRole('radio', { name: 'Fast and messy' }).click(); await win.getByRole('button', { name: /^Write the new script/ }).click(); await script.waitFor(); assert.match(await win.getByRole('status').first().innerText(), /We couldn’t write it with AI just now/); await shot('14-made-in-code');
+  await p.evaluate(() => localStorage.removeItem('mockVoiceByLength')); await p.keyboard.press('Escape');
+  pass('a calm recording gets a messy script to read first, and its first words come back');
+
   // ---------------------------------------------------- a task with AI
   await p.evaluate(async () => { const { db } = await import('/src/lib/firebase.ts'), { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc(db, 'aiPilot', 'teacher1'), { enabled: true }); });
   // The recording a lesson was made with is kept in its class.

@@ -63,7 +63,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-side li button.is-coll span { white-space:normal; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .hb-side .hb-side-kick { margin:16px 10px 8px; color:var(--muted); font:600 12.5px var(--sans); }
 .hb-side-levels { display:flex; flex-wrap:wrap; gap:4px; padding:0 10px 4px; }
-.hb-side-levels button, .hb-level { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 12px var(--sans); letter-spacing:.02em; white-space:nowrap; }
+.hb-side-levels button { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 12px var(--sans); letter-spacing:.02em; white-space:nowrap; }
 .hb-side-levels button { height:30px; padding:0 8px; border-radius:15px; }
 .hb-side-levels button:hover { background:color-mix(in srgb, var(--lv) 26%, #fff); }
 .hb-side-levels button.on { background:color-mix(in srgb, var(--lv) 60%, #1f1d1a); color:#fff; }
@@ -129,27 +129,12 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-actions .hb-btn svg { color:inherit; }
 .hb-actions .hb-save-mark { position:static; width:36px; height:36px; border:1px solid rgba(51,48,44,.16); border-radius:10px; box-shadow:none; }
 
-/* Real pages: the activity's own printed page, the top of it on a card, two fanned, or a small one. */
-.hb-pic { position:relative; display:block; width:100%; height:100%; overflow:hidden; background:#ecebe7; }
-.hb-paper { position:absolute; display:block; overflow:hidden; border-radius:2px; background:#fff; box-shadow:0 1px 5px rgba(38,36,32,.16); }
-.hb-paper img { display:block; width:100%; height:auto; user-select:none; }
-.hb-paper-blank { display:block; width:100%; aspect-ratio:210/297; background:linear-gradient(#ecebe7 0 10%, #fff 10%); }
-.hb-pic.is-loading .hb-paper-blank { background:linear-gradient(100deg,#fff 40%,#f6f5f2 50%,#fff 60%) 0 0/200% 100%; animation:hb-shimmer 1.4s linear infinite; }
-@keyframes hb-shimmer { to { background-position:-200% 0; } }
-@media (prefers-reduced-motion:reduce) { .hb-pic.is-loading .hb-paper-blank { animation:none; } }
-.hb-pic.is-card .front { left:7%; right:7%; top:12px; }
-.hb-pic.is-fan .hb-paper { width:62%; }
-.hb-pic.is-fan .front { left:20%; top:16px; transform:rotate(-2deg); z-index:1; }
-.hb-pic.is-fan .back { left:30%; top:26px; transform:rotate(4deg); }
-.hb-pic.is-thumb { width:30px; height:42px; border-radius:3px; background:#fff; box-shadow:0 0 0 1px rgba(51,48,44,.12); }
-.hb-pic.is-thumb .front { inset:0; box-shadow:none; border-radius:0; }
-
 /* An activity card */
 .hb-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; }
 .hb-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .hb-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid rgba(51,48,44,.1); border-radius:12px; background:#fff; }
 .hb-card:hover { border-color:rgba(51,48,44,.2); }
-.hb-card-art { position:relative; flex:none; height:150px; }
+.hb-card-art { flex:none; height:160px; }
 .hb-card-open { display:block; width:100%; height:100%; padding:0; border:0; background:none; }
 .hb-save-mark { position:absolute; top:8px; right:8px; z-index:2; display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:8px; background:#fff; color:#4b4741; box-shadow:0 1px 2px rgba(0,0,0,.1); }
 .hb-save-mark:hover { color:var(--hb-ink); background:var(--hb-tint); }
@@ -164,7 +149,8 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 .hb-card h3 button:focus-visible { outline:none; }
 .hb-card:has(h3 button:focus-visible) { outline:2px solid var(--hb-olive); outline-offset:2px; }
 .hb-card-do { flex:1; margin:0 0 10px; color:#66615b; font:400 12.5px/1.4 var(--sans); }
-.hb-card .hb-meta { gap:8px; font-size:12px; }
+.hb-card .hb-meta { gap:8px; padding-right:36px; font-size:12px; }
+.hb-card .hb-save-mark { top:auto; right:8px; bottom:8px; box-shadow:none; }
 
 /* Rows: Most used this month (numbered) and the list view. */
 .hb-rows { margin:0; padding:0; list-style:none; overflow:hidden; border:1px solid rgba(51,48,44,.1); border-radius:12px; }
@@ -237,7 +223,7 @@ html:root .shell.rh-app-shell > .topbar.suite-topbar { width:calc(100% + var(--s
 :root[data-theme='dark'] .rh-app-shell :is(.hb-panel, .hb-side, .hb-card, .hb-rows, .hb-pick, .hb-btn, .hb-icon-btn, .hb-save-mark) { background:var(--paper); border-color:var(--hair); color:var(--ink); }
 :root[data-theme='dark'] .rh-app-shell :is(.hb-head p, .hb-pick-note, .hb-meta, .hb-card-do, .hb-lrow-main small, .hb-coll-head p, .hb-row-sub, .hb-side li button em) { color:var(--muted); }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button { color:var(--ink); }
-:root[data-theme='dark'] .rh-app-shell :is(.hb-side-levels button, .hb-level) { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
+:root[data-theme='dark'] .rh-app-shell .hb-side-levels button { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
 :root[data-theme='dark'] .rh-app-shell .hb-side-levels button:hover { background:color-mix(in srgb, var(--lv) 38%, var(--paper)); }
 :root[data-theme='dark'] .rh-app-shell .hb-side-levels button.on { background:color-mix(in srgb, var(--lv) 70%, var(--paper)); color:#fff; }
 :root[data-theme='dark'] .rh-app-shell .hb-side li button.on, :root[data-theme='dark'] .rh-app-shell .hb-btn.primary { background:var(--hb-olive); border-color:var(--hb-olive); color:#fff; }

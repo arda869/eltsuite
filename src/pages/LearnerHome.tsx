@@ -5,11 +5,11 @@ import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
 import { SharedRecordings } from '../components/Recordings';
-import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
+import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -22,7 +22,7 @@ import { isProxyTab } from '../lib/proxy';
 import { useThreads, useUnreadThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
-import { carryOnOf, dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
+import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
@@ -133,12 +133,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const carryOn = carryOnOf(visible.filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
-  // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
-  const nextLesson = useMemo(() => nextLessonOf(itemsData ?? [], topicsData ?? [], Date.now()), [itemsData, topicsData]);
-  const soon = !!nextLesson && nextLesson.schedule!.at - Date.now() < 15 * 60000;
-  // The next class in the timetable, with its video room when it is online.
+  // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
+  // online, or a lesson with a time of its own. Only lessons shown to learners. In the learner's own time zone.
   const sessions = useClassSessions(classId);
-  const nextSession = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 21 * 864e5).find((o) => o.end > Date.now());
+  const next = comingUp(sessions, { [classId ?? '']: visible })[0], nextSession = next?.o, nextLesson = next?.item;
+  const soon = !!nextLesson && next!.at - Date.now() < 15 * 60000;
   const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || (!!liveNow && hasVideoRoom(modeOfItem(liveNow))) || (c.meeting.visibility === 'before15' && soon && !!nextLesson && hasVideoRoom(modeOfItem(nextLesson))));
   // Only an online lesson has a call; a link the teacher typed for one lesson always shows.
   const nextOnline = !!nextLesson && hasVideoRoom(modeOfItem(nextLesson));
@@ -198,12 +197,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {nextSession && !liveNow && (!nextLesson || nextSession.start <= nextLesson.schedule!.at || nextSession.s.itemId === nextLesson.id) ? (
+          {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
               {isNow(nextSession, 0) && <span className="live-dot" aria-hidden="true" />}
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span className="eyebrow accent">{isNow(nextSession, 0) ? 'Class now' : 'Next class'}</span>
-                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextSession.s.title}</span>
+                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson?.title ?? titleOf(nextSession, visible, c?.name)}</span>
                 <span className="hint">
                   {sessionWhen(nextSession.start)} · {cityOf(localZone())} · {nextSession.s.online ? (external(nextSession.s) ? `Online, ${videoLabel(nextSession.s.video?.kind)}` : 'Online') : nextSession.s.place || 'In person'}
                 </span>
@@ -216,6 +215,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 ) : (
                   <span className="hint">The link opens 15 minutes before</span>
                 )
+              ) : nextLesson?.schedule?.url ? (
+                <a className={'btn' + (soon ? ' primary' : '')} href={nextLesson.schedule.url} target="_blank" rel="noopener noreferrer">
+                  Join call
+                </a>
               ) : (
                 !external(nextSession.s) && (
                   <>
@@ -231,7 +234,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Next lesson</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson.title}</span>
                 <span className="hint">
-                  {whenText(nextLesson.schedule!.at)} · {cityOf(localZone())}
+                  {whenText(next.at)} · {cityOf(localZone())}
                 </span>
               </span>
               {nextLink && (

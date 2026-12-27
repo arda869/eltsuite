@@ -82,11 +82,11 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
                   style={{ ['--ev' as string]: ev.color } as CSSProperties}
                   onPointerDown={(e) => begin(e, ev)}
                   onClick={(e) => !eat.current && onPick(ev, e.currentTarget.getBoundingClientRect())}
-                  aria-label={`${ev.o.s.title || 'Untitled'}, ${clock(ev.o.start)}${ev.sub ? ', ' + ev.sub : ''}`}
+                  aria-label={`${ev.title}, ${clock(ev.o.start)}${ev.sub ? ', ' + ev.sub : ''}`}
                 >
                   <i aria-hidden="true" />
                   <span className="ttb-chip-t">{clock(ev.o.start)}</span>
-                  <b>{ev.o.s.title || 'Untitled'}</b>
+                  <b>{ev.title}</b>
                 </button>
               ))}
               {list.length > shown.length && (
@@ -98,7 +98,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
                 <span className="ttb-chip landing" style={{ ['--ev' as string]: drag.ev.color } as CSSProperties} aria-hidden="true">
                   <i />
                   <span className="ttb-chip-t">{clock(atMinutes(addDays(d, 0), minutesOf(drag.ev.o.start)))}</span>
-                  <b>{drag.ev.o.s.title || 'Untitled'}</b>
+                  <b>{drag.ev.title}</b>
                 </span>
               )}
             </div>

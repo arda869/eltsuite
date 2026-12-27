@@ -17,3 +17,8 @@
 .listening-check p { margin: 0; }
 .listening-check > div:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
 .listening-check > .mp { max-width: none; }
+.way-script { margin: 0; padding: 12px; list-style: none; border: 1px solid var(--hair-strong); border-radius: 10px; font: 400 13px/1.5 var(--sans); color: var(--ink); }
+.way-script li + li { margin-top: 4px; }
+.way-script li.over { padding-left: 24px; }
+.way-script b { font-weight: 600; }
+.way-script small { font-size: 12px; color: var(--muted); }

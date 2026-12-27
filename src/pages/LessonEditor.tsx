@@ -1,7 +1,5 @@
-import { byTouch } from '../lib/touch';
-import { PageSwipe } from '../lib/pageSwipe';
+import { byTouch, PageSwipe, useBackCloses } from '../lib/touch';
 import { E, T, lessMotion } from '../lib/motion';
-import { useBackCloses } from '../lib/backStep';
 import { useLeaving } from '../lib/leaving';
 import { SaveState } from '../components/SaveState';
 import { FixContext, FixSpot, type Fixing } from '../components/FixSpot';
@@ -598,8 +596,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [teachingHere, selected]);
 
   const [params, setParams] = useSearchParams();
-  // Home shows the next lesson's pages: this one may change now.
-  useEffect(() => lessonOpened(itemId), [itemId]);
+  // Home and the lesson's card show its pages: this one may change until the teacher leaves it.
+  useEffect(() => {
+    const say = () => lessonOpened(itemId), away = () => { if (document.hidden) say(); };
+    say();
+    document.addEventListener('visibilitychange', away);
+    return () => { document.removeEventListener('visibilitychange', away); say(); };
+  }, [itemId]);
   useEffect(() => {
     const t = params.get('task');
     if (t && tasks.some((x) => x.id === t)) {

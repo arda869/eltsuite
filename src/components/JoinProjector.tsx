@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import QRCode from 'qrcode';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';

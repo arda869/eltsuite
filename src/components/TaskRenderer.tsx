@@ -12,7 +12,8 @@ import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { cellWideGaps, gapLength } from '../lib/gapLength';
-import { gapKeys } from '../lib/gapKeys';
+import { gapKeys, gapHint } from '../lib/gapKeys';
+import { carry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
@@ -330,7 +331,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   }, [content, citationStyle]);
   const picCount: Record<string, number> = {}; // picture labels count on in reading order
   const [picked, setPicked] = useState<string | null>(null); // word picked from a word bank
-  const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string } | null>(null); // half-made match
+  const [heldPair, setPair] = useState<{ id: string; side: 'l' | 'r'; i: number; words: string; under: boolean } | null>(null); // half-made match
   const hidden = (id: string) => !!hideAnswers && !revealed?.[id]; // “Try again” keeps the answers back, until the teacher shows them to the class
   const checkedId = (id: string) => !ungraded.has(id) && (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!results);
   const lockedId = (id: string) => !!disabled || (checkedQuestionIds ? checkedQuestionIds.includes(id) : !!resultsIn);
@@ -695,7 +696,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       onChange?.(id, next);
       setPair(null);
     };
-    const pickLeft = (i: number) => {
+    // On a phone the two halves may stand one under the other, by the lesson's look: the words say where.
+    const under = (el: HTMLElement) => { const q = el.closest('.match-q'), l = q?.querySelector('.match-left'), r = q?.querySelector('.match-right'); return !!l && !!r && r.getBoundingClientRect().top >= l.getBoundingClientRect().bottom - 2; };
+    const pickLeft = (i: number, el: HTMLElement) => {
       if (!live) return;
       if (pair?.id === id && pair.side === 'r') return setMatch(i, pair.i);
       if ((chosen[i] ?? -1) >= 0 && !(pair?.id === id && pair.side === 'l' && pair.i === i)) {
@@ -704,12 +707,12 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         next[i] = -1;
         onChange?.(id, next);
       }
-      setPair(pair?.side === 'l' && pair.i === i ? null : { id, side: 'l', i, words: left[i] ?? '' });
+      setPair(pair?.side === 'l' && pair.i === i ? null : { id, side: 'l', i, words: left[i] ?? '', under: under(el) });
     };
-    const pickRight = (k: number) => {
+    const pickRight = (k: number, el: HTMLElement) => {
       if (!live) return;
       if (pair?.id === id && pair.side === 'l') return setMatch(pair.i, k);
-      setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '' });
+      setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '', under: under(el) });
     };
     const active = (side: 'l' | 'r', i: number) => pair?.id === id && pair.side === side && pair.i === i;
     const waiting = pair?.id === id;
@@ -723,7 +726,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             return (
               <li key={i}>
                 {num(id, i)}
-                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={() => pickLeft(i)}>
+                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={(e) => pickLeft(i, e.currentTarget)}>
                   <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
@@ -744,7 +747,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <ul className="match-right">
           {right.map((r, k) => (
             <li key={k}>
-              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onClick={() => pickRight(k)}>
+              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onClick={(e) => pickRight(k, e.currentTarget)}>
                 <span className="letter" aria-hidden="true">
                   {LETTERS[k]}
                 </span>
@@ -753,7 +756,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             </li>
           ))}
         </ul>
-        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? 'Now choose its match on the right.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.'}</span>}
+        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? (pair!.under ? 'Now choose its match below.' : 'Now choose its match on the right.') : pair!.under ? 'Now choose the item above.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.'}</span>}
         {notesFor(node)}
         {revealChip(node) && <div className="match-reveal">{revealChip(node)}</div>}
       </div>
@@ -829,6 +832,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                 window.setTimeout(() => ghost.remove(), 0);
               }}
               onDragEnd={() => setPicked(null)}
+              onPointerDown={(e) => !locked && !used && carry(e, { onto: '.drop-slot:not(:disabled)', within: e.currentTarget.closest('.task-columns') ?? e.currentTarget.closest('.task-body'), start: () => setPicked(w), drop: (slot) => { const q = slot?.closest<HTMLElement>('[data-qid]')?.dataset.qid; if (q) onChange?.(q, w); setPicked(null); } })}
               onClick={() => setPicked(picked === w ? null : w)}
             >
               <ListWords attrs={node.attrs} list="word" text={w} classId={classId} />
@@ -1651,18 +1655,18 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               </button>
             ))}
           </div>
-          <div className="task-body" onKeyDown={gapKeys}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
+          <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{(tab === 0 ? left : right).map((c, i) => render(c, (tab === 0 ? 'a' : 'b') + i))}</div>
         </div>
       );
     }
     return (
       <div className={'task-columns ' + (layout === 'two-wide' ? 'two-wide' : layout === 'media' ? 'media' : 'two') + (colScroll === 'together' ? ' together' : ' separate')}>
-        <div className="task-body col" onKeyDown={gapKeys}>{left.map((c, i) => render(c, 'a' + i))}</div>
-        <div className="task-body col" onKeyDown={gapKeys}>{right.map((c, i) => render(c, 'b' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{left.map((c, i) => render(c, 'a' + i))}</div>
+        <div className="task-body col" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{right.map((c, i) => render(c, 'b' + i))}</div>
       </div>
     );
   }
-  return <div className="task-body" onKeyDown={gapKeys}>{render(content, 'r')}</div>;
+  return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint}>{render(content, 'r')}</div>;
 }
 
 // A reference to another activity or to a learner version, as learners and teachers see it.

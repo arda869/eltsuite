@@ -1,5 +1,5 @@
 import { UiIcon } from './UiIcon';
-import { useBackCloses } from '../lib/backStep';
+import { useBackCloses } from '../lib/touch';
 import { Chevron } from './Chevron';
 import { useHeldHeight } from './heldHeight';
 import { useLeaving } from '../lib/leaving';

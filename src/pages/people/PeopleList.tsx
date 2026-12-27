@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { openMenu, type MenuItem } from '../../components/ContextMenu';
-import { useRowSwipe } from '../../lib/rowSwipe';
+import { useRowSwipe } from '../../lib/touch';
 import { Marked } from './parts';
 
 // The list at the left: sections of chats and people, one kind of row for all of them. Up and down

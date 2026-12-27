@@ -238,12 +238,12 @@ html[data-theme='dark'] .cnb-text .cnb-theirs { background: color-mix(in srgb, v
 
 /* On the class's page: the notebook has the room the lists of lessons had. */
 .cw-page.is-notebook.is-notebook { display: flex; flex-direction: column; gap: 16px; padding-bottom: 16px !important; overflow: hidden; }
-/* The cover stays, so the tabs are where they were: on a low screen the page scrolls to give the notebook its room. */
+/* On a low screen the page scrolls to give the notebook its room. */
 .cw-page.is-notebook > .cnb { flex: 1 1 0; min-height: 0; }
 html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; height: max(100dvh, 800px); min-height: 0; }
 
 @media (max-width: 640px) {
-  .cw-page.is-notebook > .cw-cover { display: none; } html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
+  html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
   .cnb { border-radius: 12px; }
   .cw-page.is-notebook.is-notebook { padding-inline: 8px !important; }
   .cnb-bar-top { gap: 4px; padding: 0 8px; }
@@ -257,6 +257,13 @@ html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; hei
   .cnb-problem { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 50; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 8px; background: var(--paper); white-space: normal; }
   .cnb-head { left: 24px; width: calc(100% - 40px); }
   .cnb-people > span:nth-child(n + 3) { display: none; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .cnb-scroll { touch-action: pan-x pan-y; }
+  .cnb-bar-top { height: 44px; } .cnb-tabs button { min-width: 44px; }
+  .cnb-where, .cnb-to-task { height: 44px; min-width: 44px; } .cnb-bar-end > .tool, .cnb-find-row .icon-btn { width: 44px; height: 44px; }
+  .cnb .cnb-tools.ne-bar { height: 44px; border-radius: 22px; } .cnb-tools .tool { min-width: 44px; height: 44px; } .cnb-tools .tool-sep { margin: 0 4px; }
+  .cnb-tools .cnb-dot { width: 44px; height: 44px; margin: 0; border-width: 12px; background-clip: padding-box; } .cnb-tools .cnb-dot[aria-checked='true'] { box-shadow: none; outline: 2px solid var(--ink); outline-offset: -9px; }
 }
 @media (prefers-reduced-motion: reduce) { .cnb-slide { animation: none; } }
 @media (hover: none) { .cnb-more { opacity: 1; } .cnb-note:not(.is-active, .is-selected) > .cnb-grip { opacity: 0; } }

@@ -15,7 +15,7 @@ export const hourFits = (px: number) => Math.max(HOURS_FROM, Math.min(HOURS_TO, 
 const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
-export type GridEv = { o: Occurrence; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
+export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean }
@@ -313,17 +313,17 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
   const end = start + mins * 60000;
   const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
   const time = on ? `Until ${clock(o.end)}` : clock(start);
-  const label = `${o.s.title || 'Untitled'}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
+  const label = `${ev.title}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
       {short ? (
         <span className="ttb-ev-line">
-          <b>{o.s.title || 'Untitled'}</b>, {time}
+          <b>{ev.title}</b>, {time}
         </span>
       ) : (
         <>
-          <b>{o.s.title || 'Untitled'}</b>
-          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${time} · ${ev.where}`}</span>
+          <b>{ev.title}</b>
+          <span>{preview ? `${when} · ${lengthText(Math.round(mins))}` : `${time} · ${(mins < 75 && ev.lesson) || ev.where}` /* an hour has room for one of them */}</span>
           {mins >= 75 && ev.sub && <span>{ev.sub}</span>}
         </>
       )}
