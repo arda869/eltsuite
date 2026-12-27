@@ -100,10 +100,11 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini-stars { display: flex; justify-content: center; gap: 4px; }
 .mini-again { margin-top: 12px; }
 .mini .mini-again h4 { margin: 0 0 4px; font: inherit; font-size: 18px; color: inherit; }
-.mini .mini-again ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.mini .mini-again ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .mini .mini-again li { display: flex; gap: 8px; align-items: baseline; justify-content: center; margin: 0; font-family: Karla, sans-serif; font-size: 15px; letter-spacing: 0; text-align: left; }
+.mini-again li :is(b, span) { min-width: 0; overflow-wrap: anywhere; }
 .mini-again li b { flex: none; max-width: 50%; font-weight: 800; }
-.mini-again li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #6b5344; }
+.mini-again li span { color: #6b5344; }
 .is-low .mini-card { padding: 12px 24px; }
 .mini.is-low .mini-card h3 { font-size: 24px; }
 .is-low .mini-stars svg { width: 28px; height: 28px; }

@@ -31,6 +31,14 @@ checks['the time bar is as wide as the card and starts where the card starts'] =
 checks['the words under Play can be read'] = async () => {
   for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.mini-how', 'color'), await style(p, '.mini-tells', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
 };
+/** One wrong answer to the only question left ends Top prize with nothing. */
+const lose = async (p) => { await p.waitForSelector('.mini-quiz-answers button:not([aria-disabled])'); await go(p, 1); await p.evaluate((right) => [...document.querySelectorAll('.mini-quiz-answers button')].find((b) => b.querySelector('.mini-quiz-word').textContent !== right).click(), LONG[0].split(' | ')[0]); for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 2); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700); };
+checks['a long question to look at again stays on the end card'] = async () => {
+  for (const size of Object.keys(SIZES)) for (const look of LOOKS) await open({ game: 'ladder', look, size, items: [LONG, ...SHORT] }, async (p) => {
+    await lose(p); assert.match(await p.locator('.is-end h3').innerText(), /No coins this time/); const c = await box(p, '.is-end'), all = await p.locator('.is-end .mini-again li *').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+    assert.ok(all.every(([l, r]) => l >= c.x && r <= c.r), `${look}, ${size}: the card ends at ${Math.round(c.r)}, the words at ${Math.round(Math.max(...all.map(([, r]) => r)))}`);
+  });
+};
 
 for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
   try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }
