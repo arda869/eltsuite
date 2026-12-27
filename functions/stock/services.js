@@ -124,9 +124,9 @@ export async function pexelsPictures(key, { words, kind = 'all', page = 1 }, fet
   const pictures = (Array.isArray(body.photos) ? body.photos : []).flatMap((photo) => {
     const thumb = addressOn(photo?.src?.medium, ['images.pexels.com']), file = addressOn(photo?.src?.large2x, ['images.pexels.com']) || thumb, at = addressOn(photo?.url, ['www.pexels.com']);
     if (!thumb || !at || !/^\d+$/.test(String(photo.id))) return [];
-    const by = plain(photo.photographer, 80);
+    const by = plain(photo.photographer, 80), title = plain(photo.alt, 120) || 'Photo';
     return [{
-      id: String(photo.id), title: plain(photo.alt, 120) || 'Photo', by, at, thumb, file, w: size(photo.width), h: size(photo.height),
+      id: String(photo.id), title, by, at, thumb, file, w: size(photo.width), h: size(photo.height),
       credit: creditLine(title, by, 'Pexels License', 'Pexels', at),
     }];
   });

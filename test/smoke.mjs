@@ -68,6 +68,7 @@ import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
+import { stockJourneys } from './stock-pictures.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -297,6 +298,7 @@ async function axe(p, name, out) {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -10267,7 +10269,7 @@ const J = {
     await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
     await see(p, 'h1:has-text("Keys")', 'the Keys page');
-    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    // The key that works now is first: GIF search. Stock is folded away.
     const gif = p.locator('.hq-stock-row[data-service="gif"]');
     await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
     await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
@@ -10284,7 +10286,7 @@ const J = {
     const row = (id) => p.locator(`.hq-stock-row[data-service="${id}"]`);
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
-    await see(p, 'text=Stock search isn’t switched on for teachers yet. Keys you save here will be ready when it is.', 'the honest line about teachers');
+    if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
     await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
     await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
@@ -10335,6 +10337,7 @@ const J = {
     await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
+    await pexels.getByText('Teachers can search it for pictures.', { exact: true }).waitFor();
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
     if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
     if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');
