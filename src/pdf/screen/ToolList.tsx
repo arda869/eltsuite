@@ -5,14 +5,14 @@ import { Ic, type IconName } from './ui';
 // Everything a teacher can do with the PDF, in words and in three groups. On a tablet the groups are
 // three buttons that open the same lists.
 export type Tool = { k: string; label: string; icon: IconName; run: () => void; disabled?: boolean };
-export type Group = { k: string; label: string; icon: IconName; tools: Tool[] };
+export type Group = { k: string; label: string; icon: IconName; tools: Tool[]; /** Pressed, it does this, and opens no list (Edit on a phone). */ run?: () => void };
 export function ToolList({ groups, on, small }: { groups: Group[]; on: string; small: boolean }) {
   const [shut, setShut] = useState(() => { try { return localStorage.getItem('pdf.tools') === 'shut'; } catch { return false; } });
   const fold = (v: boolean) => { setShut(v); try { localStorage.setItem('pdf.tools', v ? 'shut' : 'open'); } catch { /* it still folds */ } };
   if (small)
     return (
       <nav className="pds-rail" aria-label="PDF tools for teachers">
-        {groups.map((g) => <button key={g.k} type="button" className={g.tools.some((t) => t.k === on) ? 'on' : ''} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, g.tools.map((t) => ({ label: t.label, drawn: <Ic n={t.icon} size={18} />, disabled: t.disabled, onClick: t.run })))}><Ic n={g.icon} size={20} /><span>{g.label}</span></button>)}
+        {groups.map((g) => <button key={g.k} type="button" className={g.tools.some((t) => t.k === on) ? 'on' : ''} aria-haspopup={g.run ? undefined : 'menu'} onClick={(e) => g.run ? g.run() : openMenuAt(e.currentTarget, g.tools.map((t) => ({ label: t.label, drawn: <Ic n={t.icon} size={18} />, disabled: t.disabled, onClick: t.run })))}><Ic n={g.icon} size={20} /><span>{g.label}</span></button>)}
       </nav>
     );
   return (

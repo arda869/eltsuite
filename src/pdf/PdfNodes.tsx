@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { LearnerBox, SeesAnswers, hasQuestion } from './learnerBox';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
 import { BOX_W, PdfStack, fromStack, toStack, useSpread } from './PdfStack';
@@ -40,6 +40,8 @@ export const penOnly = () => penUsed;
 export const setPenOnly = (v: boolean) => { penUsed = v; window.dispatchEvent(new CustomEvent('ll:pdf-tool')); };
 export const THICK = [{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2.2', label: 'Thick' }] as const;
 export const PEN_USED = 'll:pdf-pen';
+/** Two fingers are on the pages: they move and size them, whatever the tool. */
+export const TWO_FINGERS = 'll:pdf-two-fingers';
 export const pdfStore = (e: Editor): Store => (e.storage as unknown as { pdfBlock: Store }).pdfBlock;
 export function setPdfTool(e: Editor, tool: PdfTool, color?: string, pending?: QCmd | null) {
   const s = pdfStore(e);
@@ -95,7 +97,14 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     const tool = editable ? pdfStore(editor).tool : 'select';
     if (!editable || tool === 'select' || tool === 'edit' || e.button !== 0) return;
     if (e.pointerType === 'touch' && (tool === 'draw' || tool === 'erase' || tool === 'mark') && (penUsed || !e.isPrimary)) return moveByFinger(e);
+    if (e.pointerType === 'touch' && !e.isPrimary) return;
     if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
+    // A second finger: what the first one began is let go of, not kept (screen/PhonePdf.tsx).
+    let two = false;
+    const second = () => { two = true; };
+    window.addEventListener(TWO_FINGERS, second);
+    const keep = (tr: Transaction) => { if (!two) editor.view.dispatch(tr); };
+    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => window.setTimeout(() => window.removeEventListener(TWO_FINGERS, second), 0), { once: true });
     const r = e.currentTarget.getBoundingClientRect();
     if (tool === 'erase') {
       // The drawn line nearest the click, if it is within a few pixels, goes.
@@ -218,7 +227,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         window.removeEventListener('pointerup', up);
         setShapeDraft(null);
         if (Math.hypot(cur.x2 - cur.x1, (cur.y2 - cur.y1) * ratio) < 0.01) return;
-        editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfShape.create({ page: a0.page, kind, ...cur, color: store.ink })));
+        keep(editor.state.tr.insert(end, editor.state.schema.nodes.pdfShape.create({ page: a0.page, kind, ...cur, color: store.ink })));
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -243,7 +252,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         window.removeEventListener('pointercancel', up);
         setLine(null);
         if (pts.length < 2) return;
-        editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfInk.create({ page: at0.page, pts: thin(pts), color: store.ink, t: store.thick })));
+        keep(editor.state.tr.insert(end, editor.state.schema.nodes.pdfInk.create({ page: at0.page, pts: thin(pts), color: store.ink, t: store.thick })));
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -262,7 +271,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
         setRows([]);
         if (!rows.length) return;
         const g = rows.length > 1 ? Math.random().toString(36).slice(2, 9) : '', { schema } = editor.state;
-        editor.view.dispatch(editor.state.tr.insert(end, rows.map((w) => schema.nodes.pdfMark.create({ page: from, ...part(w), color: store.color, g }))));
+        keep(editor.state.tr.insert(end, rows.map((w) => schema.nodes.pdfMark.create({ page: from, ...part(w), color: store.color, g }))));
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -284,7 +293,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       const a = fromStack(pages, Math.min(fx, x2), Math.min(fy, y2));
       const b = fromStack(pages, Math.max(fx, x2), Math.max(fy, y2));
       const h = b.page === a.page ? b.y - a.y : 1 - a.y;
-      editor.view.dispatch(editor.state.tr.insert(end, editor.state.schema.nodes.pdfMark.create({ page: a.page, x: a.x, y: a.y, w: Math.abs(b.x - a.x), h, color: store.color })));
+      keep(editor.state.tr.insert(end, editor.state.schema.nodes.pdfMark.create({ page: a.page, x: a.x, y: a.y, w: Math.abs(b.x - a.x), h, color: store.color })));
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);

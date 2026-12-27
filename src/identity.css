@@ -379,3 +379,8 @@ html:root :is(
    (a form, not a list) keep their own space. */
 html:root :is(.menu:not(.apps-grid-menu, .msg-set-menu), .ctx-menu:not(.ctx-sheet), .sel-list, .slash, .sm-list, .ms-list, .ma-filter-menu, .tp-menu) { padding: 4px; }
 html:root .sp-results { padding-inline: 4px; }
+
+/* A phone: a file with menus shows where it was opened from above its name too. */
+html[data-phone] .suite-up { display: block; overflow: hidden; color: var(--muted); font: 500 13px/16px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+html:root[data-phone] .suite-mark:has(> .pho-back) { gap: 4px; }
+html:root[data-phone] .topbar.suite-topbar .suite-mark > .pho-back { margin-left: -4px; }
