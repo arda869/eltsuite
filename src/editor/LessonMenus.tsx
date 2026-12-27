@@ -8,7 +8,7 @@ import { KIND_ICON, KIND_LABEL, type KindKey } from '../lib/itemKind';
 import '../components/lessonMode.css';
 import { tell } from '../lib/ask';
 import { documentClipboard } from '../collab/documentClipboard';
-import { wordCount } from '../collab/export';
+import { wordCount } from '../collab/documentStats';
 import { clearTextFormatting, textColourItems } from './formatKeys';
 import { moveBlock } from './editorKeys';
 import type { TaskEditorApi } from './TaskEditor';

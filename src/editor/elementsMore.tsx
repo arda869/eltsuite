@@ -1,4 +1,4 @@
-import { CommunicativePanel } from '../communicative/ActivityPanel';
+import { later } from '../components/later';
 import { FIXED_KINDS, isTypedKind } from '../communicative/activityParts';
 import { elementAct, registerElement, type BarChoice } from './elementKinds';
 import { addPartLabel, askActivity, choosePart, mazeOwnsItems } from '../communicative/activityParts';
@@ -9,6 +9,8 @@ import { gridColumns } from '../communicative/ItemGrid';
 import { boardStyleOf, configFromNode, isBlankMaze, type BoardStyle } from '../communicative/model';
 import { PICK_MODES, RandomPickPanel } from './RandomPick';
 import { ACTIVITY_LABELS, type ActivityKind } from '../communicative/model';
+
+const CommunicativePanel = later(() => import('../communicative/ActivityPanel').then((m) => m.CommunicativePanel), true);
 
 // Elements whose own files belong to other work in progress: they get the shared bar from here, so
 // their insides stay as they are.

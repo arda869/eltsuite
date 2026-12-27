@@ -24,7 +24,7 @@ async function shapeOnPage(ctx: CanvasRenderingContext2D,a: Parameters<typeof sh
 async function artOnPage(ctx: CanvasRenderingContext2D,box: {x:number;y:number;w:number;art:Art},k: number) {
   const {width:W,height:H} = ctx.canvas, x = box.x*W, y = box.y*H, w = box.w*W, a = box.art, mm = 2.8346*k;
   if (a.kind === 'pic') return onPage(ctx,a.src,x,y,w,w/(a.ar || 1));
-  const {drawCode} = await import('./lessonCode');
+  const {drawCode} = await import('./drawCode');
   ctx.fillStyle = '#fff'; ctx.fillRect(x,y,20*mm,20*mm);
   await onPage(ctx,(await drawCode(a.url)).png,x+mm,y+mm,18*mm,18*mm);
   ctx.textBaseline = 'top'; ctx.fillStyle = '#8a3a2f'; ctx.font = `700 ${2.26*mm}px Karla, sans-serif`;

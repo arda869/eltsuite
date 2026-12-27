@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { app, db } from '../lib/firebase';
-import { drawCode } from '../lib/lessonCode';
+import { drawCode } from '../lib/drawCode';
 import { learnOrigin } from '../lib/site';
 import type { Block, MediaInfo } from '../lib/worksheet';
 import type { MiniGame, MiniResult } from './model';

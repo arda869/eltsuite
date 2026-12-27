@@ -1,4 +1,5 @@
 import { MediaBlockSchema, InlineMediaSchema } from './mediaSchema';
+import { later } from '../components/later';
 import { NSelect } from '../components/Select';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps, type Editor } from '@tiptap/react';
 import { useEffect, useState } from 'react';
@@ -10,13 +11,14 @@ import { archiveGet, archiveUpdate, setManifestScript, type ScriptLine } from '.
 import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { MediaPlayer, SCRIPT_MODES, type ScriptMode } from '../media/Player';
-import { MediaDialog, type MediaTab } from '../media/MediaDialog';
+import type { MediaTab } from '../media/MediaDialog';
 import { useMaker } from '../media/make/maker';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { useAuth } from '../lib/auth';
 import { showToast } from '../components/Window';
 import { UiIcon } from '../components/UiIcon';
 import { AppLogo } from '../components/AppGrid';
+const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
 
 // A sound or a video in a task, with an optional karaoke script. The media itself lives with the
 // class ("media" is its id there); the script lives with it, and with the archive entry, so it is

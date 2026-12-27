@@ -1,4 +1,6 @@
 import { PictureCredits } from '../components/PictureCredits';
+import { fetchDocumentWindows, fetchNextPage } from '../lib/fetchAhead';
+import { later } from '../components/later';
 import { WritingCredits } from './WritingCredits';
 import { useWaiting } from '../components/Opening';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -83,11 +85,9 @@ import { questionFromWords } from '../editor/fromWords';
 import { clickOnPage } from './pageClick';
 import { isOldScript } from '../lib/oldScript';
 import { asText, pasteAnswer, pastePlain } from '../editor/plainPaste';
-import { OwnAiWindow } from '../editor/OwnAiWindow';
 import { SHAPES } from './objects/shapeDraw';
 import { insertEquation } from './math/Equation';
 import { insertShape } from './objects/Shape';
-import { InsertGallery } from '../editor/InsertGallery';
 import { BlockHandles } from '../editor/BlockMenu';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
@@ -121,7 +121,8 @@ import { CompareWindow } from './word/CompareWindow';
 import { DownloadWindow, reviewIn, reviewWords, type Review } from './word/DownloadWindow';
 import { applyStart, forgetStart, unpackStart } from './word/start';
 import { CommentMark, listSuggestions, resolveAll, resolveSuggestion, SuggestDel, SuggestIns, Suggestions, type Author, type CollabMode } from './suggest';
-import { downloadDocx, wordCount, documentStats, printDoc, exportForRole, EXPORT_DEFAULT, FONTS, type ExportOpts } from './export';
+import { documentStats, wordCount } from './documentStats';
+import { exportForRole, EXPORT_DEFAULT, FONTS, notPrinted, printWindow, type ExportOpts } from './exportOptions';
 import type { CiteStyle } from '../lib/cite';
 import { CiteTool, useCiteStyle } from '../editor/Cite';
 import { useCollabSession, useCollabSaveStatus, type CollabSession } from './session';
@@ -155,6 +156,8 @@ import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { pageOf, pdfJob, savePdf } from '../lib/pdfJob';
 import { splitKey, type Responses } from '../lib/questions';
+const InsertGallery = later(() => import('../editor/InsertGallery').then((m) => m.InsertGallery));
+const OwnAiWindow = later(() => import('../editor/OwnAiWindow').then((m) => m.OwnAiWindow));
 
 // Comment on the selection: the key the document runs itself.
 // Lists keep a document's own tools.
@@ -580,6 +583,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   }, [editor, tabKey]);
   // The "/" menu: the lesson editor's elements, without learner tasks.
   const docCmds = useMemo(() => [...docCommands(), ...BUILDING_BLOCKS.map((b) => ({ key: 'block-' + b.key, label: b.label, hint: b.about, group: 'Training' as const, run: (e: Editor) => insertBlock(e, b.key) }))].filter((c) => profileTeacher || !c.key.startsWith('block-')).filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
+  const written = !!editor;
+  useEffect(() => (written ? fetchNextPage(fetchDocumentWindows) : undefined), [written]);
   const slash = useSlash(editor, docCmds, false, true, () => true, (query) => setGallery({ query }), 'document');
   // ⌘K: a link on the selected words; Alt+↑/↓ moves a paragraph, as in lessons.
   useEditorKeys(editor, () => {
@@ -730,7 +735,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const wholeDoc = () => allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
   // This tab on its own, called after the document and the tab’s name when it has one.
   const tabTitle = tabs.find((t) => t.id === tabId)?.title ?? '', tabName = !tabTitle || unnamedTab(tabTitle) ? title : `${title} – ${tabTitle}`;
-  const print = (json: JSONContent, name = title) => void printDoc(json, name, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom);
+  const print = (json: JSONContent, name = title) => {
+    const w = printWindow();
+    if (w) import('./export').then((m) => m.printDoc(json, name, exportForRole({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, !!teacher), editor.view.dom, w), () => notPrinted(w));
+  };
   printAll.current = () => print(wholeDoc());
   const goHeading = (h: Heading, i: number) => {
     if (viewing) {
@@ -771,7 +779,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
   const mayReview = allowed.some((m) => m !== 'view');
   const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
-  const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
+  const wordFile = async (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => (await import('./export')).downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
   const wordNow = (...a: Parameters<typeof wordFile>) => void download((a[1] || 'Document') + '.docx', () => wordFile(...a), 'We couldn’t make the file just now. Your document is still here.');
   const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else wordNow(json, name, false); };
   const startComment = () => {
