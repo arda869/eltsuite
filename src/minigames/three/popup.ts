@@ -81,7 +81,7 @@ export function popupWorld(stage: Stage): World {
     const key = list.map(({ d, i }) => i + d.word).join('|'); if (key === told) return; told = key;
     api.hits(list.map(({ d, i }) => {
       const [x, z] = HOLES[i], a = stage.place(new T.Vector3(x - 1.31, d.y + 0.8, z + 0.8)), b = stage.place(new T.Vector3(x + 1.31, d.y + 0.8, z + 0.8)), top = stage.place(new T.Vector3(x, d.y + 1.75, z)), foot = stage.place(new T.Vector3(x, d.y + 0.05, z + 0.9));
-      return { id: 'h' + (i + 1), label: d.word, x: (a.x + b.x) / 2, y: (top.y + foot.y) / 2, w: b.x - a.x, h: foot.y - top.y, key: String(i + 1) };
+      return { id: 'h' + (i + 1), label: d.word, x: (a.x + b.x) / 2, y: (top.y + foot.y) / 2, w: b.x - a.x, h: foot.y - top.y, key: String(i + 1), body: d.g };
     }));
   };
   /** Who comes up this time: the right word and two others, each in a burrow of its own. Words already tried stay away. */

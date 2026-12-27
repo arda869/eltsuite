@@ -129,7 +129,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
         const eye = stage.cam.position, near = z / (eye.z - s.at.z), em = laid.size * W; text.position.set((eye.x - s.at.x) * near, (eye.y - s.at.y) * near + em * 0.04, z); quiet.position.set(text.position.x, text.position.y + em * 0.24, z);
         const g = group(skin, shine, text, quiet); g.position.copy(s.at); all.add(g);
         const order = inIt.indexOf(id);
-        return { id, g, skin, text, mat: text.material as T.MeshBasicMaterial, quiet: quiet.material as T.MeshBasicMaterial, home: s.at, hit: { id: 'b' + id, label: sentence.cars[id], x: x - gap - w / 2, y, w, h: HIGH }, shake: 9, order, q: order >= 0 ? 9 : 0, size: 1 };
+        return { id, g, skin, text, mat: text.material as T.MeshBasicMaterial, quiet: quiet.material as T.MeshBasicMaterial, home: s.at, hit: { id: 'b' + id, label: sentence.cars[id], x: x - gap - w / 2, y, w, h: HIGH, body: g }, shake: 9, order, q: order >= 0 ? 9 : 0, size: 1 };
       });
     });
     pal.arms('hold'); say(); write(); tick(0, now);

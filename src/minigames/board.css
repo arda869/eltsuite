@@ -1,0 +1,93 @@
+/* The name of the game, the pause and the result, as things of the game's own world: a painted sign on two ropes for young
+   learners, an enamel plate in a brass frame for grown-ups, and a strip of cut paper in the simple look. One sign for all
+   of them, in the colours of the game it hangs in. */
+.mini { --f1: #c98a4b; --f2: #8f5a2b; --rope: #e2c48f; }
+.mini[data-game='popup'] { --f1: #e0523f; --f2: #a32c20; }
+.mini[data-game='maze'] { --f1: #56a862; --f2: #2f7340; }
+.mini[data-game='balloon'] { --f1: #ff8f6b; --f2: #c4583a; }
+.mini[data-game='fruit'] { --f1: #86b84c; --f2: #527f29; }
+.mini[data-game='sort'] { --f1: #f0a93b; --f2: #ad6d14; }
+.mini[data-game='track'] { --f1: #4a98dd; --f2: #255f9a; }
+.mini[data-game='noughts'] { --f1: #4fa190; --f2: #2a6759; }
+.mini[data-game='odd'] { --f1: #e98a3c; --f2: #a85a1c; }
+.mini[data-game='missing'] { --f1: #d14a5e; --f2: #8a2739; }
+.mini[data-game='train'] { --f1: #dc5846; --f2: #972f23; }
+.mini[data-game='bugs'] { --f1: #74b052; --f2: #44762c; }
+.mini[data-game='echo'] { --f1: #5b93c4; --f2: #2f5f8c; }
+.mini[data-game='safari'] { --f1: #cfa050; --f2: #8a642c; }
+.mini[data-game='drums'] { --f1: #e27f45; --f2: #9b4a20; }
+.mini:is([data-game='ladder'], [data-game='double']) { --f1: #e6b23a; --f2: #9d6f14; }
+
+.mini :is(.mini-name, .mini-card.is-board) { border: 12px solid transparent; border-radius: 24px; color: var(--m-ink); text-align: center; background: linear-gradient(#fffef8, #fff0d2) padding-box, repeating-linear-gradient(2deg, #ffffff1f 0 2px, #0000 2px 9px) border-box, linear-gradient(var(--f1), var(--f2)) border-box; box-shadow: inset 0 3px 6px #0000001f, 0 10px 24px #0b1f2e4d; }
+/* The ropes it hangs on. */
+.mini .mini-name { position: relative; }
+.mini .mini-name::before, .mini .mini-name::after { content: ''; position: absolute; bottom: calc(100% + 8px); width: 6px; height: 60px; border-radius: 3px; background: repeating-linear-gradient(20deg, var(--rope) 0 4px, #b8935a 4px 6px); }
+.mini .mini-name::before { left: 14%; } .mini .mini-name::after { right: 14%; }
+.mini .mini-cover.is-hung { align-items: center; background: #0d223340; }
+.mini .is-hung .mini-card { padding: 20px 28px; }
+.mini.is-low .is-hung .mini-card { padding: 8px 20px; }
+
+/* Before Play: the name over the picture, and Play under it. */
+.mini .mini-cover.is-start { display: block; padding: 0; background: none; }
+.mini .mini-card.is-title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; max-width: none; max-height: none; padding: 0; border-radius: 0; background: none; box-shadow: none; overflow: hidden; color: inherit; }
+.mini .is-title .mini-name { margin-top: 14px; max-width: calc(100% - 24px); padding: 4px 28px 8px; }
+.mini .is-title h3 { font-size: clamp(22px, 5.2cqh, 34px); color: var(--m-ink); }
+.mini .is-title .mini-name p { margin: 0; font-size: 15px; }
+.mini .mini-foot { display: grid; justify-items: center; gap: 8px; width: 100%; padding: 4px 12px 12px; }
+.mini .mini-foot .mini-row { margin: 0; flex-wrap: nowrap; }
+.mini .mini-foot .mini-even { width: 44px; }
+.mini .mini-foot .mini-go { height: 60px; min-width: 176px; justify-content: center; padding: 0 34px; border-radius: 30px; font-size: 27px; }
+.mini .mini-foot .mini-go svg { width: 26px; height: 26px; }
+.mini .mini-tells { max-width: min(640px, 100%); padding: 6px 16px 8px; border-radius: 16px; background: #14303fd1; }
+.mini .mini-foot .mini-tells p { margin: 0; color: #fff; font-size: 15px; line-height: 1.35; text-align: center; opacity: 1; }
+.mini .mini-foot .mini-tells .mini-thanks { font-size: 12px; }
+.mini .is-title.is-beside { align-items: flex-start; }
+.mini .is-title.is-beside :is(.mini-name, .mini-foot) { width: clamp(194px, calc(34% - 16px), 324px); margin-left: 8px; max-width: none; }
+.mini .is-title.is-beside .mini-foot { padding: 4px 0 8px; }
+.mini .is-title.is-beside .mini-even { display: none; }
+.mini .is-title.is-beside .mini-go { min-width: 0; height: 48px; padding: 0 22px; font-size: 22px; }
+.mini .is-title.is-beside .mini-foot .mini-tells p { font-size: 14px; }
+.mini .is-title.is-beside h3 { font-size: 24px; }
+
+/* Paused: the world stands still and loses its colour, and the same sign comes down. */
+.mini-canvas { transition: filter 0.25s; }
+.mini.is-paused .mini-canvas { filter: saturate(0.55) brightness(0.86); }
+.mini.is-paused .is-hung .mini-card { animation: mini-drop 0.34s cubic-bezier(.3,1.35,.5,1) both; }
+@keyframes mini-drop { from { transform: translateY(-70%); opacity: 0; } }
+.mini .mini-switches { gap: 8px; }
+.mini .mini-switch { display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 14px 0 10px; border: 0; border-radius: 22px; color: var(--m-ink); font: 700 16px Karla, sans-serif; letter-spacing: 0; background: #fff; box-shadow: inset 0 0 0 2px #e6cfa4; cursor: pointer; }
+.mini .mini-switch i { position: relative; width: 40px; height: 24px; border-radius: 12px; background: #8c8071; transition: background 0.15s; }
+.mini .mini-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.mini .mini-switch[aria-checked='true'] i { background: #1c7d43; }
+.mini .mini-switch[aria-checked='true'] i::after { transform: translateX(16px); }
+.mini .mini-switch:focus-visible { outline: 3px solid #17334a; outline-offset: 2px; }
+/* The moment while it opens is not worth a word, unless it is long. */
+.mini > .mini-cover[role='status'] { background: none; animation: mini-late 0.2s 0.7s both; }
+@keyframes mini-late { from { opacity: 0; } }
+
+/* Grown-ups: enamel and brass. */
+.mini[data-look='adult'] { --f1: #dcb87c; --f2: #96703f; }
+.mini[data-look='adult'] :is(.mini-name, .mini-card.is-board) { border-width: 5px; border-radius: 14px; color: #fbf6ea; background: radial-gradient(circle at 10px 10px, #dcb87c 0 2.6px, #0000 3.2px) padding-box, radial-gradient(circle at calc(100% - 10px) 10px, #dcb87c 0 2.6px, #0000 3.2px) padding-box, radial-gradient(circle at 10px calc(100% - 10px), #dcb87c 0 2.6px, #0000 3.2px) padding-box, radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #dcb87c 0 2.6px, #0000 3.2px) padding-box, linear-gradient(#1f3440, #14242e) padding-box, linear-gradient(140deg, #f3dcae, var(--f1) 30%, var(--f2)) border-box; box-shadow: 0 14px 40px #0007; }
+.mini[data-look='adult'] :is(.mini-name::before, .mini-name::after) { width: 2px; background: #dcb87c; }
+.mini[data-look='adult'] :is(.mini-name, .is-board) :is(h3, h4) { color: #fbf6ea; }
+.mini[data-look='adult'] :is(.mini-name p, .is-board p, .is-board .mini-again li span) { color: #dccfb6; }
+.mini[data-look='adult'] .mini-tells { background: #14242ed9; border-radius: 12px; }
+.mini[data-look='adult'] .mini-foot .mini-go { border-radius: 16px; font-size: 22px; height: 56px; }
+.mini[data-look='adult'] .mini-switch { border-radius: 12px; box-shadow: none; }
+.mini[data-look='adult'] .mini-socket { fill: #2f4652; stroke: #dcb87c; stroke-width: 0.7; }
+.mini[data-look='adult'] .is-board .mini-board li { color: #241f1c; }
+
+/* Simple: a strip of paper with a darker one under it. */
+.mini[data-look='simple'] :is(.mini-name, .mini-card.is-board) { border: 0; border-radius: 12px; color: var(--m-ink); background: var(--m-cream); box-shadow: 7px 8px 0 -1px var(--m-solid), 0 9px 18px rgba(43, 33, 24, 0.32); transform: rotate(-0.6deg); }
+.mini[data-look='simple'] .mini-name { padding: 8px 34px 12px; }
+.mini[data-look='simple'] :is(.mini-name::before, .mini-name::after) { bottom: auto; top: -11px; width: 58px; height: 20px; border-radius: 1px; background: #f4d58dd9; transform: rotate(-7deg); }
+.mini[data-look='simple'] .mini-name::before { left: -16px; } .mini[data-look='simple'] .mini-name::after { right: -16px; transform: rotate(9deg); }
+.mini[data-look='simple'] .is-title { background: none; box-shadow: none; }
+.mini[data-look='simple'] .mini-tells { background: var(--m-cream); border-radius: 10px; box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-foot .mini-tells p { color: var(--m-ink); }
+.mini[data-look='simple'] .mini-foot .mini-go { height: 58px; font-size: 22px; border-radius: 15px; }
+.mini[data-look='simple'] .mini-foot .mini-pill { height: 44px; width: 44px; background: var(--m-cream); box-shadow: var(--m-lie); }
+.mini[data-look='simple'] .mini-switch { border-radius: 12px; font-weight: 800; background: #fff1d6; box-shadow: none; }
+.mini[data-look='simple'] .mini-switch[aria-checked='true'] i { background: var(--m-solid); }
+.mini[data-look='simple'] .mini-socket { fill: var(--m-off); stroke: none; }
+@media (prefers-reduced-motion: reduce) { .mini-canvas { transition: none; } .mini.is-paused .is-hung .mini-card, .mini > .mini-cover[role='status'] { animation: none; } }

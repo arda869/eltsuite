@@ -41,7 +41,7 @@ function shown(stage: Stage, r: Place): World {
       api.hits(!open ? [] : set.flatMap((t, x) => {
         const s = r.stands[x]; if (s.state === 'wrong') return [];
         const k2 = s.g.scale.x, p = (a: number, b: number) => stage.place(v.set(s.home.x + a * r.half[0] * k2, s.home.y + (r.mid + b * r.half[1]) * k2, s.home.z)), a = p(-1, 1), b = p(1, -1);
-        return [{ id: 't' + x, label: t.w, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y, key: String(x + 1), votes: votes.filter((y) => y.c === 't:' + x).map((y) => y.name) }];
+        return [{ id: 't' + x, label: t.w, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y, key: String(x + 1), body: s.g, votes: votes.filter((y) => y.c === 't:' + x).map((y) => y.name) }];
       }));
     }
     return { n, i, found, over: c.ended, won: !!k.r, left: ends === null ? null : clamp(1 - (c.g - from) / ends, 0, 1), calm: api.calm, fresh } satisfies Now;

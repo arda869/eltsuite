@@ -45,6 +45,13 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 export const gameTime = (play: MiniPlay, now: number) => Math.max(0, ((play.z ?? now) - play.s) / 1000);
 export const pausePlay = (play: MiniPlay, now: number): MiniPlay => (play.d || play.z ? play : { ...play, z: now, e: tenth(gameTime(play, now)) });
 export function goOn(play: MiniPlay, now: number): MiniPlay { if (!play.z) return play; const { z, ...rest } = play; return { ...rest, s: play.s + (now - z) }; }
+/** A game starts together: its second 0 lies this far ahead of the press, while the scene opens, the clue lands and it counts
+ * three, two, one. Shorter when it is played again. Every screen reads it from `s`, so they all count together. */
+export const INTRO = { first: 2800, again: 1400 }, COUNT = 0.4;
+/** Seconds until it starts, or 0. */
+export const untilGo = (play: MiniPlay, now: number) => Math.max(0, (play.s - (play.z ?? now)) / 1000);
+/** Somebody doesn't wait for the count: it starts now, for everyone in it. */
+export const startNow = (play: MiniPlay, now: number): MiniPlay => (!play.z && untilGo(play, now) ? { ...play, s: now } : play);
 /** Someone comes back to a game nobody was in: it goes on from where it was, not from where it would be by now. */
 export const pickUp = (play: MiniPlay, now: number): MiniPlay => (play.d ? play : { ...play, s: now - play.e * 1000, z: now });
 

@@ -59,7 +59,7 @@ export function pickWorld(stage: Stage, look: PickLook): World {
       if (!p.g.visible || !list[i] || gone.has(list[i])) return;
       const [w, h] = p.sign.size, c = p.sign.getWorldPosition(new T.Vector3()); c.z += 0.1;
       const at = hitOf(stage, c, w + 0.12, h + 0.12);
-      if (at) out.push({ id: `pick${i}`, label: list[i], key: String(i + 1), ...at });
+      if (at) out.push({ id: `pick${i}`, label: list[i], key: String(i + 1), ...at, body: p.g });
     });
     tell(out);
   };

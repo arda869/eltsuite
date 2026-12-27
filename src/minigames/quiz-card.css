@@ -1,6 +1,6 @@
 /* Top prize and Double or nothing (QuizCard.tsx): the question and its answers are the largest and clearest thing in every size and look.
    The scene, the helps and the coins stand round them. --ask and --ans are measured there: as large as the words fit. */
-.mini.is-quiz { --q-card: #fff3dd; --q-ink: #2f1a35; --q-soft: #6d4c74; --q-board: #fff; --q-line: #e7d3b4; --q-1: #f2505f; --q-2: #1f87e5; --q-3: #f09a1c; --q-4: #28ad5c; --q-chip: #fff; --q-ring: #1c1b4a; --q-good: #1d7a3e; --q-goodback: #c9f2c0; --q-bad: #a3262c; --q-badback: #ffd4cf; }
+.mini.is-quiz { --q-card: #fff3dd; --q-ink: #2f1a35; --q-soft: #6d4c74; --q-board: #fff; --q-line: #e7d3b4; --q-1: #f2505f; --q-2: #1f87e5; --q-3: #f09a1c; --q-4: #28ad5c; --q-chip: #fff; --q-ring: #17334a; --q-good: #1d7a3e; --q-goodback: #c9f2c0; --q-bad: #a3262c; --q-badback: #ffd4cf; }
 .mini-quiz { position: absolute; inset: 0; pointer-events: none; }
 .mini-quiz > * { position: absolute; pointer-events: auto; }
 .mini-quiz-card { display: flex; flex-direction: column; min-height: 0; padding: 10px 16px 16px; color: var(--q-ink); background: var(--q-card); text-shadow: none; box-shadow: 0 -3px 0 #ffffff73; }
