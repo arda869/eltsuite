@@ -31,6 +31,7 @@ export type ArchiveItem = {
   home?: { classId: string; mediaId: string }; // where it was first uploaded
   copies?: Record<string, string>; // classId → media id in that class
   thumb?: string; // a small preview for pictures
+  credit?: string; // a picture from Wikimedia Commons or a stock library: who made it, its licence and where it is from
   way?: Way; // how the AI voices in a recording speak
   script?: ScriptLine[]; // karaoke script for audio and video
   duration?: number;

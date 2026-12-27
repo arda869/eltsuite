@@ -2,7 +2,7 @@
 // Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
 
-const until = async (p, what, f, ms = 15000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(120)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
+const until = async (p, what, f, ms = Number(process.env.PHONE_WAIT) || 15000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(120)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
 const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${process.env.PHONE_SHOTS}/${name}.png` }); } };
 const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
 const line = (id, before, after) => ({ type: 'paragraph', content: [{ type: 'text', text: before }, { type: 'gap', attrs: { id, answers: [] } }, { type: 'text', text: after }] });
@@ -34,7 +34,7 @@ export async function learner(s, BASE, { width = 390, height = 844, style = 'adu
   const ctx = await s.ctx.browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: reduce ? 'reduce' : 'no-preference', deviceScaleFactor: scale });
   await ctx.addInitScript((l) => { if (!localStorage.copied) { for (const k in l) localStorage.setItem(k, l[k]); localStorage.copied = '1'; } }, kept);
   const f = await ctx.newPage();
-  f.on('pageerror', (e) => s.errors.push('Phone: ' + e.message)); f.setDefaultTimeout(30000);
+  f.on('pageerror', (e) => s.errors.push('Phone: ' + e.message)); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); // PHONE_WAIT: longer, on a busy computer
   await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
   const cdp = await ctx.newCDPSession(f), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   /** Fingers, each from one place to another; `mid` before they are lifted. */
@@ -122,7 +122,7 @@ async function words(s, BASE) {
   await x.ctx.close();
 }
 
-async function flashcards(s, BASE) {
+async function flashcards(s, BASE, axe) {
   const item = await s.p.evaluate(async (d) => {
     const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { addItem } = await import('/src/lib/classes.ts');
     const words = [['put off', 'postpone'], ['look after', 'take care of'], ['give up', 'stop trying'], ['take off', 'leave the ground'], ['run out of', 'have no more']];
@@ -130,19 +130,24 @@ async function flashcards(s, BASE) {
     const id = await addItem(d.classId, null, 'Phrasal verbs', 0, 'flashcards', null, { deck, deckUse: { ways: ['flashcards', 'learn', 'match'], who: 'individual', ask: 'back' }, hidden: false });
     await updateDoc(doc({}, 'classes', d.classId, 'items', id), { hidden: false }); return id;
   }, s.demo);
-  const x = await learner(s, BASE), { f } = x, card = f.locator('.st-fc-card .fc'), pos = () => f.locator('.st-sort .fs-pos').innerText(), counts = () => f.locator('.st-sort-n').allInnerTexts();
+  const x = await learner(s, BASE), { f } = x, card = f.locator('.st-fc-card > .fc'), pos = () => f.locator('.fcp-n').innerText(), counts = () => f.locator('.st-sort-n').allInnerTexts();
   const saved = () => f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.includes('/deckProgress/'))?.[1].cards?.c0);
   const go = [[[110, 300], [300, 305]]], back = [[[300, 300], [90, 305]]];
   await f.goto(`${BASE}/learn/${item}`); await f.locator('.st-mode', { hasText: 'Flashcards' }).tap(); await card.waitFor(); await f.waitForTimeout(500);
-  assert.match(await f.locator('.st-fc > .hint').innerText(), /^Tap to turn\. Swipe right/); await pic(f, 'flashcards');
-  await card.tap(); await f.locator('.st-fc-card .fc.flipped').waitFor();
-  await x.touch([[[200, 300], [235, 302]]], { ms: 500 }); assert.equal(await pos(), '1 / 5', 'let go early, it stays');
-  await x.touch(go, { mid: () => pic(f, 'flashcard-know') }); await until(f, 'Swiped right', async () => await pos() === '2 / 5'); assert.deepEqual(await counts(), ['0', '1']); assert.equal((await saved()).right, 1);
-  await f.getByRole('button', { name: 'Undo the last answer' }).tap(); await until(f, 'The answer is taken back', async () => await pos() === '1 / 5'); assert.deepEqual(await counts(), ['0', '0']);
+  assert.match(await f.locator('.st-rest').innerText(), /^Tap to turn\. Swipe right/); assert.equal(await f.locator('.pho-bar').count(), 0, 'cards have the whole screen'); await pic(f, 'flashcards'); await axe(f, 'Flashcards on a phone');
+  await card.tap(); await f.locator('.st-fc-card > .fc.flipped').waitFor();
+  await x.touch([[[200, 300], [235, 302]]], { ms: 500 }); assert.equal(await pos(), '1 of 5', 'let go early, it stays');
+  await x.touch(go, { mid: async () => { assert.equal(await f.locator('.st-let.know').evaluate((e) => getComputedStyle(e).visibility), 'visible', 'it says what letting go means'); await pic(f, 'flashcard-know'); } }); await until(f, 'Swiped right', async () => await pos() === '2 of 5'); assert.deepEqual(await counts(), ['0', '1']); assert.equal((await saved()).right, 1);
+  assert.match(await f.locator('.st-was').innerText(), /^put off: I know it/); await pic(f, 'flashcards-undo'); const undo = f.getByRole('button', { name: 'Undo', exact: true }); await undo.tap(); await until(f, 'The answer is taken back', async () => await pos() === '1 of 5'); assert.deepEqual(await counts(), ['0', '0']);
   await until(f, 'And in what is saved', async () => { const c = await saved(); return (c.right === 0 && !c.ev && !c.log) || c; });
-  await x.touch(back, { mid: () => pic(f, 'flashcard-learning') }); await until(f, 'Swiped left', async () => await pos() === '2 / 5'); assert.deepEqual(await counts(), ['1', '0']);
+  await x.touch(back, { mid: () => pic(f, 'flashcard-learning') }); await until(f, 'Swiped left', async () => await pos() === '2 of 5'); assert.deepEqual(await counts(), ['1', '0']);
   await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(300); assert.ok((await box(f.locator('.st-table > .st-sort'))).bottom <= 390 && (await box(f.locator('.st-fc-card'))).y >= 0, 'the card and both answers fit'); await pic(f, 'flashcards-side');
-  await f.setViewportSize({ width: 390, height: 844 }); await f.getByRole('button', { name: 'Undo the last answer' }).tap(); await f.waitForTimeout(400);
+  await f.setViewportSize({ width: 390, height: 844 }); await undo.tap(); await f.waitForTimeout(400);
+  // The buttons do what a swipe does; the rest is in one sheet; Back goes up one step at a time.
+  await f.getByRole('button', { name: /I know it/ }).tap(); await until(f, 'The button sorts it too', async () => await pos() === '2 of 5'); await undo.tap(); await until(f, 'And taken back', async () => await pos() === '1 of 5');
+  await f.getByRole('button', { name: 'More for these cards' }).tap(); const sheet = f.getByRole('dialog', { name: 'Flashcards', exact: true }); await sheet.getByRole('switch', { name: /Sort the cards/ }).tap(); await axe(f, 'Flashcards on a phone: more');
+  await f.goBack().catch(() => {}); await sheet.waitFor({ state: 'detached' }); assert.equal(await f.locator('.st-sort-b').count(), 0); await f.getByRole('button', { name: 'Next card' }).tap(); assert.equal(await pos(), '2 of 5');
+  await f.goBack().catch(() => {}); await f.locator('.fcp').waitFor({ state: 'detached' }); await f.locator('.st-mode').first().waitFor();
   // Practise: the same card and the same swipe, once it is turned.
   await f.goto(`${BASE}/learn/${item}`); await f.getByRole('button', { name: 'Practise', exact: true }).tap(); const flip = f.locator('.fl-flip .fc'), front = () => flip.locator('.fc-face.front').innerText();
   await flip.waitFor(); await f.waitForTimeout(400); const word = await front();
@@ -152,25 +157,73 @@ async function flashcards(s, BASE) {
   await x.ctx.close();
 }
 
-async function notebookAndQuiz(s, BASE) {
+// The bar along the bottom, and where it goes away.
+async function places(s, BASE, axe) {
+  const x = await learner(s, BASE, { seed: () => { document.documentElement.dataset.theme = 'light'; } }), { f } = x, bar = f.locator('.pho-bar'), on = () => bar.locator('[aria-current]').innerText();
+  const go = async (name, title) => { await bar.getByRole('link', { name: new RegExp('^' + name) }).tap(); await until(f, `${name} is open`, async () => (await on()).trim() === name || on()); if (title) assert.equal(await f.locator('.suite-title').innerText(), title); };
+  await f.goto(BASE); await bar.waitFor(); await f.waitForTimeout(1200); for (const b of await f.getByRole('button', { name: /^(Later|Not now)$/ }).all()) await b.tap(); assert.deepEqual((await bar.locator('a').allInnerTexts()).map((t) => t.replace(/\d+/, '').trim()), ['Home', 'Lessons', 'Notebook', 'Messages']);
+  for (const [name, title] of [['Lessons', 'Lessons'], ['Messages', 'Messages'], ['Home']]) { await go(name, title); await f.waitForTimeout(500); await pic(f, `places-${name.toLowerCase()}`); await axe(f, `${name} on a learner’s phone`); }
+  for (const [width, height] of [[360, 640], [430, 932], [844, 390]]) {
+    await f.setViewportSize({ width, height }); await f.waitForTimeout(250); const b = await box(bar); assert.ok(Math.abs(b.bottom - height) < 1 && b.width === width, 'the bar is at the bottom');
+    assert.ok(await bar.locator('a').evaluateAll((l) => l.every((a) => { const r = a.getBoundingClientRect(); return r.height >= 44 && r.width >= 44 && a.scrollWidth <= a.clientWidth + 1; })), `the places fit at ${width}`);
+    assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await pic(f, `places-${width}`);
+  }
+  await f.setViewportSize({ width: 390, height: 844 });
+  await f.evaluate(() => document.documentElement.setAttribute('data-keyboard', '')); assert.equal(await bar.isVisible(), false, 'it goes while the keyboard is open'); await f.evaluate(() => document.documentElement.removeAttribute('data-keyboard'));
+  await x.open('gaps'); assert.equal(await bar.count(), 0, 'a task has the whole screen'); await f.getByRole('link', { name: 'Back to Home' }).or(f.getByRole('button', { name: 'Back to Home' })).tap(); await bar.waitFor();
+  await f.emulateMedia({ colorScheme: 'dark' }); await f.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await f.waitForTimeout(300); await pic(f, 'places-dark'); await axe(f, 'Home on a learner’s phone, dark');
+  await x.ctx.close();
+}
+
+// One row at the bottom: what is missing, checked, then the next task.
+async function checking(s, BASE, axe) {
+  for (const style of ['adult', 'young', 'exam']) {
+    const x = await learner(s, BASE, { style }), { f } = x, gaps = f.locator('.gap-input'), foot = f.locator('.frame-foot'), press = (name) => foot.getByRole('button', { name, exact: true });
+    const after = () => f.evaluate(() => [...document.querySelectorAll('.task-body p')].map((p) => { const t = [...p.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).at(-1), r = document.createRange(); if (!t) return 0; r.selectNodeContents(t); return Math.round(r.getBoundingClientRect().left); }));
+    await x.open('gaps'); assert.match(await f.locator('.mobile-task-toggle').innerText(), /1 of 6/);
+    await gaps.first().fill('goed'); await press('Check').tap(); await foot.getByText('2 not answered.').waitFor(); await pic(f, `check-missing-${style}`); await axe(f, `Questions not answered on a phone, ${style}`);
+    await press('Answer them').tap(); await until(f, 'It goes to the first one missing', async () => f.evaluate(() => [...document.querySelectorAll('.gap-input')].indexOf(document.activeElement) === 1));
+    await f.keyboard.type('walked'); await f.evaluate(() => document.activeElement.blur()); await gaps.nth(2).fill('drank'); await f.evaluate(() => document.activeElement.blur()); const was = await after();
+    await press('Check').tap(); await foot.getByText('1 of 3 correct').waitFor(); const next = foot.getByRole('button', { name: /^Next task/ }); await next.tap({ noWaitAfter: true }); assert.equal(await x.title(), 'Three gaps', 'a second tap at once does not leave the task');
+    await f.waitForTimeout(400); assert.deepEqual(await after(), was, `${style}: the right words don’t move the line`); assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await pic(f, `check-done-${style}`); await axe(f, `A checked task on a phone, ${style}`);
+    await f.waitForTimeout(800); await next.tap(); await x.on('Then it goes on', 'Three pictures');
+    if (style === 'adult') for (const [width, height] of [[360, 640], [844, 390]]) { await f.setViewportSize({ width, height }); await x.open('gaps'); const b = await box(foot); assert.ok(Math.abs(b.bottom - height) < 2 && b.right <= width + 1, `the row fits at ${width}`); await pic(f, `check-${width}`); }
+    await x.ctx.close();
+  }
+}
+
+async function notebookAndQuiz(s, BASE, axe) {
   await s.p.evaluate(async () => {
     const { ref, set } = await import('/test/mock/database.ts'), q = { index: 2, total: 8, kind: 'choice', seconds: 20, points: 1000, poll: false, qids: ['q1'], prompt: 'Which word means “postpone”?', options: ['put off', 'give up', 'look after', 'take off'], multi: false };
     await set(ref({}, 'quizLive/phone1'), { title: 'Phrasal verbs', code: '482193', total: 8, mode: 'live', phase: 'question', slide: 2, startsAt: Date.now() - 3000, endsAt: Date.now() + 400000, q: JSON.stringify(q), guests: true, players: { p1: { n: 'Mia', s: 0 } } });
   });
   const x = await learner(s, BASE), { f } = x;
   await f.goto(`${BASE}/notebook`); await f.locator('.cnb-sheet').waitFor(); await f.waitForTimeout(1200);
-  await f.touchscreen.tap(250, 340); await f.waitForTimeout(500); await f.keyboard.type('Words from today: harbour, cliff, flask'); const note = f.locator('.cnb-note').last(); await note.waitFor();
+  await f.touchscreen.tap(250, 340); await f.waitForTimeout(400); assert.equal(await f.locator('.cnb-note').count(), 0, 'a page being read is not written on by a tap'); assert.equal(await f.locator('.pho-bar').count(), 0); await axe(f, 'The notebook on a phone');
+  await f.getByRole('button', { name: 'Write', exact: true }).tap(); await until(f, 'The cursor is in a note', async () => f.evaluate(() => !!document.activeElement.closest('.cnb-text'))); await f.keyboard.type('Words from today: harbour, cliff, flask'); const note = f.locator('.cnb-note').last(); await note.waitFor();
   const at = await box(note), slides = () => f.locator('.cnb-scroll').evaluate((e) => e.scrollWidth - e.clientWidth); assert.ok(at.x >= 0 && at.right <= 390, `the note is on the screen: ${at.x} to ${at.right}`); assert.ok(await slides() <= 1, 'the page does not slide sideways'); await pic(f, 'notebook-note');
-  const small = await f.locator('.cnb-tools .tool, .cnb-bar-end > .tool').evaluateAll((l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 44 || r.height < 44); }).length); assert.equal(small, 0, 'every tool is 44 px');
+  const small = await f.locator('.wbar .tool, .pho-head button').evaluateAll((l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 44 || r.height < 44); }).length); assert.equal(small, 0, 'every tool is 44 px');
   const wide = () => f.locator('.cnb-note').last().boundingBox().then((b) => b.width), before = await wide();
-  await x.touch([[[160, 500], [80, 500]], [[230, 500], [310, 500]]]); assert.ok(await wide() > before * 1.4, 'two fingers zoom the page while writing'); assert.equal(await f.evaluate(() => window.visualViewport.scale), 1); await pic(f, 'notebook-pinched');
+  await x.touch([[[160, 500], [80, 500]], [[230, 500], [310, 500]]]); assert.ok(await wide() > before * 1.4, 'two fingers zoom the page while writing'); assert.equal(await f.evaluate(() => window.visualViewport.scale), 1); await pic(f, 'notebook-pinched'); await x.touch([[[80, 500], [160, 500]], [[310, 500], [230, 500]]]);
+  // Flashcard makes the line a card, and one more press takes it back.
+  const card = f.getByRole('button', { name: 'Flashcard' }), tagged = f.locator('.cnb-text [data-cnb-tag=word]'); await card.tap(); await tagged.waitFor(); await card.tap(); await tagged.waitFor({ state: 'detached' }); await card.tap(); await axe(f, 'Writing in the notebook on a phone');
+  await f.getByRole('button', { name: 'Text', exact: true }).tap(); await f.getByRole('radio', { name: 'Heading 2' }).tap(); await f.locator('.cnb-text h2').waitFor(); await axe(f, 'The notebook’s text on a phone'); await f.getByRole('dialog', { name: 'Text' }).getByRole('button', { name: 'Close' }).tap();
+  await until(f, 'The cursor is back', async () => f.evaluate(() => !!document.activeElement.closest('.cnb-text'))); await f.getByRole('button', { name: 'Add', exact: true }).tap(); await axe(f, 'Add to the notebook on a phone'); await f.getByRole('button', { name: 'Date', exact: true }).tap(); await until(f, 'The date is in the note', async () => /day/.test(await f.locator('.cnb-text').last().innerText()));
+  await f.getByRole('button', { name: 'Draw', exact: true }).tap(); const lines = () => f.locator('.cnb-sheet svg path').count(), had = await lines(); await x.touch([[[80, 520], [200, 600]]]); await until(f, 'A finger draws', async () => await lines() > had); await axe(f, 'Drawing in the notebook on a phone'); await pic(f, 'notebook-draw');
+  await f.getByRole('button', { name: 'Done' }).tap(); await f.getByRole('button', { name: 'Write', exact: true }).waitFor(); assert.equal(await f.locator('.wbar, .cnb-draw').count(), 0);
+  // Up to the list and its bar, down to a page, and Back is the list again.
+  await f.getByRole('button', { name: 'Back to the list of pages' }).tap(); await f.locator('.pho-bar').waitFor(); await pic(f, 'notebook-pages'); await axe(f, 'The notebook’s pages on a phone'); await f.locator('.cnb-page').first().tap(); await f.locator('.pho-bar').waitFor({ state: 'detached' }); await f.goBack().catch(() => {}); await f.locator('.pho-bar').waitFor(); assert.match(f.url(), /\/notebook/);
   await f.evaluate(() => sessionStorage.setItem('quiz.seat', JSON.stringify({ runId: 'phone1', pid: 'p1', token: 't', name: 'Mia' })));
   await f.goto(`${BASE}/game/482193`); await f.setViewportSize({ width: 844, height: 390 }); await f.locator('.qz-card').nth(3).waitFor(); await f.waitForTimeout(500);
   assert.ok((await box(f.locator('.qz-card').nth(3))).bottom <= 390, 'all four answers are on the screen'); await pic(f, 'quiz-side');
+  await f.setViewportSize({ width: 390, height: 844 }); await f.waitForTimeout(400); const tiles = await f.locator('.qz-card').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.bottom, r.width]; }));
+  assert.ok(tiles.every((t, i) => t[0] === tiles[0][0] && t[3] > 340 && (!i || t[1] >= tiles[i - 1][2])) && tiles[3][2] <= 844, 'upright, they are one under another'); await pic(f, 'quiz'); await axe(f, 'A quiz on a phone');
   await x.ctx.close();
 }
 
 export const phoneLearnerJourneys = {
+  'A learner’s phone: four places along the bottom, away in a task and while typing': places,
+  'A learner’s phone: Check says what is missing, the right words keep the line, and Next task takes its place': checking,
   'A learner’s phone: a picture is pinched, moved, swiped and pulled closed, and Back closes it': pictures,
   'A learner’s phone: a swipe is the next task, never in an exam or while the teacher moves the class': tasks,
   'A learner’s phone: words are carried by a finger, and the keyboard goes on to the next gap': words,

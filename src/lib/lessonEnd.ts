@@ -2,6 +2,7 @@ import { standing } from './keptPlaces';
 import { isAnswered, isDone, isGame, isHandedIn, isMarkedByHand, questionIds } from './questions';
 import type { AnswerDoc, Task } from './tasks';
 import type { JSONContent } from '@tiptap/react';
+import { isMarked } from './needs';
 import { sheetToHandIn } from '../pdf/answerBox';
 
 // The end of a lesson: which tasks are done, from the answers that are saved.
@@ -34,3 +35,27 @@ export function taskEnd(task: Pick<Task, 'content' | 'afterCheck' | 'exam'> & { 
 
 export const endLabel = (e: TaskEnd) =>
   e.state === 'part' ? e.answered === e.total ? 'Started' : `${e.answered} of ${e.total} answered` : e.state === 'check' ? (e.handIn ? 'Ready to hand in' : 'Ready to check') : e.state === 'todo' ? 'Not started' : 'Done';
+
+/** What one part of a handed-in exam got. `waits`: the kinds of answer the teacher hasn't marked yet. */
+export type PartResult = { score: number; total: number; byHand: boolean; waits: string[]; answered: boolean };
+/** null: there is nothing to answer in it. `points` is `pointsOf` (src/lib/reports.ts). */
+export function partResult(task: Pick<Task, 'content' | 'showScore'>, answer: AnswerDoc | undefined, points: (a: AnswerDoc[]) => { score: number; total: number; blank: number; byHand: boolean }): PartResult | null {
+  const responses = answer?.responses ?? {}, qs = questionIds(task.content ?? null, responses);
+  if (!qs.length) return null;
+  const now = standing(task.content, responses), answered = qs.some((q) => isAnswered(now[q.id]));
+  if (!answer?.checked) return { score: 0, total: 0, byHand: false, waits: answered ? ['other'] : [], answered };
+  const waits = (answer.toMark ?? []).filter((id) => !isMarked(answer.marks?.[id])).map((id) => qs.find((q) => q.id === id)?.type ?? 'other');
+  const p = task.showScore === false ? { score: 0, total: 0, blank: 0, byHand: false } : points([answer]);
+  return { score: p.score, total: p.total + p.blank, byHand: p.byHand, waits, answered };
+}
+/** Half a point stays; nothing longer. */
+export const tidy = (n: number) => String(Math.round(n * 10) / 10);
+export const partLabel = (r: PartResult) =>
+  r.total > 0 ? `${tidy(r.score)} of ${tidy(r.total)}${r.waits.length ? ' so far' : ''}` : r.waits.length ? 'Not marked yet' : r.answered ? 'Marked' : 'No answers';
+/** The whole exam in words: only what is marked is counted, and what isn't is said. */
+export function examSays(parts: PartResult[]): { score: number; total: number; text: string } {
+  const score = parts.reduce((s, r) => s + r.score, 0), total = parts.reduce((s, r) => s + r.total, 0), waits = [...new Set(parts.flatMap((r) => r.waits))];
+  const kind = waits.length !== 1 ? 'the rest of your work' : waits[0] === 'writing' ? 'your writing' : waits[0] === 'pronunciation' ? 'your recording' : waits[0] === 'upload' ? 'your file' : 'the rest of your work';
+  const got = !total ? '' : parts.some((r) => r.byHand) ? `You have ${tidy(score)} of ${tidy(total)} points.` : `${tidy(score)} of ${tidy(total)} ${total === 1 ? 'answer is' : `answers ${score === 1 ? 'is' : 'are'}`} right.`;
+  return { score, total, text: [got, waits.length ? `Your teacher is still marking ${kind}.` : got ? '' : 'Open a part to see it.'].filter(Boolean).join(' ') };
+}

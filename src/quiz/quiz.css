@@ -371,6 +371,19 @@ button.qz-card:active:not(:disabled) { transform: translateY(2px); box-shadow: i
   .qz-phone .qz-answered-line { font-size: 14px; }
   .qz-phone .qz-cards { gap: 8px; } .qz-phone .qz-card { min-height: 56px; flex-direction: row; gap: 10px; }
 }
+/* A phone: the answers are one under another and fill the screen, or two by two on its side; the letter at the left, then the words. */
+html[data-phone] .qz-phone .qz-qcard .qz-kicker { color: #a34722; }
+html[data-phone] .qz-phone-top { padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); }
+html[data-phone] .qz-phone-main { padding: 14px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); gap: 14px; }
+html[data-phone] .qz-phone .qz-cards.qz-cards { flex: 1 1 auto; grid-template-columns: 1fr; grid-auto-rows: minmax(64px, 1fr); gap: 14px; max-height: 620px; }
+html[data-phone] .qz-phone .qz-card { min-height: 0; padding: 10px 16px 10px 24px; flex-direction: row; justify-content: flex-start; gap: 20px; font-size: clamp(18px, 5.4vw, 22px); font-weight: 600; text-align: left; }
+html[data-phone] .qz-phone .qz-card .qz-letter { width: 44px !important; height: 44px !important; font-size: 24px !important; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .qz-phone-top { padding-block: 6px; }
+  html[data-phone] .qz-phone-main { padding-block: 6px max(12px, env(safe-area-inset-bottom)); padding-inline: max(48px, env(safe-area-inset-left)) max(48px, env(safe-area-inset-right)); gap: 8px; }
+  html[data-phone] .qz-phone .qz-cards.qz-cards { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(44px, 1fr); gap: 10px; }
+  html[data-phone] .qz-phone .qz-card { padding-block: 6px; font-size: 19px; } html[data-phone] .qz-phone .qz-card .qz-letter { width: 36px !important; height: 36px !important; font-size: 20px !important; }
+}
 @media (prefers-reduced-motion: reduce) {
   .qz-floaters, .qz-confetti { display: none; }
   .qz-stage *, .qz-stage *::before, .qz-stage *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

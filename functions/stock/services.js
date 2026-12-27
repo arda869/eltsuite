@@ -8,6 +8,22 @@
 //   'unreachable' we couldn't tell (busy, down, too slow, no connection): nothing is saved
 // A check never throws and never says more than that. It never logs or returns the key, the
 // address or the service's reply: Pixabay's key travels in its address.
+//
+// pictures(key, { words, kind, page }, fetch) finds pictures (functions/stock/search.js) and answers
+// { pictures, more } in our own shape, or throws a StockError: 'busy' (the service's limit) or
+// 'unreachable'. It sends the words, the kind and the page, and nothing about who asked. `file` is where
+// our server can fetch the picture from; it never goes to a browser.
+//
+// What each service asks of us, read on 27 December 2026 (their API pages and terms), and how we meet it:
+//   Pixabay  Say where results come from whenever they show: “From Pixabay” is under each one. The credit
+//            is kept with the picture and printed with the lesson's other credits. Results may be shown from its addresses for a while, but a
+//            picture that is used must be copied: stockCopy copies it. Keep each search for 24 hours:
+//            stockSearches. At most 100 requests a minute for a key: we stop at 90. No mass downloads:
+//            one picture at a time, chosen by a teacher, 60 an hour each. No competing service, and no
+//            pictures passed on by themselves: search is one small part of making a lesson.
+//   Pexels   A clear link to Pexels with results, and the photographer named where we can: the same line and
+//            credit, with a link. 200 requests an hour and 20,000 a month: we stop at 180 and 19,000. Keep
+//            searches, for about 24 hours. Not a copy of Pexels. Its API has no safe search setting.
 
 export const CHECK_TIMEOUT_MS = 8000;
 
@@ -49,14 +65,88 @@ export async function checkPixabay(key, fetchImpl = fetch, { timeoutMs = CHECK_T
   return 'unreachable';
 }
 
+// ------------------------------------------------------------------ finding pictures
+export const SEARCH_TIMEOUT_MS = 10000;
+export const PER_PAGE = 30;
+export class StockError extends Error {
+  constructor(reason) { super('Stock search: ' + reason); this.reason = reason; }
+}
+const HOUR = 3600000, DAY = 24 * HOUR;
+const plain = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// One form for every credit, the same as Wikimedia Commons' (src/lib/commons.ts): the lesson's credits are read from it.
+const creditLine = (title, by, licence, via, at) => `“${title}”${by ? ` by ${by}` : ''}, ${licence}, via ${via}. Source: ${at}`;
+const size = (value) => (Number.isFinite(value) && value > 0 ? Math.round(value) : 0);
+// An address the service gave us, only if it is a plain https one on a host we know.
+export function addressOn(value, hosts) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password && hosts.includes(url.hostname) ? url.href : '';
+  } catch { return ''; }
+}
+
+async function answerOf(fetchImpl, url, headers, timeoutMs) {
+  const response = await ask(fetchImpl, url, headers, timeoutMs);
+  const status = statusOf(response);
+  if (status !== 200) {
+    if (response) drop(response);
+    throw new StockError(status === 429 ? 'busy' : 'unreachable');
+  }
+  const body = await Promise.resolve().then(() => response.json()).catch(() => null);
+  if (body === null || typeof body !== 'object') throw new StockError('unreachable');
+  return body;
+}
+
+const PIXABAY_HOSTS = Object.freeze(['pixabay.com', 'cdn.pixabay.com']);
+export async function pixabayPictures(key, { words, kind = 'all', page = 1 }, fetchImpl = fetch, { timeoutMs = SEARCH_TIMEOUT_MS } = {}) {
+  const url = new URL('https://pixabay.com/api/');
+  const type = kind === 'photo' ? 'photo' : kind === 'drawing' ? 'illustration' : 'all';
+  for (const [name, value] of Object.entries({ key, q: words, image_type: type, safesearch: 'true', per_page: PER_PAGE, page })) url.searchParams.set(name, String(value));
+  const body = await answerOf(fetchImpl, url.href, undefined, timeoutMs);
+  const pictures = (Array.isArray(body.hits) ? body.hits : []).flatMap((hit) => {
+    const web = addressOn(hit?.webformatURL, PIXABAY_HOSTS), file = addressOn(hit?.largeImageURL, PIXABAY_HOSTS) || web, at = addressOn(hit?.pageURL, ['pixabay.com']);
+    if (!web || !at || !/^\d+$/.test(String(hit.id))) return [];
+    // Pixabay's pictures have words, not titles. Its address ending _340 is the same picture, 340 px tall.
+    const by = plain(hit.user, 80), title = plain(String(hit.tags ?? '').split(',').slice(0, 3).join(', '), 120) || 'Picture';
+    return [{
+      id: String(hit.id), title, by, at, thumb: web.replace(/_640(?=\.\w+$)/, '_340'), file, w: size(hit.imageWidth), h: size(hit.imageHeight),
+      credit: creditLine(title, by, 'Pixabay Content License', 'Pixabay', at),
+    }];
+  });
+  // A search shows 500 pictures at most, and totalHits says so.
+  return { pictures, more: page * PER_PAGE < (Number(body.totalHits) || 0) };
+}
+
+export async function pexelsPictures(key, { words, kind = 'all', page = 1 }, fetchImpl = fetch, { timeoutMs = SEARCH_TIMEOUT_MS } = {}) {
+  if (kind === 'drawing') return { pictures: [], more: false }; // Pexels has photos only
+  const url = new URL('https://api.pexels.com/v1/search');
+  for (const [name, value] of Object.entries({ query: words, per_page: PER_PAGE, page })) url.searchParams.set(name, String(value));
+  const body = await answerOf(fetchImpl, url.href, { Authorization: key }, timeoutMs);
+  const pictures = (Array.isArray(body.photos) ? body.photos : []).flatMap((photo) => {
+    const thumb = addressOn(photo?.src?.medium, ['images.pexels.com']), file = addressOn(photo?.src?.large2x, ['images.pexels.com']) || thumb, at = addressOn(photo?.url, ['www.pexels.com']);
+    if (!thumb || !at || !/^\d+$/.test(String(photo.id))) return [];
+    const by = plain(photo.photographer, 80), title = plain(photo.alt, 120) || 'Photo';
+    return [{
+      id: String(photo.id), title, by, at, thumb, file, w: size(photo.width), h: size(photo.height),
+      credit: creditLine(title, by, 'Pexels License', 'Pexels', at),
+    }];
+  });
+  return { pictures, more: !!body.next_page && pictures.length > 0 };
+}
+
+// hosts: where a picture may be fetched from, and nowhere else. limits: requests in any stretch of `ms`,
+// a little under what the service allows. keepMs: how long a search's results are kept.
 export const STOCK_SERVICES = Object.freeze([
   Object.freeze({
     id: 'pexels', name: 'Pexels', gives: 'Pictures and videos',
     keyUrl: 'https://www.pexels.com/api/', secret: 'ELT_STOCK_PEXELS_API_KEY', check: checkPexels,
+    pictures: pexelsPictures, hosts: Object.freeze(['images.pexels.com']), keepMs: DAY,
+    limits: Object.freeze([{ ms: HOUR, max: 180 }, { ms: 31 * DAY, max: 19000 }]),
   }),
   Object.freeze({
     id: 'pixabay', name: 'Pixabay', gives: 'Pictures, illustrations and videos',
     keyUrl: 'https://pixabay.com/api/docs/', secret: 'ELT_STOCK_PIXABAY_API_KEY', check: checkPixabay,
+    pictures: pixabayPictures, hosts: PIXABAY_HOSTS, keepMs: DAY,
+    limits: Object.freeze([{ ms: 60000, max: 90 }]),
   }),
 ]);
 

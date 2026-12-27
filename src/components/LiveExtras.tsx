@@ -6,6 +6,7 @@ import { ActivityStage } from '../communicative/ActivityStage';
 import { IconBtn, UiIcon } from './UiIcon';
 import { useDismiss } from '../lib/useDismiss';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { acknowledge, chime, lessonOver, useAnnouncements } from '../lib/announce';
 import { clearSignal, setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
@@ -34,13 +35,13 @@ function BigTime({ children, tone, onClose }: { children: string; tone: string; 
     window.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('keydown', key, true); lockKeys(); };
   }, []);
-  return (
+  // On the page itself: in the task it would be drawn as much larger as the task is.
+  return createPortal(
     <dialog ref={ref} className={'timer-fill' + tone} aria-label="Timer" onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
       <button type="button" autoFocus aria-label="Make the time small again" onClick={onClose}>
         <span role="timer" aria-live="off" style={{ ['--n' as string]: children.length }}>{children}</span>
       </button>
-    </dialog>
-  );
+    </dialog>, document.body);
 }
 
 // Countdown everyone sees. The teacher's, on the board, fills the board when it is clicked.

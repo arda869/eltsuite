@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
-const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { examSays, partLabel, partResult } from './src/lib/lessonEnd.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay, examSays, partLabel, partResult } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -38,7 +38,7 @@ test('a learner’s count is said one way, without tasks that are closed or only
   const answers = [mia('a'), mia('b', { checked: false, responses: { h: 'x' } })];
   assert.deepEqual(tasksDone(units, answers, 'M'), { done: 2, of: 3 }, 'one that saves by itself counts');
   assert.deepEqual(tasksDone(units, answers, 'M', ['c']), { done: 2, of: 2 });
-  assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done']);
+  assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1], [2, 2], [1, 2]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done', 'Both tasks are done', '1 of 2 tasks is done']);
 });
 test('a lesson that doesn’t say, or a copy that says it of the first one, is counted as before', () => {
   const item = lesson({ id: 'a', content: read }, { id: 'b', content: gap('g') });
@@ -80,4 +80,13 @@ test('a game is done when it was played to its end, and never waits for Check', 
   assert.equal(is({}), 'in-progress', 'begun is not done'); assert.equal(is({ d: 1 }), 'submitted'); assert.equal(is({ bs: 40 }), 'submitted', 'playing it again takes nothing back');
   assert.equal(lesson({ id: 't', content: both }).work.units[0].own, undefined, 'a gap beside it is still checked');
   assert.deepEqual([E.answeredOf(both, play({ d: 1 })), E.answeredOf(both, { g: 'a' })], [{ answered: 0, of: 1 }, { answered: 1, of: 1 }], 'the game counts as a question');
+});
+test('an exam’s results count only what is marked, and say what isn’t', () => {
+  const part = (toMark, marks, o = {}) => partResult({ content: gap('g') }, mia('a', { responses: { g: 'a' }, toMark, marks, ...o }), () => ({ score: 7.5, total: 10, blank: 0, byHand: true }));
+  const right = { score: 3, total: 5, byHand: false, waits: [], answered: true }, writing = { score: 0, total: 0, byHand: false, waits: ['writing'], answered: true };
+  assert.deepEqual(examSays([right, writing]), { score: 3, total: 5, text: '3 of 5 answers are right. Your teacher is still marking your writing.' });
+  assert.equal(examSays([writing]).text, 'Your teacher is still marking your writing.');
+  assert.equal(examSays([right, part([], {})]).text, 'You have 10.5 of 15 points.');
+  assert.deepEqual([partLabel(right), partLabel(writing), partLabel({ ...right, waits: ['writing'] })], ['3 of 5', 'Not marked yet', '3 of 5 so far']);
+  assert.equal(partResult({ content: read }, undefined, () => { throw Error('nothing to count'); }), null);
 });

@@ -71,6 +71,7 @@ import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
+import { stockJourneys } from './stock-pictures.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -78,6 +79,9 @@ import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
+import { endingJourneys } from './endings.mjs';
+import { fullScreenJourneys } from './full-screen-live.mjs';
+import { markingCodeJourneys } from './marking-codes.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
@@ -301,6 +305,7 @@ async function axe(p, name, out) {
 const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
+  ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -1613,7 +1618,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -6556,6 +6561,8 @@ const J = {
     // Once the teacher shares the results, the learner opens the exam and sees what they wrote, with no reload.
     await p.evaluate((c) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${c}/items/old-exam`].examReleased = true; localStorage.setItem('mockfs', JSON.stringify(fs)); }, classId);
     await p.goto(`${BASE}/learn/old-exam`);
+    // The results come first, with each part to open.
+    await p.getByRole('heading', { level: 1, name: /^Your results, / }).waitFor({ timeout: 30000 }); await p.getByRole('link', { name: /Finish the sentence/ }).click();
     const wrote = p.locator('.gap-result[data-qid="g"] .ans');
     await wrote.waitFor({ timeout: 30000 });
     if ((await wrote.innerText()).trim() !== 'go') throw Error('A learner’s exam answers should show as soon as the results are shared.');
@@ -7798,9 +7805,9 @@ const J = {
     // The greeting and the class’s name are on the card under its picture, never cut off by it.
     const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
     if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
-    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once.
+    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once (in the bar along the bottom).
     await s.p.goto(`${BASE}/settings`); await see(s.p, '.stg-place', 'the learner’s settings', 30000);
-    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
+    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll(':is(.topbar, .pho-bar) :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? el.innerText.trim())).length }; });
     if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
     // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
     if (await s.p.locator('.set-sec[data-group="teaching"]:not([data-title="Spelling"])').count()) throw Error('A learner’s Settings has a setting for teaching');
@@ -7911,7 +7918,7 @@ const J = {
     await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`);
     await finish.click({ timeout: 30000 });
     await s.p.getByRole('heading', { name: 'Well done, Mia' }).waitFor();
-    await s.p.getByText('All 2 tasks are done.', { exact: false }).waitFor();
+    await s.p.getByText('Both tasks are done.', { exact: false }).waitFor();
     // Home counts as the end of the lesson does, here with one task that has no Check, in a lesson that doesn't say what there is to do in it.
     const at = await s.p.evaluate((d) => {
       const fs = JSON.parse(localStorage.getItem('mockfs')), uid = sessionStorage.getItem('mockuid'), id = `classes/${d.classId}/answers/end-lesson-g1_${uid}`, was = { g1: fs[id], task: fs[`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`], g2: fs[id.replace('-g1_', '-g2_')] };
@@ -7920,8 +7927,10 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs)); return { id, was };
     }, s.demo);
     await s.p.goto(`${BASE}/`); await s.p.locator('.lh-carry', { hasText: '1 of 2 tasks is done' }).waitFor({ timeout: 30000 });
-    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`); await finish.click({ timeout: 30000 });
-    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor();
+    await s.p.goto(`${BASE}/learn/end-lesson?end=1`);
+    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor({ timeout: 30000 });
+    // Finish checks the last task, which has every answer.
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`); await finish.click({ timeout: 30000 }); await s.p.getByText('Both tasks are done.', { exact: false }).waitFor();
     await s.p.evaluate(({ d, id, was: { g1, g2, task, ...rest } }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); Object.assign(fs, rest, { [id]: g1, [id.replace('-g1_', '-g2_')]: g2, [`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`]: task }); localStorage.setItem('mockfs', JSON.stringify(fs)); }, { d: s.demo, ...at });
     // A teacher who is leading: no Finish, and the end screen gives way to the lesson.
     const live = (patch) => s.p.evaluate(({ classId, patch }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/live/state`] = { itemId: 'end-lesson', taskId: 'end-lesson-g2', teacherName: 'Arda', ...patch }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId: s.demo.classId, patch });
@@ -10275,7 +10284,7 @@ const J = {
     await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
     await see(p, 'h1:has-text("Keys")', 'the Keys page');
-    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    // The key that works now is first: GIF search. Stock is folded away.
     const gif = p.locator('.hq-stock-row[data-service="gif"]');
     await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
     await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
@@ -10292,8 +10301,8 @@ const J = {
     const row = (id) => p.locator(`.hq-stock-row[data-service="${id}"]`);
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
-    await see(p, 'text=Stock search isn’t switched on for teachers yet. Keys you save here will be ready when it is.', 'the honest line about teachers');
-    await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
+    if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
+    await see(p, 'text=Safe search is always on in Pixabay', 'the safe search line');
     await see(p, 'text=Sound effects come from our own library and music from Make a song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
     for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {
@@ -10343,6 +10352,7 @@ const J = {
     await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
+    await pexels.getByText('Teachers can search it for pictures.', { exact: true }).waitFor();
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
     if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
     if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');
@@ -11051,6 +11061,7 @@ const J = {
     await p.getByRole('button', { name: 'Hand in the exam' }).click(); await p.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
     await until(async () => (await record()).tasks?.['open-t']?.score === 1, 'the new answers marked');
     if ((await answer()).checked || !(await run()).held) throw Error('Her result waits until it is released once more.');
+    await p.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
     await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
     // Released once more, with the mark given before.
     await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });

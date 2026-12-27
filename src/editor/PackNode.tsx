@@ -36,15 +36,15 @@ export async function uploadPictureFull(classId: string, file: Blob, quality: Pi
 }
 // A picture for a communicative activity is kept apart from the class's others (a hidden card's picture stays
 // hidden), so its copy in My Files is the teacher's own.
-export async function uploadActivityPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string) {
+export async function uploadActivityPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string, credit = '') {
   const src = await savePrivateActivityPicture(classId, await preparePicture(file, quality));
   const u = auth.currentUser;
-  if (u && !isLearnerEmail(u.email)) void uploadPicture('user:' + u.uid, file, quality, name).catch(() => {});
+  if (u && !isLearnerEmail(u.email)) void uploadPicture('user:' + u.uid, file, quality, name, '', false, credit).catch(() => {});
   return src;
 }
 // Every picture a teacher uploads also goes into their resources library, to use again anywhere.
 // Sizes in the archive are the space the picture takes as stored (a third more than the file).
-export async function uploadPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string, folder = '', mustList = false) {
+export async function uploadPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string, folder = '', mustList = false, credit = '') {
   const r = await uploadPictureFull(classId, file, quality);
   const u = auth.currentUser;
   if (u && !isLearnerEmail(u.email)) {
@@ -57,6 +57,7 @@ export async function uploadPicture(classId: string, file: File | Blob, quality:
       size: Math.round((r.size * 4) / 3),
       home: { classId, mediaId: r.src.slice(6) },
       thumb: r.thumb,
+      ...(credit ? { credit } : {}),
       // mustList: in My Files the entry is the picture, so one that wasn't kept is said, not passed over.
     }).catch((e) => { if (mustList) throw e; });
   }

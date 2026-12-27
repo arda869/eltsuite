@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type 
 import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
+import { zoomOf } from '../lib/zoom';
 import './players.css';
 import './fitKinds.css';
 
@@ -65,6 +66,9 @@ export function PlayersRow({ people, colours, activeId, selfId, max = 7, label =
  * The card in the middle of an activity: the question, prompt or card the learner is on, in large
  * type. `changeKey` changes when what it shows changes, and the card comes in softly.
  */
+/** How much larger full screen draws the task, or 1. Words may be that much smaller in the page and still be 14 px to read. */
+const drawnLarger = (el: Element) => (el.closest('[data-big]') ? Math.max(1, zoomOf(el)) : 1);
+
 /** Whether a prompt card's words are all inside the card, with its padding under them. */
 export function promptFits(words: HTMLElement) {
   const card = words.parentElement!;
@@ -77,7 +81,8 @@ export function PromptCard({ kicker, number, numberLabel, icon, changeKey, child
   useLayoutEffect(() => {
     const el = text.current; if (!el) return;
     // What to do is a card as tall as its words, up to the room there is: it is the card that would be too small.
-    const fit = () => { for (const size of guide ? [18, 16, 15, 14] : [26, 23, 20, 18, 16, 15, 14]) { el.style.fontSize = size + 'px'; if ((guide ? promptFits(el) : el.scrollHeight <= el.clientHeight + 1) && el.scrollWidth <= el.clientWidth + 1) break; } };
+    const least = 14 / drawnLarger(el), sizes = (guide ? [18, 16, 15, 14, 13, 12, 11, 10] : [26, 23, 20, 18, 16, 15, 14, 13, 12, 11, 10]).filter((size) => size >= least);
+    const fit = () => { for (const size of sizes) { el.style.fontSize = size + 'px'; if ((guide ? promptFits(el) : el.scrollHeight <= el.clientHeight + 1) && el.scrollWidth <= el.clientWidth + 1) break; } };
     fit();
     const ro = new ResizeObserver(fit); ro.observe(el); if (guide && el.parentElement?.parentElement) ro.observe(el.parentElement.parentElement);
     return () => ro.disconnect();
@@ -191,7 +196,8 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
         }
         if (parent === frame) break;
       }
-      const top = el.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop - frame.clientTop;
+      // On the screen the task may be drawn larger (its text size, full screen); every other size here is before that.
+      const top = (el.getBoundingClientRect().top - frame.getBoundingClientRect().top) / zoomOf(frame) + frame.scrollTop - frame.clientTop;
       const room = Math.floor(frame.clientHeight - top - after);
       const fit = Math.max(260, room);
       if (fit !== last) { last = fit; el.style.setProperty('--ca-fit', fit + 'px'); el.setAttribute('data-fit', room < 260 ? 'tight' : 'on'); }
@@ -223,9 +229,10 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
     const o = outer.current, i = inner.current; if (!o || !i) return;
     const doc = o.ownerDocument, view = doc.defaultView ?? window;
     let raf = 0, seen = '';
-    const floor = (z: number) => {
+    const larger = drawnLarger(o);
+    const floor = (z: number, type = 14) => {
       for (const el of i.querySelectorAll<HTMLElement>('[data-min-type]')) { el.style.fontSize = ''; el.removeAttribute('data-min-type'); }
-      const min = 14 / z, walker = doc.createTreeWalker(i, 4 /* text */), done = new Set<Element>(), small: HTMLElement[] = [];
+      const min = type / z, walker = doc.createTreeWalker(i, 4 /* text */), done = new Set<Element>(), small: HTMLElement[] = [];
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const el = n.parentElement; if (!el || done.has(el) || !n.textContent?.trim()) continue; done.add(el);
         if (el.closest('svg, .sr-only, [hidden], [data-own-type]')) continue;
@@ -286,6 +293,8 @@ export function FitBox({ on = true, className = '', children }: { on?: boolean; 
         // at once. Only what is longer than that (a long list) shows a page at a time, at the larger size.
         let whole = false;
         for (const zz of [0.8, 0.75, 0.7]) { i.style.zoom = String(zz); floor(zz); if (tall() <= H + 1) { z = zz; whole = true; break; } }
+        // Full screen draws all of it larger, so there it can be made smaller still before it takes pages.
+        for (let zz = 0.65; !whole && larger > 1 && zz * larger >= 0.7; zz -= 0.05) { i.style.zoom = String(zz); floor(zz, 14 / larger); if (tall() <= H + 1) { z = zz; whole = true; } }
         if (!whole) paged(0.875);
       }
       setPages(n); seen = sign();

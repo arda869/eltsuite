@@ -22,6 +22,7 @@ export function LearnerNotebookPage() {
   const [c, setC] = useState<ClassDoc | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [reading, setReading] = useState(false);
   const [params] = useSearchParams(), visit = useLocation().key;
   useEffect(() => {
     if (!classId) return;
@@ -40,11 +41,11 @@ export function LearnerNotebookPage() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" />
+      {!reading && <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" back={{ label: 'Home', to: '/' }} />}
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
         {c?.status === 'deleted' ? <p className="placeholder">{tr(NOT_IN_CLASS)}</p> : c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} away={away} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
-          start={{ sid: params.get('section'), pid: params.get('page'), at: visit }} onPlace={(p) => keepPlace(p)} /> : <Loader full label="Opening the notebook" />}
+          start={{ sid: params.get('section'), pid: params.get('page'), at: visit }} onPlace={(p) => keepPlace(p)} onReading={setReading} /> : <Loader full label="Opening the notebook" />}
       </PageFrame>
     </div>
   );
