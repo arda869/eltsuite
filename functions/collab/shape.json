@@ -712,7 +712,8 @@
     "kind": "analysis",
     "mode": "model",
     "richWords": null,
-    "title": ""
+    "title": "",
+    "trainer": null
    }
   },
   "wordbank": {

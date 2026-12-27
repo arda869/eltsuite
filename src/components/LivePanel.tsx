@@ -18,6 +18,9 @@ import { SayReview } from '../pronunciation/SayReview';
 import { UploadBox, type UploadAnswer, type UploadAttrs } from '../editor/UploadNode';
 import { isMarkedByHand } from '../lib/questions';
 import { isMarked } from '../lib/needs';
+import { trainerForms } from '../training/whoFills';
+import { useTrainingClass } from '../training/Training';
+import { isMarkedForm, seesWhat } from '../lib/formMarks';
 import { tell } from '../lib/ask';
 import { useWithGiven } from '../lib/examMarks';
 import type { ExamScope } from '../lib/exam';
@@ -235,6 +238,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
   const qs = useMemo(() => questionIds(content), [content]);
   const nodes = useMemo(() => nodesById(content), [content]);
   const names = useMemo(() => questionNames(content), [content]);
+  const training = useTrainingClass(classId), forms = useMemo(() => (training ? trainerForms(content) : []), [training, content]);
   const byLearner = useMemo(() => Object.fromEntries(answers.map((a) => [a.learnerId, a])), [answers]);
   const onlineIds = new Set(presence.filter(isOnline).map((p) => p.learnerId));
   const here = new Set(presence.filter((p) => isOnline(p) && p.taskId === taskId).map((p) => p.learnerId));
@@ -298,7 +302,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
           {exam?.reopen && exam.handedIn.includes(detail.id) && detail.authUid && <ReopenExam classId={classId} {...exam.reopen} uid={detail.authUid} name={shortName(detail.displayName, everyone)} onOpened={() => setDetail(null)} />}
           <button type="button" className="btn primary" onClick={() => { send(); setDetail(null); }}>Done</button>
         </>}
-        note={qs.some(isMarkedByHand) && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees your mark when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
+        note={(qs.some(isMarkedByHand) || forms.length > 0) && byLearner[detail.id] ? `${shortName(detail.displayName, everyone)} sees ${seesWhat(qs.some(isMarkedByHand), forms.length > 0)} when you ${exam && !exam.released ? 'release the results' : 'press Done'}.` : undefined} />}
       {people}
       {instead ?? <>
       {tools}
@@ -395,7 +399,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
-                  {!g && qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) && <span className="lg-tomark">To mark</span>}
+                  {!g && (qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) || (a?.checked && forms.some((id) => !isMarked(a.marks?.[id])))) && <span className="lg-tomark">To mark</span>}
                   {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
@@ -486,6 +490,8 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   const changing = !!answer && !answer.checked && !!answer.handedIn, handedIn = (qid: string) => (changing ? answer.handedIn!.responses : answer?.responses)?.[qid];
   const questions = questionIds(content);
   const writing = questions.filter(isMarkedByHand);
+  // Training forms this teacher fills in too. What they write is kept, sent and changed as a mark is.
+  const training = useTrainingClass(classId), forms = useMemo(() => (training ? trainerForms(content) : []), [training, content]);
   const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];
   const nodes = nodesById(content), names = questionNames(content);
   // Only what this teacher is changing, or gave without a connection. The rest is what is saved, so a colleague's marks show as they come.
@@ -517,7 +523,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       const mine = Object.entries(found).filter(([qid]) => !unsaved.current.has(qid));
       kept.current ||= mine.length > 0;
       // A newer version was handed in since: the words stay for the teacher to look at, and the points don't.
-      const next = Object.fromEntries(mine.map(([qid, d]) => [qid, d.version === versionOf(answer, qid) ? d.mark : { score: null, comment: d.mark.comment }]));
+      const next = Object.fromEntries(mine.map(([qid, d]) => [qid, d.version === versionOf(answer, qid) ? d.mark : { score: null, comment: d.mark.comment, ...(d.mark.fields ? { fields: d.mark.fields, given: d.mark.given } : {}) }]));
       for (const [qid, d] of mine) { unsaved.current.add(qid); read.current[qid] = versionOf(answer, qid); was.current[qid] = d.version === read.current[qid] ? d.was : answer?.marks?.[qid] ?? null; }
       if (mine.length) setDraft((d) => ({ ...d, ...next }));
     }, (e) => console.error(e));
@@ -531,15 +537,18 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   // Done, or Next: now the learner gets it. The draft goes once the mark is in, or is kept on this device to be sent.
   const send = () => {
     window.clearTimeout(timer.current); timer.current = 0;
-    const given = [...unsaved.current].map(save);
+    // A form handed in again keeps the trainer's answers: Done says they still stand.
+    const again = forms.filter((id) => !unsaved.current.has(id) && answer?.marks?.[id]?.fields && !isMarked(answer.marks[id]));
+    for (const id of again) was.current[id] = answer!.marks![id];
+    const given = [...unsaved.current, ...again].map(save);
     if (given.length) void Promise.all(given).then(() => keepNow.current(), (e) => { console.error(e); void tell('We couldn’t save that mark just now. Check your connection, then open the work and mark it again.'); });
   };
   async function save(qid: string) {
     if (!answer) return;
     unsaved.current.delete(qid);
-    const node = nodes[qid];
+    const node = nodes[qid], fields = forms.includes(qid) ? (draft[qid] ?? answer.marks?.[qid])?.fields ?? {} : null;
     const max = criteriaOf(node?.attrs)?.reduce((sum, criterion) => sum + criterion.max, 0) ?? (Number(node?.attrs?.points) || 5);
-    const mark: Mark = ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
+    const mark: Mark = fields ? { score: null, comment: '', ...(isMarkedForm(fields) ? { given: true as const } : {}), fields } : ungradedQuestion(qid, answerKey, nodes) ? { score: null, comment: draft[qid]?.comment ?? '' } : { ...(draft[qid] ?? { score: null, comment: '' }), max };
     await giveMark(uids.map((learnerUid) => ({ classId, itemId: answer.itemId, taskId, learnerUid, qid, mark, was: was.current[qid] ?? null, about: who, version: read.current[qid] ?? versionOf(answer, qid) })));
   }
   return (
@@ -548,7 +557,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
-          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={answer?.marks} classId={classId} />
+          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
+            versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
+            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} />
         </div>}
         {onSpotlight && answer && questions.some(q => !isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">

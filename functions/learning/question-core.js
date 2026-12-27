@@ -226,6 +226,70 @@ var READY_GUIDES = [
   ] }
 ];
 
+// src/training/developmentForms.ts
+var OBSERVE_CRITERIA = [
+  { g: "Planning", items: [{ id: "p1", t: "Clear, achievable aims" }, { id: "p2", t: "Stages that build towards the aim" }, { id: "p3", t: "Realistic timing" }] },
+  { g: "Language", items: [{ id: "l1", t: "Accurate analysis of the target language" }, { id: "l2", t: "Meaning checked clearly (concept questions, timelines)" }, { id: "l3", t: "Pronunciation modelled and drilled" }] },
+  { g: "Teaching", items: [{ id: "t1", t: "Clear instructions, checked" }, { id: "t2", t: "Monitoring and support during tasks" }, { id: "t3", t: "Useful feedback and error correction" }] },
+  { g: "Learners", items: [{ id: "s1", t: "Participation and teacher input serve the lesson aims" }, { id: "s2", t: "Interaction patterns fit the task and include everyone" }, { id: "s3", t: "Rapport, and every learner included" }] }
+];
+var DEVELOPMENT_FORMS = {
+  rehearsal: { id: "rehearsal", name: "Microteaching rehearsal", fields: [
+    { id: "focus", label: "Teaching move and intended learner outcome", kind: "long" },
+    { id: "script", label: "Your instructions, model and checking questions", kind: "long" },
+    { id: "criteria", label: "What will your observer look for?", kind: "long" },
+    { id: "evidence", label: "What actually happened? Record words or actions", kind: "long" },
+    { id: "feedback", label: "Peer feedback: evidence and its effect", kind: "long" },
+    { id: "retry", label: "What will you change in the second rehearsal?", kind: "long" }
+  ] },
+  exam: { id: "exam", name: "Exam practice debrief", fields: [
+    { id: "demand", label: "What did the task require?", kind: "long" },
+    { id: "timing", label: "Time planned, time used and pacing decision", kind: "short" },
+    { id: "evidence", label: "Evidence supporting your answer", kind: "long" },
+    { id: "review", label: "Compare with the key or criteria: what explains the difference?", kind: "long" },
+    { id: "strategy", label: "Separate a knowledge gap from an exam-technique issue", kind: "long" },
+    { id: "next", label: "Your next focused practice task", kind: "long" }
+  ] },
+  reflection: { id: "reflection", name: "Reflective inquiry", fields: [
+    { id: "question", label: "A focused question about your practice", kind: "long" },
+    { id: "evidence", label: "Observed evidence, including a counter-example if available", kind: "long" },
+    { id: "interpretation", label: "Possible explanations and what remains uncertain", kind: "long" },
+    { id: "change", label: "One feasible change and your rationale", kind: "long" },
+    { id: "check", label: "How and when will you check its effect?", kind: "long" },
+    { id: "followup", label: "Follow-up evidence and next decision", kind: "long" }
+  ] }
+};
+
+// src/training/whoFills.ts
+var CRITERION_IDS = OBSERVE_CRITERIA.flatMap((g) => g.items.map((c2) => c2.id));
+var OWN = {
+  analysis: ["target", "context", "meaning", "form", "pron", "appropriacy", "ccqs", "problems"],
+  plan: ["aim", "subaims", "level", "assume", "stages"],
+  observe: ["who", "by", "when", ...CRITERION_IDS, "strengths", "actions"]
+};
+var OBSERVER_FILLS = ["by", ...CRITERION_IDS, "strengths", "actions"];
+var formQuestions = (a) => {
+  const kind = a.kind ?? "analysis";
+  return kind === "custom" ? (a.def?.fields ?? []).map((f) => f.id) : OWN[kind] ?? (DEVELOPMENT_FORMS[kind]?.fields ?? []).map((f) => f.id);
+};
+function trainerQuestions(a) {
+  const theirs = Array.isArray(a.trainer) ? a.trainer : [];
+  return a.mode === "complete" && theirs.length ? formQuestions(a).filter((id) => theirs.includes(id)) : [];
+}
+var asksTrainee = (a) => {
+  const mine = trainerQuestions(a).length;
+  return !mine || mine < formQuestions(a).length;
+};
+function trainerForms(content) {
+  const out = [];
+  const walk = (n) => {
+    if (n.type === "tt" && n.attrs?.id && trainerQuestions(n.attrs).length) out.push(String(n.attrs.id));
+    n.content?.forEach(walk);
+  };
+  if (content) walk(content);
+  return out;
+}
+
 // src/lib/keptPlaces.ts
 var PACK = {
   categorise: { how: "map", rows: "items", cols: "cats" },
@@ -443,7 +507,7 @@ var standing = (content, responses) => turnAll(content, responses, (t, id, r) =>
 
 // src/lib/questions.ts
 var QUESTION_TYPES = ["gap", "mcq", "choice", "match", "dropgap", "order", "writing", "reflect", "upload", "pronunciation", "pq", "tt", "calendar", "clock", "miniGame"];
-var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && n.attrs?.mode !== "complete") && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show") && !(n.type === "miniGame" && !(n.attrs?.mini?.items ?? []).some((i) => i?.w?.trim()));
+var isQuestion = (n) => !!n.attrs?.id && !n.attrs?.example && QUESTION_TYPES.includes(n.type ?? "") && !(n.type === "pq" && n.attrs?.kind === "speaking") && !(n.type === "tt" && (n.attrs?.mode !== "complete" || !asksTrainee(n.attrs))) && !(n.type === "calendar" && (n.attrs?.mode ?? "read") === "read") && !(n.type === "clock" && n.attrs?.mode === "show") && !(n.type === "miniGame" && !(n.attrs?.mini?.items ?? []).some((i) => i?.w?.trim()));
 function pickState(r) {
   if (Array.isArray(r)) return { h: r.filter((x) => typeof x === "number"), b: [] };
   if (r && typeof r === "object" && Array.isArray(r.h)) return { h: r.h, b: r.b ?? [] };
@@ -555,5 +619,6 @@ export {
   shownContent,
   standing,
   textOf,
-  toMarkIds
+  toMarkIds,
+  trainerForms
 };

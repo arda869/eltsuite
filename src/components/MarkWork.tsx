@@ -12,6 +12,9 @@ import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnswerWindow } from './LivePanel';
 import { EXAM_MARKER, onlySay, sayPage } from '../lib/needs';
+import { isMarkedByHand, questionIds } from '../lib/questions';
+import { seesWhat } from '../lib/formMarks';
+import { trainerForms } from '../training/whoFills';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
 import { Loader } from './Loader';
@@ -63,7 +66,8 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
     <button type="button" className="btn primary" onClick={() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); }}>{at + 1 < list.length ? 'Next' : 'Done'}</button>
   </> : <>{reopen}<button type="button" className="btn primary" onClick={() => { send(); onClose(); }}>Done</button></>);
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
-  const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} your mark when you ${piece.item.type === 'exam' && (!piece.item.examReleased || answer.examHeld) ? 'release the results' : `press ${next}`}.`;
+  const here = loaded?.id === piece.taskId ? loaded.content : null, what = seesWhat(!!here && questionIds(here).some(isMarkedByHand), c.kind === 'training' && trainerForms(here).length > 0);
+  const sees = `${piece.group ? `${namesOf(piece.group)} all see` : `${piece.learner.displayName.split(' ')[0]} sees`} ${what} when you ${piece.item.type === 'exam' && (!piece.item.examReleased || answer.examHeld) ? 'release the results' : `press ${next}`}.`;
   const where = reading ? (list.length > 1 ? `${at + 1} of ${list.length} tasks with answers` : '') : `${list.length > 1 ? `${at + 1} of ${list.length} · ` : ''}${sees}`;
   if (error || loaded?.id !== piece.taskId) return (
     <Window steady title={pieceName(piece)} label={pieceName(piece)} size="lg" className="detail-dialog" onClose={onClose} contained note={where} actions={move(() => {})}>

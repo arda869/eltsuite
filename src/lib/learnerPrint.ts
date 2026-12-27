@@ -12,7 +12,7 @@ import type { Responses } from './questions';
 
 // A learner's answer, ready for paper: the words written in a gap or on the lines, the options
 // they picked (by index, as the options are listed) or, for matching, the item chosen for each row.
-export type PaperAnswer = { text?: string; picks?: number[]; rows?: string[] };
+export type PaperAnswer = { text?: string; picks?: number[]; rows?: string[]; /** A training form: the trainee's own fields, and the trainer's once they are done. */ fields?: Record<string, string>; trainer?: Record<string, string> };
 export type PaperAnswers = Record<string, PaperAnswer>;
 
 // What the class lets its learners print. Never an exam, and nothing in a locked lesson.
@@ -43,13 +43,17 @@ function plain(r: unknown): string {
 }
 
 // The learner's answers to the questions in this public content, keyed by question id.
-export function paperAnswers(content: JSONContent | null | undefined, responses: Responses | null | undefined): PaperAnswers {
+export function paperAnswers(content: JSONContent | null | undefined, responses: Responses | null | undefined, marks: Record<string, { fields?: Record<string, string> }> = {}): PaperAnswers {
   const out: PaperAnswers = {};
   if (!content || !responses) return out;
   const walk = (n: JSONContent) => {
     const a = n.attrs ?? {};
     const id = typeof a.id === 'string' ? a.id : '';
     const r = id ? responses[id] : undefined;
+    if (id && n.type === 'tt' && a.mode === 'complete') {
+      const fields = (r as { fields?: Record<string, string> } | null | undefined)?.fields, trainer = marks[id]?.fields;
+      if (fields || trainer) out[id] = { fields: fields ?? {}, trainer: trainer ?? {} };
+    }
     if (id && !a.example && r !== undefined && r !== null) {
       switch (n.type) {
         case 'gap':

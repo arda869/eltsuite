@@ -1,7 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, keyWithSame, questionIds, scoreQuestion, standing, toMarkIds } from './question-core.js';
-import { handInFields, topicLetsIn } from './assessment.js';
+import { formsFor, handInFields, topicLetsIn } from './assessment.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { readSharedPicks } from './shared-picks.js';
 
@@ -43,6 +43,7 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
   const keySnap = await taskRef.collection('private').doc('key').get();
   const fullKey = keyWithSame(content, keySnap.data() ?? {});
   const agreed = await agreedPairResponses(root, taskId, uid, fullKey);
+  const forms = await formsFor(root, content);
   // The answer, checked part list, and frozen responses must come from one transaction. Two
   // simultaneous part checks then retry against the latest state instead of losing one another.
   return db.runTransaction(async tx => {
@@ -77,8 +78,8 @@ export async function checkSubTaskForLearner(db, auth, data, now = Date.now()) {
           const s = scoreQuestion(fullKey[q.id], Object.hasOwn(agreed, q.id) ? agreed[q.id] : Object.hasOwn(checkedResponses, q.id) ? checkedResponses[q.id] : responses[q.id]);
           return { score: sum.score + s.got, total: sum.total + s.max };
         }, { score: 0, total: 0 });
-        const toMark = toMarkIds(allQuestions, fullKey, responses);
-        Object.assign(update, handInFields(answer.data(), { ...totals, toMark }, now, i.due, allQuestions, responses, i.type === 'practice'));
+        const toMark = [...toMarkIds(allQuestions, fullKey, responses), ...forms];
+        Object.assign(update, handInFields(answer.data(), { ...totals, toMark }, now, i.due, allQuestions, responses, i.type === 'practice', forms));
       }
       tx.update(answerRef, update);
     }

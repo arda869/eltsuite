@@ -541,6 +541,23 @@ var READY_GUIDES = [
 // functions/ai/feedback-choice.js
 var givesMark = (f) => f?.kind === "mark";
 
+// src/training/developmentForms.ts
+var OBSERVE_CRITERIA = [
+  { g: "Planning", items: [{ id: "p1", t: "Clear, achievable aims" }, { id: "p2", t: "Stages that build towards the aim" }, { id: "p3", t: "Realistic timing" }] },
+  { g: "Language", items: [{ id: "l1", t: "Accurate analysis of the target language" }, { id: "l2", t: "Meaning checked clearly (concept questions, timelines)" }, { id: "l3", t: "Pronunciation modelled and drilled" }] },
+  { g: "Teaching", items: [{ id: "t1", t: "Clear instructions, checked" }, { id: "t2", t: "Monitoring and support during tasks" }, { id: "t3", t: "Useful feedback and error correction" }] },
+  { g: "Learners", items: [{ id: "s1", t: "Participation and teacher input serve the lesson aims" }, { id: "s2", t: "Interaction patterns fit the task and include everyone" }, { id: "s3", t: "Rapport, and every learner included" }] }
+];
+
+// src/training/whoFills.ts
+var CRITERION_IDS = OBSERVE_CRITERIA.flatMap((g) => g.items.map((c2) => c2.id));
+var OWN = {
+  analysis: ["target", "context", "meaning", "form", "pron", "appropriacy", "ccqs", "problems"],
+  plan: ["aim", "subaims", "level", "assume", "stages"],
+  observe: ["who", "by", "when", ...CRITERION_IDS, "strengths", "actions"]
+};
+var OBSERVER_FILLS = ["by", ...CRITERION_IDS, "strengths", "actions"];
+
 // src/lib/keptPlaces.ts
 var PACK = {
   categorise: { how: "map", rows: "items", cols: "cats" },

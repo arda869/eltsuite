@@ -6,6 +6,14 @@ export type TTKind = 'analysis' | 'plan' | 'observe' | 'loop' | 'rehearsal' | 'e
 export type TTField = { id: string; label: string; kind: 'short' | 'long' | 'rating' | 'check'; hint?: string };
 export type TTFormDef = { id: string; name: string; about?: string; fields: TTField[] };
 
+/** What an observation form asks about: each is one question, its rating and evidence. */
+export const OBSERVE_CRITERIA: { g: string; items: { id: string; t: string }[] }[] = [
+  { g: 'Planning', items: [{ id: 'p1', t: 'Clear, achievable aims' }, { id: 'p2', t: 'Stages that build towards the aim' }, { id: 'p3', t: 'Realistic timing' }] },
+  { g: 'Language', items: [{ id: 'l1', t: 'Accurate analysis of the target language' }, { id: 'l2', t: 'Meaning checked clearly (concept questions, timelines)' }, { id: 'l3', t: 'Pronunciation modelled and drilled' }] },
+  { g: 'Teaching', items: [{ id: 't1', t: 'Clear instructions, checked' }, { id: 't2', t: 'Monitoring and support during tasks' }, { id: 't3', t: 'Useful feedback and error correction' }] },
+  { g: 'Learners', items: [{ id: 's1', t: 'Participation and teacher input serve the lesson aims' }, { id: 's2', t: 'Interaction patterns fit the task and include everyone' }, { id: 's3', t: 'Rapport, and every learner included' }] },
+];
+
 export const DEVELOPMENT_FORMS: Partial<Record<TTKind, TTFormDef>> = {
  rehearsal:{id:'rehearsal',name:'Microteaching rehearsal',fields:[
   {id:'focus',label:'Teaching move and intended learner outcome',kind:'long'},
