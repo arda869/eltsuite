@@ -21,6 +21,7 @@ import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
+import { makingThings } from './making.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
@@ -6087,6 +6088,7 @@ const J = {
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
   'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
+  'Making something new shows one waiting screen until the file is there, makes one file, and comes back when it can’t': async (b) => { const s = await session(b); await makingThings(s, BASE); return s; },
   'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);

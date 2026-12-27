@@ -54,7 +54,7 @@ export async function makeThing(m: Making, make: () => Promise<string>, go: (to:
   } catch (e) {
     if (!me.left) { waiting.stop(); back(me.focus); }
     if (typeof m.failed === 'function') m.failed(e);
-    else { console.error(e); void tell(e instanceof Error && e.cause === 'say' ? e.message : m.failed ?? `We couldn’t make the ${m.thing} just now. Check your connection and try again.`); }
+    else void tell(e instanceof Error && e.cause === 'say' ? e.message : m.failed ?? `We couldn’t make the ${m.thing} just now. Check your connection and try again.`);
     return false;
   } finally {
     if (job === me) job = null;
