@@ -64,7 +64,7 @@ import { ArrangeGrid, AddPages } from './screen/ArrangePages';
 import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
 import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
 import { HeaderLayer, HeaderPanel } from './screen/HeaderTool';
-import { KeepPages } from './keepPages';
+import { KeepPages, healPages } from './keepPages';
 import { headerStamps, hasHeader } from './screen/header';
 import { edgesOf, useEdges } from './screen/edges';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
@@ -170,32 +170,27 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   // The first person to open it puts the PDF in place.
   useEffect(() => {
     if (!editor) return;
-    let placeLater = 0;
+    let placeLater = 0, stopHeal = () => {}, gone = false;
     session.provider.whenSynced(async () => {
+      if (gone) return;
       setReady(true);
       const frag = session.doc.getXmlFragment('default');
       if (frag.length > 0) {
-        // A copy of a PDF still names the file it was copied from. It has pages of its own: use those,
-        // so changing its words, or deleting the first file, touches only one of them.
-        // A file whose pages were once written over has none: they go back in their place.
-        const node = editor.state.doc.firstChild, own = 'file:' + d.id, from = String(node?.attrs.src ?? '');
-        if (!canEdit || (from && !from.startsWith('file:')) || from === own) return;
-        const pages = (await filePdfInfo(d.id).catch(() => null))?.pages;
-        if (!pages?.length || editor.isDestroyed) return;
-        const now = editor.state.doc.firstChild;
-        if (now && String(now.attrs.src ?? '') === from) editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own, ...(from ? {} : { pages, title: d.title }) }).setMeta('addToHistory', false).setMeta('collab-ok', true));
+        if (canEdit) stopHeal = healPages(editor, d.id, () => d.title);
         return;
       }
       const info = await filePdfInfo(d.id).catch(() => null);
       if (!info) return setMissing(true);
       if (!canEdit) return;
       const place = () => {
-        if (editor.isDestroyed || session.doc.getXmlFragment('default').length > 0) return;
+        if (editor.isDestroyed) return;
+        if (session.doc.getXmlFragment('default').length > 0) return void (stopHeal = healPages(editor, d.id, () => d.title)); // somebody else did
         editor
           .chain()
-          .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
-          .setContent({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src: 'file:' + d.id, pages: info.pages, title: d.title }, content: [] }] })
+          .command(({ tr }) => (tr.setMeta('collab-ok', true).setMeta('addToHistory', false), true)) // Undo never goes back past the pages
+          .setContent({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src: 'file:' + d.id, pages: info.pages, rev: info.rev ?? 0, title: d.title }, content: [] }] })
           .run();
+        stopHeal = healPages(editor, d.id, () => d.title);
       };
       if (await claimStart(d.docKey)) return place();
       // Someone else started putting the pages in place. If that stopped partway (a tab closed, the
@@ -209,7 +204,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     };
     aw.on('change', f);
     f();
-    return () => (window.clearTimeout(placeLater), aw.off('change', f));
+    return () => { gone = true; window.clearTimeout(placeLater); stopHeal(); aw.off('change', f); };
   }, [editor, session, d.id, d.docKey, d.title, canEdit]);
   useShortcutPlace(['pdf']);
   const escape = useRef<() => boolean>(() => false), pickRef = useRef<Pick>(() => {});
