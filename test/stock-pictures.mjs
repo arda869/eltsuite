@@ -1,10 +1,20 @@
+import { writeFileSync } from 'node:fs';
 // Stock pictures in the picture window, against the stand-in library (test/mock/stock.ts). Nothing real is asked:
 // any request to a stock service fails the journey.
 const PUT = (p, path, value) => p.evaluate(async ([path, value]) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, ...path.split('/')), value, { merge: true }); }, [path, value]);
 const KEYED = { services: { pixabay: { set: true, last4: '7f2c', checkedAt: Date.UTC(2026, 11, 27) }, pexels: { set: false, last4: '', checkedAt: null } }, updatedAt: 1 };
 const guard = async (ctx, errors) => ctx.route(/^https?:\/\/([\w-]+\.)*(pixabay|pexels)\.com\//, (route) => { errors.push('A real stock service was asked: ' + route.request().url()); return route.abort(); });
 
-export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
+// Pictures of the screens, twice the size, when SHOT_DIR is set.
+const shot = async (p, name) => {
+  if (!process.env.SHOT_DIR) return;
+  const cdp = await p.context().newCDPSession(p), { width, height } = p.viewportSize();
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale: 2 } });
+  writeFileSync(`${process.env.SHOT_DIR}/${name}.png`, Buffer.from(data, 'base64'));
+  await cdp.detach();
+};
+
+export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
   const lesson = (s) => `${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`;
   const openWindow = async (p) => {
     await p.locator('.lesson-tools-row .tb-add').first().click();
@@ -32,7 +42,7 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
       await PUT(p, 'admin/stock', KEYED);
       const tab = win.getByRole('tab', { name: 'Stock pictures', exact: true });
       await tab.waitFor();
-      const tabs = (await win.getByRole('tab').allInnerTexts()).map((x) => x.trim());
+      const tabs = (await win.getByRole('tab').allInnerTexts()).map((x) => x.trim().split('\n')[0]);
       if (tabs.at(-1) !== 'Stock pictures' || tabs.at(-2) !== 'Wikimedia Commons') throw Error('The order of the tabs: ' + tabs);
       await tab.click();
       const box = win.getByLabel('Search stock pictures');
@@ -46,6 +56,7 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
       const boxes = await tiles.evaluateAll((all) => all.map((x) => x.getBoundingClientRect()).map((r) => [Math.round(r.width), Math.round(r.height)].join('x')));
       if (new Set(boxes).size !== 1) throw Error('Uneven results: ' + [...new Set(boxes)]);
       await axe(p, 'Stock pictures, results at 1440');
+      await shot(p, 'stock-1-results-1440');
       // Show more, from the keyboard: seven more, and the keyboard is on the first of them.
       const more = win.getByRole('button', { name: 'Show more', exact: true });
       await more.focus();
@@ -69,6 +80,7 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
         await win.getByRole('alert').filter({ hasText: line }).waitFor();
       }
       await axe(p, 'Stock pictures, an error');
+      await shot(p, 'stock-2-error-1440');
       await p.evaluate(() => localStorage.removeItem('mockStockSearch'));
       await win.getByRole('radio', { name: 'All', exact: true }).click();
       await box.fill('rain'); await box.press('Enter');
@@ -95,10 +107,13 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
       await p.locator('.save-state.saved').waitFor({ state: 'attached' });
       await p.reload();
       await p.waitForFunction(() => { const i = document.querySelector('.pic-node img'); return i?.complete && i.naturalWidth > 0; });
+      if (process.env.SHOT_DIR) await p.waitForTimeout(2500); // the opening screen fades
+      await shot(p, 'stock-4-in-lesson-1440');
       // Taken from My Files again, it keeps its credit.
       win = await openWindow(p);
       await win.getByRole('tab', { name: 'My Files', exact: true }).click();
-      await win.getByText('Hills, evening, sun', { exact: true }).first().click();
+      await win.getByLabel('Search My Files').fill('Hills');
+      await win.locator('.fb-item', { hasText: 'Hills, evening, sun' }).first().click();
       const addIt = win.getByRole('button', { name: 'Add picture', exact: true });
       if (await addIt.count()) await addIt.click();
       await win.waitFor({ state: 'detached' });
@@ -114,29 +129,32 @@ export const stockJourneys = ({ session, BASE, blankTask, axe }) => {
       await p.goto(lesson(s));
       await p.locator('.task-insert').last().waitFor();
       await blankTask(p);
-      const win = await openWindow(p);
+      // The window at a phone's width, in a Collab document: a phone shows lessons but doesn't build them.
+      const d = await newFile(s, 'Collab document');
+      await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
+      await d.getByRole('menuitem', { name: 'Picture…', exact: true }).click();
+      const win = d.getByRole('dialog', { name: 'Add pictures' });
       await win.getByRole('tab', { name: 'Stock pictures', exact: true }).click();
-      // The window at a phone's width.
-      await p.setViewportSize({ width: 390, height: 844 });
-      const anyway = p.getByRole('button', { name: 'Open it anyway' });
-      if (await anyway.isVisible().catch(() => false)) await anyway.click();
+      await d.setViewportSize({ width: 390, height: 844 });
       await win.getByLabel('Search stock pictures').fill('village');
       await win.getByRole('button', { name: 'Search', exact: true }).click();
       await win.locator('.inline-image-list button').nth(29).waitFor();
-      const wide = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth, body: (({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.aw-body')) }));
+      const wide = await d.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth, body: (({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)(document.querySelector('.aw-body')) }));
       if (wide.page > wide.window + 1 || wide.body > 1) throw Error('The results run off a phone screen: ' + JSON.stringify(wide));
-      await axe(p, 'Stock pictures, results at 390');
+      await axe(d, 'Stock pictures, results at 390');
+      await shot(d, 'stock-3-results-390');
+      await d.close();
       // Its admins turn it off in Rules: the tab goes, and the server refuses as well.
-      await p.setViewportSize({ width: 1440, height: 900 });
-      const admin = await s.ctx.newPage();
-      await admin.goto(`${BASE}/org-admin?tab=rules`);
-      const rule = admin.getByRole('switch', { name: 'Stock pictures and videos', exact: true });
+      await p.goto(`${BASE}/org-admin?tab=rules`);
+      const rule = p.getByRole('switch', { name: 'Stock pictures and videos', exact: true });
       await rule.waitFor();
       if (await rule.getAttribute('aria-checked') !== 'true') throw Error('Stock should be on until an organisation turns it off');
+      await rule.scrollIntoViewIfNeeded();
+      await shot(p, 'stock-5-rule-1440');
       await rule.click();
-      await admin.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['orgs/stock-org'].policy.stock === false);
-      await admin.close();
-      await p.reload();
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['orgs/stock-org'].policy.stock === false);
+      await p.goto(lesson(s));
+      await p.locator('.task-insert').last().waitFor();
       const again = await openWindow(p);
       await again.getByRole('tab', { name: 'Wikimedia Commons', exact: true }).waitFor();
       await p.waitForTimeout(500);

@@ -298,7 +298,7 @@ async function axe(p, name, out) {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
-  ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
