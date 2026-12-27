@@ -7,9 +7,35 @@
 @media (max-width: 1024px) { :root:has(.pp-shell) { --page-gutter: 16px; } }
 
 :root .shell.pp-shell:has(> .msg) { gap: 16px; padding-bottom: 16px; }
-.pp-shell > .msg.pp { --pp-side: calc(var(--page-gutter) - var(--suite-gutter)); display: grid; grid-template-columns: 332px minmax(0, 1fr); gap: 16px; margin: 0 var(--pp-side); min-height: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
+.pp-shell > .msg.pp { --pp-side: calc(var(--page-gutter) - var(--suite-gutter)); --pp-l: max(260px, var(--lw, 332px)); --pp-r: max(240px, var(--rw, 304px)); display: grid; grid-template-columns: var(--pp-l) 16px minmax(0, 1fr); gap: 0; margin: 0 var(--pp-side); min-height: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
 @media (min-width: 821px) { .pp-shell > .msg.pp { position: relative; } }
-@media (min-width: 1180px) { .pp-shell > .msg.pp.has-pane { grid-template-columns: 332px minmax(0, 1fr) 304px; } }
+/* The list and the person fold away by the handles on the dividers (PanelToggles.tsx), with the movement of the panes beside a lesson. */
+@media (min-width: 821px) {
+  .pp > .pp-side { grid-column: 1; width: var(--pp-l); justify-self: end; }
+  .pp > :is(.pp-main, .panel-toggles) { grid-column: 3; }
+  .pp > * { grid-row: 1; }
+  .pp > .panel-toggles { display: block; position: relative; inset: auto; }
+  .pp > .pane-resizer { width: 10px; justify-self: center; }
+  .pp > .pane-resizer.left { grid-column: 2; }
+  .pp > .pane-resizer.right { grid-column: 4; }
+  .pp > .pane-resizer:not(:hover, .on, :focus-visible)::before { background: none; }
+  .pp-shell > .msg.pp.no-left { grid-template-columns: 0px 0px minmax(0, 1fr); }
+  /* Out of sight and out of reach (inert), but not hidden: the drawn faces in the chat use shapes from their first copy, in here. */
+  .pp.no-left > .pp-side { opacity: 0; }
+  :root .pp.no-left > .panel-toggles > .left { left: -12px; }
+  :root .pp.no-right > .panel-toggles > .right { right: -12px; }
+  .pp.panels-moving { transition: grid-template-columns var(--t-pane) var(--e-move); }
+  .pp.panels-moving > :is(.pp-side, .pp-pan) { transition: opacity var(--t-pane) var(--e-move); }
+  .pp-shell:has(> .panels-moving) { overflow-x: clip; }
+}
+@media (min-width: 1180px) {
+  .pp > .pp-pan { grid-column: 5; width: var(--pp-r); justify-self: start; }
+  .pp-shell > .msg.pp.has-pane { grid-template-columns: var(--pp-l) 16px minmax(0, 1fr) 16px var(--pp-r); }
+  .pp-shell > .msg.pp.has-pane.no-left { grid-template-columns: 0px 0px minmax(0, 1fr) 16px var(--pp-r); }
+  .pp-shell > .msg.pp.has-pane.no-right { grid-template-columns: var(--pp-l) 16px minmax(0, 1fr) 0px 0px; }
+  .pp-shell > .msg.pp.has-pane.no-left.no-right { grid-template-columns: 0px 0px minmax(0, 1fr) 0px 0px; }
+  .pp.no-right > .pp-pan { opacity: 0; }
+}
 .pp > .pp-side, .pp > .pp-main, .pp > .pp-pan { box-sizing: border-box; min-width: 0; min-height: 0; border: 1px solid var(--pp-line); border-radius: 16px; background: var(--paper); overflow: hidden; }
 .pp > .pp-main.is-home, .pp > .pp-main.is-invite { overflow-y: auto; overscroll-behavior: contain; }
 
@@ -140,6 +166,20 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 .pp-text { font-size: 13.5px; line-height: 1.5; }
 .pp-text span { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .pp-about + .pp-text { margin-top: 12px; }
+
+/* ---- their tabs, and everything shared with them */
+.pp-tabs { flex: none; padding: 0 16px; background: var(--paper); }
+.pp-tabs button { min-height: 36px; font: 13.5px var(--sans); }
+.pp-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.pp-sm { display: flex; flex: 1; flex-direction: column; min-height: 0; box-sizing: border-box; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.pp-sm-bar { display: flex; flex: none; gap: 8px; margin-bottom: 12px; }
+.pp-sm .btn.primary { height: 36px; min-height: 36px; }
+.pp-sm > .pp-none { padding: 8px; }
+.pp-sm-older { flex: none; align-self: center; margin-top: 12px; }
+.pp-sm .msg-empty .pp-sm-older { margin-top: 0; }
+.pp-sm .pp-thing { flex-wrap: nowrap; }
+.pp-sm .pp-thing-main { min-height: 56px; }
+.pp-shot { display: block; width: 30px; height: 30px; border-radius: 6px; object-fit: cover; }
 
 /* ---- inviting */
 .pp-invite { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 24px; }
