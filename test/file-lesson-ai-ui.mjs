@@ -39,7 +39,7 @@ try {
   await page.getByRole('button', { name: /A new question/ }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: /A new question/ }).click();
-  await page.getByText('The answer is').waitFor();
+  await page.locator('.lesson-task-surface__preview').getByText('The answer is').waitFor();
   await page.getByRole('region', { name: 'Teacher’s notes' }).getByText('Ask why blue fits.').waitFor();
   const saved = await page.evaluate(async () => {
     const { db } = await import('/src/lib/firebase.ts');
