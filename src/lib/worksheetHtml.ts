@@ -1606,6 +1606,8 @@ ${templates}
     var each = Math.min(GROW, blank / gaps.length);
     gaps.forEach(function (g) { g.style.marginTop = each + 'px'; });
   }
+  // What closes the lesson, after its last task.
+  var CLOSING = '.code-end, .ws-credit';
   // The tasks at every width they may have, on a page that is taken away again (densePlan.ts).
   function planFor(units, bandId) {
     var firstCols = newPage(bandId), first = firstCols[0].clientHeight, full = firstCols[0].parentElement.clientWidth;
@@ -1638,7 +1640,7 @@ ${templates}
         // The last one on the measuring page has no space after it.
         if (i === units.length - 1 && i) pad = out.length ? out[out.length - 1].gap : 0;
         var head = u.classList.contains('section'), brk = u.getAttribute('data-break') || (force ? 'page' : null);
-        var one = { h: h, gap: pad, head: head, wide: u.classList.contains('ws-credit') && out.length ? out[out.length - 1].wide : TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
+        var one = { h: h, gap: pad, head: head, wide: u.matches(CLOSING) && out.length ? out[out.length - 1].wide : TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
         if (!cut) { out.push(one); return; }
         out.push({ h: h.map(function (x) { return x * cut; }), gap: pad, head: false, wide: one.wide, solid: solid, brk: brk }, { h: h.map(function (x) { return x * (1 - cut); }), gap: pad, head: false, wide: one.wide, solid: solid, brk: 'page' });
       });
@@ -1716,8 +1718,8 @@ ${templates}
         col = cols[ci];
       }
       if (!u.classList.contains('ws-force')) {
-        // The picture credits are as wide as the task above them: they never need new columns, or a page, of their own.
-        if (!u.classList.contains('ws-credit')) wasWide = isWide(u) || (u.classList.contains('section') && isWide(units[i + 1]));
+        // The QR code and the picture credits are as wide as the task above them: they never need new columns, or a page, of their own.
+        if (!u.matches(CLOSING)) wasWide = isWide(u) || (u.classList.contains('section') && isWide(units[i + 1]));
         setWide(wasWide);
         col = cols[ci];
       }

@@ -56,6 +56,6 @@ export function useSheet(title: string, tasks: SheetTask[], look: SheetLook, on:
       const it = items[i];
       byId[t.id] = { html: p.pieces[i], n: t.kind === 'section' || !p.pieces[i] ? 0 : ++n, online: it.kind === 'task' ? it.task.online ?? [] : [] };
     });
-    return { parts: { css: p.css, band: p.band, foot: p.foot, layout: p.layout, worksheets: p.worksheets, credits: p.credits }, byId };
+    return { parts: { css: p.css, band: p.band, foot: p.foot, layout: p.layout, worksheets: p.worksheets, code: p.code, credits: p.credits }, byId };
   }, [on, title, items, shown, look.accent, look.className, look.level, look.lessonStyle, look.qr, look.collectionName, look.density, look.classId, look.letter, cover, media]);
 }

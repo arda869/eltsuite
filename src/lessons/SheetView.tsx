@@ -251,8 +251,8 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         foldColumns(u, G.inner);
       }));
       const wide = kids.map((k) => G.cols > 1 && !!pieceOf(k)?.querySelector('[data-wide]'));
-      // The picture credits are as wide as the task above them, as the print has them.
-      kids.forEach((_, i) => { if (i && blocks[i]?.id.startsWith(CREDITS_ID)) wide[i] = wide[i - 1]; });
+      // The QR code and the picture credits are as wide as the task above them, as the print has them.
+      kids.forEach((_, i) => { if (i && blocks[i] && isEnd(blocks[i].id)) wide[i] = wide[i - 1]; });
       const across = kids.map((_, i) => wide[i] || (!!blocks[i]?.heading && !!wide[i + 1]));
       // Dense: which pages have one column wider, and how close the lines are, worked out first as the print does.
       const tall = (k: HTMLElement) => (k.querySelector<HTMLElement>(':scope > .sh-measure') ?? k).offsetHeight;
