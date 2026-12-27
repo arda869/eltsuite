@@ -19,11 +19,14 @@ const sides = (sel) => {
 
 export async function pageWidths(s, BASE) {
   const p = s.p, seen = [];
+  // The practice app comes as 1,400 small files a page. The browser holds each one open until it next clears its
+  // memory, and after some forty pages it can open no more. So it clears its memory before every page.
+  const cdp = await p.context().newCDPSession(p), clear = () => cdp.send('HeapProfiler.collectGarbage');
   for (const width of [1440, 390]) {
     await p.setViewportSize({ width, height: 900 });
     const gutter = width > 1024 ? 32 : 16, bars = new Map();
     for (const [path, sel] of [...BROWSE(s.demo), ...READ]) {
-      await p.goto(BASE + path);
+      await clear(); await p.goto(BASE + path);
       // Super Admin asks for a bigger screen first on a phone.
       const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
       await p.locator(sel).or(anyway).first().waitFor({ timeout: 60000 });
@@ -48,7 +51,7 @@ export async function pageWidths(s, BASE) {
   // Let this page finish loading, so moving on doesn’t cut its parts short.
   await p.waitForLoadState('networkidle');
   for (const width of [1440, 390]) for (const path of ['/', '/discuss']) {
-    await p.setViewportSize({ width, height: 900 }); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
+    await p.setViewportSize({ width, height: 900 }); await clear(); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
     const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
     assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1 && m.wide <= 0, `The learner’s ${path} at ${width}: ${m.left} and ${m.right}, should be ${side}.`);
     if (process.env.WIDTH_SHOTS) await p.screenshot({ path: `${process.env.WIDTH_SHOTS}/learner${path.replace('/', '-')}-${width}.jpg`, type: 'jpeg' });
