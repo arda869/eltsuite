@@ -472,7 +472,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
 
   /** What was pressed last, by hand or with a key: an answer is felt where it was given. */
   /** Nobody has to wait for the count: a press or a key starts the game, and an answer is an answer at once. */
-  const hurry = () => { const p = now.current.play; if (p && inside) commit(startNow(p, now.current.clock())); };
+  const hurry = () => { const p = now.current.play; if (p && inside) commit(startNow(p, now.current.clock(), kindOf(now.current.game.game).card ? 0.35 : 0)); };
   const touched = (e: { target: EventTarget }) => {
     const el = (e.target as Element).closest?.<HTMLElement>('.mini-hit, .mini-choices button, .mini-quiz-answers button, .mini-grid button, .mini-ask .mini-go'), r = root.current; if (!el || !r) return;
     const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); pressed.current = { id: el.dataset.point ?? null, el: el.dataset.point ? null : el, x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top, at: performance.now() };

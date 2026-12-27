@@ -108,3 +108,9 @@ test('Top prize shows what came of an answer a moment later on every screen, whi
   p = m.lostTurn(g, p, 5, 'bad5', t); const held = m.heldBack(g, p, t + 0.5); assert.equal(held.said, 'bad5'); assert.equal(m.climbOf(g, held.play).out, false); assert.equal(m.climbOf(g, p).out, true);
   assert.equal(m.heldBack({ ...g, game: 'double' }, p, t), null);
 });
+
+test('an answer pressed while it counts starts a quiz and is taken', () => {
+  const g = { game: 'double', title: '', items: [{ id: 'a', w: 'went|goes', c: 'We ___.' }, { id: 'b', w: 'is|are', c: 'It ___.' }], settings: { time: 0, lives: 0, shuffle: false, sound: false } };
+  const now = 1e12, play = m.startNow({ ...m.newPlay('k', now), s: now + 1500 }, now, 0.35), t = m.gameTime(play, now); assert.ok(t >= m.SETTLE && t < 0.5);
+  assert.equal(m.quizReply(m.ctxOf(g, play, t, 'me', []), 'a:went').a[0].r, 1); assert.equal(m.untilGo(play, now), 0);
+});

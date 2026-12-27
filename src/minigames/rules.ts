@@ -50,8 +50,9 @@ export function goOn(play: MiniPlay, now: number): MiniPlay { if (!play.z) retur
 export const INTRO = { first: 2800, again: 1400 }, COUNT = 0.4;
 /** Seconds until it starts, or 0. */
 export const untilGo = (play: MiniPlay, now: number) => Math.max(0, (play.s - (play.z ?? now)) / 1000);
-/** Somebody doesn't wait for the count: it starts now, for everyone in it. */
-export const startNow = (play: MiniPlay, now: number): MiniPlay => (!play.z && untilGo(play, now) ? { ...play, s: now } : play);
+/** Somebody doesn't wait for the count: it starts now, for everyone in it. into: how far in, in seconds, so that an answer
+ * pressed while it counts is taken and not thought to be meant for something before. */
+export const startNow = (play: MiniPlay, now: number, into = 0): MiniPlay => (!play.z && untilGo(play, now) ? { ...play, s: now - into * 1000 } : play);
 /** Someone comes back to a game nobody was in: it goes on from where it was, not from where it would be by now. */
 export const pickUp = (play: MiniPlay, now: number): MiniPlay => (play.d ? play : { ...play, s: now - play.e * 1000, z: now });
 
