@@ -171,6 +171,16 @@ export async function teachFromHub(s, base) {
   // The activity starts by itself once someone is there: a moment later, nothing says it can't.
   await T.waitForFunction(() => !document.body.innerText.includes('There are no learners here yet.'), null, { timeout: 10000 }).catch(() => { throw Error('The activity has started, so nothing should say it can’t.'); });
   await p.close();
+  // Taught again from the Hub, it is the same copy. Once the teacher has changed it, theirs stays as it is and there is a new one.
+  const again = async () => {
+    await T.goto(`${base}/resource-hub?activity=otg-062`); await T.getByRole('button', { name: 'Teach live', exact: true }).click();
+    await T.waitForURL('**/class/*/lesson/**'); await wait(T.locator('.live-panel'), 'the class’s live panel');
+    const all = await fsOf(T); return all[`classes/${/class\/([^/]+)/.exec(T.url())[1]}`].session.fileId;
+  };
+  const copies = async () => Object.entries(await fsOf(T)).filter(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'lesson' && v.title.startsWith(fs['sharedDocs/' + session.fileId].title)).length;
+  if (await again() !== session.fileId || await copies() !== 1) throw Error('Teach live made another copy of a lesson nobody had changed.');
+  await T.evaluate(async (file) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), task = Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.startsWith(`sharedDocs/${file}/tasks/`) && k.split('/').length === 4); await updateDoc(doc({}, task), { instructions: 'Ask three people.' }); }, session.fileId);
+  if (await again() === session.fileId || await copies() !== 2) throw Error('Teach live should leave a copy the teacher has changed as it is, and make a new one.');
 }
 
 /** The hidden class is in none of the places that list classes. */

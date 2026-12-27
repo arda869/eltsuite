@@ -133,6 +133,8 @@ export function HomePage() {
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
+  // A teacher with no files of their own carries on with the lessons in their classes, newest first.
+  const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
   const make = async (k: DocKind) => {
     if (!user) return;
     const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
@@ -251,6 +253,15 @@ export function HomePage() {
                     <FileIcon kind={d.kind as FileKind} sub={d.ltype} size={36} />
                     <span className="hm-two"><b>{d.title}</b><small>{KIND_LABEL[d.kind] ?? 'File'}{d.updatedAt?.toMillis ? ` · ${ago(d.updatedAt.toMillis())}` : ''}{d.owner !== uid ? ` · ${d.ownerName}` : ''}</small></span>
                   </FileLink>
+                </li>
+              ))}</ul>
+            ) : lessons.length ? (
+              <ul>{lessons.map(({ c, i, at }) => (
+                <li key={c.id + i.id}>
+                  <Link to={lessonAt(c, i)}>
+                    <FileIcon kind="lesson" size={36} />
+                    <span className="hm-two"><b>{i.title}</b><small>{c.name}{at ? ` · ${ago(at)}` : ''}</small></span>
+                  </Link>
                 </li>
               ))}</ul>
             ) : <p className="hm-none">Documents, lessons, flashcards and recordings you make or open show here.</p>}
