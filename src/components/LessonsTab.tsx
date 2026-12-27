@@ -1,4 +1,6 @@
 import { rowsWillMove } from '../lib/rowMotion';
+import { useRowSwipe } from '../lib/rowSwipe';
+import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
@@ -141,8 +143,16 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
     : null;
   const date = dateOnRow(item);
+  // Under a finger the row goes to the left to hide the lesson, or show it. An exam only from the ⋯: nobody is shown one by a slip.
+  const row = useRef<HTMLLIElement>(null);
+  useRowSwipe(row, data.edits && item.type !== 'exam' ? (item.hidden ? 'Show' : 'Hide') : undefined, () => void (async () => {
+    const hidden = !item.hidden;
+    if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
+    await updateItem(c.id, item.id, { hidden });
+    showUndo(`“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}`, () => updateItem(c.id, item.id, { hidden: !hidden }));
+  })().catch(() => failed('change it')));
   return (
-    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
+    <li ref={row} id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
       <ItemTile item={item} label />
       <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>

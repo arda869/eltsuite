@@ -16,7 +16,7 @@ import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
-import { chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { canMarkUnread, chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -213,10 +213,14 @@ function People() {
     });
   };
   const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...callsTo(p)] : undefined);
+  // In the chat's menu, and what the row does under a finger.
+  const readOr = (c: Chat): Row['swipe'] => !me ? undefined
+    : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
+    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
-    ...(unreadIn(c, me?.key ?? '') ? [{ label: 'Mark as read', icon: 'check', onClick: () => void markRead(c, me!.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) } as MenuItem] : []),
+    ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     'sep',
     dropItem(c),
   ];
@@ -245,6 +249,7 @@ function People() {
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
+    swipe: readOr(c),
   });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);

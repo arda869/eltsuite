@@ -215,6 +215,9 @@ export const markRead = (c: Chat, me: string, receipts = true) => {
   if ((c.got?.[me] ?? 0) < c.lastAt) p[`got.${me}`] = now;
   return Object.keys(p).length > 0 && updateDoc(doc(col, c.id), p).catch(() => {});
 };
+/** Someone else's last message can be marked unread again, to come back to. What the others see of it stays. */
+export const canMarkUnread = (c: Chat, me: string) => !!c.last && c.last.by !== me && !unreadIn(c, me);
+export const markUnread = (c: Chat, me: string) => updateDoc(doc(col, c.id), { [`seen.${me}`]: c.lastAt - 1 }).catch(() => {});
 // The app has the new messages (it is open somewhere): "delivered", as two grey ticks.
 export function markGot(list: Chat[], me: string) {
   const now = serverNow();
