@@ -12,10 +12,15 @@
 .mini-back { position: absolute; inset: 0; background: linear-gradient(#2f8fe6, #9bdcff 62%, #e6f3ff); }
 html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 /* The plain version is played over a soft picture of its world. */
-/* The signs in the picture have words of ours on them. Here they would look like the teacher's. */
+/* The signs in the picture have words of ours on them. Here they would look like the teacher's, until the game's own
+   first scene stands over it (cover.ts). */
 .mini-back { container-type: inline-size; overflow: hidden; }
 html:root .mini-back.is-signs img { filter: blur(max(7px, 2cqw)); transform: scale(1.08); }
 html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform: scale(1.1); }
+.mini-scene { position: absolute; inset: 0; animation: mini-scene 0.25s ease-out; }
+html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
+@keyframes mini-scene { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mini-scene { animation: none; } }
 .mini[data-game='maze'] .mini-back { background: linear-gradient(#1a1147, #3d2a86); }
 .mini[data-game='balloon'] .mini-back { background: linear-gradient(#5a48c4, #ff9a76 60%, #ff8f8f); }
 .mini[data-game='fruit'] .mini-back { background: linear-gradient(#3b9fec, #c6ecff 55%, #8fd06a); }
@@ -99,6 +104,16 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini .mini-again li { display: flex; gap: 8px; align-items: baseline; justify-content: center; margin: 0; font-family: Karla, sans-serif; font-size: 15px; letter-spacing: 0; text-align: left; }
 .mini-again li b { flex: none; max-width: 50%; font-weight: 800; }
 .mini-again li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #6d4f6c; }
+/* Before Play the card is low and wide, so the scene is seen. */
+.mini .mini-cover.is-start { align-items: end; padding-bottom: 20px; background: linear-gradient(#17143f00 45%, #17143f47); }
+.mini .is-start .mini-card { display: grid; grid-template-columns: 1fr auto; column-gap: 20px; row-gap: 2px; align-items: center; width: min(94%, 640px); min-width: 0; max-width: none; padding: 14px 20px; text-align: left; }
+.mini .is-start .mini-card > * { grid-column: 1; }
+.mini .is-start .mini-card h3 { font-size: 28px; }
+.mini .is-start .mini-card p { margin: 0; }
+.mini .is-start .mini-card .mini-row { grid-column: 2; grid-row: 1 / span 5; flex-wrap: nowrap; margin: 0; }
+.mini .is-start .mini-card .mini-thanks { margin-top: 4px; }
+.mini .is-start .mini-card.is-narrow { grid-template-columns: 1fr; width: 100%; }
+.mini .is-start .mini-card.is-narrow .mini-row { grid-column: 1; grid-row: auto; justify-content: flex-start; margin-top: 8px; }
 .is-low .mini-card { padding: 12px 24px; }
 .mini.is-low .mini-card h3 { font-size: 24px; }
 .is-low .mini-stars svg { width: 28px; height: 28px; }

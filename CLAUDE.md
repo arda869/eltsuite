@@ -227,6 +227,16 @@ in Rules; the existing `outside` rule is the fallback. If the effective audience
 the organisation trigger rechecks links and revokes access that no longer fits. A link for “anyone”
 currently means anyone signed in to ELT Suite; the sharing screen says this plainly.
 
+## Stock pictures
+
+The picture window has a Stock pictures tab when a service in `functions/stock/services.js` has a key (Super Admin → Keys;
+`admin/stock` says which) and the organisation has not turned it off (Rules, `policy.stock`). `stockSearch` and
+`stockCopy` (`functions/stock/search.js`) do the asking: teachers only, safe search always on, only the search words
+leave, the same search is kept 24 hours (`stockSearches`) and each service’s limit is never reached. A chosen picture
+is copied, never linked, and keeps its credit on the picture and in My Files in the same form as Wikimedia’s. The
+window is `src/editor/PictureSearch.tsx`, shared with Wikimedia Commons. How each service’s terms are met is written
+in `services.js`: read them again before adding one, and add its row to the Trust pages first.
+
 ## GIF search
 
 Chats use GIPHY's Web SDK fetch API and request G-rated GIFs. The super admin adds the public Web

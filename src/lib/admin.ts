@@ -75,6 +75,7 @@ export type OrgPolicy = {
   apps?: Record<string, boolean>; // apps on or off for its teachers
   profiles?: boolean; // teachers are asked for a profile their colleagues see
   profileFields?: ProfileField[]; // what the profile asks for, in order
+  stock?: boolean; // false: its teachers can't search stock pictures (functions/stock/search.js checks it too)
   externalTrainees?: boolean; // teacher trainers may add teachers from outside the organisation to training classes
   recordLessons?: boolean; // teachers may record online lessons (off until turned on, and only once a super admin has turned recording on)
   recordCallMedia?: boolean; // false: call attendance keeps who joined and when, but not microphone or camera

@@ -1,3 +1,4 @@
+import { sureOfSamples } from '../minigames/samples';
 import { CantOpen } from '../components/CantOpen';
 import { Opening } from '../components/Opening';
 import { makeThing, makingCopy } from '../lib/useMaking';
@@ -101,7 +102,8 @@ export function DocPage() {
     return () => { current = false; };
   }, [id, shareToken, uid]);
   const name = (profile?.role === 'learner' ? profile.displayName : user?.displayName || 'Teacher').split(' ')[0];
-  const [sharing, setSharing] = useState(false);
+  const [sharing, showSharing] = useState(false);
+  const setSharing = (on: boolean) => { const g = on && d?.kind === 'minigame' ? d.mini : undefined; if (g?.sample) void sureOfSamples(g, 'Share it').then((ok) => ok && showSharing(true)); else showSharing(on); };
   const [taking, setTaking] = useState(false);
   // A minigame's link to play is in its settings: how often it was asked for from the bar.
   const [linkAsked, setLinkAsked] = useState(0), [offlineAsked, setOfflineAsked] = useState(0);

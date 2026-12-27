@@ -29,9 +29,17 @@ export function mp3Delay(rate: number): Promise<number> {
   return delayAt;
 }
 
+// The tracks kept earlier that are no longer there, or are about to go because the recording they came from was
+// deleted for good (scripts/recording-tracks.mjs). They are sent again, so the project never names a track that goes.
+export async function lostTracks(refs: TrackRef[]): Promise<string[]> {
+  const gone = await Promise.all(refs.map((r) => loadManifest(r.classId, r.mediaId).then((m) => !m || !!m.purgingAt, () => false)));
+  return refs.filter((_, k) => gone[k]).map((r) => r.id);
+}
+
 // The raw sounds the clips use, which are not saved yet; then the project as text for the file.
 export async function saveTracks(classId: string, p: Project, sources: Record<string, Float32Array>, names: Record<string, string>, rate: number, saved: Map<string, TrackRef>, onProgress?: (q: number) => void): Promise<string> {
   const used = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((id) => id !== 'silence' && id !== ROOM && sources[id]);
+  for (const id of await lostTracks(used.flatMap((id) => saved.get(id) ?? []))) saved.delete(id);
   const todo = used.filter((id) => !saved.has(id));
   const delay = todo.length ? await mp3Delay(rate) : 0;
   let done = 0;

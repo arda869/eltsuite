@@ -1,5 +1,6 @@
 // Shared by scheduled storage accounting and tests. Metadata remains until all payloads are gone.
-import { placesOf, teachesIn } from '../functions/media/places.js';
+import { placesOf } from '../functions/media/places.js';
+import { mayDelete, noteTracks } from './recording-tracks.mjs';
 import { ownsWords } from '../functions/collab/owner.js';
 import { UNDO_MS } from '../functions/collab/deleted-core.js';
 export const BIN_RETENTION_MS = 30 * 864e5;
@@ -19,9 +20,11 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
       if (uid) {
         // The teacher writes the list of places, so only their own files and the classes they teach count.
         for (const [space, id] of placesOf(data)) {
-          if (space.startsWith('user:') ? space !== `user:${uid}` : !teachesIn((await db.collection('classes').doc(space).get()).data(), uid)) continue;
+          if (!(await mayDelete(db, space, uid))) continue;
           const head = space.startsWith('user:') ? db.collection('users').doc(space.slice(5)).collection('media').doc(id) : db.collection('classes').doc(space).collection('media').doc(id);
           const m = await head.get();
+          // Its separate tracks are written down first: once it is gone nothing says which they were.
+          await noteTracks(db, uid, space, id, m.data(), data, now);
           const parts = Number(m.data()?.parts) || 0, first = Number(m.data()?.first) || 0;
           for (let k = 0; k < parts; k++) await head.parent.doc(`${id}_p${first + k}`).delete();
           await head.delete();
