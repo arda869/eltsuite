@@ -135,6 +135,9 @@ export type Block = { from?: JSONContent } & (
   | { kind: 'diagram'; dkind: string; title: string; labels: string[]; cells: { label: string; blocks: Block[]; id?: string | null; parent?: string | null; labelRuns?: Run[] }[]; titleRuns?: Run[]; labelRuns?: (Run[] | null)[] }
   | { kind: 'media'; id: string; title: string; video: boolean; mode: string; game?: boolean; /** Anyone may play, without an account: a minigame's link. */ guest?: boolean; /** A minigame in a lesson: it is played from the lesson's QR code, never printed. */ mini?: boolean }
   | { kind: 'subtask'; letter: string; text: string; blocks: Block[]; runs?: Run[] }
+  /** Where an activity stands in its task: the one at this place in the task's activities. On a worksheet of its own it
+   *  prints nothing here (activitiesInPlace in worksheetHtml.ts). */
+  | { kind: 'activity'; at: number }
   // Keyed only: an activity, a game or something that lives on a screen, where it stands in the task, with what
   // it prints as, its cards and its answers. Paper keeps these apart from the blocks.
   | { kind: 'live'; type: string; attrs: Record<string, any>; blocks: Block[]; answers: WsTask['answers']; cards: CutCard[]; activity?: ActivityConfig });
@@ -850,6 +853,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         // Its cards are the teacher's, and haven't been read yet (splitKey): nothing to print until they are here.
         if (node.attrs?.sealed) return;
         const config = configFromNode(node); activities.push(config);
+        if (!t.keyed) cur.push({ kind: 'activity', at: activities.length - 1 });
         // Hangman words, both crossword halves, a maze's way out, right matches and corrections go to the answer key, for the teacher only.
         for (const entry of [...gameAnswerKey(config), ...activityAnswerKey(config)]) answers.push({ n: 0, ...entry });
         for (const item of config.items) {
@@ -1081,10 +1085,12 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const { instructions, instrDoc: effectiveInstrDoc } = taskInstructionOnPaper(t);
   const instrRuns = effectiveInstrDoc ? (effectiveInstrDoc.content ?? []).flatMap((p, i) => [...(i ? [{ t: ' ' }] : []), ...runsOf(p.content)]) : undefined;
   (t.content.content ?? []).forEach((c) => walk(c));
+  // The videos in a line and the words with a definition are listed under the task, before an activity that ends it.
+  const list = (b: Block) => { let end = blocks.length; while (end && blocks[end - 1].kind === 'activity') end--; blocks.splice(end, 0, b); };
   const inlineRefs = (node: JSONContent) => {
     if (node.type === 'inlineMedia' && node.attrs?.media && !mediaUsed.includes(String(node.attrs.media))) {
       const a = node.attrs; mediaUsed.push(String(a.media));
-      blocks.push({kind:'media',id:String(a.media),title:String(a.title || 'Video'),video:a.kind === 'video',mode:String(a.scriptMode || 'none')});
+      list({kind:'media',id:String(a.media),title:String(a.title || 'Video'),video:a.kind === 'video',mode:String(a.scriptMode || 'none')});
     }
     node.content?.forEach(inlineRefs);
   };
@@ -1099,7 +1105,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     answers[i].text = told.join(told.some((x) => x.includes(',')) ? '; ' : ', ');
   }
   answers.forEach((a) => delete a.line);
-  if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
+  if (glossary.length) list({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
   // Young learner: the pictures of what to do, from the instruction's verbs (a saved paper instruction if there is one).
   const icons = lessonStyle === 'young' ? youngIcons(t.print?.icon && t.print.icon !== 'same' ? t.print.icon : t.ylIcon, t.content, instructions) : [];
   const icon = icons[0] ?? null;
@@ -1146,7 +1152,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   // The lesson's pages, with the same worksheet and listening numbers as the PDF. A task in versions prints them
   // after the lesson, each on a page of its own (Worksheet 2A, 2B), and so do the cards to cut out. Boards and an
   // activity's own cards need the PDF: the lesson says which worksheet they are.
-  const { worksheetsOf, worksheetLine, printsInLesson, taskNumbers, isWorksheetOf } = await import('./worksheetHtml');
+  const { worksheetsOf, worksheetLine, wordBlocks, taskNumbers, isWorksheetOf } = await import('./worksheetHtml');
   const sheets = worksheetsOf(items), taskNos = taskNumbers(items), numbers = mediaNumbers(items);
   const inVersions = new Map<string, WsTask[]>();
   for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) {
@@ -1387,6 +1393,8 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
         const photo = String(b.box.src ?? '');
         out.push(...words.before.map(lineOf), ...(photo ? toParas([photoRun(photo, String(moreOf(b.box).alt ?? ''))], kn) : []), ...toParas(b.blocks, kn), ...words.after.map(lineOf), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
       }
+      // Activities need the PDF: a line where it stands says so, so nobody hands out a page with a hole.
+      else if (b.kind === 'activity') out.push(new Paragraph({ keepNext: kn, keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));
       else if (b.kind === 'callout') out.push(shaded(ACC_TINT, [...(b.label ? [new Paragraph({ keepNext: kn, keepLines: true, children: [label((b.symbol ? b.symbol + '  ' : '') + b.label)], spacing: { after: 80 } })] : []), ...(toParas(b.blocks, kn).filter((x) => x instanceof Paragraph) as Paragraph[])]), new Paragraph({ keepNext: kn, keepLines: true, text: '' }));
       else if (b.kind === 'lines') {
         if (b.prompt) out.push(new Paragraph({ keepNext: kn, keepLines: true, children: [new TextRun({ text: b.prompt, font: SANS, size: S(16), color: '8A847D' })] }));
@@ -1471,9 +1479,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     } else
     body.push(new Paragraph({ keepNext: true, keepLines: true, spacing: { before: 160, after: 80 }, children: [new TextRun({ text: `${num}  `, bold: true, font: SERIF, size: S(23), color: ACC_INK }), ...typeLabel(t.identity), ...mediaLabels(t.blocks), ...(t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })])] }));
     for (const w of sheets.filter((x) => isWorksheetOf(x, it.task, num))) body.push(new Paragraph({ keepNext: true, keepLines: true, shading: { fill: ACC_TINT, color: 'auto', type: 'clear' as never }, spacing: { after: 100 }, children: [new TextRun({ text: `Worksheet ${w.no}   `, bold: true, font: SANS, color: ACC_INK }), new TextRun({ text: worksheetLine(w), font: SERIF })] }));
-    // Activities need the PDF: one line says so, so nobody hands out a page with a hole.
-    if (printsInLesson(t)) body.push(new Paragraph({ keepLines: true, spacing: { after: 100 }, children: [new TextRun({ text: 'This activity is in the PDF of this lesson.', font: SANS, italics: true })] }));
-    body.push(...toParas(t.blocks, true));
+    body.push(...toParas(wordBlocks(t), true));
     body.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 160 }, children: opts.marks && t.marks ? [markRun(t.marks)] : [] }));
   }
   closeSec();
@@ -1531,7 +1537,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
   for (const w of sheets.filter((x) => x.key.endsWith(':versions'))) inVersions.get(w.key.slice(0, -':versions'.length))!.forEach((t, k) => {
     versionParas.push(new Paragraph({ pageBreakBefore: versionParas.length > 0, spacing: { after: 160 }, children: [new TextRun({ text: `Worksheet ${w.no}${w.letters[k]}`, font: SANS, size: S(20), bold: true, color: ACC_INK }), new TextRun({ text: `   Learner ${w.letters[k]}`, font: SANS, size: S(28), bold: true }), new TextRun({ text: `   Task ${w.taskNo} · ${w.title}`, font: SANS, size: S(16), color: '6F6A64' })] }));
     versionParas.push(new Paragraph({ spacing: { after: 100 }, children: t.instrRuns ? runsToDocx(t.instrRuns) : [new TextRun({ text: t.instructions?.trim() || t.title, font: SERIF, size: S(23) })] }));
-    versionParas.push(...toParas(t.blocks));
+    versionParas.push(...toParas(wordBlocks(t)));
   });
   // Cut-out cards: a two-column table with dashed cut lines, on its own page, with its worksheet's number.
   const numberOf = (t: WsTask, set: number) => sheets.find((w) => w.key === `${t.id || `task-${tasks.indexOf(t) + 1}`}:cards${set || ''}`)?.no;
