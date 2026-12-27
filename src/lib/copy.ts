@@ -1,6 +1,6 @@
-import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { notesRef, tasksCol, type Task } from './tasks';
+import { deleteTaskIn, notesRef, tasksCol, writeShares, type Task } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
@@ -68,7 +68,7 @@ export async function copyTask(fromClass: string, fromItem: string, taskId: stri
 }
 
 // A copy of a task in its own lesson, with all its versions. The lesson shows the copies from `copiesOf` at once, in
-// the place given, and `duplicateTask` makes them there from what is saved.
+// the place given, and `duplicateTasks` makes them there from what is saved.
 type Copies = { ids: string[]; to: string[]; order: number };
 const FAMILY = ['family', 'variants', 'dist'];
 /** Links between the versions, for the copies: each id that was copied becomes its copy's. */
@@ -83,24 +83,21 @@ export function copiesOf(classId: string, itemId: string, fam: Task[], order: nu
   const c = { ids: fam.map((t) => t.id), to: fam.map(() => doc(tasksCol(classId, itemId)).id), order };
   return { ...c, tasks: fam.map(({ id: _id, ...t }, i) => ({ id: c.to[i], ...asCopy(t, i, c) }) as Task) }; // eslint-disable-line @typescript-eslint/no-unused-vars
 }
-export async function duplicateTask(classId: string, itemId: string, copies: Copies & { tasks?: Task[] }, others: Record<string, number> = {}): Promise<void> {
-  const { ids, to } = copies, refs = to.map((id) => doc(tasksCol(classId, itemId), id));
-  const batch = writeBatch(db);
-  for (const [i, id] of ids.entries()) {
-    const [t, n] = await Promise.all([getDoc(doc(tasksCol(classId, itemId), id)), getDoc(notesRef(classId, itemId, id)).catch(() => null)]);
+export async function duplicateTasks(classId: string, itemId: string, sets: (Copies & { tasks?: Task[] })[], others: Record<string, number> = {}): Promise<void> {
+  const at = (id: string) => doc(tasksCol(classId, itemId), id), all = sets.flatMap((copies) => copies.ids.map((id, i) => ({ copies, id, i, to: copies.to[i] })));
+  const shares = await Promise.all(all.map(async ({ copies, id, i, to }) => {
+    const [t, n] = await Promise.all([getDoc(at(id)), getDoc(notesRef(classId, itemId, id)).catch(() => null)]);
     if (!t.exists()) throw new Error('missing');
     const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), shown = copies.tasks?.[i], data = asCopy(d0, i, copies);
     // Hidden or locked as it was when it was copied, whatever was changed in the first one since.
     if (shown) Object.assign(data, { hidden: !!shown.hidden, locked: !!shown.locked });
-    writeTaskParts(batch, classId, itemId, refs[i].id, { ...more, data: {
-      ...data,
-      content: await rewriteCollab(data.content, 'copy'),
-      createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-    } }, n?.exists() ? n.data() : undefined);
-  }
-  for (const [id, order] of Object.entries(others)) batch.update(doc(tasksCol(classId, itemId), id), { order });
-  await batch.commit();
-  for (const [i, id] of ids.entries()) await copyStage([classId, itemId, id], [classId, itemId, refs[i].id]).catch(() => {});
+    data.content = await rewriteCollab(data.content, 'copy');
+    const notes = n?.exists() ? n.data() : undefined;
+    return { writes: 5, size: JSON.stringify([data, more, notes]).length, back: (b: WriteBatch) => deleteTaskIn(b, classId, itemId, to),
+      put: (b: WriteBatch) => writeTaskParts(b, classId, itemId, to, { ...more, data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, notes) };
+  }));
+  await writeShares([...shares, ...Object.entries(others).map(([id, order]) => ({ writes: 1, put: (b: WriteBatch) => void b.update(at(id), { order }), back: () => {} }))]);
+  for (const { id, to } of all) await copyStage([classId, itemId, id], [classId, itemId, to]).catch(() => {});
 }
 
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").

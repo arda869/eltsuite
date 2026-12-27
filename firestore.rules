@@ -120,6 +120,10 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid));
     }
 
+    // Comments somebody has just deleted, kept a short time for their Undo (functions/collab/deleted.js). Only the
+    // server reads, writes and deletes them.
+    match /deletedComments/{id} { allow read, write: if false; }
+
     // Resource Hub editions are separate from working drafts. Teachers can read
     // published editions, never unpublished notes or review changes. Only the
     // existing super-admin role may author or publish either kind of document.

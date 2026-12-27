@@ -26,4 +26,10 @@ test('the panel says what is going on, then how it ended', () => {
   assert.equal(jobsTitle([j('down', 'failed')]), '1 file couldn’t be downloaded');
   assert.equal(jobsTitle([j('up', 'done'), j('down', 'done')]), '1 file added, 1 file downloaded');
   assert.equal(jobsTitle([j('up', 'stopped')]), 'Cancelled');
+  assert.equal(jobsTitle([j('up', 'going'), j('down', 'going'), j('down', 'waiting')]), 'Uploading 1 file, downloading 2 files');
+  assert.equal(jobsTitle([j('copy', 'going')]), 'Making a copy…');
+  assert.equal(jobsTitle([j('down', 'going'), j('copy', 'going'), j('copy', 'going')]), 'Downloading 1 file, making 2 copies…');
+  assert.equal(jobsTitle([j('copy', 'done')]), '1 copy made');
+  assert.equal(jobsTitle([j('copy', 'failed')]), '1 file couldn’t be copied');
+  assert.equal(jobsTitle([j('up', 'failed'), j('copy', 'failed')]), '2 files couldn’t be saved');
 });
