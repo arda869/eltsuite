@@ -277,6 +277,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
   // Hiding or locking a task that is an exam learners are writing now says so first.
+  // A setting shows at once (flagsShownBy above). One that can't be kept goes back, and it says so.
+  const setFlags = (id: string, patch: Parameters<typeof setTaskFlags>[3]) => setTaskFlags(classId, itemId, id, patch).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   const closeTask = async (t: Task, patch: { hidden?: boolean; locked?: boolean }) => {
     if ((patch.hidden || patch.locked) && item && !(await mayCloseTask(classId, item, t, patch.locked ? 'Lock' : 'Hide'))) return;
     await setTaskFlags(classId, itemId, t.id, patch).catch(() => setCopyMsg(`We couldn’t ${'locked' in patch ? (patch.locked ? 'lock' : 'unlock') : patch.hidden ? 'hide' : 'show'} “${t.title || 'Untitled task'}” just now. Check your connection and try again.`));
@@ -2023,7 +2025,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </div>
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
-                      <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setTaskFlags(classId, itemId, task.id, { ylIcon })} />
+                      <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setFlags(task.id, { ylIcon })} />
                       <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
@@ -2032,7 +2034,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
                     <PaperInstrLine text={savedPaperInstruction(task.print) ?? ''} onSame={viewer ? undefined : async () => {
-                      if (await ask('Use the same instruction on paper? The separate paper instruction goes. You can’t undo this.', { ok: 'Use the same on paper', danger: true })) void setTaskFlags(classId, itemId, task.id, { print: withoutPaperInstruction(task.print) }).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
+                      if (await ask('Use the same instruction on paper? The separate paper instruction goes. You can’t undo this.', { ok: 'Use the same on paper', danger: true })) void setFlags(task.id, { print: withoutPaperInstruction(task.print) }).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
                     }} />
                   )}
                 </div>
@@ -2377,7 +2379,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
-    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }) } : undefined}
+    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused ? () => void joinClassVideo(c, true) : undefined}
     videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
@@ -2568,7 +2570,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       // A right click is for the heading's menu, unless its name is being written.
                       onMouseDown={(e) => { if (e.button === 2 && document.activeElement !== e.currentTarget) e.preventDefault(); }}
                       readOnly={preview || teachingHere}
-                      onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.title && setTaskFlags(classId, itemId, t.id, { title: e.target.value.trim() })}
+                      onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.title && void setFlags(t.id, { title: e.target.value.trim() })}
                       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                     />
                     {!preview && !teachingHere && (
@@ -2674,7 +2676,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 before={panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
                 // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
                 exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
-                paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setTaskFlags(classId, itemId, task.id, { print }).catch(() => void tell('We couldn’t save that just now. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
+                paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save that just now. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
               />}
             </SettingsPane>
           )}</>}>
@@ -2746,7 +2748,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       {copies.active && !isLearnerCopy(copies.active.id) && fam.length > 1 && (way === 'class' || copies.active.versions.length > 1) && (
                         <span className="tp-vs" role="group" aria-label="Version">
                           {fam.filter((f) => way === 'class' || copies.active!.versions.includes(f.id)).map((f) => <button key={f.id} type="button" className={'tp-v v' + (f.id === task.id ? '1' : '0')} aria-pressed={f.id === task.id} aria-label={vLabel(f)}
-                            onClick={() => { if (way === 'class') void setTaskFlags(classId, itemId, famMain.id, { dist: { mode: 'same', sameId: f.id } }); void select(f.id); }}>{versionLetter(f.variant) || (f.id === famMain.id ? 'A' : '•')}</button>)}
+                            onClick={() => { if (way === 'class') void setFlags(famMain.id, { dist: { mode: 'same', sameId: f.id } }); void select(f.id); }}>{versionLetter(f.variant) || (f.id === famMain.id ? 'A' : '•')}</button>)}
                         </span>
                       )}
                       {!phone && <button type="button" className="btn small-btn done-edit" onClick={() => setEditWhileTeaching(true)} aria-label="Edit the lesson" data-tip="Edit the lesson. The class stays live while you change things">

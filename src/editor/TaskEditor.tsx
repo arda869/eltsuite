@@ -1134,22 +1134,24 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       // Closed: a tool that only partly fits is hidden, so the row ends cleanly at the arrow.
       if (!toolsOpen) over.forEach((k) => (k.style.visibility = 'hidden'));
     };
-    check();
+    // It measures first when the page has been laid out, and again whenever the row changes size.
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
   }, [compact, editor, toolsOpen]);
-  // One Tab stop for the whole toolbar: the tool used last, or the first.
+  // One Tab stop for the whole toolbar: the tool used last, or the first. It has to measure the tools, so it waits until
+  // the page is still: a task opens, and words appear, before it.
   useEffect(() => {
-    const bar = tbRef.current;
-    if (!bar) return;
-    const tools = toolbarTools(bar);
-    if (!tools.length) return;
-    const keep = tools.find((b) => b.tabIndex === 0 && b === document.activeElement) ?? tools.find((b) => b.dataset.tbStop === '1') ?? tools[0];
-    tools.forEach((b) => {
-      b.tabIndex = b === keep ? 0 : -1;
-      b.dataset.tbStop = b === keep ? '1' : '';
-    });
+    const t = window.setTimeout(() => {
+      const bar = tbRef.current;
+      const tools = bar ? toolbarTools(bar) : [];
+      const keep = tools.find((b) => b.tabIndex === 0 && b === document.activeElement) ?? tools.find((b) => b.dataset.tbStop === '1') ?? tools[0];
+      tools.forEach((b) => {
+        b.tabIndex = b === keep ? 0 : -1;
+        b.dataset.tbStop = b === keep ? '1' : '';
+      });
+    }, 150);
+    return () => window.clearTimeout(t);
   });
   if (!editor) return null;
   // In a lesson the bar is the lesson's one row of tools. While an element's own text or the
