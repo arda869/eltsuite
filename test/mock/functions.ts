@@ -159,6 +159,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     state.credentials[d.provider] = { stored: d.action !== 'deleteCredential', connected: d.action !== 'deleteCredential', status: d.action === 'deleteCredential' ? 'missing' : 'verified', checkedAt: Date.now() }; persist();
     return { data: state.credentials[d.provider] };
   }
+  if (name === 'stockSearch' || name === 'stockCopy') {
+    const { getAuth } = await import('./auth');
+    return { data: await (await import('./stock')).mockStock(name, d, getAuth().currentUser?.uid) };
+  }
   if (name === 'adminStockKeys') {
     // Stand-in for functions/stock/keys.js. A key starting "fixture-good" works, "fixture-offline"
     // can't reach the service, anything else is refused. Like the server, only the facts are kept
@@ -477,6 +481,24 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const me = getAuth().currentUser;
     try { return { data: await startChatFor(adminDb as never, { uid: me?.uid, token: { email: me?.email, email_verified: true } } as never, d as never, Date.now()) }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
+  // Emailing something: the server's own code, and a mail server that only keeps what it is given (mockMail).
+  // mockMailFail: 'EENVELOPE lena@' says the mail server refuses that address; 'ETIMEDOUT lena@' that nobody knows.
+  if (name === 'emailMaterial') {
+    const [{ emailMaterialFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/notifications/material-email-logic.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser as { uid: string; email?: string; emailVerified?: boolean } | null;
+    const auth = { getUser: async (uid: string) => ({ email: JSON.parse(localStorage.getItem('mockauth') ?? '{}')[uid]?.email ?? ((await getDoc(doc(db, 'users', uid))).data()?.email as string | undefined) ?? (await adminDb.doc('orgs/o1').get()).get(`teachers.${uid}.email`) }) };
+    const send = async (m: { to: { address: string }; attachments?: { filename: string; content: string }[] }) => {
+      const [code, who] = (sessionStorage.getItem('mockMailFail') ?? '').split(' ');
+      if (code && m.to.address.includes(who ?? '')) throw Object.assign(Error('The stand-in mail server refused it.'), { code, command: code === 'ETIMEDOUT' ? 'DATA' : 'RCPT TO' });
+      localStorage.setItem('mockMail', JSON.stringify([...JSON.parse(localStorage.getItem('mockMail') ?? '[]'), { ...m, attachments: m.attachments?.map((f) => ({ ...f, content: f.content.length })) }]));
+    };
+    try {
+      if (sessionStorage.getItem('mockMailLost') === 'before') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      const data = await emailMaterialFor({ db: adminDb as never, auth, caller: { uid: me?.uid, token: { email: me?.email, email_verified: me?.emailVerified !== false } } as never, data: d as never, send: send as never, from: 'ELT Suite <hello@eltsuite.com>', learn: 'https://learn.eltsuite.com', now: Date.now() });
+      if (sessionStorage.getItem('mockMailLost') === 'after') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      return { data };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);

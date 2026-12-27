@@ -8,6 +8,7 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {shareSends} from './share-sends.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
@@ -68,6 +69,7 @@ import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
+import { stockJourneys } from './stock-pictures.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -300,6 +302,7 @@ async function axe(p, name, out) {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
     const s = await session(b, {owner:true}); await deleteHubResource(s.p); return s;
@@ -2414,6 +2417,7 @@ const J = {
   'Media Editor: a lesson’s sound or video block, an old Record together link and a printed QR link':async b=>{const s=await session(b);await inLessons(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
+  'Sharing sends a card in Messages, and an email with a link or a copy':async b=>{const s=await session(b,{owner:false});await shareSends(s,BASE,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
   'Start pages: templates at the top, the same edges at every width, and folded away for good':async b=>{const s=await session(b);return startPagesLook(s,BASE,axe,A11Y_FOUND);},
   'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
@@ -10274,7 +10278,7 @@ const J = {
     await see(p, '.hq-nav-i:has-text("Keys")', 'the Keys page found by a service’s name');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
     await see(p, 'h1:has-text("Keys")', 'the Keys page');
-    // The key that works now is first: GIF search. Stock is folded away until teachers can use it.
+    // The key that works now is first: GIF search. Stock is folded away.
     const gif = p.locator('.hq-stock-row[data-service="gif"]');
     await gif.getByText('No key yet. Until there is one, people can only send a GIF from their device.').waitFor();
     await gif.getByRole('button', { name: 'Check and save', exact: true }).click();
@@ -10291,8 +10295,8 @@ const J = {
     const row = (id) => p.locator(`.hq-stock-row[data-service="${id}"]`);
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
-    await see(p, 'text=Stock search isn’t switched on for teachers yet. Keys you save here will be ready when it is.', 'the honest line about teachers');
-    await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
+    if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
+    await see(p, 'text=Safe search is always on in Pixabay', 'the safe search line');
     await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
     for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {
@@ -10342,6 +10346,7 @@ const J = {
     await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
+    await pexels.getByText('Teachers can search it for pictures.', { exact: true }).waitFor();
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
     if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
     if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');

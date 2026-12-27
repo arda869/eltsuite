@@ -8,7 +8,7 @@ import { UiIcon } from '../../components/UiIcon';
 import { PageHead, Panel, useNote } from './ui';
 
 // Super Admin → Keys: the key GIF search uses (admin/gif, read by every browser that searches), then,
-// folded away until teachers can use it, a key for each stock service (functions/stock/services.js).
+// folded away, a key for each stock service (functions/stock/services.js).
 // Stock keys go to the adminStockKeys callable, which checks one with a small safe search and keeps it in
 // the server's key store. This page never gets a key back: only whether one is set, its last four
 // characters and when it was checked. No stock key is kept in the browser.
@@ -19,8 +19,6 @@ type Service = { id: string; name: string; gives: string; keyUrl: string; set: b
 type Status = { services: Service[]; safeSearch: boolean };
 type CallError = { code?: string; message?: string; details?: { reason?: string } };
 
-// Stock search for teachers comes with the rest of SOW-025. Take this line out then.
-const NOT_FOR_TEACHERS_YET = 'Stock search isn’t switched on for teachers yet. Keys you save here will be ready when it is.';
 const REMOVE_QUESTION = 'Remove this key? Teachers won’t find stock from this service until a key is added again. What they’ve already used stays. You can’t undo this.';
 
 const call = async <T,>(data: unknown): Promise<T> =>
@@ -85,16 +83,12 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
         <summary onClick={(e) => (e.preventDefault(), onOpen(!open))}>
           <span>
             <b>Stock pictures, videos, sounds and music</b>
-            <span className="hint">Not switched on for teachers yet</span>
+            <span className="hint">A key for each service teachers can search</span>
           </span>
           <Chevron />
         </summary>
         {open && <div className="hq-stock-body">
       <p className="hint">Each service needs its own key. Teachers see stock only for the services with a key.</p>
-      <p className="hq-stock-soon">
-        <UiIcon name="info" size={16} />
-        <span>{NOT_FOR_TEACHERS_YET}</span>
-      </p>
       {failed === 'denied' ? (
         // The server lets in only a super admin signed in as themselves with a confirmed email.
         <div className="hq-stock-failed" role="alert">
@@ -118,7 +112,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           </section>
           <p className="hq-stock-safe">
             <UiIcon name="lock" size={16} />
-            <span>Safe search is on for every teacher.</span>
+            <span>Safe search is always on in Pixabay. Pexels doesn’t offer it.</span>
           </p>
         </Panel>
       )}
@@ -295,6 +289,9 @@ function ServiceRow({ service, onChange, onUnsure, say }: { service: Service; on
                 {busy === 'remove' ? 'Removing…' : 'Remove'}
               </button>
             </div>
+            <p className="hq-stock-meta">
+              Teachers can search it for pictures.
+            </p>
             <p className="hq-stock-meta">
               {service.checkedAt ? <><UiIcon name="check" size={14} />{checkedOn(service.checkedAt)}</> : 'Not checked here yet. Choose Change and paste it again to check it.'}
             </p>

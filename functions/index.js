@@ -1,6 +1,7 @@
 export { deleteAccount, finishAccountDeletion, retryAccountDeletions } from './accounts/index.js';
 export { sendUnreadMessageSummaries } from './notifications/digest.js';
 export { sendPendingInvitations } from './notifications/invitations.js';
+export { emailMaterial } from './notifications/material-email.js';
 export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
@@ -46,6 +47,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
+import { saidIn } from './messaging/preview.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
@@ -58,6 +60,7 @@ export { prepareLessonMedia } from './ai/media-worker.js';
 export { lessonAssistant } from './ai/assistant.js';
 export { adminAiRoutingLab } from './ai/routing-lab.js';
 export { adminStockKeys } from './stock/keys.js';
+export { stockSearch, stockCopy } from './stock/search.js';
 export { suiteScriptReference, indexSuiteScriptArchive, indexSuiteScriptSharedDoc } from './suitescript/references.js';
 export { recordingDialogue } from './speech/dialogue.js';
 export { recordResourceHubMetric, recordResourceHubSearch } from './resource-hub/metrics.js';
@@ -153,7 +156,7 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   if (!loud.length) return;
   const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
   const who = String(d.last.name || '').split(' ')[0];
-  const body = d.kind === 'group' ? `${who}: ${d.last.text}` : d.last.text || '';
+  const said = saidIn(d.last), body = d.kind === 'group' ? `${who}: ${said}` : said;
   const data = { title: String(title).slice(0, 80), body: String(body).slice(0, 180), link: `/messages?c=${event.params.chatId}`, tag: 'chat-' + event.params.chatId };
   const patch = {};
   const complete = await sendTo(loud, data, 86400);

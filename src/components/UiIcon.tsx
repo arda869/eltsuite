@@ -26,6 +26,7 @@ const P: Record<string, ReactNode> = {
   alignCenter: <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />,
   alignRight: <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />,
   alignJustify: <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 7.5 7.5 5.5 7.5-5.5" strokeLinejoin="round" /></>,
   plus: <path d="M12 6v12M6 12h12" />,
   flag: <path d="M6 20.5v-16M6 5h11l-2.5 3.8L17 12.5H6" strokeLinejoin="round" />,
   history: <><path d="M4.5 8.5a8 8 0 1 1-.5 7" /><path d="M4.5 4.5v4h4M12 7.5V12l3 2" strokeLinejoin="round" /></>,
