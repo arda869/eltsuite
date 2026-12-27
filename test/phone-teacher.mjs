@@ -58,7 +58,7 @@ async function marking(s, BASE) {
     await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap();
-    await f.getByRole('button', { name: /^Live, /}).tap();
+    await f.getByRole('button', { name: 'Your class', exact: true }).tap();
     await f.locator('.lgrid .lg-name.clickable').filter({ hasText: 'Mia' }).tap(); await f.locator('.wn .am-text').first().waitFor();
     await code('was', 'Agreement (he goes, they go)', 'Teach live');
     // Writing feedback: choosing a code, and opening one to change it
