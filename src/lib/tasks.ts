@@ -28,6 +28,7 @@ import type { Item } from './classes';
 import { mergeMark } from './markKeeping';
 import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
+import { inTurns, type Share } from './taskAhead';
 export * from './questions';
 
 export type Task = {
@@ -183,6 +184,19 @@ export function deleteTaskIn(batch: WriteBatch, classId: string, itemId: string,
   if (fileLessonOf(classId)) batch.delete(notesRef(classId, itemId, taskId));
   else for (const ref of [activityContentRef, keyRef, bodyRef]) batch.delete(ref(classId, itemId, taskId));
   batch.delete(taskRef(classId, itemId, taskId));
+}
+/** One change to several tasks: all of it is kept, or none. `back` is what puts a share as it was. */
+export async function writeShares(shares: (Share & { put: (b: WriteBatch) => void; back: (b: WriteBatch) => void })[]) {
+  const done: typeof shares = [];
+  for (const turn of inTurns(shares)) {
+    const batch = writeBatch(db);
+    turn.forEach((s) => s.put(batch));
+    try { await batch.commit(); } catch (e) {
+      for (const gone of inTurns(done)) { const b = writeBatch(db); gone.forEach((s) => s.back(b)); await b.commit().catch((x) => console.error(x)); }
+      throw e;
+    }
+    done.push(...turn);
+  }
 }
 export async function deleteTask(classId: string, itemId: string, taskId: string) {
   const batch = writeBatch(db);
