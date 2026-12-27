@@ -86,7 +86,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await box.fill('rain'); await box.press('Enter');
       await tiles.nth(29).waitFor();
       // No room, then a picture that can't be fetched: the window stays, with its results, and says so.
-      for (const [mode, line] of [['space', 'We couldn’t add this picture. There may not be enough space left for it.'], ['down', 'We couldn’t add this picture. Try another one.']]) {
+      for (const [mode, line] of [['space', 'We couldn’t add this. There may not be enough space left for it.'], ['down', 'We couldn’t add this picture. Try another one.']]) {
         await p.evaluate((m) => localStorage.setItem('mockStockCopy', m), mode);
         await tiles.nth(1).click();
         await win.getByRole('alert').filter({ hasText: line }).waitFor();
@@ -206,7 +206,10 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await win.getByRole('alert').filter({ hasText: 'There may not be enough space' }).waitFor();
       await p.evaluate(() => localStorage.removeItem('mockStockCopy'));
       await tiles.first().click();
-      await win.waitFor({ state: 'detached', timeout: 30000 });
+      await win.waitFor({ state: 'detached', timeout: 30000 }).catch(async () => {
+        const kept = Object.entries(await stored(p)).filter(([k]) => k.startsWith('videoAssets/')).map(([k, v]) => [k, v.ready, v.size]);
+        throw Error('The window stayed open: ' + JSON.stringify([await win.locator('.pic-search').innerText().then((x) => x.slice(0, 300)), await p.evaluate(() => window.__stockAsked.slice(-2)), kept, s.errors]));
+      });
       await p.locator('.sx-tl .sx-clip').first().waitFor();
       await p.locator('.vx-credit', { hasText: 'via Pixabay. Source: https://pixabay.com/videos/stand-in-300/' }).waitFor();
       await shot(p, 'stock-8-clip-1440');

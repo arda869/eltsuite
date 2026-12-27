@@ -68,7 +68,7 @@ export async function mockStock(name: string, d: any, uid?: string) {
     const start = (d.page - 1) * 30 + (d.kind === 'drawing' ? 100 : d.kind === 'photo' ? 200 : 0);
     return { pictures: Array.from({ length: d.page > 1 ? 7 : 30 }, (_, i) => one(start + i)), more: d.page === 1 };
   }
-  if (mode === 'space') throw fail('resource-exhausted', 'space', 'We couldn’t add this picture. There may not be enough space left for it. Delete something you don’t need, then add it again.');
+  if (mode === 'space') throw fail('resource-exhausted', 'space', 'We couldn’t add this. There may not be enough space left for it. Delete something you don’t need, then add it again.');
   const n = Number(d.id), { w, h, svg } = drawn(n, 2), img = new Image();
   img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
   await img.decode();
