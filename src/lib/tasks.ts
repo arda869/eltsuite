@@ -191,10 +191,13 @@ export function deleteTaskIn(batch: WriteBatch, classId: string, itemId: string,
 export async function allOrNone<T>(classId: string, itemId: string, taskIds: string[], write: () => Promise<T>): Promise<T> {
   try { return await write(); } catch (e) {
     await atOnce(taskIds, async (id) => {
-      const b = writeBatch(db);
-      deleteTaskIn(b, classId, itemId, id);
-      if (!fileLessonOf(classId)) b.delete(notesRef(classId, itemId, id));
-      await b.commit().catch((x) => console.error(x));
+      // Whatever goes wrong here, the reason to tell is why the copy stopped.
+      try {
+        const b = writeBatch(db);
+        deleteTaskIn(b, classId, itemId, id);
+        if (!fileLessonOf(classId)) b.delete(notesRef(classId, itemId, id));
+        await b.commit();
+      } catch (x) { console.error(x); }
     });
     throw e;
   }
