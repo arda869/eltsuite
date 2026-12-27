@@ -49,15 +49,15 @@ function Line({ id, about }: { id: TipId; about: About }) {
   const box = useRef<HTMLDivElement>(null);
   useGiveWay(box, id);
   useEffect(() => {
-    let t = window.setTimeout(rest, STAYS);
+    let t = window.setTimeout(rest, STAYS), over = false; // over: the line leaving the page also takes the focus and the pointer from it
     const mine = (e: Event) => !!box.current?.closest('.sw-spot')?.contains(e.target as Node);
-    const hold = () => window.clearTimeout(t), go = () => { window.clearTimeout(t); t = window.setTimeout(rest, STAYS / 4); };
+    const hold = () => window.clearTimeout(t), go = () => { window.clearTimeout(t); if (!over) t = window.setTimeout(rest, STAYS / 4); };
     const press = (e: Event) => { if (!mine(e)) rest(); };
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && mine(e)) { e.stopPropagation(); rest(); } else if (!mine(e) && !['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) rest(); };
     const el = box.current!;
     el.addEventListener('pointerenter', hold); el.addEventListener('focusin', hold); el.addEventListener('pointerleave', go); el.addEventListener('focusout', go);
     document.addEventListener('pointerdown', press, true); document.addEventListener('keydown', key, true);
-    return () => { window.clearTimeout(t); document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key, true); };
+    return () => { over = true; window.clearTimeout(t); document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key, true); };
   }, []);
   return <>
     <span className="sw-awake"><Figure size={34} state="wake" /></span>

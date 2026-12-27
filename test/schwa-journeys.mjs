@@ -123,6 +123,8 @@ async function speaks({ p }, BASE, { axe }) {
   await line(p).getByRole('button', { name: 'Show me' }).click();
   must(await still(p), 'Show me on a tip pointed at nothing');
   must(/1 of 3/.test(await say(p)), 'The tip’s steps were not counted');
+  await p.waitForTimeout(5600);
+  must((await state(p)) === 'show', 'Show me ended by itself');
   await p.keyboard.press('Escape');
   // Nothing more for half an hour; then Not now, which is for good.
   await p.evaluate(async () => { (await import('/src/schwa/store.ts')).notice(['printed', { pages: 9, dense: false, plain: true }]); });

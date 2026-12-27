@@ -55,3 +55,4 @@
 :root[data-theme='dark'] .sw-ring { border-color: #f28b5b; }
 @media print { .sw-spot, .sw-layer { display: none; } }
 .bar-search:has(~ .right .sw-line) { box-sizing: border-box; }
+.sw-line .btn { height: 30px; min-height: 30px; }
