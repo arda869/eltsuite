@@ -42,6 +42,7 @@ import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
+import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
 import { gridJourneys } from './grid-journeys.mjs';
 // Smoke tests: the journeys teachers and learners take most, run in a real browser against the
@@ -581,7 +582,7 @@ const J = {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 24 px): ${r.off.join(', ')}`);
       // An app's start page: Search in the middle (560 px), then Messages, the apps grid and you. Inside a file
       // or lesson, the same without Search (Ctrl+K still searches).
-      if (r.right.join(' ') !== (!apps ? 'pml account-anchor' : 'pml apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
+      if (r.right.join(' ') !== (!apps ? 'pml account-anchor' : (/lesson/i.test(r.where) ? '' : 'sw-spot ') + 'pml apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be ${!apps ? '' : 'Schwa, '}Messages, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
       if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.
@@ -1598,7 +1599,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },

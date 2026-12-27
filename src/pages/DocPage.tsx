@@ -3,6 +3,7 @@ import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
 import { MessagesButton } from '../components/MessagesButton';
+import { SchwaSpot } from '../schwa/SchwaSpot';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
 import { usePhone } from '../lib/useMedia';
 import { tell } from '../lib/ask';
@@ -209,6 +210,7 @@ export function DocPage() {
           )}>
           <span ref={setLessonSlot} className="dp-lesson-slot" />
           <span className="lf-topbar-actions">
+            <SchwaSpot />
             <span ref={setLessonViewSlot} className="lf-view-slot" />
             {d && role && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
             {takeButton}
@@ -225,6 +227,7 @@ export function DocPage() {
           )} />
         <OrgLogo />
         <span className="dp-acts">
+          <SchwaSpot />
           {ownMenus && <span ref={setSlot} className="dp-slot" />}
           {d && role && (tool || ['flash', 'lesson', 'minigame'].includes(kind)) && <FileComments d={d} role={role} me={{ uid, name }} known={known} onNamed={onNamed} />}
           {takeButton}

@@ -609,6 +609,7 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
   { k: 'messages', name: 'Chats in People', about: 'Messages with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues in People', about: 'The teachers they work with, and what they share' },
+  { k: 'schwa', name: 'Schwa', about: 'The guide in the bar that says where things are' },
 ];
 // A list of apps in words, as teachers see them: chats and colleagues are one app, People, while both are there.
 export const appNames = (list: { k: string; name: string }[]) => {

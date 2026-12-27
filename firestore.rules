@@ -1890,6 +1890,9 @@ service cloud.firestore {
     match /aiCostGuards/{id} { allow read, write: if false; }
     match /aiCostSettings/{id} { allow read, write: if false; }
     match /aiCostSettingsAudit/{id} { allow read, write: if false; }
+    // Questions Schwa had no answer for: our server writes them, with no name or account, and super admins read them.
+    match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
+    match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }

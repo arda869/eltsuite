@@ -1,6 +1,6 @@
 # AI routing inventory
 
-Audited 6 December 2026 against application provider calls. The routing catalogue contains 43 selectable actions and 43 model identifiers. Existing defaults are retained until a super admin saves a change.
+Audited 6 December 2026 against application provider calls. The routing catalogue contains 46 selectable actions and 43 model identifiers. Existing defaults are retained until a super admin saves a change.
 
 ## Connections
 
@@ -75,6 +75,7 @@ OpenAI options include GPT 6.2 Astra, GPT 6.2 Sol, GPT 6.1 Sol, GPT 6.1 Terra an
 | Speaking feedback (`speaking_feedback`) | GPT 6.1 Sol | OpenAI: GPT 6.1 Sol; OpenAI: GPT 6.1 Terra; OpenAI: GPT 6.2 Astra; OpenAI: GPT 6.2 Sol; OpenAI: GPT 6 Luna; Anthropic: Claude Fable 5.2; Anthropic: Claude Opus 5.5; Anthropic: Claude Sonnet 5.5; Anthropic: Claude Haiku 5.5; Google Cloud: Gemini 3 Flash; Google Cloud: DeepSeek V4.1 Flash 1017; Google Cloud: Gemini 3.1 Pro; Google Cloud: DeepSeek V4.1 Flash; DeepSeek: DeepSeek V4.1 Flash 1017; DeepSeek: DeepSeek V4 Pro 0813 |
 | Pronunciation feedback wording (`pronunciation_wording`) | GPT 6.1 Sol | OpenAI: GPT 6.1 Sol; OpenAI: GPT 6.1 Terra; OpenAI: GPT 6.2 Astra; OpenAI: GPT 6.2 Sol; OpenAI: GPT 6 Luna; Anthropic: Claude Fable 5.2; Anthropic: Claude Opus 5.5; Anthropic: Claude Sonnet 5.5; Anthropic: Claude Haiku 5.5; Google Cloud: Gemini 3 Flash; Google Cloud: DeepSeek V4.1 Flash 1017; Google Cloud: Gemini 3.1 Pro; Google Cloud: DeepSeek V4.1 Flash; DeepSeek: DeepSeek V4.1 Flash 1017; DeepSeek: DeepSeek V4 Pro 0813 |
 | Linguistics analysis (`linguistics_analysis`) | GPT 6.1 Sol | OpenAI: GPT 6.1 Sol; OpenAI: GPT 6.1 Terra; OpenAI: GPT 6.2 Astra; OpenAI: GPT 6.2 Sol; OpenAI: GPT 6 Luna; Anthropic: Claude Fable 5.2; Anthropic: Claude Opus 5.5; Anthropic: Claude Sonnet 5.5; Anthropic: Claude Haiku 5.5; Google Cloud: Gemini 3 Flash; Google Cloud: DeepSeek V4.1 Flash 1017; Google Cloud: Gemini 3.1 Pro; Google Cloud: DeepSeek V4.1 Flash; DeepSeek: DeepSeek V4.1 Flash 1017; DeepSeek: DeepSeek V4 Pro 0813 |
+| Schwa’s answers (`schwa_answer`) | GPT 6.1 Terra | OpenAI: GPT 6.1 Sol; OpenAI: GPT 6.1 Terra; OpenAI: GPT 6.2 Astra; OpenAI: GPT 6.2 Sol; OpenAI: GPT 6 Luna; Anthropic: Claude Fable 5.2; Anthropic: Claude Opus 5.5; Anthropic: Claude Sonnet 5.5; Anthropic: Claude Haiku 5.5; Google Cloud: Gemini 3 Flash; Google Cloud: DeepSeek V4.1 Flash 1017; Google Cloud: Gemini 3.1 Pro; Google Cloud: DeepSeek V4.1 Flash; DeepSeek: DeepSeek V4.1 Flash 1017; DeepSeek: DeepSeek V4 Pro 0813 |
 
 ## Image generation and editing
 

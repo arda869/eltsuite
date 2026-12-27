@@ -18,6 +18,7 @@ import { Mark } from './Wordmark';
 import { Avatar } from './avatars';
 import { LearnerBar } from './LearnerBar';
 import { MessagesButton } from './MessagesButton';
+import { SchwaSpot } from '../schwa/SchwaSpot';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
@@ -97,6 +98,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       )}
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
+        {teacher && !here.file && !here.noApps && <SchwaSpot />}
         {!here.short && <MessagesButton />}
         {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
         {here.end}

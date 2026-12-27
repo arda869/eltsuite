@@ -7,6 +7,7 @@ import { getClass } from '../lib/classes';
 import { Chevron } from '../components/Chevron';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MessagesButton } from '../components/MessagesButton';
+import { SchwaSpot } from '../schwa/SchwaSpot';
 import { AccountMenu, AppsGridButton, useAppColour } from '../components/TopBar';
 import './editor-bar.css';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -111,6 +112,7 @@ export function EditorBarYours() {
     <>
       <span className="sx-dv" aria-hidden="true" />
       <span className="sx-yours">
+        <SchwaSpot />
         <MessagesButton />
         <AppsGridButton current="media" />
         <AccountMenu />

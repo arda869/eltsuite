@@ -1,3 +1,4 @@
+import { notice } from '../../schwa/store';
 import { Window } from '../../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { addSession, replaceOccurrence, saveSession, useZones, zoneOf, type Guest, type Session, type Undo } from '../../lib/sessions';
@@ -132,6 +133,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
       if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ id, title, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
+      if (base.classId) notice(['session-made', { cls: base.classId, start, repeats: !!rep }], { item: id });
       onSaved?.(title, all ? picked0 : start, { ...base, id } as Session, undo);
       onClose();
     } catch (e) {

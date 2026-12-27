@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { WAY_NAMES } from '../../functions/speech/ways.js';
@@ -626,6 +627,7 @@ export function MediaArchive() {
     const keys = [...files.map((e) => e.key), ...dirs.map((d) => 'f:' + d.to)];
     window.setTimeout(() => setSel(new Set(to === was ? keys : [])));
     const n = files.length + dirs.length;
+    notice(['moved', { n, to }]);
     showUndo(`Moved ${n === 1 ? `“${files[0]?.name ?? leafOf(dirs[0].from)}”` : nItems(n)} to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, async () => {
       await moved.catch(() => {});
       await instant.run({ files: Object.fromEntries(files.map((e) => [e.key, { folder: e.folder }])), folders: dirs.map((d) => [d.to, d.from]) }, async () => {

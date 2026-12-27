@@ -1,3 +1,5 @@
+import { notice } from '../schwa/store';
+import { useSchwaCards } from '../schwa/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
@@ -98,6 +100,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [importing, setImporting] = useState<'' | 'list' | 'quizlet'>('');
   const [ai, setAi] = useState<'' | 'ask' | 'fill'>('');
   const [open, setOpen] = useState<'' | 'practise' | 'wall' | 'race' | Mode>('');
+  useSchwaCards(d.id, cards ? cards.length : -1, open);
   const [placing, setPlacing] = useState(false);
   const aiOn = useAiPilot();
   const small = useSmall();
@@ -167,6 +170,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     },
     put,
     add: (f, then) => {
+      notice(['card-added']);
       const values = Object.fromEntries(Object.entries(f).map(([p, v]) => [place(p as Part), v!]));
       const order = Math.max(-1, ...now.current.cards.map((c) => c.order)) + 1;
       // The cursor goes on at once, never waiting for the card to be saved: that can take a while, or for ever offline.
@@ -182,6 +186,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     },
     // Rows from a spreadsheet fill the list from here: each column one field, adding cards as needed.
     paste: (rows, { card, part }) => {
+      if (rows.length > 1) notice(['list-pasted']);
       const id = place(part);
       const cols = now.current.cfg.fields.filter((f) => ['text', 'ipa', 'tag', 'rich'].includes(f.type));
       const from = cols.slice(Math.max(0, cols.findIndex((f) => f.id === id)));

@@ -1,3 +1,4 @@
+import { notice as tellSchwa } from '../schwa/store';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -49,6 +50,7 @@ export function useDocumentTools(editor: Editor | null, canFormat: boolean, canR
     return () => { root?.removeEventListener('keydown', key as EventListener); window.removeEventListener('keydown', anywhere); };
   }, [editor, canFind]);
   const copyFormatting = () => {
+    tellSchwa(['look-copied']);
     if (!editor || !canFormat) return;
     const { from, empty, $from } = editor.state.selection;
     const marks = empty ? editor.state.storedMarks ?? $from.marks() : editor.state.doc.resolve(from).nodeAfter?.marks ?? $from.marks();

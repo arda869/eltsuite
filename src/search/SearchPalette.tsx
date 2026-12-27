@@ -1,3 +1,4 @@
+import { searchOpened, useSchwaSearch } from '../schwa/hooks';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -81,7 +82,9 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const flat = groups.flatMap((x) => x.shown);
   const words = tokens(dq);
 
+  useSchwaSearch(dq.trim().length, hits.length, !status);
   const go = (h: Hit, e?: Click) => {
+    searchOpened();
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
     if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();

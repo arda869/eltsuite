@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { cursorIn } from '../editor/cursorIn';
@@ -194,7 +195,7 @@ function NewRow({ n, pics, spot, act, typing }: { n: number; pics: boolean; spot
       <span className="fl-w">
         <input ref={ref} className="fl-t is-word" value={t} aria-label="Type a word" placeholder="Type a word" autoComplete="off" autoCapitalize="off" spellCheck
           onChange={(e) => setT(e.target.value)} onBlur={() => add('word')}
-          onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } }}
+          onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } else notice(['word-pasted']); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'Enter') { e.preventDefault(); add('word'); act.choose('new', { part: 'word' }); } // the first word swaps the empty page for the list, with a row of its own
