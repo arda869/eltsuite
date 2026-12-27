@@ -35,10 +35,13 @@ export function ElementTabs({ first, quiet = false, off = false, also: given, en
   return (
     <div className={'el-tabbed' + (has ? ' has-el' : '')}>
       {tabs && (
-        <div className="el-tabs" role="tablist" aria-label="Settings" onKeyDown={keys}>
+        <div className="el-tabs">
+          {/* Only tabs are in the list of tabs: the close button stands beside it. */}
+          <div className="el-tabs-list" role="tablist" aria-label="Settings" onKeyDown={keys}>
           {one('first', first, !shown && !second, () => { frontElementTab(false); toFirst(); })}
           {has && one('el', tab.name!, shown, () => frontElementTab(true))}
           {also.map((a, i) => <Fragment key={i}>{one('also' + (i || ''), a.name, second === a, () => { frontElementTab(false); a.pick(true); }, a.count)}</Fragment>)}
+          </div>
           {end}
         </div>
       )}
