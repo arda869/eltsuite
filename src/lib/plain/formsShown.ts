@@ -1,5 +1,6 @@
 import { IMAGE_SIZES, IMAGE_STYLES, SFX_KEYS, briefNode, briefOf, sfxKey, styleKey } from '../mediaBrief';
-import { DEVELOPMENT_FORMS, type TTKind } from '../../training/developmentForms';
+import { DEVELOPMENT_FORMS, OBSERVE_CRITERIA, type TTKind } from '../../training/developmentForms';
+import { formQuestions, OBSERVER_FILLS } from '../../training/whoFills';
 import { distance, field, halvesOf, nameKey, optionsOf, signs, split, unbullet } from './syntax';
 import { linesOf } from './formsQuestions';
 import { newSay, sayNode } from '../../pronunciation/model';
@@ -116,11 +117,20 @@ const KNOWN: Partial<Record<TTKind, [string, string][]>> = {
   loop: [['tech', 'The technique'], ['why', 'What I did, and why'], ['qs', 'Questions for you']],
 };
 const fieldsOf = (kind: TTKind): [string, string][] => KNOWN[kind] ?? (DEVELOPMENT_FORMS[kind]?.fields ?? []).map((f) => [f.id, f.label] as [string, string]);
+// The questions the trainer fills in (src/training/whoFills.ts), by their names. A new observation form's are one setting.
+const theTrainers = (kind: TTKind): Setting => {
+  const names = formQuestions({ kind }).map((id) => [id, fieldsOf(kind).find(([k]) => k === id)?.[1] ?? OTHER[id] ?? OBSERVE_CRITERIA.flatMap((g) => g.items).find((c) => c.id === id)?.t ?? id] as const);
+  const usual = kind === 'observe' ? OBSERVER_FILLS.join() : '';
+  return { n: 'the trainer fills in', also: ['trainer fills in', 'for the trainer'], p: 'trainer', t: 'list',
+    read: (t) => { const said = optionsOf(t).map((x) => nameKey(x)); if (usual && said[0] === nameKey('the observer’s part')) return OBSERVER_FILLS; const ids = names.filter(([, label]) => said.includes(nameKey(label))).map(([id]) => id); return ids.length ? ids : undefined; },
+    write: (v: string[] | null) => (!v?.length ? null : v.join() === usual ? 'the observer’s part' : names.filter(([id]) => v.includes(id)).map(([, label]) => label).join(' / ')) };
+};
+const OTHER: Record<string, string> = { ccqs: 'Concept-checking questions', problems: 'Anticipated problems', stages: 'Stages' };
 const training = (kind: TTKind, n: string, also: string[], mode: string): Form => {
   const all = fieldsOf(kind);
   return {
     n, also, type: 'tt', is: (a) => (a.kind ?? 'analysis') === kind, base: () => ({ type: 'tt', attrs: { kind, mode, data: {} } }), main: { n: 'title', p: 'title', t: 'text' },
-    settings: [mode === 'model' ? only('trainees complete it', 'mode', 'complete') : only('a model to read', 'mode', 'model')],
+    settings: [mode === 'model' ? only('trainees complete it', 'mode', 'complete') : only('a model to read', 'mode', 'model'), ...(kind === 'loop' ? [] : [theTrainers(kind)])],
     read: (it, node, r) => {
       let last = '';
       for (const l of it.body ?? []) {
@@ -353,10 +363,10 @@ export const shownForms: Form[] = [
   ...([['analysis', 'language analysis', [], 'model'], ['plan', 'lesson plan', [], 'model'], ['observe', 'observation form', ['observation'], 'complete'], ['loop', 'loop input', ['step back', 'loop input step back'], 'model'], ['rehearsal', 'microteaching rehearsal', ['microteaching'], 'complete'], ['exam', 'exam practice debrief', ['exam debrief'], 'complete'], ['reflection', 'reflective inquiry', [], 'complete']] as [TTKind, string, string[], string][]).map((x) => training(...x)),
   {
     n: 'form for your organisation', also: ['your organisations forms', 'training form', 'custom form'], type: 'tt', is: (a) => a.kind === 'custom', base: () => ({ type: 'tt', attrs: { kind: 'custom', mode: 'complete', data: {}, def: { id: 'form', name: '', fields: [] } } }), main: { n: 'title', p: 'title', t: 'text' }, settings: [only('a model to read', 'mode', 'model')],
-    write: (node, w) => { const { def, data = {} } = node.attrs ?? {}; return { lines: def?.fields?.length ? def.fields.map((f: Attrs) => `${w.field(f.label)}${typeof data[f.id] === 'string' && data[f.id] ? ` = ${w.field(data[f.id])}` : ''}${w.settings(f, { kind: 'short' }, F2)}`) : undefined }; },
+    write: (node, w) => { const { def, data = {} } = node.attrs ?? {}; return { lines: def?.fields?.length ? def.fields.map((q: Attrs) => ({ ...q, trainer: !!node.attrs?.trainer?.includes(q.id) })).map((f: Attrs) => `${w.field(f.label)}${typeof data[f.id] === 'string' && data[f.id] ? ` = ${w.field(data[f.id])}` : ''}${w.settings(f, { kind: 'short', trainer: false }, F2)}`) : undefined }; },
     read: (it, node, r) => {
       const a = node.attrs!;
-      a.def = { id: 'form', name: a.title ?? '', fields: linesOf({ ...it, main: '' }).map((l, i) => { const own: Attrs = {}, [label, value] = halvesOf(r.settings(l, F2, own)); if (value) a.data[`field_${i}`] = field(value); return { id: `field_${i}`, label: field(label), kind: own.kind ?? 'short', hint: own.hint ?? '' }; }) };
+      a.def = { id: 'form', name: a.title ?? '', fields: linesOf({ ...it, main: '' }).map((l, i) => { const own: Attrs = {}, [label, value] = halvesOf(r.settings(l, F2, own)); if (value) a.data[`field_${i}`] = field(value); if (own.trainer) a.trainer = [...(a.trainer ?? []), `field_${i}`]; return { id: `field_${i}`, label: field(label), kind: own.kind ?? 'short', hint: own.hint ?? '' }; }) };
     },
     eg: '{form for your organisation: Observation notes\nStrengths; long answer\nTiming; rating\n}',
   },
@@ -376,7 +386,7 @@ export const shownForms: Form[] = [
   level(1), level(2),
 ];
 
-const F2: Setting[] = [only('long answer', 'kind', 'long'), only('rating', 'kind', 'rating'), only('tick box', 'kind', 'check'), { n: 'hint', p: 'hint', t: 'text' }];
+const F2: Setting[] = [only('the trainer fills this in', 'trainer', true), only('long answer', 'kind', 'long'), only('rating', 'kind', 'rating'), only('tick box', 'kind', 'check'), { n: 'hint', p: 'hint', t: 'text' }];
 function boardSettings(): Setting[] { return [{ n: 'replies', p: 'replies', t: 'flag' }, { n: 'reactions', p: 'reactions', t: 'flag' }, { n: 'anonymous', p: 'anonymous', t: 'flag' }, { n: 'names in messages', p: 'tagging', t: 'flag' }]; }
 const TIME: Setting[] = [only('below', 'side', 'below'), only('above', 'side', 'above'), { n: 'colour', p: 'color', t: { black: '#2b2a28', blue: '#3d6fb6', purple: '#7a5cb8', orange: '#c7772f' }, bare: true }, { n: 'times', p: 'count', t: 'number', bare: true, read: (t) => { const m = /^\s*(\d+)\s*(?:times|×|x)?\s*$/.exec(signs(t)); return m ? Number(m[1]) : undefined; }, write: (v) => `${v} times` }];
 export function DEF(at: string): Setting[] {

@@ -367,6 +367,25 @@ try {
     await denied('learner cannot write one', () => setDoc(draft(learner, 'learner'), writes('Mine', 'learner')));
     await setDoc(draft(teacher), { ...writes(''), given: {} }, { mergeFields: ['scope', 'learnerUid', 'learnerId', 'itemId', 'given'] });
     await admin.doc('classes/c1/examMarks/t_lesson~teacher_learner').delete();
+    // The trainer's part of a training form (src/training/whoFills.ts): private until Done, then the trainee's to read only.
+    {
+      const theirs = { score: null, comment: '', given: true, fields: { strengths: 'Calm', 'r.p1': '1' } }, form = { ...writes(''), given: { f1: { mark: { ...theirs, fields: { strengths: 'Cal' } }, was: null, version: 0 } } };
+      await setDoc(draft(teacher), form);
+      assert.equal((await getDoc(draft(teacher))).data().given.f1.mark.fields.strengths, 'Cal');
+      await denied('trainee cannot read what the trainer has not finished', () => getDoc(draft(learner)));
+      await denied('trainee cannot find it by asking for their own', () => getDocs(query(collection(learner, 'classes/c1/examMarks'), where('learnerUid', '==', 'learner'))));
+      await denied('trainee cannot change it', () => updateDoc(draft(learner), { 'given.f1.mark.fields.strengths': 'Perfect' }));
+      await denied('trainee cannot remove it', () => deleteDoc(draft(learner)));
+      const own = 'classes/c1/answers/form1_learner', made = { learnerUid: 'learner', learnerId: 'one', itemId: 'lesson', taskId: 'form1', responses: { f1: { fields: { who: 'Mia' } } } };
+      await admin.doc(own).set(made);
+      await denied('trainee cannot write the trainer’s part', () => updateDoc(doc(learner, own), { marks: { f1: theirs } }));
+      await updateDoc(doc(teacher, own), { 'marks.f1': theirs });
+      assert.deepEqual((await getDoc(doc(learner, own))).data().marks.f1.fields, theirs.fields, 'after Done the trainee reads it');
+      await denied('trainee cannot change it after Done', () => updateDoc(doc(learner, own), { 'marks.f1.fields.strengths': 'Perfect' }));
+      await denied('trainee cannot take it out', () => updateDoc(doc(learner, own), { marks: {} }));
+      await denied('a teacher who may only look fills in nothing', () => updateDoc(doc(viewer, own), { 'marks.f1.fields.strengths': 'Mine' }));
+      await Promise.all([admin.doc(own).delete(), admin.doc('classes/c1/examMarks/t_lesson~teacher_learner').delete()]);
+    }
     await denied('learner cannot mark their own exam', () => setDoc(doc(learner, 'classes/c1/examMarks/i_timed_learner'), { tasks: {} }));
     // The learner never came back: opening the class hands the exam in with what is saved, and marks it.
     await assert.rejects(() => settleExam(admin, { uid: 'learner' }, { classId: 'c1', scope: 'i_timed' }), { code: 'permission-denied' });

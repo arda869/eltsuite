@@ -63,6 +63,7 @@ import { SubstSlot, type SubstLines } from '../editor/Subst';
 import { PhonView } from '../editor/Phonemes';
 import { MomentNotes } from '../comments/MomentNotes';
 import { TTBlock, useTrainingClass, type Fields, type TTKind } from '../training/Training';
+import { trainerQuestions } from '../training/whoFills';
 import { DictCutout } from '../editor/DictCut';
 import { glabelAttrs } from '../editor/Symbols';
 import { highlightBg } from '../editor/Highlight';
@@ -151,6 +152,7 @@ type Props = {
   /** One learner's answers, shown to their teacher. */
   work?: boolean;
   teacherMarks?: Record<string, Mark>; // teacher's marks on long answers
+  trainerSet?: (id: string, fields: Record<string, string>) => void; // the trainer, filling in their part of a training form
   notSentUntil?: string; // learners: the button that hands in the files they have added, or 'parts' when each part has its own
   versions?: Record<string, ShownVersion[]>; // writing and files handed in before what is there now
   writingReview?: { anns: Annotation[]; corrections: Record<string, Correction>; codes: Code[]; onResubmit: (qid: string) => void };
@@ -285,7 +287,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -928,6 +930,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   // While a learner changes what they handed in, the mark and the notes belong to that version, not to the new words.
   const changing = (id: string) => !!versions?.[id]?.some((v) => v.current);
   const before = (node: JSONContent, files?: UploadAttrs) => { const id = node.attrs!.id as string; return versions?.[id]?.length ? <EarlierVersions of={id} versions={versions[id]} codes={writingReview?.codes ?? []} classId={classId ?? ''} files={files} mark={(m) => markOf(node, m)} /> : null; };
+  // A training form as it was handed in before, with what the trainer wrote on it. While it is being changed it is the form itself.
+  const formBefore = (node: JSONContent) => { const id = node.attrs!.id as string, old = (versions?.[id] ?? []).filter((v) => !v.current); return old.length ? <EarlierVersions of={id} versions={old} codes={[]} classId={classId ?? ''} mark={() => null} form={(v) => <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode="complete" data={{}} value={v.response as unknown as Fields | undefined} def={node.attrs?.def ?? undefined} trainer={{ questions: trainerQuestions(node.attrs ?? {}), fields: v.mark?.fields }} old />} /> : null; };
   const stillThere = (id: string) => changing(id) && <p className="hint">Your teacher has the version you handed in. Hand in again to send the new one.</p>;
 
   const writing = (node: JSONContent, key: string) => {
@@ -1576,10 +1580,12 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         return <Fragment key={key}>{marks(<LinkMark k={String(node.attrs?.k ?? 'link')} s={String(node.attrs?.s ?? 'under')} />, node.marks?.filter((m) => m.type === 'fontStyle'))}</Fragment>;
       case 'tt': {
         if (!training) return null;
-        const id = node.attrs?.id as string;
+        const id = node.attrs?.id as string, questions = trainerQuestions(node.attrs ?? {});
         return (
           <div key={key} className="tt-wrap">
-            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} attrs={node.attrs} />
+            <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} attrs={node.attrs}
+              trainer={questions.length ? { questions, fields: teacherMarks?.[id]?.fields, ...(trainerSet ? { set: (fields) => trainerSet(id, fields) } : {}) } : undefined} />
+            {questions.length > 0 && <>{changing(id) && stillThere(id)}{formBefore(node)}</>}
           </div>
         );
       }
