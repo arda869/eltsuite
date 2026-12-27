@@ -40,7 +40,7 @@ async function reading(s, BASE, axe) {
     await d.goto(`${BASE}/collab`); await d.locator('.af-row').first().waitFor({ timeout: 60000 }); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor();
     // To be read: nothing to write with, no keyboard, and the top line in reach.
     assert.equal(await page.getAttribute('contenteditable'), 'false', `it opens to be written in ${at}`); assert.equal(await bar.count(), 0);
-    await fingers(d, '.dp-bar', `the top line ${at}`); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);
+    await pic(d, `top-${w}`); await fingers(d, '.dp-bar', `the top line ${at}`); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);
     // Edit starts where they were reading, not at the top.
     await drag(d, w / 2, h * .7, h * .2); await until(d, `the page doesn’t move under a finger ${at}`, async () => (await page.locator('p').first().boundingBox()).y < 40);
     await d.waitForTimeout(400); await edit.tap(); await bar.waitFor(); assert.equal(await page.getAttribute('contenteditable'), 'true');

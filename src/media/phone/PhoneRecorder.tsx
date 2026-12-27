@@ -120,7 +120,8 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     if (!alive.current) { n.free(); return void window.dispatchEvent(new Event(LEFT)); }
     try {
       made.current = await makeSound(n.take.blob);
-    } catch {
+    } catch (e) {
+      console.warn(e);
       // Too short to hear, or this browser can’t read its own sound. It stays, to download.
       setStep('unread');
       return;

@@ -212,7 +212,10 @@ export const makeSoundJourneys = (session, BASE, axe) => {
     },
     'Make a listening and a song on a phone': async (b) => {
       const s = await session(b), { p } = s;
-      await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/media`); await p.getByRole('button', { name: /^Make a listening/ }).click(); const d = maker(p, 'Make a listening'); await d.waitFor({ timeout: 60000 }); await fits(d, 'Topic');
+      await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/media`);
+      // Media Editor starts with Record on a phone: the other ways are in Make, over the list of recordings.
+      const make = async (name) => { await p.getByRole('button', { name: 'Make', exact: true }).click(); await p.getByRole('dialog').getByRole('button', { name }).click(); };
+      await p.getByRole('button', { name: 'See all', exact: true }).click(); await make(/^Make a listening/); const d = maker(p, 'Make a listening'); await d.waitFor({ timeout: 60000 }); await fits(d, 'Topic');
       const sheet = (name) => p.getByRole('dialog', { name, exact: true });
       await d.getByRole('button', { name: 'Natural · 12 lines', exact: true }).click(); await sheet('Settings').getByRole('radio', { name: 'Careful', exact: true }).click(); await axe(p, 'Make a listening: settings on a phone'); await main(sheet('Settings'), 'Done').click(); await d.getByRole('button', { name: 'Careful · 12 lines', exact: true }).waitFor();
       await ownScript(d, TALK); await fits(d, 'Words'); await lineSettings(d, 2).click(); await choose(p, sheet('This line'), 'How to say it', 'Whisper'); await main(sheet('This line'), 'Done').click();
@@ -220,7 +223,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await d.waitFor(); // Escape closed only the sheet
       await main(d, 'Make the voices').click(); await d.locator('.mp-play').waitFor({ timeout: 60000 }); await fits(d, 'Listen'); assert.match((await p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')))).way, /careful/);
       await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, 'Make a listening on a phone in the dark'); await main(d, 'Save to My Files').click(); await d.waitFor({ state: 'detached' }); await added(p);
-      await p.getByRole('button', { name: /^Make a song/ }).click(); const e = maker(p, 'Make a song'); await e.waitFor(); await ownLyrics(e, 'Hello, hello, sing with me.'); await fits(e, 'Lyrics'); await main(e, 'Make the song').click(); await e.locator('.mp-play').waitFor({ timeout: 60000 }); await fits(e, 'The song'); await axe(p, 'Make a song on a phone in the dark');
+      await make(/^Make a song/); const e = maker(p, 'Make a song'); await e.waitFor(); await ownLyrics(e, 'Hello, hello, sing with me.'); await fits(e, 'Lyrics'); await main(e, 'Make the song').click(); await e.locator('.mp-play').waitFor({ timeout: 60000 }); await fits(e, 'The song'); await axe(p, 'Make a song on a phone in the dark');
       await e.locator('button:not(:disabled)', { hasText: 'Save to My Files' }).click({ timeout: 60000 }); await e.waitFor({ state: 'detached' }); await added(p); assert.equal((await recordings(p)).filter((x) => /Hello, hello/.test(x.name) && !/·/.test(x.name)).length, 1);
       return s;
     },
