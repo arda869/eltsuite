@@ -23,6 +23,8 @@ export const KeepPages = Extension.create({
         // Nobody is writing: the tools' letters work.
         attributes: (state): Record<string, string> => (inOnePlace(state) ? {} : { 'data-letters': 'free' }),
         handleTextInput: (view) => !inOnePlace(view.state),
+        // With the cursor in no box there is nowhere to go to: the page stays where the reader is.
+        handleScrollToSelection: (view) => !inOnePlace(view.state),
         handleKeyDown: (view, e) => {
           if (!['Backspace', 'Delete', 'Enter'].includes(e.key) || inOnePlace(view.state)) return false;
           e.preventDefault();
