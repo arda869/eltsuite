@@ -133,7 +133,7 @@ html:root .aid-add {
   height: 28px; margin: 0; padding: 0 12px 0 5px; gap: 7px;
   border: 1px dashed var(--hair-strong); border-radius: 999px; background: var(--card, #fff);
   color: var(--muted); font: 600 12.5px/1 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer;
-  transition: color .12s, border-color .12s, background .12s;
+  transition: color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move);
 }
 html:root .aid-add-ic { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--surface); color: var(--muted); }
 html:root .aid-add:hover { border-style: solid; border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--tint); color: var(--accent-text); }

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
+import { useLeaving } from '../lib/leaving';
 
 // ELT Suite's windows (board 08). Every window is one of six patterns, built once here:
 //   Picker window   – AddWindow.tsx: where it comes from on the left, what you choose on the right.
@@ -259,6 +260,8 @@ export type WindowProps = {
 export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const fromChat = useContext(FromChat);
+  const back = useRef<HTMLDivElement>(null);
+  useLeaving(back, !hidden);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
@@ -288,7 +291,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
   );
   // A press that starts on the backdrop, not a text selection that ends there.
   const frame = (
-    <div className={'wn-back' + (hidden ? ' wn-hidden' : '') + (fromChat ? ' from-chat' : '') + (backClassName ? ' ' + backClassName : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={(e) => { if (e.target === e.currentTarget) onOutsideClick?.(e); if (contained) e.stopPropagation(); }}>
+    <div ref={back} className={'wn-back' + (hidden ? ' wn-hidden' : '') + (fromChat ? ' from-chat' : '') + (backClassName ? ' ' + backClassName : '')} role="presentation" onMouseDown={(e) => { if (!onOutsideClick && outsideCloses && e.target === e.currentTarget) close(); }} onClick={(e) => { if (e.target === e.currentTarget) onOutsideClick?.(e); if (contained) e.stopPropagation(); }}>
       {onSubmit
         ? <form {...props} noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (contained) e.stopPropagation(); if (e.target === e.currentTarget) onSubmit(); }}>{inner}</form>
         : <section {...props}>{inner}</section>}
@@ -637,7 +640,7 @@ export function showToast(text: string) {
 
 function ToastBody({ text }: { text: string }) {
   return (
-    <div className="wn-toast" style={{ animationDuration: `${toastTime(text)}ms` }}>
+    <div className="wn-toast" style={{ ['--toast-time' as string]: `${toastTime(text)}ms` }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.5L16 9.5" /></svg>
       <span>{text}</span>
     </div>

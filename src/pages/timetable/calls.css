@@ -32,7 +32,7 @@
 .ttc-face { flex: none; }
 .ttc-group { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--track); color: var(--muted); }
 .ttc-pair { display: inline-flex; gap: 6px; flex: none; }
-.ttc-ic { width: 38px; height: 38px; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); color: var(--ink); cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+.ttc-ic { width: 38px; height: 38px; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); color: var(--ink); cursor: pointer; transition: background var(--t-show) var(--e-move), color var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .ttc-ic:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; transform: translateY(-1px); }
 .ttc-ic:disabled { opacity: 0.45; cursor: default; }
 
@@ -52,12 +52,10 @@
 .ttc-search input:focus { outline: 0; box-shadow: none; }
 
 /* Call history: the list, and one call in detail */
-.ttc-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); }
-.ttc-seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; }
-.ttc-seg button:hover { color: var(--ink); }
-.ttc-seg button.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px var(--shadow), 0 0 0 1px var(--hair); }
+.seg.ttc-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 12px; --seg-round: 9px; }
+.seg.ttc-seg button { flex: none; height: 32px; padding: 0 14px; border-radius: 9px; font-size: inherit; font-weight: 600; }
 .ttc-hrow { padding: 0; }
-.ttc-hrow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 8px; margin: 0 -8px; border-radius: 12px; color: inherit; text-decoration: none; transition: background .15s; }
+.ttc-hrow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 8px; margin: 0 -8px; border-radius: 12px; color: inherit; text-decoration: none; transition: background var(--t-show) var(--e-move); }
 .ttc-hrow-main:hover { background: var(--surface); color: inherit; }
 .ttc-hrow .hint .vc-live { display: inline-block; width: 7px; height: 7px; margin-right: 2px; vertical-align: 1px; }
 .ttc-kind { width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); color: var(--muted); }
@@ -121,8 +119,8 @@
   .ttc-acts .btn.primary { flex: 1; order: -1; }
   .ttc-card { padding: 18px 16px 10px; border-radius: 18px; }
   .ttc-ic { width: 42px; height: 42px; }
-  .ttc-seg { width: 100%; }
-  .ttc-seg button { flex: 1; padding: 0 8px; }
+  .seg.ttc-seg { width: 100%; }
+  .seg.ttc-seg button { flex: 1; padding: 0 8px; }
   .ttc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .ttc-stat { padding: 14px; }
   .ttc-stat b { font-size: 24px; }

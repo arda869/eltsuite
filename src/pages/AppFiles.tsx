@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
 import { gameOfFile } from '../offline/gameSource';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
@@ -275,7 +276,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   ];
 
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
-  const remove = (d: SharedDoc) => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), say(`delete “${d.title}”`));
+  const remove = (d: SharedDoc) => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), say(`delete “${d.title}”`)));
   const rename = async (d: SharedDoc) => {
     const name = (await askText('What should it be called?', d.title))?.trim();
     if (name && name !== d.title) await renameDoc(d.id, name).catch((e) => void tell(nameFailed(e)));
@@ -307,6 +308,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       const uses = await findUses(item);
       const lessons = [...new Set(uses.map((u) => `${u.lesson} (${u.cls})`))];
       if (lessons.length && (await askChoice(`Delete “${e.title}”? ${lessons.length === 1 ? 'A lesson uses it' : `${lessons.length} lessons use it`}:`, { list: lessons, after: `It goes to the recycle bin in My Files for 30 days. After that it goes from ${lessons.length === 1 ? 'that lesson' : 'those lessons'} too.`, ok, danger: true })) !== 'ok') return;
+      rowsWillMove('[data-sel]');
       await archiveRemove(uid, item.id, item);
       showUndo(`Deleted “${e.title}”.`, () => archiveRestore(uid, item));
     } catch { void tell(`We couldn’t delete “${e.title}” just now. Check your connection and try again.`); }
@@ -345,7 +347,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   };
   // What several files have in common: a star, and deleting your own.
   const mineToDelete = (e: Entry) => !e.media && !!e.doc && e.doc.owner === uid && !(e.doc.folder && inLib.has(e.doc.folder));
-  const removeAll = (list: SharedDoc[]) => void Promise.all(list.map((d) => removeSharedDoc(d.id))).then(() => { picks.clear(); showUndo(`Deleted ${list.length} files.`, async () => { for (const d of list) await restoreSharedDoc(d); }); }, say('delete all of those'));
+  const removeAll = (list: SharedDoc[]) => (rowsWillMove('[data-sel]'), void Promise.all(list.map((d) => removeSharedDoc(d.id))).then(() => { picks.clear(); showUndo(`Deleted ${list.length} files.`, async () => { for (const d of list) await restoreSharedDoc(d); }); }, say('delete all of those')));
   const allStarred = picked.length > 0 && picked.every((e) => stars[e.star]);
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
@@ -363,7 +365,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const star = (e: Entry) => (
     <button type="button" className={'af-star' + (stars[e.star] ? ' on' : '')} aria-pressed={!!stars[e.star]} aria-label={stars[e.star] ? `Remove the star from ${e.title}` : `Star ${e.title}`} data-tip={stars[e.star] ? 'Starred' : 'Star'} onClick={() => void setStar(uid, e.star, !stars[e.star])}>
       <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" fill={stars[e.star] ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       </svg>
     </button>
   );

@@ -101,7 +101,7 @@ export const pane3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = 
   assert.equal(await ask(M), askOf(game, 0));
   // A wrong answer, then the right one: each is in the pane as it happens.
   await until(M, 'the wrong answer is not taken', async () => { if ((await lives(M)) === '2 of 3 tries left') return true; await press(M, g.wrong, finger); await M.waitForTimeout(400); return (await lives(M)) === '2 of 3 tries left'; });
-  await T.locator('button.lg-cell.is-mini').click();
+  await T.locator('button.lg-cell.is-mini').click({ timeout: 90000 }); // three pages of 3D drawn without a graphics card: a press can take long
   const list = T.locator('.lp-response .mini-answers'); await list.waitFor();
   await until(T, 'the wrong answer does not reach the teacher', async () => (await list.locator('li.is-now .mini-tried').innerText()).trim() === g.wrong);
   assert.match(await list.locator('li').first().innerText(), new RegExp(g.items[0][0]), 'the pane does not name the word');
@@ -152,7 +152,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   const score = (p) => p.locator('.mini-facts .mini-pill').nth(1).innerText();
   assert.equal(await score(M), await score(L), 'the screens show different scores');
   // The pane says who gave each answer.
-  await T.locator('button.lg-cell.is-mini').click();
+  await T.locator('button.lg-cell.is-mini').click({ timeout: 90000 }); // three pages of 3D drawn without a graphics card: a press can take long
   await until(T, 'the pane does not say who answered', async () => { const t = await pane(T); return new RegExp(`${g.wrong}\\s*Leo`).test(t) && /by Mia/.test(t); });
   if (shots) await T.screenshot({ path: `${shots}/shared-${game}-teacher.png` });
 };

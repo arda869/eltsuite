@@ -10,12 +10,12 @@
 .dp.k-doc .cd { --cd-pane: 0px; }
 .dp.k-doc .cd.has-pane { --cd-pane: calc(var(--rw) + 10px); }
 .cd-panes.lesson-layout { display: block; box-sizing: border-box; padding-right: var(--cd-pane, 0px); }
-.cd-panes.panels-moving { transition: padding-right .24s cubic-bezier(.3, 0, .2, 1); }
+.cd-panes.panels-moving { transition: padding-right var(--t-pane) var(--e-move); }
 html:root .cd-panes > .task-side.folds { position: fixed; z-index: 55; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: 0; bottom: 0; box-sizing: border-box; width: var(--rw); min-height: 0; background: var(--surface); }
 html:root .cd-panes > .pane-resizer { position: fixed; z-index: 55; top: calc(var(--cd-bar-bottom, 146px) + 1px); right: var(--rw); bottom: 0; width: 10px; background: var(--surface); }
 .cd-panes > .panel-toggles { position: fixed; z-index: 56; top: var(--cd-bar-bottom, 146px); right: calc(var(--cd-pane, 0px) + 6px); bottom: 0; left: auto; width: 0; transition: none; }
 .cd-panes.no-right > .panel-toggles { right: 20px; }
-.cd-panes.panels-moving > .panel-toggles { transition: right .24s cubic-bezier(.3, 0, .2, 1); }
+.cd-panes.panels-moving > .panel-toggles { transition: right var(--t-pane) var(--e-move); }
 /* A page zoomed wider than its room scrolls sideways (pages.tsx), far enough to come out from behind the pane. The bars and
    the tabs stay where they are. */
 html:root .dp.k-doc.is-wide { overflow-x: auto; }

@@ -17,7 +17,7 @@ html:root .topbar.suite-topbar { padding-inline: var(--suite-gutter, 12px); }
 html:root .suite-mark { display: flex; flex-direction: row; align-items: center; gap: var(--id-gap); padding: 0; margin: 0; min-width: 0; flex: 0 1 auto; color: var(--ink); text-decoration: none; }
 html:root .suite-icon { position: relative; display: grid; place-items: center; flex: none; width: var(--id-icon); height: var(--id-icon); border-radius: 8px; color: inherit; text-decoration: none; }
 html:root .suite-icon > :is(.app-logo, svg:first-child), html:root .wordmark:not(.big) .wm-mark { width: var(--id-icon) !important; height: var(--id-icon) !important; flex: none; }
-html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity 120ms ease; pointer-events: none; }
+html:root .suite-back { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--app, var(--ink)); color: #fff; opacity: 0; transition: opacity var(--t-show) var(--e-move); pointer-events: none; }
 html:root :is(.suite-icon.can-back:is(:hover, :focus-visible), a:is(:hover, :focus-visible) > .suite-mark .suite-icon.can-back) .suite-back { opacity: 1; }
 html:root .suite-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 html:root .suite-names { display: flex; flex-direction: column; justify-content: center; gap: 0; min-width: 0; }
@@ -329,28 +329,28 @@ html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 
 /* ----------------------------------------------------------------------------------------------
    Menus and pop-ups open one way everywhere, quietly, as in Google's apps: from nothing to full in
-   120 ms, from 98% and 4 px towards where they came from. No closing animation.
+   120 ms, from 98% and 4 px towards where they came from. They close with a short fade (src/motion.css).
    ---------------------------------------------------------------------------------------------- */
 /* `translate` and `scale` (not `transform`), so a pop-up placed with a transform keeps its place; only the
    start is filled, so nothing stays set once it has opened. Pop-ups that open upwards come up from below. */
 @keyframes suite-pop-in { from { opacity: 0; translate: 0 var(--pop-from, -4px); scale: .98; } }
-html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu) { animation: suite-pop-in var(--t-show) var(--e-out) backwards; }
 html:root :is(.sel-list.up, .ctx-menu.up, .slash-float.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
-html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
+html:root .ctx-menu.document-submenu { animation: suite-pop-in var(--t-show) var(--e-out) backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
    while the pointer rests, only the focused row keeps the pill. */
 html:root:root :is(.ctx-menu, .tb-menu):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
-html:root :is(.wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog) { animation: suite-pop-in var(--t-show) var(--e-out) backwards; }
 html:root :is(.wn, .tip-float, .sp-back > .sp, .rll-invite-dialog, dialog) { --pop-from: 4px; }
 html:root .tip-float.below { --pop-from: -4px; }
-html:root .wn-back { animation: suite-fade-in 120ms ease-out backwards; }
+html:root .wn-back { animation: suite-fade-in var(--t-show) var(--e-out) backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
 /* A phone's action sheet keeps its own rise from the bottom edge. */
-html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
+html:root .ctx-menu.ctx-sheet { animation: ctx-rise var(--t-move) var(--e-out); }
 @media (prefers-reduced-motion: reduce) {
   html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }

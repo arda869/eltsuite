@@ -332,8 +332,10 @@ const same = (a: JSONContent, b: JSONContent) => (a.type === b.type || (howOfNod
  * The learners' copy and key of a task about to be saved over an earlier one: every part of a question keeps the
  * place it had in `before` (the learners' copy as it is saved now), so the answers there already still mean what
  * they meant.
+ * reworded: the only thing changed is how some words are written (a mistake put right on a phone), so a choice written
+ * another way is the same choice, however little the two have in common (“teh” and “the”).
  */
-export function keepPlaces<K extends Record<string, any>>(content: JSONContent, key: K, before: JSONContent | null | undefined): { content: JSONContent; key: K } {
+export function keepPlaces<K extends Record<string, any>>(content: JSONContent, key: K, before: JSONContent | null | undefined, reworded = false): { content: JSONContent; key: K } {
   if (!before) return { content, key };
   const was = new Map<string, JSONContent>();
   eachNode(before, (n) => { if (n.attrs?.id && (howOfNode(n) || n.type === 'survey') && !was.has(String(n.attrs.id))) was.set(String(n.attrs.id), n); });
@@ -351,7 +353,7 @@ export function keepPlaces<K extends Record<string, any>>(content: JSONContent, 
     // Cards have no key of their own; every other question that has none isn't one that is answered here.
     if (!how || (how !== 'cards' && !key[id])) return inside;
     const kept0 = old.attrs?.kept as Kept | undefined, a = partsOf(old), b = partsOf(how === 'cards' ? n : inside), kept: Kept = {};
-    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols);
+    const rows = b.rows && settle(kept0?.rows, a.rows ?? [], b.rows, b.sort.rows), cols = b.cols && (reworded && how === 'one' && places(kept0?.cols, a.cols ?? []).length === b.cols.length ? kept0?.cols : settle(kept0?.cols, a.cols ?? [], b.cols, b.sort.cols));
     if (rows) kept.rows = rows;
     if (cols) kept.cols = cols;
     if (b.each) {

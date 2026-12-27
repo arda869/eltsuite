@@ -106,7 +106,7 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
       {fmt}
       <span className="pds-row"><span>Size</span><span className="pte-size" role="group" aria-label="Size"><button type="button" aria-label="Smaller" onMouseDown={hold} onClick={() => set({ fs: Math.max(5, size - 1) })}><Ic n="minus" size={14} /></button><output aria-label="Size">{size}</output><button type="button" aria-label="Bigger" onMouseDown={hold} onClick={() => set({ fs: Math.min(60, size + 1) })}><Ic n="plus" size={14} /></button></span></span>
       <h3>The box</h3>
-      <span className="pds-seg" role="radiogroup" aria-label="Look">{([['clear', 'No background'], ['paper', 'White'], ['note', 'Note']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={(a.tone || 'paper') === k} className={(a.tone || 'paper') === k ? 'on' : ''} onMouseDown={hold} onClick={() => set({ tone: k })}>{l}</button>)}</span>
+      <span className="seg pds-seg" role="radiogroup" aria-label="Look">{([['clear', 'No background'], ['paper', 'White'], ['note', 'Note']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={(a.tone || 'paper') === k} className={(a.tone || 'paper') === k ? 'on' : ''} onMouseDown={hold} onClick={() => set({ tone: k })}>{l}</button>)}</span>
       <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Delete the box</button>
     </Panel>

@@ -38,7 +38,7 @@ export function Switch({ label, hint, on, set, disabled }: { label: string; hint
   return <label className="pds-switch"><span>{label}{hint && <small>{hint}</small>}</span><input type="checkbox" className="switch" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} /></label>;
 }
 export function Seg<T extends string>({ label, value, set, options, disabled }: { label: string; value: T; set: (v: T) => void; options: { k: T; label: string }[]; disabled?: boolean }) {
-  return <span className="pds-seg" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} disabled={disabled} onClick={() => set(o.k)}>{o.label}</button>)}</span>;
+  return <span className="seg pds-seg" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.k} type="button" role="radio" aria-checked={value === o.k} className={value === o.k ? 'on' : ''} disabled={disabled} onClick={() => set(o.k)}>{o.label}</button>)}</span>;
 }
 export function useWide(q: string) {
   const [on, set] = useState(() => window.matchMedia(q).matches);

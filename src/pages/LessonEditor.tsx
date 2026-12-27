@@ -1,4 +1,9 @@
+import { E, T, lessMotion } from '../lib/motion';
+import { useLeaving } from '../lib/leaving';
 import { SaveState } from '../components/SaveState';
+import { FixContext, FixSpot, type Fixing } from '../components/FixSpot';
+import { FixSheet, tapWords } from '../components/FixWords';
+import { correct, findLine, linesOf, tidy, withPlaces } from '../lib/fixWords';
 import { openMenuAt } from '../components/ContextMenu';
 import { FoldTop } from '../components/FoldTop';
 import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperDivider } from '../editor/LessonEditorShell';
@@ -47,7 +52,7 @@ import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
@@ -290,7 +295,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The tasks as they are kept, and as the teacher has just made them (lib/taskAhead.ts): what is added, copied, moved,
   // hidden or deleted shows at once, and goes back with a message if it can't be kept.
   const [keptTasks, setTasks] = useState<Task[]>([]);
-  const { steps, run } = useAhead<TaskStep>();
+  const { steps, run } = useAhead<TaskStep>('.task-row');
   // What is done to a task that is itself still on its way goes after it.
   const keep = useCallback<Keep>((step, work, now) => run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))), [run]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
@@ -344,7 +349,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [ownAi, setOwnAi] = useState<false | 'ask' | 'answer'>(false); // 'answer': opened to bring an answer back (LessonStart)
   // As a learner stays open from task to task, until the teacher leaves it. Another lesson opens for editing.
   useEffect(() => { if (!viewer) setPreview(false); }, [classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const phone = usePhone(); // on a phone, lessons are taught and looked at, not built
+  // On a phone, lessons are taught and looked at, not built; words with a mistake can be corrected (`fix`, the line that
+  // is open). Turned on its side meanwhile, it stays as it is until the line is closed.
+  const [fix, setFix] = useState<{ at: string; was: string; text: string; quiet: boolean } | null>(null);
+  const phone = usePhone() || !!fix;
   useEffect(() => {
     if (viewer) setPreview(true);
   }, [viewer]);
@@ -358,7 +366,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const lastHere = useRef(new Map<string, Draft>());
   const olderSaves = useRef(new Map<string, Set<string | undefined>>()); // what a task's `save` was before this page's own
   const unsaved = (id: string) => pending.current.has(id) || sending.current.has(id);
+  const onlyWords = useRef(new Map<string, boolean>()); // whether what isn't saved is only typing mistakes put right, from a phone
   const saveInFlight = useRef<Promise<boolean> | null>(null);
+  const isReworded = (taskId: string) => { try { return localStorage.getItem(draftStorageKey(taskId) + ':reworded') === '1'; } catch { return false; } };
   const draftStorageKey = (taskId: string) => `ll.teacherDraft:${classId}:${itemId}:${user?.uid ?? ''}:${taskId}`;
   useEffect(() => {
     const online = () => { if (pending.current.size) void flush(true); };
@@ -776,7 +786,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }));
     setCardDrafts({ heading: 'Make flashcards from this lesson', drafts: draftsFromLesson(whole) });
   };
-  const exportRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null), exportMenu = useRef<HTMLDivElement>(null);
+  useLeaving(exportMenu, exportOpen);
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
   const [actionTool, setActionTool] = useState<'edit' | 'answers' | 'next' | null>(null);
@@ -1180,6 +1191,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         pending.current.set(task.id, recovered);
         failed.current.add(task.id);
         lastHere.current.set(task.id, recovered);
+        onlyWords.current.set(task.id, isReworded(task.id));
         setStatus('error');
         if (from?.content) { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void flush(true), 1500); }
       } else showStatus();
@@ -1225,7 +1237,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [classId, itemId, taskIds, !!draft]);
 
   // A newly opened task settles in: a short fade from 0.6 and a 4 px rise. Not on the first task, and
-  // not for anyone who has asked for less motion.
+  // not for anyone who has asked for less motion, or on the class's screen.
   const frameInner = useRef<HTMLDivElement>(null);
   const shownTask = useRef('');
   useLayoutEffect(() => {
@@ -1233,8 +1245,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!id || id === shownTask.current) return;
     const first = !shownTask.current;
     shownTask.current = id;
-    if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    frameInner.current?.animate?.([{ opacity: 0.6, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: 120, easing: 'ease-out' });
+    if (first || lessMotion(frameInner.current)) return;
+    frameInner.current?.animate?.([{ opacity: 0.6, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: T.show, easing: E.out });
   }, [editorKey]);
 
   const lastVersion = useRef<Record<string, number>>({});
@@ -1356,6 +1368,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           known.current.set(x.id, { words: from, first: from, print: '' });
           lastHere.current.set(x.id, words);
           pending.current.set(x.id, words);
+          onlyWords.current.set(x.id, isReworded(x.id));
         } catch { /* It is there when the task is opened. */ }
       }
       void flush(true);
@@ -1394,22 +1407,22 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return work;
   }
   async function sendOne(taskId: string): Promise<boolean> {
-    const patch = pending.current.get(taskId);
+    const patch = pending.current.get(taskId), words = !!onlyWords.current.get(taskId);
     if (!patch) return true;
-    const backAgain = () => { pending.current.set(taskId, { ...patch, ...pending.current.get(taskId) }); failed.current.add(taskId); };
+    const backAgain = () => { onlyWords.current.set(taskId, words && (!pending.current.has(taskId) || !!onlyWords.current.get(taskId))); pending.current.set(taskId, { ...patch, ...pending.current.get(taskId) }); failed.current.add(taskId); };
     pending.current.delete(taskId);
     undecided.current.delete(taskId);
     // A task just added is kept first. If it couldn't be, there is nothing to save it in: whoever added it says so.
     try { await making.current.get(taskId); } catch { return !sending.current.delete(taskId) || true; }
     try {
-      if (!(await saveWith({ taskId, patch }))) {
+      if (!(await saveWith({ taskId, patch, reworded: words }))) {
         undecided.current.add(taskId);
         backAgain();
         return false;
       }
       failed.current.delete(taskId);
       if (!pending.current.has(taskId)) {
-        try { localStorage.removeItem(draftStorageKey(taskId)); localStorage.removeItem(draftStorageKey(taskId) + ':from'); } catch { /* Firestore has the saved copy. */ }
+        try { localStorage.removeItem(draftStorageKey(taskId)); localStorage.removeItem(draftStorageKey(taskId) + ':from'); localStorage.removeItem(draftStorageKey(taskId) + ':reworded'); } catch { /* Firestore has the saved copy. */ }
       }
       // Keep a version at most every 3 minutes of editing.
       const d = known.current.get(taskId)?.words;
@@ -1428,14 +1441,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
 
   /** Saves one task's changes. False when a colleague changed the same part and the teacher hasn't chosen: both stay. */
-  async function saveWith(p: { taskId: string; patch: Partial<Draft> }): Promise<boolean> {
+  async function saveWith(p: { taskId: string; patch: Partial<Draft>; reworded?: boolean }): Promise<boolean> {
     const was = known.current.get(p.taskId);
     if (!was) throw new Error('This task isn’t open.');
     const norm = asWritten(), by = user?.displayName || user?.email || '';
     const sent: Words = { ...was.words, ...p.patch };
     let mine = sent, from = was;
     for (;;) {
-      const done = await saveTogether(classId, itemId, p.taskId, mine, from, user?.uid ?? '', norm);
+      const done = await saveTogether(classId, itemId, p.taskId, mine, from, user?.uid ?? '', norm, !!p.reworded && from === was);
       if (!done.clash) {
         olderSaves.current.set(p.taskId, (olderSaves.current.get(p.taskId) ?? new Set()).add(was.save));
         known.current.set(p.taskId, done.known);
@@ -1462,7 +1475,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }
   }
 
-  function change(patch: Partial<Draft>) {
+  function change(patch: Partial<Draft>, reworded = false) {
     // Selection changes before the next task's answer key finishes loading. Never
     // apply an event from the previous editor to the newly selected task.
     if (!task || !draft || !editorKey.startsWith(task.id + ':')) return;
@@ -1475,9 +1488,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     setDraft(next);
     draftRef.current = next;
     lastHere.current.set(task.id, next);
+    if (pending.current.has(task.id)) reworded &&= !!onlyWords.current.get(task.id);
+    onlyWords.current.set(task.id, reworded);
     pending.current.set(task.id, { ...pending.current.get(task.id), ...patch });
     try {
       localStorage.setItem(draftStorageKey(task.id), JSON.stringify(next));
+      if (reworded) localStorage.setItem(draftStorageKey(task.id) + ':reworded', '1'); else localStorage.removeItem(draftStorageKey(task.id) + ':reworded');
       const from = known.current.get(task.id)?.words;
       if (from && fromKept.current !== from) { localStorage.setItem(draftStorageKey(task.id) + ':from', JSON.stringify(from)); fromKept.current = from; }
     } catch { /* In-memory draft remains. */ }
@@ -1892,7 +1908,48 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (rowNext.run === 'make') void newVersion('B'); else setTaskDialog(rowNext.run);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const previewKey = useMemo(() => (draft ? splitKey(draft.content, true, task?.content) : null), [draft, task?.content, previewChecked]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On a phone, a teacher who may edit the lesson taps plain words to correct them (components/FixWords.tsx). Not while it
+  // is taught, and not in a class that is archived.
+  const mayFix = phone && preview && canEdit && !viewer && !teachingHere && !session && profile?.role === 'teacher' && (isFile || c?.status === 'active') && !!task && !!draft && editorKey.startsWith(task.id + ':');
+  const openFix = (at: string, quiet: boolean) => {
+    const was = draftRef.current && linesOf(draftRef.current).find((l) => l.at === at)?.text;
+    // At once, inside the tap: a phone opens its keyboard only then.
+    if (was) flushSync(() => setFix({ at, was, text: was, quiet }));
+  };
+  const fixing: Fixing | null = useMemo(() => (mayFix && draft ? { open: fix?.at ?? '', words: new Map(linesOf(draft).map((l) => [l.at, l.text])), press: (at) => openFix(at, false) } : null), [mayFix, draft, fix?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fixAt = fix && draft && mayFix ? findLine(draft, fix.at, fix.was) : null;
+  const closeFix = () => {
+    const at = fixAt ?? fix?.at, quiet = !!fix?.quiet;
+    setFix(null);
+    requestAnimationFrame(() => {
+      const spot = document.querySelector<HTMLElement>(`.fix-spot[data-fix="${at}"]`);
+      // Opened with a finger: the place is kept for a screen reader, with no ring around it.
+      if (quiet && spot) { spot.classList.add('quiet'); spot.addEventListener('blur', () => spot.classList.remove('quiet'), { once: true }); }
+      spot?.focus({ preventScroll: true });
+    });
+  };
+  /** Words put right in the open task, the way everything else in it is changed and saved. False when they aren't there now. */
+  const putWords = useRef<(at: string, was: string, text: string) => boolean>(() => false);
+  putWords.current = (at, was, text) => {
+    const now = draftRef.current, place = now && findLine(now, at, was), patch = place ? correct(now, place, text) : null;
+    if (!patch) return false;
+    change(patch, true);
+    if (openEditor()) setEditorKey(task!.id + ':' + Date.now()); // the phone was turned, and the editor is here now
+    return true;
+  };
+  const saveFix = () => {
+    if (!fix || !fixAt) return;
+    const { was } = fix, at = fixAt, now = tidy(fix.text, was);
+    if (now !== was && putWords.current(at, was, now)) {
+      showUndo(navigator.onLine ? 'Your words are corrected.' : 'Your words are corrected here. Learners see them when you’re back online.', () => {
+        if (!putWords.current(at, now, was)) showToast('This line has been changed since, so it stays as it is.');
+      }, true);
+    }
+    closeFix();
+  };
+  useEffect(() => { if (fix && !preview) setFix(null); }, [fix, preview]);
+  useEffect(() => setFix(null), [classId, itemId, selected]);
+  const previewKey = useMemo(() => (draft ? splitKey(mayFix ? withPlaces(draft.content, 'c') : draft.content, true, task?.content, mayFix) : null), [draft, task?.content, previewChecked, mayFix]); // eslint-disable-line react-hooks/exhaustive-deps
   const th = theme(c?.themeColor);
   // The worksheet view's printed pieces, from the saved tasks.
   // The worksheet on the left follows the task being edited as you type (a moment after each change).
@@ -2445,7 +2502,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {!menuBar && !teachScreen && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
           {exportOpen && (
-            <div className="menu" role="menu">
+            <div ref={exportMenu} className="menu" role="menu">
               {moreRows('menuitem')}
             </div>
           )}
@@ -2524,7 +2581,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell still={teachScreen || present} context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught is in File › Lesson type, not here. */}
@@ -2693,7 +2750,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             <LessonPlanView key={`${classId}:${itemId}`} lesson={planLesson} canEdit={canEdit && !viewer} ai={!!aiPilot} selected={task?.id ?? ''} onBack={() => showPlan(false)} onPrint={() => setPlanPrint(true)}
               onOpenTask={(id) => void select(id).then(() => setPlanOpen(false))} />
           </main>}
-          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
+          {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
                 <Loader label="Opening the task" />
@@ -2740,7 +2797,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 )}
               </div>
             ) : preview || (teachingHere && !editWhileTeaching) ? (
-              <div className={'frame-inner' + (!preview && boardView ? ' on-board' : '')}>
+              <FixContext.Provider value={fixing}><div className={'frame-inner' + (!preview && boardView ? ' on-board' : '')} onClickCapture={mayFix ? (e) => tapWords(e, (at) => openFix(at, true)) : undefined}>
                 <div className={'frame-head' + (!preview ? ' has-tools' : '')} hidden={!preview && boardView}>
                   {!preview && (
                     <span className="task-tools">
@@ -2760,13 +2817,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {task.identity && <div className="aid-row"><IdentityMark identity={task.identity} /></div>}
                   {fam.length > 1 && vBadge(task)}
                   {lessonStyleOf(c) === 'exam' && <ExamPartLine n={taskNo} count={questionCount(draft.content)} />}
-                  <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}</h1>
+                  <h1 className="task-title">{lessonStyleOf(c) === 'young' && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}{draft.title}<FixSpot node="t" /></h1>
                   {lessonStyleOf(c) === 'young' && (draft.instrDoc || draft.instructions) ? (
                     <YoungInstr content={draft.content} icon={task.ylIcon} instructions={draft.instructions}>
-                      <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
+                      <InstrView classId={media} doc={mayFix && draft.instrDoc ? withPlaces(draft.instrDoc, 'n') : draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                     </YoungInstr>
                   ) : (
-                    <InstrView classId={media} doc={draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
+                    <InstrView classId={media} doc={mayFix && draft.instrDoc ? withPlaces(draft.instrDoc, 'n') : draft.instrDoc} text={draft.instructions} onOpenTask={(id) => select(id)} />
                   )}
                 </div>
                 {!preview && boardView && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher page={boardPage} onPage={goBoardPage} people={inLesson.map((p) => ({ uid: p.id, name: p.name }))} /></div>}
@@ -2836,7 +2893,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     )}
                   </span>
                 </div>
-              </div>
+              </div></FixContext.Provider>
             ) : sheet && sheetData ? (
               <div className={'sh-split' + (sheetEdit ? '' : ' solo')} style={paperSplit.style}>
                   <PaperPane
@@ -2931,6 +2988,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         onClose={() => { setOwnAi(false); insertBefore.current = null; }}
       />}
       {!a11yInPane && lessonA11y.panel}
+      {fix && <FixSheet at={fixAt ?? fix.at} was={fix.was} text={fix.text} gone={!fixAt} onText={(text) => setFix((f) => f && { ...f, text })} onSave={saveFix} onClose={closeFix} />}
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} onClose={() => setCopyTask(null)} onDone={showToast} />}

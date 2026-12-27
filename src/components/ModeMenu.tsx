@@ -2,6 +2,7 @@ import { tr } from '../lib/terms';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
+import { useLeaving } from '../lib/leaving';
 
 // Like the mode switch in Google Docs: one button at the top right says what you are doing,
 // and the menu changes it. Editing is the default; Teaching has a switch that starts
@@ -28,6 +29,8 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
     document.addEventListener('keydown', esc);
     return () => (document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [open]);
+  const menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open);
   const cur = LABEL[mode];
   // Homework, exams and practice are not taught live: there the button is only the menu, named after what you are doing.
   const main = !!primary && (!noTeach || live);
@@ -58,7 +61,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
         <Chevron open={open} className="mode-caret" />
       </button>}
       {open && (
-        <div className="menu mode-list" role="menu">
+        <div ref={menu} className="menu mode-list" role="menu">
           {noEdit ? (
             <span className="mode-noedit hint">Editing lessons needs a larger screen: a tablet or a computer.</span>
           ) : (

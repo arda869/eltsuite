@@ -36,14 +36,14 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 .hm-later a { font: 400 14px/20px var(--sans); color: var(--ink); }
 .hm-later a:hover { text-decoration: underline; }
 .hm-pages { position: relative; display: block; min-height: 220px; }
-.hm-pages > span { position: absolute; top: 32px; width: 288px; aspect-ratio: 210 / 297; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(38, 36, 32, .12), 0 16px 32px rgba(38, 36, 32, .16); transition: transform .25s ease; }
+.hm-pages > span { position: absolute; top: 32px; width: 288px; aspect-ratio: 210 / 297; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 2px rgba(38, 36, 32, .12), 0 16px 32px rgba(38, 36, 32, .16); transition: transform var(--t-move) var(--e-move); }
 /* A sheet still being drawn is blank: in the dark it waits as a dark one, never a white flash. */
 :root[data-theme='dark'] .hm-pages > span:not(:has(img)) { background: var(--surface); }
 .hm-pages .front { left: 16px; transform: rotate(-3deg); }
 .hm-pages .back { left: 168px; top: 64px; transform: rotate(6deg); }
 .hm-pages.one .front { left: 72px; }
 .hm-pages:hover .front { transform: rotate(-2deg) translateY(-8px); }
-.hm-pages img { display: block; width: 100%; height: auto; animation: hm-in .3s ease; }
+.hm-pages img { display: block; width: 100%; height: auto; animation: hm-in var(--t-show) var(--e-out); }
 @keyframes hm-in { from { opacity: 0; } }
 .hm-art { height: 100%; width: 100%; background: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
 
@@ -62,7 +62,7 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 
 /* The classes */
 .hm .hm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr)); gap: 16px; }
-.hm-cards a { position: relative; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; border-radius: 16px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); color: var(--ink); transition: box-shadow .15s, transform .15s; }
+.hm-cards a { position: relative; display: flex; flex-direction: column; height: 100%; box-sizing: border-box; border-radius: 16px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); color: var(--ink); transition: box-shadow var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .hm-cards a:hover { box-shadow: 0 0 0 2px var(--cc), 0 8px 24px rgba(38, 36, 32, .12); transform: translateY(-2px); }
 .hm-cardart { height: 96px; width: 100%; flex: none; }
 .hm-pill { position: absolute; top: 12px; right: 12px; padding: 4px 12px; border-radius: 12px; font: 600 13px/16px var(--sans); background: #fff3d1; color: #4a2c06; }

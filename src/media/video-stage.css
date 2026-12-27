@@ -10,34 +10,34 @@
 .vs-cover b { font-size: 17px; font-weight: 600; } .vs-cover span { font-size: 13.5px; color: #b9b2a8; }
 .vs-hit { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
 .vs:not(.awake) .vs-hit { cursor: none; }
-.vs-big { position: absolute; z-index: 4; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; display: grid; place-items: center; padding-left: 5px; border: 0; border-radius: 50%; background: rgba(20, 19, 17, .62); color: #fff; backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; transition: transform .15s, background .15s; }
+.vs-big { position: absolute; z-index: 4; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; display: grid; place-items: center; padding-left: 5px; border: 0; border-radius: 50%; background: rgba(20, 19, 17, .62); color: #fff; backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; transition: transform var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .vs-big:hover { transform: scale(1.06); background: var(--accent-text, #3667a6); }
 .vs-wait { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 13px; color: #cfc9c0; }
-.vs-flash { position: absolute; z-index: 6; left: 50%; top: 22%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: rgba(20, 19, 17, .72); font: 600 14px var(--sans); white-space: nowrap; pointer-events: none; animation: vs-in .15s ease-out; }
+.vs-flash { position: absolute; z-index: 6; left: 50%; top: 22%; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px; background: rgba(20, 19, 17, .72); font: 600 14px var(--sans); white-space: nowrap; pointer-events: none; animation: vs-in var(--t-show) var(--e-out); }
 @keyframes vs-in { from { opacity: 0; transform: translate(-50%, 4px); } }
-.vs-cap { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(86%, 900px); padding: 6px 14px; border-radius: 8px; background: rgba(12, 11, 10, .74); font: 500 clamp(14px, 2.2vw, 22px)/1.4 var(--sans); text-align: center; pointer-events: none; transition: bottom .2s; }
+.vs-cap { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(86%, 900px); padding: 6px 14px; border-radius: 8px; background: rgba(12, 11, 10, .74); font: 500 clamp(14px, 2.2vw, 22px)/1.4 var(--sans); text-align: center; pointer-events: none; transition: bottom var(--t-pane) var(--e-move); }
 .vs.full .vs-cap { font-size: clamp(18px, 2.6vw, 34px); }
 .vs-cap.up { bottom: 92px; }
 .vs-cap b { color: #f5c97a; font-weight: 600; }
-.vs-top { position: absolute; z-index: 4; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 12px 16px 28px; background: linear-gradient(rgba(0, 0, 0, .55), transparent); pointer-events: none; transition: opacity .25s; }
+.vs-top { position: absolute; z-index: 4; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 12px 16px 28px; background: linear-gradient(rgba(0, 0, 0, .55), transparent); pointer-events: none; transition: opacity var(--t-show) var(--e-move); }
 .vs-title { flex: 1; min-width: 0; font: 600 14.5px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 .vs-pill { flex: none; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, .18); font: 600 12px var(--sans); backdrop-filter: blur(6px); }
-.vs-ctrl { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 26px 12px 8px; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); transition: opacity .25s; }
+.vs-ctrl { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 26px 12px 8px; background: linear-gradient(transparent, rgba(0, 0, 0, .72)); transition: opacity var(--t-show) var(--e-move); }
 .vs:not(.awake) :is(.vs-ctrl, .vs-top) { opacity: 0; pointer-events: none; }
 .vs-bar { position: relative; height: 18px; margin: 0 6px; cursor: pointer; touch-action: none; }
-.vs-track, .vs-done, .vs-loop { position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; transition: height .12s, top .12s; }
+.vs-track, .vs-done, .vs-loop { position: absolute; left: 0; top: 7px; height: 4px; border-radius: 2px; transition: height var(--t-show) var(--e-move), top var(--t-show) var(--e-move); }
 .vs-track { right: 0; background: rgba(255, 255, 255, .28); }
 .vs-done { background: var(--accent, #d98f63); }
 .vs-loop { top: 3px; height: 12px; border-radius: 3px; background: rgba(245, 201, 122, .38); box-shadow: inset 0 0 0 1.5px #f5c97a; }
 .vs-bar:hover :is(.vs-track, .vs-done), .vs-bar.drag :is(.vs-track, .vs-done) { top: 6px; height: 6px; }
 .vs-mark { position: absolute; top: 6px; width: 2px; height: 6px; margin-left: -1px; background: rgba(255, 255, 255, .7); border-radius: 1px; pointer-events: none; }
-.vs-knob { position: absolute; top: 3px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); transform: scale(0); transition: transform .12s; }
+.vs-knob { position: absolute; top: 3px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); transform: scale(0); transition: transform var(--t-move) var(--e-move); }
 .vs-bar:hover .vs-knob, .vs-bar.drag .vs-knob, .vs:focus-within .vs-knob { transform: scale(1); }
 .vs-tip { position: absolute; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: rgba(20, 19, 17, .9); pointer-events: none; white-space: nowrap; }
 .vs-tip i { font: italic 12px/1.3 var(--sans); color: #ddd6cc; white-space: normal; text-align: center; max-width: 240px; }
 .vs-tip b { font: 600 12.5px var(--sans); }
 .vs-row { display: flex; align-items: center; gap: 2px; min-height: 42px; }
-.vs-b { width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #fff; cursor: pointer; transition: background .12s; }
+.vs-b { width: 38px; height: 38px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none; color: #fff; cursor: pointer; transition: background var(--t-show) var(--e-move); }
 .vs-b:hover:not(:disabled) { background: rgba(255, 255, 255, .16); }
 .vs-b.on { color: #f5c97a; }
 .vs-b:disabled { opacity: .4; cursor: default; }
@@ -45,7 +45,7 @@
 .vs-skip { position: relative; display: grid; place-items: center; }
 .vs-skip small { position: absolute; bottom: -9px; font: 700 8.5px var(--sans); }
 .vs-vol { display: inline-flex; align-items: center; }
-.vs-vol input { width: 0; opacity: 0; accent-color: #fff; transition: width .18s, opacity .18s; }
+.vs-vol input { width: 0; opacity: 0; accent-color: #fff; transition: width var(--t-move) var(--e-move), opacity var(--t-show) var(--e-move); }
 .vs-vol:hover input, .vs-vol:focus-within input { width: 80px; opacity: 1; margin-right: 6px; }
 .vs-time { height: 38px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: #fff; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 .vs-time span { color: rgba(255, 255, 255, .65); font-weight: 500; }
