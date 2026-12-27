@@ -54,7 +54,7 @@ try {
 
   await setDoc(doc(mia, `classes/c1/answers/${taskId}_mia`), { learnerUid: 'mia', learnerId: 'l1', itemId, taskId, responses: { q1: 'walks', _pen: { pen: '[]' } }, checked: false, updatedAt: new Date() });
   await denied('a learner reads a classmate’s copy', () => getDoc(doc(leo, `classes/c1/answers/${taskId}_mia`)));
-  const got = await assessTaskForLearner(db, 'mia', { classId: 'c1', itemId, taskId, action: 'check' });
+  const got = await assessTaskForLearner(db, { uid: 'mia', token: {} }, { classId: 'c1', itemId, taskId, action: 'check' });
   assert.equal(got.key, null); assert.deepEqual(got.right, { q1: true });
   assert.ok(!/walks/.test(JSON.stringify(got)), 'handing in tells right or wrong, never the answer');
   assert.equal((await db.doc(`classes/c1/answers/${taskId}_mia`).get()).data().score, 1);

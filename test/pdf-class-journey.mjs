@@ -7,7 +7,6 @@ import { sheet, RIGHT } from './pdf-answers.mjs';
 const shot = async (p, n) => { if (process.env.SHOT_DIR) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SHOT_DIR}/${n}.png` }); } };
 const until = async (what, say) => { for (let i = 0; i < 80; i++) { if (await what()) return; await new Promise((r) => setTimeout(r, 250)); } assert.fail(say); };
 const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
-const quiet = (q) => q.evaluate(() => document.querySelectorAll('.st-card button[aria-label*="lose"], .nt-x').forEach((x) => x.click())).catch(() => {});
 
 export async function givenToClass(s, base, axe, found) {
   const { p, ctx } = s, { bytes, spots } = await sheet();
@@ -43,10 +42,10 @@ export async function givenToClass(s, base, axe, found) {
 
   const words = await p.evaluate(async ({ at, copy }) => { const f = JSON.parse(localStorage.getItem('mockfs')), root = at.split('/items/')[0], m = f[`${root}/media/${copy}`], { fromBase64, openPdf } = await import('/src/pdf/pdfData.ts'); const parts = Array.from({ length: m.parts }, (_, k) => fromBase64(f[`${root}/media/${copy}_p${k}`].data)), b = new Uint8Array(parts.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of parts) { b.set(x, i); i += x.length; } const pdf = await openPdf(b); return (await (await pdf.getPage(1)).getTextContent()).items.map((x) => x.str).join(' '); }, { at, copy: at.split('/').pop() });
   assert.match(words, /present perfect/); assert.doesNotMatch(words, /sushi|GIRAFFE/, 'nor in the file they open');
-  const learner = async (name) => { const q = await ctx.newPage(); await q.setViewportSize({ width: 1180, height: 820 }); await q.goto(`${base}/dev.html?as=${name}`); await q.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 60000 }); await q.goto(base + '/'); return q; };
+  const learner = async (name) => { const q = await ctx.newPage(); await q.setViewportSize({ width: 1180, height: 820 }); await q.goto(`${base}/dev.html?as=${name}`); await q.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 60000 }); await q.goto(base + '/'); await q.getByRole('button', { name: 'Later', exact: true }).click({ timeout: 15000 }).catch(() => {}); return q; };
   const seen = (q) => q.evaluate(() => document.body.innerText + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join(' '));
   const mia = await learner('Mia'), card = mia.locator('.gv-from').getByRole('link', { name: /Things I have done/ });
-  await card.waitFor({ timeout: 60000 }); assert.match(await card.innerText(), /Hand in by/); await quiet(mia); await card.scrollIntoViewIfNeeded(); await shot(mia, 'c2-home');
+  await card.waitFor({ timeout: 60000 }); assert.match(await card.innerText(), /Hand in by/); await card.scrollIntoViewIfNeeded(); await shot(mia, 'c2-home');
   if (axe) await axe(mia, 'Learner: Home with a PDF', found);
   await card.click(); const f = mia.locator('.pdf-ans-in'); await f.nth(6).waitFor({ timeout: 60000 });
   await mia.getByText('0 of 7 answered').waitFor();

@@ -303,7 +303,7 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
   return (
     <SharePeople
       classes={gives ? { list: (mine ?? []).filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name })), onPick: setCls } : undefined}
-      more={said && <p className="s2-msg" role="status">{said} See who has done it under Learners, beside the PDF.</p>}
+      more={said && <p className="s2-msg" role="status">{said} Open Learners, beside the PDF, to see who has handed in.</p>}
       roles={rolesFor(live.kind)}
       teachersOnly={!['doc', 'pdf', 'file'].includes(live.kind)}
       itemName={live.title}
