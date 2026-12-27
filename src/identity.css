@@ -283,8 +283,8 @@ html:root .overflow-group:has(> .top-fold) { margin-left: auto; }
   html:root[data-top-moving] :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { transition: visibility var(--t-pane); }
   html:root[data-top-moving] .lesson-tools-row { transition: margin-top var(--t-pane) var(--e-move); }
   html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; }
-  /* A class lesson's page keeps its gap after the bar, folded or not. */
-  html:root[data-top-folded]:not(:has(.save-state.problem)) .shell > .lesson-tools-row { margin-top: calc(4px - var(--suite-space)); }
+  /* A class lesson's page keeps its 8px gap after the bar (cohesion.css), folded or not. */
+  html:root[data-top-folded]:not(:has(.save-state.problem)) .shell > .lesson-tools-row { margin-top: calc(4px - 8px); }
   html:root[data-top-moving] .top-fold .ui-chevron { transition-duration: var(--t-pane); }
 }
 /* A document scrolls under its tools: a plain strip behind them, and behind the ruler, so no words show in the

@@ -6,5 +6,10 @@
 .pic-credits li::before, .pic-credits li::marker { content: none; }
 .pic-credits a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 .pic-credits a:hover, .pic-credits a:focus-visible { text-decoration-color: currentColor; }
+/* In the lesson editor a task fills its frame. The last one leaves room for the credits, so a short task shows them at its foot. */
+.lesson-editor-shell .frame-body:has(> .lesson-task-surface + .pic-credits) { display: flex; flex-direction: column; }
+.lesson-editor-shell .frame-body > .lesson-task-surface:has(+ .pic-credits) { flex: 1 0 auto; min-height: 0; }
+.lesson-editor-shell .frame-body > .pic-credits { flex: none; }
+.lesson-editor-shell .frame-body > .lesson-task-surface:has(+ .pic-credits) .doc .ProseMirror { min-height: 30vh; }
 /* Under the pages of a Collab document, as wide as they are. */
 .pic-credits.cd-credits { box-sizing: border-box; width: min(816px, calc(100% - 32px)); margin: 24px auto 32px; }

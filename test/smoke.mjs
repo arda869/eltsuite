@@ -4064,6 +4064,9 @@ const J = {
     await widthField.fill('180');
     await widthField.press('Enter');
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
+    // The credits stand at the foot of the last task while it is written, with nothing to scroll for in a short one.
+    const foot = await s.p.evaluate(() => { const c = document.querySelector('.frame-body > .pic-credits'), f = c?.closest('.frame-body'); return c && { below: c.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom, extra: f.scrollHeight - f.clientHeight }; });
+    if (!foot || foot.below > 0 || foot.extra > 1) throw Error(`The picture credits are out of sight in the lesson editor: ${JSON.stringify(foot)}`);
     await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
     // The page loaded again opens the task that was open.
@@ -4136,6 +4139,7 @@ const J = {
       if (far < 30 || (up ? to > from : to < from)) throw Error(`${where}: the page should move ${up ? 'up' : 'down'}, ${from} to ${to}`);
       if (between < 3) throw Error(`${where}: the page jumps instead of sliding (${tops.join(', ')})`);
       if (tops.some((t, i) => i && (up ? t > tops[i - 1] + 0.6 : t < tops[i - 1] - 0.6))) throw Error(`${where}: the page goes back on itself (${tops.join(', ')})`);
+      if (up && Math.abs(to - 4) > 1) throw Error(`${where}: folded, the tools should rest 4 px from the top, not ${to}`);
       if (!focus) throw Error(`${where}: the keyboard focus is lost`);
     };
     const both = async (page, below, where) => {
