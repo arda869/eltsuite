@@ -7777,9 +7777,9 @@ const J = {
     // The greeting and the class’s name are on the card under its picture, never cut off by it.
     const hello = await s.p.evaluate(() => { const card = document.querySelector('.lh-hero').getBoundingClientRect(), words = document.querySelector('.lh-hello').getBoundingClientRect(); return { card: Math.round(card.bottom), words: Math.round(words.bottom), high: Math.round(words.height) }; });
     if (hello.high < 40 || hello.words > hello.card + 1) throw Error('The class card cuts off the greeting on a phone: ' + JSON.stringify(hello));
-    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once.
+    // Settings, for a learner: their picture (with Sign out) is on the screen, and Messages is there once (in the bar along the bottom).
     await s.p.goto(`${BASE}/settings`); await see(s.p, '.stg-place', 'the learner’s settings', 30000);
-    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll('.topbar :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? '')).length }; });
+    const bar = await s.p.evaluate(() => { const shown = (el) => el.getClientRects().length > 0; return { me: Math.round(document.querySelector('.topbar .account-anchor').getBoundingClientRect().right), messages: [...document.querySelectorAll(':is(.topbar, .pho-bar) :is(a, button)')].filter((el) => shown(el) && /^Messages/.test(el.getAttribute('aria-label') ?? el.innerText.trim())).length }; });
     if (bar.me > 390 || bar.messages !== 1) throw Error('The bar of a learner’s Settings doesn’t fit a phone: ' + JSON.stringify(bar));
     // Spelling is a learner's own (their group Writing). Nothing else from the teachers' group Teaching is here.
     if (await s.p.locator('.set-sec[data-group="teaching"]:not([data-title="Spelling"])').count()) throw Error('A learner’s Settings has a setting for teaching');

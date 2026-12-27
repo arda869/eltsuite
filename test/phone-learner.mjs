@@ -144,9 +144,9 @@ async function flashcards(s, BASE, axe) {
   await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(300); assert.ok((await box(f.locator('.st-table > .st-sort'))).bottom <= 390 && (await box(f.locator('.st-fc-card'))).y >= 0, 'the card and both answers fit'); await pic(f, 'flashcards-side');
   await f.setViewportSize({ width: 390, height: 844 }); await undo.tap(); await f.waitForTimeout(400);
   // The buttons do what a swipe does; the rest is in one sheet; Back goes up one step at a time.
-  await f.getByRole('button', { name: /I know it/ }).tap(); await until(f, 'The button sorts it too', async () => await pos() === '2 of 5');
+  await f.getByRole('button', { name: /I know it/ }).tap(); await until(f, 'The button sorts it too', async () => await pos() === '2 of 5'); await undo.tap(); await until(f, 'And taken back', async () => await pos() === '1 of 5');
   await f.getByRole('button', { name: 'More for these cards' }).tap(); const sheet = f.getByRole('dialog', { name: 'Flashcards', exact: true }); await sheet.getByRole('switch', { name: /Sort the cards/ }).tap(); await axe(f, 'Flashcards on a phone: more');
-  await f.goBack().catch(() => {}); await sheet.waitFor({ state: 'detached' }); assert.equal(await f.locator('.st-sort-b').count(), 0); await f.getByRole('button', { name: 'Next card' }).tap(); assert.equal(await pos(), '3 of 5');
+  await f.goBack().catch(() => {}); await sheet.waitFor({ state: 'detached' }); assert.equal(await f.locator('.st-sort-b').count(), 0); await f.getByRole('button', { name: 'Next card' }).tap(); assert.equal(await pos(), '2 of 5');
   await f.goBack().catch(() => {}); await f.locator('.fcp').waitFor({ state: 'detached' }); await f.locator('.st-mode').first().waitFor();
   // Practise: the same card and the same swipe, once it is turned.
   await f.goto(`${BASE}/learn/${item}`); await f.getByRole('button', { name: 'Practise', exact: true }).tap(); const flip = f.locator('.fl-flip .fc'), front = () => flip.locator('.fc-face.front').innerText();
