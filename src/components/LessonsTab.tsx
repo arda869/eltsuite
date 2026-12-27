@@ -38,10 +38,11 @@ import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
-import { WorksheetDialog } from './WorksheetDialog';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
+import { later } from './later';
+const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
 export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));

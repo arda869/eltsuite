@@ -17,7 +17,6 @@ import { TaskInsert, type InsertKind } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
 import { LessonToolDialog } from '../ai/LessonTools';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
-import { MaterialImport } from '../materials/MaterialImport';
 import { useAiPilot } from '../ai/pilot';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
@@ -237,6 +236,8 @@ import { examScope, useRuns } from '../lib/exam';
 import { type InkMode } from '../components/PresentInk';
 import { openShortcuts } from '../components/Shortcuts';
 import { shortName } from '../lib/shortNames';
+import { later } from '../components/later';
+const MaterialImport = later(() => import('../materials/MaterialImport').then((m) => m.MaterialImport));
 
 const svg = (d: React.ReactNode) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

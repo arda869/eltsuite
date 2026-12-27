@@ -5,7 +5,7 @@ import { PCheck, PField, PFold, PHint, PNotes, PRich, PRow, PRows, PSeg, PSelect
 import { RichAttrField, RichListField, RichWordField } from './RichAttrField';
 import { keepRichWords, withRichWords } from './richWords';
 import { PanePicture } from './PanePicture';
-import { useImageSrc } from './PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { useEditorClass } from './context';
 import { PIC_SIZES } from './Picture';
 import { Several } from './Several';

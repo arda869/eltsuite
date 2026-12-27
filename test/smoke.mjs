@@ -7655,7 +7655,7 @@ const J = {
     const classPictureFolder = await s.p.evaluate(async classId=>{
       const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-      const {uploadPicture}=await import('/src/editor/PackNode.tsx');
+      const {uploadPicture}=await import('/src/lib/uploadPicture.ts');
       await uploadPicture(classId,new File([blob],'Class chart.png',{type:'image/png'}));
       const fs=JSON.parse(localStorage.getItem('mockfs'));
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);

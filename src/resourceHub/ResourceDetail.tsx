@@ -6,7 +6,6 @@ import type { HubActivity, HubCollection } from './catalog';
 import { ResourceCopy } from './ResourceCopy';
 import { ResourcePrint } from './ResourcePrint';
 import { ResourceAdapt } from './ResourceAdapt';
-import { LearnerTaskCard } from './ResourceLivePreview';
 import { useAiPilot } from '../ai/pilot';
 import { recordResourceMetric } from './usageMetrics';
 import { FitMark } from './ClassFitPanel';
@@ -14,7 +13,7 @@ import { lessonLiveApi } from './lessonLiveApi';
 import { canAdaptActivity } from './hubAdapt';
 import { fitLine, type FitClass } from './classFit';
 import { Pages, TeacherPages, type Zoom } from './HubPrintedPages';
-import { grouping, mediumOf } from './hubFacts';
+import { HubFacts } from './HubFacts';
 import { learnersIn } from './resourceTasks';
 import { teacherPagesOf } from './ResourceLessonPdf';
 import { useTeachLive } from './hubTeachLive';
@@ -24,9 +23,10 @@ import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import type { Density } from '../lib/worksheet';
 import type { Response, Responses } from '../lib/questions';
-import { LevelChip } from './LevelChip';
 import './resourceDetail.css';
 import './hubPreview.css';
+import { later } from '../components/later';
+const LearnerTaskCards = later(() => import('./ResourceLivePreview').then((m) => m.LearnerTaskCards), true);
 
 // The Preview window: a large window over the Hub, so you stay where you were (Esc or the cross closes
 // it). On the left the activity's own printed pages (Learner pages side by side, then Teacher's notes
@@ -35,16 +35,6 @@ import './hubPreview.css';
 
 type View = 'learner' | 'notes' | 'answers';
 const two = (n: number) => String(n).padStart(2, '0');
-
-/** The activity's facts in one row: level, time, grouping, Screen and Paper. */
-export function HubFacts({ activity }: { activity: HubActivity }) {
-  return <p className="hb-meta">
-    <LevelChip level={activity.level} />
-    {activity.minutes > 0 && <span><UiIcon name="timer" size={15} />{activity.minutes} min</span>}
-    {activity.interaction && <span><UiIcon name="groups" size={15} />{grouping(activity.interaction)}</span>}
-    <span><UiIcon name="page" size={15} />{mediumOf(activity)}</span>
-  </p>;
-}
 
 export function ResourceDetail({ activity, collection, position, of, previous, next, onOpen, onClose, openAdd = false, onAddOpened, saved = false, onSaveChange, preferredClassId, addClassId, classes = [], pickedClassId }: {
   activity: HubActivity; collection?: HubCollection; position?: number; of?: number; previous?: HubActivity; next?: HubActivity; onOpen: (id: string) => void; onClose: () => void;
@@ -111,7 +101,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
         </section> : <section className="hb-pv-left is-learner" aria-label="As a learner">
           <div className="hb-pv-tools"><p className="hb-muted">Try it as your learners will on screen. Your answers here aren’t saved.</p>
             {learners.length > 0 && <><span className="hb-grow" /><div className="seg small-seg" role="radiogroup" aria-label="Whose tasks">{learners.map(name => <button key={name} type="button" role="radio" aria-checked={name === who} className={name === who ? 'on' : ''} onClick={() => setAs(name)}>{name}</button>)}</div></>}</div>
-          <div className="hb-pv-stage is-screen rhe-class-preview" style={{ ['--accent' as string]: accent, ['--accent-text' as string]: `color-mix(in srgb, ${accent} 60%, var(--ink))` }}>{learnerSections.length ? learnerSections.map((section, index) => who && section.versionLabel && section.versionLabel !== who ? null : <LearnerTaskCard key={section.id} title={activity.title} section={who ? { ...section, versionLabel: undefined } : section} responses={responses} onAnswer={onAnswer} versionPosition={versionPosition(index)} />) : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
+          <div className="hb-pv-stage is-screen rhe-class-preview" style={{ ['--accent' as string]: accent, ['--accent-text' as string]: `color-mix(in srgb, ${accent} 60%, var(--ink))` }}>{learnerSections.length ? <LearnerTaskCards cards={learnerSections.flatMap((section, index) => who && section.versionLabel && section.versionLabel !== who ? [] : [{ title: activity.title, section: who ? { ...section, versionLabel: undefined } : section, responses, onAnswer, versionPosition: versionPosition(index) }])} /> : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
         </section>}
         <aside className="hb-act-side hb-pv-side">
           {(activity.description || activity.summary) && <p className="hb-pv-lead">{activity.description || activity.summary}</p>}

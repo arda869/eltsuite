@@ -36,7 +36,7 @@ import { isGrid } from './gridgame/game';
 import { GridPane } from './gridgame/GridPane';
 import { GridSheet } from './gridgame/GridSheet';
 import { GridStage } from './gridgame/GridStage';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { ACTIVITY_LABELS, boardMoverOf, boardStyleOf, boardSpecialLabel, configFromNode, dominoTiles, plainText, type ActivityConfig, type ActivityPicture, type ActivityItem, type Participant } from './model';
 import { GameBox, GameBoxOpening, GameBoxWaiting, useOpening } from './GameBox';
 import { currentPerson, learnerCallVisibility, nextRoller, opinionsShown, surveyCounts, type ActivityAction, type ActivityState } from './state';

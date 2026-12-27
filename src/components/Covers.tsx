@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { audioUrl } from '../lib/media';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { saveImage } from '../lib/media';
 
 // Class covers: ready-made illustrations in greys with the class colour, or an uploaded picture.

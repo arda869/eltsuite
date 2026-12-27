@@ -20,6 +20,8 @@ export function fetchFilePage(kind?: DocKind) {
   if (part) quietly(part);
 }
 export const fetchClassPage = () => quietly(() => import('../pages/ClassPage'));
+export const fetchHubPreview = () => quietly(() => import('../resourceHub/ResourceDetail'));
+export const fetchChats = () => quietly(() => import('../pages/MessagesPage'));
 export const fetchLessonPage = () => quietly(() => import('../pages/LessonEditor'));
 
 // A teacher's pages by their address. Read as soon as it is known who is signed in: the page's code comes while their
@@ -41,8 +43,8 @@ export function fetchPageAt(pathname: string) {
   if (page) quietly(page[1]);
 }
 /** Where a teacher most likely goes next, once this page has been still for a moment. Not on a connection that saves data. */
-export function fetchNextPage(get: () => void) {
+export function fetchNextPage(get: () => void, still = 2000) {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {};
-  const t = window.setTimeout(get, 2000);
+  const t = window.setTimeout(get, still);
   return () => window.clearTimeout(t);
 }

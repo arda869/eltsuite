@@ -26,7 +26,6 @@ import { useOpenCall } from '../lib/calls';
 import { openSearch } from '../search/SearchLauncher';
 import { usePhone } from '../lib/useMedia';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
-import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
@@ -36,6 +35,8 @@ import { ClassRecordings } from '../components/Recordings';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
+import { later } from '../components/later';
+const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
 
 // The notebook's editor is large: it loads when its tab opens.
 const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) => ({ default: m.ClassNotebook })));

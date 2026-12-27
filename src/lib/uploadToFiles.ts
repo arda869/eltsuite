@@ -1,4 +1,5 @@
-import { uploadPicture, type PicQuality } from '../editor/PackNode';
+import { uploadPicture } from './uploadPicture';
+import type { PicQuality } from './picturePrepare';
 import { archiveAdd, saveSound } from './archive';
 import { encodeSound, keepAsIs, type SoundQuality } from './audioEncode';
 import { MAX_FILE, saveAnyFile } from './fileStore';

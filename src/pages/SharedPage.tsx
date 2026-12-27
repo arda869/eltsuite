@@ -26,7 +26,7 @@ import './shared-page.css';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { CollabDoc } from '../collab/CollabDoc';
 import { MediaPlayer } from '../media/Player';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { questionIds, scoreTask, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 

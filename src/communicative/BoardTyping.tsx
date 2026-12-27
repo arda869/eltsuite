@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityStage } from './ActivityStage';
 import { initialActivity } from './state';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
-import { uploadActivityPicture } from '../editor/PackNode';
+import { uploadActivityPicture } from '../lib/uploadPicture';
 import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
 import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';

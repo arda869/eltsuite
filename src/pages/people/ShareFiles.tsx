@@ -10,7 +10,7 @@ import { sendMsg, type Chat, type Person } from '../../lib/chat';
 import { ago } from '../../lib/activity';
 import { docLink, KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
 import { createShare } from '../../lib/sharing';
-import { useLibrary } from '../ArchiveLibrary';
+import { useLibrary } from '../../lib/library';
 
 // A file for a chat: My Files, as in its own window (folders, then what is in them, newest first), with
 // the lessons in your classes beside them as one more folder. Colleagues get what they can use and
