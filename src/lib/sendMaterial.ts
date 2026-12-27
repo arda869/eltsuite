@@ -23,14 +23,14 @@ export const placeCard = (p: { kind: 'folder' | 'lesson'; title: string; to: str
   ({ text, content: words(note), place: { ...p, ownerName: me.name }, blocks: 0 });
 
 /** One message to each person, in their own chat with you. One that doesn't go never stops the others. */
-export async function sendEach(me: Person, people: Person[], message: (p: Person) => Message): Promise<Told> {
+export async function sendEach(me: Person, people: Person[], message: (p: Person, chatId: string) => Message | Promise<Message>): Promise<Told> {
   const told: Told = { sent: [], notAllowed: [], failed: [] };
   for (const p of people) {
     if (p.quiet) { told.notAllowed.push(p); continue; }
     try {
       const id = await openChat(me, [p]);
       const chat = { id, ...((await getDoc(doc(db, 'chats', id))).data() as Omit<Chat, 'id'>) } as Chat;
-      await sendMsg(chat, me, { ...message(p), mentions: [p.key] });
+      await sendMsg(chat, me, { ...(await message(p, id)), mentions: [p.key] });
       told.sent.push(p);
     } catch (e) {
       console.error('Something was shared, but its message did not go', e);

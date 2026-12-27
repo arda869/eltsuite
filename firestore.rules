@@ -1822,6 +1822,13 @@ service cloud.firestore {
     match /quiet/{uid} {
       allow read, write: if isSelf(uid);
     }
+    function playIsPossible(p) {
+      return p.keys().hasOnly(['by', 'name', 'at', 's', 'r', 'of', 'sec', 'st', 'goes']) && p.keys().hasAll(['by', 'name', 'at', 's', 'r', 'of', 'sec', 'goes'])
+        && p.by == chatKey() && p.name is string && p.name.size() <= 120 && p.at is number
+        && p.s is int && p.s >= 0 && p.s <= 1000000 && p.of is int && p.of >= 0 && p.of <= 1000 && p.r is int && p.r >= 0 && p.r <= p.of
+        && p.sec is int && p.sec >= 0 && p.sec <= 86400 && p.goes is int && p.goes >= 1 && p.goes <= 9999
+        && (!('st' in p) || (p.st is int && p.st >= 0 && p.st <= 3));
+    }
     match /chats/{id} {
       allow read: if inChat(resource.data);
       allow create: if working() && inChat(request.resource.data) && request.resource.data.members.size() <= 60
@@ -1853,6 +1860,18 @@ service cloud.firestore {
               && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/answers/$(chatKey()))));
           allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && request.resource.data.by == chatKey();
           allow delete: if working() && who == chatKey();
+        }
+        // Minigames in a message: each person's best go, written by them alone. The sender sees them all, the others as with answers.
+        match /games/{game}/plays/{who} {
+          allow read: if inChat(chatOf(id)) && (who == chatKey()
+            || get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by == chatKey()
+            || (get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('shareAnswers', false) == true
+              && exists(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)/games/$(game)/plays/$(chatKey()))));
+          allow create, update: if working() && who == chatKey() && inChat(chatOf(id)) && playIsPossible(request.resource.data)
+            && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.get('blocks', 0) > 0
+            && get(/databases/$(database)/documents/chats/$(id)/msgs/$(mid)).data.by != chatKey()
+            // The best is never made worse, and every write is another go.
+            && (resource == null || (request.resource.data.s >= resource.data.s && request.resource.data.goes > resource.data.goes));
         }
       }
       match /media/{mediaId} {
