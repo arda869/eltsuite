@@ -1841,6 +1841,8 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .ann-btn.vis { background: transparent; border: 1px solid rgba(255,255,255,0.35); }
 /* Long answers with codes */
 .am { display: flex; flex-direction: column; gap: 6px; }
+/* A drag that starts in a learner's words marks those words only, however far it goes: never the rest of the window. */
+.wn:has(.am-text:active) { -webkit-user-select: none; user-select: none; } .am-text, .am-text * { -webkit-user-select: text; user-select: text; }
 .am-text { font: 17px/1.8 var(--hand); color: var(--pen); white-space: pre-wrap; padding: 10px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--hair); user-select: text; }
 .am-text.after { color: var(--pen); }
 .am-coded { text-decoration: underline wavy #c0573f; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }

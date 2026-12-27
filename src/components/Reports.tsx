@@ -543,7 +543,7 @@ function MistakeAreas({ learners, items, mistakes, onLearner, onItem }: { onLear
   const lesson = (id: string) => { const i = items.find((x) => x.id === id); return i ? <button type="button" className="rp-name" onClick={() => onItem(id)}>{i.title}</button> : <span>A lesson that has gone</span>; };
   return (
     <div className="rp-mist">
-      {open.length === 0 && <p className="hint">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
+      {open.length === 0 && <p className="cw-topic rp-empty">{tr('No mistakes recorded yet. When a learner gets something wrong in self-practice, it shows here until they put it right.')}</p>}
       {open.length > 0 && (
         <div className="rp-mist-cols">
           {([['Lessons with the most mistakes', top(byItem).map(([id, n]) => [id, lesson(id), n] as const)], ['Kinds of question', top(byType).map(([t, n]) => [t, <span key={t}>{mistakeName(t)}</span>, n] as const)]] as const).map(([head, rows]) => {

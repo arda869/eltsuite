@@ -15,12 +15,14 @@ const SHOWN = [
   { id: 'q4', node: { type: 'order', attrs: { id: 'q4', sentence: 'She has never been to Japan' } }, says: 'She has never been to Japan' },
 ];
 // A lesson put in the demo class, with one task for each list of content. `more` is for the lesson itself.
-const lesson = (p, d, id, tasks, more = {}) => p.evaluate(({ d, id, tasks, more }) => {
+const keyOf = (n) => n.type === 'gap' ? { kind: 'gap', answers: n.attrs.answers } : ['mcq', 'choice'].includes(n.type) ? { kind: 'mcq', correct: n.attrs.correct[0] } : n.type === 'order' ? { kind: 'order', answer: n.attrs.sentence } : null;
+const keys = (content) => Object.fromEntries(content.flatMap((n) => [n, ...(n.content ?? [])]).filter(keyOf).map((n) => [n.attrs.id, keyOf(n)]));
+const lesson = (p, d, id, tasks, more = {}) => p.evaluate(({ d, id, tasks, more, keys }) => {
   const fs = JSON.parse(localStorage.mockfs), at = `classes/${d.classId}/items/${id}`;
   fs[at] = { ...fs[`classes/${d.classId}/items/${d.itemId}`], title: 'About yesterday', type: 'lesson', order: 95, hidden: false, locked: false, topicId: null, schedule: null, taskCount: tasks.length, ...more };
-  tasks.forEach((content, i) => { fs[`${at}/tasks/${id}-${i + 1}`] = { kind: 'task', title: `Yesterday ${i + 1}`, instructions: 'Complete the sentence.', order: i, hidden: false, locked: false, content: { type: 'doc', content } }; });
+  tasks.forEach((content, i) => { fs[`${at}/tasks/${id}-${i + 1}`] = { kind: 'task', title: `Yesterday ${i + 1}`, instructions: 'Complete the sentence.', order: i, hidden: false, locked: false, content: { type: 'doc', content } }; fs[`${at}/tasks/${id}-${i + 1}/private/key`] = keys[i]; });
   localStorage.mockfs = JSON.stringify(fs);
-}, { d, id, tasks, more });
+}, { d, id, tasks, more, keys: tasks.map(keys) });
 
 async function answersAndHands(s, BASE) {
   const { p: T, ctx, demo: d } = s;
