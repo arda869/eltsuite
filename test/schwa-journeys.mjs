@@ -147,6 +147,7 @@ async function speaks({ p }, BASE, { axe }) {
 const open2 = async (p, url) => { await p.goto(url); await p.getByRole('button', { name: /Messages/ }).first().waitFor({ timeout: 60_000 }); await p.waitForTimeout(800); };
 
 async function silent({ p, ctx, demo }, BASE) {
+  await p.setViewportSize({ width: 1366, height: 820 });
   await settled(p);
   const lesson = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`;
   await open(p, lesson); await p.waitForTimeout(800);
@@ -156,9 +157,8 @@ async function silent({ p, ctx, demo }, BASE) {
   await tip(p, 'dense', 'After the typing stopped');
   await p.keyboard.press('Escape');
   // Teaching live there is no Schwa at all.
-  await p.goto(`${lesson}?teach=1`); await p.waitForTimeout(500);
-  if (!(await p.locator('.mode-btn.live, .live-bar, .tl-bar').count())) { await p.getByRole('button', { name: /^Teach live/ }).first().click(); }
-  await p.locator('.live, .tl, .mode-btn.live').first().waitFor({ timeout: 30_000 });
+  await p.goto(`${lesson}?teach=1`);
+  await p.getByRole('button', { name: 'End the lesson' }).waitFor({ timeout: 30_000 });
   await wait(p, async () => !(await btn(p).count()), 8000) ?? must(false, 'Schwa was in the bar while teaching live');
   // Learners never see it, and it is not on a phone.
   const l = await ctx.newPage();
@@ -169,11 +169,12 @@ async function silent({ p, ctx, demo }, BASE) {
 
 /** The moments as they really happen, on the real screens. */
 async function moments({ p, demo }, BASE) {
+  await p.setViewportSize({ width: 1366, height: 820 });
   const lesson = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`;
   const fresh = async (url) => { await settled(p); await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ll.schwa.')) localStorage.removeItem(k); }); await open(p, url); await p.waitForTimeout(1200); };
   // Two searches that find nothing, then closed.
   await fresh(`${BASE}/my-files`);
-  await p.keyboard.press('Control+k');
+  await p.keyboard.press('Control+k'); await p.getByRole('dialog').getByRole('combobox').or(p.getByRole('dialog').getByRole('textbox')).first().waitFor(); await p.waitForTimeout(400);
   for (const w of ['zzqqxx', 'qqzzyyxx']) { await p.keyboard.type(w); await p.waitForTimeout(2600); for (let i = 0; i < 10; i++) await p.keyboard.press('Backspace'); await p.waitForTimeout(300); }
   await p.keyboard.press('Escape');
   await tip(p, 'ask', 'Two searches with nothing found');
@@ -189,7 +190,7 @@ async function moments({ p, demo }, BASE) {
   await tip(p, 'as-learner', 'Pressing the title as a learner');
   // One task, moved down and up from its menu four times.
   await fresh(lesson);
-  for (const way of ['Move down', 'Move down', 'Move up', 'Move up']) { await p.locator('.task-row.on, .task-row').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: new RegExp('^' + way) }).click(); await p.waitForTimeout(500); }
+  for (const way of ['Move down', 'Move down', 'Move up', 'Move up']) { await p.locator('.task-row', { hasText: 'Talk about it' }).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: new RegExp('^' + way) }).click(); await p.waitForTimeout(500); }
   await tip(p, 'drag-task', 'Moving a task a step at a time');
   // Learners added one at a time to a new class.
   await fresh(`${BASE}/classes`);
@@ -201,10 +202,36 @@ async function moments({ p, demo }, BASE) {
   for (const n of ['Ada', 'Ben', 'Cal']) { await p.getByRole('button', { name: 'Add learners', exact: true }).first().click(); await p.locator('.wn-back textarea').fill(n); await p.locator('.wn-back').getByRole('button', { name: /^Add/ }).last().click(); await p.locator('.wn-back textarea').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {}); for (let i = 0; i < 2 && (await p.locator('.wn-back').count()); i++) await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await tip(p, 'all-learners', 'Adding learners one at a time');
 }
+/** Every tip's Show me, from the page it is said on. */
+export async function tipPlaces(p, BASE, demo) {
+  const tips = await p.evaluate(async () => (await import('/src/schwa/tips.ts')).TIPS), wrong = [];
+  const lesson = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`;
+  // A session of the teacher's own, and three gaps with answers in the lesson's last task.
+  await p.evaluate(async ({ classId }) => {
+    const { doc, setDoc } = await import('/test/mock/firestore.ts'), start = new Date().setHours(10, 0, 0, 0);
+    await setDoc(doc({}, 'sessions', 'sw'), { owner: 'teacher1', ownerName: 'Arda', kind: 'class', title: 'Demo class', classId, itemId: null, start, mins: 60, weeks: 1, online: false, live: null, at: 1 });
+    const fs = JSON.parse(localStorage.getItem('mockfs')), gap = (id, w) => [{ type: 'gap', attrs: { id, answers: [w] } }, { type: 'text', text: ' and ' }];
+    for (const v of Object.values(fs)) if (v?.title === 'Look back' && v.content) v.content = { type: 'doc', content: [{ type: 'paragraph', content: [...gap('sw1', 'go'), ...gap('sw2', 'see'), ...gap('sw3', 'do')] }] };
+    localStorage.setItem('mockfs', JSON.stringify(fs));
+  }, demo);
+  const at = {
+    'every-week': `${BASE}/timetable`, 'gap-words': lesson, several: `${BASE}/my-files`, 'whole-lesson': lesson, 'all-learners': `${BASE}/class/${demo.classId}`, 'drag-task': lesson, 'copy-look': lesson, pdf: lesson, 'lesson-cards': lesson, dense: lesson, recap: `${BASE}/class/${demo.classId}`,
+  };
+  for (const [id, url] of Object.entries(at)) {
+    await open(p, url); await p.waitForTimeout(700);
+    if (id === 'gap-words') { await p.locator('.task-row', { hasText: 'Look back' }).first().click(); await p.locator('.gap-node').first().waitFor(); }
+    if (id === 'several') { const why = await start(p, tips[id].show, id).then(() => still(p)); if (!why) wrong.push('several: nothing to point at'); await rested(p); continue; }
+    const why = await follow(p, tips[id].show, id);
+    if (process.env.TALK) console.log(why ? 'NO ' : 'ok ', 'tip', id, why);
+    if (why) wrong.push(`${id}: ${why}`);
+    await rested(p);
+  }
+  if (wrong.length) throw Error(`A tip’s Show me went wrong:\n${wrong.join('\n')}`);
+}
 export const schwaJourneys = (axe) => ({
   'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
   'Schwa is quiet while keys are pressed and gone while teaching live, and learners never see it': silent,
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
-  'Schwa: every written “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p); },
+  'Schwa: every written “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p); await tipPlaces(s.p, B, s.demo); },
 });

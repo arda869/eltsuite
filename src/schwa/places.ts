@@ -44,7 +44,7 @@ export function find(step: Step, about: About = {}): HTMLElement | null {
   if (kind === 'names') return first('textarea', undefined, top());
   if (kind === 'session') return first(about.item ? `[data-occ^="${CSS.escape(about.item)}"]` : '[data-occ]');
   if (kind === 'task') return first('.task-row.on') ?? first('.task-row');
-  if (kind === 'gap') return first('.ProseMirror .gap-node');
+  if (kind === 'gap') return first('.ProseMirror .gap-node:not(.drop-node)');
   if (kind === 'pick') {
     const files = [...document.querySelectorAll('article[data-sel], li[data-sel]:not([data-sel^="f:"])')].filter(seenOn), on = files.filter(isPicked);
     if (name === 'one') return files[0] ?? null;

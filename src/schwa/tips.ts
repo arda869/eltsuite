@@ -11,7 +11,7 @@ export const TIPS: Record<TipId, Tip> = {
   'whole-lesson': { kind: 'way', say: 'You can copy the whole lesson.', show: ['@lesson', 'menu:File', 'item:Copy to another class…'] },
   'word-list': { kind: 'way', say: 'You can paste a whole list.', show: ['@cards', 'menu:File', 'item:Import cards…'] },
   'all-learners': { kind: 'way', say: 'You can add everyone together.', show: ['@class', 'button:Learners*', 'button:Add learners', 'names:'] },
-  'every-week': { kind: 'way', say: 'This session can repeat every week.', show: ['@calendar', 'session:', 'button:Edit', 'button:Repeat', 'item:Every week*'] },
+  'every-week': { kind: 'way', say: 'This session can repeat every week.', show: ['@calendar', 'session:', 'button:Edit', 'button:Repeat', 'option:Every week on*|Every week | Choose Every week.'] },
   'drag-task': { kind: 'way', say: 'You can drag a task to its place.', show: ['task: | Drag this task up or down.'] },
   'gap-words': { kind: 'way', say: 'A gap can fill the word box for you.', show: ['gap: | Click a gap.', 'button:Word box'] },
   ask: { kind: 'stuck', say: 'Tell me what you need to find.', show: [], where: 'any' },

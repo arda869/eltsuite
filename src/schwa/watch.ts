@@ -91,6 +91,15 @@ export function room(spot: HTMLElement): number {
   bar.querySelectorAll('button, a, input, .suite-title, .suite-note, .document-menubar').forEach((e) => { const r = e.getBoundingClientRect(); if (!spot.contains(e) && !e.closest('.bar-search') && r.width && r.right <= at.left + 2) left = Math.max(left, r.right); });
   return at.left - left - 12;
 }
+/** How wide the line will be: its words as they are drawn, and its two buttons. */
+let pen: CanvasRenderingContext2D | null = null;
+export function widthOf(say: string) {
+  pen ??= document.createElement('canvas').getContext('2d');
+  if (!pen) return say.length * 7 + BUTTONS;
+  pen.font = `500 14px ${getComputedStyle(document.body).getPropertyValue('--sans') || 'sans-serif'}`;
+  return pen.measureText(say).width + BUTTONS;
+}
+const BUTTONS = 190;
 const moved = (w: Waiting) => {
   const t = TIPS[w.id];
   if (Date.now() - w.at > STALE) return true;
@@ -111,7 +120,7 @@ function look() {
   const start = TIPS[id].show[0];
   if (start && !start.startsWith('@') && !find(readStep(start), w.about)) return;
   if (start?.startsWith('@') && !PLACES[start.slice(1)]) return;
-  if (room(schwa().spot!) < TIPS[id].say.length * 7.4 + 210) return void wait(w);
+  if (room(schwa().spot!) < widthOf(TIPS[id].say)) return void wait(w);
   keep(seen(kept, id, now), id);
   lately = w;
   setSchwa({ now: { mode: 'tip', id, about: w.about } });
