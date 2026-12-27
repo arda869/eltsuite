@@ -15,7 +15,7 @@ import { currentOrg, libName, type DriveFolder } from '../lib/admin';
 import { KIND_LABEL, newDocInFolder, removeSharedDoc, renameDoc, useFolderDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
 import { CopyToClass } from '../lessons/LessonFile';
 import { modeOfItem, type LessonMode } from '../lib/lessonMode';
-import { kindLabel } from '../lib/itemKind';
+import { kindLabel, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
@@ -44,7 +44,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       .filter((d) => (!kind || (kind === 'lesson' ? d.kind === 'lesson' : d.kind !== 'lesson')) && (!s || d.title.toLowerCase().includes(s)))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
   }, [docs, q, kind]);
-  const make = (k: DocKind, mode?: LessonMode) => void newDocInFolder(sf, me, k, { mode }).then((id) => open(`/doc/${id}`), () => void tell('We couldn’t make the file just now. Check your connection and try again.'));
+  const make = (k: DocKind, mode?: LessonMode, extra: { ltype?: SharedDoc['ltype']; title?: string } = {}) => void newDocInFolder(sf, me, k, { mode, ...extra }).then((id) => open(`/doc/${id}`), () => void tell('We couldn’t make the file just now. Check your connection and try again.'));
   const open = useOpenFile(f.name);
   const openDoc = (d: SharedDoc, e?: Click) => { if (!openDocPicture(d, shown, e)) open(`/doc/${d.id}`, e); };
   const [note, setNote] = useState('');
@@ -86,7 +86,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
         </div>
         {canAdd && (
           <span className="ma-add">
-            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make))}>
+            <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows(make, () => make('lesson', undefined, { ltype: NEW_SELF_PRACTICE, title: 'Untitled self-practice' })))}>
               + New
             </button>
           </span>

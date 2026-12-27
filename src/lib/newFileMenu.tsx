@@ -1,12 +1,16 @@
 import type { MenuItem } from '../components/ContextMenu';
 import { FileIcon } from '../components/FileIcon';
+import { Icon } from '../editor/Icons';
+import { KIND_ICON, SELF_PRACTICE } from './itemKind';
 import { MODES, MODE_LABEL, type LessonMode } from './lessonMode';
 import type { DocKind, SharedDoc } from './sharedDocs';
 
 // What + New can make, with each file’s own icon: the same rows in My Files, a shared folder and an organisation's folder.
-// Recordings and videos are kept with their teacher's own files, so only My Files offers those.
-export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void): MenuItem[] => [
+// Recordings and videos are kept with their teacher's own files, so only My Files offers those. An organisation's folder
+// also makes self-practice, ready to copy to a class.
+export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void, selfPractice?: () => void): MenuItem[] => [
   ...MODES.map((m): MenuItem => ({ label: MODE_LABEL[m], drawn: <FileIcon kind="lesson" sub={m} size={22} />, onClick: () => make('lesson', m) })),
+  ...(selfPractice ? [{ label: SELF_PRACTICE, drawn: <Icon name={KIND_ICON.self} size={22} />, onClick: selfPractice }] : []),
   'sep',
   { label: 'Collab document', drawn: <FileIcon kind="doc" size={22} />, onClick: () => make('doc') },
   { label: 'Flashcards', drawn: <FileIcon kind="flash" size={22} />, onClick: () => make('flash') },
