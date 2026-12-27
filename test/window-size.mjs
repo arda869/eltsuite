@@ -101,7 +101,7 @@ export function openers({ p, B, demo, menu }) {
     'Announcement': async () => { await go(cls); await p.getByRole('button', { name: 'Class actions' }).first().click(); await p.getByRole('menuitem', { name: 'Send an announcement' }).click(); await wn().waitFor(); return wn(); },
     'Chart': async () => { await insert('Chart'); await wn().waitFor(); return wn(); },
     'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByRole('tab', { name: 'Import a task' }).click(); await rest(p, 500); return wn(); },
-    'Keyboard shortcuts': async () => { await editor(); await menu('Help', /shortcuts/i); await wn().waitFor(); return wn(); },
+    'Keyboard shortcuts': async () => { await editor(); await menu('Tools', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
       const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
       await print();
@@ -133,7 +133,6 @@ export function openers({ p, B, demo, menu }) {
     'Search everything (Ctrl+K)': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor(); await p.keyboard.press('Control+k'); const d = p.locator('.sp-back > .sp'); await d.waitFor(); return d; },
     'Make a song': () => speech('Song…'),
     'Make a dialogue': () => speech('Speech…'),
-    'Discover': async () => { await go(B + '/classes'); await p.getByRole('button', { name: 'Help', exact: true }).click(); const d = p.getByRole('dialog', { name: 'Help', exact: true }); await d.waitFor(); await d.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: 'Feature tips', exact: true }).click(); await d.waitFor(); return d; },
     'Resource Hub: activity': () => hub(),
     'Resource Hub: add to a class': () => hub('Add to a class'),
     'Resource Hub: adapt': () => hub('Adapt for my class'),

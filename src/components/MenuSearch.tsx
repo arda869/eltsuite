@@ -4,7 +4,7 @@ import { flatCommands, type DocumentMenuItem, type DocumentMenuCommand } from '.
 type Menu = { label: string; items: DocumentMenuItem[] };
 type Hit = { path: string; item: DocumentMenuCommand };
 
-// Every command in the menus, by name: type a few letters, then Enter. Opened from Help or Alt+/.
+// Every command in the menus, by name: type a few letters, then Enter. Opened from the menus or with Alt+/.
 export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);

@@ -48,7 +48,6 @@ import { groupName } from './messaging/group-name.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
-export { helpAssistant } from './help/index.js';
 export { paperInstruction } from './ai/paper-instruction.js';
 export { flashcardDrafts } from './ai/flashcards.js';
 export { lessonPlanDraft } from './ai/lesson-plan.js';

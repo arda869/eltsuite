@@ -1,4 +1,4 @@
-// Settings, Help and Organisation admin: what testers tripped over. Run through smoke.mjs.
+// Settings, Contact us and Organisation admin: what testers tripped over. Run through smoke.mjs.
 const need = (ok, words) => { if (!ok) throw Error(words); };
 const sizes = { wide: { width: 1300, height: 900 }, phone: { width: 390, height: 844 } };
 const change = (p, run, arg) => p.evaluate(([code, arg]) => { const fs = JSON.parse(localStorage.getItem('mockfs')); new Function('fs', 'arg', code)(fs, arg); localStorage.setItem('mockfs', JSON.stringify(fs)); }, [run, arg ?? null]);
@@ -36,15 +36,9 @@ export async function settingsFaults(s, BASE) {
   need(await why.innerText() === 'G then C is already used for “Classes”. Press other keys, or change “Classes” first.', 'A taken shortcut gives the wrong reason: ' + await why.innerText());
   await p.keyboard.press('g'); await p.keyboard.press('j');
   await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1'].keys?.['go-home'] === 'G J');
-  // Help sends problems where the page really is, and that page knows who is signed in.
-  await p.locator('[data-help-trigger]').first().click();
-  const help = p.getByRole('dialog', { name: 'Help', exact: true });
-  await help.getByRole('button', { name: 'Topics' }).click();
-  await help.getByLabel('Find a help topic').fill('support report');
-  await help.locator('summary', { hasText: 'Send a useful support report' }).click();
-  need(!/Email support/i.test(await help.innerText()), 'Help names a link it doesn’t have.');
-  await help.getByText(/Choose Contact us below, then Tell us about a problem\./).waitFor();
-  await help.getByRole('link', { name: 'Contact us' }).click();
+  // Contact us is in your menu, and that page knows who is signed in.
+  await p.getByRole('button', { name: 'Account', exact: true }).click();
+  await p.getByRole('menuitem', { name: 'Contact us', exact: true }).click();
   await p.getByText('Tell us about a problem').waitFor();
   for (const size of [sizes.wide, sizes.phone]) {
     await p.setViewportSize(size);

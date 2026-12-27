@@ -105,7 +105,7 @@ scene('lessonAssistant:resourceAdapt', async (live, d, signal, answer) => {
   live.stage('write'); await write(live, 'job', reply.adaptation, signal, 8, 45);
   return reply;
 });
-for (const [job, stage] of [['briefImage', 'pictures'], ['recordingSong', 'write'], ['helpAssistant', 'read']]) scene(job, async (live, _d, signal) => { live.stage(stage); await pause(2500, signal); return undefined; });
+for (const [job, stage] of [['briefImage', 'pictures'], ['recordingSong', 'write']]) scene(job, async (live, _d, signal) => { live.stage(stage); await pause(2500, signal); return undefined; });
 scene('speakingTask:finish', async (live, _d, signal) => { live.stage('read'); await pause(1200, signal); live.stage('write'); await pause(2500, signal); return undefined; });
 scene('appliedLinguisticsAnalysis', async (live, _d, signal) => {
   const { analysisView } = await import('../../functions/ai/live-job-views.js');

@@ -1,4 +1,4 @@
-name: Deploy teacher knowledge and contextual definitions
+name: Deploy contextual definitions
 on:
   workflow_dispatch:
 # Automatic releases use deploy.yml so rules, services and Hosting stay together.
@@ -24,7 +24,7 @@ jobs:
       - name: AI contracts, access and knowledge coverage
         run: node --test test/ai/*.test.mjs
       - name: Real definition callable and database checks (model simulated)
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-teaching-help "node test/ai/definitions-integration.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-teaching-definitions "node test/ai/definitions-integration.mjs"
       - name: Build
         env:
           VITE_ELT_AI_PILOT: 'true'
@@ -40,7 +40,7 @@ jobs:
         run: |
           test -n "$SA"
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
-      - name: Deploy contextual definition and help services
+      - name: Deploy the contextual definition service
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: |
@@ -53,7 +53,7 @@ jobs:
           . functions/.env.lesson-lit
           set +a
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:teachingDefinition,functions:helpAssistant --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/teaching-backend.log"
+          npx --yes firebase-tools@14 deploy --only functions:teachingDefinition --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/teaching-backend.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/teaching-backend.log"
       - name: Verify deployed secret references without reading secret values
         env:
@@ -64,7 +64,7 @@ jobs:
           const require=createRequire(new URL('./functions/package.json',import.meta.url));
           const {GoogleAuth}=require('google-auth-library');
           const auth=new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']}),client=await auth.getClient();
-          for(const name of ['helpAssistant','teachingDefinition']){
+          for(const name of ['teachingDefinition']){
             const {data}=await client.request({url:`https://cloudfunctions.googleapis.com/v2/projects/lesson-lit/locations/us-central1/functions/${name}`});
             if((data.serviceConfig?.secretEnvironmentVariables??[]).some(s=>s.key==='OPENAI_API_KEY'))throw Error(`${name}: still binds the old provider key; keys now come from Super Admin`);
             console.log(name+': no legacy provider key binding; no secret values read');

@@ -53,7 +53,6 @@ import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
-import './help/early';
 
 const PublicHome=lazy(()=>import('./public/HomePage').then(m=>({default:m.HomePage})));
 const ForTeachers=lazy(()=>import('./pages/ForTeachers').then(m=>({default:m.ForTeachers})));
@@ -66,7 +65,6 @@ const PricingPage=lazy(()=>import('./public/PricingPage').then(m=>({default:m.Pr
 const AboutPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAbout})));
 const TourPage=lazy(()=>import('./public/TourPage').then(m=>({default:m.TourPage})));
 const SchoolsPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignSchools})));
-const HelpPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignHelp})));
 const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.DesignAi})));
 
 // Pages load when they are first opened, so the first screen comes up quickly.
@@ -79,7 +77,6 @@ const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ 
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
 const CallHost = lazy(() => import('./components/Rooms').then((m) => ({ default: m.CallHost })));
-const HelpAssistant = lazy(() => import('./help/HelpAssistant').then(m => ({ default: m.HelpAssistant })));
 const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ default: m.ChatDock })));
 const TeacherTags = lazy(() => import('./components/NoticeToasts').then((m) => ({ default: m.TeacherTags })));
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
@@ -126,7 +123,6 @@ const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m =
 const ReadWriting = lazy(() => import('./pages/ReadWriting'));
 const CheckTalk = lazy(() => import('./pages/CheckTalk'));
 const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
-const FeatureDiscovery = lazy(() => import('./discovery/FeatureDiscovery').then(m => ({ default: m.FeatureDiscovery })));
 
 // My Files used to live at /archive. Old links, bookmarks and emails still open it, with their options.
 function OldFilesAddress() {
@@ -380,7 +376,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/schools" element={<SchoolsPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/about" element={<AboutPage />} />
-          <Route path="/help" element={<HelpPage />} />
+          <Route path="/help" element={<Navigate to="/contact" replace />} />
           <Route path="/ai-and-your-teaching" element={<AiPublicPage />} />
           <Route path="/signin" element={<PublicSignIn />} />
           <Route path="/contact" element={<ContactPage />} />
@@ -463,7 +459,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
-        {[HelpAssistant, ChatDock, TeacherTags, UsageWatch, FeatureDiscovery, StartGuide, ShortcutRunner, CallHost, LiveStartWatch].map((Part, i) => (
+        {[ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch].map((Part, i) => (
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />

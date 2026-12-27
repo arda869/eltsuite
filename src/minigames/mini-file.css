@@ -37,7 +37,7 @@ html:root :is(.mini-needs, .mini-standin) .btn.primary { margin-top: 8px; height
   html:root .dp.k-minigame > .dp-bar { flex-wrap: nowrap; height: 60px; min-height: 60px; }
   html:root .dp.k-minigame > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
   html:root .dp.k-minigame > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; gap: 4px; }
-  html:root .dp.k-minigame > .dp-bar :is(.help-menu, .org-logo, .tbar-label) { display: none; }
+  html:root .dp.k-minigame > .dp-bar :is(.org-logo, .tbar-label) { display: none; }
   html:root .dp.k-minigame > .dp-bar .fcm-toggle { min-width: 36px; padding: 0 8px; justify-content: center; }
   html:root .dp.k-minigame > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
 }

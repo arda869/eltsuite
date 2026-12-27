@@ -65,7 +65,6 @@ export const ALLOWED_PATHS = new Set([
   'functions/definitions/index.js',
   'functions/games/index.js',
   'functions/games/check-connection.mjs',
-  'functions/help/index.js',
   'functions/index.js',
   'functions/learning/reports.js',
   'functions/linguistics/index.js',
@@ -167,7 +166,6 @@ export const FUNCTION_NAMES = [
   'buildLearningReport',
   'classroomGameDraft',
   'closeSpeakingAtDeadline',
-  'helpAssistant',
   'lessonAssistant',
   'prepareLessonMedia',
   'pronunciationSuggest',
@@ -385,7 +383,7 @@ export function plannedRuntime(name, functions, projectNumber, { allowNewFunctio
 // modules. Google-injected identity values, emulator settings and keys are excluded.
 const ENVIRONMENT_FLAGS = {
   ELT_AI_ENABLED: { value: 'true', modules: ['ai/assistant.js'], valid: value => /^(true|false)$/.test(value) },
-  ELT_AI_MODEL: { value: 'gpt-6.1-sol', modules: ['ai/assistant.js', 'help/index.js', 'learning/reports.js'], valid: value => /^[a-zA-Z0-9._-]{1,100}$/.test(value) },
+  ELT_AI_MODEL: { value: 'gpt-6.1-sol', modules: ['ai/assistant.js', 'learning/reports.js'], valid: value => /^[a-zA-Z0-9._-]{1,100}$/.test(value) },
   VIDEO_AI_ENABLED: { fallback: 'false', modules: ['video/index.js'], valid: value => /^(true|false)$/.test(value) },
   VIDEO_PLANNING_ENABLED: { fallback: 'true', modules: ['video/index.js'], valid: value => /^(true|false)$/.test(value) },
   ELT_CORPUS_CONNECTED: { fallback: 'false', modules: ['linguistics/index.js'], valid: value => /^(true|false)$/.test(value) },

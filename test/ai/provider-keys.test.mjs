@@ -30,7 +30,6 @@ test('OpenAI consumers explicitly clear secret bindings in the Firebase SDK depl
     '../../functions/ai/media-worker.js': ['prepareLessonMedia'],
     '../../functions/definitions/index.js': ['teachingDefinition'],
     '../../functions/games/index.js': ['classroomGameDraft'],
-    '../../functions/help/index.js': ['helpAssistant'],
     '../../functions/learning/reports.js': ['buildLearningReport'],
     '../../functions/linguistics/index.js': ['appliedLinguisticsAnalysis'],
     '../../functions/songs/index.js': ['recordingLyrics'],

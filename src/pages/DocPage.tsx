@@ -2,7 +2,6 @@ import { CantOpen } from '../components/CantOpen';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
-import { HelpMenu } from '../help/HelpMenu';
 import { MessagesButton } from '../components/MessagesButton';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
 import { usePhone } from '../lib/useMedia';
@@ -239,7 +238,6 @@ export function DocPage() {
           )}
           {tool && <span ref={setSlot} className="dp-slot xt-slot" />}
           <MessagesButton />
-          <HelpMenu />
           {profile?.role === 'teacher' && <AppsGridButton current={home.k} />}
           <AccountMenu />
         </span>

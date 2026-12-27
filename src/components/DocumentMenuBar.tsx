@@ -12,7 +12,7 @@ import { command } from '../lib/editorCommands';
 import { isMac, composing, keyHint } from '../lib/keys';
 import type { Editor } from '@tiptap/core';
 import { holdSelection } from '../editor/holdSelection';
-// One list of commands drives the menus, their keyboard shortcuts and Help → Search the menus:
+// One list of commands drives the menus, their keyboard shortcuts and Search the menus:
 // `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
 // note: a line under the label that says what the row does.
@@ -57,17 +57,16 @@ export function comboMatches(e: KeyboardEvent, combo: string): boolean {
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyHint(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
+export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
   // onShortcuts: an editor with a list of keys of its own opens that one.
-  // Help, as in Google Docs: search every command by name (Alt+/), and the keyboard shortcuts (Ctrl+/),
-  // which list these menus' shortcuts first, the same entries as here.
+  // At the end of Tools (View or Edit where there is no Tools): search every command by name (Alt+/), and the
+  // keyboard shortcuts (Ctrl+/), which list these menus' shortcuts first, the same entries as here.
   const [search, setSearch] = useState(false);
-  const given = raw.map((m) => ({ ...m, items: withHints(m.items) }));
-  const menus = [...given, { label: 'Help', items: [
+  const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
+  const menus = raw.map((m) => ({ ...m, items: withHints(m.label !== home ? m.items : [...m.items, 'sep',
     command('searchMenus', () => setSearch(true)),
     command('keyboardShortcuts', onShortcuts ?? (() => openShortcuts('menus'))),
-    ...withHints(help),
-  ] as DocumentMenuItem[] }];
+  ]) }));
   const live = useRef(menus);
   live.current = menus;
   useEffect(() => {

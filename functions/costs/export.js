@@ -1,6 +1,6 @@
 import {FieldPath,Timestamp} from 'firebase-admin/firestore';
 import {HttpsError} from 'firebase-functions/v2/https';
-import {AI_FEATURES} from '../ai/features.js';
+import {AI_FEATURES,RETIRED_AI_FEATURES} from '../ai/features.js';
 import {AI_ACTIONS,ALL_MODELS} from '../ai/models.js';
 import {RATE_CARD,PRICING_VERSION,SOURCES} from './pricing.js';
 
@@ -51,7 +51,7 @@ export function validateCostDates(data={},now=Date.now(),{maxDays=92}={}) {
  return {start,end};
 }
 export function exportAttempt(id,a,g,observedAt) {
- const feature=AI_FEATURES.find(f=>f.id===a.feature),known=integer(a.costMicroUsd)!==null;
+ const feature=[...AI_FEATURES,...RETIRED_AI_FEATURES].find(f=>f.id===a.feature),known=integer(a.costMicroUsd)!==null;
  const row={attemptId:id,generationId:identifier(a.generationId),feature:identifier(a.feature),featureLabel:feature?.label??null,internalFeature:feature?feature.internal===true:null,
  action:identifier(a.action),provider:identifier(a.provider),model:identifier(a.model),requestedModel:identifier(a.requestedModel),thinkingLevel:identifier(a.thinkingLevel),
  actorUid:identifier(a.actorUid),teacherUid:identifier(a.teacherUid),classId:identifier(a.classId),attribution:identifier(a.attribution),

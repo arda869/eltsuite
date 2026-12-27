@@ -38,7 +38,7 @@ export function ContactPage() {
             ['Who can see my learners’ work?', <>You can, and so can each learner for their own work. If you teach for a school, its admins can see its classes. <Link to="/privacy">Read how we look after information</Link>.</>],
             ['How do I delete my account?', <>Open Settings, then Delete my account. Download anything you want to keep first.</>],
           ]} />
-          <p className="ct-more">Can’t find your answer? <Link to="/help">Go to Help</Link>, or email us.</p>
+          <p className="ct-more">Can’t find your answer? <a href={`mailto:${MAIL}`}>Email us</a>.</p>
         </section>
       </main>
     </PublicLayout>

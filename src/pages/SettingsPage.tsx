@@ -1,5 +1,4 @@
 import { PageFrame } from '../components/PageFrame';
-import { TipsSetting } from '../discovery/FeatureDiscovery';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { setStartHidden, STEPS, useStart } from '../start/steps';
@@ -78,7 +77,7 @@ const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
-  : /^(Messages|Feature tips|Home)/.test(title) ? 'messages'
+  : /^(Messages|Home)/.test(title) ? 'messages'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
   : /^Pictures/.test(title) ? 'storage'
@@ -331,13 +330,6 @@ export function SettingsPage() {
         {teacher && user && (
           <Section icon="home" title="Home">
             <StartSetting uid={user.uid} />
-          </Section>
-        )}
-        {teacher && user && (
-          <Section icon="help" title="Feature tips">
-            <Row title="Tips about features" hint="A dot on Help when there’s something you haven’t tried. We count which features you use, never your lessons or your learners’ details.">
-              <TipsSetting uid={user.uid} />
-            </Row>
           </Section>
         )}
         {teacher && user && (
