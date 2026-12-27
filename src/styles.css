@@ -5841,7 +5841,7 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .dp-title:focus { outline: none; box-shadow: 0 0 0 2px var(--dp); }
 .dp-sub { font: 12.5px var(--sans); color: var(--muted); padding-left: 0; }
 .dp-acts { display: flex; gap: 8px; align-items: center; }
-.dp .btn.primary.dp-share { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
+.dp .btn.primary.dp-share:not(:disabled) { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
 .dp-main { flex: 1; display: flex; flex-direction: column; padding: 18px 18px 40px; }
 .dp-main > .cd, .dp-main > * > .cd { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .dp .cd-title { display: none; }
@@ -6535,6 +6535,8 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-box.tone-note { background: #fff4b8; box-shadow: 0 6px 16px -8px rgba(120, 90, 0, .5); }
 .pdf-box.tone-clear { background: transparent; }
 .pdf-box.tone-clear:hover, .pdf-box.tone-clear.on { box-shadow: 0 0 0 1px dashed rgba(0, 0, 0, .25); outline: 1px dashed rgba(0, 0, 0, .3); }
+/* The one that is chosen is plain to see. */
+.pdf-box.on:not(.is-answer) { outline: calc(var(--u, 1px) * 2) solid var(--app-c, var(--accent)); }
 /* Answer boxes: a slim box on the page's own gap, or a tall one to write several lines in. */
 .pdf-box.is-answer { min-height: 0; padding: 0; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px #cfcac3; }
 .pdf-layer .pdf-box.is-answer:focus-within { box-shadow: 0 0 0 3px var(--accent); }
@@ -6552,6 +6554,11 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 textarea.pdf-ans-in.tall { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; max-height: none; }
 .pdf-ans-in:is(:focus, :focus-visible, :hover, :disabled) { border: 0; outline: 0; box-shadow: none; background: transparent; }
 input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
+/* Too long for its box: the box grows over the page, as far as AnswerField says, until everything is seen. */
+.pdf-box:has(.long) { z-index: 6; width: var(--ans-w) !important; height: var(--ans-h) !important; margin-left: calc(var(--ans-x, 0px) * var(--pdf-k, 1) * var(--pdf-col, 1)); }
+.pdf-ans-said.long:not(.tall) { padding: .16em .55em; flex-wrap: wrap; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.pdf-ans-said.long .ans.wrong { flex: 0 1 auto; overflow: visible; }
+.pdf-ans-said.long > * { flex-shrink: 1; min-width: 0; }
 /* The same box where the teacher makes it: the right answer fills it, and longer ones stay inside. */
 .pdf-box.is-answer .pdf-box-body { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
 .pdf-box.is-answer .gap-node { position: static; }
@@ -6599,9 +6606,20 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 .pdf-tone.on { box-shadow: 0 0 0 2px var(--accent); }
 .pdf-x { width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
 .pdf-x:hover { background: var(--surface); color: var(--ink); }
-.pdf-size { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; border-radius: 4px; }
-.pdf-size.both { right: -10px; top: auto; bottom: -10px; width: 24px; height: 24px; border-radius: 6px; cursor: nwse-resize; }
-.pdf-box:hover .pdf-size { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* Boxes are drawn at a set width and scaled with the page: one --u is one pixel on the screen. */
+.pdf-box { --u: calc(1px / (var(--pdf-k, 1) * var(--pdf-col, 1))); }
+/* A box is moved by any of its edges, and made wider or narrower from both sides. */
+.pdf-edge { position: absolute; z-index: 2; cursor: move; touch-action: none; }
+.pdf-edge.top, .pdf-edge.bottom { left: calc(var(--u) * -7); right: calc(var(--u) * -7); height: calc(var(--u) * 11); }
+.pdf-edge.left, .pdf-edge.right { top: 0; bottom: 0; width: calc(var(--u) * 11); }
+.pdf-edge.top { top: calc(var(--u) * -7); } .pdf-edge.bottom { bottom: calc(var(--u) * -7); }
+.pdf-edge.left { left: calc(var(--u) * -7); } .pdf-edge.right { right: calc(var(--u) * -7); }
+.pdf-size { position: absolute; z-index: 3; right: calc(var(--u) * -8); top: 50%; width: calc(var(--u) * 16); height: min(100%, calc(var(--u) * 32)); transform: translateY(-50%); cursor: ew-resize; touch-action: none; }
+.pdf-size.left { right: auto; left: calc(var(--u) * -8); }
+.pdf-size.both { right: calc(var(--u) * -10); top: auto; bottom: calc(var(--u) * -10); width: calc(var(--u) * 20); height: calc(var(--u) * 20); transform: none; cursor: nwse-resize; }
+.pdf-size::after { content: ''; position: absolute; inset: 0 calc(var(--u) * 5); border-radius: calc(var(--u) * 3); background: #fff; box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--accent); opacity: 0; }
+.pdf-size.both::after { inset: calc(var(--u) * 4); }
+.pdf-box:is(:hover, :focus-within, .on, .writing) > .pdf-size::after { opacity: 1; }
 .pdf-mark { position: absolute; border-radius: 2px; mix-blend-mode: multiply; }
 .pdf-mark.on { outline: 2px solid var(--accent); }
 .pdf-mark.draft { pointer-events: none; }
@@ -7892,6 +7910,7 @@ html:root .is-sized :is(.ProseMirror, .cd-view, .pg-hf) table:is(.look-simple, :
 .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: pointer; transform-origin: 0 0; }
 .textLayer span.markedContent { top: 0; height: 0; }
 .textLayer ::selection { background: rgba(60, 120, 230, .28); }
+.textLayer br { left: -100px; } /* chosen with the words, for the line it ends in what is copied, and never seen */
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
 .pdf-sw.mine { outline: 2px solid var(--paper); box-shadow: 0 0 0 3px currentColor; }
 /* PDF: units, and choosing pages for a lesson */

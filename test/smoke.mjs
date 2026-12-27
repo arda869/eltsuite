@@ -28,6 +28,7 @@ import { copyGoesOn } from './copy-goes-on.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
+import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStaysOut, toolsStayOn, wordsOnPage } from './pdf-pages-journey.mjs';
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
@@ -2122,6 +2123,13 @@ const J = {
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
+  'PDF pages: words are chosen, copied, highlighted, commented on and changed from one menu': async b => { const s = await session(b); return wordsOnPage(s, BASE); },
+  'PDF pages: a highlight and a drawing are changed in the pane, and go as one': async b => { const s = await session(b); return changeWhatIsMade(s, BASE); },
+  'PDF pages: tools stay on, a box moves by its edge, Undo stays put, and a page number is typed': async b => { const s = await session(b); return toolsStayOn(s, BASE); },
+  'PDF pages: small pictures show what was added, and a page says it is opening': async b => { const s = await session(b); return pagesShown(s, BASE); },
+  'PDF pages: what a teacher took out never shows to a learner': async b => { const s = await session(b); return takenOutStaysOut(s, BASE); },
+  'PDF pages: highlight, text box and comment without a mouse': async b => { const s = await session(b); return pagesByKeyboard(s, BASE); },
+  'PDF pages: an upload that stopped is no PDF, and can be done again': async b => { const s = await session(b); return halfUpload(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);

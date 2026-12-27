@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { BOX_W } from './PdfStack';
 
 // The learner's own words in an answer box on a PDF's page. They are as large as the box allows; longer ones get
-// a little smaller, and after that the box scrolls. Nothing is ever drawn outside it.
+// a little smaller. For an answer too long even for that the box grows over the page: a gap to the side, and a tall
+// box or a marked answer down. Nothing anybody wrote is ever cut off.
 
 const SMALLEST = 0.72;
 /** The largest size, no smaller than SMALLEST of `size`, at which everything in `el` is in view. */
@@ -10,11 +12,29 @@ function useFit(size: number, watch: unknown) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fits = () => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1;
+    // A wrong answer gives way to the right one beside it, so its own words are looked at too.
+    const whole = (e: Element) => e.scrollWidth <= e.clientWidth + 1, fits = () => whole(el) && el.scrollHeight <= el.clientHeight + 1 && [...el.querySelectorAll('.ans')].every(whole);
     const fit = () => {
+      const box = el.closest<HTMLElement>('.pdf-box'), page = el.closest<HTMLElement>('.pdf-stack');
       let at = 1;
       el.style.fontSize = `${size}px`;
+      el.classList.remove('long');
+      for (const k of ['--ans-w', '--ans-h', '--ans-x']) box?.style.removeProperty(k);
       while (!fits() && at > SMALLEST) { at = Math.max(SMALLEST, at - 0.04); el.style.fontSize = `${size * at}px`; }
+      if (fits() || !box || !page || !box.offsetWidth) return;
+      // In the box's own pixels: how much of the page there is on each side of it.
+      const b = box.getBoundingClientRect(), p = page.getBoundingClientRect(), k = b.width / box.offsetWidth, right = (p.right - b.left) / k - 12, left = (b.left - p.left) / k - 12;
+      const wide = box.offsetWidth, high = box.offsetHeight, grow = (w: number, h: number) => { box.style.setProperty('--ans-w', `${w}px`); box.style.setProperty('--ans-h', `${h}px`); };
+      let w = wide;
+      if (!el.classList.contains('tall')) {
+        const need = Math.ceil([...el.children].reduce((n, c) => n + c.scrollWidth + size, 0) || el.scrollWidth) + size;
+        w = Math.max(wide, Math.min(need, right + Math.max(0, left), BOX_W * 0.7));
+        if (w > right) box.style.setProperty('--ans-x', `${right - w}px`);
+      }
+      grow(w, high);
+      el.classList.add('long');
+      if (el instanceof HTMLInputElement) return;
+      grow(w, Math.max(high, Math.min(el.scrollHeight + 4, (p.bottom - b.top) / k - 12)));
     };
     fit();
     let on = true;

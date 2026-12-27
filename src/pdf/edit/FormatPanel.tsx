@@ -1,24 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { keyLabel } from '../../lib/keys';
-import { INK_COLORS } from '../colours';
+import { WordControls } from '../screen/WordControls';
 import { SHIPPED } from './fontChoice';
 import { regap } from './gaps';
 import { textOf, wordChanges } from './runs';
 import { wasOf } from './scan';
 import { CLASH, toggle } from './TextLayer';
-import type { Align } from './blocks';
 import type { TextEditing } from './useTextEditing';
 
 // The controls for the block being changed. It stands on its own, so it can go in any side panel.
 
 const Ic = ({ d, size = 17 }: { d: string; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
-const COLOURS = [...INK_COLORS.filter((c) => c.k !== 'amber'), { k: 'red', c: '#a4473b', label: 'Red' }, { k: 'green', c: '#3f7a4f', label: 'Green' }, { k: 'white', c: '#ffffff', label: 'White' }];
-const ALIGN: { k: Align; label: string; d: string }[] = [
-  { k: 'left', label: 'Align left', d: 'M4 6h16M4 10h10M4 14h16M4 18h8' },
-  { k: 'center', label: 'Centre', d: 'M4 6h16M7 10h10M4 14h16M8 18h8' },
-  { k: 'right', label: 'Align right', d: 'M4 6h16M10 10h10M4 14h16M12 18h8' },
-  { k: 'justify', label: 'Justify', d: 'M4 6h16M4 10h16M4 14h16M4 18h16' },
-];
 const PROBLEM: Record<string, string> = {
   restricted: 'Whoever made this PDF has locked it, so its words can’t be changed. You can still add text boxes, highlights and comments on top.',
   encrypted: 'This PDF is protected with a password, so its words can’t be changed. You can still add text boxes, highlights and comments on top.',
@@ -26,7 +17,7 @@ const PROBLEM: Record<string, string> = {
   damaged: 'Part of this PDF is damaged, so we can’t change its words safely. You can still add text boxes, highlights and comments on top.',
 };
 
-export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onClean }: { onClean?: () => void; reading?: boolean; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
+export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onTextBox, onClean }: { /** Learners who can edit never read what the words were before: answers may have been taken out. */ sees?: boolean; onClean?: () => void; reading?: boolean; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
   const cur = te.near.includes(te.chosen?.page ?? -1) ? te.pages[te.chosen!.page] : undefined;
   const here = te.pages[te.cur];
   return (
@@ -37,7 +28,7 @@ export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onCle
           <p>{PROBLEM[te.problem] ?? 'We couldn’t read the words of this PDF just now. Check your connection and try again. Your PDF is safe.'}</p>
           {!PROBLEM[te.problem] && <button type="button" className="btn small-btn" onClick={te.setProblemAgain}>Try again</button>}
         </div>
-      ) : te.block && te.draft ? <Paragraph te={te} /> : te.picture && cur ? <PictureControls te={te} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
+      ) : te.block && te.draft ? <Paragraph te={te} sees={sees} /> : te.picture && cur ? <PictureControls te={te} sees={sees} /> : !here ? <p className="pte-lead" role="status">Finding the words on this page…</p>
         : here.kind === 'scan' && (!here.read || !here.blocks.length || (here.conf ?? 100) < POOR) ? (
           <div className="pte-say" role="status">
             {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan: a picture of a page. Read the text first, then you can change its words.'}</p>
@@ -55,7 +46,7 @@ export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onCle
         ) : <p className="pte-lead">Click any words on the page and type. If they get too long for their place, we make the letters a little smaller.</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
-          {te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
+          {sees && te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
           <p className="hint">The PDF you uploaded is kept as it was, and people you share this file with may still be able to get it. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture, under the cover. ' : ''}Don’t use Edit text to hide private details.</p>
         </footer>
       )}
@@ -64,7 +55,7 @@ export function FormatPanel({ te, onClose, onReadText, reading, onTextBox, onCle
 }
 
 const POOR = 50; // how surely a page was read, out of 100, before its lines are worth clicking
-function Paragraph({ te }: { te: TextEditing }) {
+function Paragraph({ te, sees }: { te: TextEditing; sees: boolean }) {
   const b = te.block!, d = te.draft!, r = te.look()!;
   const [old, setOld] = useState<string | null>(null);
   const { original } = te;
@@ -90,34 +81,16 @@ function Paragraph({ te }: { te: TextEditing }) {
           {!none.length && clash !== 'picture' && <button type="button" className="btn small-btn" onMouseDown={keep} onClick={() => void te.fit()}>Make it fit</button>}
         </div>
       )}
-      {b.scan && seen && <><h3>On the page</h3><img className="pte-seen" src={seen} alt={`The scanned line: ${wasOf(b.scan)}`} />{b.scan.unsure && !b.scanEdit && <p className="hint">We may have read this line wrongly. Check it against the scan.</p>}</>}
+      {sees && b.scan && seen && <><h3>On the page</h3><img className="pte-seen" src={seen} alt={`The scanned line: ${wasOf(b.scan)}`} />{b.scan.unsure && !b.scanEdit && <p className="hint">We may have read this line wrongly. Check it against the scan.</p>}</>}
       <h3>{b.scan ? 'This line' : 'This paragraph'}</h3>
       <select aria-label="Font" value={r.font ?? ''} onChange={(e) => te.dress({ f: e.target.value || undefined })}>
         <option value="">{b.scan ? 'Like the scan' : 'The page’s own font'}</option>
         {SHIPPED.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
       </select>
-      <div className="pte-row">
-        <span className="pte-size" role="group" aria-label="Size">
-          <button type="button" aria-label="Smaller" onMouseDown={keep} onClick={() => size(-1)}><Ic d="M6 12h12" size={14} /></button>
-          <output aria-label="Size">{+r.size.toFixed(1)}</output>
-          <button type="button" aria-label="Bigger" onMouseDown={keep} onClick={() => size(1)}><Ic d="M6 12h12M12 6v12" size={14} /></button>
-        </span>
-        <span className="pte-btns" role="group" aria-label="Style">
-          <button type="button" className={r.bold ? 'on' : ''} aria-pressed={r.bold} aria-label="Bold" data-tip={`Bold (${keyLabel('Mod+B')})`} onMouseDown={keep} onClick={() => toggle(te, 'b')}><b>B</b></button>
-          <button type="button" className={r.italic ? 'on' : ''} aria-pressed={r.italic} aria-label="Italic" data-tip={`Italic (${keyLabel('Mod+I')})`} onMouseDown={keep} onClick={() => toggle(te, 'i')}><i>I</i></button>
-          <button type="button" className={r.u ? 'on' : ''} aria-pressed={r.u} aria-label="Underline" data-tip={`Underline (${keyLabel('Mod+U')})`} onMouseDown={keep} onClick={() => toggle(te, 'u')}><u>U</u></button>
-        </span>
-      </div>
-      <div className="pte-row pte-cols" role="group" aria-label="Colour">
-        <button type="button" className={'pdf-sw ink' + (!r.colour ? ' on' : '')} aria-pressed={!r.colour} style={{ background: r.own }} aria-label="The page’s own colour" data-tip="The page’s own colour" onMouseDown={keep} onClick={() => te.dress({ c: undefined })} />
-        {COLOURS.map((c) => <button key={c.k} type="button" className={'pdf-sw ink' + (r.colour === c.c ? ' on' : '')} aria-pressed={r.colour === c.c} style={{ background: c.c }} aria-label={c.label} data-tip={c.label} onMouseDown={keep} onClick={() => te.dress({ c: c.c })} />)}
-      </div>
-      {!b.scan && <><div className="pte-btns" role="radiogroup" aria-label="Alignment">
-        {ALIGN.map((a) => <button key={a.k} type="button" role="radio" aria-checked={d.align === a.k} className={d.align === a.k ? 'on' : ''} aria-label={a.label} data-tip={a.label} onMouseDown={keep} onClick={() => te.shape({ align: a.k })}><Ic d={a.d} /></button>)}
-      </div>
-      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label></>}
+      <WordControls look={{ size: r.size, bold: r.bold, italic: r.italic, u: r.u, colour: r.colour, align: d.align }} own={{ c: r.own, label: 'The page’s own colour' }} onSize={size} toggle={(k) => toggle(te, k)} onColour={(c) => te.dress({ c })} onAlign={b.scan ? undefined : (align) => te.shape({ align })} />
+      {!b.scan && <>      <label className="pte-lines"><span>Space between lines</span><select value={spacing} onChange={(e) => te.shape({ lead: +e.target.value * b.size })}>{spaces.map((s) => <option key={s} value={s}>{short(s)}</option>)}</select></label></>}
       {note && <p className="pte-font" role="status">{note.missing.length ? `This PDF doesn’t have ${note.missing.length === 1 ? 'the letter' : 'the letters'} ${note.missing.slice(0, 4).map((c) => `“${c}”`).join(', ')} in its font. We’ve used a close match, ${note.to}, for this paragraph.` : `We’ve used ${note.to}, a close match for this PDF’s font.`}</p>}
-      {(changes.length > 0 || b.edit || b.scanEdit) && (
+      {sees && (changes.length > 0 || b.edit || b.scanEdit) && (
         <>
           <h3>You changed</h3>
           <div className="pte-changed">
@@ -132,7 +105,7 @@ function Paragraph({ te }: { te: TextEditing }) {
   );
 }
 
-function PictureControls({ te }: { te: TextEditing }) {
+function PictureControls({ te, sees }: { te: TextEditing; sees: boolean }) {
   const p = te.picture!, page = te.chosen!.page, pick = useRef<HTMLInputElement>(null);
   return (
     <>
@@ -142,7 +115,7 @@ function PictureControls({ te }: { te: TextEditing }) {
         <button type="button" className="btn small-btn" onClick={() => pick.current?.click()}>Replace</button>
         <button type="button" className="btn small-btn" onClick={() => te.dropPicture(p, page)}>Delete</button>
       </div>
-      {p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Put it back as it was</button>}
+      {sees && p.edit && <button type="button" className="btn link small pte-del" onClick={te.putBack}>Put it back as it was</button>}
       <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Choose a picture" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void te.replacePicture(p, page, f); }} />
     </>
   );

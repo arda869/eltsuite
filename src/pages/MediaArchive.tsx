@@ -129,7 +129,9 @@ const inClasses = (f: string) => f === CLASSES || f.startsWith(CLASSES + '/');
 const dlName = (d: SharedDoc) => { const x = extOf(d.file?.name ?? ''); return !x || d.title.toLowerCase().endsWith('.' + x) ? d.title : `${d.title}.${x}`; };
 // A lesson is one of three types (online when it was made before types); self-practice and older exams have none.
 const modeOfEntry = (e: Entry) => (e.kind !== 'lesson' ? null : e.cls ? modeOfItem(e.cls) : modeOfItem(e.doc));
-const kindOf = (e: Entry) => { if (e.project) return 'Video being made'; const m = modeOfEntry(e); return e.doc && isImageFile(e.doc) ? 'Picture' : m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
+/** Its upload stopped, or is still going: there is nothing in it to use or send yet. */
+const notWhole = (e: Entry) => e.doc?.uploadStatus === 'uploading';
+const kindOf = (e: Entry) => { if (e.project) return 'Video being made'; if (notWhole(e)) return 'Upload not finished'; const m = modeOfEntry(e); return e.doc && isImageFile(e.doc) ? 'Picture' : m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
 const placeOf = (f: string) => ['My Files', ...f.split('/').filter(Boolean)].join(' › ');
 const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? (e.cls?.type ?? e.doc?.ltype) : undefined);
 const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: (d.kind in KIND_LABEL ? d.kind : 'file') as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
@@ -766,6 +768,12 @@ export function MediaArchive() {
         ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline lesson', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
         { label: 'Share…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
+    if (en.doc && notWhole(en))
+      return [
+        { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
+        'sep',
+        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
+      ];
     if (en.doc)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
@@ -1388,7 +1396,7 @@ export function MediaArchive() {
               ...Object.entries(oneEntry.doc.members ?? {}).map(([id, m]) => ({ id, name: m.name, can: ROLES.find((r) => r.k === m.role)?.label })),
               ...Object.entries(oneEntry.doc.classes ?? {}).map(([id, c]) => ({ id, name: c.name, can: 'The whole class' })),
             ]} owner={{ id: oneEntry.doc.owner, name: oneEntry.doc.owner === uid ? 'You' : oneEntry.doc.ownerName }}
-            onOpen={() => openE(oneEntry)} onShare={() => setSharing(oneEntry.doc!)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)} />
+            onOpen={() => openE(oneEntry)} onShare={notWhole(oneEntry) ? undefined : () => setSharing(oneEntry.doc!)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)} />
         )}
         {pane && oneEntry?.task && <TaskDetail key={oneEntry.key} task={oneEntry.task} onOpen={() => openE(oneEntry)} onDownload={() => downloadTask(oneEntry.task!)} onRemove={() => void removeE([oneEntry])} onClose={() => setDetails(false)} />}
         {pane && oneEntry && (oneEntry.hand || oneEntry.project) && (

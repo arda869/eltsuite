@@ -10,11 +10,13 @@ import { joinLines, keepUnsent, scrollerOf, unsentIn, type Box, type Place } fro
 
 // A PDF's comments on its pages: on words chosen with Select, or on the place pressed with Comment.
 
-type Props = { talk: FileTalk; stack: HTMLElement; pages: PageSize[]; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void; placing: boolean; onPlaced: () => void };
+type Props = { talk: FileTalk; stack: HTMLElement; pages: PageSize[]; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void; /** Comment is on: each press on a page puts one there, until another tool is chosen. */ placing: boolean };
+/** Comment, chosen while words are: the comment is on them. */
+export const COMMENT_WORDS = 'll:pdf-comment-words';
 /** Where a comment is, in words, for the list. */
 export const pdfWhere = (trail: Trail, rev: number) => (c: FileComment) => { const s = spotNow(c, trail, rev); return s ? `On page ${s.page + 1}` : c.spot ? 'On a page that was deleted' : 'About the whole PDF'; };
 
-export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placing, onPlaced }: Props) {
+export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placing }: Props) {
   const { list, me, canWrite } = talk, key = 'file:' + talk.d.id, { notes, people, post, acts } = fileTalk(talk, pdfWhere(trail, rev));
   const [draft, setDraft] = useState<{ n: number; quote: string; spot: Spot } | null>(null), [text, setTextNow] = useState(() => unsentIn({ key }, 'draft')), [chosen, setChosen] = useState<{ quote: string; lines: Box[] } | null>(null);
   const setText = (t: string) => { keepUnsent({ key }, 'draft', t); setTextNow(t); };
@@ -41,6 +43,7 @@ export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placin
     start(chosen.quote, { page: first.page, x: first.x, y: first.y, lines });
   };
   useEffect(() => { const f = (e: KeyboardEvent) => { if (!e.repeat && pressed(e, 'comment', stack) && chosen) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
+  useEffect(() => { const f = () => begin(); window.addEventListener(COMMENT_WORDS, f); return () => window.removeEventListener(COMMENT_WORDS, f); });
   const boxes = (s: Spot): Box[] => {
     const r = stack.getBoundingClientRect(), one = (x: number, y: number) => { const p = toStack(pages, s.page, x, y); return { left: r.left + (p.left / 100) * r.width, top: r.top + (p.top / 100) * r.height }; };
     if (s.lines?.length) return s.lines.map((l) => { const a = one(l.x, l.y), z = one(l.x + l.w, l.y + l.h); return { left: a.left, top: a.top, right: z.left, bottom: z.top }; });
@@ -55,12 +58,12 @@ export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placin
     linesOf: (id) => { const s = id === 'draft' ? draft?.spot : spots.get(id); return s ? boxes(s) : []; },
     ground: () => {
       const wraps = [...stack.querySelectorAll('.pdf-pagewrap')].map((e) => e.getBoundingClientRect()), sheet = wraps[0] ?? stack.getBoundingClientRect(), side = scroller.current?.getBoundingClientRect(), limit = Math.min(document.documentElement.clientWidth, side?.right ?? 1e5);
-      return { sheet, text: { left: sheet.left + sheet.width * .08, right: sheet.right - sheet.width * .08, top: sheet.top, bottom: sheet.bottom }, limit, view: { left: Math.max(8, side?.left ?? 8), right: limit - 8 } };
+      return { sheet, text: { left: sheet.left + sheet.width * .08, right: sheet.right - sheet.width * .08, top: sheet.top, bottom: sheet.bottom }, limit, view: { left: Math.max(8, side?.left ?? 8), right: window.innerWidth > 1100 ? document.documentElement.clientWidth - 8 : limit - 8 } }; // on a wide screen it stands beside the page, over the pane, and never on the words
     },
     typing: {}, setTyping: () => {}, back: () => {},
   };
   return <>
-    {placing && <div className="cx-catch" onPointerDown={(e) => { e.preventDefault(); start('', frac(e.clientX, e.clientY)); onPlaced(); }} aria-label="Click where the comment goes" />}
+    {placing && <div className="cx-catch" onPointerDown={(e) => { if (e.button) return; e.preventDefault(); if (draft && text.trim()) return; /* the one being written is put away first */ start('', frac(e.clientX, e.clientY)); }} aria-label="Click where the comment goes" />}
     <OnPage place={place} host={stack} scroller={scroller.current} />
   </>;
 }
