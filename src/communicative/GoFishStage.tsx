@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { TalkButton } from '../components/TalkButton';
 import { canDraw } from '../lib/canDraw';
+import { zoomOf } from '../lib/zoom';
 import { canHear } from '../lib/hear';
 import { firstLetters } from '../lib/nounPhrase';
 import { loadFrom, SayAloud } from '../lib/sayAloud';
@@ -50,10 +51,10 @@ const Wins = ({ n }: { n: number }) => (n ? <span className="gf-wins" title={`${
 
 type Flight = { key: string; from: DOMRect; to: DOMRect; item?: ActivityItem };
 /** One card on its way from one hand to another. */
-function Flying({ flight, root, classId, done }: { flight: Flight; root: DOMRect; classId: string; done: (key: string) => void }) {
+function Flying({ flight, root, zoom, classId, done }: { flight: Flight; root: DOMRect; /** How much larger the task is drawn. */ zoom: number; classId: string; done: (key: string) => void }) {
   const el = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const at = (r: DOMRect) => `translate(${r.left + r.width / 2 - root.left}px, ${r.top + r.height / 2 - root.top}px) translate(-50%, -50%)`;
+    const at = (r: DOMRect) => `translate(${(r.left + r.width / 2 - root.left) / zoom}px, ${(r.top + r.height / 2 - root.top) / zoom}px) translate(-50%, -50%)`;
     const mid = new DOMRect((flight.from.left + flight.to.left) / 2, Math.min(flight.from.top, flight.to.top) + Math.abs(flight.from.top - flight.to.top) * 0.35 - 12, (flight.from.width + flight.to.width) / 2, (flight.from.height + flight.to.height) / 2);
     const a = el.current?.animate?.([{ transform: `${at(flight.from)} scale(.5) rotate(-8deg)`, opacity: 0 }, { transform: `${at(mid)} scale(1) rotate(5deg)`, opacity: 1, offset: 0.45 }, { transform: `${at(flight.to)} scale(.62) rotate(0deg)`, opacity: 0.2 }], { duration: 900, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' });
     const end = () => done(flight.key);
@@ -332,7 +333,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
           <FishCard item={i} others={rest} hand={hand} want={asking} classId={classId} labels={labels} />
         </button></li>; })}</ul>
     </div>}</div>
-    {flights.length > 0 && root.current && <div className="gf-air" aria-hidden="true">{flights.map(x => <Flying key={x.key} flight={x} root={root.current!.getBoundingClientRect()} classId={classId} done={k => setFlights(all => all.filter(y => y.key !== k))} />)}</div>}
+    {flights.length > 0 && root.current && <div className="gf-air" aria-hidden="true">{flights.map(x => <Flying key={x.key} flight={x} root={root.current!.getBoundingClientRect()} zoom={zoomOf(root.current)} classId={classId} done={k => setFlights(all => all.filter(y => y.key !== k))} />)}</div>}
     <p className="sr-only" role="status" aria-live="polite">{s.phase === 'running' ? status : ''}</p>
   </div>;
 }

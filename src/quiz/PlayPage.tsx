@@ -2,6 +2,7 @@
 // Guests choose a nickname; a learner signed in to the game's class plays under their own name.
 // Live: the screen follows the teacher's game and shows everything the big screen shows.
 // At their own pace: the player moves through the questions themselves.
+import { usePhone } from '../components/phone';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { TaskRenderer } from '../components/TaskRenderer';
@@ -107,7 +108,7 @@ export function GamePlayer({ seat, live, onLeave, inline }: { seat: Seat; live: 
 
 // ---- Live: following the teacher's game ---------------------------------------------------------------
 function LivePlay({ seat, live, onLeave }: { seat: Seat; live: LiveState; onLeave: () => void }) {
-  const now = useClock(200, live.phase === 'question');
+  const now = useClock(200, live.phase === 'question'), phone = usePhone();
   const me = live.players?.[seat.pid];
   const q = live.q;
   const slide = live.slide;
@@ -177,7 +178,7 @@ function LivePlay({ seat, live, onLeave }: { seat: Seat; live: LiveState; onLeav
           <TimeBar left={left} total={q.seconds} />
           <QuestionCard q={q} classId={live.classId || ''}>{q.kind === 'task' && !mine && left > 0 && <TaskAnswer q={q} draft={draft} setDraft={setDraft} busy={busy} classId={live.classId || ''} />}</QuestionCard>
           <p className="qz-answered-line">
-            {answered} of {count} answered
+            {phone ? (!answered ? 'Nobody has answered yet' : answered === 1 ? '1 person has answered' : `${answered} people have answered`) : `${answered} of ${count} answered`}
           </p>
           {mine ? (
             <>

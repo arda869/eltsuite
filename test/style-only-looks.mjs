@@ -50,7 +50,7 @@ async function demo(style, seed, viewport = { width: 1440, height: 900 }) {
   const learner = async (task) => {
     const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(`${style}, learner: ${e.message}`)); p.setDefaultTimeout(60000);
     await p.goto(`${BASE}/dev.html?as=Mia`); await ready(p); await p.waitForFunction(() => sessionStorage.getItem('mockuid') !== 'teacher1');
-    await p.goto(`${BASE}/learn/${id}?task=${task}`); await p.locator('.task-frame .task-title').waitFor();
+    await p.goto(`${BASE}/learn/${id}?task=${task}`); await p.locator('.task-frame .task-title').or(p.getByRole('button', { name: 'Start the exam' })).first().waitFor();
     return p;
   };
   return { ctx, t, d, id, learner };
@@ -70,7 +70,9 @@ const footOrder = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => [.
 
 /** The foot's line, size and buttons: the same places in every style. */
 const footPlaces = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => { const card = f.closest('.task-frame').getBoundingClientRect(), foot = f.getBoundingClientRect(), n = Math.round, first = f.querySelector('.hint, .score, .exam-clock');
-  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, `words from ${first ? n(first.getBoundingClientRect().x - foot.x) : ''}`, ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
+  // On an upright phone the words are in the middle, where a bolder clock starts a little earlier: there their middle is compared.
+  const words = () => { if (!first) return 'words from '; const r = first.getBoundingClientRect(); return getComputedStyle(first).textAlign === 'center' ? `words around ${n(r.x + r.width / 2 - foot.x)}` : `words from ${n(r.x - foot.x)}`; };
+  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, words(), ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
 
 /** One run in one style: everything that must be the same in the others. */
 async function lesson(style) {
@@ -140,6 +142,7 @@ async function exam(style) {
   await m.setViewportSize({ width: 1440, height: 900 }); await rest(600);
   await m.getByRole('button', { name: 'Hand in the exam' }).click(); await rest(600);
   const sure = m.locator('dialog[open], [role=dialog], [role=alertdialog]').getByRole('button', { name: /Hand in/ }); if (await sure.count()) await sure.first().click();
+  await m.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
   await m.getByText('Handed in.').first().waitFor(); await rest(800); out.done = await foot(m); out.saved = await saved(m, d.classId, id);
   await ctx.close(); return out;
 }
