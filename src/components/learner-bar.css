@@ -49,3 +49,15 @@ html:root .learner-top > .right { flex: 1 1 0; display: flex; align-items: cente
 @media (prefers-reduced-motion: reduce) { .news { animation: none; } }
 /* One line under the bar: the full-width one. */
 html:root .topbar.learner-top { border-bottom-color: transparent; }
+
+/* A phone: the places are along the bottom (src/components/phone), so the bar has the way back, the name and them. */
+html[data-phone] .topbar.learner-top { gap: 4px; padding-inline: max(12px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); }
+html[data-phone] .learner-top > .right { flex: none; gap: 0; }
+html[data-phone] .learner-top .suite-title { max-width: none; }
+html[data-phone] .learner-top .account-anchor > .avatar { position: relative; margin: 4px; }
+html[data-phone] .learner-top .account-anchor > .avatar::after { content: ''; position: absolute; inset: -4px; }
+.lb-in { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); cursor: pointer; }
+.lb-in.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text); }
+.lb-in:disabled { opacity: .5; }
+.lb-in:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.lb-in > i { position: absolute; top: 7px; right: 6px; width: 10px; height: 10px; box-sizing: border-box; border: 1px solid var(--paper); border-radius: 50%; background: #9c6644; }

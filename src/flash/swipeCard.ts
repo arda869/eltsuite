@@ -10,6 +10,7 @@ export function useCardSwipe(ref: RefObject<HTMLElement>, on: boolean, { can, do
     const place = ref.current, fc = place?.querySelector<HTMLElement>('.fc');
     if (!place || !fc) return;
     fc.style.translate = d ? `${d}px 0` : ''; fc.style.rotate = d && !lessMotion() ? `${d / 28}deg` : '';
+    place.style.setProperty('--dx', `${d}px`); place.style.setProperty('--turn', fc.style.rotate || '0deg');
     place.style.setProperty('--sure', String(Math.min(1, Math.abs(d) / 90)));
     if (d) place.dataset.going = d > 0 ? 'right' : 'left'; else delete place.dataset.going;
   };

@@ -258,26 +258,33 @@ export function useBackCloses(open: boolean, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const me = { close: () => now.current() };
-    if (!overs.length) window.addEventListener('popstate', wentBack);
+    window.addEventListener('popstate', wentBack);
     overs.push(me);
     if (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
     return () => {
       const i = overs.indexOf(me);
       if (i < 0) return; // Back closed it
       overs.splice(i, 1);
-      window.setTimeout(() => {
-        if (!overs.length) window.removeEventListener('popstate', wentBack);
-        const spare = steps() - overs.length;
-        if (spare > 0) history.go(-spare);
-      }, 0);
+      window.setTimeout(tidy, 0);
     };
   }, [open]);
 }
 const overs: { close: () => void }[] = [];
 const steps = () => Number(history.state?.over) || 0;
+// The browser goes back a moment after it is asked. Until then these are the steps we asked it to take ourselves, so
+// they are not asked for twice, and don't close what was opened in the meantime (the next picture).
+let going = 0;
+function tidy() {
+  const spare = steps() - going - overs.length;
+  if (spare > 0) { going += spare; history.go(-spare); }
+}
 function wentBack() {
+  if (going) {
+    going = 0;
+    if (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
+    return;
+  }
   for (const n = steps(); overs.length > n;) overs.pop()!.close();
-  if (!overs.length) window.removeEventListener('popstate', wentBack);
 }
 
 /** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */
