@@ -28,6 +28,9 @@ export function rowsWillMove(rows: string) {
     stop();
     // Another list altogether: a folder opened, or another part of the app.
     if (!now.some((r) => was.has(r)) && now.length) return;
+    // What has gone first, so the page is laid out once for everything measured after it.
+    let gone = 0;
+    for (const [r, { at, host }] of was) if (!r.isConnected && host?.isConnected && seen(at.top, at.bottom) && gone++ < 12) leaveFrom(r, at, host);
     const { left, top } = root.getBoundingClientRect(), dx = left - home.left, dy = top - home.top;
     const places = now.map((r) => r.getBoundingClientRect());
     let n = 0;
@@ -40,8 +43,6 @@ export function rowsWillMove(rows: string) {
       n++;
       moving.push(r.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move }));
     });
-    let gone = 0;
-    for (const [r, { at, host }] of was) if (!r.isConnected && host?.isConnected && seen(at.top, at.bottom) && gone++ < 12) leaveFrom(r, at, host);
     stop = () => { moving.forEach((a) => a.cancel()); stop = () => {}; };
   });
   watch.observe(root, { childList: true, subtree: true });
