@@ -114,3 +114,9 @@ test('a wrong answer says what is lost and what is still kept', () => {
   assert.match(said(['R', 'W']), /^The answer is “right\d”\. Your coins are gone\. Start again with 100\.$/);
   assert.match(said(['R', 'R', 'keep', 'R', 'W']), /^The answer is “right\d”\. This pile is gone\. You still have the 400 coins you kept\. Start again with 100\.$/);
 });
+test('the jars of the Simple look stay under the bunting, whatever is in them', async () => {
+  const o = await build({ stdin: { contents: "export { SHELF } from './src/minigames/prizeScene.ts'", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' }), { SHELF } = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].text).toString('base64'));
+  // A jar is 1.3 times as high as it is wide, with 18 more for its lid.
+  for (const [, w] of SHELF.J) assert.ok(SHELF.LINE - w * 1.3 - 18 >= SHELF.BUNTING + 12, `a jar ${w} wide touches it`);
+  SHELF.J.forEach(([x, w], i) => i && assert.ok(x - w / 2 > SHELF.J[i - 1][0] + SHELF.J[i - 1][1] / 2 + 8, 'two jars touch'));
+});

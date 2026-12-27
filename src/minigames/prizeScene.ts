@@ -43,3 +43,5 @@ export function between(places: (i: number) => [number, number], on: number, hig
   const a = Math.floor(on), t = on - a; if (t < 0.002) return places(a); const p = places(a), q = places(a + 1);
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + Math.sin(t * Math.PI) * high];
 }
+/** The shelf and its jars (across, how wide, how many coins), and how low the bunting hangs. The largest jar, with its lid, stays under that. */
+export const SHELF = { LINE: 338, BUNTING: 66 + 19 + 30, J: [[196, 56, 1], [270, 66, 2], [354, 80, 4], [456, 100, 8], [582, 122, 16], [770, 144, 26]] } as const;
