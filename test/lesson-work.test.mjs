@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lib[\\/]firebase\.ts$/ }, () => ({ contents: 'export const db={},app={},rtdb={},auth={},storage={};' })); } };
 const out = await build({ stdin: { contents: "export { itemResult, itemProgress, timeInClass, statusText, learnerStatusText } from './src/lib/reports.ts'; export * from './src/lib/lessonWork.ts'; export { parentLinkSays } from './src/lib/recap.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [stub], logLevel: 'error', banner: { js: "import { createRequire } from 'module'; const require = createRequire('" + import.meta.url + "');" } });
-const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const { itemResult, itemProgress, timeInClass, statusText, learnerStatusText, parentLinkSays, lessonWork, sameWork, tasksDone, tasksSay } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 
 const doc = (...content) => ({ type: 'doc', content: [{ type: 'paragraph', content }] });
 const read = doc({ type: 'text', text: 'Read this.' }), gap = (id) => doc({ type: 'gap', attrs: { id, answers: ['a'] } }), reflect = (id) => ({ type: 'doc', content: [{ type: 'reflect', attrs: { id } }] });
@@ -32,6 +32,13 @@ test('a task that saves by itself is done when it is answered', () => {
   assert.equal(itemResult(item, [mia('a')], 'M').status, 'in-progress');
   assert.equal(itemResult(item, [mia('a'), mia('b', { checked: false, responses: { h: 'x' } })], 'M').status, 'submitted');
   assert.deepEqual(lesson({ id: 'r', content: reflect('q') }).work.units, [{ t: ['r'], own: 1 }]);
+});
+test('a learner’s count is said one way, without tasks that are closed or only on paper', () => {
+  const units = lesson({ id: 'a', content: gap('g') }, { id: 'b', content: gap('h'), afterCheck: 'none' }, { id: 'c', content: gap('k') }, { id: 'p', content: gap('p'), print: { show: 'paper' } }, { id: 'r', content: read }).work.units;
+  const answers = [mia('a'), mia('b', { checked: false, responses: { h: 'x' } })];
+  assert.deepEqual(tasksDone(units, answers, 'M'), { done: 2, of: 3 }, 'one that saves by itself counts');
+  assert.deepEqual(tasksDone(units, answers, 'M', ['c']), { done: 2, of: 2 });
+  assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done']);
 });
 test('a lesson that doesn’t say, or a copy that says it of the first one, is counted as before', () => {
   const item = lesson({ id: 'a', content: read }, { id: 'b', content: gap('g') });

@@ -37,9 +37,18 @@ import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { itemResult, learnerStatusText, useMyAnswersState } from '../lib/reports';
+import { tasksSay } from '../lib/lessonWork';
+import { useTasksDone } from '../lib/learnerCount';
+import type { AnswerDoc } from '../lib/tasks';
 
 function whenText(at: number) {
   return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
+}
+
+/** “4 of 5 tasks are done”, as the end of the lesson says it. `or`: what to say while that isn't known. */
+function TasksDone({ classId, item, answers, learnerId, or = '' }: { classId: string; item: Item; answers: AnswerDoc[]; learnerId: string; or?: string }) {
+  const n = useTasksDone(classId, item, answers, learnerId);
+  return <>{n?.of ? tasksSay(n) : or}</>;
 }
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
@@ -256,7 +265,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
               <span className="lh-carry-title">{carryOn.i.title}</span>
               <span className="hint">
-                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.r.tasksTotal <= 1 ? learnerStatusText(carryOn.i, carryOn.r) : `${carryOn.r.tasksDone} of ${carryOn.r.tasksTotal} tasks checked`}
+                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : <TasksDone classId={classId} item={carryOn.i} answers={answers} learnerId={learnerId ?? ''} or={learnerStatusText(carryOn.i, carryOn.r)} />}
                 {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
@@ -284,7 +293,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                         {learnerStatusText(i, r)}
                         {r.late ? ' · late' : ''}
                       </span>
-                      {r.status === 'in-progress' && r.tasksTotal > 1 && <span className="hint">{r.tasksDone} of {r.tasksTotal} tasks</span>}
+                      {r.status === 'in-progress' && i.type !== 'exam' && <span className="hint"><TasksDone classId={classId} item={i} answers={answers} learnerId={learnerId ?? ''} /></span>}
                     </span>
                   </li>
                 ))}

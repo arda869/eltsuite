@@ -38,11 +38,11 @@ async function answersAndHands(s, BASE) {
   const shown = () => M.locator('.task-frame .reveal-ans').allInnerTexts().then((x) => x.map((t) => t.trim()));
   await T.locator('.frame-foot, .task-frame').first().click({ position: { x: 5, y: 5 } }).catch(() => {});
   for (let n = 1; n <= SHOWN.length; n++) {
-    await T.keyboard.press('r');
+    await T.keyboard.press('Shift+R');
     await until(M, `after ${n} answers one at a time`, async () => (await shown()).length === n);
     assert.deepEqual(await shown(), SHOWN.slice(0, n).map((q) => q.says));
   }
-  await T.keyboard.press('r'); await until(M, 'the answers did not hide again', async () => !(await shown()).length);
+  await T.keyboard.press('h'); await until(M, 'the answers did not hide again', async () => !(await shown()).length);
   await T.getByRole('button', { name: 'Show the answers' }).first().click();
   await until(M, 'not every answer is shown', async () => (await shown()).length === SHOWN.length);
   // A hand up belongs to this lesson.
