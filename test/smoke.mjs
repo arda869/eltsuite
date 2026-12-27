@@ -10647,7 +10647,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, s.demo);
     await s.p.goto(BASE + '/learn/' + s.demo.itemId);
-    const toggle = s.p.getByRole('button', { name: /Tasks Two-part practice/ });
+    const toggle = s.p.getByRole('button', { name: /^Task 1 of 2/ });
     await toggle.waitFor();
     if (await toggle.getAttribute('aria-expanded') !== 'false') throw Error('Mobile tasks should start collapsed.');
     if (await s.p.locator('#learner-task-list').isVisible()) throw Error('Task list is visible before expanding.');
