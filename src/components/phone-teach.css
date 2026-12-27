@@ -1,0 +1,97 @@
+/* Teaching live from a phone (PhoneTeach.tsx): everything pressed in a lesson is along the bottom, under the thumb. On its
+   side the same things stand in a rail at the right. Nothing here is on a computer or a tablet. */
+html[data-phone-teach] { --pt-rail: 0px; }
+.pt-bar { position: fixed; inset: auto 0 0; z-index: 48; box-sizing: border-box; height: var(--phone-bar); padding: 6px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: flex-start; gap: 2px; background: var(--paper); border-top: 1px solid var(--hair); }
+.pt-bar > button { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; min-width: 48px; height: 54px; padding: 0 4px; border: 1.5px solid transparent; border-radius: 14px; background: none; color: var(--muted); font: 500 12.5px/1 var(--sans); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pt-bar > button:active:not(:disabled) { background: var(--menu-hover); }
+.pt-bar > button:disabled { opacity: .5; cursor: default; }
+.pt-bar > button:focus-visible, .pt-strip:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.pt-bar > button.is-on { border-color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 16%, var(--paper)); color: var(--accent-text); font-weight: 600; }
+.pt-bar > button.is-next { flex: 0 1 auto; min-width: 64px; background: var(--accent-strong); color: #fff; font-weight: 600; }
+.pt-bar > button.is-next:active:not(:disabled) { background: color-mix(in srgb, var(--accent-strong) 86%, #000); }
+.pt-bar > button.is-notes { display: none; }
+.pt-bar .timer-left { margin: 0; padding: 0; background: none; color: inherit; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pt-bar .pt-dot { position: absolute; top: 6px; left: calc(50% + 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+/* The notes: a strip that comes up. */
+.pt-strip { flex: none; position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: calc(100% + 16px); min-height: 48px; margin: 4px -8px -12px; padding: 18px 16px 8px; border: 0; border-radius: 16px 16px 0 0; background: var(--paper); box-shadow: 0 -1px 0 var(--hair), 0 -6px 18px rgba(60, 40, 20, .07); color: var(--muted); font: 15px/1.4 var(--sans); text-align: left; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.pt-strip::before, .pt-strip::after { content: ''; position: absolute; left: 50%; }
+.pt-strip::before { top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--hair-strong); }
+.pt-strip b { flex: none; color: var(--accent-text); font-weight: 600; }
+.pt-strip span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 700px) { .pt-strip { min-height: 24px; padding: 0; } .pt-strip > * { display: none; } .pt-strip::after { inset: -12px 0 -8px; } }
+html[data-keyboard] :is(.pt-bar, .pt-strip) { display: none; }
+
+/* The top: back, the task, who needs you, End. */
+html:root[data-phone-teach] .suite-topbar .account-anchor, html:root[data-phone-teach] .suite-topbar .pml { display: none; }
+html:root[data-phone-teach] .topbar.suite-topbar { gap: 8px; padding-right: 8px; }
+html:root[data-phone-teach] .suite-topbar > .suite-mark { flex: 1 1 0; min-width: 0; }
+html:root[data-phone-teach] .suite-topbar .suite-mark .suite-names { display: flex; flex: 1; min-width: 0; }
+html:root[data-phone-teach] .suite-topbar .suite-mark b.suite-title { max-width: 100%; font-size: 16px; }
+html:root[data-phone-teach] .suite-topbar > .right { gap: 8px; margin: 0; }
+html:root[data-phone-teach] .suite-topbar .tb-icons:empty, html:root[data-phone-teach] .suite-topbar .topbar-right:empty { display: none; }
+.pt-now { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); white-space: nowrap; }
+.pt-now > .live-dot { flex: none; margin-left: 1px; box-shadow: none; } .pt-now > .ui-icon { flex: none; }
+.pt-task { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.pt-task::before { content: ''; position: absolute; inset: -20px -12px -6px -4px; }
+.pt-task > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-task > svg { flex: none; } .pt-task .pt-wide { display: none; }
+html:root .suite-topbar .right > :is(.pt-need, .pt-end), .pt-need, .pt-end { flex: none; width: auto; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 14px; margin: 0; border-radius: 14px; font: 600 14px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.pt-need { border: 0; background: #fdeed3; color: #5c3a10; font-weight: 500; } .pt-need b { font-weight: 700; }
+.pt-end { border: 1.5px solid color-mix(in srgb, #9d3a28 34%, var(--paper)); background: var(--paper); color: #9d3a28; }
+:is(.pt-need, .pt-end):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; } .pt-end:active { background: color-mix(in srgb, #9d3a28 8%, var(--paper)); }
+html[data-theme='dark'] .pt-need { background: #4a3716; color: #fbe3b4; } html[data-theme='dark'] .pt-end { border-color: #8a4a3c; color: #f0a998; }
+@media (max-width: 380px) { .pt-need { padding: 0 10px; } .pt-need > .pt-more { display: none; } .pt-end { padding: 0 12px; } }
+
+/* The task card */
+html:root[data-phone-teach] .cp-way .tp-pick.is-small { height: 44px; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); font-size: 14px; }
+html:root[data-phone-teach] .cp-way { position: relative; display: inline-flex; flex: none; } html:root[data-phone-teach] .cp-way .tp-menu { left: auto; right: 0; top: 48px; width: min(320px, calc(100vw - 48px)); }
+html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)) { --tools: 160px; }
+html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)) > .task-tools { position: absolute; top: 12px; right: 12px; }
+html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)):has(.cp-way) > .task-title { display: flex; align-items: center; min-height: 44px; margin-top: 0; }
+
+/* The sheets */
+.pt-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 16px 0; border-top: 1px solid var(--hair); }
+.pt-tiles > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 76px; padding: 8px 4px; border: 1px solid var(--hair-strong); border-radius: 14px; background: var(--paper); color: var(--ink); font: 500 13px/1.2 var(--sans); text-align: center; cursor: pointer; }
+.pt-tiles > button .ui-icon { color: var(--accent-text); } .pt-tiles > button.is-on { border-color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); font-weight: 600; }
+.pt-tiles > button:active { background: var(--menu-hover); }
+.pt-sheet .menu-anchor { display: block; } .pt-sheet .vc-join, .pt-sheet .menu-anchor > .btn { justify-content: center; width: 100%; min-height: 44px; margin-bottom: 12px; }
+.pt-sheet .menu-anchor > .menu { position: static; width: 100%; min-width: 0; box-shadow: none; }
+.pt-sheet .sync-who { width: 100%; min-height: 44px; margin: 0 0 12px; }
+.pt-wait { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 4px; border-top: 1px solid var(--hair); font: 500 16px/1.35 var(--sans); }
+.pt-wait > .ui-icon { flex: none; color: var(--muted); } .pt-wait > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .pt-wait small { display: block; color: var(--muted); font: 14px/1.4 var(--sans); }
+.pt-wait > .btn, .pt-notes > .btn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 12px; }
+.pt-radio { flex: none; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 50%; } [aria-checked='true'] > .pt-radio { border: 7px solid var(--accent-strong); }
+.pt-sheet .btn { font: 600 14px/1.2 var(--sans); }
+.pt-notes { font: 17px/1.55 var(--serif); } .pt-notes > .btn { margin-top: 12px; }
+.pt-notes .ProseMirror { min-height: 0; } .pt-notes .pn-editor { min-height: 120px; }
+.pt-more-list > button { display: block; box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; cursor: pointer; } .pt-more-list .hint { font-size: 14px; }
+.pt-more-list > .menu-label { display: block; padding: 16px 4px 4px; } .pt-more-list > .menu-sep { display: none; }
+.pt-sheet .timer-menu { position: static; box-sizing: border-box; width: 100%; min-width: 0; border: 0; padding: 0; background: none; box-shadow: none; } .pt-sheet .poll-pane { padding: 0; border: 0; background: none; font-size: 15px; }
+
+/* Room for a finger in what the sheets hold. */
+.pt-sheet .timer-menu .seg button, .pt-sheet .timer-menu .tm-quick .btn { min-height: 44px; }
+.pt-sheet .tm-unit { grid-template-columns: 44px 56px 44px; } .pt-sheet .tm-unit button { width: 44px; height: 44px; }
+.pt-sheet .poll-pane :is(textarea, input:not([type='checkbox'])) { min-height: 44px; font-size: 16px; } .pt-sheet .poll-pane > .btn.primary { height: 48px; }
+html[data-phone-teach] .live-panel .pseen { min-height: 44px; } html[data-phone-teach] .live-panel .lp-over .pop { width: 44px; height: 44px; }
+
+/* On its side: the rail, and one thin bar at the top. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html:root[data-phone-teach][data-phone] { --pt-rail: calc(104px + env(safe-area-inset-right)); --phone-bar: 0px; }
+  html:root[data-phone-teach] .shell.classes-shell { box-sizing: border-box; padding-right: calc(var(--pt-rail) + 8px); padding-left: max(8px, env(safe-area-inset-left)); }
+  html:root[data-phone-teach] .classes-shell > .suite-topbar { margin-right: -8px; }
+  html:root[data-phone-teach] .pt-bar { inset: 0 0 0 auto; width: var(--pt-rail); height: auto; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px calc(6px + env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 6px; border: 0; border-left: 1px solid var(--hair); }
+  .pt-bar > button, .pt-bar > button.is-next { flex: 1 1 0; width: 100%; min-height: 44px; height: auto; max-height: 64px; }
+  .pt-bar > button.is-notes { display: flex; } .pt-strip { display: none; }
+  .pt-task .pt-wide { display: inline; } .pt-task .pt-tall { display: none; }
+  html[data-phone-teach] .frame-head .task-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html[data-phone-teach] .suite-topbar .cp-way button { min-height: 44px; }
+  /* Your class comes from the side the button is on. */
+  html:root[data-phone-teach] .classes-shell .compact-panels > .live-panel.task-side { position: fixed; inset: 0 0 0 auto; width: min(460px, 70vw); max-height: none; height: auto; box-sizing: border-box; padding: 8px calc(12px + env(safe-area-inset-right)) 12px 16px; border-width: 0 0 0 1px; border-radius: 16px 0 0 16px; background: var(--paper); }
+}
+html[data-phone-teach] .live-panel > .lp-over { position: sticky; top: -8px; z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: -8px 0 8px; padding: 8px 0 4px; background: var(--paper); font: 700 17px/1.2 var(--sans); }
+html[data-phone-teach] .lp-over .pop { display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); }
+.pt-sheet .hide-phone, html[data-phone-teach] .panel-toggle { display: none; }
+html:root[data-phone-teach] .suite-topbar > .cp-way { margin-right: 8px; }
+html[data-phone-teach] .compact-panels > .live-panel .lgrid :is(.lg-row:not(.is-visited) .lg-name, .lg-head > *) { background: var(--paper); }
+/* The interaction and End, side by side when nobody waits. */
+html:root[data-phone-teach] .topbar.suite-topbar > .right { margin-left: 0; }

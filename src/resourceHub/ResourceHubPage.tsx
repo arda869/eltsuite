@@ -15,7 +15,7 @@ import { allTeacherClasses } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
 import { collectionLevelColour } from '../lib/collectionHeader';
 import { collectionArt, type HubActivity, type HubCollection } from './catalog';
-import { ResourceDetail, HubFacts } from './ResourceDetail';
+import { HubFacts } from './HubFacts';
 import { grouping, mediumOf } from './hubFacts';
 import { ResourceCopy } from './ResourceCopy';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
@@ -31,6 +31,9 @@ import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
 import '../pages/files-home.css';
 import './hub.css';
+import { later } from '../components/later';
+import { fetchNextPage, fetchHubPreview } from '../lib/fetchAhead';
+const ResourceDetail = later(() => import('./ResourceDetail').then((m) => m.ResourceDetail));
 
 // The Resource Hub for teachers: ready activities, chosen and written by the ELT Suite team. The same
 // shell as My Files, in the Hub's plum: our own menu on the left (Home, Saved, In my classes, Recently
@@ -105,6 +108,7 @@ function ActivityRow({ activity, collection, rank, uses, saved, onOpen, onAdd, o
 export function ResourceHubPage() {
   const { user } = useAuth();
   useEffect(() => markStep('hub'), []);
+  useEffect(() => fetchNextPage(fetchHubPreview), []);
   useEffect(() => {
     void flushResourceMetrics();
     window.addEventListener('online', flushResourceMetrics);

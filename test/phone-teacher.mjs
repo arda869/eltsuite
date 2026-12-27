@@ -5,7 +5,7 @@ const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + 
 const store = (p, path) => p.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)).map(([, v]) => v), path);
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 /** The same teacher, on a device they touch. Its own store starts as a copy of the first one's. */
-async function device(s, width, height) {
+export async function device(s, width, height) {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
   const ctx = await s.ctx.browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await ctx.addInitScript(([l, x]) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); }, kept);
@@ -58,7 +58,7 @@ async function marking(s, BASE) {
     await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap();
-    await f.getByRole('button', { name: /^Live, /}).tap();
+    await f.getByRole('button', { name: 'Your class', exact: true }).tap();
     await f.locator('.lgrid .lg-name.clickable').filter({ hasText: 'Mia' }).tap(); await f.locator('.wn .am-text').first().waitFor();
     await code('was', 'Agreement (he goes, they go)', 'Teach live');
     // Writing feedback: choosing a code, and opening one to change it
@@ -74,8 +74,8 @@ async function lessons(s, BASE) {
   const files = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /^sharedDocs\/[^/]+$|^classes\/[^/]+\/items\/[^/]+$/.test(k)).length);
   const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You write lessons on a computer or a tablet.' });
   const told = async (what) => { await said.waitFor({ timeout: 8000 }).catch(() => assert.fail(`${what}: nothing says a phone can’t`)); await pic(f, what.replace(/ /g, '-')); await said.getByRole('button', { name: 'Got it', exact: true }).tap(); await said.waitFor({ state: 'detached' }); assert.equal(await had(), n, `${what} made something`); };
-  await f.goto(`${BASE}/`); await f.locator('.hm-make').waitFor(); const n = await had();
-  await f.locator('.hm-make').tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
+  const make = f.getByRole('button', { name: 'Make', exact: true }); await f.goto(`${BASE}/`); await make.waitFor(); const n = await had();
+  await make.tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
   assert.equal(new URL(f.url()).pathname, '/');
   await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('My Files, New');
   await f.goto(`${BASE}/lessons`); const cards = f.locator('.mk-card'); await cards.first().waitFor();
@@ -101,7 +101,7 @@ async function teaching(s, BASE) {
   for (const [width, height] of [[390, 844], [360, 640], [820, 1180]]) {
     const f = await device(s, width, height);
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await f.locator('.frame-body').first().waitFor();
-    const more = f.getByRole('button', { name: 'Other ways to use this lesson' }), arrows = f.locator('.frame-foot .nav-arrow');
+    const more = f.getByRole('button', { name: 'Other ways to use this lesson' }), arrows = f.locator('.frame-foot .nav-arrow').or(f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: /^(Previous|Next)$/ }));
     const seen = async (what) => { await f.waitForTimeout(400); const out = await arrows.evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.top < 0 || r.bottom > innerHeight || r.right > innerWidth).map((r) => Math.round(r.bottom))); assert.ok(await arrows.count() >= 2, 'no arrows'); assert.deepEqual(out, [], `${what} at ${width}×${height}: an arrow is off the screen`); };
     if (width < 640) await seen('Looking through a lesson');
     await more.tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
@@ -109,7 +109,7 @@ async function teaching(s, BASE) {
     for (let i = 0; i < 6; i++) {
       await seen(`Teaching, task ${i + 1}`);
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
-      const next = f.locator('.frame-foot').getByRole('button', { name: /^Next/ }); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
+      const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
     }
     await f.context().close();
   }

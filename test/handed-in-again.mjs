@@ -162,7 +162,7 @@ async function gapsAndFoot(s, BASE) {
 
   // Handed in on a phone: the words at the foot are whole, and a button that can't be pressed yet never looks pressed.
   await M.locator('.writing-q textarea').fill('Hello.'); await M.getByRole('button', { name: 'Hand in', exact: true }).click();
-  const foot = M.locator('.frame-foot .score, .frame-foot > .hint').first(); await foot.getByText('Your teacher has your answers.', { exact: true }).waitFor();
+  const foot = M.locator('.frame-foot .score, .frame-foot > .hint').first(); await foot.getByText('Your teacher has your writing', { exact: true }).waitFor();
   assert.ok(await foot.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'the words at the foot are cut off');
   await M.locator('.writing-q').first().waitFor(); await M.getByRole('button', { name: 'Try again', exact: true }).click(); await M.locator('.writing-q textarea').fill('');
   const button = M.getByRole('button', { name: 'Hand in', exact: true });

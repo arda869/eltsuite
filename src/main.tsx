@@ -8,6 +8,7 @@ import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
+import { fetchPageAt } from './lib/fetchAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
@@ -20,6 +21,7 @@ import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
 import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
+import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -52,6 +54,7 @@ import './windows.css';
 import './frame.css';
 import './components/page-frame.css';
 import './identity.css';
+import './lib/row-swipe.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
@@ -336,6 +339,13 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
+// The page that was opened, or signed in to, gets its code while the teacher's profile is read.
+function PageAhead() {
+  const { user, ready } = useAuth(), { pathname } = useLocation(), teacher = !!user && !isLearnerEmail(user.email);
+  useEffect(() => { if (teacher && !ready) fetchPageAt(pathname); }, [teacher, ready, pathname]);
+  return null;
+}
+
 // A page's code is on its way. A file's page says so as the file itself will: one screen until it is there.
 function PageComing() {
   const [, place, id, part] = useLocation().pathname.split('/');
@@ -360,6 +370,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <SpellingAssistant />
         <SiteGate />
+        <PageAhead />
         <UpdateBanner />
         <StatusBeat />
         <TooltipLayer />

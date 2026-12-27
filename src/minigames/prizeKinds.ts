@@ -1,7 +1,7 @@
 import { besideWords, picturedClue } from './dress';
 import type { Ctx, KindRules } from './kinds';
 import type { MiniItem } from './model';
-import { choicesNow, choosers, chooseTogether, climbOf, clueFor, FIRST, full, HELP, KEPT, linesOf, mayKeep, moneyOf, optionsOf, pileOf, prizesFor, quizAuto, quizNow, quizReply, rightOf, safeFor, stepOf } from './prizeRules';
+import { breathOf, choicesNow, choosers, chooseTogether, climbOf, clueFor, FIRST, full, HELP, KEPT, linesOf, mayKeep, moneyOf, optionsOf, pileOf, prizesFor, quizAuto, quizNow, quizReply, rightOf, safeFor, stepOf } from './prizeRules';
 import { rightCount } from './rules';
 
 // Top prize and Double or nothing, as the rules, the card with the question and the teacher's pane know them (kinds.ts).
@@ -35,7 +35,7 @@ const SAME: Partial<KindRules> = {
   hold: (_, at) => (at && !at.play.a[at.i]?.r ? 1.2 : 0.4), reply: (c, v) => quizReply(c, v), auto: (c) => quizAuto(c), score: (g, play) => moneyOf(g, play),
 };
 export const LADDER: Partial<KindRules> = {
-  ...SAME, stops: true,
+  ...SAME, stops: true, hold: (it, at) => SAME.hold!(it, at) + (at ? breathOf(at.game, at.play, at.i) : 0),
   facts: (c) => { const n = climbOf(c.game, c.play); return [{ text: `${stepOf(c) + 1} / ${n.steps}`, say: 'Question' }, { icon: 'coin', text: full(n.money), say: 'Coins:' }]; },
   result: (c) => { const n = climbOf(c.game, c.play), safe = safeFor(n.steps); return { title: n.top ? 'You won the top prize' : n.money ? `You won ${coins(n.money)}` : 'No coins this time', line: n.top ? coins(n.money) : '', stars: n.top ? 3 : n.done > (safe[1] ?? safe[0] ?? 99) ? 2 : n.done ? 1 : 0 }; },
   progress: (g, play) => `${rightCount(play)} of ${linesOf(g, play).length} right · ${coins(climbOf(g, play).money)}`,

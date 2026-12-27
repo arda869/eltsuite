@@ -8,7 +8,8 @@ import { UiIcon } from './UiIcon';
 import { tell } from '../lib/ask';
 import { docLink, useSharedDoc } from '../lib/sharedDocs';
 import { openPdf } from '../pdf/pdfData';
-import { ShareDialog } from '../pages/DocPage';
+import { later } from './later';
+const ShareDialog = later(() => import('../pages/DocPage').then((m) => m.ShareDialog));
 
 // A PDF that was just made, in a viewer: download it, or save it in My Files, and once it is
 // saved, share it or copy its link. Leaving without saving asks first. Learners have no My Files,

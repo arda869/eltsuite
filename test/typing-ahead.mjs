@@ -16,15 +16,20 @@ async function same(p, read, want, say) {
   assert.deepEqual(got, want, say);
 }
 
+// A new game opens with sample words; the typing starts from empty boxes.
+const fresh = async (p) => { await p.getByRole('button', { name: 'Clear the samples', exact: true }).click(); await p.locator('.mini-sample').waitFor({ state: 'detached' }); };
+
 export async function typingAhead(s, base) {
   const { p } = s; await p.setViewportSize({ width: 1440, height: 900 });
   // A minigame's words and clues: more rows than it starts with.
   await p.goto(base + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Maze run/ }).click(); await p.waitForURL('**/doc/*');
+  await fresh(p);
   await p.getByRole('button', { name: 'Add words', exact: true }).click(); await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Word 1');
   const words = ['lamp', 'light', 'desk', 'work', 'shelf', 'books', 'rug', 'floor', 'mirror', 'face', 'sofa', 'sit', 'bed', 'sleep'];
   await typeAhead(p, ...row(...words)); await same(p, () => boxes(p), [...words, '', ''], 'every letter of the words and clues is there');
   // Questions with four answers each.
   await p.goto(base + '/minigames'); await p.getByRole('button', { name: '+ New minigame', exact: true }).click(); await p.getByRole('menuitem', { name: /^Top prize/ }).click(); await p.waitForURL('**/doc/*');
+  await fresh(p);
   await p.locator('.mini-quiz-rows [data-part]').first().click(); await p.waitForFunction(() => document.activeElement?.closest('.mini-quiz-rows .instr-editor:not(.cf-still)'));
   const quiz = ['ask', 'right', 'one', 'two', 'three']; for (let i = 0; i < 4; i++) await typeAhead(p, ...row(...quiz));
   await same(p, () => boxes(p), [...quiz, ...quiz, ...quiz, ...quiz, '', '', '', '', ''], 'every letter of the questions is there');

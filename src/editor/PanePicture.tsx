@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PictureDialog } from './Picture';
-import { useImageSrc } from './PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { useEditorClass } from './context';
 
 // A picture in an item's settings: the picture itself, small. Press it to change it in the one picture

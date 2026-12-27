@@ -95,6 +95,14 @@ async function settingsOnTheRight({ p }, BASE, axe) {
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${at} is wider than a phone`);
     const form = p.locator('.xt-form'), [f, s] = [await form.boundingBox(), await see.boundingBox()]; assert.ok(s.y >= f.y + f.height - 1, `${at}: on a phone the learner’s view is under the form`); await axe(p, `On a phone: ${at}`); await pic(p, 'phone' + at.replace('/', '-'));
+    // Someone who can only view it sees what learners get, with no settings.
+    if (at === '/ai-conversation') {
+      await p.setViewportSize({ width: 1300, height: 900 });
+      await p.evaluate(async () => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, `sharedDocs/${location.pathname.split('/').pop()}`), { owner: 'colleague9', ownerName: 'Ana', members: { teacher1: { role: 'view', name: 'Elif' } }, memberIds: ['teacher1'] }); });
+      await p.reload(); await card.waitFor(); await p.waitForTimeout(800);
+      assert.equal(await p.locator('.xt-form').count(), 0, 'no settings for someone who can only view'); assert.equal(await p.getByRole('button', { name: /conversation settings/ }).count(), 0, 'and nothing to open them');
+      await axe(p, 'View only'); await pic(p, 'view-only');
+    }
   }
 }
 

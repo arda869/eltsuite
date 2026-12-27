@@ -48,7 +48,7 @@ try {
   // The page list and the saved file agree with what is wanted.
   const reads = async (want, what, q = p) => {
     const sides = want.split(' ').map((x) => x.endsWith('L'));
-    await q.waitForFunction((sides) => { const l = [...document.querySelectorAll('.pdf-pagewrap')]; return l.length === sides.length && document.querySelectorAll('.pdff-th').length === sides.length && l.every((e, i) => (e.clientWidth > e.clientHeight) === sides[i]); }, sides).catch((e) => { throw new Error(`${what}: the pages shown never became ${want}. ${e.message}`); });
+    await q.waitForFunction((sides) => { const l = [...document.querySelectorAll('.pdf-pagewrap')]; return l.length === sides.length && document.querySelectorAll('.pdff-th').length === sides.length && l.every((e, i) => (e.clientWidth > e.clientHeight) === sides[i]); }, sides).catch(async (e) => { const n = await q.evaluate(() => [document.querySelectorAll('.pdf-pagewrap').length, document.querySelectorAll('.pdff-th').length]); throw new Error(`${what}: the pages shown never became ${want}: ${n[0]} pages, ${n[1]} in the list. ${e.message}`); });
     await settled(q);
     assert.equal(await file(q), want, `${what}: the saved file`);
   };
@@ -93,6 +93,7 @@ try {
   const box = await q.locator('.pdf-pagewrap').first().boundingBox();
   await q.getByRole('radio', { name: 'Text box' }).click(); await q.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.35);
   await q.locator('.pdf-box').first().waitFor(); await q.keyboard.type('On page two'); await q.keyboard.press('Escape');
+  await q.getByRole('radio', { name: 'Select' }).click(); // Text box stays in the hand, and its settings where the page list was, until then
   await p.locator('.pdf-box', { hasText: 'On page two' }).waitFor();
   await undo.click(); await reads(START, 'Undo with a colleague in the file'); await reads(START, 'the colleague sees the page come back', q);
   for (const [t, who] of [[p, 'the teacher'], [q, 'the colleague']]) {

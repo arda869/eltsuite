@@ -9,12 +9,14 @@ import { headList } from '../collab/word/ListView';
 import { readKeys, ReadEnds, ReadList, ReadNote, ReadXref } from '../collab/word/ReadRefs';
 import { boxesOf } from '../collab/box';
 import { DocLook } from '../collab/word/docLook';
+import { photoLine } from '../lib/pictureCredits';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { cellWideGaps, gapLength } from '../lib/gapLength';
 import { gapKeys, gapHint } from '../lib/gapKeys';
 import { carry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
+import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
@@ -302,7 +304,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
-  const onThisScreen = useContext(OfflineAnswers);
+  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   const steady = useSteadyKeys(content);
@@ -1095,6 +1097,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       case 'bookmark':
         return docRefs ? <span key={key} data-ref-id={docRefs.keys.get(node)} /> : null;
       case 'paragraph': {
+        if (!docLook && photoLine(node)) return null; // the credits are at the end of the lesson (PictureCredits)
         // A question whose options are listed under it (multiple choice as a list, true or false…):
         // its number goes at the start of the question, as on paper, not beside the options.
         const { lead, follows } = paragraphLead(node, leads);
@@ -1223,7 +1226,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           label = listLabel(picCount[mk], mk);
         }
         const pa = node.attrs ?? {};
-        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}{pa.credit&&<small className="pic-credit">{String(pa.credit)}</small>}</span>;
+        return <span key={key} className={'pic-rendered' + (pa.align === 'center' || pa.align === 'right' ? ' pic-align-' + pa.align : '')}><PicFrame w={Number(pa.w) || 0} h={Number(pa.h) || 0} src={String(pa.src ?? '')} alt={pa.alt || node.content?.map(c => c.text ?? '').join(' ') || ''} size={pa.size} label={label} classId={classId ?? ''} crop={pa.crop} ar={Number(pa.ar) || 0} filter={pa.filter} cover={coverOf(pa)} tags={Array.isArray(pa.tags) ? pa.tags : undefined} tagAttrs={pa} enlarge />{node.content?.length ? <span className="pic-caption has-text">{kids()}</span> : null}</span>;
       }
       case 'mergeField':
         return <span key={key}>{marks(fieldText(node), fieldMarks(node), classId)}</span>;
@@ -1452,6 +1455,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       // A minigame: played, or what was answered in it. It never counts towards marks.
       case 'miniGame': {
         const id = String(node.attrs?.id ?? key);
+        if (chatGame) return <div key={key} className="task-mini">{chatGame(node.attrs)}</div>;
         if (onThisScreen) return <div key={key} data-bk={key} className="task-mini"><MiniTask attrs={node.attrs} value={onThisScreen.responses[id]} onChange={(v) => onThisScreen.write(id, v as Response)} /></div>;
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">

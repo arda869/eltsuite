@@ -119,7 +119,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // Words being typed stay, and the call isn't joined again, when the video comes first and back.
     // Empty notes are folded to their bar while teaching.
     await p.locator('.pn-closed').click();
-    await p.getByText('Click to add notes').click(); await p.locator('.pn-body .ProseMirror').focus(); await p.keyboard.type('Remember the date');
+    await p.getByText('Add notes').click(); await p.locator('.pn-body .ProseMirror').focus(); await p.keyboard.type('Remember the date');
     await pane.getByRole('button', { name: 'Video first' }).click(); await p.locator('.rm-stage').waitFor();
     await axe(p, 'Rooms: video first', out);
     await p.getByRole('button', { name: 'Open for me' }).click(); await p.locator('.rm-stage').waitFor({ state: 'detached' });

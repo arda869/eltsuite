@@ -1,5 +1,7 @@
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { NodeSelection, Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { filePdfInfo } from './pdfData';
 
 /** The PDF this file shows, or '' when its place in the document is empty. */
 const srcOf = (s: EditorState) => String(s.doc.firstChild?.attrs.src ?? '');
@@ -35,6 +37,38 @@ export const KeepPages = Extension.create({
         if (!tr.docChanged || tr.getMeta('y-sync$') || !srcOf(state)) return true;
         return !!tr.doc.firstChild?.attrs.src;
       },
+      // Nothing was chosen, and then somebody else changed the pages, or the file has just opened: still nothing is.
+      // (The shared document would put the cursor in the first box it finds.)
+      appendTransaction: (trs, old, now) => {
+        if (!trs.some((t) => t.getMeta('y-sync$')) || inOnePlace(old) || !inOnePlace(now) || now.doc.firstChild?.type.name !== 'pdfBlock') return null;
+        return now.tr.setSelection(new GapCursor(now.doc.resolve(1)));
+      },
     }),
   ],
 });
+
+// The pages of a file are its own, whatever its document says. One whose pages were written over, by an
+// older copy of the app or on another device, or that never got them, gets them back: when it is opened, and while it is open.
+export function healPages(editor: Editor, fileId: string, title: () => string): () => void {
+  const own = 'file:' + fileId;
+  let busy = false, tries = 0, later = 0;
+  const heal = async () => {
+    const from = srcOf(editor.state);
+    // Pages shown from a class or from an address stay as they are.
+    if (busy || editor.isDestroyed || !editor.isEditable || from === own || (from && !from.startsWith('file:'))) return;
+    busy = true;
+    const info = await filePdfInfo(fileId).catch(() => null);
+    busy = false;
+    if (editor.isDestroyed) return;
+    if (!info?.pages?.length) { if (tries++ < 5) later = window.setTimeout(() => void heal(), 3000); return; }
+    const now = editor.state.doc.firstChild;
+    if (!now || now.type.name !== 'pdfBlock' || String(now.attrs.src ?? '') !== from) return;
+    // A copy still names the file it was copied from, and has pages of its own: only the name changes. One
+    // with no pages gets them all back, as the file has them now.
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(0, undefined, { ...now.attrs, src: own, ...(from ? {} : { pages: info.pages, rev: info.rev ?? 0, title: now.attrs.title || title() }) }).setMeta('addToHistory', false).setMeta('collab-ok', true));
+  };
+  const watch = () => { if (!srcOf(editor.state)) { window.clearTimeout(later); later = window.setTimeout(() => void heal(), 50); } };
+  void heal();
+  editor.on('update', watch);
+  return () => { window.clearTimeout(later); editor.off('update', watch); };
+}

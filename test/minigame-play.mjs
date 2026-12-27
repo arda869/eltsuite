@@ -198,7 +198,8 @@ export async function oneGame({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
     await M.waitForTimeout(400); return false;
   });
   for (const p of [M, L, T]) await until(p, 'one right answer does not count for everyone', async () => (await p.locator('.mini-facts').innerText()).includes('2 / 4'));
-  const scores = await Promise.all([M, L, T].map((p) => p.locator('.mini-facts .mini-pill').nth(1).innerText()));
+  // Each screen counts it up when its own stars have come: then all of them say the same.
+  let scores; await until(M, 'the score does not go up on every screen', async () => { scores = await Promise.all([M, L, T].map((p) => p.locator('.mini-facts .mini-pill').nth(1).innerText())); return scores.every((x) => Number(/\d+/.exec(x)?.[0]) >= 10 && x === scores[0]); });
   assert.ok(scores.every((x) => x === scores[0]), 'the screens show different scores: ' + scores.map((x) => x.trim()).join(', '));
   // Who gave each answer is in the teacher's pane.
   await T.locator('button.lg-cell.is-mini').first().click();

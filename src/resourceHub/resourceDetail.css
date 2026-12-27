@@ -124,7 +124,7 @@
 .rh-field input:focus { outline:2px solid var(--rh-plum, #8b3d6b); outline-offset:1px; }
 
 /* Add and Adapt: what is below the window’s edge fades out there. At the end the fade lies in the empty space under it. */
-.rh-dialog > .wn-body::after { content:''; position:sticky; z-index:1; bottom:-24px; flex:none; height:40px; margin:-32px 0 -24px; border-radius:0 0 14px 14px; background:linear-gradient(transparent, var(--paper) 88%); pointer-events:none; }
+.rh-dialog > .wn-body::after { content:''; position:sticky; z-index:1; bottom:-36px; flex:none; height:40px; margin:-32px 0 -24px; border-radius:0 0 14px 14px; background:linear-gradient(transparent, var(--paper) 88%); pointer-events:none; }
 .rh-copy-body { display:grid; grid-template-columns:1fr 1fr; gap:28px; min-height:0; }
 .rh-copy-main,.rh-copy-parts { min-width:0; }
 .rh-copy-body h3:not(:first-child) { margin-top:25px; }
@@ -141,7 +141,7 @@
 .rh-copy .check-row { font-size: 13px; color: var(--ink); }
 .rh-part-row b,.rh-part-row small { display:block; }
 .rh-part-row b { font:700 13px var(--sans); }
-.rh-part-row small { margin-top:3px; color:#77776d; font:400 12px/1.4 var(--sans); }
+.rh-part-row small { margin-top:3px; color:var(--muted); font:400 12px/1.4 var(--sans); }
 .rh-private-note { margin-top:13px; padding:12px; border-radius:9px; background:#eef0e1; color:#646d36; font:600 12px/1.45 var(--sans); }
 .rh-copy-success { display:flex; flex-direction:column; align-items:center; padding:45px 30px; text-align:center; }
 .rh-success-mark { display:grid; place-items:center; width:60px; height:60px; margin-bottom:16px; border-radius:50%; background:color-mix(in srgb, var(--right) 14%, var(--paper)); color:var(--right); }

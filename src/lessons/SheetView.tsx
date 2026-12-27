@@ -26,8 +26,10 @@ const P = PAGE.h + PAGE.gap;
 // The roomy one-column page (Cozy), for pieces made without a layout.
 const COZY: SheetLayout = { dense: false, cols: 1, side: 13, band: 30, pad: 7, foot: 14, gap: 0, unitGap: 5, sectionGap: 3 };
 // worksheets: the sheets of their own (boards, cards, Learner A and B), which follow the lesson.
-export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string };
+export type SheetParts = { css: string; band: string; foot: string; layout?: SheetLayout; worksheets?: string; code?: string; /** Who made the pictures: the last lines of the lesson. */ credits?: string[] };
 const CODE_ID = 'lesson-code'; // the lesson's QR code, after its last task
+const ADD_MM = 11; // the add button's height (.sh-add)
+const CREDITS_ID = 'picture-credits-', isEnd = (id: string) => id === CODE_ID || id.startsWith(CREDITS_ID);
 export type SheetBlock = { breakBefore?: PaperBreak | null; place?: PlaceChoice | null; measure?: string; note?: string; id: string; html?: string; node?: ReactNode; on?: boolean; onClick?: () => void; heading?: boolean; label?: string; onDelete?: () => void; deleteLabel?: string; title?: string };
 
 // The activities' worksheets, after the lesson's pages: whole pages, laid out by the print's own function. A
@@ -66,7 +68,7 @@ export type Zoom = 'width' | 'page';
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
 export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace, onPrint }: { onPrint?: () => void; onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
-  const blocks = useMemo(() => (parts.code ? [...tasks, { id: CODE_ID, html: parts.code } as SheetBlock] : tasks), [parts.code, tasks]);
+  const blocks = useMemo(() => [...tasks, ...(parts.code ? [{ id: CODE_ID, html: parts.code }] : []), ...(parts.credits ?? []).map((html, i) => ({ id: CREDITS_ID + i, html }))] as SheetBlock[], [parts.code, parts.credits, tasks]);
   const css = useShadowCss(parts.css);
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
   const young = parts.css.includes('.ex-cont {');
@@ -123,6 +125,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
   const ghosts = useRef<HTMLDivElement>(null);
   const afterRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(1);
+  const [below, setBelow] = useState(0); // the room under the last page for the add button
   const [marks, setMarks] = useState<Mark[]>([]);
   // While a task is edited, the page it is on stretches to fit the editor; the rest keep their size.
   const [stretch, setStretch] = useState<{ page: number; extra: number }>({ page: -1, extra: 0 });
@@ -248,6 +251,8 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
         foldColumns(u, G.inner);
       }));
       const wide = kids.map((k) => G.cols > 1 && !!pieceOf(k)?.querySelector('[data-wide]'));
+      // The picture credits are as wide as the task above them, as the print has them.
+      kids.forEach((_, i) => { if (i && blocks[i]?.id.startsWith(CREDITS_ID)) wide[i] = wide[i - 1]; });
       const across = kids.map((_, i) => wide[i] || (!!blocks[i]?.heading && !!wide[i + 1]));
       // Dense: which pages have one column wider, and how close the lines are, worked out first as the print does.
       const tall = (k: HTMLElement) => (k.querySelector<HTMLElement>(':scope > .sh-measure') ?? k).offsetHeight;
@@ -438,13 +443,16 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       const last = placed.length ? placed[placed.length - 1] : null;
       const endSlot = last ? Math.max(last.slot, slot) : 0;
       const endY = last ? y : G.top(0);
+      // With no room for it on the last page it is under that page, so there is never a page that doesn't print.
+      const endPage = G.page(endSlot), s = endY > G.bottom(endSlot) - ADD_MM * MM ? endSlot + 1 : endSlot, off = G.page(s) !== endPage;
       if (afterRef.current) {
-        const s = endY > G.bottom(endSlot) - 11 * MM ? endSlot + 1 : endSlot;
-        afterRef.current.style.top = `${(s === endSlot ? endY : G.top(s)) + G.dy(s) + extraFor(s)}px`;
-        afterRef.current.style.left = `${G.dx(s)}px`;
-        afterRef.current.style.width = `${G.width(s)}px`;
+        const foot = endPage * P + PAGE.h + (st.page >= 0 && endPage >= st.page ? st.extra : 0);
+        afterRef.current.style.top = `${off ? foot : (s === endSlot ? endY : G.top(s)) + G.dy(s) + extraFor(s)}px`;
+        afterRef.current.style.left = `${off ? L.side * MM : G.dx(s)}px`;
+        afterRef.current.style.width = `${off ? G.fullW : G.width(s)}px`;
+        afterRef.current.classList.toggle('off-page', off);
+        setBelow(off ? (ADD_MM + 4) * MM : 0);
       }
-      const endPage = G.page(endY > G.bottom(endSlot) - 11 * MM ? endSlot + 1 : endSlot);
       // The breaks, drawn: a dashed line across the column where it ends, and the space after it
       // shaded. Not printed. A page break shades the rest of its page.
       const next: Mark[] = [];
@@ -499,8 +507,8 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
 
   return (
     <div className="sh-desk" ref={desk} onClick={(e) => onBlank && !(e.target as HTMLElement).closest('.sh-block, .sh-after, .sh-ghost, button, a, input, select, textarea') && onBlank()}>
-      <div className="sh-fit" style={{ width: PAGE.w * scale, height: (pages * P - PAGE.gap + stretch.extra) * scale }}>
-      <div className="sh-paper" style={{ width: PAGE.w, height: pages * P - PAGE.gap + stretch.extra, transform: scale !== 1 ? `scale(${scale})` : undefined, ['--k' as string]: scale }}>
+      <div className="sh-fit" style={{ width: PAGE.w * scale, height: (pages * P - PAGE.gap + stretch.extra + below) * scale }}>
+      <div className="sh-paper" style={{ width: PAGE.w, height: pages * P - PAGE.gap + stretch.extra + below, transform: scale !== 1 ? `scale(${scale})` : undefined, ['--k' as string]: scale }}>
         {Array.from({ length: pages }, (_, i) => (
           <div key={i} className={'sh-sheet' + (i === stretch.page && stretch.extra > 0 ? ' stretched' : '')} style={{ top: i * P + (i > stretch.page ? stretch.extra : 0), height: PAGE.h + (i === stretch.page ? stretch.extra : 0) }} aria-hidden="true">
             {i === 0 && <Piece css={css} html={parts.band} />}
@@ -530,7 +538,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
               data-drop={drag && drop === i ? 'before' : drag && drop === tasks.length && i === tasks.length - 1 ? 'after' : undefined}
               data-dragging={drag === b.id ? '' : undefined}
             >
-              {b.id !== CODE_ID && (onMove || b.onDelete) && (
+              {!isEnd(b.id) && (onMove || b.onDelete) && (
                 <span className="sh-tools">
                   {onMove && (
                     <button

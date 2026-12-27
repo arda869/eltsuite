@@ -10,7 +10,7 @@ import { huntOf, playableLines, lineProblem, sentenceOf, tokensOf, trainLeaves }
 import { bridgeEnds, lettersToPlace } from './spell';
 
 /** One moment of a play, for a game that works out more than a word and its answer: which item, since when, and who is there. */
-export type Ctx = { game: MiniGame; play: MiniPlay; words: MiniItem[]; i: number; from: number; g: number; ended: boolean; me: string; people: Here[]; /** This screen shows it with nothing moving by itself. */ still?: boolean };
+export type Ctx = { game: MiniGame; play: MiniPlay; words: MiniItem[]; i: number; from: number; g: number; ended: boolean; me: string; people: Here[]; /** This screen shows it with nothing moving by itself. */ still?: boolean; /** The answer that has just been given, while everybody still waits to see whether it is right. */ held?: string };
 /** What the player lays over the picture to answer with: answers to choose from, a box to type in, or something to say
  * aloud and then judge. id: another one is a new question. can: this person may answer. v: what `reply` is given.
  * votes: who has chosen it. show: what can be looked at after speaking; first: only then is it judged. */

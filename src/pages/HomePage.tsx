@@ -4,11 +4,11 @@ import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
-import { startSession } from './TimetablePage';
+import { startSession } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -16,6 +16,7 @@ import { useAuth } from '../lib/auth';
 import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
+import { PhoneMain, usePhone } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
 import { openMenuAt } from '../components/ContextMenu';
 import { CoverArt } from '../components/Covers';
@@ -34,15 +35,18 @@ import { isLive } from '../lib/live';
 import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
-import { fetchFilePage } from '../lib/fetchAhead';
+import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
 import { GetStarted } from '../start/GetStarted';
 import { LessonPagesPic } from './LessonPagesPic';
-import { LookRound, ReadyToTeach } from './FirstHome';
+import { LookRound } from './FirstHome';
 import { useDemoClass } from '../lib/useDemoClass';
+import { OverPage } from '../components/AppError';
 import './home.css';
+
+const ReadyToTeach = lazy(() => import('./ReadyToTeach').then((m) => ({ default: m.ReadyToTeach })));
 
 // The first screen of ELT Suite, a teacher's desk: the next lesson with its own printed pages, the files they
 // were working on, what waits for them (only when something does), and their classes. Making something new is
@@ -82,6 +86,7 @@ export function HomePage() {
   const uid = user?.uid ?? '';
   // The teacher's time zone, so colleagues see meeting times on their clock too.
   useEffect(() => void (uid && saveMyZone(uid)), [uid]);
+  useEffect(() => fetchNextPage(fetchClassPage), []);
   const name = (profile?.displayName || user?.displayName || '').split(' ')[0];
   const { classes, error: classesError, retry: retryClasses } = useTeacherClasses(uid);
   // An app that is off for this teacher leaves its cards and links out too (components/AppGate).
@@ -100,7 +105,7 @@ export function HomePage() {
   const docs = useMyDocs(uid);
   const chats = useChats(withChats ? uid : undefined);
   const hand = useHandIns(uid);
-  const navigate = useNavigate();
+  const navigate = useNavigate(), phone = usePhone();
   const [newClass, setNewClass] = useState(false);
   const [demoError, setDemoError] = useState('');
   const demo = useDemoClass(setDemoError);
@@ -179,7 +184,9 @@ export function HomePage() {
       <div className="hm-acts">{acts}</div>
       {later.length > 0 && next && (
         <ul className="hm-later" aria-label="Later today">
-          {later.map((x) => <li key={x.key}><Link to={x.c ? (x.item ? lessonAt(x.c, x.item) : `/class/${x.c.id}`) : '/timetable'}><b>{time(x.at)}</b> {x.c ? x.c.name : x.title}</Link></li>)}
+          {later.map((x) => <li key={x.key}><Link to={x.c ? (x.item ? lessonAt(x.c, x.item) : `/class/${x.c.id}`) : '/timetable'}>{phone
+            ? <><b>{time(x.at)}</b><span className="hm-two"><b>{x.title}</b>{x.c && x.title !== x.c.name && <small>{x.c.name}</small>}</span><UiIcon name="next" size={16} /></>
+            : <><b>{time(x.at)}</b> {x.c ? x.c.name : x.title}</>}</Link></li>)}
         </ul>
       )}
     </div>
@@ -189,7 +196,7 @@ export function HomePage() {
     return <>
       {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       <Link className={'btn' + (teach ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
-      {canPrint(mode) && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
+      {canPrint(mode) && !phone && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
     </>;
   };
   const beside = (c: ClassDoc | undefined, i?: Item) => c && (i ? <LessonPagesPic key={i.id} uid={uid} c={c} item={i} to={lessonAt(c, i)} /> : <CoverArt cover={c.cover} classId={c.id} className="hm-art" />);
@@ -239,6 +246,7 @@ export function HomePage() {
     return waits.length ? <span className="hm-pill">{waits[0].text}</span> : toCheck ? <span className="hm-pill">{waitingWords(toCheck)}</span> : null;
   };
 
+  const making = (e: MouseEvent<HTMLButtonElement>) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }));
   return (
     <div className="shell hm-shell">
       <TopBar>
@@ -250,7 +258,7 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
+          {phone ? <PhoneMain label="Make" onClick={making} /> : <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={making}><UiIcon name="plus" size={16} /> Make</button>}
         </div>
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
@@ -281,7 +289,7 @@ export function HomePage() {
           </section>}
         </div>
 
-        {first && appOn('resourcehub') && <ReadyToTeach />}
+        {first && appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>}
 
         {needs.length > 0 && (
           <section aria-labelledby="hm-needs">

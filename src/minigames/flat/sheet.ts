@@ -1,5 +1,6 @@
 import type { WorldApi } from '../world';
 import { HANDS } from '../hands';
+import type { Bend } from '../impact';
 
 // What the simple look is made of: cut paper, in full colour. A world draws each piece of paper once, with its shadow and
 // its grain, on a canvas of its own (Cutter), and from then on only moves that picture (Sheet.put), so a phone keeps up.
@@ -104,8 +105,11 @@ export class Sheet<A extends { calm: boolean } = WorldApi> {
     const m = 22, L = l - m, T = t - m, w = r - l + m * 2, h = b - t + m * 2, [c, cut] = this.cutter(w, h, L, T, { l, t, r, b }); draw(cut); this.grain(cut.g, c);
     const p = { c, l: L, t: T, w: c.width / this.res, h: c.height / this.res }; this.pieces.set(key, p); return p;
   }
+  /** What is being touched, or is coming in (impact.ts): the pieces that lie there are drawn squashed or pushed. */
+  bends: (Bend & { x: number; y: number; w: number; h: number })[] = [];
   put(p: Piece, x: number, y: number, { turn = 0, size = 1, sx = 1, sy = 1, alpha = 1 }: Lie = {}) {
     if (alpha <= 0.004 || size <= 0.004) return; const { g } = this;
+    for (const b of this.bends) if (Math.abs(x - b.x) < b.w * 0.56 && Math.abs(y - b.y) < b.h * 0.6 && p.w * size < b.w * 1.9 && p.h * size < b.h * 3) { x = b.x + (x - b.x) * b.sx + b.dx * b.w; y = b.y + (y - b.y) * b.sy; sx *= b.sx; sy *= b.sy; turn += b.turn; break; }
     g.save(); g.translate(x, y); if (turn) g.rotate(turn); if (size !== 1 || sx !== 1 || sy !== 1) g.scale(size * sx, size * sy); if (alpha < 1) g.globalAlpha = alpha; g.drawImage(p.c, p.l, p.t, p.w, p.h); g.restore();
   }
   /** A layer of the scene, as large as the page: cut once, and again when there is more of the page to see. */

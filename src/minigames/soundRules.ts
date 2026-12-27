@@ -172,6 +172,21 @@ function syllables(w: string, n: number, strong: number, closed: boolean): strin
 /** Seconds until the potato goes off in this round. Nothing on the screen may give it away. */
 export const fuse = (seed: string, i: number) => 16 + chance(`${seed}:${i}:potato`) * 26;
 export type Person = { id: string; name: string };
+/** How hot the potato is, 0 to 2, and how quickly it ticks then. It gets hotter and cools again at moments of its own,
+ * the same on every screen; they have nothing to do with when it goes off, so a hot one is no sign of the end. */
+export const TICKS = [1, 0.7, 0.45];
+export function heatAt(seed: string, i: number, t: number): { heat: number; /** Which tick it is, counted from the start of the round. */ tick: number } {
+  let from = 0, heat = 0, ticks = 0;
+  for (let n = 0; ; n++) {
+    // A whole number of ticks, so two never come close together as it changes.
+    const beats = Math.round((3 + chance(`${seed}:${i}:heat:${n}`) * 4) / TICKS[heat]), long = beats * TICKS[heat];
+    if (t < from + long || n > 60) return { heat, tick: ticks + Math.min(beats, Math.max(0, Math.floor((t - from) / TICKS[heat]))) };
+    ticks += beats; from += long; heat = heat === 1 ? (chance(`${seed}:${i}:to:${n}`) < 0.6 ? 2 : 0) : 1;
+  }
+}
+/** Seconds of silence between the end of the ticking and the bang, and seconds a throw takes. */
+export const HUSH = 0.2, THROW = 0.42;
+
 /** Everyone there, in the order the potato goes round: the same on every screen. */
 export const circle = (there: Person[], seed: string): Person[] => [...there].sort((a, b) => chance(`${seed}:${a.id}`) - chance(`${seed}:${b.id}`) || (a.id < b.id ? -1 : 1));
 /** Who the potato is with. v: who it was last passed to. Someone who has gone is skipped: it goes to the next one

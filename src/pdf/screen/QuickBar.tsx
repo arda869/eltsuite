@@ -1,3 +1,6 @@
+import { useRef, useState } from 'react';
+import { showToast } from '../../components/Window';
+import { useRoving } from './roving';
 import { FoldTop } from '../../components/FoldTop';
 import type { Editor } from '@tiptap/core';
 import { openMenuAt, openNext, type MenuItem } from '../../components/ContextMenu';
@@ -37,12 +40,12 @@ const addMenu = (editor: Editor, pick: Pick, art: Props['art'], asks: boolean): 
   ...(asks ? [{ label: 'Question', icon: 'question', next: true, onClick: () => openNext(questionItems(pick)) }] : []),
   { label: 'Shape', icon: 'shape', next: true, onClick: () => openNext(shapeItems(editor, pick)) },
 ];
+const hold = (e: React.MouseEvent) => e.preventDefault();
+const B = ({ n, label, run, off, on }: { n: IconName; label: string; run: () => void; off?: boolean; on?: boolean }) => <button type="button" className={'qb-i' + (on ? ' on' : '')} aria-label={label} aria-pressed={on} data-tip={label} disabled={off} onMouseDown={hold} onClick={run}><Ic n={n} /></button>;
 export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy, plain, asks, undo, redo, finding, find, cur, count, go, zoom }: Props) {
-  const st = usePdfTool(editor);
-  const hold = (e: React.MouseEvent) => e.preventDefault();
-  const B = ({ n, label, run, off, on }: { n: IconName; label: string; run: () => void; off?: boolean; on?: boolean }) => <button type="button" className={'qb-i' + (on ? ' on' : '')} aria-label={label} aria-pressed={on} data-tip={label} disabled={off} onMouseDown={hold} onClick={run}><Ic n={n} /></button>;
+  const st = usePdfTool(editor), rove = useRoving('button');
   return (
-    <div className="pdff-bar pds-quick" role="toolbar" aria-label="PDF tools">
+    <div {...rove} className="pdff-bar pds-quick" role="toolbar" aria-label="PDF tools">
       {canEdit && <><B n="undo" label={tipOf('Undo', 'undo')} run={undo.run} off={!undo.can || busy} /><B n="redo" label={tipOf('Redo', 'redo')} run={redo.run} off={!redo.can || busy} /><span className="qb-sep" /></>}
       <span className="qb-tools" role="radiogroup" aria-label="Tool">
         {(canEdit ? TOOLS : canComment ? TOOLS.slice(0, 1) : []).map((t) => { const on = plain && !placing && st.tool === t.k && !st.pending; return <button key={t.k} type="button" role="radio" aria-checked={on} aria-keyshortcuts={hintOf(t.key)} aria-label={t.label} className={'qb-t' + (on ? ' on' : '')} data-tip={tipOf(t.tip, t.key)} onMouseDown={hold} onClick={() => pick(t.k)}><Ic n={t.icon} /><span>{t.label}</span></button>; })}
@@ -53,7 +56,7 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
       <B n="search" label={tipOf('Search the PDF', 'find')} on={finding} run={find} />
       <span className="qb-sep" />
       <B n="prev" label="Page before" run={() => go(cur - 1)} off={cur <= 0} />
-      <span className="qb-n" aria-live="polite"><b>{count ? cur + 1 : '–'}</b> of {count || '–'}</span>
+      <PageNumber cur={cur} count={count} go={go} />
       <B n="next" label="Next page" run={() => go(cur + 1)} off={cur >= count - 1} />
       <span className="qb-zoom">
         <span className="qb-sep" />
@@ -64,6 +67,21 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
       <FoldTop />
     </div>
   );
+}
+// The page in view. Press it, type a number and press Enter to go there.
+function PageNumber({ cur, count, go }: { cur: number; count: number; go: (i: number) => void }) {
+  const [typing, setTyping] = useState(false), back = useRef<HTMLButtonElement>(null), away = useRef(false);
+  const stop = () => { away.current = true; setTyping(false); window.setTimeout(() => back.current?.focus(), 0); };
+  const leave = (v: string) => {
+    const n = parseInt(v, 10);
+    stop();
+    if (!n) return;
+    if (n > count) showToast(`This PDF has ${count} ${count === 1 ? 'page' : 'pages'}.`);
+    go(Math.max(1, Math.min(count, n)) - 1);
+  };
+  if (typing) return <span className="qb-n typing"><input className="input" autoFocus inputMode="numeric" aria-label={`Go to page, 1 to ${count}`} defaultValue={cur + 1} maxLength={5} onFocus={(e) => e.target.select()} onBlur={() => { if (!away.current) setTyping(false); }}
+    onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); leave(e.currentTarget.value); } else if (e.key === 'Escape') { e.preventDefault(); stop(); } }} /> of {count}</span>;
+  return <button ref={back} type="button" className="qb-n" data-tip="Go to a page" aria-label={count ? `Page ${cur + 1} of ${count}. Go to a page` : 'Pages'} disabled={!count} onClick={() => { away.current = false; setTyping(true); }}><b>{count ? cur + 1 : '–'}</b> of {count || '–'}</button>;
 }
 export const zoomItems = (z: ReturnType<typeof useZoom>): Exclude<MenuItem, 'sep'>[] => [
   { label: 'Whole page', checked: z.zoom === 'page', onClick: () => z.set('page') },

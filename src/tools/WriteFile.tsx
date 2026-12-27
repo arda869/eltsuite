@@ -1,3 +1,4 @@
+import { PictureCredits } from '../components/PictureCredits';
 import { useMemo, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { AnswerMarkup } from '../components/AnswerMarkup';
@@ -65,6 +66,7 @@ export default function WriteFile({ d, title, tool, canEdit, onChange, onTitle, 
               <TryNext>{(one ?? eg).next}</TryNext>
             </div></>
             : <LocalActivityMode.Provider value={true}><TaskRenderer content={writing} responses={{ w: answer }} onChange={(_, v) => setAnswer(String(v ?? ''))} classId={space} /></LocalActivityMode.Provider>}
+          <PictureCredits contents={[back ? read : writing]} />
         </article>
       </ToolPage>
       {picking && <PictureDialog classId={space} onClose={() => setPicking(false)} pick={{ title: 'A picture for this task', options: null, task: true, onPick: (src, about) => { set({ picture: src, pictureAlt: about.alt, pictureCredit: about.credit }); setPicking(false); } }} />}

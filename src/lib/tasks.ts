@@ -1,3 +1,4 @@
+import { atOnce } from './atOnce';
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { versionOf, type Versioned } from './versions';
 import {
@@ -185,6 +186,22 @@ export function deleteTaskIn(batch: WriteBatch, classId: string, itemId: string,
   else for (const ref of [activityContentRef, keyRef, bodyRef]) batch.delete(ref(classId, itemId, taskId));
   batch.delete(taskRef(classId, itemId, taskId));
 }
+/** Tasks being written side by side into a lesson: if one can't be, those already there are taken out again, so a
+ *  lesson never has half of what was copied. */
+export async function allOrNone<T>(classId: string, itemId: string, taskIds: string[], write: () => Promise<T>): Promise<T> {
+  try { return await write(); } catch (e) {
+    await atOnce(taskIds, async (id) => {
+      // Whatever goes wrong here, the reason to tell is why the copy stopped.
+      try {
+        const b = writeBatch(db);
+        deleteTaskIn(b, classId, itemId, id);
+        if (!fileLessonOf(classId)) b.delete(notesRef(classId, itemId, id));
+        await b.commit();
+      } catch (x) { console.error(x); }
+    });
+    throw e;
+  }
+}
 /** One change to several tasks: all of it is kept, or none. `back` is what puts a share as it was. */
 export async function writeShares(shares: (Share & { put: (b: WriteBatch) => void; back: (b: WriteBatch) => void })[]) {
   const done: typeof shares = [];
@@ -226,13 +243,14 @@ export async function loadKey(classId: string, itemId: string, taskId: string): 
   return { ...key };
 }
 
-// Reads the keys of a lesson's other tasks while nothing else is happening, one at a time.
+// Reads the keys of a lesson's other tasks while nothing else is happening, a few at a time: in the lesson's order, so
+// the tasks just after the open one are there first.
 export async function prefetchKeys(classId: string, itemId: string, taskIds: string[], stop: () => boolean) {
-  for (const id of taskIds) {
-    if (stop()) return;
-    if (keyCache.has(cacheId(classId, itemId, id))) continue;
+  if (fileLessonOf(classId)) return; // nothing to read
+  await atOnce(taskIds, async (id) => {
+    if (stop() || keyCache.has(cacheId(classId, itemId, id))) return;
     await loadKey(classId, itemId, id).catch(() => {});
-  }
+  }, 5);
 }
 
 // Learner answers --------------------------------------------------------------

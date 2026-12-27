@@ -141,6 +141,8 @@ html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='men
 html:root .topbar.suite-topbar.is-start { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; column-gap: 16px; align-items: center; }
 /* A small tablet, or a phone on its side: Search gives way before the app's name does. */
 @media (max-width: 960px) { html:root .topbar.suite-topbar.is-start { grid-template-columns: auto minmax(0, 560px) auto; justify-content: space-between; } }
+/* A phone on its side keeps the class's name, as it does upright. */
+@media (max-height: 500px) and (min-width: 701px) { html:root .classes-shell .suite-topbar.is-start .suite-mark > .suite-names { display: flex; } }
 html:root .suite-topbar.is-start > .bar-left { display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
 html:root .suite-topbar.is-start > .bar-search { display: flex; justify-content: center; min-width: 0; }
 html:root .suite-topbar.is-start > .right { justify-self: end; margin-left: 0; gap: 8px; }
@@ -267,11 +269,25 @@ html:root .top-fold { display: inline-grid; place-items: center; flex: none; wid
 html:root .top-fold:hover { background: var(--tools-pill-hover, rgba(255, 255, 255, .08)); }
 html:root .overflow-group:has(> .top-fold) { margin-left: auto; }
 @media (max-width: 640px) { html:root .top-fold, html:root .overflow-group:has(> .top-fold) { display: none; } }
+/* It slides up out of the page (--top-lift, from nothing to its whole height), and everything under it follows, since
+   all of that hangs from --suite-header-height. Only a press moves it (data-top-moving, src/lib/topFold.ts). */
+@property --top-lift { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @media (min-width: 641px) {
-  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) { --suite-header-height: 0px; }
-  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { display: none; }
+  html:root { --top-full: 64px; }
+  html:root:has(.suite-mark.has-menus, .sx-bar .sx-menus) { --top-full: 52px; }
+  html:root[data-top-tall]:has(.suite-mark.has-menus) { --top-full: 70px; }
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) { --top-lift: calc(-1 * var(--top-full)); }
+  html:root[data-top-moving] { transition: --top-lift var(--t-pane) var(--e-move); }
+  html:root:is([data-top-folded], [data-top-moving]):has(.top-fold):not(:has(.save-state.problem)) { --suite-header-height: calc(var(--top-full) + var(--top-lift)); }
+  html:root:is([data-top-folded], [data-top-moving]):has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { height: var(--top-full); min-height: var(--top-full); max-height: var(--top-full); margin-bottom: var(--top-lift); translate: 0 var(--top-lift); }
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { visibility: hidden; }
+  html:root[data-top-moving] :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { transition: visibility var(--t-pane); }
+  html:root[data-top-moving] .lesson-tools-row { transition: margin-top var(--t-pane) var(--e-move); }
+  html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; }
+  /* A class lesson's page keeps its 8px gap after the bar (cohesion.css), folded or not. */
+  html:root[data-top-folded]:not(:has(.save-state.problem)) .shell > .lesson-tools-row { margin-top: calc(4px - 8px); }
+  html:root[data-top-moving] .top-fold .ui-chevron { transition-duration: var(--t-pane); }
 }
-@media (min-width: 641px) { html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; } }
 /* A document scrolls under its tools: a plain strip behind them, and behind the ruler, so no words show in the
    gaps between the bar, the tools and the ruler. */
 .cd-top-back { position: fixed; z-index: 54; top: 0; left: 0; right: 0; height: calc(var(--cd-bar-bottom, 104px) + 4px); background: var(--surface); }
@@ -376,3 +392,21 @@ html:root :is(
    (a form, not a list) keep their own space. */
 html:root :is(.menu:not(.apps-grid-menu, .msg-set-menu), .ctx-menu:not(.ctx-sheet), .sel-list, .slash, .sm-list, .ms-list, .ma-filter-menu, .tp-menu) { padding: 4px; }
 html:root .sp-results { padding-inline: 4px; }
+
+/* A phone: a file with menus shows where it was opened from above its name too. */
+html[data-phone] .suite-up { display: block; overflow: hidden; color: var(--muted); font: 500 13px/16px var(--sans); white-space: nowrap; text-overflow: ellipsis; }
+html:root[data-phone] .suite-mark:has(> .pho-back) { gap: 4px; }
+html:root[data-phone] .topbar.suite-topbar .suite-mark > .pho-back { margin-left: -4px; }
+
+/* A phone's start pages and places: Search, Schwa and you, 44 px each to press. The other places are along the bottom
+   (src/components/phone/TeacherPlaces.tsx). */
+html:root[data-phone] .topbar.suite-topbar.is-start { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0; }
+html:root[data-phone] .suite-topbar.is-start :is(.sp-pill-label, .sp-pill > kbd) { display: none; }
+html:root[data-phone] .suite-topbar.is-start > .right { gap: 0; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+html:root[data-phone] .suite-topbar.is-start .sp-pill > .ui-icon { width: 20px; height: 20px; color: var(--ink); }
+html:root[data-phone] .suite-topbar.is-start :is(.sw-spot, .sw-btn) { width: 44px; height: 44px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar { margin: 4px; }
+html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar::before { content: ''; position: absolute; inset: -4px; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon { position: relative; }
+html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon::before { content: ''; position: absolute; inset: -8px; }

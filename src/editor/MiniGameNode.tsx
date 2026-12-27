@@ -1,11 +1,13 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
+import { MiniOptions, MiniWords } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { MiniLink } from '../minigames/MiniLink';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';
 import { miniName, miniSection, newMini, type MiniGame, type MiniKind } from '../minigames/model';
+import { GamePicture } from '../components/GameCard';
 import { OfflineGame } from '../offline/OfflineGame';
 import { PField, PSection } from './ElementPanel';
 import { useEditorClass } from './context';
@@ -37,7 +39,8 @@ function MiniGameView({ node, editor, updateAttributes, selected }: NodeViewProp
   const { classId } = useEditorClass();
   return (
     <NodeViewWrapper className={'block-node mini-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-      {BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} space={classId} value={null} still /> : <Setup node={node} update={updateAttributes} />}
+      {/* In a message it is sent as it is: its words are changed in its own file. */}
+      {classId.startsWith('chat:') ? <GamePicture game={miniOf(node.attrs)} /> : BAR_EDITORS.has(editor) ? <MiniTask attrs={node.attrs} space={classId} value={null} still /> : <Setup node={node} update={updateAttributes} />}
     </NodeViewWrapper>
   );
 }

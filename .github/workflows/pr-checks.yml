@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      release:
+        description: Every other check a release makes before it deploys, a quarter on each of four machines
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -42,6 +47,27 @@ jobs:
           for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
           echo "$failed of 5 runs failed"
           test "$failed" = 0
+
+  # The checks between the screens and the deploy, before a release starts. They are read from deploy.yml.
+  release:
+    name: Release checks (${{ matrix.part }} of 4)
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: python3 -c "import yaml" || pip install --user pyyaml
+      - run: python3 scripts/release-checks.py ${{ matrix.part }}/4
 
   # Every journey before a release starts, the same way the release runs them (deploy.yml), so a fault doesn't stop it.
   screens:
@@ -79,7 +105,7 @@ jobs:
 
   verify:
     name: Build, smoke and accessibility
-    if: ${{ !inputs.journey && !inputs.screens }}
+    if: ${{ !inputs.journey && !inputs.screens && !inputs.release }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -111,7 +137,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Emailing a lesson or a file, with nothing really sent
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs && node test/chat-games-rules.mjs"
       - name: Account deletion permission and cleanup checks
         run: |
           node --test functions/accounts/security.test.mjs
@@ -183,7 +209,7 @@ jobs:
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Private messages, unsent words and repeating sessions
-        run: node --test test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs test/due-late.test.mjs
+        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/drafts.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs test/due-late.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1
         run: node --test test/app-colours.test.mjs
       - name: Searchable PDF text keeps every word findable

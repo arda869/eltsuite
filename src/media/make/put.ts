@@ -7,8 +7,10 @@ import { speechTimeline, type SpeechInsertion } from '../../lib/speechTimeline';
 import { newId } from '../../lib/tasks';
 import type { Way } from '../../lib/listeningWays';
 import type { Project } from '../../lib/mix';
-import { newArchiveId, newMediaId, playFromHere, type ScriptLine } from '../../lib/archive';
-import { addJobs, setJob } from '../../lib/fileJobs';
+import { archiveGet, newArchiveId, newMediaId, playFromHere, sayComing, type ScriptLine } from '../../lib/archive';
+import { addJobs, jobOf, setJob } from '../../lib/fileJobs';
+import { isSending, setSending, wayKey } from '../../lib/soundOnWay';
+import { drafts, flagDrafts, holdDraft, holdMake, takeDraft } from '../draftStore';
 import { KeepEditing, keptOrAsk, makeFiles, storeNew } from '../newRecording';
 import type { TrackRef } from '../trackStore';
 import type { Picked } from '../MediaDialog';
@@ -51,29 +53,77 @@ export async function saveBuilt(b: Built, to: Going, step: (q: number) => void) 
   } finally { mixer.close(); }
 }
 /** Goes up by itself, with its place in the panel at the bottom right (lib/fileJobs.ts). It can be put in a lesson at
- *  once: `picked` is what it will be, and until it is up it plays from `sound`. `whenIn` comes when it is in My Files. */
-export type Sent = { picked: Picked; whenIn: Promise<void> };
+ *  once: `picked` is what it will be, and until it is up it plays from `sound`. `whenIn` comes when it is in My Files.
+ *  `from`: the work it was made from, which is done with once it is up. */
+export type Sent = { picked: Picked; whenIn: Promise<void>; from: (make: { kind: string; id: string }) => void };
 export function sendUp(build: () => Promise<Built>, to: Omit<Going, 'ids' | 'up'>, sound: { blob: Blob; script: ScriptLine[]; seconds: number }, open?: (p: Picked) => void): Sent {
-  const ids = { mediaId: newMediaId(to.classId), archiveId: newArchiveId(to.uid) }, up = new Map<string, TrackRef>();
-  const picked: Picked = { ...ids, kind: 'audio', title: to.name };
+  const ids = { mediaId: newMediaId(to.classId), archiveId: newArchiveId(to.uid) };
   playFromHere(to.classId, ids.mediaId, sound.blob, { title: to.name, script: sound.script, duration: sound.seconds });
-  let made: Built | undefined, here = () => {};
+  const free = holdDraft({ uid: to.uid, rec: GOING, id: ids.mediaId });
+  return run(build, { ...to, ids }, free, open);
+}
+
+// While it goes up it is kept in this browser with everything that makes it (draftStore.ts), and it goes up the next time
+// ELT Suite is open here if the tab was closed. Each has the ids it was given first, so it is never in My Files twice.
+const GOING = 'going';
+function run(build: () => Promise<Built>, to: Going & { ids: { mediaId: string; archiveId: string } }, free: () => void, open?: (p: Picked) => void, make?: { kind: string; id: string }): Sent {
+  const { ids, uid, classId } = to, key = wayKey(classId, ids.mediaId), draft = { uid, rec: GOING, id: ids.mediaId }, up = new Map<string, TrackRef>();
+  const picked: Picked = { ...ids, kind: 'audio', title: to.name };
+  let made: Built | undefined, here = () => {}, done = false, job = 0, keeping: Promise<unknown> = Promise.resolve();
   const whenIn = new Promise<void>((ok) => { here = ok; });
-  const go = async (id: number) => {
-    setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined });
+  const keep = () => (keeping = keeping.then(async () => {
+    if (done || !made) return;
+    await drafts.save(draft, { title: to.name, project: made.project, sources: made.sources, names: made.names, refs: [], rate: RATE, going: { classId, folder: to.folder, archiveId: ids.archiveId, way: made.way, make } });
+    flagDrafts(true);
+    if (job) setJob(job, { unkept: false });
+  }).catch((e) => { console.warn('This browser did not keep it', e); }));
+  const say = (late: boolean) => sayComing(classId, ids.mediaId, to.name, late).catch((e) => { if (navigator.onLine !== false) console.warn('The lesson could not say that a sound is coming', e); });
+  const go = async () => {
+    if (!job || !jobOf(job)) [job] = addJobs([{ way: 'up', name: to.name, state: 'going', unkept: true }]);
+    setJob(job, { state: 'going', part: undefined, why: undefined, again: undefined });
+    setSending(key, { failed: false, again: () => {} });
     try {
-      await saveBuilt((made ??= await build()), { ...to, ids, up }, (part) => setJob(id, { part }));
-      setJob(id, { state: 'done', part: 1, ...(open ? { open: () => open(picked) } : {}) });
+      if (navigator.onLine !== false) void say(false); // before the sound itself: one tab’s writes go in order
+      made ??= await build();
+      void keep();
+      await saveBuilt(made, { ...to, up }, (part) => setJob(job, { part }));
+      done = true;
+      setJob(job, { state: 'done', part: 1, unkept: false, ...(open ? { open: () => open(picked) } : {}) });
+      setSending(key, null);
       here();
+      void keeping.then(() => drafts.remove(draft)).catch((e) => console.warn(e)).then(free);
     } catch (e) {
       if (!(e instanceof KeepEditing) && navigator.onLine !== false) console.error('A recording did not go up', e);
       const why = navigator.onLine === false ? 'You’re offline. Try again when you’re back.' : (e as { code?: string })?.code === 'permission-denied' ? 'There may not be enough space left for it. Delete something you don’t need, then try again.' : 'It didn’t go up. Check your connection and try again.';
-      setJob(id, { state: 'failed', why, again: () => void go(id) });
+      const again = () => { if (jobOf(job)?.state !== 'going') void go(); };
+      setJob(job, { state: 'failed', why, again });
+      setSending(key, { failed: true, again });
+      if (navigator.onLine !== false) void say(true);
     }
   };
-  const [id] = addJobs([{ way: 'up', name: to.name, state: 'going' }]);
-  void go(id);
-  return { picked, whenIn };
+  void go();
+  return { picked, whenIn, from: (m) => { make = m; void keep(); } };
+}
+/** What was still going up when a tab closed goes up now. True when `key` is one of them. */
+export async function sendKept(uid: string, key?: string): Promise<boolean> {
+  let found = false;
+  for (const d of await drafts.list(uid, GOING)) {
+    const { going } = d;
+    if (!going) continue;
+    const is = wayKey(going.classId, d.id);
+    if (isSending(is)) { found ||= is === key; continue; }
+    const free = await takeDraft(d);
+    if (!free) { found ||= is === key; continue; } // another tab is sending it
+    const { make } = going, drop = () => { if (make) void drafts.dropMake({ uid, ...make }); };
+    const it = await drafts.open(d);
+    // Its place in My Files is written last, so with it everything is up.
+    if (!it || (await archiveGet(uid, going.archiveId).catch(() => null))) { if (it) drop(); await drafts.remove(d); free(); continue; }
+    found ||= is === key;
+    const freeMake = make ? holdMake({ uid, ...make }) : () => {};
+    const sent = run(async () => ({ project: d.project, ...it, way: going.way }), { uid, classId: going.classId, folder: going.folder, name: d.title, ids: { mediaId: d.id, archiveId: going.archiveId } }, free, undefined, make);
+    void sent.whenIn.then(() => { drop(); freeMake(); });
+  }
+  return found;
 }
 /** The same, open in Media Editor with every track. */
 export const editorSource = (b: Built, title: string): SoundSource => ({ recorded: true, name: title, title, way: b.way, buffer: new AudioBuffer({ length: 1, sampleRate: RATE }), opened: { project: b.project, sources: b.sources, names: b.names, refs: [], rate: RATE } });
