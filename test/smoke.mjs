@@ -8842,6 +8842,8 @@ const J = {
     await s.p.click('.ttb-dialog button[type=submit]');
     await s.p.getByRole('radio', { name: 'Schedule', exact: true }).click();
     await see(s.p, '.ttb-srow:has-text("Speaking club")', 'the session in the schedule');
+    // Late in the evening a new session is offered for tomorrow, and the schedule follows it there: back to today, where the next one starts.
+    await s.p.getByRole('button', { name: 'Today', exact: true }).first().click();
     // Changing a repeating one asks first: this one, or every time?
     await s.p.evaluate(async () => { const { addSession } = await import('/src/lib/sessions.ts'); await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'meeting', title: 'Every week', start: new Date().setHours(23, 0, 0, 0), mins: 30, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null }); });
     await s.p.waitForTimeout(600); // Just after adding, a click is taken for the second of a double click.
