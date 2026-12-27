@@ -225,6 +225,11 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
+  // A minigame arrives as a game to play in the chat. Colleagues can open its file from there too.
+  if (d.kind === 'minigame' && !copy) return sendEach(me, people, async (p, chatId) => {
+    const { gameMessage, gameReady } = await import('./chatGames');
+    return gameReady(d) ? gameMessage(d, me, chatId, note, p.role === 'teacher') : fileCard(d, me, text, note);
+  });
   return sendEach(me, people, () => fileCard(d, me, text, note, copy));
 }
 

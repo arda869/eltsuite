@@ -72,7 +72,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Emailing a lesson or a file, with nothing really sent
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs && node test/chat-games-rules.mjs"
       - name: Account deletion permission and cleanup checks
         run: |
           node --test functions/accounts/security.test.mjs

@@ -12,6 +12,7 @@ import { oldIcon } from '../emoji/icons';
 import { groupName } from '../../functions/messaging/group-name.js';
 import { groupWithout, managesGroup } from './groupMembers';
 import { onItsWay } from './onItsWay';
+import { miniName } from '../minigames/model';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
 // Messages. Learners write to classmates and their teachers; teachers write to learners in
@@ -237,6 +238,7 @@ export function plainOf(n?: JSONContent | null): string {
   if (!n) return '';
   if (n.type === 'text') return n.text ?? '';
   if (n.type === 'mention') return '@' + (n.attrs?.label ?? '');
+  if (n.type === 'miniGame') { const g = n.attrs?.mini as { title?: string; game?: string } | null; return `Minigame: ${g?.title?.trim() || miniName(g?.game ?? '')}`; }
   if (n.type === 'hardBreak') return ' ';
   if (n.type === 'icon') return oldIcon(String(n.attrs?.name))?.[0] ?? '';
   const inner = (n.content ?? []).map(plainOf).join(n.type === 'doc' ? ' ' : '');

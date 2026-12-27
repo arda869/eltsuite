@@ -15,6 +15,7 @@ import { cellWideGaps, gapLength } from '../lib/gapLength';
 import { gapKeys, gapHint } from '../lib/gapKeys';
 import { carry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
+import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { LocalActivity, LocalActivityMode, LocalTimer } from '../communicative/LocalActivity';
@@ -302,7 +303,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const received = !turn || !receivedSaved ? receivedSaved : receivedSaved.map((f) => ({ ...f, ratings: turn(f.blockId, f, 'shown').ratings }));
   const offlineActivity = useContext(LocalActivityMode);
   // A downloaded lesson: a minigame is played on the teacher's own screen.
-  const onThisScreen = useContext(OfflineAnswers);
+  const onThisScreen = useContext(OfflineAnswers), chatGame = useContext(ChatGame);
   // A coursebook's own numbers before gaps are left out: we number the questions.
   const content = useMemo(() => intonRunsDeep(dropSourceNumbers(contentIn)), [contentIn]);
   const steady = useSteadyKeys(content);
@@ -1452,6 +1453,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       // A minigame: played, or what was answered in it. It never counts towards marks.
       case 'miniGame': {
         const id = String(node.attrs?.id ?? key);
+        if (chatGame) return <div key={key} className="task-mini">{chatGame(node.attrs)}</div>;
         if (onThisScreen) return <div key={key} data-bk={key} className="task-mini"><MiniTask attrs={node.attrs} value={onThisScreen.responses[id]} onChange={(v) => onThisScreen.write(id, v as Response)} /></div>;
         return (
           <div key={key} data-qid={id} data-bk={key} className="task-mini">

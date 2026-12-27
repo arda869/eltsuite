@@ -3,12 +3,17 @@ import { rowsWillMove } from '../lib/rowMotion';
 import { useLeaving } from '../lib/leaving';
 import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
-import { PeoplePicker, Window, type PersonOption } from '../components/Window';
+import { PeoplePicker, showToast, Window, type PersonOption } from '../components/Window';
 import '../components/message-windows.css';
 import './people/chat.css';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
 import { CallCard, FileCard, PlaceCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
+import { GameCard } from '../components/GameCard';
+import { GamePicker } from '../components/GamePicker';
+import { gameNode, keepCopy } from '../lib/chatGames';
+import { ChatGame } from '../minigames/inChat';
+import type { MiniGame } from '../minigames/model';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
 import { ask, askText, tell } from '../lib/ask';
@@ -228,7 +233,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const [editing, setEditing] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const [addingTo, setAddingTo] = useState(false);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState(false), [gaming, setGaming] = useState(false);
   const [copying, setCopying] = useState<Msg | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const historyRestore = useRef<{ height: number; top: number; count: number } | null>(null);
@@ -308,6 +313,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     if (isEmptyContent(content) || busy) return;
     const hasLiveActivity = (node: JSONContent): boolean => node.type === 'communicativeActivity' || !!node.content?.some(hasLiveActivity);
     if (hasLiveActivity(content)) return setErr('Add this live activity to a class lesson instead. Your message is still here.');
+    if (!teacher && gameIn(content)) return setErr('Only teachers can send a minigame. Take it out to send your message.');
     const tasky = blocksIn(content) + questionIds(content).length;
     if (!elementsOk && tasky) return setErr('Your teacher has turned off task elements in messages. Take out the questions to send.');
     setErr('');
@@ -378,11 +384,17 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: unknown }>('.ProseMirror')?.editor;
     if (editor) window.dispatchEvent(what === 'picture' ? new CustomEvent('ll:add-picture', { detail: editor }) : new CustomEvent('ll:add-open', { detail: { editor, start: 'questions' } }));
   };
+  const addGame = (g: MiniGame) => {
+    setGaming(false);
+    const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
+    window.setTimeout(() => editor?.chain().focus().insertContent([gameNode(g), { type: 'paragraph' }]).run(), 60);
+  };
   const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
   const adds: MenuItem[] = [
     { label: 'Picture…', icon: 'picture', onClick: () => inBox('picture') },
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => inBox('questions') } as MenuItem] : []),
+    ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
@@ -520,13 +532,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           <span className="chat-actions">
             <label className="chat-opt" data-tip="Each person sees the others’ answers once they’ve sent their own. You always see everyone’s.">
               <input type="checkbox" checked={shareAns} onChange={(e) => setShareAns(e.target.checked)} />
-              Others see answers after answering
+              {questionIds(content).every((q) => q.type === 'miniGame') ? 'Others see scores after playing' : 'Others see answers after answering'}
             </label>
           </span>
         )}
       </div>
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
+      {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}
       {forwarding && <ForwardDialog m={forwarding} from={c} me={me} onClose={() => setForwarding(null)} />}
       {info && <MsgInfo m={info} c={c} me={me} receipts={receipts} onClose={() => setInfo(null)} />}
       {openShare && <SharedWindow id={openShare} onClose={() => setOpenShare('')} />}
@@ -535,12 +548,15 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   );
 }
 
+/** A minigame in it: it is played in a card, and its scores are kept apart from the answers. */
+const gameIn = (n?: JSONContent | null) => !!n && questionIds(n).some((q) => q.type === 'miniGame');
+
 function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
   const mine = m.by === me.key;
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
-  const qs = useMemo(() => (m.content ? questionIds(m.content) : []), [m.content]);
+  const qs = useMemo(() => (m.content ? questionIds(m.content).filter((q) => q.type !== 'miniGame') : []), [m.content]), hasGame = useMemo(() => gameIn(m.content), [m.content]);
   const score = checked ? scoreTask(qs, m.key ?? {}, responses) : null;
   // Answers are saved: the sender sees everyone's, the others see theirs (and everyone's once
   // they have answered, if the sender allowed it).
@@ -617,9 +633,12 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const [facing, setFacing] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
+  const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy just now. Check your connection and try again.'); });
+  const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
+    openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !fileOf(m) && !m.place && !callOf(m) ? m.text : '';
   const rows: MenuItem[] = [
-    ...(!callOf(m) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
+    ...(!callOf(m) && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
@@ -670,7 +689,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               {callOf(m) && <CallCard m={m} c={c} me={me} mine={mine} />}
               {m.content && !isEmptyContent(m.content) && !(fileOf(m) && !m.file && /^I shared .* with you/.test(m.text)) && (
                 <div className={'bub-doc doc' + (m.blocks ? ' has-blocks' : '')} onCopy={(e) => setClip(e, clip(), window.getSelection()?.toString() || m.text)}>
-                  <TaskRenderer content={m.content} responses={viewing ? (viewing.responses as Responses) : responses} onChange={(id, r) => !viewing && setResponses((x) => ({ ...x, [id]: r }))} results={viewing ? m.key ?? {} : checked} revealed={showKey && !viewing ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} />
+                  <ChatGame.Provider value={playable}><TaskRenderer content={m.content} responses={viewing ? (viewing.responses as Responses) : responses} onChange={(id, r) => !viewing && setResponses((x) => ({ ...x, [id]: r }))} results={viewing ? m.key ?? {} : checked} revealed={showKey && !viewing ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} /></ChatGame.Provider>
                 </div>
               )}
               {viewing && (
@@ -730,7 +749,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               ) : !mine && (
                 <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
               ))}
-              {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
+              {fileOf(m) && !hasGame && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
               {m.place && <PlaceCard place={m.place} />}
               {m.share && (
                 <button type="button" className="bub-share" onClick={() => onOpenShare(m.share!.id)}>
