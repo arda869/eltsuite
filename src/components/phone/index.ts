@@ -1,0 +1,13 @@
+// The parts every phone screen shares. One of each: a screen for phones uses these, never a copy.
+//   usePhone()      is this a phone (src/lib/useMedia.ts)? In CSS: html[data-phone]; html[data-keyboard] while its keyboard is open.
+//   <PhoneBar>      the places along the bottom, with their counts. <TeacherPlaces/> is the teacher's; a learner's is in LearnerBar.tsx.
+//   <PhoneBack>     the thin back arrow at the top left, in place of an app's icon.
+//   <PhoneSheet>    what comes up from the bottom: a handle, its name, Close, pull down, Back. <SheetRow> is a row in one.
+//   <PhoneMain>     the one main button of a list, floating above the bar. It is only its icon while the page scrolls down.
+// In CSS, var(--phone-bar) is the height of the bar, 0px where there is none or while the keyboard is open.
+export { usePhone } from '../../lib/useMedia';
+export { PhoneBar, type PhonePlace } from './PhoneBar';
+export { PhoneBack } from './PhoneBack';
+export { PhoneSheet, SheetRow } from './PhoneSheet';
+export { PhoneMain } from './PhoneMain';
+export { TeacherPlaces } from './TeacherPlaces';
