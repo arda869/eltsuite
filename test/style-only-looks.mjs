@@ -50,7 +50,7 @@ async function demo(style, seed, viewport = { width: 1440, height: 900 }) {
   const learner = async (task) => {
     const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(`${style}, learner: ${e.message}`)); p.setDefaultTimeout(60000);
     await p.goto(`${BASE}/dev.html?as=Mia`); await ready(p); await p.waitForFunction(() => sessionStorage.getItem('mockuid') !== 'teacher1');
-    await p.goto(`${BASE}/learn/${id}?task=${task}`); await p.locator('.task-frame .task-title').waitFor();
+    await p.goto(`${BASE}/learn/${id}?task=${task}`); await p.locator('.task-frame .task-title').or(p.getByRole('button', { name: 'Start the exam' })).first().waitFor();
     return p;
   };
   return { ctx, t, d, id, learner };
