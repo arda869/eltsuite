@@ -183,7 +183,7 @@ export async function startPagesTemplates(s, base, axe, found, page) {
       await p.locator('canvas').first().waitFor();
       if (!(await p.locator('.dp-title').first().evaluate((e) => e.value ?? e.textContent)).startsWith(t.name)) throw Error(`${t.name} should be called that.`);
       // A page to write on has nothing to read: it is never taken for a scan.
-      const scans = await p.evaluate(async (id) => { const [{ loadPdf }, { scannedPages }] = await Promise.all([import('/src/pdf/pdfData.ts'), import('/src/pdf/ocr.ts')]); return scannedPages(await loadPdf('file:' + id)); }, p.url().split('/doc/')[1].split(/[?#]/)[0]);
+      const scans = await p.evaluate(async (id) => { const [{ loadPdf, openPdf }, { scannedPages }] = await Promise.all([import('/src/pdf/pdfData.ts'), import('/src/pdf/ocr.ts')]); return scannedPages(await openPdf(await loadPdf('file:' + id))); }, p.url().split('/doc/')[1].split(/[?#]/)[0]);
       if (scans.length || await p.locator('.pdff-ocr').count()) throw Error(`${t.name} is taken for a scan.`);
     }
     if (process.env.SMOKE_VERBOSE) console.log('   opened', t.name);
