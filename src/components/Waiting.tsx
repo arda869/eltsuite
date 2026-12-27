@@ -35,7 +35,7 @@ export function WaitingHost() {
     <>
       <span className="sr-only" role="status">{shown && w ? `${w.line}${w.slow ? ` ${SLOW}` : ''}` : ''}</span>
       {shown && w && (
-        <div ref={box} className="waiting" data-kind={w.kind}>
+        <div ref={box} className="wait-cover" data-kind={w.kind}>
           <div className="waiting-in" aria-hidden="true">
             <span className="waiting-ic">{w.kind === 'class' ? <AppLogo k="classes" size={88} /> : <FileIcon kind={w.kind} sub={w.sub} size={88} />}</span>
             <b>{w.line}</b>

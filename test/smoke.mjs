@@ -8,6 +8,7 @@ async function blankTask(p){const gap=p.locator('.task-insert').last();await gap
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
+import {shareSends} from './share-sends.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
@@ -261,7 +262,7 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 14, y: 14 } });
+    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 70, y: 14 } });
     await p.locator('.lesson-task-surface__preview').or(node).first().waitFor();
     if (!await node.count()) await p.locator('.lesson-task-surface__preview').click();
   }
@@ -413,7 +414,9 @@ const J = {
     for (const density of ['cozy', 'dense']) {
       await setDensity(density);
       await s.p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
-      await s.p.locator('.task-row').filter({ hasText: 'Practice' }).first().click();
+      // It opens on the task it was left on; one click more there would show its answers.
+      const row = s.p.locator('.task-row').filter({ hasText: 'Practice' }).first(); await row.waitFor();
+      if (!/(^| )on( |$)/.test(await row.getAttribute('class'))) await row.click();
       await s.p.locator('.frame-body .ProseMirror .ar-rest').first().waitFor();
       await s.p.mouse.move(700, 880);
       await s.p.waitForTimeout(600);
@@ -2015,7 +2018,7 @@ const J = {
     // The task pane has nothing to say about a timer: no Interaction and no version choice.
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     await s.p.getByRole('button', { name: 'Timed task', exact: false }).first().click();
-    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').first().waitFor();
+    await s.p.locator('.ca-timer, .ca-timer-only, .ca-editor-node').filter({ visible: true }).first().waitFor();
     for (const word of ['Interaction', 'Different versions', 'Same version']) if (await s.p.locator('.task-pane').getByText(word, { exact: false }).count()) throw Error(`A task with only a timer should not show “${word}”.`);
     // Live: just the timer and its own controls. No game box, players row or progress list, and no run on the server.
     await s.p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
@@ -2411,6 +2414,7 @@ const J = {
   'Media Editor: a lesson’s sound or video block, an old Record together link and a printed QR link':async b=>{const s=await session(b);await inLessons(s,BASE,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: available inline forms and separate sheets':async b=>{const s=await session(b,{owner:true});await tuesdayForms(s,BASE,newFile,axe,A11Y_FOUND);return s;},
   'Tuesday wishlist: internal document and classroom links persist':async b=>{const s=await session(b,{owner:true});await tuesdayLinks(s,BASE,newFile,axe,A11Y_FOUND);return s;},
+  'Sharing sends a card in Messages, and an email with a link or a copy':async b=>{const s=await session(b,{owner:false});await shareSends(s,BASE,axe,A11Y_FOUND);return s;},
   'Document sharing: organisation links, revocation and signed-out return':async b=>{const s=await session(b,{owner:true});await documentSharing(s,BASE,axe,A11Y_FOUND);return s;},
   'Start pages: templates at the top, the same edges at every width, and folded away for good':async b=>{const s=await session(b);return startPagesLook(s,BASE,axe,A11Y_FOUND);},
   'Start pages: recent files, sorting, filtering, cards and the menu, with delete undone':async b=>{const s=await session(b);return startPagesFiles(s,BASE,axe,A11Y_FOUND);},
@@ -10287,7 +10291,7 @@ const J = {
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
     if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
-    await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
+    await see(p, 'text=Safe search is always on in Pixabay', 'the safe search line');
     await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
     for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {

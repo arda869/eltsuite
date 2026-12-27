@@ -121,7 +121,7 @@ export const cleanAccountEmailJobs = onSchedule({
 }, async () => {
   const db = getFirestore();
   let removed = 0;
-  for (const collectionName of ['authEmailJobs', 'authEmailRateLimits']) {
+  for (const collectionName of ['authEmailJobs', 'authEmailRateLimits', 'materialEmails', 'materialEmailDays']) {
     for (let page = 0; page < 30; page += 1) {
       const expired = await db.collection(collectionName).where('expiresAt', '<=', new Date()).limit(400).get();
       if (expired.empty) break;

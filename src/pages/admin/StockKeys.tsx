@@ -112,7 +112,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           </section>
           <p className="hq-stock-safe">
             <UiIcon name="lock" size={16} />
-            <span>Safe search is on for every teacher.</span>
+            <span>Safe search is always on in Pixabay. Pexels doesn’t offer it.</span>
           </p>
         </Panel>
       )}

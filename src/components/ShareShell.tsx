@@ -9,12 +9,14 @@ import './share.css';
 // “Share”, the title “Share ‘name’”, one search for the people to add (chips for the
 // chosen), the people with access and what each can do, general access, then Copy link and Done.
 
-export function ShareShell({ name, onClose, link, linkNote, actions, children }: {
+export function ShareShell({ name, onClose, link, linkNote, onEmail, actions, children }: {
   name: string;
   onClose: () => void;
   // The link to copy: a string, or a function that makes it (sharing first if it has to).
   link?: string | (() => Promise<string>);
   linkNote?: string;
+  /** Opens the email window (components/EmailMaterial). */
+  onEmail?: () => void;
   // While people are picked, the buttons that share with them stand where Done is.
   actions?: ReactNode;
   children: ReactNode;
@@ -43,6 +45,7 @@ export function ShareShell({ name, onClose, link, linkNote, actions, children }:
       note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}
       actions={<>
         {link && <button type="button" className="btn s2-copy" onClick={() => void copy()}><UiIcon name="link" size={16} /> Copy link</button>}
+        {onEmail && <button type="button" className="btn s2-copy" onClick={onEmail}><UiIcon name="mail" size={16} /> Send an email</button>}
         {actions ?? <button type="button" className="btn primary s2-done" onClick={onClose}>Done</button>}
       </>}
     >
