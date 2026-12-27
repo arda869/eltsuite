@@ -36,6 +36,14 @@ export const makeSoundJourneys = (session, BASE, axe) => {
     for (const [, t] of all) { const n = t.content.content, at = n.findIndex((x) => JSON.stringify(x).includes('Before you listen')); if (at >= 0) return n.slice(at).map((x) => (x.type === 'media' ? x.attrs : x.content?.map((c) => c.text).join('') ?? '')).filter(Boolean); }
     return [];
   };
+  /** Adds it to the lesson, and its last step before the sound itself waits `delay`, then is refused if there is a `code`. */
+  const addSlowly = async (s, d, fault) => {
+    await s.p.evaluate((fault) => { const t = setInterval(() => { const at = Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => k.includes('/media/') && v.coming)?.[0]; if (!at) return; clearInterval(t); sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: at.replace('/media/', '/mediaScripts/'), count: 1, ...fault }])); }, 20); }, fault);
+    await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached' });
+    for (let n = 0; n < 40 && !(await order(s)).some((x) => x.media); n++) await s.p.waitForTimeout(250);
+  };
+  /** Another tab of the same browser, signed in as the teacher. */
+  const teacherTab = async (ctx) => { const t = await ctx.newPage(); await t.goto(`${BASE}/dev.html?as=teacher`); await t.evaluate(() => sessionStorage.setItem('mockuid', 'teacher1')); return t; };
   return {
     'Make a listening: from a lesson, with one line that fails, to the place the cursor was': async (b) => {
       const s = await session(b), { p } = s, d = await fromLesson(s, 'Make a listening');
@@ -74,7 +82,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
     },
     'Make a listening and Make a song are never there for learners': async (b) => {
       const s = await session(b, { as: 'Mia' }), { p, demo } = s;
-      for (const at of [`/class/${demo.classId}/lesson/${demo.itemId}`, '/media', '/media/recording/new?start=speech', '/media/recording/new?start=song']) {
+      for (const at of [`/learn/${demo.itemId}`, `/class/${demo.classId}/lesson/${demo.itemId}`, '/media', '/media/recording/new?start=speech', '/media/recording/new?start=song']) {
         await p.goto(BASE + at); await p.waitForTimeout(3000);
         assert.equal(await p.getByText(/^Make a (listening|song)/).count(), 0, at + ' shows it to a learner'); assert.equal(await p.locator('.mks').count(), 0, at);
       }
@@ -91,6 +99,47 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4);
       await p.reload(); await p.locator('.task-editor .mp', { hasText: 'At the hotel' }).locator('.mp-play').click(); await p.locator('.task-editor .mp-play[aria-label*="Pause"]').waitFor({ timeout: 30000 }); // and after a reload from what went up
       await openFromMenu(p, 'Make a listening'); await maker(p, 'Make a listening').waitFor(); await p.waitForTimeout(500); assert.equal(await p.getByRole('button', { name: /^Carry on with/ }).count(), 0);
+      return s;
+    },
+    'Make a listening: while it goes up everyone reads that it is coming, and if it doesn’t arrive it is tried again': async (b) => {
+      const s = await session(b), { p, demo } = s, d = await fromLesson(s, 'Make a listening'), at = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`, ctx = p.context();
+      await ownScript(d, TALK); await d.getByRole('textbox', { name: 'Title', exact: true }).fill('At the hotel'); await main(d, 'Make the voices').click(); await listening(d);
+      await addSlowly(s, d, { delay: 25000, code: 'unavailable' });
+      const teacher = await teacherTab(ctx), mia = await ctx.newPage();
+      await teacher.goto(at); await teacher.getByText('This sound is on its way…', { exact: true }).waitFor(); await shot(teacher, 'coming-teacher');
+      assert.equal(await teacher.getByText(/no longer in this class/).count(), 0); await axe(teacher, 'A lesson with a sound on its way');
+      await mia.goto(`${BASE}/dev.html?as=Mia`); await mia.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); await mia.goto(`${BASE}/learn/${demo.itemId}`);
+      const learner = mia.getByText(/^(The sound is coming…|This sound isn’t ready yet\. Ask your teacher\.)$/); await learner.waitFor({ timeout: 30000 }); await shot(mia, 'coming-learner'); assert.equal(await mia.getByText(/no longer in this class/).count(), 0);
+      // It didn't arrive: said in the lesson, to the teacher with a way on.
+      const mine = p.locator('.task-editor .mp', { hasText: 'Only you can hear this for now. It didn’t go up.' }); await mine.waitFor({ timeout: 60000 }); await mine.evaluate((el) => el.scrollIntoView({ block: 'center' })); await shot(p, 'coming-mine'); await axe(p, 'A sound that didn’t go up');
+      await teacher.getByText(/^“At the hotel” didn’t arrive\. Check your connection and try again\./).waitFor(); await teacher.getByRole('button', { name: 'Try again', exact: true }).waitFor(); await mia.getByText('This sound isn’t ready yet. Ask your teacher.', { exact: true }).waitFor();
+      await mine.getByRole('button', { name: 'Try again', exact: true }).click(); await added(p); await mine.waitFor({ state: 'detached' });
+      // It arrives for everyone without a reload.
+      await teacher.locator('.task-editor .mp-play').waitFor(); await mia.locator('.mp-play').first().waitFor(); await teacher.locator('.task-editor .mp', { hasText: 'Reception' }).waitFor();
+      assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4); assert(!Object.values(await db(p)).some((v) => v.coming), 'the mark goes');
+      // A mark nobody can finish, from another device: the teacher is told what to do.
+      const [k, v] = Object.entries(await db(p)).find(([k, v]) => k.includes('/media/') && v.title === 'At the hotel' && v.parts); await p.evaluate(([k, v]) => { const all = JSON.parse(localStorage.getItem('mockfs')); all[k] = { kind: 'audio', title: v.title, size: 0, public: true, coming: Date.now() - 11 * 60000 }; localStorage.setItem('mockfs', JSON.stringify(all)); }, [k, v]);
+      await teacher.reload(); await teacher.getByRole('button', { name: 'Try again', exact: true }).click(); await teacher.getByText('“At the hotel” didn’t arrive. Open ELT Suite in the browser you made it in, and it goes up from there. Or make it again.', { exact: true }).waitFor();
+      const other = s.errors.filter((e) => !/A recording did not go up/.test(e)); assert.deepEqual(other, []); s.errors.length = 0; // the refusal this journey asked for
+      return s;
+    },
+    'Make a listening: the tab is closed while it goes up, and it goes up the next time, once': async (b) => {
+      const s = await session(b), { p, demo } = s, d = await fromLesson(s, 'Make a listening'), ctx = p.context();
+      await ownScript(d, TALK); await d.getByRole('textbox', { name: 'Title', exact: true }).fill('At the hotel'); await main(d, 'Make the voices').click(); await listening(d);
+      const held = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+      await addSlowly(s, d, { delay: 600000 });
+      await p.waitForFunction(() => new Promise((ok) => { const r = indexedDB.open('elt-drafts'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').getAllKeys(); q.onsuccess = () => { r.result.close(); ok(q.result.some((k) => String(k).startsWith('draft|teacher1|going|'))); }; }; }));
+      await p.waitForTimeout(1500); assert.equal(await held(), true, 'the browser asks before the tab closes');
+      assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 0);
+      const next = await teacherTab(ctx); await p.close(); s.p = next;
+      await next.goto(`${BASE}/media`); await added(next);
+      assert.equal((await recordings(next)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(next), 4, 'nothing is paid for twice');
+      const file = (await recordings(next)).find((x) => x.name === 'At the hotel'), sound = Object.entries(await db(next)).find(([k]) => k.endsWith('/media/' + file.home.mediaId))[1];
+      assert.equal(sound.way, 'natural'); assert.equal(JSON.parse(sound.project).project.tracks.filter((t) => t.kind === 'voice').length, 2, 'each person still has a track');
+      await next.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await next.locator('.task-editor .mp', { hasText: 'At the hotel' }).locator('.mp-play').click(); await next.locator('.task-editor .mp-play[aria-label*="Pause"]').waitFor({ timeout: 30000 });
+      // It is done with: nothing goes up again, and there is nothing to carry on.
+      await next.goto(`${BASE}/media`); await next.waitForTimeout(4500); assert.equal(await next.getByRole('region', { name: 'Uploads and downloads' }).count(), 0);
+      await next.getByRole('button', { name: /^Make a listening/ }).click(); await maker(next, 'Make a listening').waitFor(); await next.waitForTimeout(500); assert.equal(await next.getByRole('button', { name: /^Carry on with/ }).count(), 0);
       return s;
     },
     'Make a listening: another way of speaking warns first, and one press goes back': async (b) => {

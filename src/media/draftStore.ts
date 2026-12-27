@@ -1,5 +1,6 @@
 import type { Project } from '../lib/mix';
 import type { TrackRef } from './trackStore';
+import type { Way } from '../lib/listeningWays';
 
 // An unsaved recording, kept in this browser until it is saved, discarded or started again, or for 30 days.
 // It has a database of its own beside the search one (src/search/kv.ts). Nothing here is sent anywhere.
@@ -9,14 +10,17 @@ import type { TrackRef } from './trackStore';
 // of its own, and an open editor holds a lock on it: a draft that is being worked on is never offered.
 // Each raw sound is written once, beside the draft, as 16-bit samples.
 
-export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number };
+export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number; going?: Going };
+// A finished recording on its way up (rec “going”, id its media id): where it goes, so it goes up next time if the tab closes.
+// make: the listening or song it came from, which is done with once it is up.
+export type Going = { classId: string; folder: string; archiveId: string; way?: Way; make?: { kind: string; id: string } };
 // A voice that is recorded but not sent yet (keptTakes.tsx), in the same place and for as long.
 export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number };
 // A listening or a song being made with AI (make/), in the same place and for as long: its words and choices, and beside
 // it each sound that was paid for, written once under what it was made from.
 export type KeptMake = { id: string; uid: string; kind: string; at: number; title: string; state: unknown };
 export type KeptSound = Blob | { samples: Float32Array; rate: number; transcript: string };
-export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
+export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate' | 'going'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
 
 // Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
 export type DraftBox = {
@@ -92,7 +96,7 @@ export function draftStore(box: DraftBox) {
         await box.put(k, to16(w.sources[s]));
         written.add(k);
       }
-      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
+      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, ...(w.going ? { going: w.going } : {}), sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
       await box.put(draftKey(d.uid, d.rec, d.id), out);
     },
     // This teacher's drafts of this recording, newest first.
@@ -176,6 +180,11 @@ export async function sweepDrafts() {
 // While an editor has a draft, no other tab offers it. The lock goes by itself when the tab closes.
 const lockName = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => 'elt-draft|' + draftKey(d.uid, d.rec, d.id);
 export const holdDraft = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => hold(lockName(d));
+/** The same, but only if no other tab has it: null when one does. Two tabs that open together never send it twice. */
+export const takeDraft = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => new Promise<(() => void) | null>((ok) => {
+  if (!navigator.locks) return ok(() => {});
+  navigator.locks.request(lockName(d), { ifAvailable: true }, (lock) => (lock ? new Promise<void>((free) => ok(free)) : ok(null))).catch(() => ok(null));
+});
 export const holdMake = (m: Pick<KeptMake, 'uid' | 'kind' | 'id'>) => hold('elt-' + makeKey(m));
 export async function freeMakes(uid: string, kind: string): Promise<KeptMake[]> {
   const all = await drafts.makes(uid, kind);

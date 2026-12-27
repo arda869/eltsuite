@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { teacherPanel } from '../../ai/teacherPanel';
 import { useAuth } from '../../lib/auth';
+import { setLook } from '../../lib/soundOnWay';
 import type { SoundSource } from '../SoundEditor';
 import { handToEditor, useMakers, type MakePlace } from './maker';
 
@@ -12,6 +13,15 @@ const MediaDialog = lazy(() => import('../MediaDialog').then((m) => ({ default: 
 export const MakeHost = teacherPanel(function MakeHostPanel() {
   const makers = useMakers(), { user } = useAuth(), navigate = useNavigate();
   const [editing, setEditing] = useState<{ source: SoundSource; place: MakePlace } | null>(null);
+  // A recording that was still going up when its tab closed goes up now.
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    const look = async (key?: string) => (localStorage.getItem('ll.recordingDrafts') ? (await import('./put')).sendKept(uid, key) : false);
+    setLook(look);
+    const t = window.setTimeout(() => void look().catch((e) => console.warn(e)), 2500);
+    return () => { window.clearTimeout(t); setLook(async () => false); };
+  }, [uid]);
   if (!user || (!makers.length && !editing)) return null;
   // For a lesson it opens over it, with Add to the task; from Media Editor it opens as any new recording does.
   const edit = (place: MakePlace) => (source: SoundSource) => {

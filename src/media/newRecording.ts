@@ -43,7 +43,7 @@ export async function storeNew(uid: string, classId: string, folder: string, mad
   step('Uploading', 0);
   const { mediaId, bytes } = await saveSound(classId, blob, { id: ids?.mediaId, title: name, script: sc, duration, pauses, ...(way ? { way } : {}), ...(stemSource ? { stems: stemSource.stems } : {}), project }, (q) => step('Uploading', q * 0.9)).catch(async (e) => { if (stemSource) await dropStems(uid, stemSource); throw e; });
   step('Adding it to My Files', 0.93);
-  const archiveId = await archiveAdd(uid, { kind: 'audio', name, folder: await resourceFolderForClass(uid, classId, folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way, ...more }, ids?.archiveId).catch(async (e) => { void dropMedia(classId, mediaId).catch(() => {}); if (stemSource) await dropStems(uid, stemSource); throw e; });
+  const archiveId = await archiveAdd(uid, { kind: 'audio', name, folder: await resourceFolderForClass(uid, classId, folder), tags: [], size: Math.round((bytes * 4) / 3), home: { classId, mediaId }, script: sc, duration, way, ...more }, ids?.archiveId).catch(async (e) => { await dropMedia(classId, mediaId).catch(() => {}); if (stemSource) await dropStems(uid, stemSource); throw e; });
   return { mediaId, archiveId };
 }
 
