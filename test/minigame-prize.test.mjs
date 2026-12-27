@@ -109,3 +109,8 @@ test('the score in a table of results: how many were right, points where a game 
   assert.equal(m.gameScore(g, undefined), ''); assert.equal(m.gameScore(g, said(m.newPlay('a', 0))), '');
   const words = { ...m.newMini('bridge'), items: [{ w: 'cat', c: 'miaow' }, { w: 'dog', c: 'woof' }] }; assert.equal(m.gameScore(words, said({ ...m.newPlay('a', 0), a: { 0: { r: 1 }, 1: { r: 1, n: 1 } }, d: 1 })), '30 points');
 });
+test('a wrong answer says what is lost and what is still kept', () => {
+  const g = mini('double', lines(5)), said = (does) => m.noteOf(run(g, does).ctx());
+  assert.match(said(['R', 'W']), /^The answer is “right\d”\. Your coins are gone\. Start again with 100\.$/);
+  assert.match(said(['R', 'R', 'keep', 'R', 'W']), /^The answer is “right\d”\. This pile is gone\. You still have the 400 coins you kept\. Start again with 100\.$/);
+});

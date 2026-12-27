@@ -67,7 +67,7 @@ export async function doubleUp({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await M.keyboard.press('abcd'[q.at].toUpperCase()); await answered(M); q = await question(M); await M.keyboard.press(String(q.at + 1)); await answered(M); assert.match(await note(M), /You have 400 coins/);
   await question(M); await tabTo(M, 'keep'); assert.ok((await focused(M)).ring); await M.keyboard.press('Enter'); await until(M, 'the coins are not kept', async () => /Kept 400/.test(await money(M))); assert.equal((await focused(M)).point, 'a0');
   if (shots) await M.screenshot({ path: `${shots}/double-kept.png` });
-  q = await question(M); const missed = q.ask; await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”\\. Your coins are gone\\. Start again with 100`));
+  q = await question(M); const missed = q.ask; await M.keyboard.press('abcd'[q.not]); await answered(M); assert.match(await note(M), new RegExp(`The answer is “${q.right}”\\. This pile is gone\\. You still have the 400 coins you kept\\. Start again with 100`));
   q = await question(M); await M.keyboard.press('abcd'[q.at]); await answered(M); q = await question(M); assert.equal(q.ask, missed, 'the wrong one does not come back'); await M.keyboard.press('abcd'[q.at]); await answered(M);
   const end = M.getByRole('dialog', { name: 'Your result' }); await end.waitFor(); assert.match(await end.innerText(), /You kept 800 coins/); assert.match(await end.innerText(), /Biggest pile 400/); await axe(M, 'the end of Double or nothing');
   await until(M, 'Play again has no focus', async () => (await focused(M)).words.includes('Play again')); assert.equal((await heard(M)).filter((x) => /You kept 800/.test(x)).length, 1);
