@@ -1597,7 +1597,18 @@
        "content": [
         {
          "type": "text",
-         "text": "The best bike is number ____ ."
+         "text": "The best bike is number "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u016-t7-gap1",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
         }
        ]
       },

@@ -58,8 +58,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ going bowling"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick1",
+                "options": [
+                 "going bowling",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -104,8 +113,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ singing karaoke"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick2",
+                "options": [
+                 "singing karaoke",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -150,8 +168,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ having a picnic"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick3",
+                "options": [
+                 "having a picnic",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -196,8 +223,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ playing board games"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick4",
+                "options": [
+                 "playing board games",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -247,8 +283,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ watching a film"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick5",
+                "options": [
+                 "watching a film",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -293,8 +338,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ dancing"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick6",
+                "options": [
+                 "dancing",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -339,8 +393,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ going to a concert"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick7",
+                "options": [
+                 "going to a concert",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -385,8 +448,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ walking by the river"
+               "type": "choice",
+               "attrs": {
+                "id": "u013-t1-tick8",
+                "options": [
+                 "walking by the river",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -1075,7 +1147,7 @@
   "resourceType": "activity",
   "number": "013",
   "title": "A night out with the class",
-  "summary": "Learners talk about what they like doing, put nine ideas in order and agree on one night out.",
+  "summary": "Learners talk about what they like doing, put eight ideas in order and agree on one night out.",
   "focus": "Like + -ing: I like dancing. Do you like bowling? Let’s…",
   "level": "A1",
   "minutes": 20,
@@ -1083,7 +1155,7 @@
   "prep": "Print",
   "mode": "Face-to-face and online",
   "energy": 2,
-  "description": "Nine ideas for an evening with the class. Pairs find out what each other likes, put the ideas in order, then join another pair and choose one for everyone.",
+  "description": "Eight ideas for an evening with the class. Pairs find out what each other likes, put the ideas in order, then join another pair and choose one for everyone.",
   "leadIn": "Ask learners what they do on a Friday evening. Tell them what you like doing."
  }
 }

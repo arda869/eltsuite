@@ -58,8 +58,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ bake a cake"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick1",
+                "options": [
+                 "bake a cake",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -104,8 +113,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ play an instrument"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick2",
+                "options": [
+                 "play an instrument",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -150,8 +168,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ take good photos"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick3",
+                "options": [
+                 "take good photos",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -196,8 +223,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ dance"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick4",
+                "options": [
+                 "dance",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -247,8 +283,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ cook for ten people"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick5",
+                "options": [
+                 "cook for ten people",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -293,8 +338,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ speak three languages"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick6",
+                "options": [
+                 "speak three languages",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -339,8 +393,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ make good coffee"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick7",
+                "options": [
+                 "make good coffee",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -385,8 +448,17 @@
              "type": "paragraph",
              "content": [
               {
-               "type": "text",
-               "text": "☐ tell a joke in English"
+               "type": "choice",
+               "attrs": {
+                "id": "u006-t1-tick8",
+                "options": [
+                 "tell a joke in English",
+                 ""
+                ],
+                "correct": [],
+                "multi": true,
+                "display": "radio"
+               }
               }
              ],
              "attrs": {
@@ -1068,7 +1140,7 @@
   "prep": "Print",
   "mode": "Face-to-face and online",
   "energy": 3,
-  "description": "Learners walk around and ask ten questions with can. They write the names of people who say yes, then use the names to choose who does the food, music, photos and games.",
+  "description": "Learners walk around and ask eight questions with can. They write the names of people who say yes, then use the names to choose who does the food, music, photos and games.",
   "leadIn": "Tell the class one thing you can do well and one thing you can’t do. Ask two or three learners the same."
  }
 }

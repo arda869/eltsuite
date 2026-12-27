@@ -12,29 +12,151 @@
      "type": "doc",
      "content": [
       {
-       "type": "paragraph",
+       "type": "table",
+       "attrs": {
+        "lines": "none",
+        "padY": 4,
+        "padX": 0,
+        "fit": "page"
+       },
        "content": [
         {
-         "type": "text",
-         "text": "This week I’m going to ________________________________________ ."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             230
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "This week I’m going to"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             450
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u017-t1-gap1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "At the weekend I’m going to ___________________________________ ."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             230
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "At the weekend I’m going to"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             450
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u017-t1-gap2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "Next year I’m going to _______________________________________ ."
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             230
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "Next year I’m going to"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             450
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u017-t1-gap3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
         }
        ]
       }
@@ -266,6 +388,9 @@
        ]
       }
      ]
+    },
+    "print": {
+     "gap": "long"
     }
    },
    {
