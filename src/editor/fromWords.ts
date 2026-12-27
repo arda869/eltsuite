@@ -107,6 +107,8 @@ export function runAdd(e: Editor, key: string, run: (e: Editor) => void) {
 // choice is made. Closing the menu takes the “/” away again and selects the words.
 const HELD = new PluginKey<Held>('slashWords');
 export function holdWordsForSlash(e: Editor): () => void {
+  // On a slow device this can be asked of an editor that has just closed. The one that takes its place asks again.
+  if (e.isDestroyed) return () => {};
   e.registerPlugin(new Plugin<Held>({
     key: HELD,
     state: {
