@@ -156,6 +156,8 @@ export function StudioSession() {
   // ------------------------------------------------------------ recording a round
   const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; start: number; round: number } | null>(null);
   const [count, setCount] = useState(0);
+  // The round my own microphone is recording, from the moment it really is.
+  const [begun, setBegun] = useState(0);
   // My voice, from the moment it stops until it is in the session.
   const voices = useKeptTakes(me?.uid, 'together:' + id);
   const [sending, setSending] = useState('');
@@ -211,13 +213,24 @@ export function StudioSession() {
     if (s.state === 'recording' && s.startAt && rec.current?.round !== s.round) {
       const localStart = s.startAt - offset.current;
       const begin = () => {
-        const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
-        const r = new MediaRecorder(mic, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined);
-        const chunks: Blob[] = [];
-        r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        r.start(500);
-        rec.current = { r, chunks, start: Date.now() + offset.current, round: s.round };
         setCount(0);
+        const rd = s.round;
+        const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
+        const chunks: Blob[] = [];
+        let r: MediaRecorder;
+        try {
+          r = new MediaRecorder(mic, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined);
+          r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+          r.onstart = () => setBegun(rd);
+          r.start(500);
+        } catch (e) {
+          console.error(e);
+          rec.current = null;
+          setMic(null);
+          setMicError('We couldn’t start your microphone. Check that it’s plugged in and try again.');
+          return;
+        }
+        rec.current = { r, chunks, start: Date.now() + offset.current, round: rd };
       };
       const wait = localStart - Date.now();
       if (wait <= 0) begin();
@@ -267,6 +280,8 @@ export function StudioSession() {
   const rounds = [...new Set(takes.map((t) => t.round))].sort((a, b) => a - b);
   const openRound = pickRound && rounds.includes(pickRound) ? pickRound : rounds.includes(round) ? round : rounds.at(-1) ?? round;
   const openTakes = takes.filter((t) => t.round === openRound);
+  // Whoever has no track in the recording that is open here.
+  const absent = (s?.members ?? []).filter((u) => !openTakes.some((t) => t.uid === u));
   // Only the voices this round really has: someone who never recorded isn’t waited for.
   const expected = (s?.members ?? []).filter((u) => roundTakes.some((t) => t.uid === u) || live.some((l) => l.uid === u && l.round === round && l.peaks.length));
   const openEditor = async () => {
@@ -337,6 +352,12 @@ export function StudioSession() {
   // Stopped in the count, with nothing recorded before: it is as it was before the first recording.
   const stopped = s.state === 'stopped' && round > 0 && !!(takes.length || expected.length || sending || unsent);
   const missing = expected.filter((u) => u !== me.uid && !roundTakes.some((t) => t.uid === u)).map(nameOf);
+  // The host's own microphone comes first: until it records there is nothing to stop but the count. With no microphone
+  // (it was unplugged, or the page was opened again) the others' recording can still be stopped.
+  const toStart = recording && s.startAt ? Math.ceil((s.startAt - offset.current - Date.now()) / 1000) : 0, counting = count || Math.max(0, toStart);
+  const starting = recording && !!mic && begun !== round, canStop = !starting || counting > 0;
+  const lost = [...absent.filter((u) => u === me.uid).map(() => 'You'), ...absent.filter((u) => u !== me.uid).map(nameOf)];
+  const whoIsLost = lost.length ? `${lost.length > 1 ? `${lost.slice(0, -1).join(', ')} and ${lost.at(-1)}` : lost[0]} ${lost.length > 1 || lost[0] === 'You' ? 'aren’t' : 'isn’t'} in this recording` : '';
   const isHere = (u: string) => u === me.uid || peers.some((p) => p.uid === u && Date.now() - p.seen < 15000);
   const end = async () => {
     if (!(await ask('End the session? The tracks here go for everyone who hasn’t kept their own copy. You can’t undo this.', { ok: 'End the session', danger: true }))) return;
@@ -383,10 +404,10 @@ export function StudioSession() {
           {(recording || stopped) && (
             <section className="rt-tracks" aria-label={`Round ${round}, as it records`}>
               {lanes.map(({ u, l }, i) => {
-                const take = roundTakes.some((t) => t.uid === u), peaks = l?.peaks ?? [];
+                const take = roundTakes.some((t) => t.uid === u), peaks = l?.peaks ?? [], rolling = peaks.length > 0 || (u === me.uid && begun === round);
                 return (
                   <div key={u} className={'rt-lane c' + (i % 4)}>
-                    <span className="rt-who"><b>{nameOf(u)}</b><span>{take ? 'Ready' : peaks.length ? (recording ? 'Recording' : 'Sending…') : recording ? 'Joining…' : 'Didn’t record'}</span></span>
+                    <span className="rt-who"><b>{nameOf(u)}</b><span>{take ? 'Ready' : rolling ? (recording ? 'Recording' : 'Sending…') : recording ? 'Joining…' : 'Didn’t record'}</span></span>
                     <span className="rt-lane-area">
                       {peaks.length > 0 && (
                         <span className="rt-clip" style={{ width: `${(peaks.length / span) * 100}%` }}>
@@ -406,10 +427,11 @@ export function StudioSession() {
           <footer className="rt-foot">
             <div className="rt-say" role="status">
               {micError ? <><b role="alert">{micError}</b><button type="button" className="btn" onClick={() => setAskMic((n) => n + 1)}>Try again</button></>
-                : count > 0 ? <><b className="rt-time">{count}</b><span>Everyone starts together</span></>
+                : counting > 0 ? <><b className="rt-time">{counting}</b><span>Everyone starts together</span></>
+                : starting ? <><b>One moment…</b><span>Your microphone is starting.</span></>
                 : recording ? <><b className="rt-time" role="timer" aria-live="off">{mmss(elapsed)}</b>{left < 60000 && <span>Stops by itself in {mmss(left)}</span>}</>
                   : saved ? <><b>It’s in My Files</b><span>Each voice is on its own track. Everyone here can open the same tracks.</span></>
-                    : stopped ? <><b>{sending ? 'Sending your voice' : unsent ? 'Your voice isn’t sent yet' : missing.length ? `Waiting for ${missing.join(' and ')}…` : 'Everyone’s voice is here'}</b>{status && <span>{status}</span>}</>
+                    : stopped ? <><b>{sending ? 'Sending your voice' : unsent ? 'Your voice isn’t sent yet' : missing.length ? `Waiting for ${missing.join(' and ')}…` : whoIsLost || 'Everyone’s voice is here'}</b>{status ? <span>{status}</span> : !sending && !unsent && !missing.length && whoIsLost && openTakes.length ? <span>{host ? 'Record again, or open the tracks that are here.' : 'You can open the tracks that are here.'}</span> : null}</>
                       : <><b>{host ? 'Press record when everyone is here' : `${nameOf(s.host)} starts the recording`}</b><span>{camError || status || 'Wear headphones, so each track has only one voice.'}</span></>}
             </div>
             <div className="rt-controls">
@@ -422,7 +444,7 @@ export function StudioSession() {
                     : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!openTakes.length}>{missing.length && openRound === round ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
                 </span>
               ) : host ? (
-                <button type="button" className={'rs-rec rt-rec' + (recording ? ' on' : '')} disabled={!recording && !mic} onClick={() => void (recording ? stopRound() : startRound())} aria-label={recording ? 'Stop recording' : 'Start recording'}><i /></button>
+                <button type="button" className={'rs-rec rt-rec' + (recording ? ' on' : '')} disabled={recording ? !canStop : !mic} onClick={() => void (recording ? stopRound() : startRound())} aria-label={recording ? 'Stop recording' : 'Start recording'}><i /></button>
               ) : <span className="rt-mic" title="Your microphone"><UiIcon name="mic" size={18} /><span className="daw-meter"><span style={{ width: `${Math.min(100, myLevel * 160)}%` }} /></span></span>}
               {s.chatId && <button type="button" className={'rt-round' + (chatOpen ? ' on' : '')} aria-pressed={chatOpen} aria-label="Chat" data-tip={chatOpen ? 'Close the chat' : 'Open the chat'} onClick={() => setChatOpen((v) => !v)}><UiIcon name="message" size={22} /></button>}
             </div>

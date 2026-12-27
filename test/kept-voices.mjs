@@ -59,6 +59,26 @@ export async function togetherKept(s, base) {
   assert.equal(await asksToClose(p, () => p.reload()), true, 'reloading while recording asks first');
 }
 
+// The host's own microphone can be slow to start. Until it records there is nothing to stop, and whoever has no track is named.
+export async function togetherMissing(s, base) {
+  const { p } = s;
+  await microphone(p); p.on('dialog', (d) => void d.accept().catch(() => {}));
+  await p.addInitScript(() => { const Real = window.MediaRecorder; window.MediaRecorder = class extends Real { start(ms) { setTimeout(() => super.start(ms), window.slowMic ?? 0); } }; window.slowMic = 4000; });
+  const id = await p.evaluate(async () => (await import('/src/lib/studio.ts')).createSession({ uid: 'teacher1', name: 'Arda Hoca' }, [{ uid: 'teacher2', name: 'Tomás Rivera' }], 'At the hotel'));
+  await p.goto(`${base}/media/together/${id}`); await btn(p, 'Start recording').click();
+  await p.locator('.rt-say', { hasText: 'Your microphone is starting.' }).waitFor({ timeout: 20000 });
+  assert.equal(await btn(p, 'Stop recording').isDisabled(), true, 'stop is offered before the host’s microphone records');
+  await p.waitForFunction(() => !document.querySelector('.rt-rec').disabled, null, { timeout: 20000 });
+  assert.match(await p.locator('.rt-lane').first().innerText(), /Recording/); await p.waitForTimeout(1500);
+  await btn(p, 'Stop recording').click();
+  const says = p.locator('.rt-say b'); await p.locator('.rt-say b', { hasText: 'Tomás Rivera isn’t in this recording' }).waitFor({ timeout: 30000 });
+  assert.equal(await p.locator('.rt-lane').first().locator('.rt-who').innerText().then((t) => /Ready/.test(t)), true, 'the host has no track');
+  assert.equal(await btn(p, 'Open the tracks').isEnabled(), true);
+  // The other way round: only the colleague has a track.
+  await p.evaluate(async (id) => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k of Object.keys(fs)) if (k.startsWith(`studios/${id}/takes/`) || k.startsWith(`studios/${id}/live/`)) delete fs[k]; localStorage.setItem('mockfs', JSON.stringify(fs)); const { setDoc, doc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'studios', id, 'takes', '1_teacher2'), { uid: 'teacher2', name: 'Tomás Rivera', round: 1, parts: 0, type: 'audio/webm', start: 0, duration: 3 }); }, id);
+  await p.reload(); await says.first().waitFor({ timeout: 60000 }); await p.locator('.rt-say b', { hasText: 'You aren’t in this recording' }).waitFor({ timeout: 20000 });
+}
+
 export async function undoWhileRecording(s, base) {
   const { p, demo } = s;
   await microphone(p); await p.setViewportSize({ width: 1440, height: 900 });
