@@ -310,6 +310,6 @@ export async function copyMediaToArchive(sh: Share, uid: string) {
   }
   const stems=d.stems?await copySoundStems({classId:'share:'+sh.id,stems:d.stems},space):undefined;
   await setDoc(mediaDoc(space, id), {...d,...(stems?{stems}:{})});
-  return archiveAdd(uid, { kind: a.kind ?? 'image', name: a.name ?? sh.title, folder: '', tags: a.tags ?? [], size: a.size ?? 0, thumb: a.thumb, script: a.script, duration: a.duration, home: { classId: space, mediaId: id }, copies: { [space]: id } } as Omit<ArchiveItem, 'id' | 'createdAt'>);
+  return archiveAdd(uid, { kind: a.kind ?? 'image', name: a.name ?? sh.title, folder: '', tags: a.tags ?? [], size: a.size ?? 0, thumb: a.thumb, credit: a.credit, script: a.script, duration: a.duration, home: { classId: space, mediaId: id }, copies: { [space]: id } } as Omit<ArchiveItem, 'id' | 'createdAt'>);
 }
 export { archiveGet };

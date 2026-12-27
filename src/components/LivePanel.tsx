@@ -31,8 +31,11 @@ import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
 import { setCorrection, type Correction, type Mark } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
-import { addAnnotation, removeMark, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
+import { addAnnotation, removeAnnotation, removeMark, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
+import { CodesHere, MarkBlock } from './CodesPanel';
+import { showUndo } from './UndoToast';
+import { usePhone } from '../lib/useMedia';
 import { packLabel } from '../lib/pack';
 import { Link } from 'react-router-dom';
 import { criteriaOf, markFrom, markShown, outOf } from '../lib/rubric';
@@ -496,7 +499,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   // Training forms this teacher fills in too. What they write is kept, sent and changed as a mark is.
   const training = useTrainingClass(classId), forms = useMemo(() => (training ? trainerForms(content) : []), [training, content]);
   const uids = group ? group.people.map((l) => l.authUid!) : answer ? [answer.learnerUid] : [], who = group ? namesOf(group) : learner.displayName.split(' ')[0];
-  const nodes = nodesById(content), names = questionNames(content);
+  const nodes = nodesById(content), names = questionNames(content), phone = usePhone();
   // Only what this teacher is changing, or gave without a connection. The rest is what is saved, so a colleague's marks show as they come.
   const [draft, setDraft] = useState<Record<string, Mark>>(() => Object.fromEntries(marksKept(localStorage, auth.currentUser?.uid ?? '').filter((g) => g.classId === classId && g.taskId === taskId && g.learnerUid === uids[0]).map((g) => [g.qid, g.mark])));
   const was = useRef<Record<string, Mark | null>>({}), read = useRef<Record<string, number>>({});
@@ -588,7 +591,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/pronunciation/check/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
-                <div key={q.id} className="mark-block">
+                <MarkBlock key={q.id} on={!phone} short={!!criteriaOf(nodes[q.id]?.attrs)}>
                 <div className="mark-paper">
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
                   {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} />}
@@ -642,8 +645,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                     <textarea aria-label="A comment for the learner" value={m.comment} placeholder="What went well, and what to try next" onChange={(e) => change((d) => ({ ...d, [q.id]: { ...m, comment: e.target.value } }), q.id)} />
                   </label>
                 </>}
+                <CodesHere />
                 </div>
-                </div>
+                </MarkBlock>
               );
             })}
           </div>
@@ -664,8 +668,8 @@ function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, te
   const twins = (id: string) => { const one = anns.find((a) => a.id === id); return one ? mine.filter((a) => uids.includes(a.learnerUid ?? '') && a.start === one.start && a.end === one.end && a.kind === one.kind && a.code === one.code && a.replies[0]?.text === one.replies[0]?.text) : []; };
   const correct = (c: Correction) => void Promise.all(uids.map((uid) => setCorrection(classId, taskId, uid, qid, c)));
   const base = corr?.before ?? text;
-  const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) =>
-    uids.forEach((uid) => addAnnotation(classId, {
+  const add = (a: { start: number; end: number; quote: string; kind: Annotation['kind']; code?: string; comment?: string }) => {
+    const put = uids.map((uid) => addAnnotation(classId, {
       taskId,
       target: 'answer',
       qid,
@@ -679,6 +683,10 @@ function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, te
       visibility: 'private',
       replies: a.comment ? [{ by: 'teacher', name: 'Teacher', text: a.comment, at: Date.now(), teacher: true }] : [],
     }, itemId));
+    void Promise.all(put).catch((e) => { console.error(e); void tell('We couldn’t add that just now. Check your connection and try again.'); });
+    const said = a.quote.length > 40 ? `${a.quote.slice(0, 40).trim()}…` : a.quote;
+    if (a.kind !== 'comment') showUndo(a.kind === 'highlight' ? `Highlighted “${said}”.` : `Put ${a.code} on “${said}”.`, async () => { await Promise.all((await Promise.all(put)).map((x) => removeAnnotation(classId, x.id))); });
+  };
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}

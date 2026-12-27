@@ -8,6 +8,7 @@ import type { Here, Pointers, Say } from '../lib/copyStore';
 import { PointingLayer, usePointing } from './Pointing';
 import './copies.css';
 import { shortName } from '../lib/shortNames';
+import { zoomOf } from '../lib/zoom';
 
 // What a shared copy of a task looks like: who is in it (their pictures), and where each person is
 // typing (their cursor, with their name; the teacher's is a little larger) or pointing (Pointing.tsx).
@@ -69,13 +70,14 @@ function rectInBox(box: TextBox, at: number): DOMRect {
   if (!ruler) return new DOMRect(b.left, b.top, 0, b.height);
   ruler.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
   const width = (s: string) => ruler!.measureText(s).width + (parseFloat(css.letterSpacing) || 0) * s.length;
-  const pad = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
+  // The sizes a style says are before the zoom of the task (its text size, full screen); the box is measured after it.
+  const z = zoomOf(box), pad = parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth);
   if (box.tagName === 'TEXTAREA') {
     const lines = box.value.slice(0, at).split('\n'), line = parseFloat(css.lineHeight) || parseFloat(css.fontSize) * 1.4;
-    return new DOMRect(b.left + Math.min(b.width - 4, pad + width(lines[lines.length - 1])), b.top + Math.min(b.height - line, parseFloat(css.paddingTop) + (lines.length - 1) * line - box.scrollTop), 0, line);
+    return new DOMRect(b.left + Math.min(b.width - 4, (pad + width(lines[lines.length - 1])) * z), b.top + Math.min(b.height - line * z, (parseFloat(css.paddingTop) + (lines.length - 1) * line - box.scrollTop) * z), 0, line * z);
   }
-  const all = width(box.value), start = css.textAlign === 'center' ? Math.max(pad, (b.width - all) / 2) : pad;
-  return new DOMRect(b.left + Math.max(0, Math.min(b.width, start + width(box.value.slice(0, at)) - box.scrollLeft)), b.top, 0, b.height);
+  const all = width(box.value), start = css.textAlign === 'center' ? Math.max(pad, (b.width / z - all) / 2) : pad;
+  return new DOMRect(b.left + Math.max(0, Math.min(b.width, (start + width(box.value.slice(0, at)) - box.scrollLeft) * z)), b.top, 0, b.height);
 }
 
 type Flag = { uid: string; name: string; teacher: boolean; tint: string; x: number; y: number; h: number; ring?: { w: number; h: number } };
@@ -136,14 +138,14 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
   const place = useCallback(() => {
     const el = body.current, l = layer.current;
     if (!el || !l) return;
-    const o = l.getBoundingClientRect(), next: Flag[] = [];
+    const o = l.getBoundingClientRect(), z = zoomOf(l), next: Flag[] = [];
     for (const [uid, p] of JSON.parse(others) as [string, Here][]) {
       const q = el.querySelector(`[data-qid="${CSS.escape(p.q!)}"]`);
       if (!q) continue;
       const box = typeof p.i === 'number' && p.i >= 0 ? boxesIn(q)[p.i] : undefined;
       const at = box ? p.s ?? 0 : 0;
       const r = !box ? q.getBoundingClientRect() : isBox(box) ? rectInBox(box, Math.min(at, box.value.length)) : rectIn(box, at);
-      next.push({ uid, ...look(uid, p, who.current), teacher: !!p.teacher, x: r.left - o.left, y: r.top - o.top, h: r.height, ...(box ? {} : { ring: { w: r.width, h: r.height } }) });
+      next.push({ uid, ...look(uid, p, who.current), teacher: !!p.teacher, x: (r.left - o.left) / z, y: (r.top - o.top) / z, h: r.height / z, ...(box ? {} : { ring: { w: r.width / z, h: r.height / z } }) });
     }
     setFlags((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
   }, [body, others]);

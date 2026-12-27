@@ -1563,6 +1563,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 
 /* Text size */
 .task-frame .frame-inner { zoom: var(--ts, 1); }
+/* Full screen: the task is larger, the row with the buttons is not. */
+.task-frame[data-big] .frame-foot { zoom: calc(1.15 / var(--ts, 1)); }
 .ts-ctl { position: relative; display: inline-flex; }
 .ts-btn { gap: 1px; align-items: baseline; padding: 0 10px; }
 .ts-a { font: 600 15px var(--serif); }

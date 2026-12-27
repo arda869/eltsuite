@@ -18,7 +18,7 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
   try {
     if (kind === 'picture') {
       await createImageBitmap(f).then((b) => b.close()).catch(() => { throw new CantAdd('we couldn’t open it as a picture. Save it as a JPG or PNG, then add it again.'); });
-      await uploadPicture(space, f, o.picture, undefined, o.folder, true, o.turn);
+      await uploadPicture(space, f, o.picture, undefined, o.folder, true, '', o.turn);
       return;
     }
     if (kind === 'pdf') return await savePdf(f, o);
