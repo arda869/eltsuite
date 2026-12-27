@@ -1,7 +1,7 @@
 import { collection, deleteField, doc, getDoc, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
 import { useEffect, useMemo, useState } from 'react';
-import { dayDiff } from './days';
+import { dayAndTime } from './days';
 import { db } from './firebase';
 import { firstTime } from './series';
 import { localZone, validZone } from './tz';
@@ -166,7 +166,9 @@ export function occurrences(list: Session[], from: number, to: number): Occurren
 export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - early * 60000 && Date.now() <= o.end;
 
 // A teacher's sessions: their own, their classes', and meetings they were invited to.
-export function useTeacherSessions(uid?: string, classIds: string[] = []) {
+export const useTeacherSessions = (uid?: string, classIds: string[] = []) => useTeacherSessionsState(uid, classIds).sessions;
+/** The same, with whether every part has answered (one that can't be read counts as empty). */
+export function useTeacherSessionsState(uid?: string, classIds: string[] = []) {
   const [parts, setParts] = useState<Record<string, Session[]>>({});
   const key = classIds.slice().sort().join(',');
   useEffect(() => {
@@ -182,13 +184,14 @@ export function useTeacherSessions(uid?: string, classIds: string[] = []) {
     for (const id of ids) on('c:' + id, query(col, where('classId', '==', id)));
     return () => offs.forEach((o) => o());
   }, [uid, key]);
-  return useMemo(() => {
+  const sessions = useMemo(() => {
     if (!uid) return [];
     const allowed = new Set(['own', 'invited', ...classIds.map((id) => 'c:' + id)]);
     const m = new Map<string, Session>();
     Object.entries(parts).filter(([name]) => allowed.has(name)).flatMap(([, list]) => list).forEach((s) => m.set(s.id, s));
     return [...m.values()].filter((s) => !s.cancelled);
   }, [parts, uid, key]);
+  return { sessions, loaded: ['own', 'invited', ...classIds.map((id) => 'c:' + id)].every((k) => parts[k]) };
 }
 // A learner's: their class's sessions.
 export function useClassSessions(classId?: string) {
@@ -206,11 +209,7 @@ export function useClassSessions(classId?: string) {
 
 export const dayKey = (t: number) => new Date(t).toDateString();
 export const timeText = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
-export function whenText(t: number) {
-  const away = dayDiff(Date.now(), t);
-  const day = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-  return `${day}, ${timeText(t)}`;
-}
+export const whenText = (t: number) => dayAndTime(t);
 
 // Each teacher's time zone, kept on their profile and in zones/{uid}, which colleagues can read
 // (so a meeting can show "12:00 PM for Sam, London"). Written only when it changes.

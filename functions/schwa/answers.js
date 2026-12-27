@@ -91,7 +91,7 @@ const A = [
   // My Files
   ['bin', 'How do I get back something I deleted?', 'recycle bin restore recover find deleted file files document lost undo trash', 'Open My Files, then Recycle bin. Deleted files stay there for 30 days.', ['@files', 'button:Recycle bin']],
   ['upload', 'How do I upload a file?', 'add import from computer device put drag', 'Open My Files, press New and choose Upload files. You can also drop files on the page.', ['@files', 'button:+ New', 'item:Upload files…']],
-  ['file-move', 'How do I move a file to a folder?', 'put files in folder drag organise tidy another place', 'Open My Files. The menu on each file has Move to…. You can also drag a file to a folder.', ['@files', 'css:.ftile-grid .ftile .ftile-more | Open the menu on a file.', 'item:Move to…']],
+  ['file-move', 'How do I move a file to a folder?', 'put files in folder drag organise tidy another place', 'Open My Files. The menu on each file has Move to…. You can also drag a file to a folder.', ['@files', 'css:.ftile-file .ftile-acts button[aria-haspopup] | Open the menu on a file and choose Move to….']],
   ['folder', 'How do I make a folder?', 'organise files tidy sort new folder', 'Open My Files and press New folder.', ['@files', 'button:New folder']],
   ['space', 'How much space have I used?', 'storage full limit gigabytes files size', 'Open My Files and press See what uses space.', ['@files', 'button:See what uses space']],
   ['shared', 'Where are files colleagues shared with me?', 'shared documents sent given access', 'Open My Files, then Shared.', ['@files', 'button:Shared']],

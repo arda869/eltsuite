@@ -37,7 +37,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
         {comment ?? <p>{r.comment}</p>}
       </section>}
       {r.tasks.length > 0 && <section>
-        <h2>What we did{total > 0 && <span>{score} of {total}</span>}</h2>
+        <h2>What we did{scored.length > 1 && total > 0 && <span>{score} of {total}</span>}</h2>
         <ul className="recap-did">
           {r.tasks.map((t) => (
             <li key={t.id} className={t.done ? 'done' : ''}>

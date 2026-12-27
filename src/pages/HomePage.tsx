@@ -1,12 +1,12 @@
 import { isLate } from '../../functions/learning/late.js';
-import { dayDiff, daysAgo } from '../lib/days';
+import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
 import { FileLink, useOpenFile } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { isNow, occurrences, saveMyZone, useTeacherSessions, type Occurrence } from '../lib/sessions';
+import { isNow, occurrences, saveMyZone, useTeacherSessionsState, type Occurrence } from '../lib/sessions';
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -24,8 +24,9 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
-import { isTaught, nextLesson, time } from '../lib/classList';
-import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
+import { isTaught, nextLesson } from '../lib/classList';
+import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
+import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
@@ -46,10 +47,6 @@ const greeting = () => {
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 };
 const dayOf = (ms: number) => dayDiff(Date.now(), ms);
-const when = (ms: number) => {
-  const days = dayOf(ms);
-  return `${days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', ...(days > 6 ? { day: 'numeric', month: 'short' } : {}) })}, ${time(ms)}`;
-};
 const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60000);
   if (m < 1) return 'just now';
@@ -58,17 +55,6 @@ const ago = (ms: number) => {
   if (h < 24) return `${h} h ago`;
   return daysAgo(ms);
 };
-
-// Everything you can make, in the Make menu, and the app it is made in.
-const MAKE: { app: string; label: string; icon: string; make?: DocKind; to?: string }[] = [
-  { app: 'lessons', label: 'Lesson', icon: 'lessonDevices', make: 'lesson' },
-  { app: 'collab', label: 'Collab document', icon: 'page', make: 'doc' },
-  { app: 'files', label: 'Flashcards', icon: 'cards', make: 'flash' },
-  { app: 'files', label: 'Reading Journal', icon: 'notebook', make: 'pd' },
-  { app: 'media', label: 'Recording', icon: 'mic', to: '/media/recording/new' },
-  { app: 'media', label: 'Video', icon: 'video', to: '/media/video/new' },
-  { app: 'pdf', label: 'PDF', icon: 'annotate', to: '/pdf' },
-];
 
 /** The names of these tasks, as they arrive. '' for one that has none, or can't be read. */
 function useTaskNames(paths: string[]) {
@@ -113,7 +99,7 @@ export function HomePage() {
   const open = useOpenFile();
 
   // What comes next: times in the calendar and lessons with a time of their own, soonest first.
-  const planned = useTeacherSessions(uid, ids);
+  const { sessions: planned, loaded: plannedIn } = useTeacherSessionsState(uid, ids);
   const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
     const now = Date.now();
@@ -129,16 +115,17 @@ export function HomePage() {
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // No lesson has a time: the newest one that hasn't been taught is on the desk.
   const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
-  const ready = classes !== null && every.every((c) => items[c.id]);
+  // The calendar too: the desk never shows one lesson and then another.
+  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
-  const make = async (k: DocKind) => {
+  const make = async (k: DocKind, mode?: LessonMode) => {
     if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
-    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
+    const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', mode ? { mode } : undefined);
     open(`/doc/${id}`);
   };
 
@@ -167,7 +154,7 @@ export function HomePage() {
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
       ...work.sort((a, b) => b.at - a.at).slice(0, 4),
-      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${when(i.due!).replace(/, .*$/, '').replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
+      ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${dayName(i.due!).replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
   }, [chats, hand, sent, taskNames, active, items, uid]);
 
@@ -198,15 +185,15 @@ export function HomePage() {
   const desk = (): { c?: ClassDoc; text: ReactNode; pic?: ReactNode } | null => {
     if (liveNow) {
       const item = (items[liveNow.id] ?? []).find((i) => i.id === live[liveNow.id]?.itemId);
-      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
+      return { c: liveNow, text: said(<><i className="hm-dot" aria-hidden="true" /> Live now</>, item?.title ?? liveNow.name, item && item.title !== liveNow.name ? `${liveNow.name} · Your learners are in the lesson.` : 'Your learners are in the lesson.', <Link className="btn primary" to={item ? lessonAt(liveNow, item) : `/class/${liveNow.id}`}>Go to the lesson</Link>), pic: beside(liveNow, item) };
     }
     if (next) {
       const now = next.o ? isNow(next.o) : next.at <= Date.now();
       const last = lastTime(next.c);
-      const kick = now ? `Now · ${time(next.at)}` : `Next · ${when(next.at)}`;
+      const kick = now ? `Now · ${time(next.at)}` : `Next · ${dayAndTime(next.at)}`;
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
       const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
-      if (next.c) return { c: next.c, text: said(kick, next.title, `${next.c.name}${next.o?.s.online ? ' · online' : ''}${last ? ` · Last time: ${last.title}` : ''}`, <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
+      if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (newest) return { c: newest.c, text: said('Your newest lesson', newest.item.title, `${newest.c.name} · No time set yet`, lessonActs(newest.c, newest.item)), pic: beside(newest.c, newest.item) };
@@ -238,11 +225,11 @@ export function HomePage() {
             <h1>{greeting()}{name ? `, ${name}` : ''}</h1>
             <p>{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           </div>
-          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, MAKE.filter((m) => appOn(m.app)).map((m) => ({ label: m.label, icon: m.icon, onClick: () => (m.make ? void make(m.make) : navigate(m.to!)) })))}><UiIcon name="plus" size={16} /> Make</button>
+          <button type="button" className="btn hm-make" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }))}><UiIcon name="plus" size={16} /> Make</button>
         </div>
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '')}>
-          {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk?.c ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
+          {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
             {onDesk ? <>{onDesk.text}{onDesk.pic}</> : <p className="hm-said" role="status">One moment…</p>}
           </section>}
           <section className="hm-sheet" aria-labelledby="hm-files">
@@ -291,7 +278,7 @@ export function HomePage() {
                     <span className="hm-cardin">
                       <span className="hm-cn"><b>{c.name}</b><small>{c.level}</small></span>
                       <em>{soon?.title ?? last?.title ?? 'Nothing planned yet'}</em>
-                      <small>{soon ? when(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
+                      <small>{soon ? dayAndTime(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
                     </span>
                   </Link>
                 </li>

@@ -33,7 +33,7 @@ async function learner(viewport, dark) {
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(BASE + '/dev.html?as=Mia'); await ready(p); await p.waitForFunction(() => sessionStorage.getItem('mockuid') !== 'teacher1');
   const go = async (n) => {
-    await p.goto(`${BASE}/learn/${id}?task=x${n}`); await p.locator('.task-frame .task-title').waitFor({ timeout: 90000 });
+    await p.goto(`${BASE}/learn/${id}?task=x${n}`); await p.locator('.task-frame :is(.task-title, .exam-start)').first().waitFor({ timeout: 90000 }); // before Start, an exam shows only what it is
     if (dark) await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await p.evaluate(helpers);
   };

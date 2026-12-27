@@ -53,11 +53,6 @@ html:root .af > .af-busy:not(.on) { position: absolute; width: 1px; height: 1px;
 .af-row.chosen, .af-row.chosen:hover { background: color-mix(in srgb, var(--app) 15%, var(--paper)); }
 .af-row { user-select: none; -webkit-touch-callout: none; }
 
-.af-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 220px; padding: 32px 24px; border-radius: 12px; background: color-mix(in srgb, var(--app) 5%, var(--paper)); text-align: center; }
-.af-empty strong { font: 600 16px var(--sans); }
-.af-empty .hint { max-width: 52ch; }
-.af-empty .btn { margin-top: 8px; }
-.af-empty-ico { margin-bottom: 4px; }
 
 @media (max-width: 1024px) {
   .af-table { --af-cols: minmax(0, 1.6fr) minmax(0, 1fr) 110px; }

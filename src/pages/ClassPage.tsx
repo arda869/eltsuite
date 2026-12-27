@@ -213,7 +213,7 @@ export function ClassPage() {
             <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
                 <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
-                  {label}{k === 'learners' && <> <span className="count">{learners.length}</span></>}
+                  <span className="tab-w" data-w={label}>{label}</span>{k === 'learners' && <> <span className="count">{learners.length}</span></>}
                 </button>
               ))}
             </nav>
@@ -236,7 +236,7 @@ export function ClassPage() {
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
           {tab === 'lessons' ? (
-            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
+            <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => { setResultsItem(i); setTab('reports'); window.scrollTo(0, 0); }} />
           ) : tab === 'learners' ? (
             <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (

@@ -858,10 +858,7 @@ export function MediaArchive() {
     { label: 'New folder', drawn: <FolderIcon size={22} />, onClick: () => void newFolder() },
     { label: 'Upload files…', icon: 'upload', onClick: () => anyIn.current?.click() },
     'sep',
-    ...newFileRows((k, mode) => void makeDoc(k, mode)),
-    'sep',
-    { label: 'Recording', drawn: <FileIcon kind="audio" size={22} />, onClick: () => setDialog({ tab: 'record' }) },
-    { label: 'Video', drawn: <FileIcon kind="video" size={22} />, onClick: () => open('/media/video/new') },
+    ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') } }),
   ];
   useShortcutPlace(['files', 'start']);
   useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);

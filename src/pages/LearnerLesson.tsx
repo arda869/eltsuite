@@ -759,6 +759,9 @@ export function LearnerLesson() {
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
   const examLocked = (examState === 'running' && left === 0) || examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
+  // Until Start, an exam shows only what it is: its first part, the list and the arrows wait. A task that is an exam in
+  // a lesson hides itself, not the lesson around it.
+  const notBegun = !!scope && (examState === 'before' || examState === 'loading'), allNotBegun = notBegun && scope?.kind === 'item';
   // Closed as handed in with nothing in it: the server opens it again, and the learner can write.
   const closedEmpty = !scope && !copies.shared && ownReady && ownChecked && !!ownKey && qs.length > 0 && qs.every((q) => isHandedIn(q) && !isAnswered(withShared[q.id]));
   useEffect(() => {
@@ -779,9 +782,31 @@ export function LearnerLesson() {
     const kept = await getDoc(answerRef(classId, current, user.uid)).catch(() => null);
     if (kept && stillOn(current)) setResponses((kept.data() as AnswerDoc | undefined)?.responses ?? {});
   }
+  /** How many questions of the exam have no answer. Nothing when the answers to its other parts can't be read just now. */
+  async function emptyInExam(): Promise<number | null> {
+    if (!scope || !user) return null;
+    const parts = (scope.kind === 'item' ? tasks : task ? [task] : []).filter((t) => t.kind !== 'section' && t.content);
+    const read = async (id: string) => {
+      if (id === current) return responses;
+      const here = saves.draft(id, { learnerUid: user.uid, learnerId, itemId, taskId: id }) ?? saves.latest(id);
+      return here ?? ((await getDoc(answerRef(classId, id, user.uid))).data() as AnswerDoc | undefined)?.responses ?? {};
+    };
+    // Without a connection the question is asked at once, without the count.
+    const slow = new Promise<null>((done) => window.setTimeout(() => done(null), 2500));
+    const all = Promise.all(parts.map(async (t) => { const given = await read(t.id), { answered, of } = answeredOf(t.content, given, given); return of - answered; }));
+    return Promise.race([all.then((list) => list.reduce((sum, n) => sum + n, 0)), slow]).catch(() => null);
+  }
+  const askingExam = useRef(false);
   async function submitNow(auto = false) {
     if (!scope || !user || submittingExamRef.current) return;
-    if (!auto && !(await ask(scope.kind === 'item' ? 'Hand in the whole exam? You can’t change your answers after this.' : 'Hand in this exam? You can’t change your answers after this.'))) return;
+    if (!auto) {
+      if (askingExam.current) return;
+      askingExam.current = true;
+      const empty = await emptyInExam();
+      const sure = await ask((scope.kind === 'item' ? 'Hand in the whole exam?' : 'Hand in this exam?') + (empty ? ` ${empty === 1 ? '1 answer is' : `${empty} answers are`} empty.` : '') + ' You can’t change your answers after this.');
+      askingExam.current = false;
+      if (!sure || submittingExamRef.current) return;
+    }
     submittingExamRef.current = true;
     setSubmittingExam(true);
     setCheckError('');
@@ -895,7 +920,7 @@ export function LearnerLesson() {
       {liveHere && live?.poll && user && <PollCard classId={classId} itemId={itemId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
       <div className={'lesson-layout learner' + panels.cls} data-still={scope ? '' : undefined}>
-        <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
+        {!allNotBegun && <><button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
           <span><strong>Tasks</strong><span>{ended ? 'Choose a task' : nb.open ? 'Class notebook' : task?.title || 'Choose a task'}</span></span>
           <Chevron open={taskListOpen} />
         </button>
@@ -927,12 +952,12 @@ export function LearnerLesson() {
             ),
           )}
           {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable || item?.locked ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
-        </nav>
+        </nav></>}
 
         <div className="center-col">
-        <div className="panel-toggles">
+        {!allNotBegun && <div className="panel-toggles">
           <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
-        </div>
+        </div>}
         {item?.locked && (
           <div className="locked-lesson">
             {examState === 'running' ? <>
@@ -956,7 +981,7 @@ export function LearnerLesson() {
             <div className="frame-inner"><p className="hint" role={checkError ? 'alert' : 'status'}>{checkError || 'Loading your answers…'}</p></div>
           ) : task ? (
             <div className="frame-inner">
-              <div className={'frame-head' + (copies.shared || copies.visiting ? ' has-faces' : '')}>
+              {!notBegun && <div className={'frame-head' + (copies.shared || copies.visiting ? ' has-faces' : '')}>
                 {(copies.shared || copies.visiting) && <span className="task-tools"><Faces size={30} label="In this copy" people={facesIn(copies.people, user?.uid, classAvatars.byLearner)} /></span>}
                 {!task.levels && (task.variant || task.family || (task.variants?.length ?? 0) > 0) && (
                   <span className="ver-badge">
@@ -998,7 +1023,7 @@ export function LearnerLesson() {
                   </span>
                 )}
 
-              </div>
+              </div>}
               {boardOpen && !onBoard && boardNote && (
                 <div className="board-note" role="status">
                   <UiIcon name="board" size={18} />
@@ -1038,10 +1063,10 @@ export function LearnerLesson() {
                     <span>{run.reopened.at(-1)!.why ? `“${run.reopened.at(-1)!.why}” ` : ''}Your answers are here and you can change them.{scope.minutes ? ' The time is running.' : ''} Hand it in when you finish.</span>
                   </div>
                 ) : null}
-                {scope && (examState === 'before' || examState === 'loading') ? (
+                {scope && notBegun ? (
                   <div className="exam-start">
                     <span className="eyebrow exam-label">Exam</span>
-                    <h2>{scope.title}</h2>
+                    <h1>{scope.title}</h1>
                     <dl className="exam-facts">
                       <dt>Time</dt>
                       <dd>{scope.minutes ? `${scope.minutes} minutes, from when you start` : 'No time limit'}</dd>
@@ -1113,7 +1138,7 @@ export function LearnerLesson() {
                 /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider></>
                 )}
               </div>
-              <div className="frame-foot">
+              {!allNotBegun && <div className="frame-foot">
                 {scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && ` · ${answered} of ${numbered} answered`}
@@ -1134,7 +1159,7 @@ export function LearnerLesson() {
                     {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}<span className="foot-long">{theyHave.some((q) => q.type === 'pronunciation') ? (result.total > 0 ? 'your teacher has your recording' : 'Your teacher has your recording') : result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span><span className="foot-short">{result.total > 0 ? 'handed in' : 'Handed in'}</span></span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
                   </YoungScore>
-                ) : (
+                ) : notBegun ? null : (
                   <span className="hint foot-status">
                     {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={counted && answered >= numbered ? 'happy' : 'hello'} size={46} />}
                     {counted && lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
@@ -1149,7 +1174,7 @@ export function LearnerLesson() {
                   <IconBtn icon="prev" label={synced ? tr('Your teacher is moving the class') : 'Previous task'} className="nav-arrow foot-prev" disabled={!prevOpen || synced} onClick={() => prevOpen && go(prevOpen.id)} />
                   {scope ? (
                     examState === 'running' ? (
-                      <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
+                      <button className={'btn' + (scope.kind === 'item' && nextOpen ? '' : ' primary')} disabled={submittingExam} onClick={() => submitNow()}>
                         {submittingExam ? 'One moment…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
                       </button>
                     ) : null
@@ -1179,7 +1204,7 @@ export function LearnerLesson() {
                     <button type="button" className={'btn foot-finish' + (finishNext ? ' primary' : '')} onClick={() => setParams({ end: '1' })}>Finish</button>
                   ) : <IconBtn icon="next" label={synced ? tr('Your teacher is moving the class') : 'Next task'} className={'nav-arrow foot-next' + (checked || qs.length === 0 ? ' pulse' : '')} disabled={!nextOpen || synced} onClick={() => nextOpen && go(nextOpen.id)} />}
                 </span>
-              </div>
+              </div>}
             </div>
           ) : (
             itemUnavailable ? (

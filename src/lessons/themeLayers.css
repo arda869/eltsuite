@@ -468,7 +468,7 @@
 /* The start screen: the paper label, then the time, parts and results. */
 .task-frame[data-lesson-style='exam'] .exam-start { border-radius: 0; border-color: var(--x-ink); padding-top: 0; overflow: hidden; box-shadow: none; font-family: var(--exam-face); }
 .task-frame[data-lesson-style='exam'] .exam-start .exam-label { align-self: stretch; margin: 0 -28px 8px; padding: 10px 28px; background: var(--x-strong); color: var(--x-on); font: 700 12px var(--exam-face); letter-spacing: .12em; text-transform: uppercase; }
-.task-frame[data-lesson-style='exam'] .exam-start h2 { font: 700 22px/1.25 var(--exam-face); color: var(--x-ink); }
+.task-frame[data-lesson-style='exam'] .exam-start h1 { font: 700 22px/1.25 var(--exam-face); color: var(--x-ink); }
 .task-frame[data-lesson-style='exam'] .exam-start .exam-facts dt { color: var(--x-strong); }
 .task-frame[data-lesson-style='exam'] .exam-start .exam-note { border-left-color: var(--x-ink); }
 @media screen {

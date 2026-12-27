@@ -269,10 +269,13 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
   const nameOf = (uid: string) => shortName(allRoster.find((l) => l.authUid === uid)?.displayName ?? '', everyone);
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
   const statusOf = (learnerId: string): Exclude<Status, 'all'> => { const a = byLearner[learnerId]; return a?.checked || exam?.handedIn.includes(learnerId) ? 'answered' : a && Object.values(a.responses ?? {}).some(isAnswered) ? 'working' : 'waiting'; };
-  const counts = roster.reduce((c, l) => { c[statusOf(l.id)]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
+  // Someone who isn't in the lesson hasn't “not started”: only those here are counted, and listed under it.
+  const isHere = (id: string) => { const g = groupOf(id); return g ? g.people.some((p) => onlineIds.has(p.id)) : onlineIds.has(id); };
+  const countsAs = (id: string, as: Status) => as === 'all' || (statusOf(id) === as && (as !== 'waiting' || isHere(id)));
+  const counts = roster.reduce((c, l) => { const s = statusOf(l.id); if (countsAs(l.id, s)) c[s]++; return c; }, { answered: 0, working: 0, waiting: 0 } as Record<Exclude<Status, 'all'>, number>);
   // One line written at a recording's pause point (media/PausePoints): not a question of the task, and never marked.
   const wrote = (l: Learner) => Object.entries(byLearner[l.id]?.responses ?? {}).some(([id, r]) => id.startsWith('pause_') && isAnswered(r));
-  const shown = place.status === 'all' ? roster : roster.filter((l) => statusOf(l.id) === place.status);
+  const shown = roster.filter((l) => countsAs(l.id, place.status));
   const open = place.open && roster.some((l) => l.id === place.open!.learnerId) && qs.some((q) => q.id === place.open!.qid) ? place.open : null;
   const openLearner = open ? roster.find((l) => l.id === open.learnerId)! : null;
   const openAnswer = open ? byLearner[open.learnerId] : undefined;
@@ -420,7 +423,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
         </div>
       )}
 
-      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone has started.'}</p>}
+      {qs.length > 0 && way !== 'class' && shown.length === 0 && <p className="hint lp-none">No learners here yet. {place.status === 'answered' ? 'Answers appear as learners hand in.' : place.status === 'working' ? 'Learners appear here as they start.' : 'Everyone here has started.'}</p>}
       {way !== 'class' && open && openLearner && (
         <section className="lp-response" aria-label={`${openLearner.displayName}, ${names[open.qid].long.toLowerCase()}`}>
           <header>

@@ -60,7 +60,7 @@ export function OrgLimitsPanel({ org, classes, owner, note }: { org: Org; /** It
                 <span className="lim-v">
                   {limit === null ? (
                     <span className="lim-n">
-                      {used} {unit} <span className="lim-of">· no limit</span>
+                      {used} {used !== 1 ? unit : k === 'classes' ? 'class' : unit.slice(0, -1)} <span className="lim-of">· no limit</span>
                     </span>
                   ) : (
                     <>

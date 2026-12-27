@@ -167,3 +167,15 @@ test('a box to tick prints as a box, with no number and no answer', () => {
   assert.match(M.inlineWorksheetHtml(flat, {}), /☐ dance.*☐ sing/s);
   assert.deepEqual(flat.answers.map((a) => [a.n, a.text]), [[1, 'can'], [2, 'will']]);
 });
+
+test('the answers to matching have each question’s number once, with no range in front', () => {
+  const match = (id, n) => ({ type: 'match', attrs: { id, pairs: Array.from({ length: n }, (_, i) => ({ left: `left ${i}`, right: `right ${i}` })) } });
+  const key = (html) => (html.split('id="keys')[1] ?? html).replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const html = key(print(task(P('One ', G('q1', 'first')), match('q2', 3))));
+  assert.match(html, /2 [a-c], 3 [a-c], 4 [a-c]/);
+  assert.doesNotMatch(html, /2–4/);
+  // The statements of a question pack too, with the numbers they have on the page.
+  const pack = { type: 'pq', attrs: { id: 'q2', kind: 'matching', data: { options: ['A', 'B'], names: ['', ''], statements: [{ text: 'He is tall.', answer: 1 }, { text: 'She is short.', answer: 0 }] } } };
+  const two = key(print(task(P('One ', G('q1', 'first')), pack)));
+  assert.match(two, /2 [AB] · 3 [AB]/); assert.doesNotMatch(two, /2–3|1 [AB] ·/);
+});

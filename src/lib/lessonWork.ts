@@ -20,7 +20,7 @@ export function lessonWork(itemId: string, n: number, tasks: Task[]): LessonWork
   if (tasks.some((t) => t.kind !== 'section' && t.restricted && !t.content)) return null;
   const units = new Map<string, WorkUnit>();
   for (const t of tasks) {
-    if (t.kind === 'section' || t.hidden || !t.content) continue;
+    if (t.kind === 'section' || t.hidden || !t.content || t.print?.show === 'paper') continue;
     const survey = hasNamedSurvey(t.content), questions = questionIds(t.content);
     if (!questions.length && !survey) continue;
     const id = t.family ?? t.id, was = units.get(id), to = t.restricted ? t.allowed ?? [] : undefined;
@@ -33,13 +33,25 @@ export function lessonWork(itemId: string, n: number, tasks: Task[]): LessonWork
   return { of: itemId, n, units: [...units.values()] };
 }
 
+/** A task is done when it is checked, handed in or, with no Check, when every answer is saved. */
+export const unitDone = (u: WorkUnit, answers: AnswerDoc[]) => answers.some((a) => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own)));
+/** A learner's own count of a lesson, the same on their Home and at the end of the lesson: the tasks they have, without
+ *  the ones their teacher hasn't opened (`closed`). */
+export function tasksDone(units: WorkUnit[], answers: AnswerDoc[], learnerId?: string, closed: string[] = []): { done: number; of: number } {
+  const mine = units.filter((u) => (!u.to || !learnerId || u.to.includes(learnerId)) && !u.t.some((t) => closed.includes(t)));
+  return { done: mine.filter((u) => unitDone(u, answers)).length, of: mine.length };
+}
+/** The count in words. */
+export const tasksSay = ({ done, of }: { done: number; of: number }) =>
+  of === 1 ? (done ? 'Your task is done' : 'Your task isn’t done yet') : done === of ? `All ${of} tasks are done` : `${done} of ${of} tasks ${done === 1 ? 'is' : 'are'} done`;
+
+/** The lesson says what there is to do in it as it is now. */
+export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;
 /** The tasks this learner has to do and how many of them are done; null when the lesson doesn't say. */
 export function workDone(item: { id: string; taskCount?: number; work?: LessonWork | null }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
   const w = item.work;
-  if (!w || w.of !== item.id || w.n !== item.taskCount) return null;
-  const mine = w.units.filter((u) => !u.to || !learnerId || u.to.includes(learnerId));
-  const done = mine.filter((u) => answers.some((a) => u.t.includes(a.taskId) && ((a.checked && !a.spoken) || (!!u.own && Object.values(a.responses ?? {}).filter(isDone).length >= u.own))));
-  return { done: done.length, of: mine.length };
+  if (!w || !says(item)) return null;
+  return tasksDone(w.units, answers, learnerId);
 }
 
 const plain = (w?: LessonWork | null) => JSON.stringify(w ? [w.of, w.n, w.units.map((u) => [u.t, u.to ?? null, u.own ?? 0])] : null);

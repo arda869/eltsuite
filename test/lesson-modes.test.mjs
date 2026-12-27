@@ -176,6 +176,8 @@ test('the class page: the next lesson, finished topics, dates and this month', (
   assert.equal(list.allTaught([lesson('a', -3), { type: 'homework', due: now + day }], now), 0, 'self-practice is still due');
   assert.equal(list.allTaught([], now), 0);
   assert.equal(list.dateOnRow(lesson('a', -2), now), 'Mon 11 January');
+  assert.deepEqual([list.dateOnRow(lesson('a', 0), now), list.dateOnRow(lesson('a', 1), now)], ['Today', 'Tomorrow']);
+  assert.equal(list.dateOnRow({ type: 'homework', due: now - day }, now), 'Was due yesterday');
   assert.equal(list.dateOnRow({ type: 'homework', due: now + 4 * day }, now), 'By Sunday');
   assert.equal(list.dateOnRow({ type: 'practice', due: now + 1000 }, now), 'By today');
   assert.equal(list.dateOnRow({ type: 'practice', due: null }, now), '');

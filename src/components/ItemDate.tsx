@@ -42,6 +42,7 @@ export function ItemDateWindow({ c, item, onClose }: { c: ClassDoc; item: Item; 
       onSubmit={() => void save()}
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<>
+        <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         {had && <button type="button" className="btn" disabled={busy} onClick={() => void save(true)}>Take the date off</button>}
         <button type="submit" className="btn primary" disabled={busy || (!at && !had)}>{busy ? 'Saving…' : 'Save'}</button>
       </>}

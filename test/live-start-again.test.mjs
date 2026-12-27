@@ -4,12 +4,12 @@ import test from 'node:test';
 import { build } from 'esbuild';
 
 const saved = (globalThis.__savedLive = []);
-const NAMES = ['useSyncExternalStore', 'onValue', 'ref', 'rtdb', 'app', 'getFunctions', 'httpsCallable', 'collection', 'doc', 'getDoc', 'getDocFromCache', 'getDocs', 'noteFeature', 'onSnapshot', 'query', 'serverTimestamp', 'updateDoc', 'useEffect', 'useState', 'where', 'writeBatch', 'addDoc', 'deleteDoc', 'orderBy', 'limit', 'runTransaction', 'useMemo', 'useRef', 'useCallback', 'createContext', 'useContext', 'increment', 'arrayUnion', 'arrayRemove', 'documentId'];
+const NAMES = ['useSyncExternalStore', 'onValue', 'rtdb', 'app', 'getFunctions', 'httpsCallable', 'collection', 'doc', 'getDoc', 'getDocFromCache', 'getDocs', 'noteFeature', 'onDisconnect', 'remove', 'onSnapshot', 'query', 'serverTimestamp', 'updateDoc', 'useEffect', 'useState', 'where', 'writeBatch', 'addDoc', 'deleteDoc', 'orderBy', 'limit', 'runTransaction', 'useMemo', 'useRef', 'useCallback', 'createContext', 'useContext', 'increment', 'arrayUnion', 'arrayRemove', 'documentId'];
 const stand = { name: 'stand-ins', setup(b) {
   b.onResolve({ filter: /^firebase\/|\/firebase$|\/discovery\/store$|\/site$|^react$/ }, () => ({ path: 'stand', namespace: 'stand' }));
   b.onLoad({ filter: /.*/, namespace: 'stand' }, () => ({ loader: 'js', contents: `
     export class FieldPath {} export const deleteField = () => 'gone', setDoc = async (_r, d, o) => { globalThis.__savedLive.push([d, o]); };
-    const no = () => ({}); export const db = {}, learnOrigin = '';
+    const no = () => ({}); export const get = async () => ({ val: () => globalThis.__signals ?? null }), ref = (_d, path) => path, update = async (path, d) => { (globalThis.__put ??= {})[String(path).split('/').at(-1)] = d; }; export const db = {}, learnOrigin = '';
     export { ${NAMES.map((n) => 'no as ' + n).join(', ')} };` }));
 } };
 const load = async (file) => {
@@ -32,6 +32,16 @@ test('anything else said during a lesson leaves them alone', async () => {
   await setLive('c', { taskId: 't2' });
   await setLive('c', { teaching: false, sync: false });
   for (const [d] of saved) for (const k of ['revealed', 'timer', 'poll']) assert.ok(!(k in d), k);
+});
+
+test('a hand up goes when the lesson ends, and is not there at the start of the next', async () => {
+  for (const patch of [{ teaching: false }, { teaching: true, itemId: 'i', taskId: 't' }]) {
+    globalThis.__signals = { u1: { hand: 5 }, u2: { stuck: 6 }, u3: { react: 'clap' } }; globalThis.__put = null;
+    await setLive('c', patch); await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(globalThis.__put, { u1: { hand: false, stuck: false }, u2: { hand: false, stuck: false } }, JSON.stringify(patch));
+  }
+  globalThis.__put = null; await setLive('c', { taskId: 't2' }); await new Promise((r) => setTimeout(r, 5));
+  assert.equal(globalThis.__put, null, 'moving to another task leaves the hands up');
 });
 
 const task = (id, ...content) => ({ id, title: id, order: 0, content: { type: 'doc', content } });

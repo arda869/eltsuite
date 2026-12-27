@@ -7,7 +7,7 @@ import { IconBtn, UiIcon } from './UiIcon';
 import { useDismiss } from '../lib/useDismiss';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { acknowledge, chime, lessonOver, useAnnouncements } from '../lib/announce';
-import { setSignal, useMySignal, type Reaction } from '../lib/session';
+import { clearSignal, setSignal, useMySignal, type Reaction } from '../lib/session';
 import type { LiveState } from '../lib/live';
 import { serverNow } from '../lib/serverTime';
 import { Icon } from '../editor/Icons';
@@ -302,6 +302,10 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   const me = useMySignal(classId, uid);
   const [open, setOpen] = useState(false);
   const reactRef = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  // Leaving the lesson, or its end, puts the hand down: it was for this lesson.
+  const up = useRef(false);
+  up.current = !!me?.hand || !!me?.stuck;
+  useEffect(() => () => { if (uid && up.current) void clearSignal(classId, uid); }, [classId, uid]);
   if (!uid) return null;
   const send = (p: Parameters<typeof setSignal>[2]) => setSignal(classId, uid, { name, learnerId, ...p });
   return (

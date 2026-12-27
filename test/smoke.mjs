@@ -63,6 +63,7 @@ import { moreJourneys } from './minigames-more-live.mjs';
 import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
+import { smallFaultJourneys } from './small-faults.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
@@ -1599,7 +1600,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -7552,7 +7553,8 @@ const J = {
     await s.p.goto(BASE + '/');
     await s.p.locator('.hm-make').click();
     const made = await s.p.getByRole('menuitem').allInnerTexts();
-    if (made.map((x) => x.trim()).join('|') !== 'Lesson|Collab document|Flashcards|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
+    // The same things, in the same order, as New in My Files.
+    if (made.map((x) => x.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Collab document|Flashcards|Minigame|Writing task|Map|Chart|AI conversation|Pronunciation practice|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
     await s.p.keyboard.press('Escape');
     // A phone: one column, nothing wider than the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
@@ -7879,6 +7881,17 @@ const J = {
     await finish.click({ timeout: 30000 });
     await s.p.getByRole('heading', { name: 'Well done, Mia' }).waitFor();
     await s.p.getByText('All 2 tasks are done.', { exact: false }).waitFor();
+    // Home counts as the end of the lesson does, here with one task that has no Check, in a lesson that doesn't say what there is to do in it.
+    const at = await s.p.evaluate((d) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), uid = sessionStorage.getItem('mockuid'), id = `classes/${d.classId}/answers/end-lesson-g1_${uid}`, was = { g1: fs[id], task: fs[`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`], g2: fs[id.replace('-g1_', '-g2_')] };
+      fs[`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`] = { ...was.task, afterCheck: 'none' }; fs[id] = { ...was.g1, checked: false, updatedAt: { __ts: Date.now() } }; fs[id.replace('-g1_', '-g2_')] = { ...was.g2, checked: false };
+      for (const k in fs) if (k.startsWith(`classes/${d.classId}/answers/`) && k.endsWith(uid) && !k.includes('end-lesson')) { was[k] = fs[k]; delete fs[k]; }
+      localStorage.setItem('mockfs', JSON.stringify(fs)); return { id, was };
+    }, s.demo);
+    await s.p.goto(`${BASE}/`); await s.p.locator('.lh-carry', { hasText: '1 of 2 tasks is done' }).waitFor({ timeout: 30000 });
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`); await finish.click({ timeout: 30000 });
+    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor();
+    await s.p.evaluate(({ d, id, was: { g1, g2, task, ...rest } }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); Object.assign(fs, rest, { [id]: g1, [id.replace('-g1_', '-g2_')]: g2, [`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`]: task }); localStorage.setItem('mockfs', JSON.stringify(fs)); }, { d: s.demo, ...at });
     // A teacher who is leading: no Finish, and the end screen gives way to the lesson.
     const live = (patch) => s.p.evaluate(({ classId, patch }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/live/state`] = { itemId: 'end-lesson', taskId: 'end-lesson-g2', teacherName: 'Arda', ...patch }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId: s.demo.classId, patch });
     await live({ teaching: true, sync: true });
