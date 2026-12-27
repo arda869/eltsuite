@@ -10291,7 +10291,7 @@ const J = {
     await row('pexels').waitFor();
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
     if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
-    await see(p, 'text=Safe search is on for every teacher.', 'the safe search line');
+    await see(p, 'text=Safe search is always on in Pixabay', 'the safe search line');
     await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
     for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {
