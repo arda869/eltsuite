@@ -15,14 +15,14 @@ type Sound = { project: Project; sources: Record<string, Float32Array> };
 /** The files of a recording: the sound learners hear, a song’s vocals and backing, and each raw sound (`project`). */
 export type Made = { way?: Way; blob: Blob; stems?: SongStemBlobs; vocalsOff: boolean; duration: number; sc: ScriptLine[]; pauses: PausePoint[]; project: Promise<string | undefined> };
 
-export async function makeFiles(o: { classId: string; rate: number; quality: SoundQuality; /** How it was saved before, for lines that don't say. */ way?: Way; p: Project; /** The same, with each sound cleaned as the teacher chose. */ heard: Sound; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef> }, step: (q: number) => void): Promise<Made> {
+export async function makeFiles(o: { classId: string; rate: number; quality: SoundQuality; /** How it was saved before, for lines that don't say. */ way?: Way; p: Project; /** The same, with each sound cleaned as the teacher chose. */ heard: Sound; mixer: Mixer; mix?: () => Promise<Float32Array>; sources: Record<string, Float32Array>; names: Record<string, string>; saved: Map<string, TrackRef>; /** The tracks go up after this. */ after?: Promise<unknown> }, step: (q: number) => void): Promise<Made> {
   const hasStems = o.p.tracks.some((t) => t.songRole === 'vocals'), solo = o.p.tracks.some((t) => t.solo);
   const vocalsOff = hasStems && !o.p.tracks.some((t) => t.songRole === 'vocals' && !t.mute && (!solo || t.solo));
   // Keep the full master; the saved player opens with the teacher's vocals setting.
   const master = hasStems ? { ...o.heard.project, tracks: o.heard.project.tracks.map((t) => ({ ...t, solo: false, ...(t.songRole === 'vocals' ? { mute: false } : {}) })) } : o.heard.project;
   const out = hasStems || !o.mix ? await o.mixer.once(master, o.heard.sources) : await o.mix();
   step(0);
-  const project = saveTracks(o.classId, o.p, o.sources, o.names, o.rate, o.saved).catch((e) => { console.warn('The separate tracks were not kept', e); return undefined; });
+  const project = saveTracks(o.classId, o.p, o.sources, o.names, o.rate, o.saved, undefined, o.after).catch((e) => { console.warn('The separate tracks were not kept', e); return undefined; });
   const version = (vocals: boolean) => ({ ...o.heard.project, tracks: o.heard.project.tracks.map((t) => ({ ...t, solo: false, mute: vocals ? t.songRole !== 'vocals' : t.songRole === 'vocals' || t.mute })) });
   const [blob, stems] = await Promise.all([
     encodeMp3(out, o.rate, o.quality, step),

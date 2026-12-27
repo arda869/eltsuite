@@ -38,7 +38,7 @@ import { boxesOnGaps, gapsToLesson, learnersOnPdf } from './pdf-answers.mjs';
 import {chooseSelect} from './select.mjs';
 import {maker,main,line as makerLine,lineSettings,ownScript,ownLyrics,choose as makerChoose,more as makerMore,listening as makerListen,plays as makerPlays} from './makers.mjs';
 import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
-import { fromTask, keepsItself, notKept, twoPlaces } from './recording-keeps.mjs';
+import { fromTask, goesOnClosed, keepsItself, notKept, twoPlaces } from './recording-keeps.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
@@ -2397,6 +2397,7 @@ const J = {
   'Recording editor: an uploaded sound is in My Files before it is left':async b=>{const s=await session(b);await uploadKept(s,BASE);return s;},
   'Record together: the invitation has a link in the chat, and no raw address on Home':async b=>{const s=await session(b);await invitation(s,BASE);return s;},
   'Recording editor: a recording keeps itself in My Files, once, with its tracks':async b=>{const s=await session(b);await keepsItself(s,BASE,axe,A11Y_FOUND);return s;},
+  'Recording editor: closed at once, it goes to My Files behind the page, also after the browser was closed':async b=>{const s=await session(b);await goesOnClosed(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: when it can’t be kept: offline, no space, a slow connection':async b=>{const s=await session(b);await notKept(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: made for a task, it is in My Files and Add puts it in the task':async b=>{const s=await session(b);await fromTask(s,BASE,axe,A11Y_FOUND);return s;},
   'Recording editor: two tabs, deleted elsewhere, and lessons that play it':async b=>{const s=await session(b);await twoPlaces(s,BASE,axe,A11Y_FOUND);return s;},

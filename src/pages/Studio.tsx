@@ -1,4 +1,5 @@
 import { handedOver } from '../media/make/maker';
+import { stillGoing } from '../media/away';
 import { ScriptEditor } from '../media/ScriptEditor';
 import { saveScript } from '../editor/MediaNode';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -69,6 +70,7 @@ function SavedRecording() {
     let active = true;
     (async () => {
       try {
+        await stillGoing(mediaId); // closed a moment ago: its tracks are still on their way
         const m = await loadTeacherManifest(classId, mediaId);
         if (!m) throw Error('missing');
         if (!active) return;

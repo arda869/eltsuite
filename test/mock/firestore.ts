@@ -145,6 +145,20 @@ function runQuery(q: Q | CollRef) {
   return { docs: list, empty: !list.length, size: list.length, forEach: (f: (d: unknown) => void) => list.forEach(f), metadata: { hasPendingWrites: false, fromCache: false }, docChanges: () => [] };
 }
 
+// A slow connection, for measuring (test/save-times.mjs): sessionStorage['mockfs-net'] = {"kbps":2000,"rtt":200}. Everything sent shares
+// one line of that width, and every answer takes a round trip. A sound's pieces are weighed and not stored: this browser has no room for them.
+let lineFree = 0;
+export const netLog: { path: string; bytes: number; at: number }[] = [];
+async function overNet(path: string, d?: Data): Promise<Data | undefined> {
+  const net = globalThis.sessionStorage?.getItem('mockfs-net');
+  if (!net) return d;
+  const { kbps, rtt } = JSON.parse(net) as { kbps: number; rtt: number }, bytes = d ? JSON.stringify(d).length : 200, now = performance.now();
+  lineFree = Math.max(now, lineFree) + (bytes * 8) / kbps;
+  await new Promise((r) => setTimeout(r, lineFree + rtt - now));
+  netLog.push({ path, bytes, at: performance.now() });
+  return d && typeof d.data === 'string' && d.data.length > 1000 ? { ...d, data: '' } : d;
+}
+
 // Explicit, per-tab faults used only by the isolated browser test backend.
 // 'mockfs-lag' in the tab: how long a trip to the database takes, in ms. Every trip is then counted in __trips. As with the
 // real one, a document this tab has written outside a transaction is on the device already.
@@ -164,8 +178,8 @@ async function beforeOperation(op: string, path: string, far = true) {
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }
-export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); return snapDoc(r.path, all()[r.path]); }
-export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); return runQuery(q); }
+export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, all()[r.path]); }
+export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
 export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
@@ -243,13 +257,13 @@ const updOp = (r: DocRef, d: Data) => (s: Record<string, Data>) => {
   s[r.path] = t;
 };
 const delOp = (r: DocRef) => (s: Record<string, Data>) => void delete s[r.path];
-export async function setDoc(r: DocRef, d: Data, opt?: SetOptions) { await beforeOperation('set', r.path); if (queues()) queued.add(r.path); write([setOp(r, d, opt)]); await sent([r.path], [r.path]); }
+export async function setDoc(r: DocRef, d: Data, opt?: SetOptions) { await beforeOperation('set', r.path); d = (await overNet(r.path, d))!; if (queues()) queued.add(r.path); write([setOp(r, d, opt)]); await sent([r.path], [r.path]); }
 export class FieldPath { parts: string[]; constructor(...parts: string[]) { this.parts = parts; } }
 export async function updateDoc(r: DocRef, d: Data | FieldPath, value?: unknown) {
   if (d instanceof FieldPath) d = { [d.parts.join('.')]: value };
   await beforeOperation('update', r.path); write([updOp(r, d)]); }
 export async function deleteDoc(r: DocRef) { await beforeOperation('delete', r.path); write([delOp(r)]); }
-export async function addDoc(c: CollRef, d: Data) { const r = doc(c); await beforeOperation('add', r.path); write([setOp(r, d)]); return r; }
+export async function addDoc(c: CollRef, d: Data) { const r = doc(c); await beforeOperation('add', r.path); d = (await overNet(r.path, d))!; write([setOp(r, d)]); return r; }
 export function writeBatch() {
   const ops: ((s: Record<string, Data>) => void)[] = [];
   let firstPath = '';
