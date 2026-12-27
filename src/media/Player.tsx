@@ -619,7 +619,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   const teacher = editing || teaching;
   const e = useEngine(classId, mediaId, manifest);
   useEffect(() => { if (!active) e.pause(); }, [active]);
-  useEffect(() => { if (press) e.play(); }, [press]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A press before the sound is here plays it when it is. A new sound doesn't start by itself for an old press.
+  const answered = useRef(press);
+  useEffect(() => { if (press !== answered.current && e.ready) { answered.current = press; e.play(); } }, [press, e.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (e.playing) onPlay?.(); }, [e.playing]); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState<boolean|null>(null);
   const [scriptRecovery,setScriptRecovery]=useState(''),[scriptRetry,setScriptRetry]=useState(0);

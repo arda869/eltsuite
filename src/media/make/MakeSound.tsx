@@ -102,7 +102,9 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const [stored, setStored] = useState<{ key: string; it: Sent } | null>(null);
   const [mode, setMode] = useState<SongMode>('full'), songSound = song && s.version ? s.blobOf(mode) ?? s.full : undefined;
   const soundIs = song ? JSON.stringify([s.version?.id, s.version?.asOne, s.stems?.status === 'complete']) : l.key, savedIs = JSON.stringify([soundIs, called]);
-  const [out, setOut] = useState<{ key: string; url: string; script: Manifest['script']; seconds: number; samples?: Float32Array; rate?: number; built?: Built } | null>(null);
+  const [mixed, setOut] = useState<{ of: string; key: string; url: string; script: Manifest['script']; seconds: number; samples?: Float32Array; rate?: number; built?: Built } | null>(null);
+  // Never the sound from before a change: a quick press would play it, or add it.
+  const now = song ? s.version?.id ?? '' : l.key, out = mixed?.of === now ? mixed : null;
   const [mixing, setMixing] = useState(''), [press, setPress] = useState(0);
   const listenOk = song ? !!s.full : l.ready;
   useEffect(() => { setMode('full'); }, [s.version?.id]);
@@ -113,16 +115,16 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
     void (async () => {
       if (song) {
         const { duration } = await decodeSound(songSound!);
-        if (on) setOut({ key: soundIs, url: s.urlOf(songSound!), script: songLines(s.version!.brief.lyrics, duration), seconds: duration });
+        if (on) setOut({ of: now, key: soundIs, url: s.urlOf(songSound!), script: songLines(s.version!.brief.lyrics, duration), seconds: duration });
       } else {
         const built = buildListening(rowsOf(l.work.lines, l.cast, l.takes), l.work.way), m = await mixOf(built);
         if (!on) return;
         url = URL.createObjectURL(wavFile(m.samples, m.rate));
-        setOut({ key: soundIs, url, script: m.script, seconds: m.seconds, samples: m.samples, rate: m.rate, built });
+        setOut({ of: now, key: soundIs, url, script: m.script, seconds: m.seconds, samples: m.samples, rate: m.rate, built });
         if (built.plain) l.setNote('We couldn’t put the voices over each other, so people take turns.');
       }
     })().catch((e) => { console.error(e); if (on) setMixing('We couldn’t put it together just now. Your work is still here.'); });
-    return () => { on = false; if (url) URL.revokeObjectURL(url); };
+    return () => { on = false; if (url) { URL.revokeObjectURL(url); setOut(null); } };
   }, [step, listenOk, song ? songSound : l.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const manifest = useMemo<Manifest | null>(() => out && { kind: 'link', url: out.url, size: 0, title: called, duration: out.seconds, script: out.script }, [out, called]);
   const listenFirst = !song && l.unheard;

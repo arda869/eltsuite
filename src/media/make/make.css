@@ -2,6 +2,11 @@
    the right in the same look as the settings pane of the editors. */
 html:root .wn.mks { --wn-w: 1040px; --accent: color-mix(in srgb, var(--wn-c) 82%, #000); --accent-text: color-mix(in srgb, var(--wn-c) 72%, #000); }
 html:root[data-theme='dark'] .wn.mks { --accent: color-mix(in srgb, var(--wn-c) 70%, #fff); --accent-text: color-mix(in srgb, var(--wn-c) 50%, #fff); }
+/* The sheet on a phone is outside the window, so it is given the window's colour. */
+html:root .mks-sheet { --wn-c: var(--win-c, var(--app-c, var(--accent))); --wn-deep: var(--win-deep, var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000))); }
+html:root .pho-over > .mks-sheet > * { --accent: color-mix(in srgb, var(--wn-c) 82%, #000); --accent-text: color-mix(in srgb, var(--wn-c) 72%, #000); }
+html:root[data-theme='dark'] .pho-over > .mks-sheet > * { --accent: color-mix(in srgb, var(--wn-c) 70%, #fff); --accent-text: color-mix(in srgb, var(--wn-c) 50%, #fff); }
+.pho-over > .mks-sheet .btn.primary { background: var(--wn-deep); border-color: var(--wn-deep); color: #fff; }
 .wn-body.mks-body { padding: 0; gap: 0; overflow: hidden; scrollbar-gutter: auto; }
 
 /* The steps: done ones ticked, the current one filled, joined by a line. */
