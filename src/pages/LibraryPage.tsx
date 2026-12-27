@@ -19,6 +19,7 @@ import { modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { kindLabel, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { copyFile } from '../lib/copyFile';
+import { copying } from '../lib/fileJobs';
 import { nameFailed } from '../lib/fileNames';
 
 // The organisation library: the organisation's own lessons and materials, kept by its admins and
@@ -37,7 +38,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   const docs = useFolderDocs(sf, uid);
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'' | 'lesson' | 'other'>('');
-  const [copying, setCopying] = useState<SharedDoc | null>(null);
+  const [toClass, setToClass] = useState<SharedDoc | null>(null);
   const canAdd = roleOfFolder(f, uid) === 'edit';
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -51,18 +52,15 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
   const [note, setNote] = useState('');
   const toMine = async (list: SharedDoc[]) => {
     const what = list.length === 1 ? list[0].title : `${list.length} files`;
-    setNote(`Copying ${what}…`);
-    try {
-      for (const d of list) await copyFile(d, me, null);
-      setNote(`${what} ${list.length === 1 ? 'is' : 'are'} in My Files now.`);
-    } catch (e) {
-      console.error(e);
-      setNote('We couldn’t make the copy. Check how much space you have left, then try again.');
-    }
+    setNote('');
+    let all = true;
+    for (const d of list) all = !!(await copying(d.title, () => copyFile(d, me, null), () => {})) && all;
+    // One that wasn't copied is in the panel, with Try again.
+    if (all) setNote(`${what} ${list.length === 1 ? 'is' : 'are'} in My Files now.`);
   };
   const menuFor = (d: SharedDoc): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openDoc(d) },
-    ...libraryCopyRows(d, () => void toMine([d]), () => setCopying(d)),
+    ...libraryCopyRows(d, () => void toMine([d]), () => setToClass(d)),
     ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
     ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];
@@ -96,7 +94,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       <div className="ma-toolwrap">
         <SelectionBar picks={picks}>
           {chosen && <BarButton icon="fullscreen" label="Open" onClick={() => openDoc(chosen)} />}
-          {chosen?.kind === 'lesson' && <BarButton icon="copyall" label="Copy to a class" onClick={() => setCopying(chosen)} />}
+          {chosen?.kind === 'lesson' && <BarButton icon="copyall" label="Copy to a class" onClick={() => setToClass(chosen)} />}
           <BarButton icon="archive" label="Copy to My Files" onClick={() => void toMine(picked)} />
           {chosen && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, menuFor(chosen))} />}
         </SelectionBar>
@@ -138,7 +136,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
           </div>
         )}
       </div>
-      {copying && <CopyToClass docId={copying.id} title={copying.title} type={copying.ltype} mode={modeOfItem(copying) ?? undefined} onClose={() => setCopying(null)} />}
+      {toClass && <CopyToClass docId={toClass.id} title={toClass.title} type={toClass.ltype} mode={modeOfItem(toClass) ?? undefined} onClose={() => setToClass(null)} />}
     </>
   );
 }

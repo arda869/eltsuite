@@ -22,6 +22,7 @@ export { examMarksApart, examNotesApart } from './learning/exam-given-triggers.j
 export { claimLiveClass, classTeachingAccessChanged } from './learning/class-access.js';
 export { sharedDocumentAccessChanged, inlineDocumentAccessChanged, sharedClassMemberAccessChanged, sharedClassGroupsChanged } from './collab/access.js';
 export { saveSuggestions } from './collab/suggest.js';
+export { deletedComment } from './collab/deleted.js';
 export { openClassNotebook, notebookLessonChanged, notebookTopicChanged } from './collab/notebook.js';
 export { resolveLearnerSignIn } from './learning/join.js';
 export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from './media/script-access.js';

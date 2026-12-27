@@ -295,7 +295,12 @@ async function headsFor(layout: Layout, brand: Brand | null, title: string, abou
 }
 
 async function collabDoc(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
-  const { docxBlob, docBodyHtml, prepareDocumentPrint, EXPORT_DEFAULT } = await import('../collab/export');
+  const [{ docxBlob }, { json, o, pdf }] = await Promise.all([import('../collab/export'), collabParts(d)]);
+  const [docx, made] = await Promise.all([docxBlob(json, d.title, o, brand).then(bytes), pdf(brand)]);
+  return [{ name: safe(d.title) + '.docx', data: docx }, { name: safe(d.title) + '.pdf', data: made }];
+}
+async function collabParts(d: SharedDoc) {
+  const { docBodyHtml, prepareDocumentPrint, EXPORT_DEFAULT } = await import('../collab/export');
   const state = await yDoc(d.docKey);
   // Every tab of the document, in order.
   const json = allTabsJSON(state, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent;
@@ -304,8 +309,12 @@ async function collabDoc(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> 
   const about = { author: d.ownerName, space: 'doc:' + d.id };
   const o = { ...EXPORT_DEFAULT, ...about, layout, style: ((d as SharedDoc & { citeStyle?: CiteStyle }).citeStyle) || EXPORT_DEFAULT.style };
   await prepareDocumentPrint(json, 'doc:' + d.id);
-  const [docx, pdf] = await Promise.all([docxBlob(json, d.title, o, brand).then(bytes), htmlToPdf(docBodyHtml(json, d.title, o), brand, layout, d.title, about)]);
-  return [{ name: safe(d.title) + '.docx', data: docx }, { name: safe(d.title) + '.pdf', data: pdf }];
+  return { json, o, pdf: (brand: Brand | null, at?: (n: number, of: number) => void) => htmlToPdf(docBodyHtml(json, d.title, o), brand, layout, d.title, { ...about, at }) };
+}
+/** One document's PDF for the viewer, as its own Download makes it. */
+export async function documentPdf(d: SharedDoc, at: (n: number, of: number) => void): Promise<Uint8Array> {
+  const [{ needsLogo }, { orgMark }, { o, pdf }] = await Promise.all([import('../collab/export'), import('./brand'), collabParts(d)]);
+  return pdf(needsLogo(o.layout) ? await orgMark() : null, at);
 }
 
 // Flashcards: one row a card, one column a field, with the brand and the set's name on top.

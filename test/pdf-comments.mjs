@@ -1,5 +1,5 @@
 // Comments pinned to a spot on a PDF page: place, reply, mark as done, see in the panel.
-// Needs the dev server on 5197, as the other browser tests.
+// Needs the dev server on 5197, as the other browser tests, or BASE_URL.
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -9,7 +9,7 @@ const out = 'outputs/pdf/comments.png';
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); const p = await ctx.newPage();
 p.on('pageerror', e => console.log('PAGEERROR', e.message.slice(0,300)));
 p.on('console', m => m.type()==='error' && console.log('CONSOLE', m.text().slice(0,200)));
-await p.goto('http://localhost:5197/dev.html?seed&as=teacher');
+await p.goto((process.env.BASE_URL || 'http://localhost:5197') + '/dev.html?seed&as=teacher');
 await p.waitForFunction(() => { if (!window.__mockDone) return false; return !!localStorage.getItem('mockdemo'); }, null, { timeout: 180000 });
 const jpg = await p.evaluate(() => {
   // A scan: a picture of a page of text, with no text of its own.
@@ -59,6 +59,12 @@ await p.locator('.cx-row-go').click();
 await p.locator('.cx-pop', { hasText: 'Use the map on page 2.' }).waitFor();
 await p.locator('.cx-pop').getByRole('button', { name: 'Open again' }).click(); await p.waitForTimeout(600);
 assert.equal(await p.locator('.cx-dot').count(), 1, 'opened again, it is back on the page');
+// Deleted, it leaves the page at once, with its reply; Undo brings both back.
+if (!(await p.locator('.cx-pop').count())) await p.locator('.cx-dot').click();
+await p.locator('.cx-pop').getByRole('button', { name: 'More options' }).first().click(); await p.locator('.ctx-item').getByText('Delete', { exact: true }).click();
+const said = p.locator('.undo-toast', { hasText: 'Deleted the comment.' }); await said.waitFor(); assert.equal(await p.locator('.cx-dot').count(), 0, 'a deleted comment leaves the page');
+await said.getByRole('button', { name: 'Undo' }).click(); await p.locator('.cx-dot').waitFor(); await p.locator('.cx-pop .cx-one').nth(1).waitFor(); assert.equal(await p.locator('.cx-pop .cx-one').count(), 2, 'Undo brings the comment and its reply back, open as it was');
+await p.keyboard.press('Escape');
 const dl = p.waitForEvent('download'); await p.getByRole('button', { name: /Download PDF/ }).click(); const f = await dl; const path = out.replace('.png', '.pdf'); await f.saveAs(path);
 console.log('PASS comments pinned to a PDF page');
 await b.close();

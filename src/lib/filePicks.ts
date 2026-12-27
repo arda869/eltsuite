@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent, type MouseEvent as ClickEvent, type PointerEvent as PressEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as KeyEvent, type MouseEvent as ClickEvent, type PointerEvent as PressEvent } from 'react';
 import { pressed } from './shortcuts';
 import { newTab, type Click } from './openFile';
 
@@ -6,6 +6,8 @@ import { newTab, type Click } from './openFile';
 // Ctrl or ⌘ and Shift choose several, and a double-click opens. With a finger, a tap opens and holding
 // chooses; then taps add to the choice. With the keyboard, the arrows move, Space chooses and Enter opens
 // (with Ctrl, in a new tab). A click on empty space or Escape clears.
+// Where a click has always opened (the tasks of a lesson, `opens`), it still does, and leaves nothing chosen; the rest is
+// the same: Ctrl or ⌘ and Shift choose, so do the boxes, holding a finger and Space. The arrows move, and choose with Shift.
 
 const HOLD = 450;
 const SEL = '[data-sel]';
@@ -13,8 +15,17 @@ const elOf = (k: string) => document.querySelector<HTMLElement>(`[data-sel="${CS
 
 export type Picks = ReturnType<typeof usePicks>;
 
-/** list: what is on the page, in the order it is read. */
-export function usePicks(list: string[] | (() => string[]), open: (key: string, e?: Click) => void, on = true) {
+/** What is carried by a drag, in words, whatever the browser would have drawn. */
+export function carry(e: DragEvent, words: string) {
+  const tag = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'drag-files' }));
+  tag.appendChild(Object.assign(document.createElement('span'), { textContent: words }));
+  e.dataTransfer.setDragImage(tag, -12, 8);
+  window.setTimeout(() => tag.remove());
+}
+
+/** list: what is on the page, in the order it is read. opens: a click opens; `from` is the one that is open, where
+ *  Shift starts. */
+export function usePicks(list: string[] | (() => string[]), open: (key: string, e?: Click) => void, on = true, { opens = false, from: openNow = '' } = {}) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const anchor = useRef<string | null>(null);
   const cursor = useRef<string | null>(null);
@@ -26,9 +37,10 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     anchor.current = cursor.current = key;
     setSel((s) => (s.has(key) ? new Set([...s].filter((x) => x !== key)) : new Set([...s, key])));
   };
-  const select = (key: string, e?: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }) => {
+  const select = (key: string, e?: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }, here = false) => {
+    const order = now();
+    if (opens && !here && !sel.size && order.includes(openNow)) anchor.current = openNow;
     if (e?.shiftKey && anchor.current) {
-      const order = now();
       const a = order.indexOf(anchor.current), b = order.indexOf(key);
       if (a >= 0 && b >= 0) { cursor.current = key; return setSel(new Set(order.slice(Math.min(a, b), Math.max(a, b) + 1))); }
     }
@@ -36,7 +48,8 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     anchor.current = cursor.current = key;
     setSel(new Set([key]));
   };
-  const clear = () => setSel(new Set());
+  const clear = () => setSel((s) => (s.size ? new Set() : s));
+  const go = (key: string, as: string, e?: Click) => { if (opens) { anchor.current = cursor.current = key; clear(); } open(as, e); };
   const all = () => setSel(new Set(now()));
   const stopHold = () => window.clearTimeout(hold.current.timer);
   // A button inside the row (its ⋮, its box) does its own job.
@@ -45,8 +58,8 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
     return !!b && b !== me && me.contains(b);
   };
 
-  /** What a tile's or row's own element needs. menu: its right-click menu. */
-  const press = (key: string) => ({
+  /** What a tile's or row's own element needs. `as`: what it opens, when that isn't what it chooses. */
+  const press = (key: string, as = key) => ({
     onPointerDown: (e: PressEvent) => {
       hold.current.done = false;
       stopHold();
@@ -61,24 +74,25 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       e.preventDefault();
       if (hold.current.done) return void (hold.current.done = false);
       // No pointer: Enter, or a screen reader's “activate”.
-      if (e.detail === 0) return open(key, e);
-      if (finger.current) return sel.size ? toggle(key) : open(key, null);
+      if (e.detail === 0) return go(key, as, e);
+      if (finger.current) return sel.size ? toggle(key) : go(key, as, null);
+      if (opens && !e.shiftKey && !e.metaKey && !e.ctrlKey) return go(key, as, null);
       select(key, e);
     },
     onDoubleClick: (e: ClickEvent) => {
-      if (inner(e) || finger.current || e.shiftKey || e.metaKey || e.ctrlKey) return;
+      if (opens || inner(e) || finger.current || e.shiftKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       open(key, null);
     },
     onAuxClick: (e: ClickEvent) => {
-      if (e.button !== 1 || inner(e)) return;
+      if (opens || e.button !== 1 || inner(e)) return;
       e.preventDefault();
       open(key, e);
     },
     onKeyDown: (e: KeyEvent) => {
       if (e.target !== e.currentTarget) return;
       if (e.key === ' ') { e.preventDefault(); if (e.shiftKey) select(key, e); else toggle(key); }
-      if (e.key === 'Enter') { e.preventDefault(); open(key, e.ctrlKey || e.metaKey ? { ctrlKey: true, metaKey: true, button: 0 } : null); }
+      if (e.key === 'Enter') { e.preventDefault(); go(key, as, e.ctrlKey || e.metaKey ? { ctrlKey: true, metaKey: true, button: 0 } : null); }
     },
     // Space presses a button when it is let go, which would open the file.
     onKeyUp: (e: KeyEvent) => { if (e.key === ' ' && e.target === e.currentTarget) e.preventDefault(); },
@@ -92,7 +106,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       if (!hold.current.done) { hold.current.done = true; toggle(key); }
       return;
     }
-    if (!sel.has(key)) select(key);
+    if (!sel.has(key)) { if (opens) clear(); else select(key); }
     show(e);
   };
 
@@ -107,8 +121,9 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       const t = e.target as HTMLElement;
       if (e.defaultPrevented || t.closest?.('input, textarea, select, [contenteditable=true], [role=separator], [role=menu], [role=dialog], [role=alertdialog], .wn-back') || document.querySelector('.ctx-menu, .scrim')) return;
       const order = now();
-      const inFiles = t === document.body || !!t.closest?.(SEL);
-      if (e.key === 'Escape') return clear();
+      const inFiles = (t === document.body && !opens) || !!t.closest?.(SEL);
+      if (e.key === 'Escape') { if (opens && sel.size) e.preventDefault(); return clear(); }
+      if (opens && !inFiles) return;
       if (pressed(e, 'all')) return e.preventDefault(), all();
       if (!inFiles || !order.length) return;
       if (e.key.startsWith('Arrow') && !e.altKey) {
@@ -117,7 +132,8 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
         const from = here && order.includes(here) ? here : cursor.current && order.includes(cursor.current) ? cursor.current : '';
         const to = from ? stepFrom(order, from, e.key) : order[0];
         if (!to) return;
-        select(to, { shiftKey: e.shiftKey, metaKey: false, ctrlKey: false });
+        if (opens && !e.shiftKey) cursor.current = to;
+        else { if (opens && !sel.size) anchor.current = from || to; select(to, { shiftKey: e.shiftKey, metaKey: false, ctrlKey: false }, opens); }
         const el = elOf(to);
         el?.scrollIntoView({ block: 'nearest' });
         (el?.tabIndex === 0 ? el : el?.querySelector<HTMLElement>('[data-main]'))?.focus({ preventScroll: true });

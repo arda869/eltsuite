@@ -156,8 +156,8 @@ try {
       await t.getByRole('button', { name: 'Share', exact: true }).click(); const role = t.getByRole('button', { name: 'What Lena Park can do', exact: true });
       const members = () => t.evaluate((id) => JSON.parse(localStorage.mockfs)['sharedDocs/' + id], id).then((d) => [d.memberIds.includes('t-lena'), d.members['t-lena']?.role]);
       const item = (name) => t.getByRole('menuitem', { name }).or(t.getByRole('menuitemradio', { name })).or(t.getByRole('option', { name })).last();
-      await faults('mockfs-faults', { op: 'update', path: 'sharedDocs/' + id, count: 1, code: 'unavailable' });
-      await role.click(); await item(/view/i).click(); await t.getByText('We couldn’t change what Lena Park can do just now.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click();
+      await faults('mockfs-faults', { op: 'update', path: 'sharedDocs/' + id, count: 9, code: 'unavailable' });
+      await role.click(); await item(/view/i).click(); await t.getByText('We couldn’t change what Lena Park can do just now.').waitFor(); await faults('mockfs-faults'); await t.locator('.ask-scrim').getByRole('button').last().click();
       assert.deepEqual(await members(), [true, 'edit']);
       await role.click(); await item(/Remove/).click(); await until(members, [false, null], 'access goes at once');
       await t.locator('.undo-toast', { hasText: 'You’ve stopped sharing “Sharing” with Lena Park.' }).getByRole('button', { name: 'Undo' }).click();
@@ -165,13 +165,81 @@ try {
     },
     'a comment that can’t be resolved is back, and says so': async () => {
       const id = await fresh('Comments', P('The cat sat on the mat.')), key = await t.evaluate((id) => JSON.parse(localStorage.mockfs)['sharedDocs/' + id].docKey, id);
-      await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection({ from: 5, to: 8 }); }); await t.keyboard.press('Control+Alt+m');
+      await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection({ from: 5, to: 8 }); }); await t.getByRole('button', { name: 'Add a comment', exact: true }).first().click();
       await t.getByPlaceholder(/omment/).last().fill('Which cat?'); await t.keyboard.press('Control+Enter'); await t.waitForTimeout(500);
       const marks = () => ed(t, (e) => { let n = 0; e.state.doc.descendants((x) => { if (x.marks.some((m) => m.type.name === 'comment')) n++; }); return n; }); const lit = await marks(); assert.ok(lit > 0);
       await t.getByRole('tab', { name: /^Comments/ }).click(); await t.waitForTimeout(300);
       await faults('mockrtdb-faults', { path: `collab/${key}/c/`, count: 1, delay: 500, code: 'unavailable' });
       await t.getByText('Which cat?').click(); await t.getByRole('button', { name: /done|resolve/i }).first().click(); await t.getByText('We couldn’t mark the comment as done just now.').waitFor();
       await until(marks, lit, 'it is on its words again');
+    },
+    'tabs move by dragging, from the keyboard and from their menu, with Undo, for people who can edit': async () => {
+      const id = await fresh('Order', P('Tab one words.')), tabs = (p = t) => p.locator('.dn-tab-btn').allInnerTexts(), saysMoved = t.locator('.undo-toast', { hasText: 'Moved the tab' });
+      for (const n of [2, 3, 4]) { await t.getByRole('button', { name: 'Add a tab' }).click(); await t.waitForTimeout(500); await t.keyboard.type(`Tab ${n} words.`); await t.waitForTimeout(200); }
+      await share(id, 't-lena', 'edit', 'Lena Park'); const other = await as('t-lena'); await open(other, id); assert.deepEqual(await tabs(other), ['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4']);
+      // The first text goes last, by its mouse.
+      const box = (name) => tab(name).boundingBox(), from = await box('Tab 1'), to = await box('Tab 3');
+      await t.mouse.move(from.x + 60, from.y + 18); await t.mouse.down(); await t.mouse.move(from.x + 62, from.y + 30, { steps: 4 }); await t.mouse.move(to.x + 60, to.y + to.height - 6, { steps: 10 }); await t.waitForTimeout(200);
+      assert.equal(await t.locator('.dn-tab.dragging').innerText(), 'Tab 1'); assert.equal(await t.locator('.dn-tab.drop-after').innerText(), 'Tab 3', 'a line shows where it goes');
+      if (process.env.DRAG_SHOT) await t.screenshot({ path: process.env.DRAG_SHOT });
+      await t.mouse.up(); await until(() => tabs(), ['Tab 2', 'Tab 3', 'Tab 1', 'Tab 4']); await until(() => tabs(other), ['Tab 2', 'Tab 3', 'Tab 1', 'Tab 4'], 'for everybody');
+      assert.equal(await t.locator('.dn-tab.dragging, .dn-tab.drop-after, .dn-tab.drop-before').count(), 0); assert.deepEqual(await text(), ['Tab 4 words.'], 'the open tab stays open');
+      await saysMoved.getByRole('button', { name: 'Undo' }).click(); await until(() => tabs(other), ['Tab 1', 'Tab 2', 'Tab 3', 'Tab 4'], 'Undo, for everybody');
+      // From the keyboard: it keeps the focus, so it can go on.
+      await tab('Tab 4').focus(); await t.keyboard.press('Alt+ArrowUp'); await until(() => tabs(), ['Tab 1', 'Tab 2', 'Tab 4', 'Tab 3']); await t.keyboard.press('Alt+ArrowUp'); await until(() => tabs(), ['Tab 1', 'Tab 4', 'Tab 2', 'Tab 3']);
+      await until(() => t.evaluate(() => document.activeElement?.textContent), 'Tab 4'); await t.keyboard.press('Control+z'); await until(() => tabs(), ['Tab 1', 'Tab 2', 'Tab 4', 'Tab 3']);
+      await t.getByRole('button', { name: 'More for Tab 1' }).click(); await t.getByRole('menuitem', { name: 'Move down' }).click(); await until(() => tabs(), ['Tab 2', 'Tab 1', 'Tab 4', 'Tab 3']);
+      // Both at once: nothing doubles, nothing goes.
+      await Promise.all([[t, 'Tab 3'], [other, 'Tab 4']].map(async ([p, name]) => { await p.locator('.dn-tab-btn', { hasText: name }).focus(); await p.keyboard.press('Alt+ArrowUp'); }));
+      await until(async () => { const a = await tabs(), b = await tabs(other); return a.join() === b.join() && [...a].sort().join(); }, 'Tab 1,Tab 2,Tab 3,Tab 4');
+      const order = await tabs(), words = { 'Tab 1': 'Tab one words.', 'Tab 2': 'Tab 2 words.', 'Tab 3': 'Tab 3 words.', 'Tab 4': 'Tab 4 words.' };
+      for (const name of order) { await tab(name).click(); await until(() => text(), [words[name]]); }
+      // A link to a tab opens that tab, wherever it is now, and an address without one still opens the first text.
+      await t.waitForTimeout(600); await open(t, id + '?tab=' + (await t.evaluate(() => new URL(location.href).searchParams.get('tab') ?? 'default'))); assert.deepEqual(await tabs(), order); assert.deepEqual(await text(), [words[order.at(-1)]]);
+      await open(t, id); assert.deepEqual(await text(), ['Tab one words.']);
+      // Somebody who can’t edit has the tabs, and nothing to move them with.
+      for (const role of ['suggest', 'comment', 'view']) {
+        await share(id, 't-lena', role, 'Lena Park'); await other.goto(`${base}/doc/${id}`); await other.locator('.dn-tab-btn').nth(3).waitFor(); await other.waitForTimeout(500);
+        assert.deepEqual([await other.locator('.dn-tab-btn[draggable=true]').count(), await other.locator('.dn-more').count()], [0, 0], role);
+        await other.locator('.dn-tab-btn').first().focus(); await other.keyboard.press('Alt+ArrowDown'); await other.waitForTimeout(300); assert.deepEqual(await tabs(other), order, role);
+      }
+      await other.close(); assert.deepEqual(await tabs(), order);
+    },
+    'a comment goes at once and Undo brings it back as it was': async () => {
+      const id = await fresh('Taken out', P('The cat sat on the mat.')), key = await t.evaluate((id) => JSON.parse(localStorage.mockfs)['sharedDocs/' + id].docKey, id);
+      const kept = () => t.evaluate((key) => Object.values(JSON.parse(localStorage.mockrtdb).collab[key].c ?? {}), key), marks = () => ed(t, (e) => { let n = 0; e.state.doc.descendants((x) => { if (x.marks.some((m) => m.type.name === 'comment')) n++; }); return n; });
+      await ed(t, (e) => { e.view.focus(); e.commands.setTextSelection({ from: 5, to: 8 }); }); await t.getByRole('button', { name: 'Add a comment', exact: true }).first().click();
+      await t.getByPlaceholder(/omment/).last().fill('Which cat?'); await t.keyboard.press('Control+Enter'); await t.waitForTimeout(500);
+      await share(id, 't-lena', 'comment', 'Lena Park'); await t.evaluate((key) => { const all = JSON.parse(localStorage.mockrtdb), c = Object.values(all.collab[key].c)[0]; c.r = { r1: { by: 't-lena', name: 'Lena Park', color: '#275', text: 'The black one', at: c.at + 1, re: { teacher1: '👍' } } }; localStorage.mockrtdb = JSON.stringify(all); }, key);
+      await open(t, id); const was = await kept(), lit = await marks(); assert.equal(was.length, 1); assert.equal(Object.keys(was[0].r).length, 1); assert.ok(lit);
+      await t.getByRole('tab', { name: /^Comments/ }).click(); const item = t.getByText('Which cat?');
+      const del = async () => { if (!(await t.locator('.cx-talk').count())) await item.first().click(); await t.locator('.cx-talk').getByRole('button', { name: 'More options' }).first().click(); await t.getByRole('menuitem', { name: 'Delete', exact: true }).click(); };
+      await t.evaluate(() => sessionStorage.setItem('mockDeleted', '1500')); await del(); await t.waitForTimeout(300);
+      assert.equal(await t.getByRole('dialog', { name: /Delete/ }).count(), 0, 'nothing to answer first'); assert.equal(await item.count(), 0, 'gone before it is kept'); assert.equal((await kept()).length, 1);
+      await until(async () => (await kept()).length, 0); assert.equal(await marks(), 0); await t.evaluate(() => sessionStorage.removeItem('mockDeleted'));
+      await t.locator('.undo-toast', { hasText: 'Deleted the comment.' }).getByRole('button', { name: 'Undo' }).click(); await until(kept, was, 'its author, words, times, answer and reaction');
+      await item.first().waitFor(); assert.equal(await marks(), lit, 'on its words again');
+      // It can’t be kept: it is back, and says so.
+      await t.evaluate(() => sessionStorage.setItem('mockDeleted', 'down')); await del(); await t.getByText('We couldn’t delete the comment just now.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click(); await t.evaluate(() => sessionStorage.removeItem('mockDeleted'));
+      assert.deepEqual(await kept(), was); assert.equal(await marks(), lit); assert.ok(await item.count()); assert.equal(await t.locator('.undo-toast').count(), 0);
+    },
+    'My Files: a document opens in the viewer, several download, and a copy says it is being made': async () => {
+      const file = (name) => t.locator('[data-sel]').filter({ hasText: name }).first(), menu = async (name, what) => { await file(name).click({ button: 'right' }); await t.locator('.ctx-menu').getByText(what, { exact: true }).click(); };
+      await fresh('Viewed here', P('One page of words.')); await fresh('Beside it', P('More words.')); await t.goto(base + '/my-files?show=files'); await file('Viewed here').waitFor();
+      let got = 0; t.on('download', () => got++);
+      await menu('Viewed here', 'Download'); const pv = t.locator('.pv'); await pv.waitFor(); assert.equal(got, 0, 'nothing is downloaded yet'); assert.equal((await jobs()).length, 0, 'the panel has gone');
+      assert.equal(await pv.getByRole('textbox').first().inputValue().catch(() => 'Viewed here'), 'Viewed here');
+      if (process.env.PV_SHOT) { await t.waitForTimeout(1500); await t.screenshot({ path: process.env.PV_SHOT }); }
+      const [one] = await Promise.all([t.waitForEvent('download'), pv.getByRole('button', { name: 'Download', exact: true }).click()]); assert.equal(one.suggestedFilename(), 'Viewed here.pdf');
+      await pv.getByRole('button', { name: /^Close/ }).first().click(); await pv.waitFor({ state: 'detached' });
+      await file('Viewed here').click(); await file('Beside it').click({ modifiers: ['Control'] });
+      const [two] = await Promise.all([t.waitForEvent('download'), t.getByRole('button', { name: 'Download', exact: true }).first().click()]); assert.match(two.suggestedFilename(), /\.zip$/); assert.equal(await pv.count(), 0);
+      await t.keyboard.press('Escape'); await faults('mockfs-faults', ...['add', 'set'].map((op) => ({ op, path: 'sharedDocs', count: 1, delay: 1500 })));
+      await menu('Beside it', 'Make a copy'); await t.locator('.fj header').getByText('Making a copy…').waitFor(); if (process.env.COPY_SHOT) await t.screenshot({ path: process.env.COPY_SHOT }); assert.ok((await jobs()).some((j) => /^Beside it \| Making a copy…$/.test(j)), String(await jobs()));
+      await t.locator('.fj header').getByText('1 copy made').waitFor(); await file('Beside it (copy)').waitFor(); await t.locator('.fj').getByRole('button', { name: 'Open Beside it' }).click(); await ready(t); assert.deepEqual(await text(), ['More words.']);
+      // From the document itself, the copy opens when it is ready. One that fails says why, with Try again.
+      await faults('mockfs-faults', ...['add', 'set'].map((op) => ({ op, path: 'sharedDocs', count: 1, delay: 300, code: 'unavailable' }))); const here = t.url(); await pick(t, 'File', 'Make a copy');
+      await t.getByText('We couldn’t make the copy. The file itself is as it was.').waitFor(); assert.equal(t.url(), here); await faults('mockfs-faults'); await t.getByRole('button', { name: /^Try .* again$/ }).click(); await t.waitForURL((u) => u.href !== here); await ready(t); assert.equal((await jobs()).length, 0);
     },
   };
   for (const [name, run] of Object.entries(cases)) if (!only || name.includes(only)) try { await run(); console.log('PASS', name); } catch (e) { bad++; console.log('FAIL', name, String(e.message).slice(0, 700)); if (process.env.SHOTS) await t.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, '-')}.png` }); await t.keyboard.press('Escape').catch(() => {}); }

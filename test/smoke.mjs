@@ -21,7 +21,7 @@ import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
-import { lessonPaste, lessonSure } from './lesson-sure.mjs';
+import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
@@ -5804,6 +5804,7 @@ const J = {
     await see(p, 'text=Your teacher has your answers.', 'the text handed in');
     await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
     await p.locator('.chq-row').first().waitFor();
+    await p.evaluate((task) => { const uid = Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.includes(`/answers/${task}_`)).split(`${task}_`)[1]; localStorage.writingFixture = JSON.stringify({ [uid]: { marks: [{ quote: 'help', code: 'Agr', fix: 'helps', why: 'We add -s after “a park”.' }, { quote: 'go', code: 'Agr', fix: 'goes', why: '' }] } }); }, at.taskId);
     await p.getByRole('button', { name: 'Get a first draft' }).click();
     await p.locator('.chq-row').filter({ hasText: 'You give a clear reason' }).waitFor();
     await axe(p, 'Texts to read', A11Y_FOUND);
@@ -5813,6 +5814,11 @@ const J = {
     await p.locator('.chq-row').first().click();
     await p.getByRole('textbox', { name: 'What went well' }).fill('Your opinion is clear.');
     await axe(p, 'A learner’s text to read', A11Y_FOUND);
+    // A mark taken off goes at once, and Undo puts it back.
+    const codes = p.locator('.wfr .am-code'), had = await codes.count(); if (!had) throw Error('The first draft put no marks on the text');
+    await codes.first().click(); await p.getByRole('button', { name: 'Take it off', exact: true }).click();
+    await see(p, '.undo-toast:has-text("Deleted the mark.")', 'what was taken off, with Undo'); if ((await codes.count()) >= had) throw Error('The mark stayed on the text');
+    await p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await p.waitForFunction((n) => document.querySelectorAll('.wfr .am-code').length === n, had);
     await p.getByRole('button', { name: /^Send/ }).last().click();
     await see(p, 'text=Sent to Mia', 'the feedback sent');
     await learn();
@@ -6070,6 +6076,7 @@ const J = {
   'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
+  'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
   'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
@@ -8148,9 +8155,6 @@ const J = {
       await p.locator('.frame-inner .ProseMirror').first().waitFor();
       await picks.nth(1).focus();
       await p.keyboard.press('Delete');
-      const d = p.getByRole('dialog').filter({ hasText: 'You can bring it back with Undo' });
-      await d.waitFor();
-      await d.getByRole('button', { name: 'Delete', exact: true }).click();
       await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length < n, count);
     };
     const back = async (how) => { await p.waitForFunction((n) => document.querySelectorAll('.task-pick').length === n, count, { timeout: 10000 }).catch(() => { throw Error(`The task should come back ${how}.`); }); if (await list() !== before) throw Error(`The task came back ${how}, but not as it was.`); };

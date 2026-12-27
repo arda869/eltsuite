@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
-import { addTab, duplicateTab, moveTab, renameTab, type DocTab } from './tabs';
+import { addTab, duplicateTab, moveTab, placeTab, renameTab, type DocTab } from './tabs';
+import { hintOf, pressed } from '../lib/shortcuts';
+import { rowsWillMove } from '../lib/rowMotion';
+import { showUndo } from '../components/UndoToast';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
 
 export type NavHeading = { text: string; level: number; num?: string };
 
 // The left sidebar of a document page, as in Google Docs: the document's tabs, and under the open
-// tab its headings. Click a heading to go to it. Editors add, rename, move, copy and remove tabs.
+// tab its headings. Click a heading to go to it. Editors add, rename, move, copy and remove tabs. A tab moves by
+// dragging it, with Alt and the arrow keys, or from its menu.
 export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, onHeading, canEdit, collapsed, onCollapse, bookmarks = [], onBookmark }: {
   bookmarks?: { id: string; label: string }[];
   onBookmark?: (id: string) => void;
@@ -26,6 +30,9 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
   const [renaming, setRenaming] = useState('');
   const input = useRef<HTMLInputElement>(null), dropped = useRef(false); // Escape: the old name stays
   useEffect(() => { if (renaming) input.current?.select(); }, [renaming]);
+  const [dragged, setDragged] = useState(''), [over, setOver] = useState<{ id: string; after: boolean } | null>(null);
+  const button = useRef(new Map<string, HTMLButtonElement>()), keep = useRef(''); // moved from the keyboard: it is still the one chosen
+  useEffect(() => { if (keep.current) button.current.get(keep.current)?.focus(); keep.current = ''; }, [tabs]);
   if (collapsed) {
     return (
       <nav className="dn dn-collapsed" aria-label="Tabs and outline">
@@ -35,13 +42,25 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
       </nav>
     );
   }
+  const move = (t: DocTab, how: () => (() => void) | null, focus = false) => {
+    rowsWillMove('.dn-tab');
+    if (focus) keep.current = t.id;
+    const back = how();
+    if (back) showUndo(`Moved the tab “${t.title}”.`, () => { rowsWillMove('.dn-tab'); back(); });
+    else keep.current = '';
+  };
+  const movable = canEdit && tabs.length > 1;
+  const end = () => { setDragged(''); setOver(null); };
+  // Before the tab the pointer is over, or after it, by the half of it the pointer is in.
+  const before = (o: { id: string; after: boolean }) => (o.after ? tabs[tabs.findIndex((x) => x.id === o.id) + 1]?.id ?? null : o.id);
+  const stays = (o: { id: string; after: boolean }) => { const b = before(o); return b === dragged || b === (tabs[tabs.findIndex((x) => x.id === dragged) + 1]?.id ?? null); };
   const menu = (t: DocTab): MenuItem[] => {
     const i = tabs.findIndex((x) => x.id === t.id);
     return [
       { label: 'Rename', icon: 'rename', onClick: () => setRenaming(t.id) },
       { label: 'Duplicate', icon: 'duplicate', onClick: () => onTab(duplicateTab(doc, t.id)) },
-      { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => moveTab(doc, t.id, -1) },
-      { label: 'Move down', icon: 'moveDown', disabled: i >= tabs.length - 1, onClick: () => moveTab(doc, t.id, 1) },
+      { label: 'Move up', icon: 'moveUp', hint: hintOf('moveUp'), disabled: i <= 0, onClick: () => move(t, () => moveTab(doc, t.id, -1)) },
+      { label: 'Move down', icon: 'moveDown', hint: hintOf('moveDown'), disabled: i >= tabs.length - 1, onClick: () => move(t, () => moveTab(doc, t.id, 1)) },
       'sep',
       { label: 'Delete', icon: 'trash', danger: true, disabled: tabs.length < 2, onClick: () => onDelete(t) },
     ];
@@ -61,9 +80,12 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
           </button>
         )}
       </div>
-      <ul className="dn-tabs">
+      <ul className="dn-tabs" onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}>
         {tabs.map((t) => (
-          <li key={t.id} className={'dn-tab' + (t.id === current ? ' on' : '')} data-menu-row>
+          <li key={t.id} className={'dn-tab' + (t.id === current ? ' on' : '') + (dragged === t.id ? ' dragging' : '') + (dragged && over?.id === t.id && !stays(over) ? (over.after ? ' drop-after' : ' drop-before') : '')} data-menu-row
+            onKeyDown={(e) => { const by = pressed(e.nativeEvent, 'moveUp') ? -1 : pressed(e.nativeEvent, 'moveDown') ? 1 : 0; if (!movable || !by || renaming === t.id) return; e.preventDefault(); move(t, () => moveTab(doc, t.id, by), true); }}
+            onDragOver={(e) => { if (!dragged) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; const r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; if (over?.id !== t.id || over.after !== after) setOver({ id: t.id, after }); }}
+            onDrop={(e) => { if (!dragged) return; e.preventDefault(); const it = tabs.find((x) => x.id === dragged); if (it && over) move(it, () => placeTab(doc, it.id, before(over))); end(); }}>
             {renaming === t.id ? (
               <input
                 ref={input}
@@ -75,7 +97,9 @@ export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, on
                 onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); onWrite(); } if (e.key === 'Escape') { e.preventDefault(); dropped.current = true; setRenaming(''); onWrite(); } }}
               />
             ) : (
-              <button type="button" className="dn-tab-btn" aria-current={t.id === current ? 'page' : undefined} onClick={() => onTab(t.id)} onDoubleClick={() => canEdit && setRenaming(t.id)}>
+              <button type="button" ref={(el) => { if (el) button.current.set(t.id, el); else button.current.delete(t.id); }} className="dn-tab-btn" aria-current={t.id === current ? 'page' : undefined}
+                onClick={() => onTab(t.id)} onDoubleClick={() => canEdit && setRenaming(t.id)}
+                draggable={movable} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('application/x-doc-tab', t.id); setDragged(t.id); }} onDragEnd={end}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
                 <span>{t.title}</span>
               </button>

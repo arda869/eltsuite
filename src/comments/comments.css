@@ -109,6 +109,8 @@
 .cx-card { background: var(--paper); }
 .cx-layer.cx-pop { position: fixed; z-index: 1300; top: auto; left: 0; height: auto; max-height: calc(100vh - 16px); pointer-events: auto; border-radius: 16px; outline: none; box-shadow: 0 0 0 1px var(--hair), 0 24px 48px -20px rgba(40, 30, 20, .5), 0 6px 14px -8px rgba(40, 30, 20, .25); animation: cx-open var(--t-show) var(--e-out); transform-origin: var(--nib) 0; }
 .cx-pop.in-window { z-index: 1460; }
+/* A menu opened from a conversation lies over it. */
+body:has(.cx-pop, .cx-foot, .cx-layer.fixed) :is(.ctx-menu, .ctx-scrim) { z-index: 1465; }
 .cx-pop[data-side=above] { transform-origin: var(--nib) 100%; } .cx-pop[data-side=right] { transform-origin: 0 var(--nib); } .cx-pop[data-side=left] { transform-origin: 100% var(--nib); }
 .cx-pop::before { content: ''; position: absolute; top: -6px; left: var(--nib); width: 12px; height: 12px; background: inherit; box-shadow: -1px -1px 0 var(--hair); transform: rotate(45deg); border-radius: 3px 0 0; }
 .cx-pop[data-side=above]::before { top: auto; bottom: -6px; box-shadow: 1px 1px 0 var(--hair); border-radius: 0 0 3px; }

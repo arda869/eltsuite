@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addDoc, arrayUnion, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { examAt } from './tasks';
+import { deleteComment, useDeleted } from '../comments/deleting';
 
 // Annotations are anchored to the text, not to the screen: a block (data-bk) and character
 // offsets inside it, plus the quoted text. For a learner's long answer: the question and
@@ -38,12 +39,15 @@ export async function addAnnotation(classId: string, { learnerUid, ...note }: Om
   return addDoc(col(classId), { replies: [], ...a, at: serverTimestamp() });
 }
 export const updateAnnotation = (classId: string, id: string, patch: Partial<Pick<Annotation, 'color' | 'visibility' | 'kind'>>) => updateDoc(doc(col(classId), id), patch);
+/** Without a word: marks that are put in again as others (ReadWriting.tsx). A teacher deleting one: removeMark. */
 export const removeAnnotation = (classId: string, id: string) => deleteDoc(doc(col(classId), id));
+/** A teacher deletes a mark or a comment, the same one in each paper of a group: it goes at once, with Undo. */
+export const removeMark = (classId: string, a: Pick<Annotation, 'id' | 'kind'>, twins: string[] = [a.id]) => deleteComment({ kind: 'class', classId }, twins.map((id) => ({ id })), a.kind === 'comment' ? 'comment' : a.kind === 'code' ? 'mark' : a.kind);
 export const replyTo = (classId: string, id: string, r: Reply) => updateDoc(doc(col(classId), id), { replies: arrayUnion(r) });
 
 // Teacher: every annotation on a task. Learner: the class ones and their own private ones.
 export function useAnnotations(classId: string, taskId: string, as: { teacher: boolean; uid?: string }) {
-  const [list, setList] = useState<Annotation[]>([]);
+  const [list, setList] = useState<Annotation[]>([]), gone = useDeleted();
   useEffect(() => {
     setList([]);
     if (!classId || !taskId) return;
@@ -56,7 +60,7 @@ export function useAnnotations(classId: string, taskId: string, as: { teacher: b
     const u2 = as.uid ? onSnapshot(query(col(classId), where('taskId', '==', taskId), where('learnerUid', '==', as.uid)), (s) => ((b = map(s).filter((x) => x.visibility === 'private')), setList([...a, ...b])), () => {}) : () => {};
     return () => (u1(), u2());
   }, [classId, taskId, as.teacher, as.uid]);
-  return list;
+  return useMemo(() => (list.some((a) => gone.has(a.id)) ? list.filter((a) => !gone.has(a.id)) : list), [list, gone]);
 }
 
 // Correction codes. Teachers can change them per class; learners can open the key.

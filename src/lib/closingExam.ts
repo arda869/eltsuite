@@ -33,14 +33,18 @@ export async function mayClose(classId: string, items: Item[], what: 'Lock' | 'H
     return !w.length || ask(closingWords(w, what), { ok: what === 'Lock' ? 'Lock it' : 'Hide it', danger: true });
   } catch { return true; } // no connection: who is writing can't be known, and closing waits for one too
 }
-/** The same for one task: an exam of its own, or a part of an exam lesson. */
-export async function mayCloseTask(classId: string, item: Item, task: Task, what: 'Lock' | 'Hide'): Promise<boolean> {
-  if (item.type !== 'exam' && !task.exam) return true;
+/** The same for tasks of one lesson: exams of their own, or parts of an exam lesson. Deleting them can't be put right by
+ *  Undo alone either: the minutes learners lose are gone, and an exam handed in meanwhile is marked without them. */
+export async function mayCloseTasks(classId: string, item: Item, tasks: Task[], what: 'Lock' | 'Hide' | 'Delete'): Promise<boolean> {
+  const parts = tasks.filter((t) => t.kind !== 'section' && (item.type === 'exam' || t.exam));
+  if (!parts.length) return true;
   try {
     const runs = (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('submittedMs', '==', null)))).docs.map((d) => d.data() as ExamRun);
-    const w = await writingNow([item], runs, async () => [task]);
+    const w = await writingNow([item], runs, async () => parts);
     if (!w.length) return true;
-    const words = item.type !== 'exam' ? closingWords(w, what) : `${w[0].names.length === 1 ? w[0].names[0] || 'A learner' : `${w[0].names.length} learners`} ${w[0].names.length === 1 ? 'is' : 'are'} writing this exam now. ${what} this task anyway? They can’t go on with it while it’s closed. What they wrote is saved.`;
-    return ask(words, { ok: what === 'Lock' ? 'Lock it' : 'Hide it', danger: true });
+    const names = w.flatMap((x) => x.names), one = names.length === 1, who = `${one ? names[0] || 'A learner' : `${names.length} learners`} ${one ? 'is' : 'are'} writing`, several = parts.length > 1;
+    const words = what === 'Delete' ? `${who} ${item.type === 'exam' ? 'this exam' : w.length === 1 ? `the exam “${w[0].title}”` : 'exams'} now. Delete ${several ? 'these tasks' : 'this task'} anyway? Undo brings back what they wrote, but not the time they lose. An exam handed in before then is marked without ${several ? 'them' : 'it'}.`
+      : item.type !== 'exam' ? closingWords(w, what) : `${who} this exam now. ${what} ${several ? 'these tasks' : 'this task'} anyway? They can’t go on with ${several ? 'them while they’re' : 'it while it’s'} closed. What they wrote is saved.`;
+    return ask(words, { ok: `${what} ${several ? 'them' : 'it'}`, danger: true });
   } catch { return true; }
 }

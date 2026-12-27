@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { CantDownload, Stopped } from './uploadPlan';
 
-// Files on their way in (uploads) and out (downloads), for the panel at the bottom right
+// Files on their way in (uploads) and out (downloads), and copies being made, for the panel at the bottom right
 // (components/FileJobs.tsx). Kept outside every page, so it stays while the teacher works elsewhere.
 export type JobState = 'waiting' | 'going' | 'done' | 'failed' | 'stopped';
 export type Job = {
-  id: number; way: 'up' | 'down'; name: string; state: JobState;
+  id: number; way: 'up' | 'down' | 'copy'; name: string; state: JobState;
   /** How far, 0 to 1. None: it can't be counted. */ part?: number;
   /** What is happening, when that is more than its state. */ says?: string;
   /** Why it couldn't be done. */ why?: string;
@@ -34,20 +34,16 @@ export const clearJobs = () => say(jobs.filter(running));
 
 /** The words at the top of the panel. */
 export function jobsTitle(list: Job[]): string {
-  const n = (k: number) => (k === 1 ? '1 file' : `${k} files`);
-  const of = (way: 'up' | 'down') => list.filter((j) => j.way === way && j.state !== 'stopped');
-  const up = of('up'), down = of('down');
-  const upNow = up.filter(running).length, downNow = down.filter(running).length;
-  if (upNow && downNow) return `Uploading ${n(upNow)}, downloading ${n(downNow)}`;
-  if (upNow) return `Uploading ${n(upNow)}`;
-  if (downNow) return `Downloading ${n(downNow)}`;
-  const failed = list.filter((j) => j.state === 'failed').length;
-  if (failed) return `${n(failed)} couldn’t be ${up.some((j) => j.state === 'failed') ? (down.some((j) => j.state === 'failed') ? 'saved' : 'added') : 'downloaded'}`;
-  const upDone = up.filter((j) => j.state === 'done').length, downDone = down.filter((j) => j.state === 'done').length;
-  if (upDone && downDone) return `${n(upDone)} added, ${n(downDone)} downloaded`;
-  if (upDone) return `${n(upDone)} added`;
-  if (downDone) return `${n(downDone)} downloaded`;
-  return 'Cancelled';
+  const n = (k: number) => (k === 1 ? '1 file' : `${k} files`), copies = (k: number) => (k === 1 ? '1 copy' : `${k} copies`);
+  const count = (way: Job['way'], is: (j: Job) => boolean) => list.filter((j) => j.way === way && is(j)).length;
+  const all = (is: (j: Job) => boolean) => ({ up: count('up', is), down: count('down', is), copy: count('copy', is) });
+  const line = (parts: (string | false)[]) => parts.filter(Boolean).map((p, i) => (i ? (p as string)[0].toLowerCase() + (p as string).slice(1) : p)).join(', ');
+  const now = all(running);
+  if (now.up || now.down || now.copy) return line([now.up > 0 && `Uploading ${n(now.up)}`, now.down > 0 && `Downloading ${n(now.down)}`, now.copy > 0 && (now.copy === 1 ? 'Making a copy…' : `Making ${copies(now.copy)}…`)]);
+  const bad = all((j) => j.state === 'failed'), failed = bad.up + bad.down + bad.copy;
+  if (failed) return `${n(failed)} couldn’t be ${failed === bad.up ? 'added' : failed === bad.down ? 'downloaded' : failed === bad.copy ? 'copied' : 'saved'}`;
+  const done = all((j) => j.state === 'done');
+  return line([done.up > 0 && `${n(done.up)} added`, done.down > 0 && `${n(done.down)} downloaded`, done.copy > 0 && `${copies(done.copy)} made`]) || 'Cancelled';
 }
 
 /** One download with its place in the panel. `run` gets a way to say how far it is, which stops the work when Cancel was pressed. */
@@ -65,5 +61,25 @@ export function download(name: string, run: (at: (part?: number, says?: string) 
     }
   };
   const [id] = addJobs([{ way: 'down', name, state: 'going' }]);
+  return go(id);
+}
+
+/** One copy with its place in the panel. It says which file was made, or null when it couldn't be (the panel says so, with
+ *  Try again, which does what `then` does once it works). */
+export function copying(name: string, run: () => Promise<string>, then: (id: string, job: number) => void) {
+  const go = async (id: number): Promise<string | null> => {
+    setJob(id, { state: 'going', why: undefined, again: undefined });
+    try {
+      const made = await run();
+      setJob(id, { state: 'done', part: 1 });
+      then(made, id);
+      return made;
+    } catch (e) {
+      console.error('A copy was not made', e);
+      setJob(id, { state: 'failed', why: 'We couldn’t make the copy. The file itself is as it was. Check your connection and your space, then try again.', again: () => void go(id) });
+      return null;
+    }
+  };
+  const [id] = addJobs([{ way: 'copy', name, state: 'going' }]);
   return go(id);
 }

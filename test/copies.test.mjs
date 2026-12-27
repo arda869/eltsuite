@@ -57,7 +57,7 @@ test('Duplicate on a task', async () => {
   const copies = copy.copiesOf(C, L, rows, 0.5), [a, b] = copies.to;
   // What the list shows at once is where the copy is then kept.
   assert.deepEqual(copies.tasks.map((t) => [t.id, t.title, t.order]), [[a, 'Mixed (copy)', 0.5], [b, 'For Mia (copy)', 0.5]]);
-  await copy.duplicateTask(C, L, copies); const one = await whole(C, L, a);
+  await copy.duplicateTasks(C, L, [copies]); const one = await whole(C, L, a);
   assert.deepEqual([one.title, one.order], ['Mixed (copy)', 0.5]);
   same(one.content); fresh(one.content); forMia((await whole(C, L, b)).content);
 });

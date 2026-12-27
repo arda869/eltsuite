@@ -18,7 +18,8 @@ import { cleanFeedback, feedbackLine, type FeedbackChoice } from '../../function
 import { markOutOf, wholeMark } from '../../functions/ai/guides.js';
 import { lengthOf, shortNote, taskTip, type TaskCheck } from '../../functions/ai/task-check.js';
 import type { WritingDraft, WritingMark } from '../../functions/ai/writing-feedback.js';
-import { DEFAULT_CODES, addAnnotation, removeAnnotation, useAnnotations, type Annotation, type Code } from '../lib/annotations';
+import { leaveUndo, showUndo } from '../components/UndoToast';
+import { DEFAULT_CODES, addAnnotation, removeAnnotation, removeMark, useAnnotations, type Annotation, type Code } from '../lib/annotations';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { db } from '../lib/firebase';
@@ -168,7 +169,18 @@ function OneText({ t, node, title, codes, classId, edit, change, unsaved, busy, 
     if (at && box) setTop(at.bottom - box.top + 8);
     setPicked(id.split('|')[0]);
   };
-  const put = (id: string, p: Partial<MyMark>) => change({ marks: o.marks.map((m) => (m.id === id ? { ...m, ...p } : m)) }), off = (id: string) => { setPicked(null); if (others.some((n) => n.id === id)) void removeAnnotation(classId, id); else change({ marks: o.marks.filter((m) => m.id !== id.split('|')[0]) }); };
+  const put = (id: string, p: Partial<MyMark>) => change({ marks: o.marks.map((m) => (m.id === id ? { ...m, ...p } : m)) }), latest = useRef({ marks: o.marks, change });
+  latest.current = { marks: o.marks, change };
+  // Its Undo is for this text only.
+  useEffect(() => leaveUndo, []);
+  const off = (id: string) => {
+    setPicked(null);
+    const sent = others.find((n) => n.id === id), one = o.marks.find((m) => m.id === id.split('|')[0]);
+    if (sent) return removeMark(classId, sent);
+    if (!one) return;
+    change({ marks: o.marks.filter((m) => m !== one) });
+    showUndo(`Deleted the ${one.kind ?? 'mark'}.`, () => { const { marks, change } = latest.current; change({ marks: [...marks.filter((m) => m.id !== one.id), one].sort((x, y) => x.start - y.start) }); }, true);
+  };
   const short = shortNote(d.task), whole = guide ? shortMark(guide, o.crit) : '';
   return (
     <div className="chw">
