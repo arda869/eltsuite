@@ -3,8 +3,9 @@ import { CantDownload } from './uploadPlan';
 import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
+import { serverNow } from './serverTime';
 import { markStep } from '../start/steps';
-import { writeNamedFile } from './fileNames';
+import { forgetNames, writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch, type WriteBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
 import { db } from './firebase';
@@ -31,9 +32,11 @@ export type ArchiveItem = {
   home?: { classId: string; mediaId: string }; // where it was first uploaded
   copies?: Record<string, string>; // classId → media id in that class
   thumb?: string; // a small preview for pictures
+  credit?: string; // a picture from Wikimedia Commons or a stock library: who made it, its licence and where it is from
   way?: Way; // how the AI voices in a recording speak
   script?: ScriptLine[]; // karaoke script for audio and video
   duration?: number;
+  credits?: string[]; // a finished video: a line for each credited picture and video in it
   videoProject?: string; // a finished video: the Media Editor project it was made from
   kept?: boolean; // a recording that keeps itself (src/media/SoundEditor.tsx): usedAt says every time it was picked for something
   usedAt?: number; // when it was last picked from My Files for a lesson or anything else
@@ -63,9 +66,10 @@ export function useArchive(uid?: string | null, includeDeleted = false) {
   return useMemo(() => includeDeleted ? items : items?.filter((i) => !i.deletedAt) ?? null, [items, includeDeleted]);
 }
 
-export async function archiveAdd(uid: string, item: Omit<ArchiveItem, 'id' | 'createdAt'>) {
+export const newArchiveId = (uid: string) => doc(col(uid)).id;
+export async function archiveAdd(uid: string, item: Omit<ArchiveItem, 'id' | 'createdAt'>, /** Chosen before (newArchiveId). */ id?: string) {
   const clean = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined));
-  const r = doc(col(uid));
+  const r = id ? doc(col(uid), id) : doc(col(uid));
   await writeNamedFile(r, { owner: uid, path: item.folder }, item.name, { ...clean, createdAt: Date.now() }, true, true);
   markStep(item.kind === 'audio' || item.kind === 'video' ? 'record' : 'files');
   return r.id;
@@ -106,6 +110,7 @@ export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Parti
 // Removing a file removes it everywhere: from the library and from every class that uses it, so it
 // takes no space any more. Lessons that showed it say the file was removed.
 export async function archiveRemove(uid: string, id: string, _item?: ArchiveItem) {
+  forgetNames();
   await updateDoc(doc(col(uid), id), { deletedAt: Date.now() });
 }
 export async function archiveRestore(uid: string, item: ArchiveItem) {
@@ -140,7 +145,7 @@ export type StemSource = {classId:string;stems:SongStemIds};
 // press Play on) and whether they write an answer.
 // id: the same one while the teacher moves or renames it, so a learner’s written answer stays with it.
 export type PausePoint = { id: string; t: number; name: string; ask?: string; wait?: number; answer?: boolean };
-export type Manifest = { /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; /** Its separate tracks are still on their way from the browser it was made in: until they are here it is never saved over. */ tracksComing?: boolean; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
+export type Manifest = { /** It is in a lesson and still on its way up (lib/soundOnWay.ts): since when. Nothing here plays yet. */ coming?: number; /** It couldn't go up. */ late?: boolean; /** How the AI voices speak. */ way?: Way; pauses?: PausePoint[]; project?: string; /** Its separate tracks are still on their way from the browser it was made in: until they are here it is never saved over. */ tracksComing?: boolean; aiGenerated?:boolean; stems?:SongStemIds; kind: 'audio' | 'link'; title?: string; type?: string; size: number; parts?: number; url?: string; script?: ScriptLine[]; duration?: number; video?: boolean; videoProject?: string; public?: boolean; v?: number; first?: number; /** Marked by the clean-up of deleted recordings (scripts/recording-tracks.mjs): it may go at any moment. */ purgingAt?: number };
 
 // The pieces a sound is kept in, by id. A new version’s pieces are numbered from `first`, so they never go over
 // the ones learners are still playing. A sound that was never replaced has no `first`: its pieces start at 0.
@@ -154,9 +159,9 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Its own id, so that sending it again after the browser closed never makes a second one. */ id?: string; tracksComing?: boolean }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Chosen before (newMediaId). */ id?: string; tracksComing?: boolean }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const ref = meta.id ? mediaRef(classId, meta.id) : doc(mediaCol(classId));
+  const ref = meta.id ? doc(mediaCol(classId), meta.id) : doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
   let done = 0;
   onProgress?.(0);
@@ -189,15 +194,35 @@ export async function saveLink(classId: string, url: string, meta: { title: stri
   return r.id;
 }
 
+// A sound put in a lesson while it is still on its way up. In this tab it plays from here at once, and goes on playing
+// from here when the stored one arrives, so nothing stops in the middle.
+const onTheWay = new Map<string, { m: Manifest; landed?: boolean }>();
+export const newMediaId = (classId: string) => doc(mediaCol(classId)).id;
+export function playFromHere(classId: string, id: string, blob: Blob, m: Pick<Manifest, 'title' | 'script' | 'duration'>) {
+  onTheWay.set(classId + '/' + id, { m: { ...m, kind: 'audio', type: blob.type, size: 0, parts: 1, public: true } });
+  blobCache.set(`${classId}/${id}/0`, Promise.resolve(URL.createObjectURL(blob)));
+}
+/** Says that a sound is on its way, for everyone who has the lesson open, until the sound itself is saved in its place. */
+export const sayComing = (classId: string, id: string, title: string, late = false) =>
+  setDoc(mediaRef(classId, id), { kind: 'audio', title, size: 0, public: true, coming: serverNow(), ...(late ? { late: true } : {}) } satisfies Manifest);
+function hereOr(key: string, stored: Manifest | null): Manifest | null {
+  const here = onTheWay.get(key);
+  if (!here) return stored;
+  if (!stored || stored.coming) return here.landed ? stored : here.m;
+  here.landed = true;
+  return stored.v ? stored : { ...stored, parts: here.m.parts, script: stored.script ?? here.m.script };
+}
+
 export function useManifest(classId?: string, id?: string) {
   const [m, setM] = useState<Manifest | null | undefined>(undefined); // undefined while loading, null if missing
   useEffect(() => {
-    setM(undefined);
+    const key = classId + '/' + id;
+    setM(onTheWay.has(key) ? hereOr(key, null) ?? undefined : undefined);
     if (!classId || !id) return setM(null);
     return onSnapshot(
       mediaRef(classId, id),
-      (s) => setM(s.exists() ? (s.data() as Manifest) : null),
-      () => setM(null),
+      (s) => setM(hereOr(key, s.exists() ? (s.data() as Manifest) : null)),
+      () => setM(hereOr(key, null)),
     );
   }, [classId, id]);
   return m;
@@ -225,7 +250,7 @@ export function whenTracksCome(classId: string, id: string, then: () => void) {
 
 export async function loadManifest(classId: string, id: string): Promise<Manifest | null> {
   const s = await getDoc(mediaRef(classId, id));
-  return s.exists() ? (s.data() as Manifest) : null;
+  return s.exists() && !s.data().coming ? (s.data() as Manifest) : null; // one still on its way isn't there yet
 }
 
 // Call only in a teacher workflow. Learners can read the manifest for playback but
@@ -510,7 +535,7 @@ export const changedSince = async (classId: string, mediaId: string, opened: Man
 // blob null: the sound is as it was, and only its words, points or name change. expect: the version this one was made
 // from; when another has been kept since, nothing is changed (ChangedElsewhere).
 export class ChangedElsewhere extends Error { constructor() { super('A newer version of this recording has been kept.'); } }
-export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
+export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; credits?: string[]; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
   const bytes = blob && new Uint8Array(await blob.arrayBuffer());
   const parts = bytes ? Math.max(1, Math.ceil(bytes.length / PART)) : 0;
   const places = placesOf(item);
@@ -558,7 +583,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | 
     for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
     throw e;
   }
-  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
+  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.credits ? { credits: meta.credits } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
   if (!item.id) return meta.title || item.name;
   // A new name, with a number after it when the folder has that name already. The recording is saved either way.
   if (meta.title && meta.title !== item.name) {

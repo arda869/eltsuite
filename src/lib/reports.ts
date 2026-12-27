@@ -89,6 +89,16 @@ export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>) =
 export const learnerStatusText = (i: Pick<Item, 'type' | 'examReleased'>, r: Pick<ItemResult, 'status' | 'toMark' | 'again' | 'held'>) =>
   r.again ? 'Open again' : i.type !== 'exam' || !isIn(r.status) ? STATUS_LABEL[r.status] : !i.examReleased || r.held ? STATUS_LABEL.submitted : r.toMark ? 'Part of it is still being marked' : 'Results ready';
 
+/** What checked answers got, with the teacher's marks, out of what. `blank`: a long answer left empty in a handed-in exam
+ *  counts as nothing out of its marks, unless the teacher marked it. `byHand`: some of it was marked by the teacher. */
+export function pointsOf(checked: AnswerDoc[]) {
+  const given = checked.flatMap((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark));
+  const score = checked.reduce((s, a) => s + (a.score ?? 0), 0) + given.reduce((m, x) => m + (x.score ?? 0), 0);
+  const total = checked.reduce((s, a) => s + (a.total ?? 0), 0) + given.reduce((m, x) => m + (x.score === null ? 0 : x.max ?? Math.max(5, x.score ?? 0)), 0);
+  const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
+  return { score, total, blank, byHand: given.some((m) => m.score != null) || blank > 0 };
+}
+
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 /** `toMark`: in a handed-in exam, how many pieces of writing or files wait for the teacher. Until none do, there is no total. */
@@ -99,10 +109,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
   const handIn = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__') : undefined, examSubmittedAt = handIn?.examSubmittedMs, again = !!handIn?.examOpenAgain;
   const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
-  const score = checked.reduce((s, a) => s + (a.score ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score ?? 0), 0), 0);
-  const total = checked.reduce((s, a) => s + (a.total ?? 0) + Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).reduce((m, x) => m + (x.score === null ? 0 : x.max ?? Math.max(5, x.score ?? 0)), 0), 0);
-  // A long answer left empty in a handed-in exam counts as nothing out of its marks, unless the teacher marked it.
-  const blank = checked.reduce((s, a) => s + Object.entries(a.blank ?? {}).reduce((m, [id, max]) => m + (a.marks?.[id]?.score == null ? max : 0), 0), 0);
+  const { score, total, blank } = pointsOf(checked);
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
   const allIn = work?.of ? work.done >= work.of : checked.length > 0 && checked.length >= tasksTotal;

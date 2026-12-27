@@ -1,7 +1,8 @@
+import { fetchClassPage, fetchNextPage } from '../lib/fetchAhead';
 import { useNewHere } from '../lib/shortcuts';
 import { PageFrame } from '../components/PageFrame';
 import { asHandedIn, type Versioned } from '../lib/versions';
-import { isTrainerIn, useMyOrg } from '../lib/admin';
+import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -29,7 +30,9 @@ import './classes-home.css';
 import { NewClassDialog } from '../components/NewClassDialog';
 import { LearnerActivity } from '../components/LearnerActivity';
 import { countWords } from '../lib/classList';
-import { dayAndTime } from '../lib/days';
+import { dayAndTime, dayDiff, time } from '../lib/days';
+import { comingUp, FROM_LIST, suggested, useClassTopics, useTeacherSessionsState, whenNext, type Coming } from '../lib/sessions';
+import { NextBanner } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { useOlderWaitingFlagged } from '../lib/waitingSync';
@@ -77,6 +80,7 @@ export function useClassWaiting(ids: string[]) {
 
 export function TeacherHome() {
   const { user } = useAuth();
+  useEffect(() => fetchNextPage(fetchClassPage), []);
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -145,22 +149,26 @@ export function TeacherHome() {
     ...(deleted.length ? [{ label: `Recently deleted (${deleted.length})`, icon: 'trash', onClick: () => { setDeleteError(''); setShowDeleted(true); } }] : []),
   ];
 
-  // The lesson to show at the top: one being taught now, otherwise the newest lesson.
+  // What comes next in the classes: the same list as Home, the calendar and each class's page. Null until all of it is in.
+  const { sessions, loaded } = useTeacherSessionsState(user?.uid, active.map((c) => c.id)), withCalendar = useAppOn()('timetable');
+  const coming = useMemo(() => {
+    if (!active.every((c) => items[c.id]) || (withCalendar && !loaded)) return null;
+    return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]]))).filter((x) => active.some((c) => c.id === x.classId));
+  }, [active, items, sessions, loaded, withCalendar]);
+  const topics = useClassTopics(coming?.[0] && !coming[0].item ? coming[0].classId : undefined);
+  // The lesson to show at the top: one being taught now, then the next, otherwise the newest.
   const liveClass = active.find((c) => isLive(live[c.id]));
-  const featured = useMemo(() => {
+  const featured = useMemo((): { c: ClassDoc; item?: ItemWithTime; next?: Coming<ItemWithTime>; isLive: boolean } | null => {
     if (liveClass) {
       const it = items[liveClass.id]?.find((i) => i.id === live[liveClass.id]?.itemId);
-      if (it) return { c: liveClass, item: it, isLive: true, at: 0 };
+      if (it) return { c: liveClass, item: it, isLive: true };
     }
-    // The next scheduled lesson comes first.
-    const now = Date.now();
-    let next: { c: ClassDoc; item: ItemWithTime; at: number } | null = null;
-    for (const c of active)
-      for (const it of items[c.id] ?? []) {
-        const at = it.type === 'lesson' ? it.schedule?.at : undefined;
-        if (at && at > now - 3600000 && (!next || at < next.at)) next = { c, item: it, at };
-      }
-    if (next) return { c: next.c, item: next.item, isLive: false, at: next.at };
+    if (coming === null) return null;
+    const next = coming[0];
+    if (next) {
+      const c = active.find((x) => x.id === next.classId)!;
+      return { c, item: next.item ?? (topics ? suggested(items[c.id], topics) : undefined), next, isLive: false };
+    }
     let best: { c: ClassDoc; item: ItemWithTime; t: number } | null = null;
     for (const c of active)
       for (const it of items[c.id] ?? []) {
@@ -168,20 +176,11 @@ export function TeacherHome() {
         const t = it.createdAt?.toMillis?.() ?? 0;
         if (!best || t > best.t) best = { c, item: it, t };
       }
-    return best ? { c: best.c, item: best.item, isLive: false, at: 0 } : null;
-  }, [active, items, live, liveClass]);
+    return best ? { c: best.c, item: best.item, isLive: false } : null;
+  }, [active, items, live, liveClass, coming, topics]);
 
-  // The rest of today's scheduled lessons, after the one at the top.
-  const laterToday = useMemo(() => {
-    const end = new Date(); end.setHours(23, 59, 59, 999);
-    const out: { c: ClassDoc; item: ItemWithTime; at: number }[] = [];
-    for (const c of active)
-      for (const it of items[c.id] ?? []) {
-        const at = it.type === 'lesson' ? it.schedule?.at : undefined;
-        if (at && at > Date.now() && at <= end.getTime() && !(featured && featured.c.id === c.id && featured.item.id === it.id)) out.push({ c, item: it, at });
-      }
-    return out.sort((a, b) => a.at - b.at).slice(0, 4);
-  }, [active, items, featured]);
+  // The rest of today, after the one at the top.
+  const laterToday = (coming ?? []).filter((x) => x !== featured?.next && !(featured?.isLive && x.item?.id === featured.item?.id) && dayDiff(Date.now(), x.at) === 0 && x.at > Date.now()).slice(0, 4);
 
   const attention = active.flatMap((c) => {
     const out: { title: string; sub: string; to: string; classId: string }[] = [];
@@ -235,38 +234,35 @@ export function TeacherHome() {
           )}
 
           {featured && (
-            <section className="ch-next" style={{ ['--accent' as string]: theme(featured.c.themeColor).accent, ['--accent-text' as string]: theme(featured.c.themeColor).text }} aria-label={featured.isLive ? 'Teaching now' : 'Next lesson'}>
-              <div className="ch-next-main">
-                <CoverArt cover={featured.c.cover} classId={featured.c.id} className="cw-cover-art" />
-                <div className="ch-next-text">
-                  <p className="ch-when">{featured.isLive ? <><span className="live-dot" aria-hidden="true" /> Teaching now</> : featured.at ? startsLabel(featured.at) : 'Latest lesson'}</p>
-                  <h2>{featured.item.title}</h2>
-                  <p className="ch-what">{featured.c.name}{featured.item.taskCount ? ` · ${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}` : ''}{featured.item.hidden ? ' · hidden from learners' : ''}</p>
-                  <div className="ch-next-acts">
-                    {canEdit(featured.c, user?.uid) && (featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
-                      <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
-                        {featured.isLive ? 'Back to the lesson' : 'Teach live'}
-                      </Link>
-                    )}
-                    {(!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
-                    {featured.c.meeting?.url && <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">Open the call</a>}
-                  </div>
-                </div>
-              </div>
+            <NextBanner c={featured.c} live={featured.isLive} when={featured.isLive ? 'Teaching now' : featured.next ? whenNext(featured.next) : 'Latest lesson'} title={featured.item?.title ?? featured.c.name}
+              what={[featured.item ? featured.c.name : 'No lesson yet', featured.next && !featured.next.item && featured.item && FROM_LIST, featured.item?.taskCount && `${featured.item.taskCount} ${featured.item.taskCount === 1 ? 'task' : 'tasks'}`, featured.item?.hidden && 'hidden from learners'].filter(Boolean).join(' · ')}
+              acts={<>
+                {featured.item && canEdit(featured.c, user?.uid) && (featured.isLive || canTeachLive(modeOfItem(featured.item))) && (
+                  <Link className="btn primary" to={`/class/${featured.c.id}/lesson/${featured.item.id}?teach=1`}>
+                    {featured.isLive ? 'Back to the lesson' : 'Teach live'}
+                  </Link>
+                )}
+                {!featured.item ? <Link className="btn primary" to={`/class/${featured.c.id}`}>Open the class</Link>
+                  : (!featured.isLive || !canEdit(featured.c, user?.uid)) && <Link className="btn" to={`/class/${featured.c.id}/lesson/${featured.item.id}`}>Open the lesson</Link>}
+                {featured.c.meeting?.url && <a className="btn" href={featured.c.meeting.url} target="_blank" rel="noopener noreferrer">Open the call</a>}
+              </>}>
               {laterToday.length > 0 && (
                 <ul className="ch-later" aria-label="Later today">
-                  {laterToday.map(({ c, item, at }) => (
-                    <li key={c.id + item.id}>
-                      <Link to={`/class/${c.id}/lesson/${item.id}`} style={{ ['--accent' as string]: theme(c.themeColor).accent }}>
-                        <b>{new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</b>
-                        <span>{item.title}</span>
-                        <small><i aria-hidden="true" />{c.name}</small>
-                      </Link>
-                    </li>
-                  ))}
+                  {laterToday.map((x) => {
+                    const c = active.find((k) => k.id === x.classId)!;
+                    return (
+                      <li key={x.key}>
+                        <Link to={x.item ? `/class/${c.id}/lesson/${x.item.id}` : `/class/${c.id}`} style={{ ['--accent' as string]: theme(c.themeColor).accent }}>
+                          <b>{time(x.at)}</b>
+                          <span>{x.item?.title ?? 'No lesson yet'}</span>
+                          <small><i aria-hidden="true" />{c.name}</small>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
-            </section>
+            </NextBanner>
           )}
 
           {classes === null ? (
@@ -291,7 +287,7 @@ export function TeacherHome() {
                 const t = theme(c.themeColor);
                 const list = items[c.id];
                 const teaching = isLive(live[c.id]);
-                const next = nextLesson(list);
+                const next = coming?.find((x) => x.classId === c.id);
                 const edits = canEdit(c, user?.uid);
                 const needs = edits ? attention.filter((a) => a.classId === c.id) : [];
                 const waits = !edits ? [] : needsLabels(classNeeds(waiting[c.id] ?? [], list ?? []));
@@ -303,7 +299,7 @@ export function TeacherHome() {
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
                       <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' to look at' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
-                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.title}</> : !list ? 'One moment…' : countWords(list)}</p>
+                      <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.item?.title ?? 'No lesson yet'}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
@@ -376,24 +372,4 @@ export function TeacherHome() {
       )}
     </div>
   );
-}
-
-// "Starts at 14:00 · in 25 minutes" today; otherwise the day and time.
-function startsLabel(at: number) {
-  const mins = Math.round((at - Date.now()) / 60000);
-  const t = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  if (mins < 0) return `Started at ${t}`;
-  if (mins < 60 && new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · in ${mins} ${mins === 1 ? 'minute' : 'minutes'}`;
-  if (new Date(at).toDateString() === new Date().toDateString()) return `Starts at ${t} · today`;
-  return dayAndTime(at);
-}
-
-// A class's next scheduled lesson, if it has one.
-function nextLesson(list?: ItemWithTime[]) {
-  let best: { at: number; title: string } | null = null;
-  for (const it of list ?? []) {
-    const at = it.type === 'lesson' ? it.schedule?.at : undefined;
-    if (at && at > Date.now() - 3600000 && (!best || at < best.at)) best = { at, title: it.title };
-  }
-  return best;
 }

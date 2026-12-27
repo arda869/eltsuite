@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { full, short } from '../prizeRules';
-import { along, between, climber, HEAPS, piles, type PileView } from '../prizeScene';
+import { along, between, climber, HEAPS, landed, piles, type PileView } from '../prizeScene';
 import type { World } from '../world';
 import { lamp, spot, wet } from './adult';
 import { metal, turned, glassy } from './classic';
@@ -48,8 +48,9 @@ export function stairsWorld(stage: Stage): World {
   const hero = kit.pal({ body: '#ff8a4c', belly: '#fff0dc', ears: 'cat', scarf: '#2f9bff' }); hero.scale.setScalar(0.94); scene.add(hero);
   const fun = kit.confetti(44); scene.add(fun);
   return { ...world, tick: (dt, now) => {
-    if (!tick(dt)) return; const [x, y] = between(place, v.on, v.falling ? 0 : 0.6), top = v.to === steps - 1, hop = api.calm || v.falling ? 0 : Math.abs(Math.sin(now * 2.4)) * 0.07;
-    hero.position.set(x - (top ? Math.min(0.62, wide * 0.3) : 0), y + hop, top ? 0.75 : 0.15); hero.rotation.y = 0.28; hero.rotation.z = v.falling ? 0.3 : 0; hero.arms(v.won < 1.6 || top ? 'up' : 'cheer'); hero.look(0.5, 0.6);
+    if (!tick(dt)) return; const [x, y] = between(place, v.on, v.falling ? 0 : 0.6), top = v.to === steps - 1, hop = api.calm || v.falling || v.held || v.out || v.land < 0.3 ? 0 : Math.abs(Math.sin(now * 2.4)) * 0.07;
+    hero.position.set(x - (top ? Math.min(0.62, wide * 0.3) : 0), y + hop, top ? 0.75 : 0.15); hero.rotation.y = 0.28; hero.rotation.z = v.falling ? 0.3 : 0; { const k = landed(v.land), breath = v.held && !api.calm ? 1 + Math.sin(now * 5) * 0.012 : 1; hero.scale.set(0.94 * (1 + k), 0.94 * (1 - k) * breath, 0.94 * (1 + k)); }
+    hero.arms(v.out ? 'down' : v.held ? 'hold' : v.won < 1.6 || top ? 'up' : 'cheer'); hero.look(0.5, v.out ? -1 : v.held ? 1 : 0.6); hero.blink(v.out ? 0.5 : 1);
     signs.forEach((s, i) => { const lit = i === v.at && i >= v.done; if (lit !== s.lit) { s.lit = lit; s.on.visible = lit; s.n.set(short(prizes[i]), lit ? '#43264a' : '#ffffff'); s.n.position.z = lit ? 0.91 : 0.862; } });
     prize.rotation.y = api.calm ? 0.2 : Math.sin(now * 0.8) * 0.35; if (v.just) fun.at(...place(v.to), 1.4, 1); fun.tick(dt);
   } };

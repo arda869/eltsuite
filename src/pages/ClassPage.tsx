@@ -1,4 +1,4 @@
-import { CoverArt } from '../components/Covers';
+import { fetchLessonPage, fetchNextPage } from '../lib/fetchAhead';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
@@ -26,7 +26,6 @@ import { useOpenCall } from '../lib/calls';
 import { openSearch } from '../search/SearchLauncher';
 import { usePhone } from '../lib/useMedia';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
-import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
@@ -36,6 +35,8 @@ import { ClassRecordings } from '../components/Recordings';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
+import { later } from '../components/later';
+const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
 
 // The notebook's editor is large: it loads when its tab opens.
 const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) => ({ default: m.ClassNotebook })));
@@ -60,6 +61,7 @@ function useCollection<T>(path: string[], ready: boolean) {
 export function ClassPage() {
   const { classId = '' } = useParams();
   useClassTerms(classId);
+  useEffect(() => fetchNextPage(fetchLessonPage), []);
   const navigate = useNavigate();
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const roster = useClassmates(c?.classCode ?? undefined);
@@ -202,13 +204,7 @@ export function ClassPage() {
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
-          <header className="cw-cover">
-            <CoverArt cover={c.cover} classId={c.id} className="cw-cover-art" />
-            <div className="cw-cover-text">
-              <h1>{c.name}</h1>
-              <p>{[c.level, learners.length === 1 ? tr('1 learner') : `${learners.length} ${tr('learners')}`].filter(Boolean).join(' · ')}</p>
-            </div>
-          </header>
+          <h1 className="sr-only">{c.name}</h1>
           <div className="cw-top">
             <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (

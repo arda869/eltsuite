@@ -5,6 +5,8 @@ import { NSelect } from '../components/Select';
 import { Window } from '../components/Window';
 import { Chevron } from '../components/Chevron';
 import { FileTile, FolderTile, PickHow } from '../components/FileTile';
+import { LessonPage } from '../components/LessonPage';
+import type { CardLesson } from '../lib/lessonPages';
 import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { UiIcon } from '../components/UiIcon';
@@ -141,7 +143,7 @@ export function ahead(t: number, now = Date.now()) {
 // ---------------------------------------------------------------- what Home shows
 type Drag = React.ComponentProps<typeof FileTile>['drag'];
 export type HomeFolder = { path: string; name: string; where: string; locked: boolean; over: boolean; menu: () => MenuItem[]; drag: Drag };
-export type Preview = { kind: FileKind; sub?: string; title: string; colour: string; img?: string; caption?: string; /** A set of cards: its first word. */ word?: string };
+export type Preview = { kind: FileKind; sub?: string; title: string; colour: string; img?: string; caption?: string; /** A set of cards: its first word. */ word?: string; /** A lesson: its own first page. */ page?: CardLesson };
 export type HomeFile = {
   key: string; name: string; /** The box it is renamed in. */ title?: ReactNode; kindLabel: string; kind: FileKind; sub?: string;
   reason: string; owner: string; ownerInitials: string; mine: boolean; location: string;
@@ -217,6 +219,10 @@ const VideoFrame = () => (
   </svg>
 );
 export function FilePreview({ p }: { p: Preview }) {
+  if (p.page) return <span style={{ display: 'contents', ['--k' as string]: p.colour || kindColour(p.kind) }}><LessonPage of={p.page} instead={<Sketch p={p} />} /></span>;
+  return <Sketch p={p} />;
+}
+function Sketch({ p }: { p: Preview }) {
   const c = p.colour || kindColour(p.kind);
   const lines = (ws: number[]) => ws.map((w, i) => (w ? <i key={i} style={{ width: w + '%' }} /> : <i key={i} className="gap" />));
   if (p.img) return <span className="fh-prev img"><img src={p.img} alt="" draggable={false} /></span>;

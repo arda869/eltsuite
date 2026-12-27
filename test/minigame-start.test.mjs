@@ -11,7 +11,7 @@ test('every picture the start page loads is in the project', () => {
   assert.deepEqual(['', '-adult', '-simple'].flatMap((l) => m.MINI_GAMES.map((g) => g.k + l + '.webp')).filter((f) => !files.includes(f)), [], 'a picture in each look for every game');
   assert.deepEqual(files.filter((f) => !existsSync('src/minigames/worlds/' + f)), []);
 });
-test('two sets never share a name or an id, and every game has one', () => {
+test('two sets never share a name or an id, and every game has two', () => {
   for (const k of ['name', 'id']) { const all = m.WORD_SETS.map((s) => s[k]); assert.deepEqual(all.filter((x, i) => all.indexOf(x) !== i), []); }
-  assert.deepEqual(m.MINI_GAMES.filter((g) => !m.WORD_SETS.some((s) => s.game === g.k)).map((g) => g.name), []);
+  assert.deepEqual(m.MINI_GAMES.map((g) => [g.name, m.WORD_SETS.filter((s) => s.game === g.k).length]).filter(([, n]) => n !== 2), []);
 });

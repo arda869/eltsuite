@@ -118,7 +118,7 @@ export function sorting(stage: Stage, dress: (stage: Stage, plan: Plan) => Yard)
     if (index >= 0 && !trip) {
       const p = parcel.position, at = held ? null : hitOf(stage, new T.Vector3(p.x, p.y, 0.6), PARCEL.w, PARCEL.h);
       if (at || held) out.push({ id: 'parcel', label: words[index].w, drag: true, ...(at ?? { ...stage.place(new T.Vector3(p.x, p.y, p.z)), w: 0.45, h: 0.184 }) });
-      trucks.forEach((t, i) => { const h = hitOf(stage, new T.Vector3(t.x, t.y + t.mid, t.z + 0.6), wide, t.h); if (h) out.push({ id: `group${i}`, label: t.name, key: String(i + 1), ...h }); });
+      trucks.forEach((t, i) => { const h = hitOf(stage, new T.Vector3(t.x, t.y + t.mid, t.z + 0.6), wide, t.h); if (h) out.push({ id: `group${i}`, label: t.name, key: String(i + 1), ...h, body: t.g }); });
     }
     tell(out);
   };

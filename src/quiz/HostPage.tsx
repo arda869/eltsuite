@@ -1,6 +1,7 @@
 // A game's big screen: the lobby with the join code, then each question with a countdown, a
 // timer and answers coming in, the reveal, the leaderboard and, at the end, the podium. The host runs
 // it with one button (or the space bar); everything else happens on its own.
+import { PictureCredits } from '../components/PictureCredits';
 import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -312,8 +313,8 @@ function Question({ q, left, answered, count, classId }: { q: NonNullable<LiveSt
           Question {q.index + 1} of {q.total}
           {q.poll ? ' · Poll' : q.points === 2 ? ' · Double points' : q.points === 0 ? ' · No points' : ''}
         </p>
-        {q.kind === 'choice' && q.lead && <div className="qz-lead"><TaskRenderer content={q.lead} responses={{}} classId={classId} disabled /></div>}
-        {prompt ? <h1 className={'qz-prompt ' + size(prompt)}>{prompt}</h1> : <div className="qz-task"><TaskRenderer content={q.content || null} responses={{}} classId={classId} disabled /></div>}
+        {q.kind === 'choice' && q.lead && <div className="qz-lead"><TaskRenderer content={q.lead} responses={{}} classId={classId} disabled /><PictureCredits contents={[q.lead]} /></div>}
+        {prompt ? <h1 className={'qz-prompt ' + size(prompt)}>{prompt}</h1> : <div className="qz-task"><TaskRenderer content={q.content || null} responses={{}} classId={classId} disabled /><PictureCredits contents={[q.content]} /></div>}
         {q.multi && <p className="qz-sub">Choose every right answer.</p>}
       </div>
       <div className="qz-mid">

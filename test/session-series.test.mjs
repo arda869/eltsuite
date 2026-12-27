@@ -13,6 +13,7 @@ export const collection = (_d, ...p) => ({ path: p.join('/') });
 let n = 0;
 export const doc = (a, ...p) => { const path = a?.path ? [a.path, ...(p.length ? p : ['new' + ++n])].join('/') : p.join('/'); return { path, id: path.split('/').pop() }; };
 export const getDoc = async (r) => ({ exists: () => r.path in S, data: () => S[r.path] && structuredClone(S[r.path]) });
+export const getDocs = async (c) => ({ docs: Object.entries(S).filter(([k]) => k.startsWith(c.path + '/') && !k.slice(c.path.length + 1).includes('/')).map(([k, v]) => ({ id: k.split('/').pop(), data: () => structuredClone(v) })) });
 export const writeBatch = () => { const ops = []; return {
   set: (r, d) => ops.push(() => { S[r.path] = structuredClone(d); }),
   update: (r, d) => ops.push(() => { if (!S[r.path]) throw Error('no ' + r.path); for (const [k, v] of Object.entries(d)) if (v === GONE) delete S[r.path][k]; else S[r.path][k] = structuredClone(v); }),
@@ -21,7 +22,7 @@ export const writeBatch = () => { const ops = []; return {
 export const onSnapshot = () => () => {}, query = () => ({}), where = () => ({}), setDoc = async () => {}, updateDoc = async () => {};`;
 const S = (globalThis.__store = {});
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat'; export { shownItems } from './src/lib/lessonOpen';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['react'],
   plugins: [{ name: 'fakes', setup(b) {
     b.onResolve({ filter: /^firebase\/firestore$|\/firebase$|discovery\/store$|\/proxy$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
@@ -36,6 +37,8 @@ const m = await import(file.href).finally(() => rmSync(file));
 
 const tz = 'Europe/London';
 const at = (s) => +new Date(s);
+// Always before the dates below.
+Date.now = () => at('2026-12-20T12:00');
 const key = (t) => new Date(t).toLocaleDateString('en-CA');
 const dates = (s, n = 6) => m.occurrences([{ id: 'x', mins: 60, tz, ...s }], 0, at('2028-01-01')).slice(0, n).map((o) => key(o.start));
 const weekly = (o = {}) => ({ start: at('2027-01-04T10:00'), tz, repeat: { freq: 'week', every: 1, days: [1], end: 'count', count: 6 }, skip: [], ...o });
@@ -155,4 +158,148 @@ test('the clocks change: a class keeps its time where it is, here and in another
   // 01:30 doesn’t happen on 28 March: the class is just after the change, once, and not lost.
   const night = { start: at('2027-03-21T01:30'), tz, repeat: { freq: 'week', every: 1, days: [0], end: 'never' } };
   assert.deepEqual(from(night, '2027-03-20', '2027-04-05').map((t) => clock(t)), ['Sun 21 Mar, 01:30', 'Sun 28 Mar, 02:30', 'Sun 4 Apr, 01:30']);
+});
+
+// ------------------------------------------------------------------ which lesson a time is for
+const les = (id, when, order = 0, o = {}) => ({ id, type: 'lesson', title: id.toUpperCase(), order, schedule: when ? { at: typeof when === 'string' ? at(when) : when } : null, ...o });
+const times = (s, n = 6) => m.occurrences([s], at('2026-12-01'), at('2027-06-01')).slice(0, n);
+const shows = (s, items, n) => times(s, n).map((o) => m.lessonOf(o, items)?.id ?? null);
+
+test('a class’s time has the lesson dated to it, then the session’s own, then none', () => {
+  const none = ses({ itemId: null });
+  assert.deepEqual(shows(none, [les('b', '2027-01-11T10:00'), les('c', '2027-01-25T10:00'), les('x')]), [null, 'b', null, 'c', null, null]);
+  // The session's own lesson is for the week of its own date, not every week.
+  assert.deepEqual(shows(ses(), [les('l1', '2027-01-04T10:00'), les('b', '2027-01-11T10:00')]), ['l1', 'b', null, null, null, null]);
+  assert.deepEqual(shows(ses(), [les('l1', '2027-01-20T15:00')]), [null, null, 'l1', null, null, null], 'another day that week');
+  assert.deepEqual(shows(ses(), [les('l1')]), [null, null, null, null, null, null], 'no date: no week is its own');
+  // Twice a week, it is in one of them.
+  const two = ses({ repeat: { freq: 'week', every: 1, days: [1, 3], end: 'count', count: 4 } });
+  assert.deepEqual(shows(two, [les('l1', '2027-01-06T09:00')], 4), [null, 'l1', null, null]);
+  // Once: its own lesson, whatever date that has, unless another is dated to it.
+  const once = ses({ repeat: null, weeks: 1 });
+  assert.deepEqual(shows(once, [les('l1')]), ['l1']);
+  assert.deepEqual(shows(once, [les('l1', '2027-03-01T10:00'), les('b', '2027-01-04T10:00')]), ['b']);
+  // A meeting has none, and a lesson a learner can't see is not there.
+  assert.equal(m.lessonOf({ s: { ...once, kind: 'meeting' }, start: once.start }, [les('l1')]), undefined);
+  assert.equal(m.lessonOf({ s: once, start: once.start }, []), undefined);
+});
+
+test('two lessons at one time: the first in the list, unless one was chosen for the session', () => {
+  const two = [les('b', '2027-01-04T10:00', 2), les('a', '2027-01-04T10:00', 1)];
+  assert.equal(shows(ses({ itemId: null }), two)[0], 'a');
+  assert.equal(shows(ses({ itemId: 'b' }), two)[0], 'b');
+  // The other one is still in the calendar, on its own.
+  assert.deepEqual(m.loneLessons([ses({ itemId: null })], two, 'c', 0, Infinity).map((i) => i.id), ['b']);
+});
+
+test('a few minutes off the hour is a time of its own; seconds are not', () => {
+  const s = ses({ itemId: null }), off = les('b', '2027-01-04T10:05'), near = les('c', at('2027-01-11T10:00') + 20000);
+  assert.deepEqual(shows(s, [off, near], 2), [null, 'c']);
+  assert.deepEqual(m.loneLessons([s], [off, near], 'c', 0, Infinity).map((i) => i.id), ['b']);
+});
+
+test('what comes next: one list, each lesson once', () => {
+  const s = ses({ itemId: null }), now = at('2027-01-04T09:00');
+  const items = { c: [les('a', '2027-01-04T10:00'), les('late', '2027-01-04T08:00'), les('old', '2027-01-03T10:00'), les('b', '2027-01-06T12:00'), les('x')] };
+  assert.deepEqual(m.comingUp([s], items, now).slice(0, 4).map((x) => [x.item?.id ?? null, key(x.at)]), [['late', '2027-01-04'], ['a', '2027-01-04'], ['b', '2027-01-06'], [null, '2027-01-11']]);
+  // Undated is never taught: it is offered, after the last one taught, and never saved.
+  const list = [les('one', null, 1, { topicId: 't2' }), les('two', '2027-01-03T10:00', 2, { topicId: 't1' }), les('three', null, 3, { topicId: 't1' }), les('hw', null, 0, { type: 'homework' }), les('zero', null, 1, { topicId: 't1' })];
+  const topics = [{ id: 't1', order: 1 }, { id: 't2', order: 2 }];
+  assert.equal(m.suggested(list, topics, now).id, 'three');
+  assert.equal(m.suggested(list.filter((i) => i.id !== 'two'), topics, now).id, 'zero');
+  assert.equal(m.suggested([list[1], list[4]], topics, now).id, 'zero', 'only one before it is left');
+  assert.equal(m.suggested([list[1]], topics, now), undefined);
+});
+
+test('a session named after its lesson has the class’s name in the other weeks', () => {
+  const s = ses({ title: 'L1' }), items = [les('l1', '2027-01-04T10:00')];
+  assert.deepEqual(times(s, 2).map((o) => m.titleOf(o, items, 'B1')), ['L1', 'B1']);
+  assert.equal(m.titleOf(times(ses({ title: 'Speaking club' }), 2)[1], items, 'B1'), 'Speaking club');
+});
+
+test('a lesson’s own time in the calendar', () => {
+  assert.equal(m.timeOf(les('b', '2027-01-11T10:00'), [ses()]).week, 1);
+  assert.equal(m.timeOf(les('b', '2027-01-12T10:00'), [ses()]), undefined);
+  assert.equal(m.timeOf(les('l1'), [ses({ repeat: null })]).start, at('2027-01-04T10:00'));
+});
+
+const M2 = 'classes/c/items/m2', M3 = 'classes/c/items/m3';
+const planned = (s) => { fresh(s); S[M2] = { type: 'lesson', title: 'Second', order: 2, schedule: { at: at('2027-01-11T10:00'), url: 'https://y.example' } }; S[M3] = { type: 'lesson', title: 'Third', order: 3, schedule: { at: at('2027-01-18T10:00') } }; S[L].type = 'lesson'; return structuredClone(S); };
+const when = (p) => S[p].schedule && new Date(S[p].schedule.at).toLocaleString('sv').slice(0, 16);
+
+test('moving a time takes its lesson along, and taking it out takes the date off', async () => {
+  const s = ses();
+  let was = planned(s);
+  // Every time, from Monday at 10:00 to Tuesday at 11:00.
+  let undo = await m.saveSession({ ...s, ...m.dragSeries(s, at('2027-01-11T10:00'), at('2027-01-12T11:00')) });
+  assert.deepEqual([L, M2, M3].map(when), ['2027-01-05 11:00', '2027-01-12 11:00', '2027-01-19 11:00']);
+  assert.equal(S[M2].schedule.url, 'https://y.example');
+  await undo();
+  assert.deepEqual(S, was);
+  // This time only.
+  const { id: _i, ...copy } = s;
+  const moved = await m.replaceOccurrence(s, 1, { ...copy, itemId: 'm2', repeat: null, skip: [], start: at('2027-01-13T10:00') });
+  assert.deepEqual([L, M2, M3].map(when), ['2027-01-04 10:00', '2027-01-13 10:00', '2027-01-18 10:00']);
+  await moved.undo();
+  assert.deepEqual(S, was);
+  // Taken out: that lesson has no date; the others stay.
+  undo = await m.skipWeek(s, 2);
+  assert.deepEqual([L, M2, M3].map(when), ['2027-01-04 10:00', '2027-01-11 10:00', null]);
+  await undo();
+  assert.deepEqual(S, was);
+  // The series' own lesson goes to the next time, but never on top of another lesson.
+  await m.skipWeek(s, 0);
+  assert.deepEqual([L, M2].map(when), [null, '2027-01-11 10:00']);
+  was = planned(s);
+  undo = await m.removeSession(s);
+  assert.deepEqual([L, M2, M3].map(when), [null, null, null]);
+  await undo();
+  assert.deepEqual([L, M2, M3].map((p) => S[p]), [L, M2, M3].map((p) => was[p]));
+  // Fewer times: the lesson of one that is gone loses its date.
+  await m.saveSession({ ...s, repeat: { ...s.repeat, count: 2 } });
+  assert.deepEqual([L, M2, M3].map(when), ['2027-01-04 10:00', '2027-01-11 10:00', null]);
+  // A date off the class's times is the teacher's own.
+  planned(s);
+  S[M2].schedule.at = at('2027-01-11T10:05');
+  await m.removeSession(s);
+  assert.equal(when(M2), '2027-01-11 10:05');
+});
+
+test('times that are over keep the lessons taught at them', async () => {
+  const s = ses(), then = Date.now;
+  planned(s);
+  Date.now = () => at('2027-01-12T09:00');
+  try {
+    await m.saveSession({ ...s, ...m.dragSeries(s, at('2027-01-18T10:00'), at('2027-01-19T10:00')) });
+    assert.deepEqual([L, M2, M3].map(when), ['2027-01-04 10:00', '2027-01-11 10:00', '2027-01-19 10:00']);
+  } finally { Date.now = then; }
+});
+
+test('choosing the lesson of one time', async () => {
+  const s = ses(), was = planned(s), week = times(s)[1];
+  S[L2].type = 'lesson'; was[L2].type = 'lesson';
+  const undo = await m.giveLesson(week, { id: 'l2' });
+  assert.deepEqual([M2, L2].map(when), [null, '2027-01-11 10:00']);
+  assert.deepEqual(S['sessions/s'], was['sessions/s'], 'the session stays as it is');
+  await undo();
+  assert.equal(when(M2), '2027-01-11 10:00');
+  assert.equal(S[L2].schedule, null);
+  // A single one: the form with no lesson in it takes the date off the one it had.
+  const once = ses({ repeat: null, weeks: 1, itemId: null });
+  planned(once);
+  await m.saveSession({ ...once, title: 'New name' });
+  assert.equal(when(L), '2027-01-04 10:00', 'moving or renaming it says nothing about the lesson');
+  await m.saveSession({ ...once, itemId: null }, true);
+  assert.equal(when(L), null);
+});
+
+test('a learner’s next lesson is never one in a hidden topic', () => {
+  const now = at('2027-01-04T09:00'), topics = [{ id: 'shown', name: 'Unit 1', order: 0 }];
+  const items = [les('secret', now + 1e6, 0, { topicId: 'hiddenTopic' }), les('off', now + 1e5, 0, { hidden: true }), les('open', now + 2e6, 0, { topicId: 'shown' }), les('loose', now + 3e6)];
+  const next = (list, sessions = []) => m.comingUp(sessions, { c: m.shownItems(list, topics) }, now)[0]?.item?.id;
+  assert.equal(next(items), 'open');
+  assert.equal(next([items[0]]), undefined);
+  assert.equal(next([les('began', now - 3e6)]), 'began');
+  // The class's time still shows, without the lesson's name.
+  assert.equal(m.comingUp([ses({ itemId: 'secret' })], { c: m.shownItems([les('secret', '2027-01-04T10:00', 0, { hidden: true })], topics) }, now)[0].item, undefined);
 });

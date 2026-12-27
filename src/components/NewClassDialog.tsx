@@ -1,3 +1,5 @@
+import { makeThing } from '../lib/useMaking';
+import { fetchClassPage } from '../lib/fetchAhead';
 import { ClassNameField } from './ClassFields';
 import { CoverArt } from './Covers';
 import { LessonStylePicker } from './LessonStylePicker';
@@ -48,8 +50,9 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     try {
       const org = currentOrg();
       const pol = org?.policy;
-      const id = await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
-      onCreated(id);
+      let opened = false;
+      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
+      if (!opened) onClose(); // left before it was made
     } catch (err) {
       console.error(err);
       setError(err instanceof LimitError ? err.message : 'We couldn’t make the class. Try again.');

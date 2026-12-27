@@ -1,3 +1,4 @@
+import { copying, setJob } from '../lib/fileJobs';
 import { showDone } from '../components/UndoToast';
 import type { ActionTile } from '../ai/ActionsPanel';
 import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
@@ -13,13 +14,13 @@ import { type SharedDoc } from '../lib/sharedDocs';
 import { LessonStylePicker } from '../components/LessonStylePicker';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { useAuth } from '../lib/auth';
-import { tell } from '../lib/ask';
 import { theme } from '../lib/themes';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
+import { Opening } from '../components/Opening';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
@@ -65,7 +66,6 @@ export function CopyToClass({ docId, title, type, mode, onClose }: { docId: stri
 function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: string; rows: LessonRow[]; title: string; type?: Item['type']; mode?: LessonMode; onClose: () => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<ClassDoc[] | null>(null);
-  const [busy, setBusy] = useState('');
   const [selected, setSelected] = useState<string[]>(() => rows.map(row => row.id));
   const chosen = rows.filter(row => selected.includes(row.id));
   const taskCount = chosen.filter(row => row.kind === 'task').length;
@@ -73,25 +73,22 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
   const [target, setTarget] = useState('');
   const picked = classes?.find(c => c.id === target);
   useEffect(() => { if (classes?.length && !target) setTarget(classes[0].id); }, [classes, target]);
-  const go = async () => {
+  // The window closes at once; the lesson is in the class when all of it is.
+  const go = () => {
     if (!taskCount || !picked) return;
-    setBusy(picked.id);
-    try {
-      const itemId = await addToClass(fileId, chosen, picked, title, type, mode);
-      showDone(`Added to ${picked.name}.`, 'Open it', () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank'));
-      onClose();
-    } catch (e) {
-      console.error(e);
-      void tell('We couldn’t add the lesson just now. Check your connection and try again. The lesson here hasn’t changed.');
-      setBusy('');
-    }
+    void copying(title, (at) => addToClass(fileId, chosen, picked, title, type, mode, at), (itemId, job) => {
+      const open = () => void window.open(`/class/${picked.id}/lesson/${itemId}`, '_blank');
+      setJob(job, { says: `In ${picked.name}`, open });
+      showDone(`Added to ${picked.name}.`, 'Open it', open);
+    }, 'We couldn’t add the lesson just now, so it isn’t in the class. The lesson here hasn’t changed. Check your connection and try again.');
+    onClose();
   };
   // Two columns that each scroll on their own, so a long lesson or many classes never push the
   // buttons off the screen.
   return (
-    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose} closeDisabled={!!busy}
+    <Window steady size="lg" className="lf-add" bodyClassName="lf-add__body" title={`Add “${title}” to a class`} sub="The tasks you choose become a new lesson in the class, with their answers. The original stays here." onClose={onClose}
       note={!taskCount ? <span className="lf-copy-error" role="alert">Choose at least one task to copy.</span> : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${picked ? ` · a new lesson in ${picked.name}` : ''}`}
-      actions={<><button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button><button type="button" className="btn primary" disabled={!!busy || !taskCount || !picked} onClick={() => void go()}>{busy ? 'Adding…' : picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
+      actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!taskCount || !picked} onClick={go}>{picked ? `Add to ${picked.name}` : 'Add to the class'}</button></>}>
       <section className="lf-add__col" aria-labelledby="lf-add-tasks">
         <div className="lf-add__head"><h3 id="lf-add-tasks">Tasks to copy</h3><span className="lf-copy-all"><button type="button" className="btn link small" onClick={() => setSelected(rows.map(row => row.id))}>Select all</button><button type="button" className="btn link small" onClick={() => setSelected([])}>Clear</button></span></div>
         <div className="lf-copy-tasks">{rows.map((row, index) => <label key={row.id}><input type="checkbox" checked={selected.includes(row.id)} onChange={event => setSelected(current => event.target.checked ? [...current, row.id] : current.filter(id => id !== row.id))} /><span>{row.kind === 'section' ? 'Section' : `Task ${rows.slice(0, index + 1).filter(item => item.kind === 'task').length}`}</span><strong>{row.title || (row.kind === 'section' ? 'Untitled section' : 'Untitled task')}</strong></label>)}</div>
@@ -103,7 +100,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
             <span className="hint">Opening your classes…</span>
           ) : classes.length ? (
             classes.map((c) => (
-              <button key={c.id} type="button" role="radio" aria-checked={c.id === target} className={'lf-class' + (c.id === target ? ' on' : '')} style={{ ['--cc' as string]: theme(c.themeColor).accent }} disabled={!!busy} onClick={() => setTarget(c.id)}>
+              <button key={c.id} type="button" role="radio" aria-checked={c.id === target} className={'lf-class' + (c.id === target ? ' on' : '')} style={{ ['--cc' as string]: theme(c.themeColor).accent }} onClick={() => setTarget(c.id)}>
                 <i />
                 <b>{c.name}</b>
                 <span className="hint">{c.level}</span>
@@ -122,7 +119,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
 // keeps its own top bar; the editor puts its controls into it.
 const LessonEditor = lazy(() => import('../pages/LessonEditor').then(m => ({ default: m.LessonEditor })));
 export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideSlot }: { d: SharedDoc; canEdit: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null }) {
-  return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
+  return <Suspense fallback={<Opening kind="lesson" sub={d.mode ?? d.ltype} />}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
 }
 
 // The lesson file's ••• menu: teaching it live with a code or QR code, its teaching history, the

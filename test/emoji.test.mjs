@@ -103,3 +103,6 @@ test('the list of pictures there are', () => {
   } finally { rmSync(dir, { recursive: true }); }
   assert.ok(JSON.parse(readFileSync('public/emoji/have.json', 'utf8')).codes !== undefined);
 });
+test('a message of one to three emoji and nothing else is shown large', () => {
+  for (const [s, n] of [['🎉', 1], [' 🎉 ', 1], ['👍🏽', 1], ['👩‍🏫', 1], ['👏❤️⭐', 3], ['👏 ❤️', 2], ['👏👏👏👏', 0], ['Well done 🎉', 0], ['3', 0], ['', 0]]) assert.equal(E.onlyEmoji(s), n, s);
+});

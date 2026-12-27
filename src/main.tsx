@@ -8,6 +8,7 @@ import { AskHost } from './lib/ask';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
+import { fetchPageAt } from './lib/fetchAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
@@ -37,6 +38,9 @@ import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
+import { WaitingHost } from './components/Waiting';
+import { Opening } from './components/Opening';
+import { looksOf } from './lib/sharedDocs';
 import { isLearnerEmail } from './lib/learners';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
@@ -52,6 +56,8 @@ import './identity.css';
 import './motion.css';
 import './dark.css';
 import { AiActivityDock } from './components/AiActivity';
+import { MakeHost } from './media/make/MakeHost';
+import { StartMaker } from './media/make/StartMaker';
 import { FilePictureViewer } from './components/FilePictureViewer';
 import { RouteTitle } from './components/routeApp';
 
@@ -330,6 +336,20 @@ function LearnerOnly({ children }: { children: JSX.Element }) {
   return profile?.role === 'learner' ? children : <Navigate to="/" replace />;
 }
 
+// The page that was opened, or signed in to, gets its code while the teacher's profile is read.
+function PageAhead() {
+  const { user, ready } = useAuth(), { pathname } = useLocation(), teacher = !!user && !isLearnerEmail(user.email);
+  useEffect(() => { if (teacher && !ready) fetchPageAt(pathname); }, [teacher, ready, pathname]);
+  return null;
+}
+
+// A page's code is on its way. A file's page says so as the file itself will: one screen until it is there.
+function PageComing() {
+  const [, place, id, part] = useLocation().pathname.split('/');
+  if (place === 'doc') return <Opening {...looksOf.get(id)} />;
+  return place === 'class' && part === 'lesson' ? <Opening kind="lesson" /> : <Loader full label="" />;
+}
+
 startTheme();
 startViewport();
 stopPinchZoom();
@@ -347,6 +367,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <SpellingAssistant />
         <SiteGate />
+        <PageAhead />
         <UpdateBanner />
         <StatusBeat />
         <TooltipLayer />
@@ -354,12 +375,13 @@ createRoot(document.getElementById('root')!).render(
         <PopupGuard />
         <ConnectionBanner />
         <AiActivityDock />
+        <MakeHost />
         <FilePictureViewer />
         <ProxyGate>
         <PausedGate>
         <RouteErrorBoundary>
         <RouteTitle />
-        <Suspense fallback={<Loader full label="" />}>
+        <Suspense fallback={<PageComing />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
@@ -436,7 +458,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/games" element={<Gone to="/minigames" says="Games aren’t part of ELT Suite any more. You can make a minigame here." />} />
           <Route path="/design" element={<Gone to="/my-files" says="Design isn’t part of ELT Suite any more. Your files are here." />} />
           <Route path="/media" element={<TeacherOnly><AppGate app="media"><AppFiles app="media" /></AppGate></TeacherOnly>} />
-          <Route path="/media/recording/new" element={<TeacherOnly><RecordingPlace fresh /></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><StartMaker><RecordingPlace fresh /></StartMaker></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><RecordingPlace /></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
           <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
@@ -472,6 +494,7 @@ createRoot(document.getElementById('root')!).render(
         </PausedGate>
         <AskHost />
         <ToastHost />
+        <WaitingHost />
         </ProxyGate>
       </BrowserRouter>
     </AuthProvider>

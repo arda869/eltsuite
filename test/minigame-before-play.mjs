@@ -1,4 +1,4 @@
-// What a minigame looks like before Play: its own first scene, sharp, with the teacher's words, and a low card.
+// What a minigame looks like before Play: its own first scene, sharp, with the teacher's words, its name over it and Play under it.
 // And a new game's sample words. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
 
@@ -27,16 +27,16 @@ export async function beforePlay(s, base, axe, out) {
     const n = await p.evaluate(() => [__gl.open(), __gl.frames]); await p.waitForTimeout(700);
     assert.deepEqual([n[0], await p.evaluate(() => __gl.frames)], [0, n[1]], `${g}: drawn once, and its graphics are given back`);
   }
-  // The card is low and wide, over the lower part, and Play is in it.
-  await open('balloon', 'adult'); const at = async () => p.evaluate(() => { const c = document.querySelector('.mini-card').getBoundingClientRect(), m = document.querySelector('.mini').getBoundingClientRect(), g = document.querySelector('.mini-go').getBoundingClientRect(); return { top: (c.top - m.top) / m.height, wide: c.width, foot: m.bottom - c.bottom, in: g.right <= c.right && g.bottom <= c.bottom && c.right <= m.right && c.left >= m.left && c.top >= m.top }; });
-  const wide = await at(); assert(wide.top > 0.6 && wide.wide > 560 && wide.foot >= 12 && wide.in, JSON.stringify(wide)); await axe(p, 'A minigame before Play', out);
+  // The name stands over the picture and Play under it: between them is room for the whole frame, so neither lies over an answer.
+  await open('balloon', 'adult'); const at = async () => p.evaluate(() => { const [a, f, m, g] = ['.mini-name', '.mini-foot', '.mini', '.mini-go'].map((q) => document.querySelector(q).getBoundingClientRect()), inside = (c) => c.right <= m.right + 1 && c.left >= m.left - 1 && c.top >= m.top - 1 && c.bottom <= m.bottom + 1; return { between: (f.top - a.bottom) / m.height, in: inside(a) && inside(f) && inside(g) && g.bottom <= f.bottom + 1, low: g.top > m.top + m.height * 0.6, high: a.bottom < m.top + m.height * 0.35, play: g.height }; }), right = (x) => assert(x.in && x.low && x.high && x.between > 0.4 && x.play >= 44, JSON.stringify(x));
+  right(await at()); await axe(p, 'A minigame before Play', out);
   // Its words have changed: the scene is drawn again. The same words give the same picture without drawing.
   // What’s missing keeps its things to itself: with other words the picture is the same one.
   const look = async (items) => { await p.goto(`${base}/test/minigames.html?game=missing&look=simple&fill=1&items=${encodeURIComponent(JSON.stringify(items))}`); await scene(p).waitFor({ timeout: 60000 }); return scene(p).evaluate(async (i) => { await i.decode(); const c = document.createElement('canvas'); c.width = 200; c.height = 150; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 200, 150); return [...x.getImageData(0, 0, 200, 150).data]; }); };
   const names = (l) => l.map((w) => ({ w, c: '' })), a = await look(names(['cat', 'dog', 'hen', 'fox', 'pig', 'cow'])), b = await look(names(['owl', 'bat', 'ant', 'bee', 'eel', 'emu']));
   assert(a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length < 2, 'What’s missing shows its words before Play');
   // A phone: the card is whole, Play can be pressed at once, and the game starts.
-  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${base}/test/minigames.html?game=balloon&look=adult`); await p.locator('.mini-go').waitFor(); const small = await at(); assert(small.in, JSON.stringify(small)); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${base}/test/minigames.html?game=balloon&look=adult`); await p.locator('.mini-go').waitFor(); right(await at()); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.locator('.mini-go').click(); await p.locator('.mini-canvas').waitFor({ timeout: 60000 }); await p.locator('.mini-frame').first().waitFor({ timeout: 60000 }); assert.equal(await scene(p).count(), 0); await p.waitForTimeout(1500);
   assert.equal(await p.evaluate(() => __gl.open()), 1, 'only the game that is played is drawn'); assert.equal(await p.locator('canvas').count(), 1);
   await p.close();

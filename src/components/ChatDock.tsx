@@ -1,3 +1,4 @@
+import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
 import { E, T } from '../lib/motion';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,6 @@ import { renewPush } from '../lib/push';
 import { usePhone } from '../lib/useMedia';
 import { publishFace } from '../lib/faces';
 import { useAppOn, useOrgColleagues } from '../lib/admin';
-import { ChatView, NewChat } from '../pages/MessagesPage';
 import { rowTime, useNewCounts } from '../pages/people/lists';
 import { Face, GroupFace } from '../pages/people/parts';
 import { PeopleList, type Row, type Section } from '../pages/people/PeopleList';
@@ -26,6 +26,11 @@ import { APP_COLOURS } from './suiteIcons';
 import { CallButtons } from './Rooms';
 import { openMenuAt } from './ContextMenu';
 import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
+import { later } from './later';
+import { fetchChats, fetchNextPage } from '../lib/fetchAhead';
+// The dock is on every screen, so a chat itself (it can hold any task, so it needs the editor) comes when one opens.
+const ChatView = later(() => import('../pages/MessagesPage').then((m) => m.ChatView), true);
+const NewChat = later(() => import('../pages/MessagesPage').then((m) => m.NewChat));
 
 // Messages on every screen. The Messages button in the top bar (next to Search) shows how
 // many chats are new and opens a short list. A chat opens in a window that floats at the bottom
@@ -180,6 +185,10 @@ export function ChatDock() {
   const [creating, setCreating] = useState<string | false>(false); // the window it was started from
   const [grouping, setGrouping] = useState(false);
   const at = useListAt();
+  // Fetched once the page has long been still, or as the list opens: there before a chat is chosen.
+  const chatting = !!me && !off && !isProxyTab();
+  useEffect(() => { if (chatting && at) fetchChats(); }, [chatting, !!at]);
+  useEffect(() => (chatting ? fetchNextPage(fetchChats, 8000) : undefined), [chatting]);
   const quiet = useQuietFaces();
   const pop = useRef<HTMLDivElement>(null);
   useLeaving(pop, at);
@@ -240,7 +249,7 @@ export function ChatDock() {
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
     const c = fresh.sort((a, b) => b.lastAt - a.lastAt)[0];
-    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
+    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: lineOf(c.last) });
   }, [chats, me]);
   const [banner, setBanner] = useState<Banner | null>(null);
   const phoneRef = useRef(phone);
@@ -476,7 +485,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     key: c.id,
     name: chatTitle(c, me),
     tag: unreadIn(c, me) && c.last?.mentions?.includes(me) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me ? `You: ${c.last.text}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : c.last.text) : 'No messages yet',
+    sub: c.last ? (c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: face(c, 40),
     fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,

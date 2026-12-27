@@ -24,7 +24,7 @@ export type BarTab = 'home' | 'insert' | 'draw' | 'view';
 const TABS: [BarTab, string][] = [['home', 'Home'], ['insert', 'Insert'], ['draw', 'Draw'], ['view', 'View']];
 const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' }, { f: 'arrow', label: 'Arrow' }, { f: 'rect', label: 'Rectangle' }, { f: 'ellipse', label: 'Ellipse' }];
 const SOUND: [MediaTab, string, string][] = [['archive', 'folder', 'My Files'], ['upload', 'upload', 'Upload sound or video'], ['link', 'link', 'YouTube or link'], ['record', 'mic', 'Make a recording'], ['video', 'video', 'Make a video']];
-const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
+export const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
 export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, zoom, setZoom, onFit, onNote, onPicture, onSound, onFile, onDefinition, onLink, onPrint, points, settings, empty, start, end }: {
@@ -138,9 +138,12 @@ function InsertTools({ e, page, onNote, onPicture, onSound, onFile, onLink }: { 
   </>;
 }
 
-function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }) {
+const keptPens = (): Pens => { try { const p = JSON.parse(localStorage.getItem('ll.nbPens') ?? ''); if (p.pen && p.marker && p.shape) return p as Pens; } catch { /* the first time */ } return FIRST; };
+/** The pen as it was left. */
+export const lastPen = (): Tool => ({ k: 'pen', ...keptPens().pen });
+export function DrawTools({ tool, setTool, page }: { tool: Tool; setTool: (t: Tool) => void; /** On a phone: with undo, and without Write and move, which is the switch at the top there. */ page?: PageDoc | null }) {
   // The pens are kept as they were left, on this device.
-  const [pens, setPens] = useState(() => { try { const p = JSON.parse(localStorage.getItem('ll.nbPens') ?? ''); if (p.pen && p.marker && p.shape) return p as Pens; } catch { /* the first time */ } return FIRST; });
+  const [pens, setPens] = useState(keptPens);
   const keep = (p: Pens) => { setPens(p); try { localStorage.setItem('ll.nbPens', JSON.stringify(p)); } catch { /* fine */ } };
   const use = (k: 'pen' | 'marker', c = pens[k].c, s = pens[k].s) => { keep({ ...pens, [k]: { c, s } }); setTool({ k, c, s }); };
   const shape = (f = pens.shape.f, c = pens.shape.c, s = pens.shape.s) => { keep({ ...pens, shape: { f, c, s } }); setTool({ k: 'shape', f, c, s }); };
@@ -148,9 +151,10 @@ function DrawTools({ tool, setTool }: { tool: Tool; setTool: (t: Tool) => void }
   const has = tool.k === 'pen' || tool.k === 'marker' || tool.k === 'shape';
   const set = (c?: string, s?: number) => { if (tool.k === 'shape') shape(tool.f, c ?? tool.c, s ?? tool.s); else if (tool.k === 'pen' || tool.k === 'marker') use(tool.k, c ?? tool.c, s ?? tool.s); };
   return <>
+    {page !== undefined ? <UndoTools page={page} /> : null}
     <Sep />
     <span className="cnb-g">
-      <ToolButton label="Write and move" on={tool.k === 'type'} onClick={() => setTool({ k: 'type' })}><NbIcon name="type" /></ToolButton>
+      {page === undefined && <ToolButton label="Write and move" on={tool.k === 'type'} onClick={() => setTool({ k: 'type' })}><NbIcon name="type" /></ToolButton>}
       <ToolButton label="Choose by drawing round things" on={tool.k === 'lasso'} onClick={() => setTool({ k: 'lasso' })}><NbIcon name="lasso" /></ToolButton>
       <ToolButton label="Eraser" tip="Eraser: takes away whole strokes" on={tool.k === 'eraser'} onClick={() => setTool({ k: 'eraser' })}><UiIcon name="eraser" /></ToolButton>
     </span>

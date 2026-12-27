@@ -127,7 +127,7 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 
 /* Sections or sources on the left, one at a time on the right (steady dialog, picker window). */
 /* Parts that scroll on their own keep the room for their own scrollbar. */
-.wn-body:is(.wn-split, .wn-assist, .mm-body, .song-page, .speech-panes, .dz-figure-work) { scrollbar-gutter: auto; }
+.wn-body:is(.wn-split, .wn-assist, .mm-body, .dz-figure-work) { scrollbar-gutter: auto; }
 .wn-body.wn-split { flex-direction: row; gap: 0; padding: 0; overflow: hidden; }
 .wn-rail { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; background: color-mix(in srgb, var(--surface) 55%, var(--paper)); border-right: 1px solid var(--hair); overflow-y: auto; }
 .wn-ri { flex: none; display: flex; align-items: flex-start; gap: 12px; min-height: 36px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }

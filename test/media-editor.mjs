@@ -143,14 +143,14 @@ export async function waysIn(s, base, axe, out) {
 
   // The same start page as Lessons, Collab and PDF: a row of ways to start, that folds away.
   await p.goto(`${base}/media`); const starts = p.locator('.mk-cards .mk-card'); await starts.first().waitFor();
-  assert.deepEqual(await starts.locator('b').allInnerTexts(), ['Blank recording', 'Blank video', 'Make speech', 'Song', 'Record together']);
+  assert.deepEqual(await starts.locator('b').allInnerTexts(), ['Blank recording', 'Blank video', 'Make a listening', 'Make a song', 'Record together']);
   await p.getByRole('button', { name: 'Hide ways to start' }).click(); await starts.first().waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Show ways to start' }).click(); await starts.first().waitFor();
-  await p.getByRole('button', { name: /^Make speech/ }).click(); await p.getByRole('dialog', { name: 'Make speech' }).waitFor({ timeout: 30000 });
-  await p.goto(`${base}/media`); await p.getByRole('button', { name: /^Song/ }).click(); await p.getByRole('dialog', { name: /song/i }).waitFor({ timeout: 30000 });
+  await p.getByRole('button', { name: /^Make a listening/ }).click(); await p.getByRole('dialog', { name: 'Make a listening' }).waitFor({ timeout: 30000 });
+  await p.goto(`${base}/media`); await p.getByRole('button', { name: /^Make a song/ }).click(); await p.getByRole('dialog', { name: 'Make a song' }).waitFor({ timeout: 30000 });
   // New is the same choices as a menu while the cards show. With the cards hidden it asks one thing, by keyboard alone.
   await p.goto(`${base}/media`); await p.getByRole('button', { name: '+ New', exact: true }).click();
-  assert.deepEqual(await p.getByRole('menu').getByRole('menuitem').evaluateAll((all) => all.map((x) => x.querySelector('.ui-icon') ? x.innerText.split('\n')[0].trim() : 'no icon')), ['Blank recording', 'Blank video', 'Make speech', 'Song', 'Record together']);
+  assert.deepEqual(await p.getByRole('menu').getByRole('menuitem').evaluateAll((all) => all.map((x) => x.querySelector('.ui-icon') ? x.innerText.split('\n')[0].trim() : 'no icon')), ['Blank recording', 'Blank video', 'Make a listening', 'Make a song', 'Record together']);
   await p.keyboard.press('Escape'); await p.getByRole('menu').waitFor({ state: 'detached' });
   await p.getByRole('button', { name: 'Hide ways to start' }).click(); await p.getByRole('button', { name: '+ New', exact: true }).click();
   const win = p.getByRole('dialog', { name: 'A recording or a video?' }); await win.waitFor();

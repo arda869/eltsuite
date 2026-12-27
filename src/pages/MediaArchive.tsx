@@ -1,3 +1,5 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
+import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -15,17 +17,17 @@ import { FileBin } from './FileBin';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
-import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
-import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
+import { SharePeople } from '../components/SharePeople';
+import { copiesOfLesson } from '../lib/emailCopies';
+import { shareLesson, sendLessonInChat, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
 import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
-import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
-import { RecordTogether } from './StudioSession';
+import { ChainIcon, FolderDetail } from './FolderDetail';
 import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
@@ -40,6 +42,7 @@ import { Chevron } from '../components/Chevron';
 import { FindBox, ViewSwitch, type FilesView } from '../components/FilesBar';
 import { firstIn } from '../lib/flash';
 import { FileFilters, FilterSheet, ORDERS, FilePreview, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
+import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import { theme } from '../lib/themes';
 import { kindColour } from '../components/FileIcon';
 import { MainNav } from './ColleaguesPage';
@@ -49,17 +52,17 @@ import { useAuth } from '../lib/auth';
 import { arrayRemove, arrayUnion, deleteField, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, parentOf, removeFolderMarks, itemRef, moveFolderMarks, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
-import { nameFailed } from '../lib/fileNames';
+import { nameFailed, readNamesAhead } from '../lib/fileNames';
 import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
 import { useMyShares } from '../lib/sharing';
 import { openMenu, openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { MediaPlayer } from '../media/Player';
 import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
-import { MediaDialog, type MediaTab } from '../media/MediaDialog';
-import { WorksheetDialog } from '../components/WorksheetDialog';
+import type { MediaTab } from '../media/MediaDialog';
+import { openMaker } from '../media/make/maker';
 import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
@@ -67,6 +70,7 @@ import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { CantDownload, Stopped, leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
+import { inOrder } from '../lib/atOnce';
 import { addJobs, copying, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
 import { pageOf, pdfJob, type MadePdf } from '../lib/pdfJob';
 import { PdfPreview } from '../components/PdfPreview';
@@ -74,8 +78,15 @@ import { aheadOf, foldersAhead, useAhead } from '../lib/ahead';
 import { normalFileName, placeNamedFiles } from '../lib/fileNames';
 import { saveUpload } from '../lib/uploadToFiles';
 import { savedQ } from '../lib/audioEncode';
-import type { PicQuality } from '../editor/PackNode';
+import type { PicQuality } from '../lib/picturePrepare';
 import { isImageFile, openPictures, pictureOfDoc, pictureOfHandIn, pictureOfItem } from '../lib/pictures';
+import { later } from '../components/later';
+const DocShareDialog = later(() => import('./DocPage').then((m) => m.ShareDialog));
+const MediaDialog = later(() => import('../media/MediaDialog').then((m) => m.MediaDialog));
+const RecordTogether = later(() => import('./StudioSession').then((m) => m.RecordTogether));
+const TaskDetail = later(() => import('./LibraryParts').then((m) => m.TaskDetail));
+const TaskWindow = later(() => import('./LibraryParts').then((m) => m.TaskWindow));
+const WorksheetDialog = later(() => import('../components/WorksheetDialog').then((m) => m.WorksheetDialog));
 
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
@@ -118,7 +129,9 @@ const inClasses = (f: string) => f === CLASSES || f.startsWith(CLASSES + '/');
 const dlName = (d: SharedDoc) => { const x = extOf(d.file?.name ?? ''); return !x || d.title.toLowerCase().endsWith('.' + x) ? d.title : `${d.title}.${x}`; };
 // A lesson is one of three types (online when it was made before types); self-practice and older exams have none.
 const modeOfEntry = (e: Entry) => (e.kind !== 'lesson' ? null : e.cls ? modeOfItem(e.cls) : modeOfItem(e.doc));
-const kindOf = (e: Entry) => { if (e.project) return 'Video being made'; const m = modeOfEntry(e); return e.doc && isImageFile(e.doc) ? 'Picture' : m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
+/** Its upload stopped, or is still going: there is nothing in it to use or send yet. */
+const notWhole = (e: Entry) => e.doc?.uploadStatus === 'uploading';
+const kindOf = (e: Entry) => { if (e.project) return 'Video being made'; if (notWhole(e)) return 'Upload not finished'; const m = modeOfEntry(e); return e.doc && isImageFile(e.doc) ? 'Picture' : m ? MODE_LABEL[m] : e.kind === 'lesson' ? kindLabel(e.cls ?? e.doc) : kindName(e.kind); };
 const placeOf = (f: string) => ['My Files', ...f.split('/').filter(Boolean)].join(' › ');
 const subOf = (e: Entry) => (e.doc?.kind === 'file' ? extOf(e.doc.file?.name ?? e.doc.title) || 'file' : e.kind === 'lesson' ? modeOfEntry(e) ?? (e.cls?.type ?? e.doc?.ltype) : undefined);
 const entryOfDoc = (d: SharedDoc): Entry => ({ key: 'd:' + d.id, kind: (d.kind in KIND_LABEL ? d.kind : 'file') as Kind, name: d.title, folder: d.path ?? '', at: d.updatedAt?.toMillis?.() ?? d.createdAt?.toMillis?.() ?? 0, size: d.size ?? 0, doc: d });
@@ -166,6 +179,7 @@ let lastUpload: Promise<unknown> = Promise.resolve();
 export function MediaArchive() {
   const { user } = useAuth();
   const uid = user?.uid;
+  useEffect(() => fetchNextPage(fetchFilePage), []);
   const quota = useSpaceLimit();
   const acct = useAccount(uid);
   const dir = useDirectory();
@@ -264,7 +278,7 @@ export function MediaArchive() {
     return () => document.removeEventListener('paste', paste);
   }, []);
   // Every way of adding files comes here. One PDF opens to write on, and one sound or video opens its editor.
-  // Several are all kept, one after another; Word files then ask, one at a time, what they should become.
+  // Several are all kept, in the order they were chosen; Word files then ask, one at a time, what they should become.
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => void (here.current = false); }, []);
   // Added while others are still going up: after them, so their names never mix. Leaving the site is asked about first.
@@ -281,7 +295,7 @@ export function MediaArchive() {
     ids.forEach((id) => setJob(id, { stop: () => setJob(id, { state: 'stopped', stop: undefined }) }));
     const words: File[] = [];
     // One file, with its place in the panel. A file that failed is tried again the same way.
-    const one = async (f: File, id: number, ask = false) => {
+    const one = async (f: File, id: number, ask = false, turn?: () => Promise<unknown>) => {
       if (jobOf(id)?.state === 'stopped') return;
       const kind = uploadKind(f);
       if (ask && kind === 'word' && f.size <= MAX_FILE && here.current) return void (words.push(f), dropJob(id));
@@ -289,16 +303,21 @@ export function MediaArchive() {
       setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined, ...(canStop ? { stop: () => setJob(id, { state: 'stopped', stop: undefined }) } : { stop: undefined }) });
       let made = '';
       const at = (part: number): void => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, part < 1 ? { part } : { part, says: 'Finishing…', stop: undefined }); };
-      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at })) || ''; });
+      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at, turn })) || ''; });
       if (jobOf(id)?.state === 'stopped') return;
       if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
       setJob(id, { state: 'done', part: 1, says: undefined, stop: undefined, ...(made ? { open: () => navigate(`/doc/${made}`) } : {}) });
       return made;
     };
     const run = async () => {
-      for (const [k, f] of files.entries()) {
-        const id = await one(f, ids[k], true);
+      // Pictures next to each other go three at a time; anything else has its turn alone.
+      for (let k = 0; k < files.length;) {
+        let end = k;
+        while (end < files.length && uploadKind(files[end]) === 'picture') end++;
+        if (end > k) { const from = k; await inOrder(files.slice(k, end), (f, i, turn) => one(f, ids[from + i], true, turn)); k = end; continue; }
+        const id = await one(files[k], ids[k], true);
         if (alone && names === 1 && id && here.current) open(`/doc/${id}`);
+        k++;
       }
       // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
       if (!here.current) for (const f of words) await one(f, addJobs([{ way: 'up', name: f.name, state: 'waiting' }])[0]);
@@ -749,6 +768,12 @@ export function MediaArchive() {
         ...(canPrint(modeOfItem(en.cls)) ? [{ label: 'Download offline lesson', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem, { label: 'Export as a worksheet…', icon: 'import', onClick: () => setExporting(en.cls!) } as MenuItem] : []),
         { label: 'Share…', icon: 'person', onClick: () => (setLessonWarned(false), setSharingLesson(en.cls!)) },
       ];
+    if (en.doc && notWhole(en))
+      return [
+        { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
+        'sep',
+        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
+      ];
     if (en.doc)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
@@ -848,11 +873,11 @@ export function MediaArchive() {
       setPdfBusy('');
     }
   };
-  const makeDoc = async (k: DocKind, mode?: LessonMode) => {
+  const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid, path: inClasses(folder) ? '' : folder }); fetchFilePage(); } };
+  const makeDoc = (k: DocKind, mode?: LessonMode) => {
     if (!uid) return;
-    const id = await newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', inClasses(folder) ? '' : folder, mode ? { mode } : undefined);
-    if (folder && !inClasses(folder)) await setDocPath(id, folder).catch(() => {});
-    open(`/doc/${id}`);
+    const to = inClasses(folder) ? '' : folder;
+    void makeFile({ ...makingFile(k, mode), ...(to ? { where: `“${leafOf(to)}”` } : {}) }, () => newSharedDoc({ uid, name: user?.displayName || 'Teacher' }, k, '', to, { ...(mode ? { mode } : {}), toOpen: true }));
   };
   const newMenu: MenuItem[] = [
     { label: 'New folder', drawn: <FolderIcon size={22} />, onClick: () => void newFolder() },
@@ -941,10 +966,10 @@ export function MediaArchive() {
   // ---------------------------------------------------------------- Home and the shared tools row
   // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
   const addNew = inClasses(folder) ? null : phone ? (
-    <PhoneMain label="New" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} />
+    <PhoneMain label="New" onNear={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)} />
   ) : (
     <span className="ma-add">
-      <button type="button" className="btn primary" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
+      <button type="button" className="btn primary" onPointerEnter={nearMake} onFocus={nearMake} onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
         + New
       </button>
     </span>
@@ -1018,7 +1043,7 @@ export function MediaArchive() {
   );
   const previewOf = (e: Entry) => {
     const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
-    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), word: firstIn(e.doc), caption: e.item?.script?.[0]?.text };
+    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), word: firstIn(e.doc), caption: e.item?.script?.[0]?.text, page: e.cls ? pageOfLesson(e.cls) : pageOfFile(e.doc) };
   };
   // Suggested first: what is taught or due this week, then the latest. Never only this week’s, so the page always
   // shows files when there are any.
@@ -1370,7 +1395,7 @@ export function MediaArchive() {
               ...Object.entries(oneEntry.doc.members ?? {}).map(([id, m]) => ({ id, name: m.name, can: ROLES.find((r) => r.k === m.role)?.label })),
               ...Object.entries(oneEntry.doc.classes ?? {}).map(([id, c]) => ({ id, name: c.name, can: 'The whole class' })),
             ]} owner={{ id: oneEntry.doc.owner, name: oneEntry.doc.owner === uid ? 'You' : oneEntry.doc.ownerName }}
-            onOpen={() => openE(oneEntry)} onShare={() => setSharing(oneEntry.doc!)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)} />
+            onOpen={() => openE(oneEntry)} onShare={notWhole(oneEntry) ? undefined : () => setSharing(oneEntry.doc!)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)} />
         )}
         {pane && oneEntry?.task && <TaskDetail key={oneEntry.key} task={oneEntry.task} onOpen={() => openE(oneEntry)} onDownload={() => downloadTask(oneEntry.task!)} onRemove={() => void removeE([oneEntry])} onClose={() => setDetails(false)} />}
         {pane && oneEntry && (oneEntry.hand || oneEntry.project) && (
@@ -1454,7 +1479,7 @@ export function MediaArchive() {
     </Window>
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
-        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
+        {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} onMake={(kind) => openMaker(kind, { into: 'files', classId: space, folder })} />}
         {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
@@ -1475,15 +1500,20 @@ export function MediaArchive() {
     </Window>
       )}
       {sharingLesson && lessonWarned && dir && (
-        <DocSharePeople
+        <SharePeople
           teachersOnly
           noRoles
-          title={`Share “${sharingLesson.title}” with colleagues`}
           itemName={sharingLesson.title}
           ownerName={user?.displayName || 'You'}
           members={Object.fromEntries(Object.entries(sharingLesson.editors ?? {}).map(([k, n]) => [k, { role: 'edit' as const, name: n, kind: 'teacher' as const }]))}
-          chatLabel="Send them a message with the lesson"
-          onShare={(people, _r, tell, note) => shareLesson(sharingLesson, people, dir.me, tell, note)}
+          onShare={(people) => shareLesson(sharingLesson, people)}
+          onTell={(people, note, me) => sendLessonInChat(sharingLesson, me, people, note)}
+          email={{
+            icon: 'lesson', open: null, teachersOnly: true,
+            link: async (people) => { const fresh = people.filter((p) => !sharingLesson.editors?.[p.key]); if (fresh.length) await shareLesson(sharingLesson, fresh); return { type: 'lesson', classId: sharingLesson.classId, itemId: sharingLesson.itemId }; },
+            linkNote: 'They can change the lesson in the class itself.',
+            copies: copiesOfLesson(sharingLesson.classId, sharingLesson.itemId, sharingLesson.title), copyOf: { type: 'lesson', classId: sharingLesson.classId, itemId: sharingLesson.itemId },
+          }}
           onRemove={(k) => void unshareLesson(sharingLesson, k)}
           onClose={() => setSharingLesson(null)}
         />
@@ -1585,6 +1615,13 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           />
         </span>
       </div>
+      {!!item.credits?.length && (
+        <div className="field">
+          <span>Credits</span>
+          <ul className="ma-credits">{item.credits.map((c) => <li key={c}>{c}</li>)}</ul>
+          <button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(item.credits!.join('\n')).then(() => setDl('Credits copied.'), () => setDl('We couldn’t copy the credits. Select them and copy them instead.'))}>Copy the credits</button>
+        </div>
+      )}
       <span className="ma-detail-acts">
         <button
           type="button"

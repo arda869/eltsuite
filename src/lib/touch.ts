@@ -62,11 +62,14 @@ export function ownTouch(target: Element | null, root: Element): boolean {
   }
   return false;
 }
-/** The tap a browser may still make of a finger that moved something. */
+/** The tap a browser may still make of a finger that moved something. Only that one: the next finger down is a new tap, and
+    what the app presses itself (the next picture) always counts, however late a busy phone gets round to it. */
 function noTap() {
-  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+  const stop = (e: Event) => { if (!e.isTrusted) return; e.preventDefault(); e.stopPropagation(); };
+  const over = () => { window.removeEventListener('click', stop, true); window.removeEventListener('pointerdown', over, true); };
   window.addEventListener('click', stop, true);
-  window.setTimeout(() => window.removeEventListener('click', stop, true), 60);
+  window.addEventListener('pointerdown', over, true);
+  window.setTimeout(over, 60);
 }
 const on = (list: [string, (e: never) => void][], to: EventTarget, opts?: AddEventListenerOptions) => {
   for (const [k, f] of list) to.addEventListener(k, f as EventListener, opts);
@@ -258,34 +261,40 @@ export function useBackCloses(open: boolean, close: () => void) {
   now.current = close;
   useEffect(() => {
     if (!open) return;
-    const me = { close: () => now.current() };
-    window.addEventListener('popstate', wentBack);
+    const me = { close: () => now.current(), open: true };
+    if (!overs.length && !going) window.addEventListener('popstate', wentBack);
     overs.push(me);
-    if (steps() < overs.length) stepIn();
-    return () => { overs.splice(overs.indexOf(me), 1); settle(0); };
+    settle();
+    return () => {
+      me.open = false;
+      const i = overs.indexOf(me);
+      if (i < 0) return; // Back closed it
+      overs.splice(i, 1);
+      window.setTimeout(settle, 0);
+    };
   }, [open]);
 }
-const overs: { close: () => void }[] = [];
+const overs: { close: () => void; open: boolean }[] = [];
 const steps = () => Number(history.state?.over) || 0;
-const stepIn = () => history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
-// The browser goes back a moment after it is asked. Until then these are the steps we asked it to take ourselves, so
-// they are not asked for twice, and don't close what was opened in the meantime (the next picture).
-let going = 0, settling = 0;
-function settle(wait: number) {
-  window.clearTimeout(settling);
-  settling = window.setTimeout(() => {
-    const spare = steps() - going - overs.length;
-    if (spare > 0) { going += spare; history.go(-spare); } else if (spare < 0 && !going) stepIn();
-  }, wait);
+/** We asked the browser to go back and it hasn't yet: its history still says the old place, so nothing is worked out from it. */
+let going = false;
+/** As many steps in the history as things open. */
+function settle() {
+  if (going) return;
+  const spare = steps() - overs.length;
+  if (spare > 0) { going = true; history.go(-spare); return; }
+  while (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: steps() + 1 }, '');
+  if (!overs.length) window.removeEventListener('popstate', wentBack);
 }
 function wentBack() {
-  if (going) {
-    going = 0;
-    if (steps() < overs.length) stepIn();
-    return;
+  if (going) { going = false; return settle(); }
+  for (const n = steps(); overs.length > n;) {
+    const at = overs.length - 1, o = overs.pop()!;
+    o.close();
+    // Asked to close and still there (it asks first, or can't close yet): it has its step again, under what it asked with.
+    window.setTimeout(() => { if (!o.open || overs.includes(o)) return; window.addEventListener('popstate', wentBack); overs.splice(Math.min(at, overs.length), 0, o); settle(); }, 80);
   }
-  for (const o of overs.slice(steps()).reverse()) o.close();
-  settle(80);
+  if (!overs.length) window.removeEventListener('popstate', wentBack);
 }
 
 /** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */

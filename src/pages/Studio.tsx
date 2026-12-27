@@ -1,3 +1,4 @@
+import { handedOver } from '../media/make/maker';
 import { stillGoing } from '../media/away';
 import { ScriptEditor } from '../media/ScriptEditor';
 import { saveScript } from '../editor/MediaNode';
@@ -130,19 +131,18 @@ function SavedRecording() {
 }
 
 // A new recording: a blank one that is kept in My Files.
-// ?start=speech or ?start=song opens Make speech or Make song at once, over the blank recording.
+// One made with AI and opened here comes with its tracks (make/maker.ts).
 // New… opens another one: each has an editor of its own.
 export function SoundUploadStudio() {
   return <NewRecording key={useLocation().key} />;
 }
 function NewRecording() {
-  const [query] = useSearchParams();
-  const start = query.get('start');
   const { user } = useAuth();
   const { from, finish } = useFinish();
-  const [source] = useState<SoundSource>(() => ({ blank: true, recorded: true, name: 'Recording', buffer: new AudioBuffer({ length: 1, sampleRate: 48000 }) }));
+  const handed = (useLocation().state as { handed?: string } | null)?.handed;
+  const [source] = useState<SoundSource>(() => (handedOver(handed) ?? { blank: true, recorded: true, name: 'Recording', buffer: new AudioBuffer({ length: 1, sampleRate: 48000 }) }));
   if (!user) return <Loader label="Opening the Recording editor" />;
   const onSaved = (s: SavedSound, _leaving?: boolean, going?: boolean) => { showToast(`“${s.title}” is in My Files.`); if (!going) finish(); };
-  return <div className="studio"><main className="studio-sound"><SoundEditor source={source} classId={'user:' + user.uid} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} start={start === 'speech' || start === 'song' ? start : undefined} onBack={finish} onSaved={onSaved} /></main></div>;
+  return <div className="studio"><main className="studio-sound"><SoundEditor source={source} classId={'user:' + user.uid} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={onSaved} /></main></div>;
 }
 

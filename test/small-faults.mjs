@@ -79,7 +79,7 @@ async function homeAndClass(s, BASE) {
   await p.goto(`${BASE}/`); await p.locator('#hm-next').waitFor({ timeout: 60000 }); await p.waitForTimeout(2500);
   const desk = await p.evaluate(() => window.__desk); assert.equal(desk.length, 1, `Home changed its mind: ${desk.join(' → ')}`); assert.equal(desk[0], 'The first thing');
   // The class and Home say the time the same way.
-  await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.cw-next-when').waitFor(); assert.match(await p.locator('.cw-next-when').innerText(), /(Today|Tomorrow), \d\d:\d\d/i);
+  await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.ch-when').waitFor(); assert.match(await p.locator('.ch-when').innerText(), /(Today|Tomorrow), \d\d:\d\d/i);
   // Results, from a lesson low in the list, opens at its top.
   await p.setViewportSize({ width: 1200, height: 500 });
   const row = p.locator('.cw-row', { hasText: 'The later lesson' }).first(); await row.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -97,7 +97,7 @@ async function markingDrag(s, BASE) {
   const drag = async (x, y, to) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(...to); await p.mouse.up(); await p.waitForTimeout(400); };
   const inside = () => p.evaluate(() => { const g = getSelection(), r = g.rangeCount ? g.getRangeAt(0) : null, w = document.querySelector('.wn .am-text'); return !!r && !r.collapsed && w.contains(r.startContainer) && w.contains(r.endContainer); });
   let r = await words.boundingBox(); await drag(r.x + 20, r.y + 25, [r.x + 90, r.y + 25]);
-  await p.locator('.cx-layer button').first().click(); await p.locator('.cx-codes button').first().click(); await p.locator('.am-coded').first().waitFor();
+  await p.locator('.cx-layer button').first().click(); await p.locator('.mk-codes-all button').first().click(); await p.locator('.am-coded').first().waitFor();
   r = await words.boundingBox(); const win = await p.locator('.wn').last().boundingBox();
   await drag(r.x + 40, r.y + 57, [win.x + win.width - 60, win.y + win.height - 90]);
   assert.ok(await inside(), 'the drag took in more than the learner’s words'); await p.locator('.cx-layer button').first().waitFor();

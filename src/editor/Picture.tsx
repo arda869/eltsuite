@@ -4,7 +4,8 @@ import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import {copyPrivateActivityPicture} from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
 import { isProxyTab } from '../lib/proxy';
-import { CommonsImages } from './CommonsImages';
+import { COMMONS, PictureSearch } from './PictureSearch';
+import { STOCK, useStockOn } from '../lib/stock';
 import { zoomOf } from '../lib/zoom';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type Editor, type JSONContent, type NodeViewProps } from '@tiptap/react';
@@ -14,7 +15,9 @@ import { AttrWords } from '../communicative/richText';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useEditorClass } from './context';
-import { PIC_QUALITY, uploadActivityPicture, uploadPicture, useImageSrc, type PicQuality } from './PackNode';
+import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
+import { uploadActivityPicture, uploadPicture } from '../lib/uploadPicture';
+import { useImageSrc } from '../lib/imageSrc';
 import { listLabel } from '../lib/listLabel';
 import { PIC_PAPER_MM } from '../lib/paperPlacement';
 import { cropStyles, filterCss, PicCover, PictureEditor, type CoverMode, type CoverProps } from './PicEdit';
@@ -358,7 +361,6 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
         </PicFrame>
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
-      {a.credit&&<small className="pic-credit" contentEditable={false}>{a.credit}</small>}
       {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={() => replacementFile.current?.click()}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
       {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'The picture could not be replaced.'); } }} />}
       {replacementError && <span role="alert" className="error">{replacementError}</span>}
@@ -391,7 +393,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
 // black-and-white version and crop under More.
 function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const a = node.attrs as { w: number; h: number; alt: string; credit?: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
   const choice = useElementChoice();
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
@@ -445,6 +447,8 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             </span>
           </div>
           <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for screen readers" set={(v) => update({ alt: v })} />
+          <PField label="Picture credit" value={a.credit ?? ''} placeholder="Who made it, and its licence" set={(v) => update({ credit: v.trim() })} />
+          {!!a.credit?.trim() && <PHint>It is with the picture credits at the end.</PHint>}
         </>
       }
       more={
@@ -583,7 +587,7 @@ export const Picture = Node.create({
 // The task instruction holds pictures too (pasted with Ctrl+V), saved as in the task.
 export const INSTR_PICTURES: InstrPictures = { node: Picture, upload: (classId, file) => uploadPicture(classId, file) };
 
-type PicLook = { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string };
+type PicLook = { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string; /** One for each picture. */ credits?: string[] };
 const pictureOf = (editor: Editor, src: string, opts: PicLook): JSONContent => {
   let mark: PicMark = opts.mark ?? '';
   if (opts.mark === undefined) editor.state.doc.descendants((n) => { if (n.type.name === 'picture') mark = (n.attrs.mark as PicMark) ?? ''; });
@@ -597,7 +601,7 @@ export function insertPictures(editor: Editor, srcs: string[], opts: PicLook = {
   editor
     .chain()
     .focus()
-    .insertContent(srcs.map((src) => pictureOf(editor, src, opts)))
+    .insertContent(srcs.map((src, i) => pictureOf(editor, src, opts.credits ? { ...opts, credit: opts.credits[i] } : opts)))
     .run();
 }
 
@@ -630,7 +634,10 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
-  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'ai'>(pick?.find ? 'commons' : 'archive');
+  const [tab, setTab] = useState<'new' | 'archive' | 'commons' | 'stock' | 'ai'>(pick?.find ? 'commons' : 'archive');
+  // Stock pictures show only when a stock library has a key and the teacher's organisation allows it.
+  const stockOn = useStockOn(canMake);
+  if (tab === 'stock' && !stockOn) setTab('archive');
   const [alt, setAlt] = useState('');
   const [size, setSize] = useState<PicSize>('m');
   const [quality, setQualityState] = useState<PicQuality>(savedQuality);
@@ -654,7 +661,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const file = useRef<HTMLInputElement>(null);
   const inActivity = () => (!!pick && !pick.task && !pick.open) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
-    if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credit ?? '' }); }
+    if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credits?.[0] ?? opts?.credit ?? '' }); }
     else if (editor) insertPictures(editor, srcs, opts);
   };
   const upload = async (files: FileList | File[]) => {
@@ -683,23 +690,30 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     if (!user || !items.length) return;
     setBusy(items.length > 1 ? `Adding ${items.length} pictures…` : 'Adding…');
     try {
-      const srcs: string[] = [];
+      const srcs: string[] = [], credits: string[] = [];
       for (const it of items) {
         let src = '';
         if (it.link) src = it.link;
         else if (classId) src = inActivity()?await copyPrivateActivityPicture(classId,it):'media:'+(await mediaIn(user.uid,it,classId));
         else if (it.home) src = await imageToData(await (await fetch(await mediaUrl(it.home.classId, it.home.mediaId))).blob(), 1100);
-        if (src) srcs.push(src);
+        if (src) { srcs.push(src); credits.push(it.credit ?? ''); }
       }
-      place(srcs, { size, mark, alt, caption: alt });
+      place(srcs, { size, mark, alt, caption: alt, credits });
       onClose();
     } catch {
       setBusy('We couldn’t add that picture.');
     }
   };
-  const fromCommons = async (blob: Blob, title: string, credit = '') => {
-    const src=classId?(inActivity()?await uploadActivityPicture(classId,blob,quality,title):await uploadPicture(classId,blob,quality,title)):await imageToData(blob,1100);
-    place([src],{size,mark,alt:alt||title,caption:alt,credit});onClose();
+  // From Wikimedia Commons or a stock library: kept as an uploaded picture is, with its credit, and a copy in My Files.
+  const fromSearch = async (blob: Blob, title: string, credit: string) => {
+    let src: string;
+    if (classId) src = inActivity() ? await uploadActivityPicture(classId, blob, quality, title, credit) : await uploadPicture(classId, blob, quality, title, '', false, credit);
+    else {
+      src = await imageToData(blob, 1100);
+      if (user) void uploadPicture('user:' + user.uid, blob, quality, title, '', false, credit).catch(() => {});
+    }
+    place([src], { size, mark, alt: alt || title, caption: alt, credit });
+    onClose();
   };
   // A picture made with AI is stored as an uploaded one is, with a copy in My Files; its description is its alt text.
   const useMade = async (blob: Blob, about: string) => {
@@ -748,6 +762,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
     { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is kept in My Files too.' },
     ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe it, then check what we make.' }] : []),
     { k: 'commons' as const, label: 'Wikimedia Commons', icon: 'search', about: 'Free photos and drawings, with a credit line added for you.' },
+    ...(stockOn ? [{ k: 'stock' as const, label: 'Stock pictures', icon: 'picture', about: 'Free photos and drawings from stock libraries, with a credit line added for you.' }] : []),
   ];
   return (
     <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
@@ -784,7 +799,8 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
           </div>
         </>
       ) : tab === 'ai' ? null
-        : tab === 'commons' ? <CommonsImages onPick={fromCommons} find={pick?.find} />
+        : tab === 'commons' ? <PictureSearch key="commons" source={COMMONS} onPick={fromSearch} find={pick?.find} />
+        : tab === 'stock' ? <PictureSearch key="stock" source={STOCK} onPick={fromSearch} find={pick?.find} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
       {/* The chooser opens at once from every Upload in this window. */}
       <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />

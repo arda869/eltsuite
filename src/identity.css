@@ -267,11 +267,25 @@ html:root .top-fold { display: inline-grid; place-items: center; flex: none; wid
 html:root .top-fold:hover { background: var(--tools-pill-hover, rgba(255, 255, 255, .08)); }
 html:root .overflow-group:has(> .top-fold) { margin-left: auto; }
 @media (max-width: 640px) { html:root .top-fold, html:root .overflow-group:has(> .top-fold) { display: none; } }
+/* It slides up out of the page (--top-lift, from nothing to its whole height), and everything under it follows, since
+   all of that hangs from --suite-header-height. Only a press moves it (data-top-moving, src/lib/topFold.ts). */
+@property --top-lift { syntax: '<length>'; inherits: true; initial-value: 0px; }
 @media (min-width: 641px) {
-  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) { --suite-header-height: 0px; }
-  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { display: none; }
+  html:root { --top-full: 64px; }
+  html:root:has(.suite-mark.has-menus, .sx-bar .sx-menus) { --top-full: 52px; }
+  html:root[data-top-tall]:has(.suite-mark.has-menus) { --top-full: 70px; }
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) { --top-lift: calc(-1 * var(--top-full)); }
+  html:root[data-top-moving] { transition: --top-lift var(--t-pane) var(--e-move); }
+  html:root:is([data-top-folded], [data-top-moving]):has(.top-fold):not(:has(.save-state.problem)) { --suite-header-height: calc(var(--top-full) + var(--top-lift)); }
+  html:root:is([data-top-folded], [data-top-moving]):has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { height: var(--top-full); min-height: var(--top-full); max-height: var(--top-full); margin-bottom: var(--top-lift); translate: 0 var(--top-lift); }
+  html:root[data-top-folded]:has(.top-fold):not(:has(.save-state.problem)) :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { visibility: hidden; }
+  html:root[data-top-moving] :is(.topbar.suite-topbar, .dp-bar:has(> .suite-mark.has-menus), .sx-bar) { transition: visibility var(--t-pane); }
+  html:root[data-top-moving] .lesson-tools-row { transition: margin-top var(--t-pane) var(--e-move); }
+  html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; }
+  /* A class lesson's page keeps its 8px gap after the bar (cohesion.css), folded or not. */
+  html:root[data-top-folded]:not(:has(.save-state.problem)) .shell > .lesson-tools-row { margin-top: calc(4px - 8px); }
+  html:root[data-top-moving] .top-fold .ui-chevron { transition-duration: var(--t-pane); }
 }
-@media (min-width: 641px) { html:root[data-top-folded]:not(:has(.save-state.problem)) .lesson-tools-row { margin-top: 4px; } }
 /* A document scrolls under its tools: a plain strip behind them, and behind the ruler, so no words show in the
    gaps between the bar, the tools and the ruler. */
 .cd-top-back { position: fixed; z-index: 54; top: 0; left: 0; right: 0; height: calc(var(--cd-bar-bottom, 104px) + 4px); background: var(--surface); }

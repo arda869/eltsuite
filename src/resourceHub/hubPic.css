@@ -9,7 +9,7 @@
 /* A card: the page a little wider than the card, so its margins go, on the level's colour, from --start (pageStart.ts). */
 .hb-pic.is-card { background:color-mix(in srgb, var(--lv) 15%, #fff); }
 .hb-pic.is-card .front { left:-5%; right:-5%; top:0; border-radius:0; box-shadow:none; background:none; transform:translateY(var(--start)); mix-blend-mode:multiply; }
-.hb-pic.is-card img { animation:hb-pic-in var(--t-show, .2s) ease-out; }
+.hb-pic.is-card img { animation:hb-pic-in var(--t-show) var(--e-out); }
 .hb-pic.is-card .hb-paper-blank { background:none; animation:none; }
 @keyframes hb-pic-in { from { opacity:0; } }
 .hb-pic.is-fan .hb-paper { width:62%; }

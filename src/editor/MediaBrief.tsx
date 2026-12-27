@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { app } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { archiveAdd, resourceFolderForClass, saveSound, type ScriptLine } from '../lib/archive';
-import { uploadPicture } from './PackNode';
+import { uploadPicture } from '../lib/uploadPicture';
 import { encodeMp3 } from '../lib/audioEncode';
 import { createSpeech, recordingVoiceOptions, type SpeechVoiceOptions } from '../lib/speech';
 import { spokenText } from '../lib/performanceText';

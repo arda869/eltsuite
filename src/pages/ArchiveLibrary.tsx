@@ -1,3 +1,4 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
 import { rowsWillMove } from '../lib/rowMotion';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { Avatar } from '../components/avatars';
@@ -17,8 +18,7 @@ import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
 import { learnersGet, lostNames, movedMembers, movedWords } from '../lib/folderAccess';
 import { KIND_LABEL, rolesFor, moveBack, moveToFolder, newDocInFolder, setFolderRole, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { ShareDialog as DocShareDialog, SharePeople } from './DocPage';
-import { useDirectory } from '../lib/directory';
+import { SharePeople } from '../components/SharePeople';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { newFileRows } from '../lib/newFileMenu';
@@ -27,11 +27,13 @@ import { FolderTile, TileGrid, type GridItem } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
 import { firstIn } from '../lib/flash';
 import { FilePreview } from './FilesHome';
+import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { allTeacherClasses, canEdit } from '../lib/coteach';
+import { canEdit } from '../lib/coteach';
+import { useLibrary, type LibDoc, type LibTask } from '../lib/library';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { hasCollab } from '../lib/copy';
@@ -40,88 +42,15 @@ import { lessonModeOf, MODE_LABEL, modeOfItem, type LessonMode } from '../lib/le
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { CopyDialog } from '../components/CopyDialog';
-import { CollabTask, type CollabAttrs } from '../collab/CollabTask';
+import type { CollabAttrs } from '../collab/CollabTask';
 import { ShareDialog, type ShareWhat } from '../components/ShareDialog';
 import { colleagueLink, dropLink, forgetShare, makeColleagueLink, removeColleague, useColleagues, useMyLinks, useMyShares, useSharedWithMe, type Share } from '../lib/sharing';
+import { later } from '../components/later';
+const DocShareDialog = later(() => import('./DocPage').then((m) => m.ShareDialog));
+const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true);
 
 // The archive's Tasks and Documents: every task and every shared document or deck in all
 // your classes, in one place, to find, open and copy.
-
-type Node = { type?: string; attrs?: Record<string, unknown>; content?: Node[]; text?: string };
-export type LibTask = { id: string; title: string; instructions: string; classId: string; className: string; itemId: string; itemTitle: string; itemType: string; content?: Node; updated: number; kinds: string[] };
-export type LibDoc = { key: string; title: string; kind: 'doc' | 'slides'; scope: string; classId: string; className: string; updated: number; uses: LibTask[]; attrs?: Partial<CollabAttrs> };
-type Lib = { classes: ClassDoc[]; tasks: LibTask[]; docs: LibDoc[] };
-
-const ms = (v: unknown) => (v as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0;
-const LABEL: Record<string, string> = { gap: 'Gaps', mcq: 'Choices', match: 'Matching', media: 'Sound or video', collab: 'Shared document', drawboard: 'Board', upload: 'File upload', image: 'Pictures', writing: 'Writing', board: 'Message board' };
-function kindsOf(n?: Node, out = new Set<string>()) {
-  if (!n) return out;
-  if (n.type === 'collab') out.add(n.attrs?.kind === 'slides' ? 'Shared slides' : 'Shared document');
-  else if (n.type && LABEL[n.type]) out.add(LABEL[n.type]);
-  n.content?.forEach((c) => kindsOf(c, out));
-  return out;
-}
-function collabsOf(n?: Node, out: Node[] = []) {
-  if (!n) return out;
-  if (n.type === 'collab') out.push(n);
-  n.content?.forEach((c) => collabsOf(c, out));
-  return out;
-}
-
-let cache: Promise<Lib> | null = null;
-export function loadLibrary(uid: string, fresh = false): Promise<Lib> {
-  if (cache && !fresh) return cache;
-  cache = (async () => {
-    const classes = (await allTeacherClasses(uid)).filter((c) => c.status !== 'deleted');
-    const tasks: LibTask[] = [];
-    const docs: LibDoc[] = [];
-    await Promise.all(
-      classes.map(async (c) => {
-        const [items, reg] = await Promise.all([getDocs(collection(db, 'classes', c.id, 'items')).catch(() => null), getDocs(collection(db, 'classes', c.id, 'collabs')).catch(() => null)]);
-        await Promise.all(
-          (items?.docs ?? []).map(async (it) => {
-            const ts = await getDocs(collection(db, 'classes', c.id, 'items', it.id, 'tasks')).catch(() => null);
-            for (const t of ts?.docs ?? []) {
-              const d = t.data();
-              if (d.kind === 'section') continue;
-              tasks.push({ id: t.id, title: String(d.title || 'Untitled task'), instructions: String(d.instructions || ''), classId: c.id, className: c.name, itemId: it.id, itemTitle: String(it.data().title || 'Untitled'), itemType: String(it.data().type || 'lesson'), content: d.content, updated: ms(d.updatedAt) || ms(d.createdAt), kinds: [...kindsOf(d.content)] });
-            }
-          }),
-        );
-        for (const r of reg?.docs ?? []) {
-          const d = r.data();
-          docs.push({ key: r.id, title: String(d.title || 'Shared document'), kind: d.kind === 'slides' ? 'slides' : 'doc', scope: String(d.scope || 'class'), classId: c.id, className: c.name, updated: ms(d.updatedAt), uses: [] });
-        }
-      }),
-    );
-    // Where each document is used, and the settings of the block that uses it.
-    for (const t of tasks)
-      for (const n of collabsOf(t.content)) {
-        const key = String(n.attrs?.docKey ?? '');
-        let d = docs.find((x) => x.key === key && x.classId === t.classId) ?? docs.find((x) => x.key === key);
-        if (!d && key) docs.push((d = { key, title: String(n.attrs?.title || 'Shared document'), kind: n.attrs?.kind === 'slides' ? 'slides' : 'doc', scope: String(n.attrs?.scope || 'class'), classId: t.classId, className: t.className, updated: t.updated, uses: [] }));
-        if (d) {
-          d.uses.push(t);
-          d.attrs ??= n.attrs as Partial<CollabAttrs>;
-        }
-      }
-    tasks.sort((a, b) => b.updated - a.updated);
-    docs.sort((a, b) => b.updated - a.updated);
-    return { classes, tasks, docs };
-  })();
-  cache.catch(() => (cache = null));
-  return cache;
-}
-
-export function useLibrary(uid?: string) {
-  const [lib, setLib] = useState<Lib | null>(null);
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!uid) return;
-    loadLibrary(uid, n > 0).then(setLib, () => setLib({ classes: [], tasks: [], docs: [] }));
-  }, [uid, n]);
-  return { lib, reload: () => setN((x) => x + 1) };
-}
 
 // A task as a text file (the same convention lessons import from).
 type TaskLike = { title: string; instructions: string; content?: unknown };
@@ -272,7 +201,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     <TileGrid from={from} heading={heading} items={docs.map((d) => ({
       id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
-      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d), page: pageOfFile(d) }} />,
       note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
       open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
     }))} />
@@ -301,14 +230,13 @@ const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (
 
 function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string; onBack: () => void; folders: SharedFolder[] }) {
   const { user } = useAuth();
-  const dir = useDirectory();
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
-  const open = useOpenFile(f.name);
   const own = f.owner === uid;
   const canAdd = own || f.members?.[uid]?.role === 'edit';
   const others = Object.keys(f.members ?? {}).length;
-  const add = (k: DocKind, mode?: LessonMode) => void newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode }).then((id) => open(`/doc/${id}`), () => tell('We couldn’t make the file just now. Check your connection and try again.'));
+  const makeFile = useMakeFile(f.name);
+  const add = (k: DocKind, mode?: LessonMode) => void makeFile({ ...makingFile(k, mode), where: `“${f.name}”` }, () => newDocInFolder(f, { uid, name: user?.displayName || 'Teacher' }, k, { mode, toOpen: true }));
   const people = Object.entries(f.members ?? {});
   const drop = () => { const inside = docs ?? []; void Promise.all(inside.map((d) => moveToFolder(d, null))).then(() => removeFolder(f)).then(() => (onBack(), showUndo(`Deleted the folder “${f.name}”. Its files are still in My Files.${inside.some((d) => lostNames(movedMembers(d, null), d.members).length) ? ' The people in it can’t open them any more, except files you shared with them by name.' : ''}`, () => restoreFolder(f, inside))), () => tell('We couldn’t delete the folder just now. Check your connection and try again.')); };
   return (
@@ -336,18 +264,16 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
       {sharing && (
         <SharePeople
           roles={rolesFor('folder')}
-          title="Share folder"
           itemName={f.name}
           ownerId={f.owner}
           ownerName={f.ownerName}
           members={f.members ?? {}}
-          chatLabel="Send them a message about the folder"
-          onShare={async (people, role, tell, note) => {
-            await shareFolder(f, people, role, docs ?? []);
-            if (tell && dir) {
-              try { await sendFolderInChat(f, dir.me, people, docs ?? [], note); }
-              catch (e) { console.error('Folder access was granted, but the chat notification failed', e); return 'The folder is shared, but we couldn’t send the message about it.'; }
-            }
+          onShare={(people, role) => shareFolder(f, people, role, docs ?? [])}
+          onTell={(people, note, me) => sendFolderInChat(f, me, people, docs ?? [], note)}
+          email={{
+            icon: 'folder', open: null, teachersOnly: true, copies: [],
+            // Someone already in the folder keeps what they can do in it.
+            link: async (people) => { const fresh = people.filter((p) => !f.members?.[p.key]); if (fresh.length) await shareFolder(f, fresh, 'view', docs ?? []); return { type: 'folder', id: f.id }; },
           }}
           onRole={(k, role) => void setFolderRole(f, k, role, docs ?? []).then((left) => { if (left.length) void tell(`${f.members[k].name}’s role in the folder is changed, but not in these files. They were put in the folder before ELT Suite noted who the folder shared them with. To change one, open it and choose Share.`, { list: left }); }, () => tell('We couldn’t change the role just now. Check your connection and try again.'))}
           onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} isn’t in the folder any more, but can still open these files. You shared them with ${f.members[k].name} by name. To stop that, open the file and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder just now. Check your connection and try again.'))}
@@ -392,12 +318,12 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
   const items: (GridItem & { at: number })[] = [
     ...(byMe ? [] : lessons).map((l) => ({
       id: `l:${l.classId}/${l.itemId}`, at: Date.now(), name: l.title, to: `/class/${l.classId}/lesson/${l.itemId}`, icon: <FileIcon kind="lesson" size={20} sub={modeOfItem(l) ?? l.type} />,
-      preview: <FilePreview p={{ kind: 'lesson', title: l.title, colour: kindColour('lesson') }} />, note: `In ${l.className}, with you as a teacher`, what: wordsFor(l), open: (e?: Click) => onOpenLesson(l, e),
+      preview: <FilePreview p={{ kind: 'lesson', title: l.title, colour: kindColour('lesson'), page: pageOfLesson(l) }} />, note: `In ${l.className}, with you as a teacher`, what: wordsFor(l), open: (e?: Click) => onOpenLesson(l, e),
     })),
     ...docs.map((d) => ({
       id: 'd:' + d.id, at: d.updatedAt?.toMillis?.() ?? 0, name: d.title, to: `/doc/${d.id}`,
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
-      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d), page: pageOfFile(d) }} />,
       lead: byMe ? undefined : <Avatar k={d.owner} name={d.ownerName} size={22} />,
       what: d.kind === 'lesson' ? wordsFor(d) : KIND_LABEL[d.kind],
       note: byMe ? withWhom(Object.values(d.members ?? {}).map((m) => m.name.split(' ')[0])) : d.ownerName,

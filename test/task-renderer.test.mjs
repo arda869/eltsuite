@@ -17,7 +17,7 @@ const built = await build({
     export { splitKey } from './src/lib/questions.ts';
     export { textFor } from './src/lib/mistakes.ts';
     export { exportLesson, importLesson } from './src/lib/textformat.ts';` },
-  bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, logLevel: 'error', jsx: 'automatic', define: { 'import.meta.env': '{}', __BUILD__: '0' }, loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.webp': 'empty' },
+  bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, logLevel: 'error', jsx: 'automatic', define: { 'import.meta.env': '{}', __BUILD__: '0' }, loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'empty' },
   plugins: [{ name: 'app', setup(b) {
     b.onResolve({ filter: /^\./ }, (a) => {
       if (a.kind === 'dynamic-import') return { path: a.path, external: true };

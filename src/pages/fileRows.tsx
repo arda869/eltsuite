@@ -1,3 +1,4 @@
+import { makeThing, makingCopy, makingFile } from '../lib/useMaking';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -6,7 +7,6 @@ import { dismissUndo, showUndo } from '../components/UndoToast';
 import { leafOf, useArchive, useFolders } from '../lib/archive';
 import { tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
-import { copying, dropJob } from '../lib/fileJobs';
 import { newSharedDoc, removeSharedDoc, restoreSharedDoc, setDocPath, useMyDocs, type SharedDoc } from '../lib/sharedDocs';
 
 // What the File menu of an open document or PDF does with the file itself: the same things as its menu in
@@ -34,9 +34,8 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     setBusy(true);
     void job().catch((e) => { console.error(e); void tell(sorry); }).finally(() => setBusy(false));
   };
-  const make = () => work(async () => go(`/doc/${await newSharedDoc(me, 'doc')}`), 'We couldn’t make the document just now. Check your connection and try again.');
-  // The copy opens when it is ready, so the panel has nothing more to say.
-  const copy = () => (owner ? work(async () => void (await copying(d.title, () => copyBeside(d, me), (id, job) => { dropJob(job); go(`/doc/${id}`); })), '') : take?.());
+  const make = () => void makeThing(makingFile('doc'), async () => `/doc/${await newSharedDoc(me, 'doc', '', '', { toOpen: true })}`, go);
+  const copy = () => (owner ? void makeThing({ ...makingCopy(d), failed: 'We couldn’t make the copy. The file itself is as it was. Check your connection and your space, then try again.' }, async () => `/doc/${await copyBeside(d, me)}`, go) : take?.());
   // Both show at once, as in My Files, and are taken back when they can't be kept.
   const bin = () => work(async () => {
     const gone = removeSharedDoc(d.id);

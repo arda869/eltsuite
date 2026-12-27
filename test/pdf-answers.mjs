@@ -105,7 +105,11 @@ export async function learnersOnPdf(s, base) {
   // Longer than its box: smaller first, then it scrolls. Nothing is outside the box.
   const size = () => f.nth(2).evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), was = await size();
   await f.nth(2).fill('has been to that very old city with his family'); assert.ok(await size() < was && await size() > was * .7, 'a little smaller');
-  assert.ok(await inside(mia.locator('.pdf-box.is-answer').nth(2), f.nth(2))); await f.nth(2).fill('has been');
+  assert.ok(await inside(mia.locator('.pdf-box.is-answer').nth(2), f.nth(2)));
+  // Too long even for that: it is shown whole over the page, and goes back when it fits again.
+  const whole = (at) => at.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1);
+  await f.nth(2).fill('has been to that very old city with his family and two friends'); assert.ok(await whole(f.nth(2)), 'a long answer is never cut off'); await shot(mia, 'pdf-answers-long');
+  await f.nth(2).fill('has been'); assert.ok(await inside(mia.locator('.pdf-box.is-answer').nth(2), f.nth(2)), 'a short one is in its box again');
   await shot(mia, 'pdf-answers-learner');
   // On a phone the page stays large enough to write on, and the screen itself doesn't move sideways.
   await mia.setViewportSize({ width: 390, height: 800 }); await mia.waitForTimeout(600);
@@ -126,6 +130,12 @@ export async function learnersOnPdf(s, base) {
   await p.locator('.pdf-box', { hasText: 'Istanbul' }).or(p.locator('textarea.pdf-ans-in').filter({ visible: true })).first().waitFor();
   await until(async () => /Istanbul/.test(await seen(p)), 'the teacher reads her writing on the page'); await shot(p, 'pdf-answers-teacher');
   await p.locator('.task-list').getByText('Leo', { exact: true }).first().click(); await until(async () => !/Istanbul/.test(await seen(p)), 'and Leo’s page is his');
+  // A long wrong answer, marked: his words and the right ones are both read in full.
+  await leo.bringToFront(); const g = leo.locator('.pdf-ans-in');
+  for (const [i, v] of ['have', 'been eating too much of it lately', 'has been', 'have finished', 'have seen', 'I have been to Rome.'].entries()) await g.nth(i).fill(v);
+  await leo.getByRole('button', { name: 'Hand in', exact: true }).click(); await leo.getByText('your teacher has your writing').waitFor({ timeout: 30000 });
+  const said = leo.locator('.pdf-ans-said', { hasText: 'lately' }); await said.waitFor(); await shot(leo, 'pdf-answers-long-marked');
+  assert.ok(await said.evaluate((e) => { const b = e.getBoundingClientRect(); return [...e.children].every((c) => { const r = c.getBoundingClientRect(); return c.scrollWidth <= c.clientWidth + 1 && r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1; }); }), 'a marked answer is whole');
   return s;
 }
 

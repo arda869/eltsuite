@@ -166,7 +166,7 @@ function station(stage: Stage, dress: (stage: Stage, yard: Yard) => TrainSet): W
         const id = loose[k], w = laid.wide[k], cx = x + w / 2, y = FOOT[at0] - HIGH / 2, made = carriage(line(kit, sentence.cars[id], size, w * PER - 0.26, set.ink), w * PER, k * 3 + index), s = spot(stage, cx, y, w, HIGH, DEEP[at0] + 0.35);
         const home = new T.Vector3(s.at.x, steps[at0], DEEP[at0]); x += w + gap;
         made.g.position.copy(home); made.g.scale.setScalar(units[at0]); all.add(made.g);
-        cars.push({ id, ...made, wide: w * PER, home, size: units[at0], row: at0, hit: { id: 'c' + id, label: sentence.cars[id], x: cx, y, w, h: HIGH, drag: true }, shake: 9, held: null, q: 9, from: home.clone(), fromSize: units[at0], inTrain: inIt.indexOf(id) });
+        cars.push({ id, ...made, wide: w * PER, home, size: units[at0], row: at0, hit: { id: 'c' + id, label: sentence.cars[id], x: cx, y, w, h: HIGH, drag: true, body: made.g }, shake: 9, held: null, q: 9, from: home.clone(), fromSize: units[at0], inTrain: inIt.indexOf(id) });
       }
     });
     van = carriage(line(kit, endOf(sentence), 0.6, 0.6, set.ink), 0.86, 1, true).g; all.add(van); van.visible = false;

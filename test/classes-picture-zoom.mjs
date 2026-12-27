@@ -52,8 +52,13 @@ test('Classes pictures open at a readable size without widening the phone page',
       assert.equal(await dialog.locator('.picture-viewer-stage').evaluate(element => element === document.activeElement), true, 'focus stays inside the viewer');
       await page.keyboard.press('Tab');
       assert.equal(await dialog.getByLabel('Close enlarged picture').evaluate(element => element === document.activeElement), true);
-      assert.equal((await dialog.locator('.picture-viewer-percent').innerText()).trim(), width === 390 ? '300%' : '100%');
+      // It opens whole at every size, and is made larger from there.
+      assert.equal((await dialog.locator('.picture-viewer-percent').innerText()).trim(), '100%');
       if (width === 390) {
+        const whole = await dialog.locator('.picture-viewer-stage').evaluate(element => ({ scroll: element.scrollWidth, frame: element.clientWidth }));
+        assert.ok(whole.scroll <= whole.frame + 1, `the whole picture shows at first: ${JSON.stringify(whole)}`);
+        for (let i = 0; i < 4; i++) await dialog.getByRole('button', { name: 'Zoom in' }).click();
+        assert.equal((await dialog.locator('.picture-viewer-percent').innerText()).trim(), '300%');
         await mkdir('test-artifacts', { recursive: true });
         await page.screenshot({ path: 'test-artifacts/classes-picture-zoom-390-teacher.png' });
         const dimensions = await dialog.locator('.picture-viewer-stage').evaluate(element => ({ scroll: element.scrollWidth, frame: element.clientWidth }));

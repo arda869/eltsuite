@@ -4,6 +4,7 @@
 // Without --webp the PNGs go to outputs/landing-shots for review; with it, each is also saved to
 // public/landing as a 2x WebP plus a smaller one for phones. --from-png converts the PNGs already
 // in outputs/landing-shots without capturing again. CHROME=<path> picks the browser.
+import { maker, ownScript } from './makers.mjs';
 import { chromium } from 'playwright';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -87,22 +88,17 @@ const shots = {
   // The Timetable: every class has its own video room beside the week.
   async rooms() { await go('/timetable', 4000); },
   async sound() { await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000); },
-  // The real Speech composer, with a fictional dialogue typed in.
+  // The real Make a listening window, with a fictional dialogue typed in.
   async speech() {
     await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Make speech');
-    await p.getByLabel('Speaker 1 name').fill('Flo');
-    await p.getByLabel('Speaker 2 name').fill('Dan');
-    for (const [i, [, text]] of [['', '(thoughtful) So, what should we do with the empty shop on the corner?'], ['', 'I think a reading room would be better, because the library is so far away.'], ['', 'I see your point, but what about the cost?'], ['', '(laughs) Well, it fits our budget.']].entries()) {
-      if (i) await click('+ Add line', { exact: true });
-      await p.getByLabel(`Dialogue line ${i + 1}`).fill(text);
-    }
+    await click('Make a listening');
+    await ownScript(maker(p, 'Make a listening'), 'Flo: (thoughtful) So, what should we do with the empty shop on the corner?\nDan: I think a reading room would be better, because the library is so far away.\nFlo: I see your point, but what about the cost?\nDan: (laughs) Well, it fits our budget.');
     await p.waitForTimeout(800);
   },
-  // The real Song composer on its first step.
+  // The real Make a song window on its first step.
   async song() {
     await go(`/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`, 6000);
-    await click('Make song');
+    await click('Make a song');
     await p.waitForTimeout(2000);
   },
   async concordance() {

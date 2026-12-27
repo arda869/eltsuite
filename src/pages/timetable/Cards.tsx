@@ -141,7 +141,7 @@ export function MoreList({ day, list, onPick }: { day: number; list: GridEv[]; o
         <button key={ev.key} type="button" data-occ={ev.key} className="ttb-chip" style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
           <i aria-hidden="true" />
           <span className="ttb-chip-t">{clockRange(ev.o.start, ev.o.end)}</span>
-          <b>{ev.o.s.title || 'Untitled'}</b>
+          <b>{ev.title}</b>
         </button>
       ))}
     </div>

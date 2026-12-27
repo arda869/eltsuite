@@ -6,7 +6,7 @@ import './phone.css';
 
 // The one main button of a phone screen. Going down a list it is only its icon, so it covers less; going up, or back
 // at the top, its word is there again. Its page gets room at the end, so the last row is never under it.
-export function PhoneMain({ label, icon = 'plus', onClick, style }: { label: string; icon?: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void; style?: CSSProperties }) {
+export function PhoneMain({ label, icon = 'plus', onClick, onNear, style }: { label: string; icon?: string; /** The finger is down: what opens can be fetched already. */ onNear?: () => void; onClick: (e: MouseEvent<HTMLButtonElement>) => void; style?: CSSProperties }) {
   const phone = usePhone(), [small, setSmall] = useState(false);
   useLayoutEffect(() => {
     if (!phone) return;
@@ -26,5 +26,5 @@ export function PhoneMain({ label, icon = 'plus', onClick, style }: { label: str
     return () => document.removeEventListener('scroll', look, { capture: true });
   }, [phone]);
   if (!phone) return null;
-  return createPortal(<button type="button" className={'pho-main' + (small ? ' is-small' : '')} aria-label={label} style={style} onClick={onClick}><UiIcon name={icon} size={22} /><span>{label}</span></button>, document.body);
+  return createPortal(<button type="button" className={'pho-main' + (small ? ' is-small' : '')} aria-label={label} style={style} onPointerDown={onNear} onClick={onClick}><UiIcon name={icon} size={22} /><span>{label}</span></button>, document.body);
 }

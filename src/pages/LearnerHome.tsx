@@ -5,24 +5,25 @@ import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
 import { VideoButton } from '../components/VideoCall';
 import { SharedRecordings } from '../components/Recordings';
-import { isNow, occurrences, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
+import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
 import { LearnerBar } from '../components/LearnerBar';
+import { usePhone } from '../components/phone';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { useThreads, useUnreadThreads } from '../lib/discussion';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
-import { carryOnOf, dueText, nextLessonOf, shownItems } from '../lib/lessonOpen';
+import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
@@ -92,6 +93,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     return () => unsubs.forEach((u) => u());
   }, [classId]);
 
+  // On a phone the lessons have a place of their own in the bar.
+  const [params] = useSearchParams(), onlyLessons = usePhone() && params.get('show') === 'lessons';
   const t = theme(c?.themeColor);
   const visible = shownItems(items, topics);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
@@ -133,12 +136,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const carryOn = carryOnOf(visible.filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
-  // The next scheduled lesson (within the last hour counts as now). Times are shown in the learner's own time zone.
-  const nextLesson = useMemo(() => nextLessonOf(itemsData ?? [], topicsData ?? [], Date.now()), [itemsData, topicsData]);
-  const soon = !!nextLesson && nextLesson.schedule!.at - Date.now() < 15 * 60000;
-  // The next class in the timetable, with its video room when it is online.
+  // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
+  // online, or a lesson with a time of its own. Only lessons shown to learners. In the learner's own time zone.
   const sessions = useClassSessions(classId);
-  const nextSession = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 21 * 864e5).find((o) => o.end > Date.now());
+  const next = comingUp(sessions, { [classId ?? '']: visible })[0], nextSession = next?.o, nextLesson = next?.item;
+  const soon = !!nextLesson && next!.at - Date.now() < 15 * 60000;
   const showCall = !!c?.meeting?.url && (c.meeting.visibility === 'always' || (!!liveNow && hasVideoRoom(modeOfItem(liveNow))) || (c.meeting.visibility === 'before15' && soon && !!nextLesson && hasVideoRoom(modeOfItem(nextLesson))));
   // Only an online lesson has a call; a link the teacher typed for one lesson always shows.
   const nextOnline = !!nextLesson && hasVideoRoom(modeOfItem(nextLesson));
@@ -151,16 +153,79 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     return <main className="shell" role="status" style={{ padding: '40px' }}>Loading your class…</main>;
   }
 
+  const lists = (
+    <>
+          <nav className="tabs home-tabs" aria-label="Sections">
+            {(['lesson', 'self', 'exam'] as const).map((t) => {
+              const n = visible.filter((i) => groupOf(i.type) === t).length;
+              if (t === 'exam' && !n) return null;
+              return (
+                <button key={t} className={section === t ? 'on' : ''} onClick={() => setSection(t)}>
+                  {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
+                </button>
+              );
+            })}
+          </nav>
+          <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {groups.length === 0 ? (
+              <p className="sub" style={{ margin: 0 }}>
+                {section === 'lesson' ? tr('Your teacher hasn’t shared any lessons yet. They will appear here.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
+              </p>
+            ) : (
+              groups.map(({ tp, list }) => (
+                <div key={tp.id} className="topic">
+                  {topics.length > 0 && (
+                    <div className="topic-head">
+                      <span className="topic-name static">{tp.name}</span>
+                    </div>
+                  )}
+                  <ul className="items">
+                    {list.map((i) => {
+                      const r = itemResult(i, answers, learnerId);
+                      return (
+                        <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
+                          <ItemTile item={i} size="sm" label />
+                          {onPaper(i) ? (
+                            <span className="title paper-title">{i.title}</span>
+                          ) : lockedItem(i) ? (
+                            <span className="title locked-title" title={tr('Your teacher will open this soon')}>
+                              {i.title}
+                              <svg className="lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="locked">
+                                <rect x="5" y="11" width="14" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                              </svg>
+                            </span>
+                          ) : (
+                            <Link to={`/learn/${i.id}`} className="title">
+                              {i.title}
+                            </Link>
+                          )}
+                          <span className="status">
+                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
+                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
+                            {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))
+            )}
+          </section>
+    </>
+  );
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} title="Home" on="home" />
+      <LearnerBar classId={classId} c={c} title={onlyLessons ? 'Lessons' : 'Home'} on={onlyLessons ? 'lessons' : 'home'} />
       {profile && !profile.avatar && askPicture && pictureTime && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr(NOT_IN_CLASS)}</p>
       ) : (
+        onlyLessons ? <PageFrame kind="read" className="lh"><h1 className="sr-only">Lessons</h1><div className="lh-main">{lists}</div></PageFrame> :
         <PageFrame kind="read" className="lh">
           {user && <AccountNudge uid={user.uid} required={c?.accounts?.email === 'required'} />}
           <section className="lh-hero">
@@ -198,12 +263,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {nextSession && !liveNow && (!nextLesson || nextSession.start <= nextLesson.schedule!.at || nextSession.s.itemId === nextLesson.id) ? (
+          {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
               {isNow(nextSession, 0) && <span className="live-dot" aria-hidden="true" />}
               <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                 <span className="eyebrow accent">{isNow(nextSession, 0) ? 'Class now' : 'Next class'}</span>
-                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextSession.s.title}</span>
+                <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson?.title ?? titleOf(nextSession, visible, c?.name)}</span>
                 <span className="hint">
                   {sessionWhen(nextSession.start)} · {cityOf(localZone())} · {nextSession.s.online ? (external(nextSession.s) ? `Online, ${videoLabel(nextSession.s.video?.kind)}` : 'Online') : nextSession.s.place || 'In person'}
                 </span>
@@ -216,6 +281,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 ) : (
                   <span className="hint">The link opens 15 minutes before</span>
                 )
+              ) : nextLesson?.schedule?.url ? (
+                <a className={'btn' + (soon ? ' primary' : '')} href={nextLesson.schedule.url} target="_blank" rel="noopener noreferrer">
+                  Join call
+                </a>
               ) : (
                 !external(nextSession.s) && (
                   <>
@@ -231,7 +300,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Next lesson</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson.title}</span>
                 <span className="hint">
-                  {whenText(nextLesson.schedule!.at)} · {cityOf(localZone())}
+                  {whenText(next.at)} · {cityOf(localZone())}
                 </span>
               </span>
               {nextLink && (
@@ -301,64 +370,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          <nav className="tabs home-tabs" aria-label="Sections">
-            {(['lesson', 'self', 'exam'] as const).map((t) => {
-              const n = visible.filter((i) => groupOf(i.type) === t).length;
-              if (t === 'exam' && !n) return null;
-              return (
-                <button key={t} className={section === t ? 'on' : ''} onClick={() => setSection(t)}>
-                  {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
-                </button>
-              );
-            })}
-          </nav>
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {groups.length === 0 ? (
-              <p className="sub" style={{ margin: 0 }}>
-                {section === 'lesson' ? tr('Your teacher hasn’t shared any lessons yet. They will appear here.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
-              </p>
-            ) : (
-              groups.map(({ tp, list }) => (
-                <div key={tp.id} className="topic">
-                  {topics.length > 0 && (
-                    <div className="topic-head">
-                      <span className="topic-name static">{tp.name}</span>
-                    </div>
-                  )}
-                  <ul className="items">
-                    {list.map((i) => {
-                      const r = itemResult(i, answers, learnerId);
-                      return (
-                        <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
-                          <ItemTile item={i} size="sm" label />
-                          {onPaper(i) ? (
-                            <span className="title paper-title">{i.title}</span>
-                          ) : lockedItem(i) ? (
-                            <span className="title locked-title" title={tr('Your teacher will open this soon')}>
-                              {i.title}
-                              <svg className="lock-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-label="locked">
-                                <rect x="5" y="11" width="14" height="10" rx="2" />
-                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                              </svg>
-                            </span>
-                          ) : (
-                            <Link to={`/learn/${i.id}`} className="title">
-                              {i.title}
-                            </Link>
-                          )}
-                          <span className="status">
-                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
-                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
-                            {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))
-            )}
-          </section>
+          {lists}
           </div>
           <aside className="lh-side">
             {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
@@ -458,6 +470,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
   const entries = useNotebook(classId, { uid, name, learnerId, teacher: false });
   const mine = useMyNotes(classId, uid);
   const { map } = useFlash(classId, uid);
+  const phone = usePhone();
   const { total, due } = dueWordCount([...entries, ...tagged], mine, map);
   const mistakes = useMistakes(classId, uid).filter((m) => !m.done).length;
   return (
@@ -472,7 +485,7 @@ function MyWords({ classId, uid, name, learnerId, sets, tagged, open, onOpen, on
           </button>
         </span>
       ) : (
-        <span className="hint">Your new words will be here. In your class notebook, write a word and tag it “New word”.</span>
+        <span className="hint">Your new words will be here. In your class notebook, write a word and {phone ? 'press Flashcard' : 'tag it “New word”'}.</span>
       )}
       {mistakes > 0 && (
         <span className="lh-words-due">

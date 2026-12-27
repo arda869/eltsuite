@@ -11,7 +11,7 @@ import './start-pages.css';
 
 export type MakeCard = { id: string; name: string; about: string; art: ReactNode; /** It opens a menu first. */ menu?: boolean; /** The app it is for, on a page with several. */ colour?: string; onPick: (el: HTMLElement) => void; /** Always in the row, on a second line if it has to be. */ keep?: boolean };
 
-export function MakeRow({ app, title, cards, more, actions, busy, kinds, across, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** Opens every template. */ more?: () => void; /** Always this many on one line, sharing its width: what every group needs, so no card is left alone under the others. */ across?: number; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
+export function MakeRow({ app, title, cards, more, actions, busy, onNear, kinds, across, things = 'templates' }: { app: string; title: string; /** What Show and Hide are about, when the cards aren’t templates. */ things?: string; cards: MakeCard[]; /** The pointer or the keyboard has come to the row. */ onNear?: () => void; /** Opens every template. */ more?: () => void; /** Always this many on one line, sharing its width: what every group needs, so no card is left alone under the others. */ across?: number; /** The app's own buttons, at the right. */ actions?: ReactNode; busy?: boolean; /** Groups to choose from above the cards, when there are many. */ kinds?: { label: string; list: { k: string; name: string }[]; on: string; onPick: (k: string) => void } }) {
   const folded = !!useStartPrefs().folded[app];
   const id = useId();
   const row = useRef<HTMLUListElement>(null);
@@ -28,7 +28,7 @@ export function MakeRow({ app, title, cards, more, actions, busy, kinds, across,
   }, [folded, cards.length, across]);
   const show = across ? (fit ? across : cards.length) : Math.max(fit, cards.filter((c) => c.keep).length);
   return (
-    <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id}>
+    <section className={'mk-make' + (folded ? ' folded' : '')} aria-labelledby={id} onPointerEnter={onNear} onFocus={onNear}>
       <header className="mk-make-h">
         <h2 id={id}>{title}</h2>
         <button type="button" className="mk-fold" aria-expanded={!folded} aria-controls={id + 'r'} onClick={() => setStartPrefs({ fold: [app, !folded] })}>

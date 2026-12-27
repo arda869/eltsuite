@@ -60,6 +60,7 @@ try {
     await step(`${says}: when the server’s hour is over it is handed in by itself`, async () => {
       await t.evaluate((id) => { const fs = JSON.parse(localStorage.mockfs); for (const k in fs) if (k.includes('/examRuns/i_' + id) && !fs[k].submittedMs) fs[k].startMs = Date.now() - 60 * 60_000 + 6000; localStorage.mockfs = JSON.stringify(fs); }, exam);
       await p.reload();
+      await p.getByText('Your time is up, so we handed in your exam.').waitFor(); await p.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor(); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
       await p.getByText(/^Handed in\./).waitFor();
       const r = await run(uid); assert.ok(r.submittedMs >= r.startMs + 60 * MIN && r.submittedMs < r.startMs + 61 * MIN, JSON.stringify(r));
     });

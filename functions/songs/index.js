@@ -50,7 +50,7 @@ export const recordingLyrics=onCall({...options,secrets:[],timeoutSeconds:240},a
   try{
     showJob('song_lyrics',lyricsView,{read:[linkedLesson?.title?`Reading “${String(linkedLesson.title).slice(0,60)}”.`:'']});
     const {value}=await generate({apiKey:undefined,model:'gpt-6.1-sol',schema:lyricSchema,name:'song_lyrics',input:{...brief,linkedLesson},instructions:lyricInstructions});
-    await finish(uid,job.ref,{status:'complete',lyrics:value.lyrics});return {id,status:'complete',lyrics:value.lyrics};
+    await finish(uid,job.ref,{status:'complete',lyrics:value.lyrics,title:value.title??''});return {id,status:'complete',lyrics:value.lyrics,title:value.title??''};
   }catch(e){
     const reason=e instanceof GenerationError?e.reason:'unknown';
     const error=reason==='billing'?'AI lyric drafting is unavailable because the AI account needs more credit or has reached its spending limit. Your words are kept. You can use your own lyrics to create a song.'
@@ -59,7 +59,7 @@ export const recordingLyrics=onCall({...options,secrets:[],timeoutSeconds:240},a
       :reason==='timeout'?'AI lyric drafting took too long. Your words are kept. Try again later, or use your own lyrics.'
       :'The lyrics could not be drafted. Your existing words are kept.';
     await finish(uid,job.ref,{status:'failed',error,failureReason:reason});
-    throw new HttpsError(reason==='billing'?'failed-precondition':'unavailable',error,{reason});
+    throw new HttpsError(reason==='billing'?'failed-precondition':'unavailable',error,{reason,charged:true});
   }
 });
 export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},async req=>{
@@ -78,7 +78,7 @@ export const recordingSong=onCall({...options,secrets:[],timeoutSeconds:540},asy
     await Promise.all(Array.from({length:parts},(_,i)=>job.ref.collection('parts').doc(String(i)).set({bytes:result.bytes.subarray(i*partSize,(i+1)*partSize)})));
     await finish(uid,job.ref,{status:'complete',parts,mime:result.mime,providerLyrics:result.providerLyrics});
     return {id,status:'complete'};
-  }catch(e){const error=e instanceof SongCreationError?e.message:['TimeoutError','AbortError'].includes(e.name)?'The music service took too long. Your lyrics are kept.':'The song could not be completed. Your lyrics are kept.';await finish(uid,job.ref,{status:'failed',error});throw new HttpsError('unavailable',error);}
+  }catch(e){const error=e instanceof SongCreationError?e.message:['TimeoutError','AbortError'].includes(e.name)?'The music service took too long. Your lyrics are kept.':'The song could not be completed. Your lyrics are kept.';await finish(uid,job.ref,{status:'failed',error});throw new HttpsError('unavailable',error,{charged:true});}
 });
 // Poll/recover separately: reading a result never starts another paid generation.
 export const recordingSongResult=onCall({...options,timeoutSeconds:60},async req=>{
@@ -86,9 +86,9 @@ export const recordingSongResult=onCall({...options,timeoutSeconds:60},async req
   if(typeof id!=='string'||!/^(song|lyrics)-[\w-]{8,100}$/.test(id))throw new HttpsError('invalid-argument','Choose a song or lyric draft.');
   const ref=getFirestore().doc(`songPrivate/${uid}/jobs/${id}`),s=await ref.get(),d=s.data();
   if(!d || d.expiresAt<Date.now())throw new HttpsError('not-found','This temporary result has expired. Saved recordings are unaffected.');
-  if(d.status==='working'&&Date.now()-d.createdAt>540000)return {status:'failed',error:'This attempt did not finish. Your words are kept; you can start a new attempt.'};
-  if(d.status!=='complete')return {status:d.status,error:d.error??''};
-  if(d.kind==='lyrics')return {status:'complete',lyrics:d.lyrics};
+  if(d.status==='working'&&Date.now()-d.createdAt>540000)return {status:'failed',error:'This attempt did not finish. Your words are kept; you can start a new attempt.',charged:true};
+  if(d.status!=='complete')return {status:d.status,error:d.error??'',...(d.status==='failed'?{charged:true}:{})};
+  if(d.kind==='lyrics')return {status:'complete',lyrics:d.lyrics,title:d.title??''};
   const stems=d.stems?.status==='working'&&d.stems.busyUntil<Date.now()?{status:'failed',error:'Track preparation took too long. Your original song is kept; retry preparing tracks.'}:d.stems;
   const metadata=stems?{status:stems.status,progress:stems.progress??0,error:stems.error??''}:null;
   if(req.data?.metaOnly===true)return {status:'complete',stems:metadata};

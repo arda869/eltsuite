@@ -151,24 +151,24 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
     return () => { window.removeEventListener('keydown', onKey, true); document.body.style.overflow = oldOverflow; previous?.focus(); };
   }, []);
 
-  // On the dark backdrop, and with a finger, the picture is fitted to the room there is, whatever its shape.
-  const isDark = !!dark, fits = isDark || finger;
-  const [shape, setShape] = useState(0); // a lesson picture's height for its width
+  // The whole picture shows first, whatever its shape: fitted to the room there is.
+  const isDark = !!dark;
+  const [shape, setShape] = useState(0), [most, setMost] = useState(0); // a lesson picture's height for its width, and the widest it opens
   useLayoutEffect(() => {
     const area = stage.current;
-    if (!fits || !area) return;
+    if (!area) return;
     const pic = art.current!;
-    const measure = () => { setRoom({ w: area.offsetWidth, h: area.offsetHeight }); if (!isDark && pic.offsetHeight > 1) setShape(pic.offsetHeight / pic.offsetWidth); };
+    const measure = () => { setRoom({ w: area.offsetWidth, h: area.offsetHeight }); if (isDark || pic.offsetHeight <= 1) return; setShape(pic.offsetHeight / pic.offsetWidth); setMost(Math.max(480, 2 * (pic.querySelector('img')?.naturalWidth || Infinity))); };
     measure();
     const watch = new ResizeObserver(measure);
     watch.observe(area);
     if (!isDark) watch.observe(pic);
     return () => watch.disconnect();
-  }, [fits, isDark]);
+  }, [isDark]);
   const own = dark?.size;
   // A small picture grows too, up to three times its size: past that it only blurs.
   const fit = own && room.w ? Math.min(room.w / own.w, room.h / own.h, 3) : 0;
-  const artStyle = !dark ? { width: finger && shape && room.w ? Math.floor(Math.min(room.w, room.h / shape) * zoom) : `${zoom * 100}%` } : own && fit ? { width: Math.floor(own.w * fit * zoom), height: Math.floor(own.h * fit * zoom) } : { visibility: 'hidden' as const };
+  const artStyle = !dark ? { width: shape && room.w ? Math.floor(Math.min(room.w, room.h / shape, most) * zoom) : `${zoom * 100}%` } : own && fit ? { width: Math.floor(own.w * fit * zoom), height: Math.floor(own.h * fit * zoom) } : { visibility: 'hidden' as const };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     byFinger.current = e.pointerType === 'touch';

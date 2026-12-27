@@ -1,3 +1,4 @@
+import { makingFile, useMakeFile } from '../lib/useMaking';
 import { worldOf } from '../minigames/worlds';
 import { useOpenFile, type Click } from '../lib/openFile';
 import { openDocPicture } from '../lib/pictures';
@@ -9,6 +10,7 @@ import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTi
 import { usePicks } from '../lib/filePicks';
 import { firstIn } from '../lib/flash';
 import { FilePreview, ago } from './FilesHome';
+import { pageOfFile } from '../components/LessonPage';
 import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { Loader } from '../components/Loader';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -47,7 +49,8 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
       .filter((d) => (!kind || (kind === 'lesson' ? d.kind === 'lesson' : d.kind !== 'lesson')) && (!s || d.title.toLowerCase().includes(s)))
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
   }, [docs, q, kind]);
-  const make = (k: DocKind, mode?: LessonMode, extra: { ltype?: SharedDoc['ltype']; title?: string } = {}) => void newDocInFolder(sf, me, k, { mode, ...extra }).then((id) => open(`/doc/${id}`), () => void tell('We couldn’t make the file just now. Check your connection and try again.'));
+  const makeFile = useMakeFile(f.name);
+  const make = (k: DocKind, mode?: LessonMode, extra: { ltype?: SharedDoc['ltype']; title?: string } = {}) => void makeFile({ ...makingFile(k, mode ?? extra.ltype), where: `“${f.name}”` }, () => newDocInFolder(sf, me, k, { mode, ...extra, toOpen: true }));
   const open = useOpenFile(f.name);
   const openDoc = (d: SharedDoc, e?: Click) => { if (!openDocPicture(d, shown, e)) open(`/doc/${d.id}`, e); };
   const [note, setNote] = useState('');
@@ -128,7 +131,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
             {shown.map((d) => (
               <FileTile key={d.id} id={d.id} name={d.title} picks={picks} menu={() => menuFor(d)}
                 icon={<FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={20} />}
-                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />}
+                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d), page: pageOfFile(d) }} />}
                 note={[d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind], d.updatedAt?.toMillis ? ago(d.updatedAt.toMillis()) : ''].filter(Boolean).join(' · ')} />
             ))}
           </div>

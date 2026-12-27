@@ -238,12 +238,12 @@ html[data-theme='dark'] .cnb-text .cnb-theirs { background: color-mix(in srgb, v
 
 /* On the class's page: the notebook has the room the lists of lessons had. */
 .cw-page.is-notebook.is-notebook { display: flex; flex-direction: column; gap: 16px; padding-bottom: 16px !important; overflow: hidden; }
-/* The cover stays, so the tabs are where they were: on a low screen the page scrolls to give the notebook its room. */
+/* On a low screen the page scrolls to give the notebook its room. */
 .cw-page.is-notebook > .cnb { flex: 1 1 0; min-height: 0; }
 html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; height: max(100dvh, 800px); min-height: 0; }
 
 @media (max-width: 640px) {
-  .cw-page.is-notebook > .cw-cover { display: none; } html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
+  html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
   .cnb { border-radius: 12px; }
   .cw-page.is-notebook.is-notebook { padding-inline: 8px !important; }
   .cnb-bar-top { gap: 4px; padding: 0 8px; }
@@ -277,3 +277,22 @@ html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; hei
   .versions-dialog:has(.cnb-old) .versions-list { max-height: 144px; }
   .versions-dialog:has(.cnb-old) .versions-preview { height: 50vh; border-left: 0; border-top: 1px solid var(--hair); }
 }
+
+/* A learner's phone (PhoneNotebook.tsx): the lists have the screen, then the page does, as a sheet of paper under one row. */
+html:root .shell.shell:has(> .cw-page > .cnb.is-phone) { height: 100dvh; scrollbar-gutter: auto; } html:root .shell.shell:has(> .cw-page > .cnb.is-phone:not(.has-panel)) { padding: 0; } .shell:has(> .cw-page > .cnb.is-phone)::after { display: none !important; }
+html:root .cw-page.is-notebook.is-notebook:has(> .cnb.is-phone) { scrollbar-gutter: auto; padding: 0 !important; margin: 0 !important; }
+.cnb.is-phone { border: 0; border-radius: 0; background: none; }
+.cnb.is-phone .cnb-main[hidden] { display: none; }
+.cnb.is-phone .cnb-slide { position: static; flex: 1; width: auto; box-shadow: none; animation: none; }
+.cnb.is-phone .cnb-slide > nav { padding: 8px 16px; background: none; } .cnb.is-phone .cnb-slide :is(.cnb-section, .cnb-page) { min-height: 52px; font-size: 16px; } .cnb.is-phone .cnb-slide .cnb-more { width: 44px; height: 44px; margin-top: -22px; }
+.cnb.is-phone .cnb-scroll { margin: 12px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); border: 1px solid var(--hair); border-bottom: 0; border-radius: 16px 16px 0 0; }
+.cnb.is-phone:has(.wbar) .cnb-view { margin-bottom: 56px; } .cnb.is-phone:has(.cnb-draw) .cnb-view { margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
+.cnb-draw { position: fixed; inset: auto 0 0; z-index: 58; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
+.cnb .cnb-draw .cnb-tools.ne-bar { margin: 0; }
+html:root .wbar .cnb-to-card { grid-auto-flow: row; }
+.cnb-add-row { display: flex; gap: 8px; padding: 12px 0 0; border-top: 1px solid var(--hair); } .cnb-add-row + .cnb-add-row { border-top: 0; padding-top: 8px; }
+html:root .cnb-add-row .cnb-tag { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 60px; padding: 0 4px; border: 1px solid var(--hair-strong); border-radius: 12px; color: var(--ink); font: 500 13px/1.2 var(--sans); }
+html:root .cnb-add-row .cnb-tag.on { border-color: var(--ink); background: var(--menu-hover); }
+html:root .cnb-add-row.cnb-tools .tool { min-width: 48px; height: 48px; }
+.cnb-set-sheet .tp-title { display: none; } .cnb-set-sheet .cnb-swatches { grid-template-columns: repeat(auto-fill, 44px); } .cnb-set-sheet .cnb-swatches .cnb-dot { width: 44px; height: 44px; } .cnb-set-sheet .cnb-g .tool { min-width: 48px; height: 48px; }
+@media (hover: none) and (pointer: coarse) { .cnb.is-phone .cnb-find { top: 4px; right: 8px; width: calc(100% - 16px); } .cnb.is-phone .cnb-find-row input { height: 44px; font-size: 16px; } }

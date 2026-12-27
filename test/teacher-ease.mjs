@@ -119,8 +119,8 @@ try {
     await w.getByLabel(/teach it.*: day$/).fill('2099-05-04'); // the day is enough
     await shot('hub');
     await w.locator('.btn.primary').click();
-    await w.getByText('It’s in ').first().waitFor();
-    assert.match(await w.innerText(), /for Mon,? 4 May/);
+    const done = p.locator('.fj li[data-state="done"]'); await done.getByText('It’s in ').waitFor();
+    assert.match(await done.innerText(), /for Mon,? 4 May/);
     const at = await p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).filter((d) => d?.schedule?.at).map((d) => new Date(d.schedule.at).getFullYear()));
     assert.ok(at.includes(2099), `no lesson is set for that day: ${at}`);
     await shot('hub-done');
@@ -173,8 +173,8 @@ try {
     await shot('send-copy');
     await w.getByRole('button', { name: 'Send a copy' }).click();
     await w.getByText(/Sent to .* yours stays the same/).waitFor();
-    const sent = await p.evaluate(() => { const all = JSON.parse(localStorage.mockfs); return { role: Object.values(all['sharedDocs/easelesson'].members)[0], text: Object.values(all).map((d) => d?.text).find((t) => /easelesson\?copy/.test(t ?? '')) }; });
-    assert.equal(sent.role.role, 'view'); assert.ok(sent.text, 'the message carries the link that asks');
+    const sent = await p.evaluate(() => { const all = JSON.parse(localStorage.mockfs); return { role: Object.values(all['sharedDocs/easelesson'].members)[0], card: Object.values(all).find((d) => d?.file?.id === 'easelesson')?.file }; });
+    assert.equal(sent.role.role, 'view'); assert.equal(sent.card?.copy, true, 'the message carries the lesson, to take a copy of');
     await p.evaluate((m) => { const a = JSON.parse(localStorage.mockauth); a[m.uid] ??= { uid: m.uid, email: `${m.uid}@example.com`, displayName: m.name, password: 'x' }; localStorage.mockauth = JSON.stringify(a); sessionStorage.setItem('mockuid', m.uid); }, mate);
     await p.goto(`${B}/doc/easelesson?copy`);
     const ask = p.getByRole('dialog', { name: 'Make a copy' }); await ask.waitFor();
