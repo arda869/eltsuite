@@ -38,7 +38,7 @@ export function ShowInClass({ of, list, start, title, onClose }: { of: CopyOf; l
     was.current = document.activeElement;
     root.current?.focus();
     void root.current?.requestFullscreen?.().catch(() => { /* it fills the window instead */ });
-    const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === ' ' && (e.target as HTMLElement).closest('button')) return; if (act.current(e.key)) { e.preventDefault(); e.stopPropagation(); } };
+    const key = (e: KeyboardEvent) => { if (document.querySelector('.timer-fill[open]') || (e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === ' ' && (e.target as HTMLElement).closest('button')) return; if (act.current(e.key)) { e.preventDefault(); e.stopPropagation(); } };
     const left = () => { if (!document.fullscreenElement && full) onClose(); };
     let full = false;
     const on = () => { if (document.fullscreenElement) full = true; else left(); };
@@ -60,7 +60,7 @@ export function ShowInClass({ of, list, start, title, onClose }: { of: CopyOf; l
         {count > 0 && <><i /><button type="button" className="main" disabled={next < 0} onClick={() => show(next)}><span>{next < 0 ? 'All shown' : `Show answer ${next + 1}`}</span></button><button type="button" disabled={next < 0} onClick={() => setOpen((s) => ({ ...s, [ex.key]: count }))}><span>Show all</span></button><button type="button" disabled={!shown.size} onClick={cover}><span>Cover again</span></button></>}
         <i />
         <button type="button" aria-pressed={ink !== 'off'} className={ink !== 'off' ? 'on' : ''} onClick={() => setInk(ink === 'off' ? 'pen' : 'off')}><Ic n="draw" /> <span>Draw</span></button>
-        <span className="sic-timer"><button type="button" aria-expanded={menu} className={menu || timer ? 'on' : ''} onClick={() => setMenu(!menu)}><Ic n="clock" /> <span>Timer</span></button>{menu && <TimerMenu running={!!timer} up={!!timer?.up} onStart={(s) => { setTimer({ endsAt: Date.now() + s * 1000, total: s } as LiveState['timer']); setMenu(false); }} onCountUp={() => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setMenu(false); }} onAdd={() => setTimer((t) => t && { ...t, endsAt: t.endsAt + 60_000 })} onStop={() => { setTimer(undefined); setMenu(false); }} />}</span>
+        <span className="sic-timer"><button type="button" aria-expanded={menu} className={menu || timer ? 'on' : ''} onClick={() => setMenu(!menu)}><Ic n="clock" /> <span>Timer</span></button>{menu && <TimerMenu timer={timer} running={!!timer} up={!!timer?.up} onStart={(s) => { setTimer({ endsAt: Date.now() + s * 1000, total: s } as LiveState['timer']); setMenu(false); }} onCountUp={() => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setMenu(false); }} onAdd={() => setTimer((t) => t && { ...t, endsAt: t.endsAt + 60_000 })} onStop={() => { setTimer(undefined); setMenu(false); }} />}</span>
         <i />
         <button type="button" onClick={onClose}><span>Stop showing</span></button>
       </footer>

@@ -3,11 +3,11 @@
 // the class page and from Reports → To mark.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getDoc } from 'firebase/firestore';
+import { getDoc, getDocs, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import type { ClassDoc } from '../lib/classes';
-import { namesOf, pieceId, pieceName, type Piece } from '../lib/markWork';
-import { loadKey, openCopy, taskRef, type AnswerDoc, type AnswerKey, type Task } from '../lib/tasks';
+import { inOrder, namesOf, pieceId, pieceName, type Piece } from '../lib/markWork';
+import { loadKey, openCopy, taskRef, tasksCol, type AnswerDoc, type AnswerKey, type Task } from '../lib/tasks';
 import { bodyRef } from '../lib/privateBodyRef';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnswerWindow } from './LivePanel';
@@ -22,14 +22,22 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   // A recording has a page of its own, where the teacher listens, writes and sends. The rest goes one after another here.
   const alone = reading ? null : start && onlySay(start.answer), to = alone ? sayPage(c.id, start!.answer, alone) : '', navigate = useNavigate();
   useEffect(() => { if (to) navigate(to); }, [to]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [list] = useState(() => (reading ? pieces : pieces.filter((p) => !onlySay(p.answer))));
+  const [list, setList] = useState(() => (reading ? pieces : pieces.filter((p) => !onlySay(p.answer))));
   const [at, setAt] = useState(() => Math.max(0, start && !alone ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
+  // One learner's answers in a lesson are read in the lesson's order, first task first.
+  const [sorting, setSorting] = useState(!!reading && list.length > 1);
+  useEffect(() => {
+    if (!sorting) return;
+    let on = true;
+    void getDocs(query(tasksCol(c.id, list[0].item.id), orderBy('order'))).then((s) => { if (on) setList((l) => inOrder(l, s.docs.map((d) => d.id))); }).catch((e) => console.error(e)).finally(() => { if (on) setSorting(false); });
+    return () => { on = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const piece = to ? undefined : list[at];
   const [loaded, setLoaded] = useState<{ id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> } | null>(null);
   const [error, setError] = useState(false), [attempt, setAttempt] = useState(0);
   const notes = useAnnotations(c.id, piece?.taskId ?? '', { teacher: true });
   useEffect(() => {
-    if (!piece) return;
+    if (!piece || sorting) return;
     let on = true;
     setError(false);
     void (async () => {
@@ -42,7 +50,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
       if (on) setLoaded({ id: piece.taskId, title: data?.title ?? '', asks: data?.instructions ?? '', content: split.content, key: split.key, exam: { exam: data?.exam, examReleased: data?.examReleased } });
     })().catch((e) => { console.error(e); if (on) setError(true); });
     return () => { on = false; };
-  }, [c.id, piece?.item.id, piece?.taskId, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c.id, piece?.item.id, piece?.taskId, attempt, sorting]); // eslint-disable-line react-hooks/exhaustive-deps
   const answer = useMemo(() => piece && (answers.find((a) => a.taskId === piece.taskId && a.learnerUid === piece.learner.authUid) ?? piece.answer), [answers, piece]);
   if (!piece || !answer) return null;
   // A handed-in exam can be opened again from here (the whole lesson, or this task when the task is the exam).

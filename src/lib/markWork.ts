@@ -33,3 +33,8 @@ export function piecesToMark(answers: AnswerDoc[], items: Item[], learners: Lear
 }
 
 export const pieceId = (p: Pick<Piece, 'learner' | 'taskId'>) => `${p.taskId}_${p.learner.authUid}`;
+/** Pieces in the order of the lesson's tasks. One whose task isn't in the lesson any more comes last. */
+export function inOrder<T extends Pick<Piece, 'taskId'>>(list: T[], taskIds: string[]): T[] {
+  const at = (p: T) => { const i = taskIds.indexOf(p.taskId); return i < 0 ? taskIds.length : i; };
+  return [...list].sort((a, b) => at(a) - at(b));
+}

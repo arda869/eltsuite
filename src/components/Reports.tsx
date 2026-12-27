@@ -19,6 +19,7 @@ import { monthNumbers } from '../lib/classList';
 import { namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { EXAM_MARKER } from '../lib/needs';
 import { textOf } from '../lib/tasks';
+import { useGameScores } from '../lib/gameScores';
 import { useSpokenWork, withSpokenWork } from '../lib/spokenWork';
 import { useAuth } from '../lib/auth';
 import { showUndo } from './UndoToast';
@@ -51,8 +52,8 @@ function Pct({ v }: { v: number | null }) {
 }
 
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
-function Cell({ v, late, status, toMark }: { v: number | null; late?: boolean; status: Status; toMark?: number }) {
-  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : STATUS_LABEL[status]}</span>;
+function Cell({ v, late, status, toMark, game }: { /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; late?: boolean; status: Status; toMark?: number }) {
+  if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
 }
 
@@ -61,6 +62,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const attendance = useAttendance(c.id);
   // Speaking leaves no answer to read or mark: it counts in the results only.
   const spoken = useSpokenWork(c.id, all, attendance), answers = useMemo(() => withSpokenWork(kept, spoken), [kept, spoken]);
+  const gameScore = useGameScores(c.id, kept);
   const mistakes = useMistakes(c.id, undefined, true);
   const [view, setView] = useState<'class' | 'mark' | 'learner' | 'item' | 'attendance' | 'mistakes' | 'discussion'>(initialItem ? 'item' : start ?? 'class');
   const [learnerId, setLearnerId] = useState('');
@@ -88,9 +90,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const [reading, setReading] = useState<Piece[] | null>(null);
   const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? kept.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
     .sort((a, b) => (a.submittedAt ?? 0) - (b.submittedAt ?? 0) || a.taskId.localeCompare(b.taskId)).map((answer) => ({ item, learner, taskId: answer.taskId, answer, again: false }));
-  const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode) => {
+  const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode, game = '') => {
     const pieces = answersIn(item, learner);
-    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? statusText(r) : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
+    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
   const inClass = (uid: string) => timeInClass(attendance, uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
@@ -267,7 +269,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                       <td><Pct v={avg(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
-                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} toMark={r.toMark} />)}</td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>

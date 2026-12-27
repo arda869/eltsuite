@@ -1,4 +1,5 @@
 import { clockText } from '../lib/roomPlan';
+import { lockKeys } from '../lib/keys';
 import { LearnerNews } from './LearnerNews';
 import { TaskRenderer } from './TaskRenderer';
 import { ActivityStage } from '../communicative/ActivityStage';
@@ -21,10 +22,35 @@ export const REACTIONS: { key: Reaction; icon: string; label: string }[] = [
   { key: 'clap', icon: 'clap', label: 'Well done' },
 ];
 
-// Countdown everyone sees.
+// The time over the whole board, for a class at the back of the room. A click or Escape brings the small one back.
+function BigTime({ children, tone, onClose }: { children: string; tone: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null), close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    ref.current?.showModal();
+    // Escape is only for this: not for leaving full screen too, where the browser lets a page have the key.
+    lockKeys(['Escape']);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close.current(); } };
+    window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('keydown', key, true); lockKeys(); };
+  }, []);
+  return (
+    <dialog ref={ref} className={'timer-fill' + tone} aria-label="Timer" onCancel={(e) => { e.preventDefault(); onClose(); }} onKeyDown={(e) => e.stopPropagation()}>
+      <button type="button" autoFocus aria-label="Make the time small again" onClick={onClose}>
+        <span role="timer" aria-live="off" style={{ ['--n' as string]: children.length }}>{children}</span>
+      </button>
+    </dialog>
+  );
+}
+
+// Countdown everyone sees. The teacher's, on the board, fills the board when it is clicked.
 export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']; onStop?: () => void; onAdd?: () => void }) {
   const [now, setNow] = useState(serverNow());
   const rang = useRef(false);
+  const [big, setBig] = useState(false);
+  useEffect(() => { if (!timer) setBig(false); }, [!timer]);
+  const small = (ring: ReactNode, body: ReactNode) => (onStop ? <button type="button" className="timer-grow" aria-label="Fill the board with the time" data-tip="Fill the board" onClick={() => setBig(true)}>{ring}{body}</button> : <>{ring}{body}</>);
+  const large = (text: string, tone = '') => big && <BigTime tone={tone} onClose={() => setBig(false)}>{text}</BigTime>;
   useEffect(() => {
     if (!timer) return;
     rang.current = false;
@@ -39,14 +65,17 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
     const mm = Math.floor((el % 3600) / 60);
     return (
       <div className="timer-card up" role="timer" aria-live="off" aria-label={`${mm} minutes ${el % 60} seconds so far`}>
-        <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
-          <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
-          <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${((el % 60) / 60) * C2} ${C2}`} transform="rotate(-90 24 24)" strokeLinecap="round" />
-        </svg>
-        <span className="timer-body">
-          <span className="timer-text">{h ? `${h}:${String(mm).padStart(2, '0')}` : mm}:{String(el % 60).padStart(2, '0')}</span>
-          <span className="timer-sub">counting up</span>
-        </span>
+        {small(
+          <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
+            <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${((el % 60) / 60) * C2} ${C2}`} transform="rotate(-90 24 24)" strokeLinecap="round" />
+          </svg>,
+          <span className="timer-body">
+            <span className="timer-text">{h ? `${h}:${String(mm).padStart(2, '0')}` : mm}:{String(el % 60).padStart(2, '0')}</span>
+            <span className="timer-sub">counting up</span>
+          </span>,
+        )}
+        {large(clockText(el * 1000))}
         {onStop && (
           <span className="timer-acts">
             <button type="button" onClick={onStop} data-tip="Stop" aria-label="Stop">
@@ -68,15 +97,18 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
   const C = 2 * Math.PI * 20;
   return (
     <div className={'timer-card' + (left === 0 ? ' done' : s <= 10 ? ' soon' : '')} role="timer" aria-live="off" aria-label={left === 0 ? 'Time is up' : `${Math.floor(s / 60)} minutes ${s % 60} seconds left`}>
-      <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
-        <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${pct * C} ${C}`} transform="rotate(-90 24 24)" strokeLinecap="round" style={{ transition: 'stroke-dasharray 0.25s linear' }} />
-        {left === 0 && <path d="M17 24.5l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
-      </svg>
-      <span className="timer-body">
-        <span className="timer-text">{left === 0 ? 'Time’s up' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>
-        <span className="timer-sub">{left === 0 ? 'Well done' : `of ${Math.round(timer.total / 60) >= 1 ? `${Math.round(timer.total / 60)} min` : `${timer.total} s`}`}</span>
-      </span>
+      {small(
+        <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="20" fill="none" stroke="#ece9e4" strokeWidth="5" />
+          <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="5" strokeDasharray={`${pct * C} ${C}`} transform="rotate(-90 24 24)" strokeLinecap="round" style={{ transition: 'stroke-dasharray 0.25s linear' }} />
+          {left === 0 && <path d="M17 24.5l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+        </svg>,
+        <span className="timer-body">
+          <span className="timer-text">{left === 0 ? 'Time’s up' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>
+          <span className="timer-sub">{left === 0 ? 'Well done' : `of ${Math.round(timer.total / 60) >= 1 ? `${Math.round(timer.total / 60)} min` : `${timer.total} s`}`}</span>
+        </span>,
+      )}
+      {large(left === 0 ? 'Time’s up' : clockText(left), left === 0 ? ' done' : s <= 10 ? ' soon' : '')}
       {(onAdd || onStop) && (
         <span className="timer-acts">
           {onAdd && left > 0 && (
@@ -96,7 +128,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
 }
 
 // Teacher: choose any length (minutes and seconds) or count up.
-export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { running: boolean; up: boolean; onStart: (secs: number) => void; onCountUp: () => void; onAdd: () => void; onStop: () => void }) {
+export function TimerMenu({ timer, running, up, onStart, onCountUp, onAdd, onStop }: { timer?: LiveState['timer']; running: boolean; up: boolean; onStart: (secs: number) => void; onCountUp: () => void; onAdd: () => void; onStop: () => void }) {
   const saved = (() => {
     try {
       return Number(localStorage.getItem('ll.timerSecs')) || 300;
@@ -120,6 +152,22 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
     }
     onStart(secs);
   };
+  const quick = (
+    <span className="tm-quick" role="group" aria-label="Start a timer of">
+      {[1, 2, 5, 10].map((m) => <button key={m} type="button" className="btn small-btn" onClick={() => start(m * 60)}>{m} min</button>)}
+    </span>
+  );
+  // While it runs, the time and what changes it stand where Start was, so nobody starts it again by mistake.
+  if (running) return (
+    <div className="timer-menu" role="dialog" aria-label="Timer">
+      {quick}
+      <span className="timer-running">
+        <TimerLeft timer={timer} quiet />
+        {!up && <button type="button" className="btn" onClick={onAdd}>+1 min</button>}
+        <button type="button" className="btn primary" aria-label={`Stop the ${up ? 'stopwatch' : 'timer'}`} onClick={onStop}>Stop</button>
+      </span>
+    </div>
+  );
   return (
     <div className="timer-menu" role="dialog" aria-label="Timer">
       <span className="seg small-seg" role="tablist">
@@ -132,9 +180,7 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
       </span>
       {mode === 'down' ? (
         <>
-          <span className="tm-quick" role="group" aria-label="Start a timer of">
-            {[1, 2, 5, 10].map((m) => <button key={m} type="button" className="btn small-btn" onClick={() => start(m * 60)}>{m} min</button>)}
-          </span>
+          {quick}
           <div className="tm-set">
             <span className="tm-unit">
               <button type="button" aria-label="One minute less" onClick={() => setMin((m) => clampMin(m - 1))}>
@@ -170,18 +216,6 @@ export function TimerMenu({ running, up, onStart, onCountUp, onAdd, onStop }: { 
             Start counting up
           </button>
         </>
-      )}
-      {running && (
-        <span className="timer-running">
-          {!up && (
-            <button type="button" className="btn small-btn" onClick={onAdd}>
-              + 1 min
-            </button>
-          )}
-          <button type="button" className="btn small-btn" onClick={onStop}>
-            Stop the {up ? 'stopwatch' : 'timer'}
-          </button>
-        </span>
       )}
     </div>
   );

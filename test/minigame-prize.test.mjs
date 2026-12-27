@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 // The rules of Top prize and Double or nothing: the answers, the steps, the helps, the pile, and playing it together.
-const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/prizeRules.ts'; export { noteOf } from './src/minigames/prizeKinds.ts'; export { newMini, playable } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { placeDoc, unfair, withPlace } from './src/minigames/dress.ts'; export { minigameOnPaper } from './src/minigames/paper.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', write: false, platform: 'node', loader: { '.webp': 'dataurl', '.css': 'empty' } });
+const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/prizeRules.ts'; export { gameScore } from './src/minigames/report.ts'; export { noteOf } from './src/minigames/prizeKinds.ts'; export { newMini, playable } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { placeDoc, unfair, withPlace } from './src/minigames/dress.ts'; export { minigameOnPaper } from './src/minigames/paper.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', write: false, platform: 'node', loader: { '.webp': 'dataurl', '.css': 'empty' } });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
 const lines = (n) => Array.from({ length: n }, (_, i) => ({ w: `right${i} | bad${i} | wrong${i} | no${i}`, c: `Question ${i} ___` }));
 const mini = (game, items = lines(10), settings = {}) => ({ ...m.newMini(game), items, settings: { ...m.newMini(game).settings, shuffle: false, lives: 0, ...settings } });
@@ -102,4 +102,10 @@ test('formatting is kept with each answer in its place, and typing in one box le
   it = m.withPlace(it, 0, 'had gone', null, m.withPart); assert.equal(it.w, 'had gone | goes | gone'); assert.deepEqual(m.placeDoc(it, 1), bold('goes'));
   it = m.withPlace(it, 3, 'a/b', bold('a|b'), m.withPart); assert.equal(it.w, 'had gone | goes | gone | a/b'); assert.deepEqual(m.placeDoc(it, 3), bold('a/b')); assert.deepEqual(m.placeDoc(it, 1), bold('goes'));
   it = m.withPlace(it, 1, 'goes', null, m.withPart); it = m.withPlace(it, 3, 'a/b', null, m.withPart); assert.ok(!it.rich, 'plain words keep a document');
+});
+test('the score in a table of results: how many were right, points where a game has points, and nothing for one not played', () => {
+  const g = mini('ladder'), said = (p) => ({ mini: p });
+  assert.equal(m.gameScore(g, said(run(g, ['R', 'R', 'W']).p)), '2 of 10'); assert.equal(m.gameScore(g, said(run(g, ['W']).p)), '0 of 10');
+  assert.equal(m.gameScore(g, undefined), ''); assert.equal(m.gameScore(g, said(m.newPlay('a', 0))), '');
+  const words = { ...m.newMini('bridge'), items: [{ w: 'cat', c: 'miaow' }, { w: 'dog', c: 'woof' }] }; assert.equal(m.gameScore(words, said({ ...m.newPlay('a', 0), a: { 0: { r: 1 }, 1: { r: 1, n: 1 } }, d: 1 })), '30 points');
 });

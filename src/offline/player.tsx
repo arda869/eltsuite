@@ -193,7 +193,7 @@ function Player({ data }: { data: OfflinePackage }) {
         <div className="right offline-acts">
           <span className="offline-timer">
             <IconBtn icon="timer" label={timerOn ? 'Timer (T) · on' : 'Timer (T)'} active={timerOn || timerOpen} aria-expanded={timerOpen} onClick={() => setTimerOpen((o) => !o)} />
-            {timerOpen && <TimerMenu running={timerOn} up={!!timer?.up} onStart={startTimer} onCountUp={countUp} onAdd={addMinute} onStop={stopTimer} />}
+            {timerOpen && <TimerMenu timer={timer} running={timerOn} up={!!timer?.up} onStart={startTimer} onCountUp={countUp} onAdd={addMinute} onStop={stopTimer} />}
           </span>
           <IconBtn icon="fullscreen" label="Full screen (F)" onClick={() => fullScreen(true)} />
           <button type="button" className="btn offline-about-btn" aria-haspopup="dialog" aria-label="About this lesson" onClick={() => setAbout(true)}>

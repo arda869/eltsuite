@@ -18,6 +18,13 @@ html:root .mini-answers li { display: grid; grid-template-columns: 20px minmax(0
 .is-wrong > .mini-mark { background: var(--wrong); box-shadow: none; }
 .is-now > .mini-mark { box-shadow: inset 0 0 0 5px var(--accent); }
 .mini-word { overflow-wrap: anywhere; font-weight: 600; }
+/* A quiz: the question, with the answers under it. */
+.is-quiz > .mini-asked { overflow-wrap: anywhere; }
+.is-quiz > .mini-more { grid-column: 3; grid-row: 1; }
+.is-quiz > .mini-word { grid-column: 2 / -1; }
+.is-quiz.is-wrong > .mini-word { order: 1; }
+.is-quiz > .mini-word small { font: 400 13px/20px var(--sans); color: var(--muted); }
+.is-quiz.is-waiting > .mini-asked { color: var(--muted); }
 .is-waiting > .mini-word { color: var(--muted); font-weight: 400; }
 .mini-more { font-size: 13px; color: var(--muted); text-align: right; }
 .mini-tried { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); }
