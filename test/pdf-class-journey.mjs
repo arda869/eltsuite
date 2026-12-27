@@ -30,8 +30,8 @@ async function onPhone(q, name, { writes = false } = {}) {
     else { const v = await look(); await tap(195, v.top + v.high - 30); }
     await whole(`${id}: the page goes back`);
   }
-  // Two fingers, then a double tap.
-  const mid = first.top + first.high * .7;
+  // Two fingers, then a double tap, above the title where no box is.
+  const mid = (await look()).top + 30;
   await touch('touchStart', [150, mid], [240, mid]); for (let i = 1; i <= 6; i++) await touch('touchMove', [150 - i * 12, mid], [240 + i * 12, mid]); await touch('touchEnd');
   await wide((w) => w.wide > 600, 'two fingers make the page larger'); await tap(200, mid); await tap(200, mid); await whole('a double tap shows the whole page');
   await tap(200, mid); await tap(200, mid); await wide((w) => w.wide > 600, 'a double tap goes in'); await tap(200, mid); await tap(200, mid); await whole('and out again');
