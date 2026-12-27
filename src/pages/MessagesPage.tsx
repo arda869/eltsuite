@@ -1,3 +1,6 @@
+import { madeNow } from '../lib/motion';
+import { rowsWillMove } from '../lib/rowMotion';
+import { useLeaving } from '../lib/leaving';
 import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
 import { PeoplePicker, Window, type PersonOption } from '../components/Window';
@@ -740,7 +743,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
         {!m.deleted && m.reactions && Object.values(m.reactions).some((l) => l.length) && (
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
-              <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
+              <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '') + madeNow(m.id + k)} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
                 {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
               </button>
             ))}
@@ -779,6 +782,7 @@ export async function renameTheGroup(c: Chat) {
 }
 export async function leaveTheGroup(c: Chat, me: string) {
   if (!(await ask(`Leave “${chatTitle(c, me)}”? You’ll stop getting its messages. ${leavingMeans(c, me)}`, { ok: 'Leave the group' }))) return false;
+  rowsWillMove('.pp-row');
   await leaveGroup(c, me);
   return true;
 }
@@ -904,7 +908,8 @@ export function MsgSettings({ uid }: { uid: string }) {
   const [sounds, setS] = useState(soundsOn());
   const [appOpen, setAppOpen] = useState(false);
   const prefs = useMsgPrefs(uid || undefined);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
+  useLeaving(menu, open);
   return (
     <span className="msg-set" ref={ref}>
       {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
@@ -912,7 +917,7 @@ export function MsgSettings({ uid }: { uid: string }) {
         <UiIcon name="bell" size={15} />
       </button>
       {open && (
-        <span className="menu msg-set-menu" role="menu">
+        <span ref={menu} className="menu msg-set-menu" role="menu">
           <label className="switch-row">
             <span>
               Sounds

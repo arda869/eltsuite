@@ -15,8 +15,8 @@ const VIEWS = { list: ['viewList', 'A list'], cards: ['viewGrid', 'Cards'], time
 export type FilesView = keyof typeof VIEWS;
 export function ViewSwitch({ views = ['list', 'cards'], value, onPick }: { views?: FilesView[]; value: FilesView; onPick: (v: FilesView) => void }) {
   return (
-    <span className="af-view" role="group" aria-label="Show files as">
-      {views.map((k) => <button key={k} type="button" aria-pressed={value === k} aria-label={VIEWS[k][1]} data-tip={VIEWS[k][1]} onClick={() => onPick(k)}><UiIcon name={VIEWS[k][0]} size={17} /></button>)}
+    <span className="seg af-view" role="group" aria-label="Show files as">
+      {views.map((k) => <button key={k} type="button" aria-pressed={value === k} className={value === k ? 'on' : ''} aria-label={VIEWS[k][1]} data-tip={VIEWS[k][1]} onClick={() => onPick(k)}><UiIcon name={VIEWS[k][0]} size={17} /></button>)}
     </span>
   );
 }

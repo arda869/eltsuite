@@ -307,7 +307,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
       {instead ?? <>
       {tools}
       {notesEditor !== undefined && (
-        <div className="lp-tabs" role="tablist">
+        <div className="seg lp-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'answers'} className={tab === 'answers' ? 'on' : ''} onClick={() => onTab?.('answers')}>
             Live answers
           </button>

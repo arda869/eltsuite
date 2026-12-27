@@ -115,9 +115,8 @@
 .rhe-preview-head>div:first-child { display:flex; flex-direction:column; min-width:0; }
 .rhe-preview-head strong { font:700 15px var(--sans); }
 .rhe-preview-head span { margin-top:2px; color:var(--rh-muted); font:500 11px var(--sans); }
-.rhe-preview-switch { display:flex; flex:none; gap:3px; padding:3px; border:1px solid var(--rh-border); border-radius:9px; background:var(--paper-soft); }
-.rhe-preview-switch button { min-height:30px; padding:0 9px; border:0; border-radius:6px; background:transparent; color:var(--rh-muted); font:700 11px var(--sans); }
-.rhe-preview-switch button.on { background:var(--paper); color:var(--rh-ink); box-shadow:0 1px 4px #00000018; }
+.seg.rhe-preview-switch { flex:none; gap:3px; padding:3px; border:1px solid var(--rh-border); border-radius:9px; }
+.seg.rhe-preview-switch button { min-height:30px; padding:0 9px; font:700 11px var(--sans); }
 .rhe-preview-scroll { height:min(39dvh,350px); min-height:220px; overflow:auto; overscroll-behavior:contain; padding:13px; border:1px solid var(--rh-border); border-radius:11px; background:var(--paper-soft); }
 .rhe-preview-paper,.rhe-preview-learner { min-width:0; padding:19px; background:var(--paper); color:var(--rh-ink); box-shadow:0 4px 20px #302e2814; }
 .rhe-preview-paper { min-height:430px; aspect-ratio:210/297; }
@@ -164,7 +163,7 @@
 }
 .rhe-visibility{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:20px 0;padding:15px 17px;border:1px solid var(--rh-border);border-radius:11px;background:var(--paper-soft)}
 .rhe-visibility strong,.rhe-visibility span{display:block}.rhe-visibility strong{font:700 13px var(--sans)}.rhe-visibility div>span{margin-top:4px;max-width:520px;color:var(--rh-muted);font:500 12px/1.4 var(--sans)}
-.rhe-visibility button{display:flex;align-items:center;width:44px;height:26px;flex:none;padding:3px;border:0;border-radius:99px;background:#b6b6af;transition:background .18s ease}.rhe-visibility button.on{background:var(--rh-olive)}.rhe-visibility button span{width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .18s ease}.rhe-visibility button.on span{transform:translateX(18px)}
+.rhe-visibility button{display:flex;align-items:center;width:44px;height:26px;flex:none;padding:3px;border:0;border-radius:99px;background:#b6b6af;transition:background var(--t-show) var(--e-move)}.rhe-visibility button.on{background:var(--rh-olive)}.rhe-visibility button span{width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform var(--t-move) var(--e-move)}.rhe-visibility button.on span{transform:translateX(18px)}
 
 /* Activity editor, 2026-11 feedback: a one-line header, then the page on the left and the editor on
    the right (as in Classes). The side panel folds away and the preview / editor split can be dragged. */
@@ -239,7 +238,7 @@
 .rhe-identity-step h3 { display:flex; align-items:center; gap:10px; margin:0; font:600 18px var(--serif); }
 .rhe-identity-step h3 span { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--rh-olive); color:#fff !important; font:800 12px var(--sans); }
 .rhe-identity-drops { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:12px; }
-.rhe-drop { position:relative; display:flex; align-items:flex-end; min-height:150px; overflow:hidden; border:1.5px dashed var(--field-line,#8c867e); border-radius:14px; background:var(--paper-soft); cursor:pointer; transition:border-color .15s,background .15s; }
+.rhe-drop { position:relative; display:flex; align-items:flex-end; min-height:150px; overflow:hidden; border:1.5px dashed var(--field-line,#8c867e); border-radius:14px; background:var(--paper-soft); cursor:pointer; transition:border-color var(--t-show) var(--e-move),background var(--t-show) var(--e-move); }
 .rhe-drop:hover,.rhe-drop:focus-within { border-color:var(--rh-olive); background:color-mix(in srgb,var(--rh-olive) 8%,var(--paper)); }
 .rhe-drop img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .rhe-drop.has { border-style:solid; }

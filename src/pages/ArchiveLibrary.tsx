@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { Avatar } from '../components/avatars';
 import { MoreButton } from '../components/MoreButton';
@@ -252,7 +253,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
   const open = useOpenFile(from);
   const [moving, setMoving] = useState<SharedDoc | null>(null);
   // What the move changed for the people in the folder, with Undo.
-  const move = (d: SharedDoc, to: SharedFolder | null) => void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}” just now. It’s still where it was. Check your connection and try again.`));
+  const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}” just now. It’s still where it was. Check your connection and try again.`)));
   const menuFor = (d: SharedDoc): MenuItem[] => {
     const shared = d.owner !== uid;
     return [
@@ -262,7 +263,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
       'sep',
       ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
       ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : []),
-      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.')) } as MenuItem] : []),
+      ...(!shared ? ['sep' as MenuItem, { label: 'Delete', icon: 'trash', danger: true, onClick: () => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), () => tell('We couldn’t delete that just now. Check your connection and try again.'))) } as MenuItem] : []),
     ];
   };
   return (

@@ -1,3 +1,4 @@
+import { E, T, lessMotion } from '../lib/motion';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -12,8 +13,7 @@ import { zoomOf } from '../lib/zoom';
 export const nodeAtSafe = (doc: PMNode, pos: number | null | undefined): PMNode | null =>
   typeof pos === 'number' && pos >= 0 && pos < doc.content.size ? doc.nodeAt(pos) : null;
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EASE = 'cubic-bezier(.2, .8, .3, 1)';
+const calm = () => lessMotion();
 const START = 4; // how far the pointer moves before a press becomes a drag
 const ROOM = 26; // how far the parts below the landing place move down
 const EDGE = 56; // near the top or bottom edge, the page scrolls
@@ -107,7 +107,7 @@ export function dragBlock(editor: Editor, at: number, press: Press, { now = fals
     const start = getComputedStyle(el).translate;
     was?.a.cancel();
     // The animation API, not styles: the editor watches its own markup and would draw the part again.
-    const a = el.animate([{ translate: start === 'none' ? '0 0' : start }, { translate: `0 ${to}px` }], { duration: calm() ? 0 : 170, easing: EASE, fill: 'forwards' });
+    const a = el.animate([{ translate: start === 'none' ? '0 0' : start }, { translate: `0 ${to}px` }], { duration: calm() ? 0 : T.move, easing: E.move, fill: 'forwards' });
     moved.set(el, { y: to, a });
   };
 
@@ -190,7 +190,7 @@ export function dragBlock(editor: Editor, at: number, press: Press, { now = fals
     document.body.append(hole, line, card);
     document.body.classList.add('is-dragging-block');
     card.style.transform = `translate(${x + 14}px, ${y - 20}px)`;
-    if (!calm()) card.animate([{ opacity: 0, scale: '1.06', rotate: '0deg' }, { opacity: 1, scale: '1', rotate: '1.2deg' }], { duration: 180, easing: EASE });
+    if (!calm()) card.animate([{ opacity: 0, scale: '1.02', rotate: '0deg' }, { opacity: 1, scale: '1', rotate: '1.2deg' }], { duration: T.show, easing: E.out });
     again();
   };
   const move = (e: PointerEvent) => {
@@ -225,11 +225,11 @@ export function dragBlock(editor: Editor, at: number, press: Press, { now = fals
     for (const [el, top] of before) {
       if (el === mine || !el.isConnected) continue;
       const by = (top - el.getBoundingClientRect().top) / z;
-      if (Math.abs(by) > 1) el.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: 220, easing: EASE });
+      if (Math.abs(by) > 1) el.animate([{ translate: `0 ${by}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move });
     }
     if (!mine) return;
     const r = mine.getBoundingClientRect();
-    mine.animate([{ translate: `${(cardAt.left - r.left) / z}px ${(cardAt.top - r.top) / z}px`, scale: '.9', opacity: 0.5, transformOrigin: '0 0' }, { translate: '0 0', scale: '1', opacity: 1, transformOrigin: '0 0' }], { duration: 260, easing: EASE });
+    mine.animate([{ translate: `${(cardAt.left - r.left) / z}px ${(cardAt.top - r.top) / z}px`, scale: '.9', opacity: 0.5, transformOrigin: '0 0' }, { translate: '0 0', scale: '1', opacity: 1, transformOrigin: '0 0' }], { duration: T.pane, easing: E.out });
   };
   const partsNow = () => new Map(Array.from(view.dom.querySelectorAll<HTMLElement>(':scope > *, .subtask-node .st-ed-body > * > *')).map((el) => [el, el.getBoundingClientRect().top]));
   const cancel = () => {

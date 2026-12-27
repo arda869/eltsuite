@@ -1,6 +1,6 @@
 /* The notes after a paste (PasteNotes.tsx): what stayed as it was typed, and what to write instead. */
 .paste-notes-wrap { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 8990; width: min(560px, calc(100vw - 32px)); pointer-events: none; }
-.paste-notes { pointer-events: auto; box-sizing: border-box; max-height: min(320px, 50vh); overflow: auto; padding: 12px 16px 16px; border: 1px solid var(--hair-strong, #d9d6d1); border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #262420); box-shadow: 0 12px 32px rgba(38, 36, 32, .18); font: 14px/1.45 var(--sans, Karla, Arial, sans-serif); animation: paste-notes-in .16s ease-out; }
+.paste-notes { pointer-events: auto; box-sizing: border-box; max-height: min(320px, 50vh); overflow: auto; padding: 12px 16px 16px; border: 1px solid var(--hair-strong, #d9d6d1); border-radius: 12px; background: var(--paper, #fff); color: var(--ink, #262420); box-shadow: 0 12px 32px rgba(38, 36, 32, .18); font: 14px/1.45 var(--sans, Karla, Arial, sans-serif); animation: paste-notes-in var(--t-show) var(--e-out); }
 .paste-notes header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .paste-notes header button { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #66615b); cursor: pointer; }
 .paste-notes header button:hover, .paste-notes header button:focus-visible { background: var(--selected, #f1f0ed); color: var(--ink, #262420); }

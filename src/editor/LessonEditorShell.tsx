@@ -25,15 +25,16 @@ type ShellProps = {
   resizeLeft?: boolean;
   resizeRight?: boolean;
   teaching?: boolean;
+  /** The class is looking at it: nothing in it moves. */ still?: boolean;
 };
 
 const TEACHING_PANES = { ...PANE_WIDTHS, right: 260 };
 /** All three lesson destinations share pane ordering, widths and resize behaviour. */
-export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, teaching = false }: ShellProps) {
+export function LessonEditorShell({ context, className = '', panels, outline, settings, children, overlays, resizeLeft = true, resizeRight = true, teaching = false, still }: ShellProps) {
   // The right-hand pane holds the task's settings and the chosen element's tab: 300 px unless the teacher sets it.
   // While teaching it lists learners and answers, and the task needs the room.
   const panes = usePaneWidths(teaching ? TEACHING_PANES : PANE_WIDTHS);
-  return <div className={`lesson-editor-shell lesson-layout ${className}`} data-editor-context={context} style={panes.style}>
+  return <div className={`lesson-editor-shell lesson-layout ${className}`} data-editor-context={context} data-still={still ? '' : undefined} style={panes.style}>
     {outline}
     {panels.left && !panels.compact && resizeLeft && <PaneResizer side="left" width={panes.widths.left} onWidth={width => panes.set('left', width)} onReset={() => panes.reset('left')} />}
     {children}

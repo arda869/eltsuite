@@ -19,7 +19,7 @@
 .gs-hide:hover { color: var(--ink); }
 .gs-hide.primary { border-color: transparent; background: var(--accent-text); color: #fff; }
 .gs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
-.gs-step { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font-family: var(--sans); cursor: pointer; transition: border-color .12s, background .12s; }
+.gs-step { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font-family: var(--sans); cursor: pointer; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .gs-step:hover { border-color: var(--hair-strong); background: color-mix(in srgb, var(--surface) 45%, var(--paper)); }
 .gs-step.next { border-color: color-mix(in srgb, var(--accent-text) 45%, var(--hair)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 25%, transparent); }
 .gs-tick { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--hair-strong); color: var(--muted); font: 700 12px var(--sans); }
@@ -30,7 +30,7 @@
 .gs-text span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .gs-go { color: var(--muted); font-size: 18px; }
 
-.gs-guide { position: fixed; left: 16px; bottom: 16px; z-index: 900; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 12px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -16px rgba(0, 0, 0, .35); font-family: var(--sans); animation: gs-in .2s ease-out; }
+.gs-guide { position: fixed; left: 16px; bottom: 16px; z-index: 900; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 12px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -16px rgba(0, 0, 0, .35); font-family: var(--sans); animation: gs-in var(--t-move) var(--e-out); }
 @keyframes gs-in { from { opacity: 0; transform: translateY(8px); } }
 .gs-guide header { display: flex; align-items: center; gap: 4px; }
 .gs-k { flex: 1; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }

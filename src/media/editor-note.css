@@ -10,5 +10,5 @@
 .ed-busy > div { display: grid; gap: 20px; width: 340px; max-width: calc(100% - 48px); text-align: center; }
 .ed-busy strong { font: 500 24px/1.3 var(--serif); color: var(--studio-ink); }
 .ed-busy-bar { height: 6px; border-radius: 99px; background: var(--studio-on); overflow: hidden; }
-.ed-busy-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .25s ease; }
+.ed-busy-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--t-pane) var(--e-move); }
 @media (prefers-reduced-motion: reduce) { .ed-note i { animation: none; } .ed-busy-bar i { transition: none; } }

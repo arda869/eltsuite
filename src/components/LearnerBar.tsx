@@ -1,5 +1,6 @@
+import { useLeaving } from '../lib/leaving';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
@@ -103,7 +104,8 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
   const [reading, setReading] = useState(false);
   const guest = isGuestTab();
   const [dialog, setDialog] = useState<'' | 'picture' | 'app' | 'secret'>('');
-  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false)), menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open);
   if (!user) return null;
   const name = profile?.displayName ?? '';
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
@@ -120,7 +122,7 @@ function LearnerMenu({ classId, c, print }: { classId: string; c: ClassDoc | nul
         {profile?.avatar ? <Avatar k={profile.avatar} size={36} /> : initials(name)}
       </button>
       {open && (
-        <div className="menu" role="menu">
+        <div ref={menu} className="menu" role="menu">
           <div className="who">
             <strong>{name}</strong>
             {!guest && <span className="hint">{c?.name}</span>}

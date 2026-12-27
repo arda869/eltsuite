@@ -1,3 +1,5 @@
+import { leaveHere, useLeaving } from '../lib/leaving';
+import { E, T } from '../lib/motion';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { messageBox, writeAtEnd, writeSoon } from '../lib/chatCursor';
 import { autoFocusOk, typingIn } from '../lib/keys';
@@ -179,6 +181,8 @@ export function ChatDock() {
   const [grouping, setGrouping] = useState(false);
   const at = useListAt();
   const quiet = useQuietFaces();
+  const pop = useRef<HTMLDivElement>(null);
+  useLeaving(pop, at);
   // A dialog opening folds the chat windows into faces, so nothing covers its buttons. One opened from a
   // chat (a picture to send, message info) belongs to the chat, which stays: folding would close them both.
   const creatingRef = useRef(creating);
@@ -270,7 +274,7 @@ export function ChatDock() {
   return (
     <>
       {at && (
-        <div className="dock-pop" style={{ top: at.top, right: at.right }}>
+        <div ref={pop} className="dock-pop" style={{ top: at.top, right: at.right }}>
           <DockWindow me={me!} w={listWin} chats={list} onNew={(group) => (setListAt(null), setGrouping(!!group), setCreating(''))} onPick={openFromList} onMore={more} onClose={() => setListAt(null)} />
         </div>
       )}
@@ -365,13 +369,13 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
   const dir = useDirectory();
   const { profile } = useAuth();
   const cur = chats.find((c) => c.id === w.id);
-  const [leaving, setLeaving] = useState<'' | 'min' | 'close'>('');
   const title = cur ? chatTitle(cur, me) : 'Messages';
-  // Folding away: the window shrinks down into its tab, then becomes the tab.
+  // The window goes at once; what fades where it stood is a picture of it.
   const go = (what: 'min' | 'close') => {
     if (onClose) return onClose();
-    setLeaving(what);
-    window.setTimeout(() => (what === 'min' ? patch(w.id, { min: true, max: false }) : closeWin(w.id)), 170);
+    leaveHere(winRef.current, w.max ? document.body : undefined);
+    if (what === 'min') patch(w.id, { min: true, max: false });
+    else closeWin(w.id);
   };
   const teacher = profile?.role === 'teacher';
   const { face, st, otherIn } = useFaces(cur ? [cur] : [], me);
@@ -398,13 +402,13 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
         { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, transformOrigin: 'top left' },
         { transform: 'none', transformOrigin: 'top left' },
       ],
-      { duration: 240, easing: 'cubic-bezier(.2, .8, .25, 1)' },
+      { duration: T.pane, easing: E.out },
     );
     a.onfinish = () => setFlipping(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w.max]);
   return (
-    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win pp-mini pp' + (teacher ? '' : ' is-learner') + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '') + (leaving ? ' leaving-' + leaving : '')} role="dialog" aria-label={title} style={{ ...PEOPLE_COLOUR, ...(w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } : {}) } as React.CSSProperties}>
+    <div ref={winRef} onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest('[role=menu]') && go('min')} data-win={w.id} className={'dock-win pp-mini pp' + (teacher ? '' : ' is-learner') + (isList ? ' dock-list-win' : '') + (w.max ? ' max' : '') + (flipping ? ' flipping' : '')} role="dialog" aria-label={title} style={{ ...PEOPLE_COLOUR, ...(w.size ? { '--dock-w': w.size.w + 'px', '--dock-h': w.size.h + 'px' } : {}) } as React.CSSProperties}>
       {!w.max && !isList && <span className="dock-size" onPointerDown={sizeWins} title="Drag to make the windows larger or smaller" aria-hidden="true" />}
       <div className="dock-head">
         {cur && face(cur, 36)}

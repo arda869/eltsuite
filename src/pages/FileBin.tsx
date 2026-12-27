@@ -1,3 +1,4 @@
+import { rowsWillMove } from '../lib/rowMotion';
 import { useState } from 'react';
 import { archiveRestore, formatBytes, requestArchivePurge, type ArchiveItem } from '../lib/archive';
 import { requestDocPurge, restoreSharedDoc, type SharedDoc } from '../lib/sharedDocs';
@@ -13,7 +14,7 @@ export function FileBin({ uid, docs, items, label = 'Recycle bin' }: { uid: stri
     ...docs.filter((d) => d.deletedAt && !d.purgeRequestedAt).map((d) => ({ id: d.id, name: d.title, kind: d.kind as FileKind, size: d.size || 0, from: d.folder ? 'a shared folder' : place(d.path), at: d.deletedAt!, restore: () => restoreSharedDoc(d), purge: () => requestDocPurge(d.id) })),
     ...items.filter((i) => i.deletedAt && !i.purgeRequestedAt).map((i) => ({ id: 'a:' + i.id, name: i.name, kind: i.kind as FileKind, size: i.size || 0, from: place(i.folder), at: i.deletedAt!, restore: () => archiveRestore(uid, i), purge: () => requestArchivePurge(uid, i.id) })),
   ].sort((a, b) => b.at - a.at);
-  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); } catch (e) { void tell(e instanceof Error ? e.message : 'We couldn’t change the recycle bin. Try again.'); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); rowsWillMove('.file-bin-list > li'); try { await fn(); } catch (e) { void tell(e instanceof Error ? e.message : 'We couldn’t change the recycle bin. Try again.'); } finally { setBusy(false); } };
   const empty = async () => {
     if (!(await ask(`Permanently delete ${rows.length} ${rows.length === 1 ? 'file' : 'files'}? You can’t undo this.`, { ok: 'Empty recycle bin', danger: true }))) return;
     await run(async () => { for (const r of rows) await r.purge(); });

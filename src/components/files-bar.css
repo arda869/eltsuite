@@ -3,10 +3,9 @@
 .af-q:focus-within, .af-q.on { border-color: var(--app-deep, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--app, var(--app-c, var(--accent))) 14%, transparent); }
 .af-q input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; box-shadow: none; font: 14px var(--sans); color: var(--ink); }
 .af-q input::placeholder { color: var(--muted); opacity: 1; }
-.af-view { box-sizing: border-box; display: inline-flex; height: 36px; padding: 2px; gap: 2px; border: 1px solid var(--hair-strong); border-radius: 10px; }
-.af-view button { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
-.af-view button:hover { color: var(--ink); }
-.af-view button[aria-pressed='true'] { background: color-mix(in srgb, var(--app, var(--app-c, var(--accent))) 14%, var(--paper)); color: var(--ink); }
+.seg.af-view { box-sizing: border-box; display: inline-flex; height: 36px; padding: 2px; border: 1px solid var(--hair-strong); border-radius: 10px; background: none; --seg-round: 8px; --seg-on: color-mix(in srgb, var(--app, var(--app-c, var(--accent))) 14%, var(--paper)); }
+.seg.af-view button { flex: none; display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.seg.af-view button.on { background: var(--seg-on); color: var(--ink); box-shadow: none; }
 /* My Files */
 .lib-shell { --accent: var(--app-deep); --accent-text: var(--app-deep); }
 :root[data-theme='dark'] .lib-shell { --accent-text: color-mix(in srgb, var(--app-c, var(--app-deep)) 55%, #fff); }

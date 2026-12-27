@@ -1,3 +1,4 @@
+import { useLeaving } from '../lib/leaving';
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -63,9 +64,10 @@ export function TooltipLayer() {
     el.style.top = Math.max(8, Math.min(tip.below ? tip.y : tip.y - el.offsetHeight, window.innerHeight - el.offsetHeight - 8)) + 'px';
     el.style.left = Math.min(Math.max(tip.x, half + 8), window.innerWidth - half - 8) + 'px';
   }, [tip]);
+  useLeaving(box, tip, true);
   if (!tip) return null;
   return createPortal(
-    <div ref={box} className={'tip-float' + (tip.below ? ' below' : '')} role="tooltip" style={{ left: tip.x, top: tip.y, animation: 'none' }}>
+    <div ref={box} className={'tip-float' + (tip.below ? ' below' : '')} role="tooltip" style={{ left: tip.x, top: tip.y }}>
       {tip.text}
     </div>, document.body
   );

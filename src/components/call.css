@@ -35,7 +35,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .ks-title b { font: 500 16px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-title span { font-size: 12px; color: var(--ks-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ks-h { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--ks-soft); cursor: pointer; transition: background 0.15s, color 0.15s; }
+.ks-h { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--ks-soft); cursor: pointer; transition: background var(--t-show) var(--e-move), color var(--t-show) var(--e-move); }
 .ks-h:hover { background: var(--ks-btn-h); color: var(--ks-text); }
 .ks-h:focus-visible, .ks-b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -44,8 +44,8 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .ks-grid { position: absolute; inset: 0; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; justify-content: center; }
 .ks-grid > .ks-tile { flex: 0 0 calc((100% - (var(--cols) - 1) * 8px) / var(--cols)); height: calc((100% - (var(--rows) - 1) * 8px) / var(--rows)); }
-.ks-tile { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--ks-tile); box-shadow: inset 0 0 0 1px var(--ks-line); transition: box-shadow 0.2s; }
-.ks-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--ks-line); pointer-events: none; transition: box-shadow 0.2s; }
+.ks-tile { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--ks-tile); box-shadow: inset 0 0 0 1px var(--ks-line); transition: box-shadow var(--t-show) var(--e-move); }
+.ks-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--ks-line); pointer-events: none; transition: box-shadow var(--t-show) var(--e-move); }
 .ks-tile.speaking::after { box-shadow: inset 0 0 0 3px var(--accent); }
 .ks-name, .ks-hand, .ks-tmenu, .ks-net { z-index: 2; }
 .ks-v { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; display: block; }
@@ -58,11 +58,11 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-role { font-style: normal; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .ks-muted { display: grid; place-items: center; color: #fff; opacity: 0.9; }
-.ks-hand { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; animation: ks-hand 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.4); }
+.ks-hand { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; animation: ks-hand var(--t-move) var(--e-out); }
 @keyframes ks-hand { from { transform: translateY(8px) scale(0.6); opacity: 0; } }
 .ks-net { position: absolute; right: 10px; bottom: 12px; width: 8px; height: 8px; border-radius: 50%; background: #d4a23c; }
 .ks-tmenu { position: absolute; right: 6px; top: 6px; }
-.ks-tbtn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.ks-tbtn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; opacity: 0; transition: opacity var(--t-show) var(--e-move); }
 .ks-tile:hover .ks-tbtn, .ks-tbtn:focus-visible, .ks-tbtn[aria-expanded='true'] { opacity: 1; }
 .ks-solo, .ks-pair { position: absolute; inset: 0; }
 .ks-solo .ks-tile, .ks-pair > .ks-tile { position: absolute; inset: 0; }
@@ -81,7 +81,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ks-soft); font-size: 14px; text-align: center; padding: 20px; }
 
 /* People */
-.ks-people { width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: var(--ks-panel); box-shadow: inset 0 0 0 1px var(--ks-line); animation: ks-in 0.2s ease-out; }
+.ks-people { width: 290px; flex: none; display: flex; flex-direction: column; min-height: 0; border-radius: 14px; background: var(--ks-panel); box-shadow: inset 0 0 0 1px var(--ks-line); animation: ks-in var(--t-show) var(--e-out); }
 @keyframes ks-in { from { opacity: 0; transform: translateX(12px); } }
 .ks-people header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 14px; }
 .ks-people header b { font: 500 16px var(--serif); }
@@ -110,7 +110,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 
 /* Controls */
 .ks-ctrl { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px 12px; flex-wrap: wrap; }
-.ks-b { position: relative; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--ks-btn); color: var(--ks-text); font: 600 14px var(--sans); cursor: pointer; transition: background 0.15s, transform 0.1s; }
+.ks-b { position: relative; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--ks-btn); color: var(--ks-text); font: 600 14px var(--sans); cursor: pointer; transition: background var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .ks-b:hover { background: var(--ks-btn-h); }
 .ks-b:active { transform: scale(0.96); }
 .ks-b.off { background: #f3efe8; color: #1b1a18; }
@@ -128,11 +128,11 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-tick { width: 16px; display: grid; place-items: center; flex: none; color: var(--accent); }
 
 /* Requests and notes */
-.ks-ask { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--ks-panel); box-shadow: 0 0 0 1px var(--ks-line), 0 18px 40px -12px rgba(0, 0, 0, 0.7); font-size: 14px; animation: ks-up 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.ks-ask { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--ks-panel); box-shadow: 0 0 0 1px var(--ks-line), 0 18px 40px -12px rgba(0, 0, 0, 0.7); font-size: 14px; animation: ks-up var(--t-move) var(--e-out); }
 @keyframes ks-up { from { opacity: 0; transform: translate(-50%, 10px); } }
 .ks-pill { height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--ks-btn); color: var(--ks-text); font: 600 13px var(--sans); cursor: pointer; }
 .ks-pill.primary { background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
-.ks-note { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(8px); font-size: 13px; cursor: pointer; animation: ks-up 0.25s ease-out; }
+.ks-note { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 4; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(8px); font-size: 13px; cursor: pointer; animation: ks-up var(--t-move) var(--e-out); }
 
 /* Resizing from any edge or corner */
 .ks-rz { position: absolute; z-index: 6; }
@@ -154,7 +154,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-minibar .ks-leave { margin-left: 0; }
 
 /* Another tab has the call: a handle at the right edge brings it here */
-.ks-edge { position: fixed; right: 0; top: 40%; z-index: 84; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 14px; border: 0; border-radius: 16px 0 0 16px; background: #1b1a18; color: #f3efe8; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5); cursor: pointer; transform: translateX(calc(100% - 50px)); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1); animation: ks-edge-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.ks-edge { position: fixed; right: 0; top: 40%; z-index: 84; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 14px; border: 0; border-radius: 16px 0 0 16px; background: #1b1a18; color: #f3efe8; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5); cursor: pointer; transform: translateX(calc(100% - 50px)); transition: transform var(--t-move) var(--e-move); animation: ks-edge-in var(--t-move) var(--e-out); }
 .ks-edge:hover, .ks-edge:focus-visible { transform: none; outline: none; }
 @keyframes ks-edge-in { from { transform: translateX(100%); } }
 .ks-edge-t { display: flex; flex-direction: column; text-align: left; line-height: 1.2; white-space: nowrap; }
@@ -202,7 +202,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 /* Background and sound, in the More menu */
 .ks-menu:has(.ks-bgs) { min-width: 300px; }
 .ks-bgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 4px 4px 6px; }
-.ks-menu .ks-bg { min-height: 0; aspect-ratio: 16 / 10; border: 0; border-radius: 9px; background: var(--ks-btn) center / cover no-repeat; color: var(--ks-text); font: 600 12px var(--sans); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ks-line); display: grid; place-items: center; padding: 0; transition: box-shadow 0.15s, transform 0.15s; }
+.ks-menu .ks-bg { min-height: 0; aspect-ratio: 16 / 10; border: 0; border-radius: 9px; background: var(--ks-btn) center / cover no-repeat; color: var(--ks-text); font: 600 12px var(--sans); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ks-line); display: grid; place-items: center; padding: 0; transition: box-shadow var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .ks-menu .ks-bg:hover { transform: translateY(-1px); }
 .ks-menu .ks-bg.on { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 1px var(--ks-line); }
 .ks-menu .ks-bg.blur { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06) 60%), var(--ks-btn); backdrop-filter: blur(2px); }

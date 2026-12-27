@@ -21,6 +21,7 @@ import { MessagesButton } from './MessagesButton';
 import { onPeople } from './messagesList';
 import { UiIcon } from './UiIcon';
 import { Chevron } from './Chevron';
+import { useLeaving } from '../lib/leaving';
 import { TextSizePanel } from './TextSizeControl';
 import { AppSetupDialog } from './AppSetup';
 import { isStandalone } from '../lib/push';
@@ -149,6 +150,8 @@ export function AppsGridButton({ current }: { current?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useTopMenu('apps', open, setOpen, ref, button);
+  const menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open);
   if (apps.length < 2) return null;
   const nine = apps.slice(0, 9);
   const here = apps.find((a) => a.k === current);
@@ -161,7 +164,7 @@ export function AppsGridButton({ current }: { current?: string }) {
         </span>
       </button>
       {open && (
-        <div className="menu apps-grid-menu" role="menu" aria-label="All apps">
+        <div ref={menu} className="menu apps-grid-menu" role="menu" aria-label="All apps">
           <AppsList current={current} onPick={() => setOpen(false)} />
         </div>
       )}
@@ -189,6 +192,8 @@ export function AccountMenu() {
   const learnerAcct = isLearnerEmail(user?.email);
   const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
 
+  const menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open);
   const ME = 'account';
   // Only one menu at the top is open at a time: opening one closes the other.
   useEffect(() => {
@@ -220,7 +225,7 @@ export function AccountMenu() {
           {isTeacher && mine && <span className={'pz pz-' + dot} aria-hidden="true" />}
         </button>
         {open && (
-          <div className="menu account-menu" role="menu">
+          <div ref={menu} className="menu account-menu" role="menu">
             {/* You: your name, address and picture, which open in Settings. */}
             <Link role="menuitem" className="menu-link menu-you" to="/settings#set-group-you" onClick={() => setOpen(false)}>
               <span className="menu-face" aria-hidden="true">{profile?.avatar ? <Avatar k={profile.avatar} size={40} /> : user?.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials(name)}</span>

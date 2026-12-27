@@ -18,7 +18,7 @@
 .ck-hit { stroke: transparent; stroke-width: 28; stroke-linecap: round; }
 .ck-face.movable .ck-hand { cursor: grab; }
 .ck-face.movable .ck-hand.dragging { cursor: grabbing; }
-.ck-knob { fill: var(--card, #fff); stroke-width: 3; pointer-events: none; transition: r .12s; }
+.ck-knob { fill: var(--card, #fff); stroke-width: 3; pointer-events: none; transition: r var(--t-show) var(--e-move); }
 .ck-hour .ck-knob { stroke: var(--ink); }
 .ck-minute .ck-knob { stroke: var(--accent); }
 .ck-hand:focus-visible .ck-knob, .ck-hand.dragging .ck-knob { r: 10; }

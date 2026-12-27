@@ -1,3 +1,4 @@
+import { useLeaving } from '../lib/leaving';
 import { useEffect, useRef, useState } from 'react';
 import { loadPins, openAsLearner } from '../lib/proxy';
 import { UiIcon } from './UiIcon';
@@ -9,7 +10,8 @@ export function ViewAsLearner({ classId, classCode, roster, path, inMenu, list }
   const [open, setOpen] = useState(false);
   const [pins, setPins] = useState<Record<string, string> | null>(null);
   const [msg, setMsg] = useState('');
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null);
+  useLeaving(menu, open);
   useEffect(() => {
     if ((!open && !list) || pins) return;
     loadPins(classId, roster.map((r) => r.id)).then(setPins, () => setPins({}));
@@ -76,7 +78,7 @@ export function ViewAsLearner({ classId, classCode, roster, path, inMenu, list }
         View as a learner…
       </button>
       {open && (
-        <div className="menu va-menu" role="menu">
+        <div ref={menu} className="menu va-menu" role="menu">
           {!pins ? (
             <span className="hint" style={{ padding: 10 }}>
               Loading…

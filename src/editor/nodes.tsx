@@ -1,3 +1,4 @@
+import { E, T, lessMotion } from '../lib/motion';
 import { justPasted } from './justPasted';
 import { withRest } from './AtRest';
 import { BlockMenu } from './BlockMenu';
@@ -104,9 +105,9 @@ export function dragInline(editor: NodeViewProps['editor'], from: number, e: { c
       editor.chain().setNodeSelection(insertAt).run();
       editor.view.focus();
       const landed = editor.view.nodeDOM(insertAt);
-      if (!(landed instanceof HTMLElement) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!(landed instanceof HTMLElement) || lessMotion()) return;
       const r = landed.getBoundingClientRect();
-      landed.animate([{ translate: `${was.left - r.left}px ${was.top - r.top}px` }, { translate: '0 0' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+      landed.animate([{ translate: `${was.left - r.left}px ${was.top - r.top}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move });
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);

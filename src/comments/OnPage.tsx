@@ -1,3 +1,4 @@
+import { T } from '../lib/motion';
 import './comments.css';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -99,7 +100,7 @@ export function OnPage({ place, host, scroller }: Props) {
   const finish = (n: Note) => {
     if (fin) return;
     setFin(n.id);
-    window.setTimeout(() => { const { place } = now.current; place.done?.(n.id); place.setOpen(null); setFin(null); if (place.reopen) showUndo('Marked as done.', () => now.current.place.reopen?.(n.id)); place.back(); }, calm() ? 250 : 720);
+    window.setTimeout(() => { const { place } = now.current; place.done?.(n.id); place.setOpen(null); setFin(null); if (place.reopen) showUndo('Marked as done.', () => now.current.place.reopen?.(n.id)); place.back(); }, calm() ? 250 : T.move + T.show);
   };
   const keys = (e: React.KeyboardEvent) => {
     if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && order.length && !writing) { e.preventDefault(); const i = order.findIndex((n) => n.id === (place.open ?? hover)); place.setOpen(order[(i + (e.key === 'ArrowDown' ? 1 : order.length - 1) + order.length) % order.length].id); }

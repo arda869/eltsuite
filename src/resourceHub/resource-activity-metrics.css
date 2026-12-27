@@ -55,7 +55,7 @@
 .ram-chart svg { display: block; width: 100%; height: 200px; overflow: visible; }
 .ram-chart .b-opens { fill: var(--ram-opens); }
 .ram-chart .b-used { fill: var(--ram-used); }
-.ram-chart g { transition: opacity .12s; }
+.ram-chart g { transition: opacity var(--t-show) var(--e-move); }
 .ram-chart g.dim { opacity: .35; }
 .ram-gridline { stroke: #ebe8e1; stroke-width: 1; }
 .ram-gridline.base { stroke: #cfcbc2; }

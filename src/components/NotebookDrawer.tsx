@@ -1,4 +1,5 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useLeaving } from '../lib/leaving';
+import { useEffect, useState, type RefObject, useRef } from 'react';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { canLearnerAdd } from '../lib/notebook';
 import { Notebook, type Me, type Prefill } from './Notebook';
@@ -12,9 +13,11 @@ export function NotebookDrawer({ open, onClose, classId, c, me, items, topics, r
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [open, onClose]);
+  const drawer = useRef<HTMLDivElement>(null);
+  useLeaving(drawer, open);
   if (!open) return null;
   return (
-    <div className="nb-drawer-scrim" onClick={onClose}>
+    <div ref={drawer} className="nb-drawer-scrim" onClick={onClose}>
       <aside className="nb-drawer" role="dialog" aria-label="Notebook" onClick={(e) => e.stopPropagation()}>
         <div className="nb-drawer-head">
           <h2>Notebook</h2>

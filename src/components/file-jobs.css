@@ -1,4 +1,4 @@
-.fj { position: fixed; right: 24px; bottom: 24px; z-index: 95; width: 344px; max-width: calc(100vw - 32px); box-sizing: border-box; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px rgba(38, 36, 32, .18); overflow: hidden; animation: fj-in .18s ease-out; }
+.fj { position: fixed; right: 24px; bottom: 24px; z-index: 95; width: 344px; max-width: calc(100vw - 32px); box-sizing: border-box; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px rgba(38, 36, 32, .18); overflow: hidden; animation: fj-in var(--t-move) var(--e-out); }
 .fj header { display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 8px 0 16px; background: color-mix(in srgb, #2f6f9f 9%, var(--paper)); }
 .fj header b { flex: 1; min-width: 0; font: 600 14px var(--sans); }
 .fj-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
@@ -15,7 +15,7 @@
 .fj-mark.ok { border: 0; background: #2e7d54; color: #fff; }
 .fj-mark.bad { border: 0; background: var(--wrong); color: #fff; font: 800 13px var(--sans); }
 .fj-ring { flex: none; transform: rotate(-90deg); fill: none; stroke: var(--hair); stroke-width: 2.5; }
-.fj-ring .on { stroke: #2f6f9f; stroke-linecap: round; transition: stroke-dashoffset .2s ease-out; }
+.fj-ring .on { stroke: #2f6f9f; stroke-linecap: round; transition: stroke-dashoffset var(--t-pane) var(--e-move); }
 .fj-ring.loose { animation: fj-turn 1s linear infinite; }
 :root[data-theme='dark'] .fj-act { color: #9cc7e6; }
 :root[data-theme='dark'] .fj-ring .on { stroke: #7fb4da; }

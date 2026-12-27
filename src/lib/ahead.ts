@@ -1,3 +1,4 @@
+import { rowsWillMove } from './rowMotion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Changes to files that show before they are kept: a new name, a new folder, gone. The teacher sees what they did at
@@ -39,6 +40,7 @@ export function useAhead() {
   const drop = (id: number) => setSteps((l) => l.filter((s) => s.id !== id));
   const run = useCallback((step: Omit<Step, 'id'>, work: () => Promise<unknown>): Promise<void> => {
     const id = next.current++;
+    rowsWillMove('[data-sel]');
     setSteps((l) => [...l, { ...step, id }]);
     const kept = last.current.then(work);
     last.current = kept.catch(() => {});

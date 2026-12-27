@@ -1,5 +1,5 @@
 .undo-toast-wrap { position: fixed; left: 50%; bottom: 24px; width: max-content; transform: translateX(-50%); z-index: 9000; pointer-events: none; }
-.undo-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-height: 36px; max-width: min(560px, calc(100vw - 32px)); padding: 4px 4px 4px 16px; border-radius: 12px; background: #262420; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-size: 14px; animation: undo-in .18s ease-out; }
+.undo-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; min-height: 36px; max-width: min(560px, calc(100vw - 32px)); padding: 4px 4px 4px 16px; border-radius: 12px; background: #262420; color: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-size: 14px; animation: undo-in var(--t-move) var(--e-out); }
 .undo-toast > span { flex: 1; line-height: 1.4; padding: 4px 0; }
 .undo-toast-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #f6c77a; font: inherit; font-weight: 700; cursor: pointer; }
 .undo-toast-btn:hover, .undo-toast-btn:focus-visible { background: rgba(255, 255, 255, .12); }
