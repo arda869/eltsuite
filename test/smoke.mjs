@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { peoplePanes } from './people-panes.mjs';
 import {seedPeople} from './people-seed.mjs';
 import {documentChrome,highlightJourney} from './tuesday-latest.mjs';
 import {documentSharing} from './document-sharing.mjs';
@@ -24,9 +25,11 @@ import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { makingThings } from './making.mjs';
+import { copyGoesOn } from './copy-goes-on.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
+import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStaysOut, toolsStayOn, wordsOnPage } from './pdf-pages-journey.mjs';
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
@@ -2121,6 +2124,13 @@ const J = {
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
+  'PDF pages: words are chosen, copied, highlighted, commented on and changed from one menu': async b => { const s = await session(b); return wordsOnPage(s, BASE); },
+  'PDF pages: a highlight and a drawing are changed in the pane, and go as one': async b => { const s = await session(b); return changeWhatIsMade(s, BASE); },
+  'PDF pages: tools stay on, a box moves by its edge, Undo stays put, and a page number is typed': async b => { const s = await session(b); return toolsStayOn(s, BASE); },
+  'PDF pages: small pictures show what was added, and a page says it is opening': async b => { const s = await session(b); return pagesShown(s, BASE); },
+  'PDF pages: what a teacher took out never shows to a learner': async b => { const s = await session(b); return takenOutStaysOut(s, BASE); },
+  'PDF pages: highlight, text box and comment without a mouse': async b => { const s = await session(b); return pagesByKeyboard(s, BASE); },
+  'PDF pages: an upload that stopped is no PDF, and can be done again': async b => { const s = await session(b); return halfUpload(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);
@@ -4874,8 +4884,10 @@ const J = {
       if(!now)await box.uncheck();
       await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
       await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
-      await w.getByRole('heading',{name:'It’s in Demo class'}).waitFor({timeout:15000});
-      await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
+      // The window closes at once; the panel says how it went, in the Hub's words, and opens the lesson.
+      await w.waitFor({state:'detached'});const done=p.locator('.fj li[data-state="done"]').filter({hasText:'It’s in Demo class'});await done.waitFor({timeout:15000});
+      await done.getByText(now?/Your learners can see it now\./:/It’s hidden, so your learners can’t see it yet/).waitFor();
+      if(!now){await done.getByRole('button',{name:'Open '+title}).click();await p.waitForURL(/\/class\/[^/]+\/lesson\//);await p.locator('.task-row').first().waitFor();}
     };
     await add(true,'When can we meet?');await add(false,'When can we meet? Later');
     // Save counts once, and a class you only view isn't a place to add to.
@@ -6271,6 +6283,7 @@ const J = {
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
   'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
+  'Copying: the window closes at once, the copy goes on in the panel, and there is never half a copy': async (b) => { const s = await session(b); await copyGoesOn(s, BASE); return s; },
   'Making something new shows one waiting screen until the file is there, makes one file, and comes back when it can’t': async (b) => { const s = await session(b); await makingThings(s, BASE); return s; },
   'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
@@ -7822,7 +7835,7 @@ const J = {
     const classPictureFolder = await s.p.evaluate(async classId=>{
       const canvas=document.createElement('canvas');canvas.width=2;canvas.height=2;
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-      const {uploadPicture}=await import('/src/editor/PackNode.tsx');
+      const {uploadPicture}=await import('/src/lib/uploadPicture.ts');
       await uploadPicture(classId,new File([blob],'Class chart.png',{type:'image/png'}));
       const fs=JSON.parse(localStorage.getItem('mockfs'));
       return Object.entries(fs).filter(([key,value])=>key.startsWith('users/teacher1/archive/')&&value.name==='Class chart').map(([,value])=>value.folder);
@@ -9471,13 +9484,13 @@ const J = {
     await axe(s.p, 'Colleagues', A11Y_FOUND);
     await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await see(s.p, 'h3:has-text("About Lena")', 'her profile');
-    await see(s.p, '.pp-thing:has-text("Speaking rubric")', 'what she shared');
     await see(s.p, '.pp-thing:has-text("B2 Evening")', 'the class you teach together');
     await see(s.p, '.chat-head button[aria-label="Video call"]', 'the call buttons');
     await axe(s.p, 'Colleague', A11Y_FOUND);
     // Everything shared, each way, and a way to stop sharing what is yours.
-    await s.p.getByRole('button', { name: /^See all/ }).click();
-    await s.p.locator('.pp-thing', { hasText: 'Present perfect: experiences' }).getByRole('button', { name: /Stop sharing/ }).waitFor();
+    await s.p.getByRole('tab', { name: 'Shared materials', exact: true }).click();
+    await see(s.p, '.pp-thing:has-text("Speaking rubric")', 'what she shared');
+    await s.p.getByRole('button', { name: 'More for Present perfect: experiences', exact: true }).click(); await s.p.getByRole('menuitem', { name: 'Stop sharing…', exact: true }).waitFor(); await s.p.keyboard.press('Escape');
     await s.p.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('spanish');
     await see(s.p, '.pp-row:has-text("Tomás Rivera") .pp-mark', 'a search by language');
     await s.p.click('.pp-row:has-text("Tomás Rivera")');
@@ -9527,8 +9540,8 @@ const J = {
     await s.p.getByRole('option', { name: /Lena Park/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.lenaChat);
     const pane = s.p.getByRole('complementary', { name: 'About Lena' });
-    await pane.getByText('Speaking rubric, B2').waitFor();
     await pane.getByText('B2 Evening').waitFor();
+    if (await pane.getByText('Speaking rubric, B2').count()) throw Error('What is shared has its own tab, and is not repeated in the pane');
     await pane.getByText('Head of English').waitFor();
     await see(s.p, '.chat-head:has-text("Online")', 'whether she is around');
     if (!await s.p.getByRole('group', { name: 'Waiting for you' }).getByRole('option', { name: /Lena Park/ }).count()) throw Error('The open chat jumped down the list');
@@ -9655,6 +9668,7 @@ const J = {
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
+  'People: the panes fold, and what is shared has a tab': async (b) => { const s = await session(b); await peoplePanes(s, BASE, axe, A11Y_FOUND); return s; },
   'People: a group someone has left': async (b) => {
     const s = await session(b); await seedPeople(s.p, BASE);
     const write = (patch) => s.p.evaluate(async (patch) => { const { db } = await import('/src/lib/firebase.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc(db, 'chats', 'g-team'), patch); }, patch);
@@ -10508,7 +10522,7 @@ const J = {
     await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
-    await pexels.getByText('Teachers can search it for pictures.', { exact: true }).waitFor();
+    await pexels.getByText('Teachers can search it for pictures and videos.', { exact: true }).waitFor();
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
     if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
     if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');

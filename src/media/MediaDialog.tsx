@@ -8,9 +8,11 @@ import { decodeSound } from '../lib/sound';
 import { ArchivePicker } from '../editor/Picture';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
-import { SoundEditor, type SoundSource } from './SoundEditor';
+import type { SoundSource } from './SoundEditor';
 import type { MakeKind } from './make/maker';
 import { isVideoUrl } from './Player';
+import { later } from '../components/later';
+const SoundEditor = later(() => import('./SoundEditor').then((m) => m.SoundEditor), true);
 
 const VideoEditor = lazy(() => import('../video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 

@@ -77,3 +77,10 @@ test('a voice that isn’t sent yet waits for its own session, for 30 days', asy
   assert.deepEqual((await s.takes('anna', 'together:s1')).map((x) => x.id), ['a']);
   await s.dropTake(t('a', 'together:s1', now)); assert.equal((await s.takes('anna', 'together:s1')).length, 0);
 });
+test('a recording on its way up keeps where it goes, with every sound', async () => {
+  const b = box(), s = draftStore(b), going = { classId: 'c1', folder: '', archiveId: 'a1', way: 'natural', make: { kind: 'listening', id: 'k1' } }, d = { uid: 'anna', rec: 'going', id: 'm1' };
+  await s.save(d, { ...work(), going }); await s.save(who, work());
+  const [one, ...rest] = await s.list('anna', 'going');
+  assert.equal(rest.length, 0); assert.deepEqual(one.going, going); assert.deepEqual(Object.keys((await s.open(one)).sources), ['main']);
+  await s.remove(d); assert.equal((await s.list('anna', 'going')).length, 0); assert.equal((await s.list('anna', 'new')).length, 1);
+});

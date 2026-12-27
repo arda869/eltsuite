@@ -91,7 +91,7 @@ export async function learnerStops(s, base, axe, out) {
   const plain = await inTask(p, demo, 'Straight on');
   const uid = await learner(p);
   await p.setViewportSize({ width: 390, height: 844 });
-  const open = async (title) => { await p.goto(`${base}/learn/${demo.itemId}?task=listen-${encodeURIComponent(title)}`); const t = p.getByText(title, { exact: true }).first(); await t.waitFor({ timeout: 60000 }); if (!await p.locator('.mp-title', { hasText: title }).count()) await t.click(); await p.locator('.mp-title', { hasText: title }).waitFor({ timeout: 30000 }); };
+  const open = async (title) => { await p.goto(`${base}/learn/${demo.itemId}?task=listen-${encodeURIComponent(title)}`); /* the address opens the task; on a phone the list stays closed */ await p.locator('.mp-title', { hasText: title }).waitFor({ timeout: 60000 }); };
   await open('Stop here'); const card = p.locator('.pp-card'), play = p.locator('.mp-play');
   await p.locator('.pp-tick').nth(1).waitFor(); assert.match(await p.locator('.mp-plays').innerText(), /2 plays left/);
   await play.click(); await card.waitFor(); near(await pos(p), 1.5, 0.2, 'it stops at the pause point');

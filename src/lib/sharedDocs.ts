@@ -87,7 +87,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
-    ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
+    ...(kind === 'file' || kind === 'pdf' ? { uploadStatus: 'uploading' } : {}),
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
@@ -132,7 +132,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     return () => (a(), b());
   }, [uid, round]);
   const retry = useCallback(() => setRound((n) => n + 1), []);
-  const ready = (d: SharedDoc) => d.kind !== 'file' || d.uploadStatus !== 'uploading';
+  const ready = (d: SharedDoc) => (d.kind !== 'file' && d.kind !== 'pdf') || d.uploadStatus !== 'uploading';
   return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 

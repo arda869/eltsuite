@@ -29,7 +29,7 @@ import { isStandalone } from '../lib/push';
 import { ThemeChoice } from '../lib/theme';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
-import { PIC_QUALITY, type PicQuality } from '../editor/PackNode';
+import { PIC_QUALITY, type PicQuality } from '../lib/picturePrepare';
 import { SoundRecordings } from '../components/SoundRecordings';
 import { SfxSettings } from '../components/SfxSettings';
 import { isOwner } from '../lib/phonAudio';

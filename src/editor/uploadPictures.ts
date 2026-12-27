@@ -7,7 +7,8 @@ import { addJobs, jobOf, setJob } from '../lib/fileJobs';
 import { imageToData } from '../lib/flash';
 import { Stopped, uploadEach } from '../lib/uploadPlan';
 import { leaveSelection } from './fromWords';
-import { uploadActivityPicture, uploadPicture, type PicQuality } from './PackNode';
+import { uploadActivityPicture, uploadPicture } from '../lib/uploadPicture';
+import type { PicQuality } from '../lib/picturePrepare';
 
 let last: Promise<unknown> = Promise.resolve();
 

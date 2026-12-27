@@ -3,7 +3,7 @@ import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Density } from '../lib/worksheet';
 import type { HubActivity, HubCollection } from './catalog';
-import { drawPages, drawSmallPages, picturesToSave, publicPicture, sheetLook, type PagePictures, type SavedPictures } from './pagePictures';
+import type { PagePictures, SavedPictures } from './pagePictures';
 
 // The small pictures of an activity's printed pages. Publishing saves the first two in
 // resourceHubPreviews/{editionId}, and the first for visitors in resourceHubPublicPreviews/{editionId}, so the
@@ -13,11 +13,15 @@ import { drawPages, drawSmallPages, picturesToSave, publicPicture, sheetLook, ty
 
 export type { PagePictures };
 
+// The worksheet itself (its styles say whether a saved picture is still right) comes after the list, not before it.
+const paper = () => import('./pagePictures');
+
 const previewRef = (editionId: string) => doc(db, 'resourceHubPreviews', editionId);
 const publicRef = (editionId: string) => doc(db, 'resourceHubPublicPreviews', editionId);
 
 /** The pictures of a just-published edition, saved for teachers and for visitors. */
 export async function savePagePictures(activity: HubActivity, collection: HubCollection | undefined, editionId: string, edition: number): Promise<void> {
+  const { picturesToSave, publicPicture } = await paper();
   const saved = await picturesToSave(activity, collection, edition);
   if (!saved) { await Promise.all([deleteDoc(previewRef(editionId)), deleteDoc(publicRef(editionId))]).catch(() => {}); return; }
   await Promise.all([setDoc(previewRef(editionId), saved), setDoc(publicRef(editionId), publicPicture(saved, activity.publishedAt ?? 0))]);
@@ -31,7 +35,7 @@ const inTurn = <T,>(work: () => Promise<T>): Promise<T> => { const next = queue.
 
 async function storedPictures(activity: HubActivity, collection: HubCollection | undefined): Promise<PagePictures | null> {
   if (!activity.editionId) return null;
-  const snap = await getDoc(previewRef(activity.editionId)).catch(() => null);
+  const [snap, { sheetLook }] = await Promise.all([getDoc(previewRef(activity.editionId)).catch(() => null), paper()]);
   const data = snap?.data() as Partial<SavedPictures> | undefined;
   // A picture of an older edition, or in an older look, is not this activity's page any more.
   if (!data || !Array.isArray(data.pages) || !data.pages.length || (activity.edition != null && data.edition !== activity.edition) || data.look !== sheetLook(activity, collection)) return null;
@@ -43,7 +47,7 @@ export function smallPages(activity: HubActivity, collection?: HubCollection): P
   const key = keyOf(activity, 'small');
   let found = memory.get(key);
   if (!found) {
-    found = storedPictures(activity, collection).then(stored => stored ?? inTurn(() => drawSmallPages(activity, collection))).catch(() => null);
+    found = storedPictures(activity, collection).then(stored => stored ?? inTurn(async () => (await paper()).drawSmallPages(activity, collection))).catch(() => null);
     memory.set(key, found);
   }
   return found;
@@ -54,7 +58,7 @@ export function allPages(activity: HubActivity, collection: HubCollection | unde
   const key = keyOf(activity, 'large', density);
   let found = memory.get(key);
   if (!found) {
-    found = inTurn(() => drawPages(activity, collection, { pixelRatio: 1.5, quality: 0.86, density }));
+    found = inTurn(async () => (await paper()).drawPages(activity, collection, { pixelRatio: 1.5, quality: 0.86, density }));
     found.catch(() => memory.delete(key));
     memory.set(key, found);
   }

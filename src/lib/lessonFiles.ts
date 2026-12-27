@@ -1,3 +1,4 @@
+import { atOnce, named, steps } from './atOnce';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDoc, getDocs, orderBy, query, setDoc, updateDoc, writeBatch, type DocumentData } from 'firebase/firestore';
 import { addItem, type ClassDoc, type Item } from './classes';
@@ -10,7 +11,7 @@ import { ownDocuments } from './ownDocuments';
 import { bodyRef } from './privateBodyRef';
 import { newSharedDoc } from './sharedDocs';
 import { versionsIn } from './taskParts';
-import { addTask, newId, taskRef, tasksCol, type PaperLook } from './tasks';
+import { addTask, allOrNone, newId, taskRef, tasksCol, type PaperLook } from './tasks';
 
 // A lesson between a class and My Files, with its tasks, their answers and their versions.
 
@@ -36,21 +37,25 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
   return id;
 }
 
-export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode) {
+export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc, title: string, type: Item['type'] = 'lesson', mode?: LessonMode, at?: (part: number) => void) {
   const contents = await ownDocuments(rows.map((r) => r.content));
   rows = rows.map((r, i) => ({ ...r, content: contents[i] }));
-  const itemId = await addItem(c.id, null, title, Date.now(), type);
-  // The class lesson starts in the file's mode; the class can change it in the lesson's details.
-  if (mode) await updateDoc(doc(db, 'classes', c.id, 'items', itemId), { mode });
+  const itemId = doc(collection(db, 'classes', c.id, 'items')).id, step = steps(rows.length + 1, at);
   const ids: Record<string, string> = Object.fromEntries(rows.map((r) => [r.id, newId()])), linked = versionsIn(rows.map((r) => ({ id: r.id, data: r })), ids, 'another class');
-  for (const [i, r] of rows.entries()) {
+  // The lesson itself is written last: until every task is in, it isn't in the class at all.
+  await allOrNone(c.id, itemId, Object.values(ids), async () => {
+  await atOnce(rows, (r, i) => named(r.title, (async () => {
     const taskId = await addTask(c.id, itemId, i, r.kind, { title: r.title, instructions: r.instructions, content: r.content ?? EMPTY }, { id: ids[r.id] });
     // Its versions stay one set. Those nobody has been given yet are kept from learners.
     if (linked[i].restricted) await setDoc(bodyRef(c.id, itemId, taskId), { content: (await getDoc(taskRef(c.id, itemId, taskId))).data()?.content ?? EMPTY });
     // The row's anchor goes with it, so references between its tasks still find them in the class.
     await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ ...linksOf(linked[i]), ...(linked[i].restricted ? { restricted: true, allowed: [], content: null } : {}), ...(r.hidden ? { hidden: true } : {}), ...(r.locked ? { locked: true } : {}), anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...(r.interaction ? { interaction: r.interaction } : {}), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
     if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes, doc: r.teacherNotesDoc ?? null });
-  }
+    step(null);
+  })()));
   await placePlan(await loadPlan(...fileLesson(fileId)), c.id, itemId, ids, 'other');
+  // It starts in the file's mode; the class can change it in the lesson's details.
+  step(await addItem(c.id, null, title, Date.now(), type, null, mode ? { mode } : {}, itemId));
+  });
   return itemId;
 }

@@ -64,6 +64,9 @@ export function LearnerTaskCard({ title, section, content, responses, onAnswer, 
   return <article className="rhe-preview-task rhe-preview-learner"><div className="rhe-preview-task-top"><span>{title || 'Untitled activity'}</span><span>AS A LEARNER</span></div><header className="rhe-preview-task-head"><div className="rhe-preview-task-heading">{section.identity && <IdentityMark identity={section.identity} />}{section.versionLabel && <small className="rhe-preview-version-name">{section.versionLabel}</small>}<h4>{section.title || 'Untitled section'}</h4></div><InstrView doc={safeInstruction} text={section.instructions} /></header><div className="rhe-preview-task-body"><LocalLearnerPreviewMode.Provider value={versionPosition}><LocalActivityMode.Provider value={true}><TaskRenderer content={safeContent} responses={responses} onChange={onAnswer} classId="" gaps={section.suiteScriptTaskMeta?.paper?.gap} hideAnswers /></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></div></article>;
 }
 
+/** An activity's learner tasks, in the Preview window. */
+export const LearnerTaskCards = ({ cards }: { cards: Parameters<typeof LearnerTaskCard>[0][] }) => <>{cards.map((card) => <LearnerTaskCard key={card.section.id} {...card} />)}</>;
+
 /** Uses the unsaved draft, so editing a question immediately changes both previews. */
 export function ResourceLivePreview({ draft, activeSectionId, collection, classLayout = false, fixedView }: { draft: HubResourceDraft; activeSectionId: string; collection?: HubCollection; classLayout?: boolean; fixedView?: View }) {
   const [chosenView, setView] = useState<View>('page');

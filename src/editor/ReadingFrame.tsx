@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, useState, type CSSProperties, type 
 import type { JSONContent } from '@tiptap/core';
 import { colsOf, headType, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix, ratingOf, READING, type BoxMore, type LineAs, type ReadingStyle } from './readingLooks';
 import type { BoxAttrs } from './TextBox';
-import { useImageSrc } from './PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import './reading-styles.css';
 
 // How the ten reading looks (readingLooks.ts) are drawn: the same frame while editing, for learners and on
