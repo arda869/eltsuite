@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { setupStockKeys, STOCK_ROLES, STOCK_FUNCTION } from '../scripts/setup-stock-keys.mjs';
+import { setupStockKeys, STOCK_ROLES, STOCK_FUNCTION, STOCK_READER, STOCK_READER_ROLES } from '../scripts/setup-stock-keys.mjs';
 import { STOCK_SECRETS } from '../functions/stock/services.js';
 
 const RUNTIME = '123456789-compute@developer.gserviceaccount.com';
 const MEMBER = 'serviceAccount:' + RUNTIME;
 
-function fakeCloud({ deployed = true, runtime = RUNTIME, secrets = {}, failSet = false } = {}) {
+function fakeCloud({ deployed = true, runtime = RUNTIME, reader = runtime, secrets = {}, failSet = false } = {}) {
   const state = new Map(Object.entries(secrets).map(([name, bindings]) => [name, { bindings: structuredClone(bindings), etag: 'e0' }]));
   const calls = [];
   async function request(url, method = 'GET', data, allowExists = false) {
@@ -16,7 +16,7 @@ function fakeCloud({ deployed = true, runtime = RUNTIME, secrets = {}, failSet =
     const path = new URL(url).pathname;
     if (path.includes('/functions/')) {
       if (!deployed) throw Error(`Google Cloud GET ${path} failed (404).`);
-      return { name: path, state: 'ACTIVE', serviceConfig: { serviceAccountEmail: runtime } };
+      return { name: path, state: 'ACTIVE', serviceConfig: { serviceAccountEmail: path.endsWith('/' + STOCK_READER) ? reader : runtime } };
     }
     const create = /\/secrets$/.test(path) && method === 'POST';
     if (create) {
@@ -55,6 +55,20 @@ test('the first run makes both empty slots and lets the callable manage their ve
   assert.equal(lines.length, STOCK_SECRETS.length);
   assert.ok(lines.every((line) => /made, empty/.test(line)));
   assert.equal(cloud.calls.some((c) => /addVersion|:access|versions/.test(c.url)), false, 'never touches a key');
+});
+
+test('stockSearch may read the two slots and nothing more, and stockCopy is given nothing', async () => {
+  const reader = 'stock-search@lesson-lit.iam.gserviceaccount.com';
+  const cloud = fakeCloud({ reader });
+  const result = await setupStockKeys({ request: cloud.request, log: quiet });
+  assert.equal(result.reader, reader);
+  assert.deepEqual(STOCK_READER_ROLES, ['roles/secretmanager.secretAccessor']);
+  for (const name of STOCK_SECRETS) {
+    const roles = cloud.state.get(name).bindings.filter((b) => b.members.includes('serviceAccount:' + reader)).map((b) => b.role);
+    assert.deepEqual(roles, [...STOCK_READER_ROLES]);
+  }
+  assert.equal(cloud.calls.some((c) => c.url.includes('stockCopy')), false);
+  assert.ok(cloud.calls.filter((c) => c.method === 'POST').every((c) => /\/secrets[?/]/.test(c.url)), 'permissions are set on the slots only');
 });
 
 test('running again changes nothing and keeps any saved key', async () => {

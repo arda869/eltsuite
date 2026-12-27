@@ -10,7 +10,8 @@ import { newId, savable } from './tasks';
 import { TOOL, isTool, type ToolContent, type ToolKind, type UsedIn } from '../tools/model';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
-import { openChat, sendMsg, type Chat, type Person } from './chat';
+import type { Person } from './chat';
+import { fileCard, placeCard, sendEach } from './sendMaterial';
 import { folderRole, giveByFolder, giveByName, learnersGet, leftFolder, movedMembers } from './folderAccess';
 import type { CollabMode } from '../collab/suggest';
 
@@ -220,24 +221,11 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const shareAgain = (d: SharedDoc, uid: string, was: NonNullable<SharedDoc['members']>[string]) => updateDoc(doc(col, d.id), { [`members.${uid}`]: was, memberIds: arrayUnion(uid) });
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
-// A message with the link, to each person (their own chat with you), or into one chat.
-export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
-  // With `copy` the link asks at once whether to make a copy of their own.
-  const link = docLink(d.id) + (copy ? '?copy' : '');
+// A card to open it, in each person's own chat with you. With `copy` it asks at once whether to make a copy of their own.
+export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
-  for (const p of people) {
-    const chatId = await openChat(me, [p]);
-    const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
-    await sendMsg(c, me, {
-      text: `${text} ${link}`,
-      // The note in words; the file itself shows as a preview card under it.
-      content: note.trim() ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: note.trim() }] }] } : null,
-      file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName ?? me.name },
-      blocks: 0,
-      mentions: [p.key],
-    });
-  }
+  return sendEach(me, people, () => fileCard(d, me, text, note, copy));
 }
 
 // How much space a document takes: everything stored for it, measured now and then.
@@ -378,20 +366,18 @@ export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
   await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
   for (const d of docs) await moveBack(d);
 }
-export async function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
-  for (const p of people) {
-    const chatId = await openChat(me, [p]);
-    const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
-    const text = note.trim() || `I shared the folder “${f.name}” with you.`;
+export function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
+  const text = note.trim() || `I shared the folder “${f.name}” with you.`;
+  return sendEach(me, people, (p) => {
     // Teachers open the folder in Files; learners get a link to each file they can open.
-    const links = p.role === 'teacher' ? [{ label: `Open ${f.name}`, href: `${window.location.origin}/archive?folder=${f.id}` }] : docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
-    await sendMsg(c, me, {
-      text: `${text} ${links.map((l) => l.href).join(' ')}`,
+    if (p.role === 'teacher') return placeCard({ kind: 'folder', title: f.name, to: `/archive?folder=${f.id}` }, me, text, note);
+    const links = docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
+    return {
+      text,
       content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, ...links.map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l.label, marks: [{ type: 'link', attrs: { href: l.href } }] }] }))] },
       blocks: 0,
-      mentions: [p.key],
-    });
-  }
+    };
+  });
 }
 
 export async function setDocPath(id: string, path: string) {

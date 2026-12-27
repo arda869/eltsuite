@@ -109,7 +109,7 @@ export async function features(s, base, axe, out) {
   assert.deepEqual(await p.locator('.sx-tools > *').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['Save', 'Finish']);
   assert((await p.locator('.sx-bar .sx-tool').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)))).every((h) => h === 36));
   for (const gone of ['Export', 'Add to library', 'Done', 'More tools']) assert.equal(await btn(p, gone).count(), 0, gone);
-  assert.deepEqual(await p.locator('.sx-yours button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).filter(Boolean).slice(0, 2)).then((l) => l.map((x) => x.replace(/ .*/, ''))), ['Messages', 'All']);
+  assert.deepEqual(await p.locator('.sx-yours button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).filter(Boolean).slice(0, 3)).then((l) => l.map((x) => x.replace(/ .*/, ''))), ['Ask', 'Messages', 'All']);
   assert.doesNotMatch(await p.locator('.vx').innerText(), /[▾▴▸]/);
   assert.equal(await p.locator('.vx-centre button, .vx-centre select, .vx-centre input').count(), 0, 'nothing sits under the preview');
   await axe(p, 'Video mode with a project open', out);
