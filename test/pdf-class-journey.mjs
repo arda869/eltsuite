@@ -8,6 +8,35 @@ const shot = async (p, n) => { if (process.env.SHOT_DIR) { await p.waitForTimeou
 const until = async (what, say) => { for (let i = 0; i < 80; i++) { if (await what()) return; await new Promise((r) => setTimeout(r, 250)); } assert.fail(say); };
 const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 
+/** The learner's page on a phone, with fingers: the page is as wide as the screen, a box is moved in on and out of again,
+ *  two fingers and a double tap zoom, and nothing has to be pulled sideways to be read. */
+async function onPhone(q, name, { writes = false } = {}) {
+  await q.setViewportSize({ width: 390, height: 844 }); const cdp = await q.context().newCDPSession(q); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }), tap = async (x, y) => { await touch('touchStart', [x, y]); await touch('touchEnd'); };
+  const look = () => q.evaluate(() => { const v = document.querySelector('.gv-page'), s = v.querySelector('.pdf-stack').getBoundingClientRect(), r = v.getBoundingClientRect(); return { wide: Math.round(s.width), left: Math.round(s.left), over: document.documentElement.scrollWidth - innerWidth, top: r.top, high: r.height }; });
+  const wide = async (test, say) => { let w; for (let i = 0; i < 40; i++) { w = await look(); if (test(w)) { await q.waitForTimeout(350); return w; } await q.waitForTimeout(100); } assert.fail(`${say}: ${JSON.stringify(w)}`); };
+  const whole = (say) => wide((w) => w.wide === 390 && w.left === 0 && w.over <= 1, say);
+  const first = await whole('the page is as wide as the phone'); await shot(q, name);
+  assert.ok(first.high > 844 * .66, `the page has two thirds of the screen: ${JSON.stringify(first)}`);
+  if (writes) assert.ok((await q.getByRole('button', { name: 'Hand in', exact: true }).boundingBox()).y > 700, 'Hand in is at the bottom');
+  // How large its words are on the screen, and whether all of the box is in view.
+  const at = (id) => q.locator(`.pdf-box[data-qid="${id}"]`), seen = (id) => at(id).evaluate((b) => { const f = b.querySelector('.pdf-ans-in, .pdf-ans-said'), r = b.getBoundingClientRect(), v = document.querySelector('.gv-page').getBoundingClientRect(); return { px: parseFloat(getComputedStyle(f).fontSize) * r.width / b.offsetWidth, inside: r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1 }; });
+  const tapBox = async (id) => { await at(id).scrollIntoViewIfNeeded(); const b = await at(id).boundingBox(); await tap(b.x + b.width / 2, b.y + b.height / 2); };
+  for (const id of ['pg1', 'pw']) {
+    await tapBox(id); await wide((w) => w.wide > 391, `${id}: the page comes closer`); const s = await seen(id);
+    assert.ok(s.px >= 15.9 && s.inside, `${id}: 16 px and in view: ${JSON.stringify(s)}`); await shot(q, `${name}-${id}`);
+    if (writes) { await until(() => at(id).evaluate((b) => b.contains(document.activeElement)), `${id}: ready to write`); await q.evaluate(() => document.activeElement.blur()); }
+    else { const v = await look(); await tap(195, v.top + v.high - 30); }
+    await whole(`${id}: the page goes back`);
+  }
+  // Two fingers, then a double tap.
+  const mid = first.top + first.high * .7;
+  await touch('touchStart', [150, mid], [240, mid]); for (let i = 1; i <= 6; i++) await touch('touchMove', [150 - i * 12, mid], [240 + i * 12, mid]); await touch('touchEnd');
+  await wide((w) => w.wide > 600, 'two fingers make the page larger'); await tap(200, mid); await tap(200, mid); await whole('a double tap shows the whole page');
+  await tap(200, mid); await tap(200, mid); await wide((w) => w.wide > 600, 'a double tap goes in'); await tap(200, mid); await tap(200, mid); await whole('and out again');
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
+}
+
 export async function givenToClass(s, base, axe, found) {
   const { p, ctx } = s, { bytes, spots } = await sheet();
   await p.setViewportSize({ width: 1366, height: 820 });
@@ -55,20 +84,19 @@ export async function givenToClass(s, base, axe, found) {
   const page = mia.locator('.pdf-pagewrap').first(), r = await page.boundingBox(), P = (x, y) => [r.x + r.width * x, r.y + r.height * y];
   const line = async (q, pts) => { await q.mouse.move(...pts[0]); await q.mouse.down(); for (const a of pts.slice(1)) await q.mouse.move(...a, { steps: 6 }); await q.mouse.up(); };
   await mia.getByRole('button', { name: 'Highlight', exact: true }).click(); await line(mia, [P(.08, .151), P(.6, .151)]);
-  await mia.getByRole('button', { name: 'Pen', exact: true }).click(); await line(mia, [P(.75, .19), P(.8, .23), P(.88, .18)]); await line(mia, [P(.6, .3), P(.7, .3)]);
+  await mia.getByRole('button', { name: 'Pen', exact: true }).click(); await line(mia, [P(.1, .379), P(.42, .379)]); await line(mia, [P(.6, .3), P(.7, .3)]);
   assert.equal(await mia.locator('.gv-ink path').count(), 3); await mia.getByRole('button', { name: 'Undo', exact: true }).click(); assert.equal(await mia.locator('.gv-ink path').count(), 2);
   await shot(mia, 'c1-learner');
   if (axe) await axe(mia, 'Learner: a PDF from the teacher', found);
   await mia.waitForTimeout(2500); await mia.reload(); await f.nth(6).waitFor({ timeout: 60000 });
   await until(async () => await f.nth(6).inputValue() === 'I have been to Istanbul with my sister.' && await mia.locator('.gv-ink path').count() === 2, 'her words and lines are there again');
-  await mia.setViewportSize({ width: 390, height: 800 }); await mia.waitForTimeout(700); await shot(mia, 'c1-phone');
-  assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.querySelector('.gv-tools').getBoundingClientRect().right <= innerWidth - 8), 'nothing runs off a phone');
+  await onPhone(mia, 'c1-phone', { writes: true });
   if (axe) await axe(mia, 'Learner: a PDF on a phone', found);
   await mia.setViewportSize({ width: 1180, height: 820 });
   // Leo opens his and writes one answer.
   const leo = await learner('Leo'); await leo.locator('.gv-from a').first().click(); await leo.locator('.pdf-ans-in').first().waitFor({ timeout: 60000 }); assert.doesNotMatch(await seen(leo), /Istanbul/); await leo.locator('.pdf-ans-in').first().fill('has'); await leo.waitForTimeout(2500);
   await mia.bringToFront(); await mia.getByRole('button', { name: 'Hand in', exact: true }).click(); await mia.getByRole('dialog').getByRole('button', { name: 'Hand in' }).click();
-  await mia.getByText('Handed in · 5 of 6 right').waitFor({ timeout: 30000 }); await mia.waitForTimeout(500); await shot(mia, 'c3-handed-in');
+  await mia.getByText('Handed in · 5 of 6 right').waitFor({ timeout: 30000 }); await mia.waitForTimeout(500); await shot(mia, 'c3-handed-in'); await onPhone(mia, 'c3-phone'); await mia.setViewportSize({ width: 1180, height: 820 });
   assert.doesNotMatch(await seen(mia), /eaten|has gone|ZEBRA|GIRAFFE/, 'handed in, and still no right answers'); assert.equal(await mia.locator('.pdf-ans-said .ans.wrong').count(), 1);
 
   // The teacher: who has done it, Mia's copy, the red pen.
@@ -79,12 +107,13 @@ export async function givenToClass(s, base, axe, found) {
   if (axe) await axe(p, 'PDF: a learner’s copy', found);
   await p.getByRole('button', { name: /Mark Mia/ }).click(); const box = await over.locator('.pdf-pagewrap').first().boundingBox(), Q = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await p.getByText('Mia sees your marks when you give the copy back.').waitFor();
-  await line(p, [Q(.3, .2), Q(.33, .215), Q(.37, .2)]); await p.getByRole('button', { name: 'Tick' }).click(); await p.mouse.click(...Q(.62, .23)); await p.getByRole('button', { name: 'Cross' }).click(); await p.mouse.click(...Q(.62, .19));
+  const on = async (id, x, y) => { const b = await over.locator(`.pdf-box[data-qid="${id}"]`).boundingBox(); return [b.x + b.width * x, b.y + b.height * y]; };
+  await line(p, [await on('pw', .02, .3), await on('pw', .2, .3)]); await p.getByRole('button', { name: 'Tick' }).click(); await p.mouse.click(...await on('pw', .55, .2)); await p.getByRole('button', { name: 'Cross' }).click(); await p.mouse.click(...await on('pg1', .85, .5));
   await until(async () => await over.locator('.gv-ink path').count() === 5, 'three red marks'); await shot(p, 'b4-red-pen');
   if (axe) await axe(p, 'PDF: the red pen', found);
   await p.waitForTimeout(1500); assert.equal(await mia.locator('.gv-ink path').count(), 2, 'Mia doesn’t see them yet');
   await p.getByRole('button', { name: 'Give the copy back to Mia' }).click(); await p.getByRole('button', { name: 'Given back to Mia' }).waitFor();
-  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given your PDF back/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back');
+  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given your PDF back/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back'); await onPhone(mia, 'c4-phone'); if (axe) await axe(mia, 'Learner: a PDF given back, on a phone', found); await mia.setViewportSize({ width: 1180, height: 820 });
   await p.bringToFront(); await p.getByRole('button', { name: 'My PDF' }).click(); await over.waitFor({ state: 'detached' }); assert.equal(await p.locator('.pdf-box').count(), 7, 'the teacher’s own PDF is as it was');
   return known(s);
 }

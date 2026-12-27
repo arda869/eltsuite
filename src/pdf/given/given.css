@@ -49,13 +49,37 @@
 .gv-pill { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; border-radius: 12px; background: #2b2925; color: #fff; font-size: 14px; }
 .gv-pill button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #4d4a45; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
 
-@media (max-width: 700px) {
-  .gv-card { margin: 0; border-width: 0; border-radius: 0; }
-  .gv-head { padding: 12px 16px; border-radius: 0; }
-  .gv-tools { flex: 1 1 100%; order: 3; min-width: 0; box-sizing: border-box; gap: 0; justify-content: space-between; }
-  .gv-tools button { height: 44px; padding: 0 8px; gap: 4px; font-size: 13px; }
-  .gv-tools button.one { width: 40px; padding: 0; }
-  .gv-in { height: 44px; }
-  .gv-more { padding: 8px 16px; }
-  .gv-page { padding: 12px 0; }
-}
+@media (max-width: 700px) { .gv-card { margin: 0; border-width: 0; border-radius: 0; } .gv-head { padding: 12px 16px; border-radius: 0; } .gv-page { padding: 12px 0; } }
+
+/* A phone: the PDF has the screen between one line at the top and the tools at the bottom (PhonePages.tsx zooms it). */
+html[data-phone] .gv-learner.gv-learner { position: fixed; top: var(--vv-top, 0px); left: 0; right: 0; z-index: 40; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-width: none; height: var(--vv-h, 100dvh); min-height: 0; margin: 0; padding: 0; background: var(--paper); }
+html[data-phone] .gv-learner > .topbar { flex: none; margin: 0; }
+html[data-phone] .gv-card { flex: 1; min-height: 0; max-width: none; margin: 0; border: 0; border-radius: 0; }
+html[data-phone] .gv-head { position: static; flex: none; flex-wrap: nowrap; align-items: center; gap: 12px; padding: 0 16px; border-radius: 0; }
+html[data-phone] .gv-fold { position: relative; flex: 1 1 0; display: block; min-height: 44px; padding: 8px 28px 8px 0; border: 0; background: none; font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+html[data-phone] .gv-fold > strong { display: block; }
+html[data-phone] .gv-fold[aria-expanded='false'] > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-phone] .gv-fold > svg { position: absolute; right: 4px; top: 14px; color: var(--muted); }
+html[data-phone] .gv-end :is(.gv-score, .gv-count) { font-size: 13px; }
+html[data-phone] .gv-say { flex: none; margin: 8px 16px; }
+html[data-phone] .gv-page { flex: 1; min-height: 0; padding: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; background: #ecebe8; }
+html[data-phone][data-theme='dark'] .gv-page { background: var(--bg); }
+html[data-phone] .gv-page:not([data-larger]) { overflow-x: hidden; }
+.gv-zoom { transform-origin: 0 0; }
+html[data-phone] .gv-zoom .pdf-block.answers { overflow: visible; }
+html[data-phone] .gv-zoom .pdf-block.answers > .pdf-stack { width: 100%; }
+html[data-phone] .gv-zoom .pdf-stack { overflow: visible; border-radius: 0; }
+/* What is under the pages keeps to the screen, however large they are. */
+html[data-phone] .gv-zoom .pdf-block > :not(.pdf-stack), html[data-phone] .gv-zoom .task-body > :not(.pdf-block) { position: sticky; left: 0; box-sizing: border-box; max-width: 100vw; padding-inline: 16px; }
+/* A place to write as wide as the page: its words are 16 px, and it is tall enough for some lines of them. */
+.pdf-box[data-grown] { z-index: 7; min-height: calc(144px / var(--pdf-k, 1)) !important; background: #fff; }
+.pdf-box[data-grown] :is(.pdf-ans-in, .pdf-ans-said) { font-size: calc(16px / var(--pdf-k, 1)) !important; }
+html[data-phone] .gv-dock { flex: none; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
+html[data-phone][data-keyboard] .gv-dock { display: none; }
+html[data-phone] .gv-dock-row { display: flex; align-items: center; gap: 8px; }
+html[data-phone] .gv-tools { flex: 1; min-width: 0; gap: 0; padding: 0; border-radius: 12px; background: none; }
+html[data-phone] .gv-tools button { flex: 1 1 0; flex-direction: column; gap: 4px; min-width: 44px; height: 48px; padding: 0; border-radius: 12px; font-size: 12.5px; line-height: 1; }
+html[data-phone] .gv-tools button.one { flex: 0 1 44px; width: auto; }
+html[data-phone] .gv-tools button.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-shadow: none; }
+html[data-phone] .gv-in { flex: none; height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; }
+html[data-phone] .gv-more { gap: 8px 16px; padding: 4px 8px 8px; border: 0; }

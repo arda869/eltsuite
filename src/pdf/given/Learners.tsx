@@ -19,6 +19,7 @@ import { Swatches } from '../Swatches';
 import { Ic, Panel, Seg } from '../screen/ui';
 import { giveBack, keepMarks, penOf, useGivenAnswers, usePenMarks, type Given, type Line } from './given';
 import { OnPdf } from './onPdf';
+import { PhonePages } from './PhonePages';
 import { PenLayer, type PenHand } from './Pen';
 import { firstName, shortDay, shownPlural } from './words';
 import './given.css';
@@ -143,11 +144,11 @@ export function LearnerCopy({ g, m }: { g: GivenClass; m: Marking }) {
   const all = g.copies?.filter((x) => x.answer) ?? [], next = all[(all.findIndex((x) => x.id === c.id) + 1) % Math.max(1, all.length)];
   return (
     <section className="gv-over" aria-label={`${c.name}’s copy`}>
-      <div className="gv-page" tabIndex={0} role="region" aria-label="Pages">
+      <PhonePages drawing={m.on} label="Pages">
         {!g.task ? <Loader label="Opening the copy" /> : <OnPdf.Provider value={(pages) => <PenLayer pages={pages} sets={[...(own.length ? [{ label: `${c.name}’s highlights and drawings`, lines: own }] : []), { label: 'Your marks', lines: m.lines }]} hand={m.on ? m.hand : { tool: null, colour: 'red', thick: 1 }} onLines={m.on && m.ready ? (l) => m.set(l) : undefined} />}>
           <TaskRenderer key={c.id} content={g.task.content} responses={c.answer?.responses ?? {}} results={done ? g.key : null} teacherMarks={c.answer?.marks} disabled teacher work classId={g.given!.classId} itemId={g.given!.itemId} taskId={g.given!.taskId} />
         </OnPdf.Provider>}
-      </div>
+      </PhonePages>
       <div className="gv-pill"><span>{c.name}’s copy</span>{next && next.id !== c.id && <button type="button" onClick={() => g.setWho(next.id)}>Next learner</button>}<button type="button" onClick={() => g.setWho(null)}>My PDF</button></div>
     </section>
   );

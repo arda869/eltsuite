@@ -3,6 +3,7 @@ import { fromStack, toStack, useSpread } from '../PdfStack';
 import { inkColor, MARK_COLORS } from '../colours';
 import type { PageSize } from '../pdfData';
 import type { Line } from './given';
+import { atEdge } from '../../lib/touch';
 import './given.css';
 
 // A pen over the pages of a PDF a class has: the learner's highlighter and pen, and the teacher's red one.
@@ -50,7 +51,9 @@ export function PenLayer({ pages, sets, hand, onLines }: { pages: PageSize[]; se
   const at = (e: React.PointerEvent | PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return fromStack(pages, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
   const rub = (e: React.PointerEvent) => { const a = at(e), list = gone.current ?? mine, left = list.filter((l) => l.p !== a.page || far(l, a.x, a.y, pages[a.page]) > (l.k === 'mark' ? 9 : 7)); if (left.length !== list.length) { gone.current = left; onLines!(left); } };
   const down = (e: React.PointerEvent) => {
-    if (!on || line.current || e.button) return;
+    // A second finger moves the page: what the first one began to draw is not a line.
+    if (on && e.pointerType === 'touch' && !e.isPrimary) { if (gone.current && line.current) onLines!(mine); line.current = null; gone.current = null; return setNow(null); }
+    if (!on || line.current || e.button || (e.pointerType === 'touch' && atEdge(e.clientX, window.innerWidth))) return; // the edges are the phone's own
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     const a = at(e), t = hand.tool!;

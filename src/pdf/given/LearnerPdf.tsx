@@ -24,6 +24,8 @@ import { Ic, Seg } from '../screen/ui';
 import { OnPdf } from './onPdf';
 import { PEN, penOf, usePenMarks, type Line } from './given';
 import { PenLayer, type PenHand } from './Pen';
+import { PhonePages } from './PhonePages';
+import { usePhone } from '../../components/phone';
 import './given.css';
 
 // A PDF their teacher gave the class, as a learner has it: their own copy to write on, highlight and draw on, and Hand in.
@@ -82,7 +84,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   }, [classId, taskId, uid, saves, base]);
   const loaded = !!task && work !== undefined, done = !!work?.checked;
   // Opened, and nothing written yet: the teacher sees that too.
-  const said = useRef(false);
+  const said = useRef(false), phone = usePhone(), [open, setOpen] = useState(false);
   useEffect(() => { if (loaded && work === null && !said.current && !isProxyTab() && !item.locked) { said.current = true; void saveChanged(classId, base, {}, { edits: {}, held: false }).catch(() => {}); } }, [loaded, work, classId, base, item.locked]);
   useEffect(() => { if (done && !isProxyTab()) void assessTask(classId, item.id, taskId).then((r) => setRight(r.right ?? {})).catch(() => setRight(null)); }, [done, work?.score, classId, item.id, taskId]);
   const given = usePenMarks('penGiven', done ? classId : '', taskId, uid);
@@ -111,39 +113,43 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   const pick = (k: 'write' | 'mark' | 'pen') => setHand((h) => (k === 'write' ? { ...h, tool: null } : { tool: k, colour: k === 'mark' ? 'yellow' : 'blue', thick: 1 }));
   const at = hand.tool === null ? 'write' : hand.tool === 'erase' ? 'erase' : hand.tool;
   const over = useCallback((pages: Parameters<typeof PenLayer>[0]['pages']) => <PenLayer pages={pages} sets={[...(done && given?.lines.length ? [{ label: 'Your teacher’s marks', lines: given.lines }] : []), { label: 'Your highlights and drawings', lines: mine }]} hand={done || closed ? { tool: null, colour: 'blue', thick: 1 } : hand} onLines={done || closed ? undefined : draw} />, [done, given, mine, hand, closed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On a phone the tools and Hand in are at the bottom, where the thumb is, and what to do is one line that opens.
+  const tools = !done && !closed && loaded && <div className="gv-tools" role="toolbar" aria-label="Tools">
+            {([['write', 'textBox', 'Write'], ['mark', 'highlight', 'Highlight'], ['pen', 'draw', 'Pen']] as const).map(([k, icon, label]) => <button key={k} type="button" aria-pressed={at === k} className={at === k ? 'on' : ''} onClick={() => pick(k)}><BarIcon icon={icon} size={18} /><span>{label}</span></button>)}
+            <button type="button" aria-label="Rub out" data-tip="Rub out a highlight or a line" aria-pressed={at === 'erase'} className={'one' + (at === 'erase' ? ' on' : '')} disabled={!mine.length && at !== 'erase'} onClick={() => setHand((h) => ({ ...h, tool: 'erase' }))}><Ic n="erase" /></button>
+            <button type="button" aria-label="Undo" data-tip="Undo your last highlight or line" className="one" disabled={!back.current.length} onClick={undo}><Ic n="undo" /></button>
+          </div>;
+  const more = !done && (hand.tool === 'mark' || hand.tool === 'pen') && <div className="gv-more">
+          <Swatches label="Colour" ink={hand.tool === 'pen'} of={hand.tool === 'mark' ? MARK_COLORS.map((m) => ({ k: m.k, label: m.label, c: m.bg })) : INK_COLORS.filter((x) => x.k !== 'red')} on={hand.colour} set={(colour) => setHand((h) => ({ ...h, colour }))} />
+          {hand.tool === 'pen' && <Seg label="Thickness" value={String(hand.thick)} set={(v) => setHand((h) => ({ ...h, thick: Number(v) }))} options={[{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2', label: 'Thick' }]} />}
+          <span className="hint">{phone ? 'To move the page, use two fingers.' : 'To move the page, choose Write.'}</span>
+        </div>;
+  const count = done ? <strong className="gv-score" role="status">{work?.total ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
+    : loaded && !closed && of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>;
+  const send = !done && loaded && !closed && (of > 0 || mine.length > 0) && <button type="button" className="btn primary gv-in" disabled={busy || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button>;
+  const say = item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.'), by = item.due && !done ? `Hand in by ${day(item.due)}` : '', late = !!item.due && item.due < serverNow();
   return (
     <div className="shell wide lesson-shell gv-learner" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text, ['--accent-strong' as string]: strongAccent(th.accent) }}>
       <LearnerBar classId={classId} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
       <main className="gv-card">
         <h1 className="sr-only">{item.title}</h1>
         <header className="gv-head">
-          <div className="gv-what">
-            <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.')}</strong>
-            {item.due && !done && <span className={item.due < serverNow() ? 'late' : ''}>{`Hand in by ${day(item.due)}`}</span>}
-          </div>
-          {!done && !closed && loaded && <div className="gv-tools" role="toolbar" aria-label="Tools">
-            {([['write', 'textBox', 'Write'], ['mark', 'highlight', 'Highlight'], ['pen', 'draw', 'Pen']] as const).map(([k, icon, label]) => <button key={k} type="button" aria-pressed={at === k} className={at === k ? 'on' : ''} onClick={() => pick(k)}><BarIcon icon={icon} size={18} /><span>{label}</span></button>)}
-            <button type="button" aria-label="Rub out" data-tip="Rub out a highlight or a line" aria-pressed={at === 'erase'} className={'one' + (at === 'erase' ? ' on' : '')} disabled={!mine.length && at !== 'erase'} onClick={() => setHand((h) => ({ ...h, tool: 'erase' }))}><Ic n="erase" /></button>
-            <button type="button" aria-label="Undo" data-tip="Undo your last highlight or line" className="one" disabled={!back.current.length} onClick={undo}><Ic n="undo" /></button>
-          </div>}
-          <span className="gv-end">
-            {done ? <strong className="gv-score" role="status">{work?.total ? `Handed in · ${work.score ?? 0} of ${work.total} right` : 'Handed in'}</strong>
-              : loaded && !closed && <>{of > 0 && <span className="gv-count" role="status">{answered} of {of} answered</span>}{(of > 0 || mine.length > 0) && <button type="button" className="btn primary gv-in" disabled={busy || isProxyTab()} onClick={() => void handIn()}>{busy ? 'One moment…' : 'Hand in'}</button>}</>}
-          </span>
+          {phone ? <button type="button" className="gv-what gv-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <strong>{say}</strong>{open && by && <span className={late ? 'late' : ''}>{by}</span>}<Chevron open={open} />
+          </button> : <div className="gv-what"><strong>{say}</strong>{by && <span className={late ? 'late' : ''}>{by}</span>}</div>}
+          {!phone && tools}
+          <span className="gv-end">{count}{!phone && send}</span>
         </header>
-        {!done && (hand.tool === 'mark' || hand.tool === 'pen') && <div className="gv-more">
-          <Swatches label="Colour" ink={hand.tool === 'pen'} of={hand.tool === 'mark' ? MARK_COLORS.map((m) => ({ k: m.k, label: m.label, c: m.bg })) : INK_COLORS.filter((x) => x.k !== 'red')} on={hand.colour} set={(colour) => setHand((h) => ({ ...h, colour }))} />
-          {hand.tool === 'pen' && <Seg label="Thickness" value={String(hand.thick)} set={(v) => setHand((h) => ({ ...h, thick: Number(v) }))} options={[{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2', label: 'Thick' }]} />}
-          <span className="hint">To move the page, choose Write.</span>
-        </div>}
+        {!phone && more}
         {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers just now. Your answers are still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
         {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given your PDF back. Your teacher’s marks are on the page.</p>}
         {closed ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
           : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
-          : <div className="gv-page"><OnPdf.Provider value={over}>
+          : <PhonePages drawing={!!hand.tool && !done}><OnPdf.Provider value={over}>
             <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
-          </OnPdf.Provider></div>}
+          </OnPdf.Provider></PhonePages>}
+        {phone && !done && !closed && loaded && <div className="gv-dock">{more}<div className="gv-dock-row">{tools}{send}</div></div>}
       </main>
     </div>
   );
