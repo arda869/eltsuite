@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Occurrence } from '../../lib/sessions';
+import { byTouch, pinch } from '../../lib/touch';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
@@ -8,8 +9,9 @@ import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, 
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
 // Everything snaps to 15 minutes and shows where it will land while you drag.
 
-export const HOUR = 48;
-const PX = HOUR / 60;
+export const HOUR = 48; // px an hour is tall, until two fingers make it taller or shorter
+export const HOURS_FROM = 32, HOURS_TO = 112;
+export const hourFits = (px: number) => Math.max(HOURS_FROM, Math.min(HOURS_TO, px));
 const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
@@ -32,6 +34,8 @@ export function TimeGrid({
   onChange,
   onDay,
   reveal,
+  hour = HOUR,
+  onHour,
 }: {
   days: number[];
   evs: GridEv[];
@@ -45,7 +49,10 @@ export function TimeGrid({
   onChange: (ev: GridEv, start: number, mins: number) => void;
   onDay: (day: number) => void;
   reveal?: number | null;
+  hour?: number;
+  onHour?: (px: number) => void;
 }) {
+  const PX = hour / 60;
   const scroll = useRef<HTMLDivElement>(null);
   const cols = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -72,17 +79,45 @@ export function TimeGrid({
     if (!el) return;
     const first = Math.min(...evs.map((e) => minutesOf(e.o.start) / 60), 8);
     const now = days.some(isToday) ? new Date().getHours() : 0;
-    const view = el.clientHeight / HOUR;
+    const view = el.clientHeight / hour;
     const h = now && now > first + view - 2 ? now - 2 : first - 0.5;
-    el.scrollTop = Math.max(0, h * HOUR);
+    el.scrollTop = Math.max(0, h * hour);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Two fingers make the hours taller or shorter, about the time between them. From the buttons: about the middle.
+  const keep = useRef<{ mins: number; y: number } | null>(null), exact = useRef(hour), was = useRef(hour);
+  if (Math.round(exact.current) !== hour) exact.current = hour;
+  const size = useRef({ hour, onHour });
+  size.current = { hour, onHour };
+  useLayoutEffect(() => {
+    const el = scroll.current;
+    if (!el || was.current === hour) return;
+    const at = keep.current ?? { mins: (el.scrollTop + el.clientHeight / 2) / (was.current / 60), y: el.clientHeight / 2 };
+    was.current = hour; keep.current = null;
+    el.scrollTop = at.mins * PX - at.y;
+  }, [hour, PX]);
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el || !byTouch()) return;
+    return pinch(el, {
+      may: () => !!size.current.onHour,
+      move: ({ scale, y, dy }) => {
+        const top = el.getBoundingClientRect().top, now = size.current.hour;
+        exact.current = hourFits(exact.current * scale);
+        const next = Math.round(exact.current);
+        if (next === now) { el.scrollTop -= dy; return; }
+        keep.current = { mins: (el.scrollTop + y - dy - top) / (now / 60), y: y - top };
+        size.current.onHour!(next);
+      },
+    });
+  }, []);
 
   // A session just added out of sight: the hours scroll to it.
   useEffect(() => {
     const el = scroll.current;
     if (!el || !reveal) return;
     const y = minutesOf(reveal) * PX;
-    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - HOUR) el.scrollTo({ top: Math.max(0, y - HOUR), behavior: 'smooth' });
+    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - hour) el.scrollTo({ top: Math.max(0, y - hour), behavior: 'smooth' });
   }, [reveal]);
   const set = (d: Drag | null) => ((dragRef.current = d), setDrag(d));
   const colAt = (x: number) => {
@@ -194,10 +229,10 @@ export function TimeGrid({
         ))}
       </div>
       <div className="ttb-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Calendar times">
-        <div className="ttb-body" style={{ ...cs, height: 24 * HOUR }}>
+        <div className="ttb-body" style={{ ...cs, height: 24 * hour, ['--hour' as string]: `${hour}px` }}>
           <div className="ttb-hours" aria-hidden="true">
             {Array.from({ length: 23 }, (_, i) => (
-              <span key={i} style={{ top: (i + 1) * HOUR }}>
+              <span key={i} style={{ top: (i + 1) * hour }}>
                 {hourLabel(i + 1)}
               </span>
             ))}
@@ -213,6 +248,7 @@ export function TimeGrid({
                 key={d}
                 ref={(el) => (cols.current[col] = el)}
                 data-dir={dir}
+                data-swiped=""
                 className={'ttb-col ttb-slide' + (today ? ' today' : '')}
                 onPointerMove={(e) => {
                   const a = e.pointerType === 'mouse' && !dragRef.current && !(e.target as HTMLElement).closest('.ttb-ev') ? snapDown(minsAt(col, e.clientY)) : -1;
@@ -232,7 +268,7 @@ export function TimeGrid({
                   begin(e, { kind: 'create', day: d, a: m, b: m, moved: false }, col);
                 }}
               >
-                {lanes(mine).map(({ ev, lane, of }) => {
+                {lanes(mine, PX).map(({ ev, lane, of }) => {
                   const o = ev.o;
                   const resizing = drag?.kind === 'resize' && drag.moved && drag.ev.key === ev.key ? drag : null;
                   const on = o.start < d; // the rest of one that began the day before
@@ -328,8 +364,8 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
 }
 
 // Sessions at the same time sit side by side. A very short one ends where it is drawn to end.
-const drawnEnd = (o: Occurrence) => Math.max(o.end, o.start + ((LEAST + 2) / PX) * 60000);
-function lanes(list: GridEv[]) {
+function lanes(list: GridEv[], px: number) {
+  const drawnEnd = (o: Occurrence) => Math.max(o.end, o.start + ((LEAST + 2) / px) * 60000);
   const sorted = [...list].sort((a, b) => a.o.start - b.o.start || drawnEnd(b.o) - drawnEnd(a.o));
   const out: { ev: GridEv; lane: number; of: number }[] = [];
   let cluster: { ev: GridEv; lane: number; of: number }[] = [];

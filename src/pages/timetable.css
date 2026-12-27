@@ -57,6 +57,8 @@
 .ttb-onnow { display: none; }
 
 .ttb-cals { display: flex; flex-direction: column; }
+.ttb-hourset { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px; }
+.ttb-hourset .btn { height: 36px; justify-content: center; }
 .ttb-cals .ttb-side-h { width: 100%; }
 .ttb-cal { position: relative; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; font: 13.5px var(--sans); cursor: pointer; }
 .ttb-cal:hover { background: var(--surface); }
@@ -100,7 +102,7 @@
 .ttb-body { position: relative; display: grid; }
 .ttb-hours { position: relative; }
 .ttb-hours span { position: absolute; right: 9px; transform: translateY(-50%); font: 500 12px var(--sans); letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
-.ttb-col { position: relative; border-left: 1px solid var(--hair); touch-action: pan-y; background-image: linear-gradient(to bottom, transparent 47px, var(--hair) 47px), linear-gradient(to bottom, transparent 23.5px, color-mix(in srgb, var(--hair) 45%, transparent) 23.5px, color-mix(in srgb, var(--hair) 45%, transparent) 24.5px, transparent 24.5px); background-size: 100% 48px; }
+.ttb-col { position: relative; border-left: 1px solid var(--hair); touch-action: pan-y; background-image: linear-gradient(to bottom, transparent calc(var(--hour, 48px) - 1px), var(--hair) calc(var(--hour, 48px) - 1px)), linear-gradient(to bottom, transparent calc(var(--hour, 48px) / 2 - .5px), color-mix(in srgb, var(--hair) 45%, transparent) calc(var(--hour, 48px) / 2 - .5px), color-mix(in srgb, var(--hair) 45%, transparent) calc(var(--hour, 48px) / 2 + .5px), transparent calc(var(--hour, 48px) / 2 + .5px)); background-size: 100% var(--hour, 48px); }
 .ttb-col.today { background-color: color-mix(in srgb, var(--accent) 4%, transparent); }
 
 .ttb-ev { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 4px 8px 4px 10px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--ev) 17%, var(--paper)); color: var(--ink); box-shadow: inset 3px 0 0 var(--ev), 0 0 0 1px var(--paper); text-align: left; font: 12px/1.3 var(--sans); overflow: hidden; cursor: pointer; transition: box-shadow var(--t-show) var(--e-move), transform var(--t-show) var(--e-move), opacity var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
