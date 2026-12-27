@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 export async function makingThings(s, base) {
-  const p = s.p, screen = p.locator('.waiting:not([data-leaving])');
+  const p = s.p, screen = p.locator('.wait-cover:not([data-leaving])');
   const files = (kind) => p.evaluate((kind) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, d]) => /^sharedDocs\/[^/]+$/.test(k) && !d.deletedAt && d.kind === kind).map(([, d]) => d.title), kind);
   const slow = (ms) => p.evaluate((ms) => sessionStorage.setItem('mockfs-lag', String(ms)), ms);
   const fail = () => p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'transaction', path: '', count: 1, delay: 700, code: 'unavailable' }])));
@@ -12,7 +12,7 @@ export async function makingThings(s, base) {
     const seen = window.__made = []; let last = '';
     const f = () => {
       if (window.__made !== seen) return;
-      const w = document.querySelector('.waiting:not([data-leaving])'), other = [...document.querySelectorAll('.dp-msg, .loader')].find((e) => !e.closest('[data-leaving]') && getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height);
+      const w = document.querySelector('.wait-cover:not([data-leaving])'), other = [...document.querySelectorAll('.dp-msg, .loader')].find((e) => !e.closest('[data-leaving]') && getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height);
       const now = (w ? w.querySelector('b').textContent : '-') + (other ? ' and ' + other.className : '');
       if (now !== last) seen.push(last = now);
       requestAnimationFrame(f);
@@ -27,7 +27,7 @@ export async function makingThings(s, base) {
   await slow(300); await watch(); await card(/^Blank set/).dblclick();
   await screen.getByText('Making your cards…').waitFor();
   assert.equal(await p.locator('[role=status]', { hasText: 'Making your cards…' }).count(), 1, 'said once for a screen reader');
-  assert.ok(await p.evaluate(() => !!document.elementFromPoint(innerWidth / 2, 300)?.closest('.waiting')), 'the page behind can be pressed');
+  assert.ok(await p.evaluate(() => !!document.elementFromPoint(innerWidth / 2, 300)?.closest('.wait-cover')), 'the page behind can be pressed');
   await p.waitForURL(/\/doc\//); await screen.waitFor({ state: 'detached' }); await p.locator('.fl-row').first().waitFor();
   assert.deepEqual(await looks(), ['-', 'Making your cards…', '-']); assert.equal((await files('flash')).filter((t) => t.startsWith('Untitled flashcards')).length, 1);
 
@@ -51,6 +51,11 @@ export async function makingThings(s, base) {
   const ready = p.locator('.undo-toast'); await ready.getByText('Your minigame is in My Files.').waitFor(); assert.match(p.url(), /\/minigames$/); assert.equal((await files('minigame')).length, 1);
   await slow(0); await ready.getByRole('button', { name: 'Open it' }).click(); await p.waitForURL(/\/doc\//);
 
+  // With no connection the lesson can still be used: what waits to be saved is said, and nothing covers the page.
+  await p.goto(`${base}/class/${s.demo.classId}/lesson/${s.demo.itemId}`); await p.locator('.task-frame .task-title').first().waitFor(); await s.ctx.setOffline(true);
+  await p.locator('.task-frame .task-title').first().click(); await p.keyboard.type('Written offline'); await p.getByText('Waiting for connection').waitFor();
+  assert.ok(await p.evaluate(() => { const e = document.querySelector('.task-frame .task-title'), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'with no connection the lesson is covered');
+  await s.ctx.setOffline(false); await p.getByText('Waiting for connection').waitFor({ state: 'detached' });
   // A new lesson in a class: the same screen, over its window; a failure keeps the window and its words.
   await p.evaluate(async (c) => { const { collection, getDocs, deleteDoc } = await import('/test/mock/firestore.ts'); for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref); }, s.demo.classId);
   await p.goto(`${base}/class/${s.demo.classId}`); await p.getByRole('button', { name: 'Make a lesson', exact: true }).click(); await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
