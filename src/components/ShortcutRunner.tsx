@@ -1,3 +1,4 @@
+import { makeThing, makingFile } from '../lib/useMaking';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -45,7 +46,8 @@ export function ShortcutRunner() {
       if (c.id === 'copy-suite-script') return void window.dispatchEvent(new Event('ll:copy-as-text'));
       if (c.make && user) {
         if (c.make === 'lesson' && lessonNeedsRoom()) return;
-        navigate('/doc/' + (await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, c.make)));
+        const kind = c.make;
+        void makeThing(makingFile(kind), async () => `/doc/${await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, kind, '', '', { toOpen: true })}`, navigate);
       } else if (c.to) navigate(c.to);
     };
     // `only`: inside a file, its own things alone.

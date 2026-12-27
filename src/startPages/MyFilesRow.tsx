@@ -24,9 +24,8 @@ export function MyFilesRow({ onUploadPdf }: { onUploadPdf: () => void }) {
   ];
   return (
     <>
-      <MakeRow app="files" title="Make something new" cards={cards} busy={!!make.busy} more={() => setBrowsing(true)} />
-      <span className="sr-only" role="status">{make.busy}</span>
-      {browsing && <TemplateBrowser list={all} makeLabel={makeLabel} menu={asksFirst} busy={make.busy} onMake={make.fromTemplate} onClose={() => setBrowsing(false)} />}
+      <MakeRow app="files" title="Make something new" cards={cards} onNear={() => make.near()} more={() => setBrowsing(true)} />
+      {browsing && <TemplateBrowser list={all} makeLabel={makeLabel} menu={asksFirst} onMake={make.fromTemplate} onClose={() => setBrowsing(false)} />}
     </>
   );
 }

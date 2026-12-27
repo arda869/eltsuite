@@ -1,3 +1,4 @@
+import { Opening } from './Waiting';
 import { useEffect, useState } from 'react';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { downloadAnyFile, extOf, fileKindName, sizeText } from '../lib/fileStore';
@@ -19,7 +20,7 @@ export function AnyFile({ d }: { d: SharedDoc }) {
     pictureOfDoc(d).load().then((u) => { made = u; if (on) setSrc(u); else URL.revokeObjectURL(u); }, () => on && setErr('We couldn’t show this picture just now. You can still download it.'));
     return () => { on = false; if (made) URL.revokeObjectURL(made); };
   }, [d.id, picture]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!f) return <div className="dp-msg">One moment…</div>;
+  if (!f) return <Opening />;
   const x = extOf(f.name);
   const name = d.title.toLowerCase().endsWith('.' + x) || !x ? d.title : `${d.title}.${x}`;
   const go = async () => {

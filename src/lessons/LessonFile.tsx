@@ -20,6 +20,7 @@ import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
+import { Opening } from '../components/Waiting';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.
@@ -122,7 +123,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
 // keeps its own top bar; the editor puts its controls into it.
 const LessonEditor = lazy(() => import('../pages/LessonEditor').then(m => ({ default: m.LessonEditor })));
 export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideSlot }: { d: SharedDoc; canEdit: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null }) {
-  return <Suspense fallback={<div className="dp-msg">Opening the lesson…</div>}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
+  return <Suspense fallback={<Opening kind="lesson" sub={d.mode ?? d.ltype} />}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
 }
 
 // The lesson file's ••• menu: teaching it live with a code or QR code, its teaching history, the

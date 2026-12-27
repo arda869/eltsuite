@@ -51,6 +51,7 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
+import { Opening } from '../components/Waiting';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -2625,7 +2626,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           onClose={() => { setGroupsOpen(false); setGroupsStart(undefined); }}
         />
       )}
-      {(item === undefined || ending) && <Loader full label={ending ? 'Ending the lesson' : 'Opening the lesson'} />}
+      {ending ? <Loader full label="Ending the lesson" /> : item === undefined && <Opening kind="lesson" sub={file ? file.mode ?? file.ltype : undefined} />}
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
@@ -2821,7 +2822,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {!planShown && <main data-lesson-style={lessonStyleOf(c)} data-density={sheet && sheetData && !preview && !(teachingHere && !editWhileTeaching) ? undefined : density} data-activity-number={taskNo || undefined} className={'task-frame' + (opening ? ' is-opening' : '') + (fix ? ' is-fixing' : '') + (callDocked && callStage !== 'task' && !(sharingScreen && !popout && (callStage === 'board' || callStage === 'listen')) ? ' rm-hidden' : '')} style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }} aria-busy={!!opening}>
             {opening && !(sheet && mode === 'edit') && (
               <div className="frame-veil" role="status">
-                <Loader label="Opening the task" />
+                <Loader after label="Opening the task" />
               </div>
             )}
             {boardView && !(teachingHere && !editWhileTeaching) && item && user ? (
@@ -2847,7 +2848,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   </div>
                 ) : tasks.length || (!viewer && item?.type === 'lesson' && mode === 'edit') ? (
                   <div className="frame-loading">
-                    <Loader label="Opening the task" />
+                    <Loader after label="Opening the task" />
                   </div>
                 ) : (
                   <h2>{phone && !viewer ? 'Nothing here yet' : 'Add the first task'}</h2>

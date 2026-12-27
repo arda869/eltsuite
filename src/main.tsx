@@ -37,6 +37,7 @@ import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
+import { WaitingHost } from './components/Waiting';
 import { isLearnerEmail } from './lib/learners';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
@@ -473,6 +474,7 @@ createRoot(document.getElementById('root')!).render(
         </PausedGate>
         <AskHost />
         <ToastHost />
+        <WaitingHost />
         </ProxyGate>
       </BrowserRouter>
     </AuthProvider>
