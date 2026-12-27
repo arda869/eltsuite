@@ -170,7 +170,7 @@ try {
   await page.locator('.pub-design-home').waitFor();
   await page.goto(`${base}/resources`);
   for (const edition of editions) {
-    const card = page.locator('.ph-card').filter({ has: page.locator('strong', { hasText: edition.title }) }).first();
+    const card = page.locator('.pubhub-card').filter({ has: page.locator('strong', { hasText: edition.title }) }).first();
     await card.scrollIntoViewIfNeeded();
     const height = (await card.locator('.ph-page').boundingBox()).height;
     await card.locator('.ph-page img').waitFor({ timeout: 60000 });

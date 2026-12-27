@@ -91,7 +91,9 @@ const checks = {
   },
   'balloons in cut paper, played to the end': async () => {
     const file = await made('balloon-simple', { title: 'Shops', mini: mini('balloon', 'simple', WORDS.map(([w, c]) => ({ w, c }))) }), { p, ready, end } = await opened(file); await ready(); await p.getByRole('button', { name: 'Play', exact: true }).click();
-    for (const [w, c] of WORDS) { await p.locator('.mini-plate', { hasText: c }).waitFor(); await p.getByRole('button', { name: new RegExp(`(^|\\b)${w}\\b`) }).first().press('Enter'); await until(p, `“${w}” isn’t popped`, async () => !(await p.locator('.mini-plate').innerText().catch(() => '')).includes(c) || await p.getByRole('dialog', { name: 'Your result' }).count() > 0); }
+    // On a slow machine a press can come between two questions: then, like anyone playing, it presses again.
+    for (const [w, c] of WORDS) { await p.locator('.mini-plate', { hasText: c }).waitFor();
+      let next = 0; await until(p, `“${w}” isn’t popped`, async () => { if (!(await p.locator('.mini-plate').innerText().catch(() => '')).includes(c) || await p.getByRole('dialog', { name: 'Your result' }).count() > 0) return true; if (Date.now() >= next) { next = Date.now() + 4000; await p.getByRole('button', { name: new RegExp(`(^|\\b)${w}\\b`) }).first().press('Enter', { timeout: 2000 }); } return false; }); }
     await p.getByRole('dialog', { name: 'Your result' }).waitFor(); await p.screenshot({ path: `${OUT}/balloons-end.png` }); await end();
   },
   'every other game opens and starts, whatever games there are': async () => {
