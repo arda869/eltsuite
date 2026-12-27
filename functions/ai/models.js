@@ -104,7 +104,6 @@ export const JOB_MODEL = {
   lesson_plan_draft: 'gpt-6.1-sol', // the default the other lesson tools run on; fills the empty places in a lesson plan, which the teacher checks
   flashcard_drafts: 'gpt-6.1-sol', // the default the other lesson tools run on; short chunks the teacher checks
   // Around the suite
-  help_selection: 'gpt-6.1-sol', // candidate: Terra
   teaching_definition: 'gpt-6.1-sol', // candidate: Terra
   classroom_game: 'gpt-6.1-sol', // candidate: Terra
   learningReport: 'gpt-6.1-sol', // candidate: Terra
@@ -151,7 +150,6 @@ const actions = [
   ['paper_instruction', 'Paper instructions', 'Rewrite a task instruction for the printed worksheet.', 'tools'],
   ['lesson_plan_draft', 'Lesson plan suggestions', 'Suggest aims, times, problems and a language analysis for the empty places in a lesson plan.', 'tools'],
   ['flashcard_drafts', 'Flashcard drafts', 'Draft flashcards as chunks, with meanings, examples and picture searches, for the teacher to check.', 'tools'],
-  ['help_selection', 'Help assistant', 'Answer contextual questions about the suite.', 'suite'],
   ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],
   ['classroom_game', 'Classroom games', 'Create content for classroom games.', 'suite'],
   ['learningReport', 'Learning reports', 'Summarise available learner evidence.', 'suite'],

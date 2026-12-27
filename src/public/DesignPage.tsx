@@ -7,14 +7,11 @@ import schools from './design-pages/schools.html?raw';
 import schoolsCss from './design-pages/schools.css?raw';
 import about from './design-pages/about.html?raw';
 import aboutCss from './design-pages/about.css?raw';
-import help from './design-pages/help.html?raw';
-import helpCss from './design-pages/help.css?raw';
 import ai from './design-pages/ai.html?raw';
 import aiCss from './design-pages/ai.css?raw';
 
 const PAGES = {
-  schools: [schools, schoolsCss], about: [about, aboutCss],
-  help: [help, helpCss], ai: [ai, aiCss],
+  schools: [schools, schoolsCss], about: [about, aboutCss], ai: [ai, aiCss],
 } as const;
 
 export type DesignPageName = keyof typeof PAGES;
@@ -66,5 +63,4 @@ export function DesignPage({ page, lead, drop }: { page: DesignPageName; lead?: 
 
 export const DesignSchools = () => <DesignPage page="schools" />;
 export const DesignAbout = () => <DesignPage page="about" />;
-export const DesignHelp = () => <DesignPage page="help" />;
 export const DesignAi = () => <DesignPage page="ai" />;

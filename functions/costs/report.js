@@ -1,4 +1,4 @@
-import {AI_FEATURES} from '../ai/features.js';
+import {AI_FEATURES,RETIRED_AI_FEATURES} from '../ai/features.js';
 import {recommendedCredits} from './pricing.js';
 export function costReport(generations,attempts,proposed={},selected=attempts) {
  const byGeneration=new Map(generations.map(g=>[g.id,{...g,cost:0,unknown:0,attempts:0}]));
@@ -15,7 +15,7 @@ export function costReport(generations,attempts,proposed={},selected=attempts) {
   if(known){if(a.basis==='estimated_usage')estimated+=a.costMicroUsd;else calculated+=a.costMicroUsd;}
   for(const [bucket,key] of [[provider,a.provider??'unknown'],[date,a.day??'unknown'],[model,(a.provider??'unknown')+' / '+(a.model??'unknown')],[action,a.action??'unknown']]){bucket[key]??={costMicroUsd:0,unknown:0,attempts:0};bucket[key].attempts++;if(known)bucket[key].costMicroUsd+=a.costMicroUsd;else bucket[key].unknown++;}
  }
- const features=AI_FEATURES.map(f=>{
+ const features=[...AI_FEATURES,...RETIRED_AI_FEATURES.filter(f=>generations.some(g=>g.feature===f.id))].map(f=>{
   const rows=[...byGeneration.values()].filter(g=>g.feature===f.id),complete=rows.filter(g=>g.status!=='pending'),costs=complete.filter(g=>!g.unknown&&g.attempts).map(g=>g.cost).sort((a,b)=>a-b);
   const total=rows.reduce((s,g)=>s+g.cost,0),success=rows.filter(g=>g.status==='success').length,failed=rows.filter(g=>g.status==='failed').length,pending=rows.length-success-failed;
   const missing=rows.filter(g=>g.unknown||!g.attempts).length;

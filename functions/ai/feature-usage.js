@@ -1,13 +1,14 @@
 import {selectCostFeature} from '../costs/context.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { isGenerationAdmin } from './allowance.js';
-import { AI_FEATURES as ALL_AI_FEATURES } from './features.js';
+import { AI_FEATURES as ALL_AI_FEATURES, RETIRED_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
 // Administrative checks have their own cap and never become teacher allowances.
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));
+const retired=new Set(RETIRED_AI_FEATURES.map(f=>f.id));
 export function validateLimits(limits) {
- if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(id=>!catalog.has(id)))throw new HttpsError('invalid-argument','Choose a recognised AI feature.');
+ if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(id=>!catalog.has(id)&&!retired.has(id)))throw new HttpsError('invalid-argument','Choose a recognised AI feature.');
  for(const value of Object.values(limits))if(value!==null&&(!Number.isSafeInteger(value)||value<0||value>1000000))throw new HttpsError('invalid-argument','Use a whole number from 0 to 1,000,000, or unlimited.');
  return limits;
 }

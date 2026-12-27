@@ -25,7 +25,7 @@ import { CallButtons } from './Rooms';
 import { openMenuAt } from './ContextMenu';
 import { getListAt, onPeople, setListAt, useListAt, useMessagesHidden } from './messagesList';
 
-// Messages on every screen. The Messages button in the top bar (next to Search and Help) shows how
+// Messages on every screen. The Messages button in the top bar (next to Search) shows how
 // many chats are new and opens a short list. A chat opens in a window that floats at the bottom
 // right without taking any room from the page; minimised, it becomes a small round face on the right
 // edge. Windows can be minimised, closed, or all minimised or closed at once (in the list's menu).

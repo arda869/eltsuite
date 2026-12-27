@@ -7,7 +7,7 @@ import { usePhone } from '../lib/useMedia';
 import { onPeople, toggleMessagesList, useListAt } from './messagesList';
 import { IconBtn, IconLink } from './UiIcon';
 
-// Messages in the top bar, next to Search and Help, with the number of new chats. On a computer it
+// Messages in the top bar, next to Search, with the number of new chats. On a computer it
 // opens the list under it; on a phone it opens People (for learners, Messages).
 export function MessagesButton() {
   // Some editors (the Sound editor on its own page) render outside the router.

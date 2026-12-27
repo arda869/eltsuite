@@ -1,4 +1,4 @@
-/* The bar of the Recording editor and video mode (EditorBar.tsx): the title with File, Edit, Add and Help under it, as
+/* The bar of the Recording editor and video mode (EditorBar.tsx): the title with File, Edit and Add under it, as
    close together as in every other file (.suite-menu-row in identity.css). */
 html:root .sx-bar:has(.sx-menus) { --suite-header-height: 52px; }
 html:root .ed-names:has(> .sx-menus) { gap: 0; }

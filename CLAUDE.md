@@ -58,8 +58,8 @@ Every new or changed screen follows these. Change them only when the owner asks.
   the small line (a class lesson to its class, a file to where it was opened from or its app, an app’s
   start to Home), and shows a back arrow and “Back to …” on hover. Files and lessons use the same mark,
   with their title as the name. Home, learners, the public site and sign-in show the ELT Suite mark.
-- **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, Help,
-  the apps grid and you; inside files and lessons, the same without Search (Ctrl+K still searches). The apps
+- **The right of the bar is built one way:** start pages and places have Search (Ctrl K), Messages, the apps
+  grid and you; inside files and lessons, the same without Search (Ctrl+K still searches). The apps
   grid opens every app as a large tile; it is not there while teaching live. A file’s bar: its Saved state, then its
   own actions, the main one last (Share, or Teach live in a class lesson).
 - **Same height in a row:** 36 px in bars and panels, 30 px when small. Icons are centred in their tiles.

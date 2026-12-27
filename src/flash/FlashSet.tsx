@@ -400,7 +400,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   return (
     <ToolRowContext.Provider value={row}>
     <div className="fl side-pane-shell">
-      {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} oneButton={small} />, menuSlot)}
+      {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} oneButton={small} />, menuSlot)}
       {toolSlot && cards.length > 0 && createPortal(<span className="fl-bar-a">
         <button type="button" className="btn fl-show" aria-label="Show in class" data-tip="Show in class" onClick={() => setOpen('wall')}><UiIcon name="present" size={17} /></button>
         <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(1)))}><Chevron /></button></span>

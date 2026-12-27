@@ -1,4 +1,3 @@
-import {chooseSelect} from './select.mjs';
 // Actual UI, file/task persistence and learner display; Firebase/model responses simulated.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -55,9 +54,6 @@ try {
  const pop=p.getByRole('dialog',{name:'Definition',exact:true});await pop.getByRole('button',{name:'Suggest definition',exact:true}).click();await pop.getByRole('button',{name:'Use this definition',exact:true}).click();await p.keyboard.press('Escape');await pop.waitFor({state:'detached'});
  await p.waitForTimeout(1200);await p.reload();
  assert.equal((await p.locator('.def-word').first().textContent()).trim(),'bank');
- await p.getByRole('button',{name:'Help',exact:true}).click();await p.getByRole('menuitem',{name:/^Help/}).click();
- const help=p.getByRole('dialog',{name:'Help',exact:true});await help.getByLabel('Ask how to use ELT Suite',{exact:true}).fill('How do I generate images?');await help.getByRole('button',{name:'Send',exact:true}).click();await help.getByRole('heading',{name:'Make a picture with AI',exact:true}).waitFor();
- await help.getByRole('button',{name:'Browse topics',exact:true}).click();await chooseSelect(p, help.getByRole('button',{name:'Category',exact:true}), 'Pictures');await help.getByRole('searchbox').fill('black and white');await help.locator('summary').filter({hasText:'Choose a look for pictures made with AI'}).click();await help.getByRole('link',{name:'Open Classes',exact:true}).waitFor();
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
  const violations=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa']});return r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id);});assert.deepEqual(violations,[]);assert.deepEqual(crashes,[]);
  // Outside-course definitions must save pictures with the document, not the teacher's private media.

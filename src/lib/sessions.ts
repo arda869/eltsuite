@@ -3,7 +3,6 @@ import { isSupportTab } from './proxy';
 import { useEffect, useMemo, useState } from 'react';
 import { dayDiff } from './days';
 import { db } from './firebase';
-import { noteFeature } from '../discovery/store';
 import { firstTime } from './series';
 import { localZone, validZone } from './tz';
 import { eachTime, isSeries, type Repeat } from './repeat';
@@ -116,7 +115,6 @@ async function change(steps: Step[], set: boolean | 'new' = false): Promise<Undo
 export async function addSession(s: New) {
   const ref = doc(col);
   await change([{ id: ref.id, from: null, to: { tz: localZone(), ...s, at: Date.now(), id: ref.id } }], true);
-  noteFeature('timetable', ref.id);
   return ref.id;
 }
 export async function saveSession(s: Session): Promise<Undo> {
@@ -138,7 +136,6 @@ export async function replaceOccurrence(series: Session, week: number, replaceme
     { id: ref.id, from: null, to: { tz: localZone(), ...replacement, at: Date.now(), id: ref.id } },
     { id: series.id, from: series, to: without(series, week) },
   ], 'new');
-  noteFeature('timetable', ref.id);
   return { id: ref.id, undo };
 }
 export const setSessionLive = (s: Session, live: Session['live']) => updateDoc(doc(col, s.id), { live });

@@ -61,7 +61,7 @@ jobs:
           fs.writeFileSync('functions/.env.lesson-lit','ELT_AI_ENABLED=true\nELT_AI_MODEL=gpt-6.1-sol\n');
           JS
           set -o pipefail
-          npx --yes firebase-tools@14 deploy --only functions:lessonAssistant,functions:prepareLessonMedia,functions:teachingDefinition,functions:helpAssistant --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/import-backend.log"
+          npx --yes firebase-tools@14 deploy --only functions:lessonAssistant,functions:prepareLessonMedia,functions:teachingDefinition --project lesson-lit --non-interactive 2>&1 | tee "$RUNNER_TEMP/import-backend.log"
           grep -q 'Deploy complete!' "$RUNNER_TEMP/import-backend.log"
       - name: Verify deployed assistant secret binding
         env:

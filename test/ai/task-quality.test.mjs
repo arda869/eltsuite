@@ -61,7 +61,7 @@ test('task design principles reach the jobs that make a task, once, and nowhere 
     assert.ok(body.instructions.startsWith('Keep this action and output contract.'));
     assert.deepEqual(JSON.parse(body.input), { brief: { level: 'B1' } }, 'guidance is never sent as data');
   }
-  for (const name of ['review', 'editorial_repair', 'task_keys', 'outline', 'plan', 'rebuild', 'importRepair', 'teaching_dialogue', 'help_selection']) {
+  for (const name of ['review', 'editorial_repair', 'task_keys', 'outline', 'plan', 'rebuild', 'importRepair', 'teaching_dialogue']) {
     const { body } = await sent(name);
     assert.doesNotMatch(body.instructions, /TASK DESIGN PRINCIPLES/, name);
   }

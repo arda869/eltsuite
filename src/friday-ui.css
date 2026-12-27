@@ -229,7 +229,7 @@
 .cd-pagebar .pg-size-controls { display: inline-flex; align-items: stretch; height: 32px; }
 .cd-pagebar .pg-size-controls > * { height: 32px !important; min-height: 32px; box-sizing: border-box; }
 .cd-pagebar .pb-g, .cd-pagebar .overflow-group, .cd-pagebar .pg-fonts { display: inline-flex; align-items: center; }
-.dp-bar :is(.btn, .sel, .dp-ib, .help-menu-trigger, input.dp-title) { box-sizing: border-box; height: 36px; min-height: 36px; }
+.dp-bar :is(.btn, .sel, .dp-ib, input.dp-title) { box-sizing: border-box; height: 36px; min-height: 36px; }
 /* Activity paper preview row. */
 .ca-paper-bar > :is(.seg, .btn) { box-sizing: border-box; height: 32px; min-height: 32px; display: inline-flex; align-items: center; }
 .ca-paper-bar .seg button { height: 26px; min-height: 26px; }

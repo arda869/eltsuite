@@ -15,8 +15,3 @@ test('no screen calls the app Recordings or Video editor any more', () => {
   const bad = files.filter((f) => !/sources\.ts|catalog/.test(f)).flatMap((f) => readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/>\s*Video editor\s*<|['"`]Video editor['"`]|Open Recordings|in Recordings\b|iconKey="recordings"|app="Recordings"|reuse characters/i.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) ? [`${f}:${i + 1}`] : [])));
   assert.deepEqual(bad, []);
 });
-
-test('help names Media Editor and only screens it has', () => {
-  const text = readFileSync('functions/help/library.json', 'utf8');
-  for (const old of ['Open Video editor', 'Open Recordings', 'Save finished video', 'Brief → video', 'Characters in the video editor', 'Recover creation', '/studio/', '"/recordings"']) assert.ok(!text.includes(old), old);
-});

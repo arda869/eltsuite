@@ -53,7 +53,7 @@
   html:root .dp.k-flash > .dp-bar .fcm-toggle { order: 7; box-sizing: border-box; width: 36px; height: 36px; padding: 0; justify-content: center; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .pml { order: 8; }
   html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .account-anchor { order: 9; }
-  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.help-menu, .org-logo, .cd-people) { display: none; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar :is(.org-logo, .cd-people) { display: none; }
   html:root .suite-menus .document-menubar.is-one { height: 36px; min-height: 36px; overflow: visible; }
   html:root .document-menu-one { height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; display: inline-flex; align-items: center; font: 600 13.5px var(--sans); }
 

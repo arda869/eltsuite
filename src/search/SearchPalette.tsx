@@ -9,20 +9,20 @@ import { WinCloseIcon } from '../components/Window';
 import { AppLogo } from '../components/AppGrid';
 import { FileIcon } from '../components/FileIcon';
 import { useAuth } from '../lib/auth';
-import { asked, search, tokens, type Group, type Hit } from './engine';
+import { search, tokens, type Group, type Hit } from './engine';
 import { useSearchIndex } from './sources';
 import './search.css';
 
 // Search ELT Suite: one box for files, messages, chats, classes, lessons, learners, the Resource
-// Hub, apps and help. Ctrl+K (⌘K on a Mac) opens it anywhere.
+// Hub and apps. Ctrl+K (⌘K on a Mac) opens it anywhere.
 
-const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Help', 'Admin'];
-const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Class notebooks', label: 'Class notebooks' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Help', label: 'Help' }, { k: 'Admin', label: 'Admin' }];
+const ORDER: Group[] = ['Apps', 'Files', 'Lessons', 'Class notebooks', 'Classes', 'Learners', 'Colleagues', 'Chats', 'Messages', 'Discussions', 'Resource Hub', 'Settings', 'Admin'];
+const FILTERS: { k: Group | 'all'; label: string }[] = [{ k: 'all', label: 'Everything' }, { k: 'Files', label: 'Files' }, { k: 'Messages', label: 'Messages' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Class notebooks', label: 'Class notebooks' }, { k: 'Classes', label: 'Classes' }, { k: 'Learners', label: 'Learners' }, { k: 'Colleagues', label: 'Colleagues' }, { k: 'Resource Hub', label: 'Resource Hub' }, { k: 'Settings', label: 'Settings' }, { k: 'Admin', label: 'Admin' }];
 // Learners look in what they have.
 const LEARNER_FILTERS: typeof FILTERS = [{ k: 'all', label: 'Everything' }, { k: 'Lessons', label: 'Lessons' }, { k: 'Messages', label: 'Messages' }, { k: 'Class notebooks', label: 'Notebook' }];
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
-const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', minigames: 'minigames', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', help: 'help', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', discussion: 'message', classes: 'classes', archive: 'archive' };
+const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', minigames: 'minigames', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', discussion: 'message', classes: 'classes', archive: 'archive' };
 const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable']);
 const PER_GROUP = 5;
 const RECENT: Group[] = ['Files', 'Lessons', 'Chats', 'Class notebooks', 'Discussions'];
@@ -81,9 +81,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   const flat = groups.flatMap((x) => x.shown);
   const words = tokens(dq);
 
-  const askHelp = (detail: { topic?: string; ask?: string }) => { onClose(); window.dispatchEvent(new CustomEvent('elt-open-help', { detail })); };
   const go = (h: Hit, e?: Click) => {
-    if (h.e.help) return askHelp({ topic: h.e.help });
     if (h.e.external) { onClose(); return void window.open(h.e.to, '_blank', 'noopener'); }
     if (newTab(e)) return void window.open(h.e.to, '_blank');
     onClose();
@@ -134,7 +132,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
           {!dq.trim() && !recent.length ? (
             <div className="sp-hint"><p>{status || (filter === 'all' ? 'Type a word or two.' : `Type a word or two to look in ${filters.find((f) => f.k === filter)?.label}.`)}</p></div>
           ) : !flat.length ? (
-            <div className="sp-hint"><p>{status ? 'One moment… Nothing yet for “' + dq.trim() + '”.' : `Nothing found for “${dq.trim()}”. Check the spelling, or try fewer words.`}</p>{teacher && !status && <button type="button" className="btn" onClick={() => askHelp({ ask: dq.trim() })}>Ask Help: “{dq.trim()}”</button>}</div>
+            <div className="sp-hint"><p>{status ? 'One moment… Nothing yet for “' + dq.trim() + '”.' : `Nothing found for “${dq.trim()}”. Check the spelling, or try fewer words.`}</p></div>
           ) : groups.map(({ g, all, shown }) => (
             <section key={g} className="sp-group" aria-label={g}>
               <h3>{g}{g !== 'Recent' && <span>{all.length > 999 ? '999+' : all.length}</span>}</h3>
@@ -145,7 +143,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                   <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={(e) => go(h, e)} onAuxClick={(e) => e.button === 1 && go(h, e)}>
                     <span className={'sp-ico' + (h.e.file ? ' is-file' : '')} aria-hidden="true" data-icon={h.e.icon}>{h.e.file ? <FileIcon kind={h.e.file.kind} sub={h.e.file.sub} size={24} /> : APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
                     <span className="sp-main">
-                      <span className="sp-title"><Mark text={h.e.title} q={h.e.help ? asked(words) : words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>
+                      <span className="sp-title"><Mark text={h.e.title} q={words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>
                       {h.snippet ? <span className="sp-snip">{h.snippet.before}<mark>{h.snippet.match}</mark>{h.snippet.after}</span> : h.e.sub ? <span className="sp-sub">{h.e.sub}</span> : null}
                       {h.snippet && h.e.sub && <span className="sp-sub">{h.e.sub}</span>}
                     </span>
