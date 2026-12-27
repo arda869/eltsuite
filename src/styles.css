@@ -6522,9 +6522,10 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-ans-said > * { flex: none; }
 .pdf-ans-said .ans, .pdf-ans-said .fix, .pdf-ans-said .reveal-ans { margin: 0; font-size: 1em; }
 .pdf-ans-said .ans { color: inherit; }
-.pdf-ans-said .ans.wrong { flex: 0 1 auto; min-width: 2.5em; overflow: auto hidden; scrollbar-width: none; color: #a33a2c; -webkit-text-fill-color: #a33a2c; text-decoration: line-through; text-decoration-thickness: .06em; }
+.pdf-ans-said .ans.wrong { flex: 0 1 auto; min-width: 1.4em; overflow: auto hidden; scrollbar-width: none; color: #a33a2c; -webkit-text-fill-color: #a33a2c; text-decoration: line-through; text-decoration-thickness: .06em; }
 .pdf-ans-said .fix, .pdf-ans-said .reveal-ans { padding: 0; border: 0; background: none; color: #2f6b45; -webkit-text-fill-color: #2f6b45; font-family: var(--hand); }
 .pdf-ans-said .tick { width: .7em; height: .7em; color: #2f6b45; }
+.pdf-ans-in:disabled { opacity: 1; }
 textarea.pdf-ans-in.tall { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; max-height: none; }
 .pdf-ans-in:is(:focus, :focus-visible, :hover, :disabled) { border: 0; outline: 0; box-shadow: none; background: transparent; }
 input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
@@ -6540,7 +6541,7 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 .pdf-ans-n { position: absolute; right: 100%; top: 0; margin-right: 6px; font-size: 22px; }
 /* Its bar is as large as every other bar, however wide the page is. */
 .pdf-tools ~ .pdf-stack .pdf-box-bar { transform: scale(calc(1 / (var(--pdf-k, 1) * var(--pdf-col, 1)))); transform-origin: 0 100%; }
-.pdf-box.is-answer .writing-q { position: static; margin: 0; }
+.pdf-box.is-answer .node-writing, .pdf-box.is-answer .node-writing :is(.ar-rest, [role=button], .ar-screen, .task-body, .writing-q) { position: absolute; inset: 0; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; }
 .pdf-box.is-answer .writing-q textarea { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 10px 14px 10px 26px; border: 0; background: none; box-shadow: none; resize: none; font-size: 1.1em; }
 .pdf-box.is-answer .writing-q textarea::placeholder { font-size: .8em; }
 .pdf-box.is-answer .writing-q .word-count { display: none; }

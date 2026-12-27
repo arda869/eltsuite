@@ -24,6 +24,7 @@ import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journ
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
+import { boxesOnGaps, gapsToLesson, learnersOnPdf } from './pdf-answers.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
@@ -2090,6 +2091,9 @@ const J = {
   'PDF: a scan is read by itself, and a line of it is changed, found, downloaded and undone': async b => { const s = await session(b); return scanReadAndChanged(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a phone asks before it reads a scan, a changed scan is turned, and crooked words say why not': async b => { const s = await session(b); return scanEdges(s, BASE); },
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
+  'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
+  'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
+  'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);

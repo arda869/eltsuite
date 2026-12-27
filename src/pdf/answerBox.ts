@@ -48,6 +48,10 @@ export function gapAt(px: { data: Uint8ClampedArray | Uint8Array; width: number;
     let over = 0, seen = 0;
     for (let up = Math.max(2, Math.round(em * 0.2)); up <= em * 0.8; up += Math.max(1, Math.round(em / 12))) for (let c = l + Math.round(em * 0.2); c <= r - Math.round(em * 0.2); c += 2) { seen++; if (row - up >= 0 && ink(c, row - up)) over++; }
     if (seen && over / seen > 0.015) continue;
+    // The tops of small letters have nothing above them either, but there are letters under them.
+    let below = 0, looked = 0;
+    for (let dn = Math.max(2, Math.round(em * 0.15)); dn <= em * 0.4; dn += Math.max(1, Math.round(em / 12))) for (let c = l + Math.round(em * 0.2); c <= r - Math.round(em * 0.2); c += 2) { looked++; if (row + dn < height && ink(c, row + dn)) below++; }
+    if (looked && below / looked > 0.05) continue;
     const d = Math.abs(row - (y + em * 0.3));
     if (!best || d < best.d) best = { left: l, right: r + 1, y: row, d };
   }
@@ -59,7 +63,7 @@ export function gapAt(px: { data: Uint8ClampedArray | Uint8Array; width: number;
 export function placeAt(kind: 'gap' | 'writing', at: { page: number; x: number; y: number }, size: PageSize, fs: number, line?: { left: number; right: number; y: number } | null): BoxPlace {
   const tall = (kind === 'gap' ? fs * 1.75 : Math.max(fs * 8, 96)) / size.h, keep = (v: number, max: number) => Math.max(0, Math.min(max, v));
   if (line) {
-    const w = Math.min(1, line.right - line.left + 0.004), h = kind === 'gap' ? tall : tall;
+    const w = Math.min(1, line.right - line.left + 0.004), h = tall;
     return { page: at.page, x: keep(line.left - 0.002, 1 - w), y: keep(line.y - (kind === 'gap' ? h - (fs * 0.3) / size.h : fs * 1.4 / size.h), 1 - h), w, h };
   }
   const w = kind === 'gap' ? 0.2 : Math.min(0.8, Math.max(0.3, 0.92 - at.x));
