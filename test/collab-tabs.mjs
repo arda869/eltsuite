@@ -52,4 +52,23 @@ const titles = (d) => T.readTabs(d).map((t) => t.title).sort();
 { const [x, y, meet] = pair((d) => { const one = T.addTab(d, 'One'); d.getXmlFragment(T.fieldOf(one)).insert(0, [para('Kept')]); T.addTab(d, 'Two'); }), one = T.readTabs(x)[1].id;
   const back = T.removeTab(x, one); y.getXmlFragment('default').insert(1, [para('Theirs')]); meet(); assert.deepEqual(T.readTabs(y).map((t) => t.title), ['Tab 1', 'Two']);
   assert.equal(back(), true); meet(); assert.deepEqual(T.readTabs(y).map((t) => t.title), ['Tab 1', 'One', 'Two']); assert.equal(textOf(y.getXmlFragment(T.fieldOf(one))), 'Kept'); assert.equal(textOf(x.getXmlFragment('default')), 'Aims|Theirs'); }
+// Moving a tab changes its place and nothing else. It can go anywhere, the first text too, and Undo puts it back.
+{ const ids = (d) => T.readTabs(d).map((t) => t.title), five = (d) => { T.renameTab(d, 'default', 'A'); let last = 'default'; for (const n of ['B', 'C', 'D', 'E']) { last = T.addTab(d, n, last); d.getXmlFragment(T.fieldOf(last)).insert(0, [para('text ' + n)]); } };
+  const [x, y, meet] = pair(five), id = (n) => T.readTabs(x).find((t) => t.title === n).id, every = (d) => T.tabFragments(d).map(({ tab, fragment }) => tab.title + ':' + textOf(fragment)).sort();
+  const was = every(x);
+  assert.equal(T.placeTab(x, id('B'), id('B')), null); assert.equal(T.placeTab(x, id('B'), id('C')), null, 'where it is already'); assert.equal(T.placeTab(x, id('E'), null), null);
+  const back = T.placeTab(x, 'default', null); assert.deepEqual(ids(x), ['B', 'C', 'D', 'E', 'A'], 'the first text goes last');
+  assert.match(T.allTabsJSON(x, (f) => ({ content: [{ type: 'p', text: textOf(f) }] })).content.filter((n) => n.type === 'p').map((n) => n.text).join(), /^text B,text C,text D,text E,Aims$/, 'downloads and print follow');
+  T.removeTab(x, id('C')); back(); assert.deepEqual(ids(x), ['A', 'B', 'D', 'E'], 'back where it was, though the list has changed');
+  // Two people at once, every pair of moves: nothing doubles, nothing goes, and both see the same.
+  const all = []; for (const a of 'ABCDE') for (const to of 'ABCDE-') all.push([a, to]);
+  for (const [a, to] of all) for (const [b, too] of all.filter((_, i) => i % 4 === (a.charCodeAt(0) + to.charCodeAt(0)) % 4)) {
+    const [p, q, join] = pair(five), at = (n) => (n === '-' ? null : T.readTabs(p).find((t) => t.title === n).id), one = at(a), two = at(b), first = at(to), second = at(too);
+    const undo = T.placeTab(p, one, first); T.placeTab(q, two, second); join();
+    assert.deepEqual(ids(p), ids(q)); assert.deepEqual(every(p), was); assert.deepEqual(every(q), was);
+    if (undo) { undo(); join(); assert.deepEqual(ids(p), ids(q)); assert.deepEqual(every(p), was); }
+  }
+  // A move and a new name for the same tab at the same moment: both stay.
+  { const [p, q, join] = pair(five), b = T.readTabs(p)[1].id; T.placeTab(p, b, null); T.renameTab(q, b, 'Reading'); join(); assert.deepEqual(ids(p), ids(q)); assert.deepEqual([...ids(p)].sort(), ['A', 'C', 'D', 'E', 'Reading']); }
+  { const [p, q, join] = pair(five), b = T.readTabs(p)[1].id; T.placeTab(p, b, 'default'); T.renameTab(q, b, 'Reading'); join(); assert.deepEqual([...ids(p)].sort(), ['A', 'C', 'D', 'E', 'Reading']); T.renameTab(p, b, 'B'); assert.ok(ids(p).includes('B')); } }
 console.log('PASS document tabs');

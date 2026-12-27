@@ -175,6 +175,7 @@ const NOT = {
   'a line break nobody put in': into((s) => s.tr.insert(4, N.hardBreak.create()).doc),
   'the page': (doc) => doc.getMap('layout').set('pt', 20),
   'a new tab': (doc) => doc.getArray('tabList').push([{ id: 'three', title: 'Three' }]),
+  'the tabs in another order': (doc) => { const list = doc.getArray('tabList'), two = list.toArray().find((t) => t.id === 'two'); list.insert(list.length, [{ id: 'default', title: 'Tab 1' }, { ...two, named: 1 }]); },
   'a tab’s text gone': (doc) => { doc.getArray('tabList').delete(0, 1); },
   'a header': (doc) => { doc.getXmlFragment('hf-header').insert(0, [new Y.XmlElement('paragraph')]); },
   'words for a tab that isn’t there': (doc) => { doc.getXmlFragment('tab-nine').insert(0, [new Y.XmlElement('paragraph')]); },
