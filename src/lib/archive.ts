@@ -154,9 +154,9 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Its own id, so that sending it again after the browser closed never makes a second one. */ id?: string }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const ref = doc(mediaCol(classId));
+  const ref = meta.id ? mediaRef(classId, meta.id) : doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
   let done = 0;
   onProgress?.(0);

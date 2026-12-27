@@ -1,5 +1,6 @@
 import type { Project } from '../lib/mix';
 import type { TrackRef } from './trackStore';
+import type { Away } from './away';
 
 // An unsaved recording, kept in this browser until it is saved, discarded or started again, or for 30 days.
 // It has a database of its own beside the search one (src/search/kv.ts). Nothing here is sent anywhere.
@@ -9,10 +10,10 @@ import type { TrackRef } from './trackStore';
 // of its own, and an open editor holds a lock on it: a draft that is being worked on is never offered.
 // Each raw sound is written once, beside the draft, as 16-bit samples.
 
-export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number };
+export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number; /** Its editor was closed: it goes to My Files by itself. */ away?: Away };
 // A voice that is recorded but not sent yet (keptTakes.tsx), in the same place and for as long.
 export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number };
-export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
+export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate' | 'away'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
 
 // Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
 export type DraftBox = {
@@ -64,7 +65,7 @@ export function draftStore(box: DraftBox) {
         await box.put(k, to16(w.sources[s]));
         written.add(k);
       }
-      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })) };
+      const out: Draft = { id: d.id, uid: d.uid, rec: d.rec, at: now, title: w.title, project: w.project, refs: w.refs, rate: w.rate, sounds: used.map((s) => ({ id: s, name: w.names[s] || 'Track', len: w.sources[s].length })), ...(w.away ? { away: w.away } : {}) };
       await box.put(draftKey(d.uid, d.rec, d.id), out);
     },
     // This teacher's drafts of this recording, newest first.
@@ -82,6 +83,13 @@ export function draftStore(box: DraftBox) {
       return { sources, names };
     },
     remove,
+    // It can’t go by itself after all: opening its recording offers it.
+    stay: ({ away: _, ...d }: Draft) => box.put(draftKey(d.uid, d.rec, d.id), d),
+    // Whatever this teacher left to go by itself.
+    async away(uid: string): Promise<Draft[]> {
+      const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(D + part(uid) + '|')).map((k) => box.get(k)));
+      return (found.filter(Boolean) as Draft[]).filter((d) => d.away);
+    },
     keepTake: (t: KeptTake) => box.put(takeKey(t), t),
     dropTake: (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => box.del([takeKey(t)]),
     // This teacher's voices for one session or video, oldest first.
@@ -147,8 +155,8 @@ export function holdDraft(d: Pick<Draft, 'uid' | 'rec' | 'id'>): () => void {
   if (navigator.locks) void navigator.locks.request(lockName(d), () => freed ? undefined : new Promise<void>((ok) => { free = ok; })).catch(() => {});
   return () => { freed = true; free(); };
 }
-export async function freeDrafts(uid: string, rec: string): Promise<Draft[]> {
-  const all = await drafts.list(uid, rec);
+export const freeDrafts = async (uid: string, rec: string) => onlyFree(await drafts.list(uid, rec));
+export async function onlyFree(all: Draft[]): Promise<Draft[]> {
   if (!all.length || !navigator.locks) return all;
   const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
   return all.filter((d) => !held.has(lockName(d)));

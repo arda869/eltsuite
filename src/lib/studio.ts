@@ -152,10 +152,9 @@ export async function uploadTake(id: string, me: { uid: string; name: string }, 
   const parts = Math.max(1, Math.ceil(b64.length / PART));
   const tid = `${round}_${me.uid}`;
   const ref = doc(sessions, id, 'takes', tid);
-  for (let k = 0; k < parts; k++) {
-    await setDoc(doc(ref, 'parts', String(k)), { uid: me.uid, data: b64.slice(k * PART, (k + 1) * PART) });
-    onProgress?.((k + 1) / parts);
-  }
+  // Side by side, which is much faster than one by one. The track is listed once all of it is there.
+  let done = 0;
+  await Promise.all(Array.from({ length: parts }, (_, k) => setDoc(doc(ref, 'parts', String(k)), { uid: me.uid, data: b64.slice(k * PART, (k + 1) * PART) }).then(() => onProgress?.(++done / parts))));
   await setDoc(ref, { uid: me.uid, name: me.name, round, parts, type: blob.type || 'audio/webm', start, duration });
 }
 export function watchTakes(id: string, on: (t: Take[]) => void): Unsubscribe {

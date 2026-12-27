@@ -37,16 +37,16 @@ export async function lostTracks(refs: TrackRef[]): Promise<string[]> {
 }
 
 // The raw sounds the clips use, which are not saved yet; then the project as text for the file.
-export async function saveTracks(classId: string, p: Project, sources: Record<string, Float32Array>, names: Record<string, string>, rate: number, saved: Map<string, TrackRef>, onProgress?: (q: number) => void): Promise<string> {
+export async function saveTracks(classId: string, p: Project, sources: Record<string, Float32Array>, names: Record<string, string>, rate: number, saved: Map<string, TrackRef>, onProgress?: (q: number) => void, /** Sent only after this: the sound learners hear goes first. */ after?: Promise<unknown>): Promise<string> {
   const used = [...new Set(p.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((id) => id !== 'silence' && id !== ROOM && sources[id]);
   for (const id of await lostTracks(used.flatMap((id) => saved.get(id) ?? []))) saved.delete(id);
   const todo = used.filter((id) => !saved.has(id));
-  const delay = todo.length ? await mp3Delay(rate) : 0;
   let done = 0;
   // Side by side, each sent as soon as it is ready.
   await Promise.all(todo.map(async (id) => {
     const data = sources[id];
-    const blob = await encodeMp3(data, rate, 'clear');
+    const [blob, delay] = await Promise.all([encodeMp3(data, rate, 'clear', undefined, true), mp3Delay(rate)]);
+    await after;
     const { mediaId } = await saveSound(classId, blob, { title: `${names[id] || 'Track'} (track)`, duration: +(data.length / rate).toFixed(3) });
     saved.set(id, { id, name: names[id] || 'Track', classId, mediaId, len: data.length / rate, delay });
     onProgress?.(++done / todo.length);
