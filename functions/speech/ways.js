@@ -14,7 +14,7 @@ const SCRIPT = {
   careful: 'People speak carefully. Write short, complete sentences with one idea in each. Speakers take turns. No hesitations, restarts or interruptions.',
   natural: 'People speak naturally. Use contractions, short answers and replies that follow on. One person speaks at a time. Do not add hesitations, restarts or interruptions.',
   messy: `People speak fast and messily. In this script only, the rules against fillers do not apply. In every ten or so turns use about:
-- four hesitations where people plan: um or er after and, but or so, or before a noun, or a small word said twice (“the the”);
+- four hesitations where people plan: um or er after and, but or so, or before a noun, or, once at most, a small word said twice with a comma (“the, the”);
 - two starts that change direction (“I was— we could go later”);
 - two people cutting in: the line before stops with a dash, sometimes to be picked up a turn later;
 - three listening noises over somebody who goes on talking (mm, yeah, right, oh really);
@@ -45,12 +45,14 @@ export const voiceSettings = way => way === 'careful' ? { speed: 0.8, stability:
 const FILLER = /\b(?:[Uu]m+|[Uu]h+|[Ee]r+m*)\b(?:,|…|\.\.\.)?\s*/g;
 const RESTART = /\b((?:[\p{L}’']+\s+){0,3}[\p{L}’']+)\s*—\s*(?=\1(?![\p{L}’']))/giu;
 // A small word said twice while somebody thinks. “So so” and “no, no” mean something, so they stay.
-const TWICE = /\b(the|a|I|we|they|my|to|at|in|and)\s+\1\b/giu;
+const TWICE = /\b(the|a|I|we|they|my|to|at|in|and)\s+\1\b|\b(the|my),\s+\2\b/giu;
+// “and, er, see”: the comma before the hesitation goes with it.
+const PLANNING = /\b(and|but|so|because), (?:um|uh|er|erm), /giu;
 const capital = (from, to) => /^\p{Lu}/u.test(from.trim()) ? to.replace(/^\p{Ll}/u, c => c.toUpperCase()) : to;
 /** The same words with no hesitations. A line that is only a hesitation stays as it is. */
 export function plainWords(text) {
-  let out = text.replace(FILLER, '');
-  out = out.replace(RESTART, '').replace(TWICE, '$1').replace(/\s+([,.?!])/g, '$1').replace(/ {2,}/g, ' ').trim();
+  let out = text.replace(PLANNING, '$1 ').replace(FILLER, '');
+  out = out.replace(RESTART, '').replace(TWICE, '$1$2').replace(/\s+([,.?!])/g, '$1').replace(/ {2,}/g, ' ').trim();
   return /[\p{L}\p{N}]/u.test(out) ? capital(text, out) : text;
 }
 // Words that are written small in the middle of a sentence. Any other first word may be a name.
@@ -60,7 +62,7 @@ export function messyWords(text, n = 0) {
   if (plainWords(text) !== text || text.trim().split(/\s+/).length < 4) return text;
   const um = () => /^[(\[]/.test(text) ? text : `Um, ${SMALL.test(text) ? text[0].toLowerCase() + text.slice(1) : text}`;
   const again = () => text.replace(/^((?:I|We|You|He|She|They|It) [\p{L}’']+)(?= )/u, (_, two) => `${two}— ${two[0] === 'I' && two[1] === ' ' ? two : two[0].toLowerCase() + two.slice(1)}`);
-  const er = () => text.replace(/\b(and|but|so|because)\s(?=\p{L})/u, '$1 er, ');
+  const er = () => text.replace(/\b(and|but|so|because)\s(?=\p{L})/u, '$1, er, ');
   const kinds = [again, er, um], keep = [];
   // Every fourth line is said straight, as people do.
   if (n % 4 === 3) return text;

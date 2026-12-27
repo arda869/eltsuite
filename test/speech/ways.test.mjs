@@ -40,7 +40,7 @@ test('hesitations go in without changing a word, and going back takes them all o
     const words = spoken(messy); for (const w of spoken(line)) assert(words.includes(w));
   } });
   assert(added >= 10, `hesitations are added (${added})`);
-  assert.match(messyWords(LINES[0], 0), /^I was— I was going/); assert.match(messyWords(LINES[1], 2), /^Um, the train/); assert.match(messyWords(LINES[2], 1), /but er, Leo/);
+  assert.match(messyWords(LINES[0], 0), /^I was— I was going/); assert.match(messyWords(LINES[1], 2), /^Um, the train/); assert.match(messyWords(LINES[2], 1), /but, er, Leo/);
   assert.equal(messyWords('London is lovely today.', 2).includes('london'), false, 'a name keeps its capital');
   assert.equal(messyWords('Yes, of course.', 2), 'Yes, of course.', 'a short answer stays');
 });

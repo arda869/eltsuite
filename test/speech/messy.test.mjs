@@ -46,7 +46,7 @@ const IDEAL = [
   ['Sam', 'after', 8, 'No, but we can go together on Friday, because the owner, she wants to meet both of us and, um, show us round and stuff.'],
   ['Ana', 'over', 8, 'Right.'],
   ['Ana', 'after', 9, 'OK. I finish work at five, so I can meet you there at six.'],
-  ['Sam', 'after', 10, 'Good. I’ll bring the the keys and, er, some papers.'],
+  ['Sam', 'after', 10, 'Good. I’ll bring the, the keys and, er, some papers.'],
 ].map(([speaker, begins, from, text]) => ({ speaker, text, begins, from: from - 1 }));
 const secondsOf = (lines) => lines.map((l) => guessSeconds(l.text));
 const show = (title, lines) => {
@@ -150,7 +150,7 @@ test('AI has two goes, is told what went wrong, and code takes over', async () =
 test('going back gives the first words, and a script written messy is tidied', () => {
   const asset = { lines: FLAT, way: 'natural' }, messy = linesFor(asset, 'messy'); assert.deepEqual(messy.calm, FLAT); assert(messy.lines.some((l) => l.begins === 'over')); assert(messy.lines.every((l) => !('from' in l)));
   const now = { ...messy, way: 'messy' }; assert.deepEqual(linesFor(now, 'natural'), { lines: FLAT, calm: null }); assert.deepEqual(linesFor(now, 'messy'), messy, 'the same script, said again');
-  assert.deepEqual(calmScript(IDEAL.slice(1, 4)).map((l) => l.text), ['Yes, I did, yeah. It’s it’s near the river, and it has this, this really big kitchen and two bedrooms, and you can sort of see the…', 'That sounds nice. And how much is the, the rent?']);
+  assert.deepEqual(calmScript(IDEAL.slice(1, 4)).map((l) => l.text), ['Yes, I did, yeah. It’s it’s near the river, and it has this, this really big kitchen and two bedrooms, and you can sort of see the…', 'That sounds nice. And how much is the rent?']);
 });
 
 test('the voice is sent weak forms, and only those may be written either way', () => {

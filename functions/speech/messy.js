@@ -67,7 +67,7 @@ export function checkMessy(calm, messy, keep = []) {
 /** Whether it is messy at all: enough for its length, or nothing would sound different. */
 export function messyEnough(lines) {
   const n = lines.length, all = lines.map(l => l.text).join(' ');
-  if (!/\b(?:um|uh|er|erm)\b/i.test(all) && !/\b(\p{L}+)\s*(?:—\s*)?\1\b/iu.test(all)) return false;
+  if (!/\b(?:um|uh|er|erm)\b/i.test(all) && !/\b(\p{L}+)[\s,]*(?:—\s*)?\1\b/iu.test(all)) return false;
   return n < 6 || new Set(lines.map(l => l.speaker)).size < 2 || lines.some(l => l.begins === 'over') && lines.some(l => l.begins === 'cuts');
 }
 
@@ -88,9 +88,10 @@ export function messyScript(calm, keep = []) {
   const starts = ['Well, ', 'I mean, ', 'So, ', 'Um, '];
   const times = [0, 0, 0, 0, 0, 0];
   const edits = [
-    text => text.replace(/\b(and|but|so|because) (?=\p{L})/u, (all, word, at) => near(text, at + all.length) ? all : `${word} ${turn % 2 ? 'um' : 'er'}, `),
+    text => text.replace(/\b(and|but|so|because) (?=\p{L})/u, (all, word, at) => near(text, at + all.length) ? all : `${word}, ${turn % 2 ? 'um' : 'er'}, `),
     text => messyWords(text, 0) === text || !/^\p{L}+ \p{L}+— /u.test(messyWords(text, 0)) ? text : messyWords(text, 0),
-    text => text.replace(/(?<=\p{L} )the (?=\p{Ll})/u, (all, at) => near(text, at) ? all : 'the the '),
+    // Once is a hesitation; three times reads like a typing mistake.
+    text => out.some(l => l.text.includes('the, the ')) ? text : text.replace(/(?<=\p{L} )the (?=\p{Ll})/u, (all, at) => near(text, at) ? all : 'the, the '),
     text => /\?$/.test(text) || !out.length || !/^I\b/.test(text) && !SMALL.test(text) || /^(?:well|oh|so|um|er|yes|no|yeah|i mean)\b/i.test(text) ? text : into(starts[turn % starts.length], text),
     text => /\?$/.test(text) ? text : factsIn(text, keep).some(f => f.end > text.length - 14) ? text : text.replace(/\b((?:a|an|some) \p{Ll}+)\.$/u, '$1 or something.').replace(/\b((?:my|our|your|some) \p{Ll}+s)\.$/u, '$1 and stuff.'),
     text => text.replace(/, (but|and) (?=\p{L})/u, (all, word, at) => near(text, at + all.length) ? all : `, ${word}, you know, `),
