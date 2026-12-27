@@ -46,7 +46,7 @@ export async function lessonSure(s, base) {
     await menu(1, item); await said(text); assert.deepEqual(await names(), now, `after a ${what} that wasn’t kept`); await p.getByRole('button', { name: 'Got it' }).click();
   }
   // An added task that couldn't be kept comes back with its words.
-  await p.keyboard.press('Control+Alt+n'); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await faults([]);
+  await p.keyboard.press('Control+Alt+n'); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
   const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];

@@ -4034,7 +4034,7 @@ const J = {
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
     await s.p.locator('.save-state.saved').waitFor({ state: 'attached' });
     await s.p.reload();
-    await s.p.locator('.task-pick').last().click({ position: { x: 14, y: 14 } });
+    // The page loaded again opens the task that was open.
     await s.p.locator('.pic-node').first().waitFor();
     if (await s.p.locator('.pic-node .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('Changed picture size did not survive a reload');
     await s.p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); sessionStorage.setItem('mockuid', Object.keys(fs).find((k) => k.startsWith('users/') && fs[k].role === 'learner').split('/')[1]); });

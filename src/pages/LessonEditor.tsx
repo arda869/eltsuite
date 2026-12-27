@@ -301,11 +301,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
   // Tasks on their way to being kept: what is written in one waits for it.
+  const cameFrom = useRef(new Map<string, string>()); // a new task that can't be kept gives its place back to the one open before it
   const making = useRef(new Map<string, Promise<unknown>>());
   const beingMade = (ids: string[], work: Promise<unknown>) => {
     for (const id of ids) making.current.set(id, work);
     const over = () => ids.forEach((id) => making.current.get(id) === work && making.current.delete(id));
-    work.then(over, over);
+    work.then(() => (over(), ids.forEach((id) => cameFrom.current.delete(id))), over);
   };
   const [loadedTaskScope, setLoadedTaskScope] = useState('');
   const [groupsOpen, setGroupsOpen] = useState(false);
@@ -421,7 +422,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const before = was.scope === scope ? null : (() => { try { return sessionStorage.getItem(herePlace); } catch { return null; } })();
     if (selected && was.scope === scope && was.id !== selected && open.length) return; // made a moment ago: it is on its way into the list
     // It opens on the first task learners see: a page only the teacher sees (a Hub lesson's notes) comes after it.
-    setSelected((was.scope === scope && was.id ? open[Math.min(was.at, open.length - 1)] : open.find((t) => t.id === before) ?? open.find((t) => !t.hidden) ?? open[0])?.id ?? '');
+    setSelected((was.scope === scope && was.id ? open.find((t) => t.id === cameFrom.current.get(was.id)) ?? open[Math.min(was.at, open.length - 1)] : open.find((t) => t.id === before) ?? open.find((t) => !t.hidden) ?? open[0])?.id ?? '');
   }, [herePlace, tasks, selected, loadedTaskScope, classId, itemId]);
   // Keep the number of tasks on the lesson, so learner home screens can show progress.
   useEffect(() => {
@@ -1697,12 +1698,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // An empty task or a heading, in its place and ready to be named at once.
   function addHere(before: string | null, kind: 'task' | 'section') {
     const id = doc(tasksCol(classId, itemId)).id, { order, others } = placeFor(tasks.filter((t) => !isVariant(t)), before);
-    const title = kind === 'section' ? 'New section' : 'New task';
+    const title = kind === 'section' ? 'New section' : 'New task', from = selected;
     rememberKey(classId, itemId, id, {}, {});
     if (kind === 'task') { nameTask.current = id; setSelected(id); if (boardView) showBoard(false); nb.close(); }
     else nameSection.current = id;
     const put = () => {
       const kept = keep({ add: [{ id, kind, title, instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order, hidden: false, locked: false }], change: orders(others) }, () => addTask(classId, itemId, order, kind, undefined, { id, others }), true);
+      cameFrom.current.set(id, from);
       beingMade([id], kept);
       kept.catch(() => {
         letGo([id]);
