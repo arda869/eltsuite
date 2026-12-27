@@ -68,6 +68,7 @@ export function ToolPanel({ editor, colours = true, onClose }: { editor: Editor;
   return (
     <Panel icon={icon} title={st.pending ? st.pending.label : title} onClose={onClose}>
       <p className="pds-lead">{k === 'mark' ? 'Drag across the words. On a photo, drag a box.' : toolHint(editor)}</p>
+      {(k === 'mark' || k === 'text') && !st.pending && <p className="hint">With the keyboard: the arrows move over the page{k === 'mark' ? ', Shift takes more words' : ''}, and Enter {k === 'mark' ? 'highlights' : 'puts it there'}.</p>}
       {(k === 'shape' || (colours && (k === 'mark' || k === 'draw'))) && <><h3>{k === 'shape' ? 'Shape and colour' : 'Colour'}</h3><ToolOptions editor={editor} /></>}
       {k === 'draw' && <><h3>Thickness</h3><Seg label="Thickness" value={String(st.thick ?? 1)} set={(v) => { pdfStore(editor).thick = +v; setPdfTool(editor, 'draw'); }} options={THICK.map((t) => ({ ...t }))} />
         <Switch label="Only the pen writes" hint="Your finger moves the page. This turns on by itself when you use a pen." on={penOnly()} set={setPenOnly} /></>}

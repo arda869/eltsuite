@@ -57,7 +57,7 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
         { label: 'Print the learner’s copy', icon: 'print', onClick: () => printMade(() => c.out!.learner.bytes) }, { label: 'Print the teacher’s copy', icon: 'print', onClick: () => printMade(() => c.out!.teacher.bytes) },
       ])}><Ic n="download" size={16} /> Download</button><button type="button" className="btn" disabled={off} onClick={() => setAdding(true)}><Ic n="task" size={16} /> Add to a lesson</button></span>
     </>}>
-      <p className="pds-lead">Both copies come from this one PDF. Change it, and both change.</p>
+      <p className="pds-lead">Both copies are made from this PDF as it is now. One you have printed, downloaded or added to a lesson stays as it was when you change the PDF.</p>
       <h3>On the learner’s copy</h3>
       <Switch label="A line for the name" on={c.name} set={c.setName} />
       {c.hasCls && <Switch label="Class, unit and page number" on={c.cls} set={c.setCls} />}

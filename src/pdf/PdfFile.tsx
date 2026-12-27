@@ -34,8 +34,9 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { COMMENT_WORDS } from '../comments/PdfNotes';
 import { copyText } from '../lib/copyText';
 import { PageNotes } from './PageNotes';
+import { KeyPlace } from './screen/KeyPlace';
 import { ItemPanel, itemName, itemRows } from './screen/ItemPanel';
-import { filePdfInfo, type PageSize } from './pdfData';
+import { MAX_PDF, filePdfInfo, openPdf, pageSizes, saveFilePdf, type PageSize } from './pdfData';
 import { notePages } from './PdfList';
 import { getPdf, setPdfSpread, toStack } from './PdfStack';
 import { ocrWordsOf, readPage, saveOcrPage, scannedPages, useOcr, type OcrPage } from './ocr';
@@ -121,7 +122,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
   const [ready, setReady] = useState(false);
   useWaiting(!ready, undefined, 8000);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState(false), [again, setAgain] = useState(0);
   const [defOpen, setDefOpen] = useState(false);
   const [showKey, setShowKey] = useState(true);
   // One page under another, or two side by side for reading. Every tool works in both.
@@ -209,7 +210,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     aw.on('change', f);
     f();
     return () => { gone = true; window.clearTimeout(placeLater); stopHeal(); aw.off('change', f); };
-  }, [editor, session, d.id, d.docKey, d.title, canEdit]);
+  }, [editor, session, d.id, d.docKey, d.title, canEdit, again]);
   useShortcutPlace(['pdf']);
   const escape = useRef<() => boolean>(() => false), pickRef = useRef<Pick>(() => {});
   // Keys for the tools when you aren't writing, and Esc to stop.
@@ -506,6 +507,10 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     });
   };
   pickRef.current = pick;
+  // A tool chosen with the keyboard: the pages have the focus next, and the arrows place it (KeyPlace).
+  const byKey = useRef(false), placeKind = placingComment ? 'comment' as const : placedByKey(editor);
+  useEffect(() => { const k = (e: KeyboardEvent) => { byKey.current = !e.ctrlKey && !e.metaKey && !e.altKey; }, p = () => { byKey.current = false; }; window.addEventListener('keydown', k, true); window.addEventListener('pointerdown', p, true); return () => { window.removeEventListener('keydown', k, true); window.removeEventListener('pointerdown', p, true); }; }, []);
+  useEffect(() => { if (placeKind && byKey.current) stage?.focus({ preventScroll: true }); }, [placeKind, stage]);
   // Edit text, asked for at some words: their paragraph opens as soon as it has been found.
   const editAt = useRef<{ page: number; x: number; y: number } | null>(null);
   useEffect(() => {
@@ -540,7 +545,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const toShow = gaps.list.filter((e) => !isTeachersPage(gaps.titles[e.page] ?? ''));
   const T = (k: string, label: string, icon: Group['icon'], run: () => void, disabled = false) => ({ k, label, icon, run, disabled });
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
-  const groups: Group[] = [
+  const groups: Group[] = !pages.length ? [] : [
     ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
     ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps')), T('words', 'Explain words', 'words', toggle('words'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
     { k: 'share', label: 'Print and copies', icon: 'print' as const, tools: [
@@ -605,7 +610,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
       {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
-      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit} canComment={canComment} asks={sees} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
+      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit && pages.length > 0} canComment={canComment && pages.length > 0} asks={sees} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
       <div className="pds-body">
         <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small={!wide} />
@@ -613,7 +618,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
           <div ref={setStage} className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} tabIndex={0} role="region" aria-label="Pages" onContextMenu={pageMenuAt} style={{ ['--pdf-width' as string]: zoom.width ? `${zoom.width}px` : '100%' }}>
             <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
               {!pages.length && !missing && <div className="pdff-skel-pages" aria-hidden="true"><span className="sk-page" /></div>}
-              {missing && !pages.length && <div className="dp-msg" role="alert">We couldn’t find the pages of this PDF. Its upload may not have finished. Upload the PDF again in the PDF app.</div>}
+              {missing && !pages.length && <UploadAgain id={d.id} mine={canEdit && d.owner === me.uid} done={() => { setMissing(false); setAgain((n) => n + 1); }} />}
               <EditorContent editor={editor} />
               {pages.length > 0 && <HeaderLayer header={setup.header} pages={pages} edges={edges} />}
               {pages.length > 0 && <WordsLayer words={setup.words} pages={pages} />}
@@ -623,6 +628,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
               {pages.length > 0 && open === 'scan' && <ScanLayer scan={scan} pages={pages} />}
               {pages.length > 0 && open === 'gaps' && <GapLayer gaps={gaps} pages={pages} show={showAnswers} focus={() => stage?.focus({ preventScroll: true })} />}
               {pages.length > 0 && !overPages && <PdfPageComments talk={talk} pages={pages} trail={trail} rev={revNow} open={openComment} setOpen={(id) => { if (id) { leaveBox(); setTab('comments'); } setOpenComment(id); }} placing={placingComment} />}
+              {stage && placeKind && !open && pages.length > 0 && <KeyPlace stage={stage} kind={placeKind} editor={editor} pages={pages} />}
               {pages.length > 0 && <TextLayer te={te} pages={pages} active={editingText} />}
             </EditorClassContext.Provider>
           </div>
@@ -670,6 +676,27 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     </PageNotes.Provider></SeesAnswers.Provider>
   );
 }
+// The file is there and its pages aren't: its upload stopped part way. Whoever put it there gives it its pages here.
+function UploadAgain({ id, mine, done }: { id: string; mine: boolean; done: () => void }) {
+  const pick = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const take = async (f: File) => {
+    setBusy(true); setError('');
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      await saveFilePdf(id, bytes, await pageSizes(await openPdf(bytes.slice())));
+      done();
+    } catch (e) { console.error('upload again', e); setError('We couldn’t upload that PDF. Check that it opens on your computer, then try again.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="dp-msg" role="alert">
+      <p>{mine ? 'The upload of this PDF didn’t finish, so it has no pages yet. Upload it again to use it.' : 'The upload of this PDF didn’t finish. Ask its owner to upload it again.'}</p>
+      {error && <p className="error">{error}</p>}
+      {mine && <button type="button" className="btn primary" disabled={busy} onClick={() => pick.current?.click()}>{busy ? 'Uploading…' : 'Upload it again'}</button>}
+      <input ref={pick} type="file" accept="application/pdf,.pdf" hidden aria-label="Choose the PDF" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && f.size > MAX_PDF) setError('That PDF is over 30 MB, the most a PDF here can be. Make it smaller first.'); else if (f) void take(f); }} />
+    </div>
+  );
+}
 // Show in class opens once every page has been read, so its exercises are all there.
 function ShowGate({ ready, onClose, children }: { ready: boolean; onClose: () => void; children: React.ReactNode }) {
   const [on, setOn] = useState(ready);
@@ -677,6 +704,8 @@ function ShowGate({ ready, onClose, children }: { ready: boolean; onClose: () =>
   return on ? <>{children}</> : createPortal(<div className="sic wait" role="status"><p className="sic-say">Finding the exercises…</p><button type="button" className="btn" onClick={onClose}>Cancel</button></div>, document.body);
 }
 
+// The tool that is on, when it can be placed with the keyboard.
+const placedByKey = (e: Editor) => { const s = pdfStore(e); return s.tool === 'mark' || s.tool === 'text' ? s.tool : null; };
 function useToolName(editor: Editor | null) {
   const [, tick] = useState(0);
   useEffect(() => {

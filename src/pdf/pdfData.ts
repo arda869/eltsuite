@@ -54,8 +54,9 @@ export async function saveFilePdf(id: string, bytes: Uint8Array, pages: PageSize
   const parts = partsOf(bytes);
   let done = 0;
   await Promise.all(parts.map((p, k) => setDoc(filePart(id, k), { part: k, data: toBase64(p) }).then(() => at?.(++done / parts.length))));
-  await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
   await setDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'), { parts: parts.length, bytes: bytes.length, pages, rev, at: Date.now() }); // and no `writing`: it is whole again
+  // Last of all: only now is it a PDF in the lists, that can be shared.
+  await updateDoc(doc(db, 'sharedDocs', id), { size: Math.round((bytes.length * 4) / 3), uploadStatus: 'ready', updatedAt: serverTimestamp() });
 }
 // A PDF whose upload didn't finish: what was kept of it, and the file.
 export async function dropFilePdf(id: string, bytes: Uint8Array) {

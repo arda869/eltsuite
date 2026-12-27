@@ -6543,6 +6543,12 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 textarea.pdf-ans-in.tall { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; max-height: none; }
 .pdf-ans-in:is(:focus, :focus-visible, :hover, :disabled) { border: 0; outline: 0; box-shadow: none; background: transparent; }
 input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
+/* Too long for its box: whole, over the page. */
+.pdf-box:has(.long) { z-index: 6; }
+:is(.pdf-ans-in, .pdf-ans-said).long, .pdf-ans-in.long:is(:focus, :focus-visible, :hover, :disabled) { position: relative; z-index: 1; background: #fff; box-shadow: 0 0 0 2px #cfcac3; }
+.pdf-ans-said.long:not(.tall) { min-height: 100%; padding: .16em .55em; flex-wrap: wrap; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.pdf-ans-said.long .ans.wrong { flex: 0 1 auto; overflow: visible; }
+.pdf-ans-said.long > * { flex-shrink: 1; min-width: 0; }
 /* The same box where the teacher makes it: the right answer fills it, and longer ones stay inside. */
 .pdf-box.is-answer .pdf-box-body { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
 .pdf-box.is-answer .gap-node { position: static; }
