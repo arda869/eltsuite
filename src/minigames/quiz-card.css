@@ -112,7 +112,7 @@ html:root .mini-quiz-word img.mini-shot { max-height: calc(var(--row) * 0.74); b
 .mini.is-quiz.is-side .mini-facts { inset: calc(8px + var(--st)) auto auto calc(108px + var(--sl)); width: calc(var(--col) - 112px); gap: 4px; flex-wrap: wrap; justify-content: flex-start; }
 .mini.is-quiz.is-side:has(.mini-tools button:nth-child(3)) .mini-facts { top: calc(56px + var(--st)); left: calc(8px + var(--sl)); width: calc(var(--col) - 16px); }
 .mini.is-quiz.is-side .mini-facts .mini-pill { height: 34px; margin-top: 5px; padding: 0 8px; gap: 5px; font-size: 14px; }
-.mini.is-quiz .mini-time { top: var(--cy) !important; left: var(--cx) !important; right: auto !important; width: var(--cw) !important; height: 6px !important; padding: 0; border-radius: 0; transform: none; background: #0000002e; box-shadow: none; }
+.mini.is-quiz .mini-time { top: var(--cy) !important; left: var(--cx) !important; right: auto !important; width: var(--cw) !important; height: 6px !important; padding: 0; border-radius: 0; transform: none !important; background: #0000002e; box-shadow: none; }
 .mini.is-quiz .mini-time i { border-radius: 0; }
 .mini.is-quiz .mini-quiz-answers .mini-votes { top: -9px; }
 

@@ -1,0 +1,35 @@
+// Top prize and Double or nothing: what has to be true of how they are drawn. One name, one thing that once went wrong.
+//   BASE_URL=http://localhost:5197 node test/minigame-prize-looks.mjs [part of a name…]      SHOTS=<folder> keeps a picture of each.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:5197', SHOTS = process.env.SHOTS, LOOKS = ['young', 'adult', 'simple'], GAMES = ['ladder', 'double'];
+const SIZES = { laptop: { width: 1060, height: 620 }, phone: { width: 390, height: 844 }, side: { width: 844, height: 390 } };
+const LONG = ['had already left the platform without any of us | has already left the platform without any of us | was already leaving the platform | already leaves the platform', 'By the time we finally arrived at the busy railway station in the rain, the last train to Edinburgh ___.'];
+const SHORT = [['went | goes | gone | going', 'We ___ to the beach yesterday.'], ['much | many | few | lots', 'How ___ milk is there?'], ['than | that | then | as', 'My bag is heavier ___ yours.'], ['at | in | on | to', 'The film starts ___ eight.']];
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+/** The game on a page of its own, with this much right already. marks: what is saved for each question. */
+async function open({ game, look, size = 'laptop', start = true, items = SHORT, marks }, does) {
+  const p = await browser.newPage({ viewport: SIZES[size] }); p.setDefaultTimeout(60000);
+  await p.addInitScript((marks) => { window.__miniQuality = 1; window.miniClock = 1.7e12 + 60000; if (marks && !localStorage['mini:looks']) localStorage['mini:looks'] = JSON.stringify({ k: 'mini', go: 1, a: marks, s: 1.7e12, e: 12 }); }, marks ?? null);
+  await p.goto(`${BASE}/test/minigames.html?fill=1${start ? '&start=1' : ''}&share=looks&me=me&people=me&seed=mini&sound=0&game=${game}&look=${look}&keep=${encodeURIComponent(JSON.stringify({ time: 600, lives: 3, shuffle: false, rush: false }))}&items=${encodeURIComponent(JSON.stringify(items.map(([w, c]) => ({ w, c }))))}`);
+  await p.waitForSelector(start ? '.mini.is-on' : '.mini-go'); await p.waitForTimeout(600);
+  try { await does(p); } finally { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${game}-${look}-${size}-${start ? (marks ? 'later' : 'play') : 'before'}.png` }); await p.close(); }
+}
+const go = (p, s) => p.evaluate((s) => { window.miniClock += s * 1000; }, s), box = (p, s) => p.locator(s).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; });
+/** How clearly one colour stands on the other, 1 to 21. A see-through one is laid on black or white, whichever is worse. */
+const apart = (p, one, two) => p.evaluate(([one, two]) => {
+  const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true });
+  const light = (v, on) => { g.fillStyle = on; g.fillRect(0, 0, 1, 1); g.fillStyle = v; g.fillRect(0, 0, 1, 1); const [r, G, b] = [...g.getImageData(0, 0, 1, 1).data].map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * G + 0.0722 * b; };
+  return Math.min(...['#000', '#fff'].map((on) => { const a = light(one, on), b = light(two, on); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }));
+}, [one, two]);
+const style = (p, s, k) => p.locator(s).first().evaluate((e, k) => getComputedStyle(e)[k], k);
+const checks = {};
+checks['the time bar is as wide as the card and starts where the card starts'] = async () => {
+  for (const game of GAMES) for (const look of LOOKS) await open({ game, look }, async (p) => { const t = await box(p, '.mini-time'), c = await box(p, '.mini-quiz-card'); assert.ok(Math.abs(t.x - c.x) < 2 && Math.abs(t.w - c.w) < 2, `${game}, ${look}: the bar is ${Math.round(t.x)} to ${Math.round(t.r)}, the card ${Math.round(c.x)} to ${Math.round(c.r)}`); });
+};
+
+for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
+  try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }
+}
+await browser.close();
