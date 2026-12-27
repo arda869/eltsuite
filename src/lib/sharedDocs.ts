@@ -1,7 +1,7 @@
-import { writeNamedFile } from './fileNames';
+import { forgetNames, writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, Timestamp } from 'firebase/firestore';
 import { app, auth, db } from './firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { get } from 'firebase/database';
@@ -10,7 +10,8 @@ import { newId, savable } from './tasks';
 import { TOOL, isTool, type ToolContent, type ToolKind, type UsedIn } from '../tools/model';
 import { NEW_DOC_PT } from '../collab/documentLayout';
 import { newMini, type MiniGame } from '../minigames/model';
-import { openChat, sendMsg, type Chat, type Person } from './chat';
+import type { Person } from './chat';
+import { fileCard, placeCard, sendEach } from './sendMaterial';
 import { folderRole, giveByFolder, giveByName, learnersGet, leftFolder, movedMembers } from './folderAccess';
 import type { CollabMode } from '../collab/suggest';
 
@@ -75,9 +76,8 @@ export type DocKind = 'game' | 'minigame' | ToolKind | 'doc' | 'flash' | 'pd' | 
 export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 // What a file is called until its teacher names it.
 const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; tool?: ToolContent }) {
-  const r = doc(col);
-  await writeNamedFile(r, { owner: owner.uid, path }, title || untitled(kind), {
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; tool?: ToolContent; /** It opens as it is: its page needn't ask for what was written a moment ago. Not for one that gets more first. */ toOpen?: boolean }) {
+  const r = doc(col), data = {
     path,
     owner: owner.uid,
     ownerName: owner.name,
@@ -87,7 +87,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     ...(origin?.originClassId ? { originClassId: origin.originClassId } : {}),
     ...(origin?.originItemId ? { originItemId: origin.originItemId } : {}),
     ...(kind === 'doc' ? { textSize: NEW_DOC_PT } : {}),
-    ...(kind === 'file' ? { uploadStatus: 'uploading' } : {}),
+    ...(kind === 'file' || kind === 'pdf' ? { uploadStatus: 'uploading' } : {}),
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
@@ -97,9 +97,19 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     memberIds: [],
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  }, true, true);
+  };
+  const named = await writeNamedFile(r, { owner: owner.uid, path }, title || untitled(kind), data, true, true);
+  if (origin?.toOpen) justMade(r.id, { ...data, title: named });
   return r.id;
 }
+function justMade(id: string, data: Record<string, unknown>) {
+  const now = Timestamp.now();
+  follow(id, { got: () => {}, no: () => {} }, { ...data, id, createdAt: now, updatedAt: now } as unknown as SharedDoc)();
+}
+
+// What kind of file each one in a list is, so that it opens with its own icon before it has been read.
+export const looksOf = new Map<string, { kind: DocKind; sub?: string }>();
+const seen = (d: SharedDoc) => { looksOf.set(d.id, { kind: d.kind, sub: d.kind === 'lesson' ? d.mode ?? d.ltype : undefined }); return d; };
 
 export function useMyDocs(uid?: string, includeDeleted = false) {
   const [mine, setMine] = useState<SharedDoc[] | null>(null);
@@ -112,7 +122,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     setWithMe(null);
     setFailed(false);
     if (!uid) return;
-    const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+    const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     const a = onSnapshot(query(col, where('owner', '==', uid)), { includeMetadataChanges: true }, (s) => {
       if (!s.empty || !s.metadata.fromCache) setMine(map(s));
     }, () => (setMine([]), setFailed(true)));
@@ -122,7 +132,7 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
     return () => (a(), b());
   }, [uid, round]);
   const retry = useCallback(() => setRound((n) => n + 1), []);
-  const ready = (d: SharedDoc) => d.kind !== 'file' || d.uploadStatus !== 'uploading';
+  const ready = (d: SharedDoc) => (d.kind !== 'file' && d.kind !== 'pdf') || d.uploadStatus !== 'uploading';
   return useMemo(() => ({ mine: includeDeleted ? mine : mine?.filter((d) => !d.deletedAt && ready(d)) ?? null, withMe: withMe?.filter((d) => !d.deletedAt && ready(d)) ?? null, failed, retry }), [mine, withMe, includeDeleted, failed, retry]);
 }
 
@@ -130,14 +140,15 @@ export function useMyDocs(uid?: string, includeDeleted = false) {
 // Asking for a file again while the answer “you may not” to the first time is still on its way breaks Firestore for the
 // whole page (its own error ca9, “We couldn’t open your work”), so a listener is never dropped before it has an answer.
 type Told = { got: (d: SharedDoc | null) => void; no: () => void };
-const followed = new Map<string, { told: Set<Told>; last: SharedDoc | null | undefined; stop: () => void; idle: number }>();
-function follow(id: string, told: Told) {
+const followed = new Map<string, { told: Set<Told>; last: SharedDoc | null | undefined; stop: () => void; idle: number; answered: boolean }>();
+function follow(id: string, told: Told, first?: SharedDoc) {
   const key = `${auth.currentUser?.uid ?? ''} ${id}`;
   let o = followed.get(key);
   if (!o) {
-    const made = { told: new Set<Told>(), last: undefined as SharedDoc | null | undefined, stop: () => {}, idle: 0 };
+    const made = { told: new Set<Told>(), last: first as SharedDoc | null | undefined, stop: () => {}, idle: 0, answered: false };
     followed.set(key, (o = made));
     made.stop = onSnapshot(doc(col, id), (s) => {
+      made.answered = true;
       made.last = s.exists() ? ({ id: s.id, ...(s.data() as Omit<SharedDoc, 'id'>) } as SharedDoc) : null;
       made.told.forEach((t) => t.got(made.last!));
     }, () => { window.clearTimeout(made.idle); if (followed.get(key) === made) followed.delete(key); made.told.forEach((t) => t.no()); });
@@ -145,11 +156,11 @@ function follow(id: string, told: Told) {
   const mine = o;
   window.clearTimeout(mine.idle);
   mine.told.add(told);
-  const leave = (tries = 0) => { mine.idle = window.setTimeout(() => { if (mine.last === undefined && tries < 10) return leave(tries + 1); if (followed.get(key) === mine) followed.delete(key); mine.stop(); }, 3000); };
+  const leave = (tries = 0) => { mine.idle = window.setTimeout(() => { if (!mine.answered && tries < 10) return leave(tries + 1); if (followed.get(key) === mine) followed.delete(key); mine.stop(); }, 3000); };
   return () => { mine.told.delete(told); if (!mine.told.size && followed.get(key) === mine) leave(); };
 }
 export function useSharedDoc(id?: string, retry = 0) {
-  const [d, setD] = useState<SharedDoc | null | undefined>(undefined);
+  const [d, setD] = useState<SharedDoc | null | undefined>(() => (id ? followed.get(`${auth.currentUser?.uid ?? ''} ${id}`)?.last : undefined));
   const [back, setBack] = useState(0), had = useRef('');
   useEffect(() => {
     if (!id) return;
@@ -159,7 +170,7 @@ export function useSharedDoc(id?: string, retry = 0) {
     const leave = follow(id, { got: (x) => { if (x) had.current = id; setD(x); }, no: () => { setD(null); if (had.current === id) ask(); } });
     return () => { off = true; window.clearTimeout(timer); leave(); };
   }, [id, retry, back]);
-  return d;
+  return id && d && d.id !== id ? undefined : d; // the file open before this one
 }
 
 const links = getFunctions(app, 'us-central1');
@@ -180,7 +191,7 @@ export async function renameDoc(id: string, title: string) {
   await writeNamedFile(ref, d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
 }
 export const touchDoc = (id: string) => updateDoc(doc(col, id), { updatedAt: serverTimestamp() }).catch(() => {});
-export const removeSharedDoc = (id: string) => updateDoc(doc(col, id), { deletedAt: Date.now(), updatedAt: serverTimestamp() });
+export const removeSharedDoc = (id: string) => (forgetNames(), updateDoc(doc(col, id), { deletedAt: Date.now(), updatedAt: serverTimestamp() }));
 export async function restoreSharedDoc(d: SharedDoc) {
   await writeNamedFile(doc(col, d.id), d, d.title, { deletedAt: deleteField(), updatedAt: serverTimestamp() }, false, true);
 }
@@ -210,24 +221,11 @@ export const unshare = (d: SharedDoc, uid: string) => updateDoc(doc(col, d.id), 
 export const shareAgain = (d: SharedDoc, uid: string, was: NonNullable<SharedDoc['members']>[string]) => updateDoc(doc(col, d.id), { [`members.${uid}`]: was, memberIds: arrayUnion(uid) });
 export const noteClass = (d: SharedDoc, classId: string, name: string, role: DocRole) => updateDoc(doc(col, d.id), { [`classes.${classId}`]: { role, name }, updatedAt: serverTimestamp() });
 
-// A message with the link, to each person (their own chat with you), or into one chat.
-export async function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
-  // With `copy` the link asks at once whether to make a copy of their own.
-  const link = docLink(d.id) + (copy ? '?copy' : '');
+// A card to open it, in each person's own chat with you. With `copy` it asks at once whether to make a copy of their own.
+export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
   const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
-  for (const p of people) {
-    const chatId = await openChat(me, [p]);
-    const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
-    await sendMsg(c, me, {
-      text: `${text} ${link}`,
-      // The note in words; the file itself shows as a preview card under it.
-      content: note.trim() ? { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: note.trim() }] }] } : null,
-      file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName ?? me.name },
-      blocks: 0,
-      mentions: [p.key],
-    });
-  }
+  return sendEach(me, people, () => fileCard(d, me, text, note, copy));
 }
 
 // How much space a document takes: everything stored for it, measured now and then.
@@ -270,18 +268,17 @@ export function useFolderDocs(f?: SharedFolder | null, uid?: string) {
     if (!folderId || !uid) return;
     return onSnapshot(
       own ? query(col, where('owner', '==', uid), where('folder', '==', folderId)) : query(col, where('memberIds', 'array-contains', uid), where('folder', '==', folderId)),
-      (s) => setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt)),
+      (s) => setList(s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).filter((d) => !d.deletedAt)),
       () => setList([]),
     );
   }, [folderId, uid, own]);
   return list;
 }
 // A new file in a folder belongs to the folder's owner and is shared with everyone in it.
-export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string } = {}) {
+export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: string }, kind: DocKind, extra: { ltype?: SharedDoc['ltype']; mode?: SharedDoc['mode']; title?: string; standaloneLesson?: boolean; originClassId?: string; originItemId?: string; toOpen?: boolean } = {}) {
   const members = giveByFolder({ kind, owner: f.owner }, f.members ?? {}, f.id);
   if (me.uid !== f.owner) members[me.uid] ??= { role: 'edit', name: me.name, kind: 'teacher' };
-  const r = doc(col);
-  await writeNamedFile(r, { owner: f.owner, folder: f.id }, extra.title || untitled(kind), {
+  const r = doc(col), data = {
     owner: f.owner,
     ownerName: f.ownerName,
     createdBy: me.uid,
@@ -300,7 +297,9 @@ export async function newDocInFolder(f: SharedFolder, me: { uid: string; name: s
     memberIds: Object.keys(members),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  }, true, true);
+  };
+  const named = await writeNamedFile(r, { owner: f.owner, folder: f.id }, extra.title || untitled(kind), data, true, true);
+  if (extra.toOpen) justMade(r.id, { ...data, title: named });
   return r.id;
 }
 // Sharing a folder shares everything in it.
@@ -367,20 +366,18 @@ export async function restoreFolder(f: SharedFolder, docs: SharedDoc[]) {
   await setDoc(doc(fcol, id), JSON.parse(JSON.stringify(rest)));
   for (const d of docs) await moveBack(d);
 }
-export async function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
-  for (const p of people) {
-    const chatId = await openChat(me, [p]);
-    const c = { id: chatId, ...((await getDoc(doc(db, 'chats', chatId))).data() as Omit<Chat, 'id'>) } as Chat;
-    const text = note.trim() || `I shared the folder “${f.name}” with you.`;
+export function sendFolderInChat(f: SharedFolder, me: Person, people: Person[], docs: SharedDoc[], note = '') {
+  const text = note.trim() || `I shared the folder “${f.name}” with you.`;
+  return sendEach(me, people, (p) => {
     // Teachers open the folder in Files; learners get a link to each file they can open.
-    const links = p.role === 'teacher' ? [{ label: `Open ${f.name}`, href: `${window.location.origin}/archive?folder=${f.id}` }] : docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
-    await sendMsg(c, me, {
-      text: `${text} ${links.map((l) => l.href).join(' ')}`,
+    if (p.role === 'teacher') return placeCard({ kind: 'folder', title: f.name, to: `/archive?folder=${f.id}` }, me, text, note);
+    const links = docs.filter((d) => learnersGet(d.kind)).map((d) => ({ label: d.title, href: docLink(d.id) }));
+    return {
+      text,
       content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }, ...links.map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l.label, marks: [{ type: 'link', attrs: { href: l.href } }] }] }))] },
       blocks: 0,
-      mentions: [p.key],
-    });
-  }
+    };
+  });
 }
 
 export async function setDocPath(id: string, path: string) {

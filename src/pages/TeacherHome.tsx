@@ -1,3 +1,4 @@
+import { fetchClassPage, fetchNextPage } from '../lib/fetchAhead';
 import { useNewHere } from '../lib/shortcuts';
 import { PageFrame } from '../components/PageFrame';
 import { asHandedIn, type Versioned } from '../lib/versions';
@@ -79,6 +80,7 @@ export function useClassWaiting(ids: string[]) {
 
 export function TeacherHome() {
   const { user } = useAuth();
+  useEffect(() => fetchNextPage(fetchClassPage), []);
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);

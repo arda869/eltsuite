@@ -70,3 +70,9 @@ export function closedName(before: string): { from: number; name: string } | nul
   const m = SHUT.exec(before);
   return m ? { from: before.length - m[1].length, name: m[2] } : null;
 }
+
+/** How many emoji a message is made of when it is nothing else, up to three; otherwise 0. */
+export function onlyEmoji(s: string): number {
+  const all = piecesOf(s.trim()).filter((p) => p.code || p.t.trim());
+  return all.length <= 3 && all.every((p) => p.code) ? all.length : 0;
+}

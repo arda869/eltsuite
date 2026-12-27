@@ -48,11 +48,16 @@ const rowsOfQuestion = (doc: JSONContent | null, id: string) => { const n = find
 /** “3 of 5 answered”, counted the way the task is numbered: each row of a matching set is one.
  * `drawn`: with it, only the questions on cards drawn so far count (questionIds). */
 export function answeredOf(content: JSONContent | null | undefined, responses: Responses | null | undefined, drawn?: Responses): { answered: number; of: number } {
+  return countsOf(content, responses, drawn).reduce((sum, q) => ({ answered: sum.answered + q.done, of: sum.of + q.rows }), { answered: 0, of: 0 });
+}
+/** The questions with no answer yet, or with a row that has none. */
+export const unansweredIn = (content: JSONContent | null | undefined, responses: Responses | null | undefined, drawn?: Responses) => countsOf(content, responses, drawn).filter((q) => q.done < q.rows).map((q) => q.id);
+function countsOf(content: JSONContent | null | undefined, responses: Responses | null | undefined, drawn?: Responses): { id: string; done: number; rows: number }[] {
   const doc = content ?? null, now = shownAnswers(doc, responses ?? {});
   // A game counts its own words and keeps its own score, so it is no question of the task here.
-  return questionIds(doc, drawn).filter((q) => !isGame(q)).reduce((sum, q) => {
+  return questionIds(doc, drawn).filter((q) => !isGame(q)).map((q) => {
     const rows = rowsOfQuestion(doc, q.id), r = now[q.id];
     const done = rows > 1 && Array.isArray(r) ? r.slice(0, rows).filter((x) => typeof x === 'number' && x >= 0).length : isAnswered(r) ? rows : 0;
-    return { answered: sum.answered + done, of: sum.of + rows };
-  }, { answered: 0, of: 0 });
+    return { id: q.id, done, rows };
+  });
 }

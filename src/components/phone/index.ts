@@ -9,6 +9,7 @@
 export { usePhone } from '../../lib/useMedia';
 export { PhoneBar, type PhonePlace } from './PhoneBar';
 export { PhoneBack } from './PhoneBack';
+export { PhoneHead } from './PhoneHead';
 export { PhoneSheet, SheetRow } from './PhoneSheet';
 export { PhoneMain } from './PhoneMain';
 export { TeacherPlaces } from './TeacherPlaces';

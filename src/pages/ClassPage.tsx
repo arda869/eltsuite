@@ -1,3 +1,4 @@
+import { fetchLessonPage, fetchNextPage } from '../lib/fetchAhead';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
@@ -27,7 +28,6 @@ import { useBackCloses } from '../lib/backStep';
 import type { Inside } from '../components/PhoneClass';
 import { UiIcon } from '../components/UiIcon';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
-import { AnnounceDialog } from '../components/AnnounceDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
 import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
@@ -37,6 +37,8 @@ import { ClassRecordings } from '../components/Recordings';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
+import { later } from '../components/later';
+const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
 
 // The notebook's editor is large: it loads when its tab opens.
 const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) => ({ default: m.ClassNotebook })));
@@ -61,6 +63,7 @@ function useCollection<T>(path: string[], ready: boolean) {
 export function ClassPage() {
   const { classId = '' } = useParams();
   useClassTerms(classId);
+  useEffect(() => fetchNextPage(fetchLessonPage), []);
   const navigate = useNavigate();
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const roster = useClassmates(c?.classCode ?? undefined);

@@ -106,7 +106,7 @@ export const ALLOWED_PATHS = new Set([
   'src/lib/speech.ts',
   'src/lib/aiCostExport.ts',
   'src/lib/voicePreviews.ts',
-  'src/media/SpeechComposer.tsx',
+  'src/media/make/useListening.ts',
   'src/pages/admin/AiCosts.tsx',
   'src/pages/admin/AiRoutingLab.tsx',
   'src/pages/admin/ai-routing-lab.css',

@@ -65,6 +65,16 @@ export function naturalHeight(w: number, letters: number, screen: number, room =
   return Math.round(clamp(w * 0.64, room ? 260 : 300, room ? Math.max(260, Math.min(760, room)) : Math.min(680, Math.max(300, screen - (screen < 500 ? 16 : 150)))));
 }
 
+/** Before Play: the frame between the game's name over it and its Play button under it, or beside both on a low screen. `head` and
+ * `foot`: how high those two stand. */
+export function beforePlay(s: Shape, head: number, foot: number) {
+  const beside = s.h < 440 && s.w >= 560, col = beside ? Math.round(clamp(s.w * 0.34, 210, 340)) : 0;
+  const area = beside ? { x: col, y: 8, w: s.w - col - 8, h: s.h - 16 } : { x: 4, y: head + 4, w: s.w - 8, h: s.h - head - foot - 8 }, r = s.frame.w / s.frame.h;
+  if (area.h < 90 || area.w < 120) return s.frame;
+  const w = Math.floor(Math.min(area.w, area.h * r)), h = Math.floor(w / r);
+  return { x: Math.round(area.x + (area.w - w) / 2), y: Math.round(area.y + (area.h - h) / 2), w, h };
+}
+
 /** The part of the frame, from its top, that the scene of such a game stands in. */
 export const SCENE_FOOT = 0.475;
 /** The question and its answers have the larger part of every screen, and the scene what is left: over them, or beside them on a low one.

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadOriginalPdf, loadPdf, openPdf, pdfjs, type PageSize } from './pdfData';
-import { editsVersion, isLive, usePageEdits } from './edit/records';
+import { editsVersion, isLive, useEditsKnown, usePageEdits } from './edit/records';
 import type { PdfEdit } from './edit/types';
 import { scanEdits, wordsNow } from './edit/scan';
+import { SeesAnswers } from './seesAnswers';
+import { NotesOver } from './PageNotes';
 import { useOcrWords, type OcrWord } from './ocr';
 
 // The pages of a PDF, one under the other at the same width, drawn when they come into view.
@@ -103,21 +105,22 @@ function usePdf(src: string, classId: string, rev = 0) {
   return { pdf, error };
 }
 
-// A page whose own words were changed: that page alone, with the changes in; null as uploaded.
-function useChanged(src: string, classId: string, rev: number, n: number, wanted: boolean): { pdf: PDFDocumentProxy | null; sig: string } {
-  const sig = usePageEdits(src, n);
-  const [now, setNow] = useState<{ pdf: PDFDocumentProxy | null; sig: string }>({ pdf: null, sig: '' });
+// A page whose own words were changed: that page alone, with the changes in; null as uploaded. `wait`: not known or not
+// ready yet, so nothing is drawn: the page as it was uploaded may hold answers somebody took out. `bad`: it couldn't be made.
+function useChanged(src: string, classId: string, rev: number, n: number, wanted: boolean): { pdf: PDFDocumentProxy | null; sig: string; bad?: boolean; wait: boolean } {
+  const sig = usePageEdits(src, n), known = useEditsKnown(src, rev);
+  const [now, setNow] = useState<{ pdf: PDFDocumentProxy | null; sig: string; bad?: boolean }>({ pdf: null, sig: '' });
   useEffect(() => {
     if (!wanted && !sig) return;
     if (!sig) return setNow({ pdf: null, sig });
     if (!wanted) return;
     let live = true;
-    void import('./edit/client').then((m) => m.editedPage({ src, classId, rev }, n, JSON.parse(sig) as PdfEdit[])).then(openPdf).then((pdf) => { if (live) setNow({ pdf, sig }); else void pdf.destroy(); }).catch((e) => console.error('changed page', e));
+    void import('./edit/client').then((m) => m.editedPage({ src, classId, rev }, n, JSON.parse(sig) as PdfEdit[])).then(openPdf).then((pdf) => { if (live) setNow({ pdf, sig }); else void pdf.destroy(); }).catch((e) => { console.error('changed page', e); if (live) setNow((had) => ({ pdf: had.pdf, sig, bad: !had.pdf })); });
     return () => { live = false; };
   }, [src, classId, rev, n, sig, wanted]);
   const { pdf } = now;
   useEffect(() => () => { if (pdf) window.setTimeout(() => void pdf.destroy(), 4000); }, [pdf]); // after its last drawing
-  return now;
+  return { ...now, wait: !known || (!!sig && now.sig !== sig) };
 }
 export const PAGE_DRAWN = 'll:pdf-page-drawn';
 
@@ -142,9 +145,9 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
   const ref = useRef<HTMLCanvasElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
-  const [w, setW] = useState(0);
+  const [w, setW] = useState(0), [drawn, setDrawn] = useState(false), sees = useContext(SeesAnswers);
   const changed = useChanged(src, classId, rev, n, seen);
-  const pdf = changed.pdf ?? whole, at = changed.pdf ? 1 : n + 1;
+  const pdf = changed.pdf ?? whole, at = changed.pdf ? 1 : n + 1, shut = !!changed.bad && !sees, wait = shut || (changed.wait && !drawn);
   const busy = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     const el = wrapRef.current;
@@ -156,7 +159,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
     return () => (io.disconnect(), ro.disconnect());
   }, []);
   useEffect(() => {
-    if (!seen || !w || !ref.current) return;
+    if (!seen || !w || wait || !ref.current) return;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
     let live = true;
     // One drawing at a time on a canvas: wait for the one before (pdf.js refuses two at once).
@@ -175,6 +178,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
         if (!live) return;
         if (again) { c.width = to.width; c.height = to.height; c.getContext('2d')!.drawImage(to, 0, 0); }
         c.dataset.drawn = '1';
+        setDrawn(true);
         window.dispatchEvent(new CustomEvent(PAGE_DRAWN, { detail: { page: n, sig: changed.sig } }));
       }).catch(() => {});
       // The words, invisible over the picture of the page, so they can be tapped.
@@ -198,12 +202,13 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
       live = false;
       task?.cancel();
     };
-  }, [seen, w, pdf, at, n, ocrWords]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seen, w, wait, pdf, at, n, ocrWords]); // eslint-disable-line react-hooks/exhaustive-deps
   // Always the same elements, so changing tool never throws away the drawn page.
   return (
-    <span ref={wrapRef} className="pdf-pagewrap" style={{ aspectRatio: `${size.w} / ${size.h}` }}>
+    <span ref={wrapRef} className={'pdf-pagewrap' + (drawn || shut ? '' : ' wait')} style={{ aspectRatio: `${size.w} / ${size.h}` }}>
       <canvas ref={ref} className="pdf-page" aria-label={`Page ${n + 1}`} />
       <div ref={textRef} className={'textLayer pdf-words' + (words ? '' : ' off')} />
+      {!drawn && <span className="pdf-wait-say" role={n < 1 || shut ? 'status' : undefined}>{shut ? 'We couldn’t open this page. Open the PDF again.' : 'Opening the page…'}</span>}
     </span>
   );
 }
@@ -211,7 +216,7 @@ function Page({ pdf: whole, n, size, words, src, classId, rev }: { pdf: PDFDocum
 // Boxes are laid out as on a page this wide, then drawn at the size the page is shown at: zooming never
 // moves a line of their text. Boxes from before keep the look they had at this width.
 export const BOX_W = 1280;
-export function PdfStack({ src, pics, classId = '', pages, children, onDown, tool, first = 0, rev = 0 }: { src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
+export function PdfStack({ src, pics, classId = '', pages, children, onDown, onPress, tool, first = 0, rev = 0 }: { src: string; /** The pages as pictures, where the PDF itself isn’t at hand (a downloaded lesson). */ pics?: string[]; classId?: string; pages: PageSize[]; children?: ReactNode; onDown?: (e: React.PointerEvent<HTMLDivElement>) => void; /** Select, in the PDF app: the pages take the press, and their words are chosen. */ onPress?: (e: React.MouseEvent<HTMLDivElement>) => void; tool?: string; first?: number; rev?: number }) {
   const { pdf, error } = usePdf(src, classId, rev);
   const spread = useSpread();
   // How wide the pages are drawn, for boxes that keep their size on the page (PdfNodes, BOX_W).
@@ -228,9 +233,9 @@ export function PdfStack({ src, pics, classId = '', pages, children, onDown, too
   // Keep the text layer for selection and annotation, without opening a dictionary on click.
   const words = !tool || tool === 'select';
   return (
-    <div ref={ref} className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown}>
-      <div className="pdf-pages" contentEditable={false} suppressContentEditableWarning>
-        {pages.map((p, i) => (pics ? <img key={i} className="pdf-page" src={pics[i]} alt={`Page ${i + first + 1}`} style={{ aspectRatio: `${p.w} / ${p.h}` }} /> : pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }} />))}
+    <div ref={ref} className={'pdf-stack' + (tool ? ' tool-' + tool : '') + (words ? ' with-words' : '') + (spread ? ' spread' : '')} onPointerDown={onDown} onMouseDown={onPress}>
+      <div className="pdf-pages" tabIndex={onPress ? -1 : undefined} contentEditable={false} suppressContentEditableWarning>
+        {pages.map((p, i) => (pics ? <img key={i} className="pdf-page" src={pics[i]} alt={`Page ${i + first + 1}`} style={{ aspectRatio: `${p.w} / ${p.h}` }} /> : pdf ? <Page key={i} pdf={pdf} n={i + first} size={p} words={words} src={src} classId={classId} rev={rev} /> : <span key={i} className="pdf-page pdf-wait" style={{ aspectRatio: `${p.w} / ${p.h}` }}>{!error && <span className="pdf-wait-say">Opening the page…</span>}</span>))}
         {error && <span className="pdf-err">{error}</span>}
       </div>
       {children}
@@ -239,11 +244,12 @@ export function PdfStack({ src, pics, classId = '', pages, children, onDown, too
 }
 
 // A small picture of one page, for the list of pages.
-export function PdfThumb({ src, classId = '', n, size, rev = 0, wide = 120 }: { src: string; classId?: string; n: number; size: PageSize; rev?: number; wide?: number }) {
+export function PdfThumb({ src, classId = '', n, size, rev = 0, wide = 120, over }: { /** The page's place in the open PDF, to show what was added to it (PageNotes). */ over?: number; src: string; classId?: string; n: number; size: PageSize; rev?: number; wide?: number }) {
   const { pdf: whole } = usePdf(src, classId, rev);
   const ref = useRef<HTMLCanvasElement>(null);
   const [seen, setSeen] = useState(false);
   const changed = useChanged(src, classId, rev, n, seen);
+  const [drawn, setDrawn] = useState(false), sees = useContext(SeesAnswers), wait = (changed.bad && !sees) || (changed.wait && !drawn);
   const pdf = changed.pdf ?? whole, page = changed.pdf ? 1 : n + 1;
   useEffect(() => {
     const el = ref.current;
@@ -253,7 +259,7 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0, wide = 120 }: { 
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    if (!pdf || !seen || !ref.current) return;
+    if (!pdf || !seen || wait || !ref.current) return;
     let live = true;
     let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
     void pdf.getPage(page).then((pg) => {
@@ -264,14 +270,15 @@ export function PdfThumb({ src, classId = '', n, size, rev = 0, wide = 120 }: { 
       c.width = Math.round(vp.width);
       c.height = Math.round(vp.height);
       task = pg.render({ canvasContext: c.getContext('2d')!, viewport: vp }) as unknown as typeof task;
-      task?.promise.then(() => { const to = ref.current; if (!live || !to) return; to.width = c.width; to.height = c.height; to.getContext('2d')!.drawImage(c, 0, 0); }).catch(() => {});
+      task?.promise.then(() => { const to = ref.current; if (!live || !to) return; to.width = c.width; to.height = c.height; to.getContext('2d')!.drawImage(c, 0, 0); setDrawn(true); }).catch(() => {});
     });
     return () => {
       live = false;
       task?.cancel();
     };
-  }, [pdf, seen, page, wide]);
-  return <canvas ref={ref} className="pdf-thumb" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-hidden="true" />;
+  }, [pdf, seen, wait, page, wide]);
+  const pic = <canvas ref={ref} className="pdf-thumb" style={{ aspectRatio: `${size.w} / ${size.h}` }} aria-hidden="true" />;
+  return over === undefined ? pic : <span className="pdf-thumb-w">{pic}{drawn && <NotesOver page={over} size={size} />}</span>;
 }
 
 // OCR words as a text layer: each word in its place, stretched to its width, transparent.

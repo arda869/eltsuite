@@ -59,8 +59,8 @@ export function MakeAgain({ p, made, title, line, now, onMake, onClose }: {
         takes.current.set(keyOf(r, i), take);
         if (off.current) return;
       }
-      setBusy('Saving the new recording…');
-      await onMake(rows, rows.map((r, i) => takes.current.get(keyOf(r, i))!), way, name, (q) => off.current || setBusy(`Saving the new recording… ${Math.round(q * 100)}%`));
+      setBusy('Putting the new recording together…');
+      await onMake(rows, rows.map((r, i) => takes.current.get(keyOf(r, i))!), way, name, (q) => off.current || setBusy(`Putting the new recording together… ${Math.round(q * 100)}%`));
     } catch (e) {
       console.error(e);
       if (!off.current) setError(`${(e as Error).message || 'We couldn’t make it just now.'} Your recording is still here, and the lines that are ready are kept while this is open.`);

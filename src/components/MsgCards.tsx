@@ -1,3 +1,4 @@
+import './msg-cards.css';
 import { useLocation } from 'react-router-dom';
 import { FileLink } from '../lib/openFile';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -6,7 +7,7 @@ import { chatTitle, type Chat, type Msg, type Person } from '../lib/chat';
 import { KIND_LABEL, useSharedDoc, type DocKind } from '../lib/sharedDocs';
 import { filePdfInfo, type PageSize } from '../pdf/pdfData';
 import { PdfThumb } from '../pdf/PdfStack';
-import { FileIcon, type FileKind } from './FileIcon';
+import { FileIcon, FolderIcon, type FileKind } from './FileIcon';
 import { UiIcon } from './UiIcon';
 import { extOf, fileKindName, sizeText } from '../lib/fileStore';
 import { onPeople } from './messagesList';
@@ -75,7 +76,7 @@ function FileAway({ to, className, children }: { to: string; className: string; 
   return onPeople(pathname) ? <FileLink to={to} className={className}>{children}</FileLink> : <a className={className} href={to} target="_blank" rel="noopener">{children}</a>;
 }
 /** Sent with “Get a copy”: opening it asks the person to make their own. */
-export const sentAsCopy = (m: Msg) => /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
+export const sentAsCopy = (m: Msg) => !!m.file?.copy || /\/doc\/[A-Za-z0-9_-]{8,}\?copy\b/.test(m.text ?? '');
 export function FileCard({ id, hint, copy }: { id: string; hint?: Msg['file']; copy?: boolean }) {
   const d = useSharedDoc(id);
   const kind = (d?.kind ?? hint?.kind ?? 'doc') as DocKind;
@@ -105,6 +106,22 @@ export function FileCard({ id, hint, copy }: { id: string; hint?: Msg['file']; c
       <span className="msg-file-open">
         {copy ? 'Make my copy' : 'Open'} <UiIcon name="next" size={13} />
       </span>
+    </FileAway>
+  );
+}
+
+/** A folder, or a class lesson to work on together. */
+export function PlaceCard({ place }: { place: NonNullable<Msg['place']> }) {
+  // Only a page of ELT Suite's own.
+  if (!/^\/(archive\?|class\/)/.test(place.to)) return null;
+  return (
+    <FileAway className={'msg-file k-' + place.kind} to={place.to}>
+      <span className="msg-file-prev" aria-hidden="true">{place.kind === 'folder' ? <FolderIcon size={54} /> : <FileIcon kind="lesson" size={54} />}</span>
+      <span className="msg-file-t">
+        <b>{place.title}</b>
+        <span>{place.kind === 'folder' ? 'Folder' : 'Class lesson'} · {place.ownerName}</span>
+      </span>
+      <span className="msg-file-open">Open <UiIcon name="next" size={13} /></span>
     </FileAway>
   );
 }

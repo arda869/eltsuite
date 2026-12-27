@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ask } from '../lib/ask';
 import { drawCode } from '../lib/lessonCode';
-import { worksheetHtml } from '../lib/worksheetHtml';
 import { miniName, type MiniKind } from './model';
 import { clearScores, linkOff, linkOn, miniAddress, miniPaperBlock, miniTime, mostMissed, useMiniLink, type MiniPlace } from './share';
 
@@ -9,14 +8,14 @@ import { clearScores, linkOff, linkOn, miniAddress, miniPaperBlock, miniTime, mo
 
 /** The page to print: the game's name and its QR code, as on any worksheet. */
 export async function miniSheet(url: string, title: string, game: string) {
-  const code = await drawCode(url);
+  const [code, { worksheetHtml }] = await Promise.all([drawCode(url), import('../lib/worksheetHtml')]);
   return worksheetHtml(title || game, [{ kind: 'task', task: { title: '', instructions: 'Scan the code with a phone to play. You don’t need an account.', blocks: [miniPaperBlock('game', title || game)], answers: [], marks: 0 } }],
     { header: true, key: false, qr: false, paper: 'A4', columns: 1, accent: '#5856a8', origin: location.origin, sounds: { game: { ...code, title, video: false, script: [] } } });
 }
 
 const why = (e: unknown, plain: string) => (/(permission-denied|failed-precondition)/.test(String((e as { code?: string })?.code)) ? (e as Error).message : plain);
 
-export function MiniLink({ place, uid, title, game, needs, before }: { place: MiniPlace; uid: string; title: string; game: MiniKind; needs: string; /** Anything still to be kept goes first, so players have it. */ before: () => Promise<unknown> }) {
+export function MiniLink({ place, uid, title, game, needs, sure, before }: { place: MiniPlace; uid: string; title: string; game: MiniKind; needs: string; /** Asked before anyone gets the game: it may still have sample words. */ sure?: () => Promise<boolean>; /** Anything still to be kept goes first, so players have it. */ before: () => Promise<unknown> }) {
   const { share, scores, error, retry } = useMiniLink(place, uid);
   const [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [copied, setCopied] = useState(false), [svg, setSvg] = useState('');
   const code = share?.code ?? '', url = code && miniAddress(code);
@@ -30,7 +29,7 @@ export function MiniLink({ place, uid, title, game, needs, before }: { place: Mi
     try { await work(); } catch (e) { setSaid(why(e, plain)); }
     setBusy(false);
   };
-  const on = () => run(async () => { await before(); await linkOn(place); }, 'We couldn’t turn the link on just now. Check your connection and try again.');
+  const on = async () => { if (!(await (sure?.() ?? true))) return; await run(async () => { await before(); await linkOn(place); }, 'We couldn’t turn the link on just now. Check your connection and try again.'); };
   const off = async () => {
     if (await ask('Turn off this link? It stops working at once, and so do QR codes you’ve printed. If you turn it on again, the link is a new one. The scores stay here. You can’t undo this.', { ok: 'Turn off the link', danger: true })) await run(() => linkOff(place), 'We couldn’t turn the link off just now. Check your connection and try again.');
   };

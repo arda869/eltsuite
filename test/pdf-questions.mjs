@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { download, editTool, known, openBlock, openDoc, records, seedPdf, shot, textOf, tool } from './pdf-edit-journey.mjs';
 
-const MIA = 'learner-mia';
+export const MIA = 'learner-mia';
 const box = (p) => p.locator('.pdf-box').last();
 export async function addQuestion(p, name, x = 0.5, y = 0.62) {
   await tool(p, 'Add').click();
@@ -14,7 +14,7 @@ export async function addQuestion(p, name, x = 0.5, y = 0.62) {
   await p.mouse.click(r.x + x * r.width, r.y + y * r.height);
   await box(p).waitFor();
 }
-const withMia = (p, role) => p.evaluate(async ({ uid, role }) => {
+export const withMia = (p, role) => p.evaluate(async ({ uid, role }) => {
   const { doc, setDoc } = await import('/test/mock/firestore.ts');
   await setDoc(doc({}, 'users', uid), { role: 'learner', displayName: 'Mia Chan', email: 'mia@harbour.example' });
   const a = JSON.parse(localStorage.getItem('mockauth')); a[uid] = { uid, email: 'mia@harbour.example', displayName: 'Mia Chan' }; localStorage.setItem('mockauth', JSON.stringify(a));

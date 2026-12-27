@@ -1,0 +1,19 @@
+/* The waiting screen (Waiting.tsx): the page area under the top bar goes pale and says what is being made or opened.
+   What it says stays in the middle of the window, so it doesn't move when the file's own, taller bar comes. */
+/* Its own name: “waiting” is also a state many things have (a lesson with no connection, a comment being written). */
+.wait-cover { --pale: color-mix(in srgb, var(--app-c, #8a847c) 4%, var(--page)); position: fixed; z-index: 1455; inset: var(--suite-header-height, 64px) 0 0; background: color-mix(in srgb, var(--pale) 93%, transparent); cursor: progress; animation: waiting-in var(--t-show) var(--e-out); }
+@keyframes waiting-in { from { opacity: 0; } }
+/* Between two pages there is no bar for a moment: its place is kept. */
+body:not(:has(.topbar, .dp-bar)) .wait-cover::before { content: ''; position: absolute; inset: auto 0 100%; height: var(--suite-header-height, 64px); background: var(--app-tint, var(--page)); border-bottom: 1px solid var(--app-line, var(--hair)); box-sizing: border-box; }
+.waiting-in { position: fixed; top: 50%; left: 50%; translate: -50% -72px; display: flex; flex-direction: column; align-items: center; gap: 24px; width: min(420px, calc(100vw - 32px)); text-align: center; }
+/* Nothing of the page shows through behind the words. */
+.waiting-in::before { content: ''; position: absolute; z-index: -1; inset: -120px -160px; background: radial-gradient(closest-side, var(--pale) 55%, transparent); }
+.waiting-in > b { font: 600 18px/1.4 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.waiting-slow { margin-top: -16px; font: 14px/1.5 var(--sans); color: var(--muted); }
+.waiting-ic { display: block; animation: waiting-breathe 2.4s ease-in-out infinite; }
+@keyframes waiting-breathe { 50% { transform: translateY(-8px); } }
+/* Whatever else says to wait is said here already. */
+body:has(.wait-cover:not([data-leaving])) .loader { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .wait-cover, .waiting-ic { animation: none; } }
+/* A window it was made from steps aside, and is there again if it couldn't be made. */
+html:root body:has(.wait-cover:not([data-leaving])) .wn-back:not(.ask-scrim) { opacity: 0; animation: none; }

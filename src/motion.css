@@ -79,7 +79,7 @@ html:root :is(.set-toggle, .mode-switch, .pd-switch-k), html:root :is(.set-toggl
     html:root &:indeterminate::before { height: 2px; -webkit-mask: none; mask: none; }
     html:root &:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
   }
-  :is(.el-check, .check-row, .add-where) > input[type='checkbox'] { --tick: var(--ink); }
+  :is(.el-check, .check-row, .mks-where) > input[type='checkbox'] { --tick: var(--ink); }
   :root[data-theme='dark'] input[type='checkbox'] { --tick: var(--accent); --tick-on: #1d1b18; }
 }
 /* The cross that empties a search box is ours, not the browser's blue one. */

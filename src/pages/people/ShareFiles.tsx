@@ -8,9 +8,10 @@ import { useArchive } from '../../lib/archive';
 import { useAuth } from '../../lib/auth';
 import { sendMsg, type Chat, type Person } from '../../lib/chat';
 import { ago } from '../../lib/activity';
-import { docLink, KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
+import { KIND_LABEL, shareToRead, useMyDocs, type SharedDoc } from '../../lib/sharedDocs';
+import { fileCard, shareCard } from '../../lib/sendMaterial';
 import { createShare } from '../../lib/sharing';
-import { useLibrary } from '../ArchiveLibrary';
+import { useLibrary } from '../../lib/library';
 
 // A file for a chat: My Files, as in its own window (folders, then what is in them, newest first), with
 // the lessons in your classes beside them as one more folder. Colleagues get what they can use and
@@ -39,11 +40,11 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
 
   const sendFile = async (d: SharedDoc) => {
     await shareToRead(d, people);
-    await sendMsg(c, me, { text: `I shared a file with you: ${d.title}. ${docLink(d.id)}`, content: null, file: { id: d.id, title: d.title, kind: d.kind, ownerName: d.ownerName ?? me.name }, blocks: 0 });
+    await sendMsg(c, me, fileCard(d, me, `I shared a file with you: ${d.title}.`));
   };
   const share = async (s: Parameters<typeof createShare>[0]) => {
     const id = await createShare(s);
-    await sendMsg(c, me, { text: '', content: null, share: { id, title: s.title, kind: s.kind, ownerName: me.name } });
+    await sendMsg(c, me, shareCard({ id, title: s.title, kind: s.kind }, me));
   };
   const base = { owner: me.key, ownerName: me.name, ownerEmail: user?.email ?? '', mode: 'people' as const, people: others, notes: false, about: '' };
   const archive = useArchive(uid);

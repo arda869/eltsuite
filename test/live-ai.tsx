@@ -9,8 +9,8 @@ import { AskAi } from '../src/flash/AiCards';
 import { QuizDraft } from '../src/quiz/QuizDraft';
 import { DefinitionAI } from '../src/editor/DefinitionAI';
 import { MakePicture } from '../src/editor/MakePicture';
-import { SongComposer } from '../src/media/SongComposer';
-import { SpeechComposer } from '../src/media/SpeechComposer';
+import { MakeHost } from '../src/media/make/MakeHost';
+import { openMaker } from '../src/media/make/maker';
 import { MaterialImport } from '../src/materials/MaterialImport';
 import { AnalysisReview } from '../src/linguistics/AnalysisReview';
 import { VideoBrief } from '../src/video/VideoBrief';
@@ -41,12 +41,12 @@ function Job() {
   if (job === 'game') return <main style={{ maxWidth: 900, margin: '32px auto' }}><QuizDraft gameId="quiz" onApply={nothing} /></main>;
   if (job === 'definition') return <main style={{ maxWidth: 640, margin: '32px auto' }}><DefinitionAI word="bank" context="We sat on the river bank and watched the boats." onUse={nothing} /></main>;
   if (job === 'picture') return <main style={{ maxWidth: 640, margin: '32px auto' }}><MakePicture onUse={async () => {}} /></main>;
-  if (job === 'song') return <SongComposer open head={0} onClose={close} onInsert={nothing} />;
-  if (job === 'dialogue') return <SpeechComposer open head={0} onClose={close} onInsert={nothing} />;
+  if (job === 'song' || job === 'dialogue') return <MakeHost />;
   if (job === 'import') return <MaterialImport classId={classId} onClose={close} onDone={close} />;
   if (job === 'analysis') return <main style={{ maxWidth: 900, margin: '32px auto' }}><AnalysisReview dirty={false} onApply={nothing} value={{ id: 'i1', schemaVersion: 1, type: 'discourse', title: 'Repair', fields: {}, version: 1, annotations: [], evidence: [{ id: 'e1', text: 'Sorry, could you say that again?', kind: 'transcript' }] } as never} /></main>;
   if (job === 'video') return <main style={{ maxWidth: 1000, margin: '32px auto' }}><VideoBrief uid="teacher1" ownerName="Teacher" assets={[]} enabled plannerEnabled onError={nothing} onAssemble={nothing} /></main>;
   if (job === 'speaking') return <main style={{ maxWidth: 760, margin: '32px auto' }}><SpeakingActivity classId={classId} preview teacher config={{ focus: 'Give reasons', seconds: 60 } as never} /></main>;
   return <p>Choose a job.</p>;
 }
+if (job === 'song' || job === 'dialogue') openMaker(job === 'song' ? 'song' : 'listening', { into: 'files', classId: 'user:teacher1' });
 createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={[`/class/${classId}/assistant`]}><AuthProvider><Routes><Route path="/class/:classId/assistant" element={<Job />} /></Routes></AuthProvider></MemoryRouter>);

@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, runTransaction, where, type DocumentData, type DocumentReference } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, runTransaction, where, type DocumentData, type DocumentReference, type QueryDocumentSnapshot } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 export type FileScope = { owner: string; folder?: string; path?: string };
@@ -21,20 +21,45 @@ export class NameTaken extends Error {
 }
 /** What to say when a file couldn't be given its new name. */
 export const nameFailed = (e: unknown) => (e instanceof NameTaken ? e.message : 'We couldn’t change the name just now. Check your connection and try again. Your work is still here.');
+// The names in one folder, as they were at one version of it.
+type Names = { version: number; used: (but?: string) => Set<string> };
+async function readNames(lock: DocumentReference, scope: FileScope): Promise<Names> {
+  const version = Number((await getDoc(lock)).data()?.version ?? 0); // before the lists
+  const sharedBy = scope.owner === auth.currentUser?.uid ? where('owner', '==', scope.owner) : where('memberIds', 'array-contains', auth.currentUser?.uid || '');
+  const [docs, media] = await Promise.all([getDocs(query(collection(db, 'sharedDocs'), sharedBy)), scope.folder ? null : getDocs(collection(db, 'users', scope.owner, 'archive'))]);
+  const rows = ([] as [string, string][]).concat(
+    docs.docs.filter((d) => !d.data().deletedAt && d.data().owner === scope.owner && (d.data().folder || '') === (scope.folder || '') && (scope.folder || (d.data().path || '') === (scope.path || ''))).map((d: QueryDocumentSnapshot) => [d.ref.path, normalFileName(String(d.data().title || 'Untitled'))]),
+    (media?.docs ?? []).filter((d) => !d.data().deletedAt && (d.data().folder || '') === (scope.path || '')).map((d) => [d.ref.path, normalFileName(String(d.data().name || 'Untitled'))]),
+  );
+  return { version, used: (but) => new Set(rows.filter(([path]) => path !== but).map(([, name]) => name)) };
+}
+// Names read ahead, while the person is still choosing what to make: making it then takes the one write. They are only a
+// first guess. The write checks the version they were read at, so if anything in the folder has been named since, here or
+// on another device, they are read again, as before.
+const AHEAD = 120_000;
+const ahead = new Map<string, { at: number; names: Promise<Names | null> }>();
+const aheadKey = (s: FileScope) => `${auth.currentUser?.uid ?? ''} ${scopeKey(s)}`;
+export function readNamesAhead(scope: FileScope) {
+  const key = aheadKey(scope), had = ahead.get(key);
+  if (!scope.owner || (had && Date.now() - had.at < AHEAD)) return;
+  const names = lockRef(scope).then((lock) => readNames(lock, scope)).catch(() => { if (ahead.get(key)?.names === names) ahead.delete(key); return null; });
+  ahead.set(key, { at: Date.now(), names });
+}
+/** A name is free again (a file went to the bin): what was read ahead still has it. */
+export const forgetNames = () => ahead.clear();
+async function takeAhead(scope: FileScope) {
+  const key = aheadKey(scope), had = ahead.get(key);
+  ahead.delete(key);
+  return had && Date.now() - had.at < AHEAD ? had.names : null;
+}
 // The namespace version is read BEFORE listing legacy files. A simultaneous create/rename/move
 // changes it in the same transaction as the file, forcing a fresh list instead of a duplicate.
 export async function writeNamedFile(ref: DocumentReference, scope: FileScope, requested: string, patch: DocumentData, create = false, suffix = false) {
   const lock = await lockRef(scope);
   const title = requested.trim().slice(0, 120) || 'Untitled';
   for (let attempt = 0; attempt < 12; attempt++) {
-    const version = Number((await getDoc(lock)).data()?.version ?? 0);
-    const sharedBy = scope.owner === auth.currentUser?.uid ? where('owner', '==', scope.owner) : where('memberIds', 'array-contains', auth.currentUser?.uid || '');
-    const docs = await getDocs(query(collection(db, 'sharedDocs'), sharedBy));
-    const used = new Set(docs.docs.filter((d) => d.ref.path !== ref.path && !d.data().deletedAt && d.data().owner === scope.owner && (d.data().folder || '') === (scope.folder || '') && (scope.folder || (d.data().path || '') === (scope.path || ''))).map((d) => normalFileName(String(d.data().title || 'Untitled'))));
-    if (!scope.folder) {
-      const media = await getDocs(collection(db, 'users', scope.owner, 'archive'));
-      media.docs.filter((d) => d.ref.path !== ref.path && !d.data().deletedAt && (d.data().folder || '') === (scope.path || '')).forEach((d) => used.add(normalFileName(String(d.data().name || 'Untitled'))));
-    }
+    const names = (create && suffix && !attempt && (await takeAhead(scope))) || (await readNames(lock, scope));
+    const { version } = names, used = names.used(ref.path);
     const name = suffix ? uniqueFileName(title, used) : title;
     if (used.has(normalFileName(name))) throw new NameTaken(title);
     try {
@@ -49,6 +74,8 @@ export async function writeNamedFile(ref: DocumentReference, scope: FileScope, r
         const data = { ...patch, [ref.path.startsWith('users/') ? 'name' : 'title']: name };
         if (create) tx.set(ref, data); else tx.update(ref, data);
       });
+      // The next one here starts from this one's names.
+      if (create && suffix) { used.add(normalFileName(name)); ahead.set(aheadKey(scope), { at: Date.now(), names: Promise.resolve({ version: version + 1, used: () => new Set(used) }) }); }
       return name;
     } catch (e) {
       if (e instanceof RetryNames) continue;

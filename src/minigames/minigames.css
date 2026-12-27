@@ -4,7 +4,7 @@
 .mini-outer { width: 100%; min-height: 260px; }
 .mini-outer.is-fill { height: 100%; }
 .mini-none { margin: 0; padding: 32px 16px; text-align: center; color: #66615b; }
-.mini { --m-ink: #43264a; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 16px; box-sizing: border-box; color: #fff; font-family: 'Lilita One', Karla, sans-serif; font-size: 18px; line-height: 1.2; letter-spacing: 0.2px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; isolation: isolate; border: 0; padding: 0; margin: 0; background: #7cc6f5; }
+.mini { --m-ink: #3f2a22; position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 16px; box-sizing: border-box; color: #fff; font-family: 'Lilita One', Karla, sans-serif; font-size: 18px; line-height: 1.2; letter-spacing: 0.2px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; isolation: isolate; border: 0; padding: 0; margin: 0; background: #7cc6f5; }
 .mini *, .mini *::before { box-sizing: border-box; }
 .mini.is-full { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; z-index: 4000; }
 .mini-safe { position: absolute; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -12,12 +12,17 @@
 .mini-back { position: absolute; inset: 0; background: linear-gradient(#2f8fe6, #9bdcff 62%, #e6f3ff); }
 html:root .mini-back img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
 /* The plain version is played over a soft picture of its world. */
-/* The signs in the picture have words of ours on them. Here they would look like the teacher's. */
+/* The signs in the picture have words of ours on them. Here they would look like the teacher's, until the game's own
+   first scene stands over it (cover.ts). */
 .mini-back { container-type: inline-size; overflow: hidden; }
 html:root .mini-back.is-signs img { filter: blur(max(7px, 2cqw)); transform: scale(1.08); }
 html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform: scale(1.1); }
-.mini[data-game='maze'] .mini-back { background: linear-gradient(#1a1147, #3d2a86); }
-.mini[data-game='balloon'] .mini-back { background: linear-gradient(#5a48c4, #ff9a76 60%, #ff8f8f); }
+.mini-scene { position: absolute; inset: 0; animation: mini-scene 0.25s ease-out; }
+html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
+@keyframes mini-scene { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mini-scene { animation: none; } }
+.mini[data-game='maze'] .mini-back { background: linear-gradient(#5cb3de, #c8ecf6); }
+.mini[data-game='balloon'] .mini-back { background: linear-gradient(#3f86d0, #ff9a76 60%, #ff8f8f); }
 .mini[data-game='fruit'] .mini-back { background: linear-gradient(#3b9fec, #c6ecff 55%, #8fd06a); }
 .mini[data-game='sort'] .mini-back { background: linear-gradient(#4f97ef, #ffe0c2 60%, #9ad184); }
 .mini-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -27,7 +32,7 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini-gone { position: absolute; transform: translate(-50%, -50%); border-radius: 18%; pointer-events: none; }
 .mini .mini-hit { position: absolute; transform: translate(-50%, -50%); min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 18%; background: none; box-shadow: none; pointer-events: auto; touch-action: none; cursor: pointer; -webkit-touch-callout: none; }
 /* The game itself has the keyboard: its numbers and letters answer at once. */
-.mini[data-keys]:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 30; border: 3px solid #fff; border-radius: inherit; box-shadow: inset 0 0 0 3px #1c1b4a; pointer-events: none; }
+.mini[data-keys]:focus-visible::after { content: ''; position: absolute; inset: 0; z-index: 30; border: 3px solid #fff; border-radius: inherit; box-shadow: inset 0 0 0 3px #17334a; pointer-events: none; }
 /* With a keyboard in use, each answer shows the number that chooses it. */
 .mini[data-keys] .mini-hit[data-key]::before { content: attr(data-key) / ''; position: absolute; top: 0; left: 0; }
 /* The holes of Pop up have their numbers painted beside them. */
@@ -35,8 +40,8 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) { counter-reset: answer; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) button { counter-increment: answer; position: relative; }
 .mini[data-keys] :is(.mini-choices:not(.is-letters, .is-words), .mini-grid) button::before { content: counter(answer) / ''; position: absolute; top: -8px; left: -8px; }
-.mini[data-keys] :is(.mini-hit[data-key], .mini-choices:not(.is-letters, .is-words) button, .mini-grid button)::before { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1c1b4a; color: #fff; border: 2px solid #fff; font: 700 13px/1 Karla, sans-serif; pointer-events: none; }
-.mini .mini-hit:focus-visible { outline: 4px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 4px #1c1b4acc; }
+.mini[data-keys] :is(.mini-hit[data-key], .mini-choices:not(.is-letters, .is-words) button, .mini-grid button)::before { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #17334a; color: #fff; border: 2px solid #fff; font: 700 13px/1 Karla, sans-serif; pointer-events: none; }
+.mini .mini-hit:focus-visible { outline: 4px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 4px #17334acc; }
 
 /* A runner is steered from here too: left and right under one thumb, up and down under the other. */
 .mini-steer { pointer-events: none; }
@@ -49,21 +54,21 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .is-tall .mini-steer .mini-pill { border-radius: 50%; width: 60px; height: 60px; bottom: -76px; }
 .is-tall .mini-steer .is-right { left: 76px; }
 .is-tall .mini-steer .is-up { right: 76px; }
-.mini-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 22px; color: #fff; font: inherit; font-size: 19px; white-space: nowrap; background: linear-gradient(#ffffff40, #ffffff0d), #1c1b4aa8; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #0000002e, 0 4px 12px #0a083833; text-shadow: 0 1px 0 #0006; }
+.mini-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 22px; color: #fff; font: inherit; font-size: 19px; white-space: nowrap; background: linear-gradient(#ffffff40, #ffffff0d), #17334aa8; box-shadow: inset 0 1px 0 #ffffff80, inset 0 -2px 0 #0000002e, 0 4px 12px #0b1f2e33; text-shadow: 0 1px 0 #0006; }
 .mini-pill.mini-round { width: 44px; padding: 0; cursor: pointer; }
-.mini-pill.mini-round:hover { background: linear-gradient(#ffffff59, #ffffff1f), #1c1b4aa8; }
-.mini :is(.mini-round, .mini-go, .mini-other, .mini-hear, .mini-read):focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #1c1b4acc; }
+.mini-pill.mini-round:hover { background: linear-gradient(#ffffff59, #ffffff1f), #17334aa8; }
+.mini :is(.mini-round, .mini-go, .mini-other, .mini-hear, .mini-read):focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #17334acc; }
 .mini-lives { gap: 4px; }
 .mini-turn { background: linear-gradient(#ffffff40, #ffffff0d), #b3430f; }
 .mini-tools, .mini-facts { position: absolute; display: flex; gap: 8px; }
-.mini-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: var(--plate-w); min-height: 46px; padding: 8px 16px 11px; border-radius: 18px; color: var(--m-ink); font-size: var(--text); line-height: 1.2; text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -4px 0 #f0c98a, 0 0 0 4px #ffffff59, 0 8px 22px #0a083840; }
+.mini-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: var(--plate-w); min-height: 46px; padding: 8px 16px 11px; border-radius: 18px; color: var(--m-ink); font-size: var(--text); line-height: 1.2; text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -4px 0 #f0c98a, 0 0 0 4px #ffffff59, 0 8px 22px #0b1f2e40; }
 .mini-plate .mini-gap { display: inline-block; width: 2.4em; height: 0.8em; margin-inline: 0.1em; border-bottom: 0.13em solid currentColor; border-radius: 0.04em; }
 .mini-plate[data-long] { font-family: Karla, sans-serif; font-weight: 700; letter-spacing: 0; }
 .mini-plate span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
-.mini-hear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: 22px; color: #fff; background: #57396a; cursor: pointer; }
+.mini-hear { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: 22px; color: #fff; background: #2f5570; cursor: pointer; }
 .mini-read { flex: none; height: 44px; margin: -4px 0; padding: 0 14px; border: 0; border-radius: 22px; color: var(--m-ink); font: inherit; font-size: 16px; white-space: nowrap; background: #fff; box-shadow: inset 0 -3px 0 #e6cfa4; cursor: pointer; }
 :is(.is-side .mini-plate, .mini-plate:has(.mini-read)) { flex-wrap: wrap; }
-.mini-time { position: absolute; height: 14px; padding: 3px; border-radius: 7px; background: #1c1b4a8c; box-shadow: inset 0 1px 3px #0006, 0 1px 0 #fff6; }
+.mini-time { position: absolute; height: 14px; padding: 3px; border-radius: 7px; background: #17334a8c; box-shadow: inset 0 1px 3px #0006, 0 1px 0 #fff6; }
 .mini-time i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#ffe98a, #ffb01f); transition: width 1s linear; }
 
 /* Tall: the clue over the frame, the facts under it. */
@@ -83,22 +88,22 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .is-wide .mini-facts { top: 12px; right: 16px; }
 .is-wide .mini-time { top: calc(var(--plate) + 16px); left: 50%; width: min(320px, 30%); transform: translateX(-50%); }
 
-.mini-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: #17143f59; z-index: 3; }
-.mini-card { max-width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 24px 32px; border-radius: 28px; color: var(--m-ink); text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 3px 0 #fff, inset 0 -5px 0 #f0c98a, 0 0 0 5px #ffffff59, 0 16px 40px #0a083866; }
+.mini-cover { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: #0d223359; z-index: 3; }
+.mini-card { max-width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 24px 32px; border-radius: 28px; color: var(--m-ink); text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 3px 0 #fff, inset 0 -5px 0 #f0c98a, 0 0 0 5px #ffffff59, 0 16px 40px #0b1f2e66; }
 .mini .mini-card h3 { margin: 0; color: inherit; font: inherit; font-size: 32px; line-height: 1.12; overflow-wrap: anywhere; }
-.mini .mini-card p { margin: 8px 0 0; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; color: #6d4f6c; }
+.mini .mini-card p { margin: 8px 0 0; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; color: #6b5344; }
 .mini-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .mini-go, .mini-other { display: inline-flex; align-items: center; gap: 8px; height: 52px; margin: 0; padding: 0 24px; border: 0; border-radius: 26px; color: #fff; font: inherit; font-size: 22px; cursor: pointer; background: linear-gradient(#2f9d5c, #18743d); box-shadow: inset 0 2px 0 #ffffff66, inset 0 -4px 0 #0f5229, 0 6px 14px #0a3d1f4d; text-shadow: 0 1px 0 #0004; }
-.mini-other { height: 44px; padding: 0 18px; font-size: 18px; color: var(--m-ink); background: #fff; box-shadow: inset 0 -3px 0 #e6cfa4, 0 3px 8px #0a08381f; text-shadow: none; }
-.mini-card .mini-pill { background: #57396a; box-shadow: none; }
-.mini-wait { padding: 12px 24px; border-radius: 24px; font-size: 20px; background: #1c1b4ab3; }
+.mini-other { height: 44px; padding: 0 18px; font-size: 18px; color: var(--m-ink); background: #fff; box-shadow: inset 0 -3px 0 #e6cfa4, 0 3px 8px #0b1f2e1f; text-shadow: none; }
+.mini-card .mini-pill { background: #2f5570; box-shadow: none; }
+.mini-wait { padding: 12px 24px; border-radius: 24px; font-size: 20px; background: #17334ab3; }
 .mini-stars { display: flex; justify-content: center; gap: 4px; }
 .mini-again { margin-top: 12px; }
 .mini .mini-again h4 { margin: 0 0 4px; font: inherit; font-size: 18px; color: inherit; }
 .mini .mini-again ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .mini .mini-again li { display: flex; gap: 8px; align-items: baseline; justify-content: center; margin: 0; font-family: Karla, sans-serif; font-size: 15px; letter-spacing: 0; text-align: left; }
 .mini-again li b { flex: none; max-width: 50%; font-weight: 800; }
-.mini-again li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #6d4f6c; }
+.mini-again li span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #6b5344; }
 .is-low .mini-card { padding: 12px 24px; }
 .mini.is-low .mini-card h3 { font-size: 24px; }
 .is-low .mini-stars svg { width: 28px; height: 28px; }
@@ -108,27 +113,27 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 
 .mini-plain { display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 8px; padding: 8px; }
 .mini .mini-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; }
-.mini-slots i { display: grid; place-items: center; width: clamp(20px, 6vw, 44px); aspect-ratio: 1; border-radius: 8px; font-style: normal; font-size: clamp(16px, 4vw, 28px); background: #1c1b4a73; border: 2px solid #ffffff80; }
+.mini-slots i { display: grid; place-items: center; width: clamp(20px, 6vw, 44px); aspect-ratio: 1; border-radius: 8px; font-style: normal; font-size: clamp(16px, 4vw, 28px); background: #17334a73; border: 2px solid #ffffff80; }
 .mini-slots i.in { background: #1b62b8; }
 .mini-slots i.next { border-color: #ffd44a; }
 .mini-slots i.gap { width: 10px; background: none; border: 0; }
-.mini .mini-hurry { margin: 0; padding: 4px 12px; border-radius: 16px; font-size: 16px; background: #1c1b4ab3; }
+.mini .mini-hurry { margin: 0; padding: 4px 12px; border-radius: 16px; font-size: 16px; background: #17334ab3; }
 .mini .mini-beats { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 64px; margin: 0; }
 .mini-beats i { width: 28px; height: 28px; border-radius: 50%; background: #a8f6ff; }
 .mini-beats i.is-strong { width: 48px; height: 48px; background: #ff9f7a; }
 .mini-beats b { padding: 8px 12px; border-radius: 12px; font-weight: inherit; font-size: 20px; background: #0d5560; }
 .mini-beats b.is-strong { font-size: 30px; background: #b3283f; }
-.mini .mini-tell { margin: 0; padding: 12px 16px; border-radius: 16px; font-size: 20px; text-align: center; background: #1c1b4ab3; }
+.mini .mini-tell { margin: 0; padding: 12px 16px; border-radius: 16px; font-size: 20px; text-align: center; background: #17334ab3; }
 .mini-choices small { display: block; font-family: Karla, sans-serif; font-size: 14px; font-weight: 700; }
 .mini-choices.is-one { grid-template-columns: minmax(0, 1fr); max-width: 320px; }
 .mini-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .mini-choices.is-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.mini-choices button { min-height: 52px; margin: 0; padding: 8px 12px; border: 0; border-radius: 16px; color: #43264a; font: inherit; font-size: 20px; overflow-wrap: anywhere; cursor: pointer; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 -4px 0 #f0c98a; }
+.mini-choices button { min-height: 52px; margin: 0; padding: 8px 12px; border: 0; border-radius: 16px; color: #3f2a22; font: inherit; font-size: 20px; overflow-wrap: anywhere; cursor: pointer; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 -4px 0 #f0c98a; }
 .mini-choices.is-letters button { width: 41px; min-width: 41px; padding: 0; min-height: 44px; }
 .mini-choices button:disabled { opacity: 0.45; cursor: default; }
 .mini-choices button.is-right { opacity: 1; color: #fff; background: #1c7d43; box-shadow: none; }
 .mini-choices button.is-wrong { text-decoration: line-through; }
-.mini-choices button:focus-visible { outline: 4px solid #fff; box-shadow: 0 0 0 6px #1c1b4acc; }
+.mini-choices button:focus-visible { outline: 4px solid #fff; box-shadow: 0 0 0 6px #17334acc; }
 @media (prefers-reduced-motion: reduce) { .mini-time i { transition: none; } }
 
 /* The sentence games: whole sentences as buttons in the plain version, and in the result. */
@@ -140,7 +145,7 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini-choices.is-words button.has-bug::after { content: ''; display: inline-block; width: 9px; height: 9px; margin-left: 5px; border-radius: 50%; vertical-align: super; background: #e0492f; }
 .mini-choices.is-words button.is-new { color: #fff; background: #1c7d43; box-shadow: none; }
 .mini-choices.is-words button[aria-pressed='true'] { background: #ffd76a; }
-.mini-listen { min-height: 48px; margin: 0; padding: 4px 24px; border: 0; border-radius: 24px; color: #43264a; font: inherit; font-size: 20px; cursor: pointer; background: linear-gradient(#ffe9a6, #ffc53d); box-shadow: inset 0 -4px 0 #d9952a; }
+.mini-listen { min-height: 48px; margin: 0; padding: 4px 24px; border: 0; border-radius: 24px; color: #3f2a22; font: inherit; font-size: 20px; cursor: pointer; background: linear-gradient(#ffe9a6, #ffc53d); box-shadow: inset 0 -4px 0 #d9952a; }
 .mini-listen:disabled { opacity: 0.6; cursor: default; }
 .mini-again li b:has(+ span:empty) { max-width: 100%; }
 
@@ -156,7 +161,7 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 /* What is answered with, over the picture (MiniAsk.tsx): at the foot of the frame, or at its top on a low screen, where a
    phone's own keyboard comes up from below. */
 .mini-over { pointer-events: none; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding: 8px; }
-.mini-ask { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 680px; max-height: 100%; overflow: auto; padding: 12px; border-radius: 20px; pointer-events: auto; color: var(--m-ink); background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #f0c98a, 0 12px 30px #0a083859; }
+.mini-ask { display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 680px; max-height: 100%; overflow: auto; padding: 12px; border-radius: 20px; pointer-events: auto; color: var(--m-ink); background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -3px 0 #f0c98a, 0 12px 30px #0b1f2e59; }
 .mini .mini-ask p, .mini .mini-note { margin: 0; font-family: Karla, sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 0; line-height: 1.25; text-align: center; }
 .mini .mini-ask .mini-show { font-size: 18px; }
 .mini-ask.is-type { width: fit-content; }
@@ -169,38 +174,38 @@ html:root .mini-back.is-soft img { filter: blur(16px) brightness(0.8); transform
 .mini-ask form { display: flex; gap: 8px; align-items: center; justify-content: center; width: 100%; }
 .mini-ask label { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; min-width: 0; margin: 0; flex: 0 1 auto; color: inherit; font-family: Karla, sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0; }
 .mini .mini-ask input { width: 240px; max-width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 2px solid #8a6b8c; border-radius: 14px; color: var(--m-ink); background: #fff; font: 700 18px Karla, sans-serif; letter-spacing: 0; }
-.mini .mini-ask input:focus { outline: 3px solid #1c1b4a; outline-offset: 1px; }
+.mini .mini-ask input:focus { outline: 3px solid #17334a; outline-offset: 1px; }
 .mini-ask .mini-go { flex: none; height: 44px; font-size: 18px; padding: 0 18px; }
 .mini-ask .mini-row { margin: 0; gap: 8px; }
-.mini .mini-ask button:focus-visible { outline: 3px solid #1c1b4a; outline-offset: 2px; box-shadow: 0 0 0 6px #fff; }
+.mini .mini-ask button:focus-visible { outline: 3px solid #17334a; outline-offset: 2px; box-shadow: 0 0 0 6px #fff; }
 .mini-ask button:disabled { cursor: default; }
 .mini-ask .mini-go:disabled { opacity: 1; background: #6b7a6f; box-shadow: none; }
 .is-low .mini-over:has(.is-type) { align-items: flex-start; }
 .mini-ask.is-small { padding: 8px; gap: 4px; }
 .mini-ask.is-small .mini-choices button { min-height: 44px; font-size: 16px; padding: 4px 8px 8px; }
-.mini .mini-note { padding: 8px 16px; border-radius: 18px; color: #fff; background: #1c1b4acc; }
+.mini .mini-note { padding: 8px 16px; border-radius: 18px; color: #fff; background: #17334acc; }
 .mini-votes { position: absolute; top: -8px; right: 4px; display: flex; gap: 4px; }
 .mini-hit .mini-votes { top: -4px; right: auto; left: 50%; transform: translateX(-50%); }
-.mini-votes i { padding: 2px 8px; border-radius: 10px; color: #fff; background: #57396a; font: 700 13px/18px Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
+.mini-votes i { padding: 2px 8px; border-radius: 10px; color: #fff; background: #2f5570; font: 700 13px/18px Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
 .mini-choices button { position: relative; }
 .mini-sign { flex: none; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; }
 
 /* The same three games with nothing drawn (PlainClassic.tsx). */
 .mini-grid { display: grid; gap: 8px; width: min(100%, 560px); flex: 1; min-height: 0; }
-.mini-grid button { position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 4px; border: 0; border-radius: 14px; color: #43264a; font: 700 clamp(13px, 2.4vw, 18px)/1.15 Karla, sans-serif; letter-spacing: 0; overflow: hidden; overflow-wrap: anywhere; background: #fff6df; cursor: pointer; }
+.mini-grid button { position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 4px; border: 0; border-radius: 14px; color: #3f2a22; font: 700 clamp(13px, 2.4vw, 18px)/1.15 Karla, sans-serif; letter-spacing: 0; overflow: hidden; overflow-wrap: anywhere; background: #fff6df; cursor: pointer; }
 .mini-grid button:disabled { cursor: default; }
 .mini-grid button:is(.is-x, .is-o) { font-size: clamp(28px, 8vw, 56px); line-height: 1; color: #fff; background: #b3283f; }
 .mini-grid button.is-o { background: #1b62b8; }
 .mini-grid button.is-now { background: #ffd957; }
 .mini-grid button.is-line { box-shadow: 0 0 0 4px #ffd23e; }
-.mini-grid button:focus-visible { outline: 4px solid #fff; box-shadow: 0 0 0 6px #1c1b4acc; }
+.mini-grid button:focus-visible { outline: 4px solid #fff; box-shadow: 0 0 0 6px #17334acc; }
 .mini-choices img, .mini-tray img { display: block; margin: 0 auto; max-width: 100%; max-height: 72px; border-radius: 8px; }
-.mini-tray { display: grid; gap: 8px; width: 100%; padding: 12px; border-radius: 20px; background: #1c1b4a73; }
-.mini-tray.is-dark { background: #0b0a22; }
+.mini-tray { display: grid; gap: 8px; width: 100%; padding: 12px; border-radius: 20px; background: #17334a73; }
+.mini-tray.is-dark { background: #0c1a24; }
 .mini .mini-tray ul { display: flex; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.mini .mini-tray li { display: grid; place-items: center; flex: 0 1 140px; min-width: 0; min-height: 52px; margin: 0; padding: 4px 8px; border-radius: 12px; color: #43264a; background: #fff6df; font: 700 clamp(14px, 2.4vw, 18px)/1.15 Karla, sans-serif; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
+.mini .mini-tray li { display: grid; place-items: center; flex: 0 1 140px; min-width: 0; min-height: 52px; margin: 0; padding: 4px 8px; border-radius: 12px; color: #3f2a22; background: #fff6df; font: 700 clamp(14px, 2.4vw, 18px)/1.15 Karla, sans-serif; letter-spacing: 0; text-align: center; overflow-wrap: anywhere; }
 .mini .mini-tray li.is-gap { background: none; box-shadow: inset 0 0 0 2px #ffffff80; }
-.mini .mini-tray.is-dark li { background: #1d1b45; }
+.mini .mini-tray.is-dark li { background: #1c3546; }
 .mini .mini-tray li.is-right { color: #fff; background: #1c7d43; }
 
 /* The grown-up look: the same things in the same places, in dark glass and quiet type. */

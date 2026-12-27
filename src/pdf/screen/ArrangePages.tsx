@@ -100,7 +100,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
               <li key={i} className={(drop === i ? 'before ' : '') + (drop === pages.length && i === pages.length - 1 ? 'after ' : '') + (u ? 'unit' : '')}>
                 {u && <span className="arr-unit" title={u.name}>{u.name}</span>}
                 <button type="button" className={'arr-p' + (pick.includes(i) ? ' on' : '')} aria-pressed={pick.includes(i)} aria-label={`Page ${i + 1}${titles[i] ? `, ${titles[i]}` : ''}`} aria-describedby="arr-help" onPointerDown={down(i)} onKeyDown={keys(i)} onClick={(e) => { if (!swallow.current) choose(i, e); }}>
-                  <PdfThumb src={src} n={i + first} size={p} rev={rev} wide={176} />
+                  <PdfThumb src={src} n={i + first} size={p} rev={rev} wide={176} over={i} />
                   <span className="arr-n"><i>{i + 1}</i><span>{titles[i]}</span></span>
                 </button>
               </li>

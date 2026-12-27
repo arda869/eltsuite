@@ -875,7 +875,7 @@ a.btn.primary { color: #ffffff; }
 .task-row > .ma-pick::after { inset: -7px -6px; }
 .task-row:has(.section-row) > .ma-pick { left: 2px; top: calc(50% + 4px); }
 .task-row:is(:hover, .chosen) > .ma-pick, .task-list:has(.task-row.chosen) .ma-pick { opacity: 1; }
-.task-row:has(> .ma-pick):is(:hover, .chosen, :has(> .ma-pick:focus-visible)) .task-pick .n:not(.variant-n), .task-list:has(.task-row.chosen) .task-row:has(> .ma-pick) .n:not(.variant-n) { visibility: hidden; }
+.task-row:has(> .ma-pick):is(:hover, .chosen) .task-pick .n:not(.variant-n), .task-row:has(> .ma-pick:focus-visible) .task-pick .n:not(.variant-n), .task-list:has(.task-row.chosen) .task-row:has(> .ma-pick) .n:not(.variant-n) { visibility: hidden; }
 .task-row:has(.section-row):is(:hover, .chosen) .drag-handle, .task-list:has(.task-row.chosen) :is(.row-actions, .sec-del) { visibility: hidden; }
 .task-list > .task-picks { position: sticky; bottom: 0; z-index: 6; flex: none; height: 0; }
 .task-list:has(> .task-picks) > .task-insert { visibility: hidden; }
@@ -1563,6 +1563,8 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 
 /* Text size */
 .task-frame .frame-inner { zoom: var(--ts, 1); }
+/* Full screen: the task is larger, the row with the buttons is not. */
+.task-frame[data-big] .frame-foot { zoom: calc(1.15 / var(--ts, 1)); }
 .ts-ctl { position: relative; display: inline-flex; }
 .ts-btn { gap: 1px; align-items: baseline; padding: 0 10px; }
 .ts-a { font: 600 15px var(--serif); }
@@ -1864,7 +1866,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .am-coded { text-decoration: underline wavy #c0573f; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .am-coded.good { text-decoration: underline solid var(--right); }
 .am-hl { background: rgba(250, 221, 90, 0.5); border-radius: 3px; }
-.am-code { font: 700 12px var(--sans); color: #c0573f; margin: 0 2px; position: relative; }
+.am-code { font: 700 12px var(--sans); color: #b8513a; margin: 0 2px; position: relative; }
 .am-code.good { color: var(--right); }
 .am-tip { position: relative; }
 .am-tip > button { padding: 4px; margin: -4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: help; }
@@ -1876,7 +1878,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .am-x { border: 0; background: transparent; color: var(--soft); cursor: pointer; font-size: 12px; padding: 0 1px; }
 .code-key { display: flex; flex-direction: column; gap: 4px; }
 .code-key-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--sans); color: var(--muted); }
-.code-key-list strong { color: #c0573f; margin-right: 3px; }
+.code-key-list strong { color: #b8513a; margin-right: 3px; }
 .wr-review { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--paper-soft); border: 1px solid var(--hair); }
 .ver-old { border: 1px solid var(--hair); border-radius: 12px; background: var(--paper-soft); }
 .writing-q > .ver-old { margin-bottom: 8px; }
@@ -3932,6 +3934,8 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .mp-wave .wv { margin-top: 0 !important; }
 .mp-wave .wv:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .mp-wave .wv-flag { top: -6px; }
+.ma-credits { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
+.ma-detail .ma-credits + .btn { align-self: flex-start; }
 .ma-detail-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .ma-detail-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
 .kl.timed .kl-line.now { color: var(--accent-text); }
@@ -5430,10 +5434,15 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .se-cast { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .se-castname { height: 28px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 99px; font: 600 12.5px var(--sans); background: var(--sp-bg); color: var(--sp-ink); }
 .se-who { height: 28px; padding: 0 26px 0 10px !important; border: 0; border-radius: 99px; font: 700 12px var(--sans); background-color: var(--sp-bg); color: var(--sp-ink); background-position: right 9px center !important; flex: none; max-width: 120px; }
+.recording-script-page { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+.recording-script-page .se-page { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 .sp0 { --sp-bg: color-mix(in srgb, var(--accent) 16%, var(--paper)); --sp-ink: var(--accent-text, var(--accent)); }
 .sp1 { --sp-bg: color-mix(in srgb, #4f7192 16%, var(--paper)); --sp-ink: #3f5f80; }
 .sp2 { --sp-bg: color-mix(in srgb, #7c6aa6 16%, var(--paper)); --sp-ink: #65558f; }
 .sp3 { --sp-bg: color-mix(in srgb, #8b6f4e 16%, var(--paper)); --sp-ink: #72593d; }
+:root[data-theme='dark'] .sp1 { --sp-ink: color-mix(in srgb, #4f7192 50%, #fff); }
+:root[data-theme='dark'] .sp2 { --sp-ink: color-mix(in srgb, #7c6aa6 50%, #fff); }
+:root[data-theme='dark'] .sp3 { --sp-ink: color-mix(in srgb, #8b6f4e 50%, #fff); }
 /* Names stand in one column, so the words of every line start at the same place. */
 .kl:has(> .has-who) { display: grid; grid-template-columns: fit-content(8em) minmax(0, 1fr); column-gap: 10px; align-content: start; }
 .kl:has(> .has-who) > .kl-line { grid-column: 1 / -1; }
@@ -5835,7 +5844,7 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .dp-title:focus { outline: none; box-shadow: 0 0 0 2px var(--dp); }
 .dp-sub { font: 12.5px var(--sans); color: var(--muted); padding-left: 0; }
 .dp-acts { display: flex; gap: 8px; align-items: center; }
-.dp .btn.primary.dp-share { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
+.dp .btn.primary.dp-share:not(:disabled) { background: var(--dp-deep); border-color: var(--dp-deep); color: #fff; }
 .dp-main { flex: 1; display: flex; flex-direction: column; padding: 18px 18px 40px; }
 .dp-main > .cd, .dp-main > * > .cd { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
 .dp .cd-title { display: none; }
@@ -6529,6 +6538,8 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-box.tone-note { background: #fff4b8; box-shadow: 0 6px 16px -8px rgba(120, 90, 0, .5); }
 .pdf-box.tone-clear { background: transparent; }
 .pdf-box.tone-clear:hover, .pdf-box.tone-clear.on { box-shadow: 0 0 0 1px dashed rgba(0, 0, 0, .25); outline: 1px dashed rgba(0, 0, 0, .3); }
+/* The one that is chosen is plain to see. */
+.pdf-box.on:not(.is-answer) { outline: calc(var(--u, 1px) * 2) solid var(--app-c, var(--accent)); }
 /* Answer boxes: a slim box on the page's own gap, or a tall one to write several lines in. */
 .pdf-box.is-answer { min-height: 0; padding: 0; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px #cfcac3; }
 .pdf-layer .pdf-box.is-answer:focus-within { box-shadow: 0 0 0 3px var(--accent); }
@@ -6546,6 +6557,11 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 textarea.pdf-ans-in.tall { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; max-height: none; }
 .pdf-ans-in:is(:focus, :focus-visible, :hover, :disabled) { border: 0; outline: 0; box-shadow: none; background: transparent; }
 input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
+/* Too long for its box: the box grows over the page, as far as AnswerField says, until everything is seen. */
+.pdf-box:has(.long) { z-index: 6; width: var(--ans-w) !important; height: var(--ans-h) !important; margin-left: calc(var(--ans-x, 0px) * var(--pdf-k, 1) * var(--pdf-col, 1)); }
+.pdf-ans-said.long:not(.tall) { padding: .16em .55em; flex-wrap: wrap; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.pdf-ans-said.long .ans.wrong { flex: 0 1 auto; overflow: visible; }
+.pdf-ans-said.long > * { flex-shrink: 1; min-width: 0; }
 /* The same box where the teacher makes it: the right answer fills it, and longer ones stay inside. */
 .pdf-box.is-answer .pdf-box-body { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
 .pdf-box.is-answer .gap-node { position: static; }
@@ -6593,9 +6609,20 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 .pdf-tone.on { box-shadow: 0 0 0 2px var(--accent); }
 .pdf-x { width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
 .pdf-x:hover { background: var(--surface); color: var(--ink); }
-.pdf-size { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; border-radius: 4px; }
-.pdf-size.both { right: -10px; top: auto; bottom: -10px; width: 24px; height: 24px; border-radius: 6px; cursor: nwse-resize; }
-.pdf-box:hover .pdf-size { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* Boxes are drawn at a set width and scaled with the page: one --u is one pixel on the screen. */
+.pdf-box { --u: calc(1px / (var(--pdf-k, 1) * var(--pdf-col, 1))); }
+/* A box is moved by any of its edges, and made wider or narrower from both sides. */
+.pdf-edge { position: absolute; z-index: 2; cursor: move; touch-action: none; }
+.pdf-edge.top, .pdf-edge.bottom { left: calc(var(--u) * -7); right: calc(var(--u) * -7); height: calc(var(--u) * 11); }
+.pdf-edge.left, .pdf-edge.right { top: 0; bottom: 0; width: calc(var(--u) * 11); }
+.pdf-edge.top { top: calc(var(--u) * -7); } .pdf-edge.bottom { bottom: calc(var(--u) * -7); }
+.pdf-edge.left { left: calc(var(--u) * -7); } .pdf-edge.right { right: calc(var(--u) * -7); }
+.pdf-size { position: absolute; z-index: 3; right: calc(var(--u) * -8); top: 50%; width: calc(var(--u) * 16); height: min(100%, calc(var(--u) * 32)); transform: translateY(-50%); cursor: ew-resize; touch-action: none; }
+.pdf-size.left { right: auto; left: calc(var(--u) * -8); }
+.pdf-size.both { right: calc(var(--u) * -10); top: auto; bottom: calc(var(--u) * -10); width: calc(var(--u) * 20); height: calc(var(--u) * 20); transform: none; cursor: nwse-resize; }
+.pdf-size::after { content: ''; position: absolute; inset: 0 calc(var(--u) * 5); border-radius: calc(var(--u) * 3); background: #fff; box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--accent); opacity: 0; }
+.pdf-size.both::after { inset: calc(var(--u) * 4); }
+.pdf-box:is(:hover, :focus-within, .on, .writing) > .pdf-size::after { opacity: 1; }
 .pdf-mark { position: absolute; border-radius: 2px; mix-blend-mode: multiply; }
 .pdf-mark.on { outline: 2px solid var(--accent); }
 .pdf-mark.draft { pointer-events: none; }
@@ -7886,6 +7913,7 @@ html:root .is-sized :is(.ProseMirror, .cd-view, .pg-hf) table:is(.look-simple, :
 .textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: pointer; transform-origin: 0 0; }
 .textLayer span.markedContent { top: 0; height: 0; }
 .textLayer ::selection { background: rgba(60, 120, 230, .28); }
+.textLayer br { left: -100px; } /* chosen with the words, for the line it ends in what is copied, and never seen */
 .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
 .pdf-sw.mine { outline: 2px solid var(--paper); box-shadow: 0 0 0 3px currentColor; }
 /* PDF: units, and choosing pages for a lesson */
@@ -8470,6 +8498,12 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .gif-i { display: block; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); cursor: pointer; transition: opacity var(--t-show) var(--e-move); }
 .gif-i img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A GIF sent on its own: the bubble is as wide as the GIF, with the time on it. */
+/* A message of one emoji, or two or three: large, on the page itself, with the time under it. */
+:root .chat .bub .bub-box.is-emoji { padding: 4px 4px 20px; border: 0; background: none; box-shadow: none; }
+:root .chat .bub .is-emoji .bub-doc p::after { display: none !important; }
+:root .chat .bub .is-emoji .bub-doc :is(p, .para, .para p) { margin: 0; font-size: 40px !important; line-height: 1.25 !important; }
+:root .chat .bub .is-emoji.of-1 .bub-doc :is(p, .para, .para p) { font-size: 64px !important; }
+:root .chat .bub .is-emoji .bub-meta { right: 4px; bottom: 0; color: var(--muted); }
 :root .chat .bub .bub-box.is-gif { padding: 4px; }
 :root .chat .bub .is-gif .bub-doc p::after { display: none !important; }
 :root .chat .bub .is-gif .bub-doc :is(p, .para) { margin: 0; line-height: 0 !important; }

@@ -7,7 +7,7 @@ import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, sc
 import { speak } from '../lib/media';
 import { OfflineAnswers } from '../offline/answers';
 import { snakeBody, snakePoints, snakeRing, SNAKE_W } from '../lib/snake';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { heldAt } from '../lib/keptPlaces';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

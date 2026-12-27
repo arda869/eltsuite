@@ -146,7 +146,16 @@ function runQuery(q: Q | CollRef) {
 }
 
 // Explicit, per-tab faults used only by the isolated browser test backend.
-async function beforeOperation(op: string, path: string) {
+// 'mockfs-lag' in the tab: how long a trip to the database takes, in ms. Every trip is then counted in __trips. As with the
+// real one, a document this tab has written outside a transaction is on the device already.
+const near = new Set<string>(), lag = () => Number(sessionStorage.getItem('mockfs-lag') || 0);
+async function trip(op: string, path: string) {
+  if (!lag()) return;
+  ((globalThis as { __trips?: { op: string; path: string; at: number }[] }).__trips ??= []).push({ op, path, at: Math.round(performance.now()) });
+  await new Promise((r) => setTimeout(r, lag()));
+}
+async function beforeOperation(op: string, path: string, far = true) {
+  if (far) await trip(op, path);
   const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string }[];
   const fault = faults.find((f) => f.op === op && path.startsWith(f.path) && f.count > 0);
   if (!fault) return;
@@ -177,7 +186,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
     last = key;
     next(s);
   };
-  setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path)
+  setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path, !(target.type === 'document' && near.has(target.path)))
     .then(() => {
       // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
       if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
@@ -249,18 +258,18 @@ export function writeBatch() {
     set: (r: DocRef, d: Data, o?: { merge?: boolean }) => (firstPath ||= r.path, paths.push(r.path), made.push(r.path), ops.push(setOp(r, d, o)), b),
     update: (r: DocRef, d: Data) => (firstPath ||= r.path, paths.push(r.path), ops.push(updOp(r, d)), b),
     delete: (r: DocRef) => (firstPath ||= r.path, ops.push(delOp(r)), b),
-    commit: async () => { await beforeOperation('batch', firstPath); if (queues()) paths.forEach((p) => queued.add(p)); write(ops); await sent(paths, made); },
+    commit: async () => { await beforeOperation('batch', firstPath); paths.forEach((p) => near.add(p)); if (queues()) paths.forEach((p) => queued.add(p)); write(ops); await sent(paths, made); },
   };
   return b;
 }
 export async function runTransaction<T>(_db: unknown, fn: (t: unknown) => Promise<T>) {
-  await beforeOperation('transaction', '');
+  await beforeOperation('transaction', '', false);
   for (let turn = 1; ; turn++) {
     const ops: ((s: Record<string, Data>) => void)[] = [], sets: string[] = [], paths: string[] = [], read = new Map<string, string>();
     const get = async (r: DocRef) => { const s = await getDoc(r); read.set(r.path, JSON.stringify(all()[r.path] ?? null)); return s; };
     const t = { get, set: (r: DocRef, d: Data, o?: SetOptions) => (sets.push(r.path), paths.push(r.path), ops.push(setOp(r, d, o)), t), update: (r: DocRef, d: Data) => (paths.push(r.path), ops.push(updOp(r, d)), t), delete: (r: DocRef) => (paths.push(r.path), ops.push(delOp(r)), t) };
     const out = await fn(t);
-    for (const path of sets) await beforeOperation('set', path);
+    for (const path of sets) await beforeOperation('set', path, false);
     if (paths.length) await beforeOperation('batch', paths[0]);
     // As in the real database: what was read has changed since, so it is done again from the start.
     const stale = () => [...read].some(([path, was]) => JSON.stringify(all()[path] ?? null) !== was);

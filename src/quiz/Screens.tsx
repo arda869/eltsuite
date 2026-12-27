@@ -1,6 +1,7 @@
 // What players see on their own screens: the question, the answers coming in, the right answer with its
 // explanation, the leaderboard and the final places. A learner sees everything the big screen shows,
 // so a game works even when the teacher isn't sharing a screen.
+import { PictureCredits } from '../components/PictureCredits';
 import type { ReactNode } from 'react';
 import { TaskRenderer } from '../components/TaskRenderer';
 import type { AnswerKey, Responses } from '../lib/questions';
@@ -20,6 +21,7 @@ export function QuestionCard({ q, children, results, responses, classId }: { q: 
           {q.lead && (
             <div className="qz-qcard-lead">
               <TaskRenderer content={q.lead} responses={{}} classId={classId} disabled />
+              <PictureCredits contents={[q.lead]} />
             </div>
           )}
           <h2 className="qz-qcard-prompt">{q.prompt}</h2>
@@ -29,6 +31,7 @@ export function QuestionCard({ q, children, results, responses, classId }: { q: 
         !children && (
           <div className="qz-qcard-task">
             <TaskRenderer content={q.content || null} responses={responses || {}} results={results || undefined} classId={classId} disabled />
+            <PictureCredits contents={[q.content]} />
           </div>
         )
       )}

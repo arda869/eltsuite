@@ -12,13 +12,14 @@
 .picture-viewer-stage[data-zoomed]{cursor:grab;}
 .picture-viewer-stage[data-dragging]{cursor:grabbing;user-select:none;}
 .picture-viewer-stage:focus-visible{outline:3px solid var(--accent);outline-offset:-4px;}
-.picture-viewer-art{position:relative;box-sizing:border-box;min-width:100%;margin:0 auto;background:#fff;line-height:0;}
+.picture-viewer-art{position:relative;box-sizing:border-box;background:#fff;line-height:0;}
 .picture-viewer-art>img,.picture-viewer-art>.pic-crop img{display:block;width:100%;height:auto;max-width:none;}
 .picture-viewer-art .pic-tag{font-size:clamp(12px,1.25vw,18px);}
 .picture-viewer-side{margin-left:auto;}
-/* With a finger: the whole picture first, in the middle. */
-.is-touch .picture-viewer-stage{display:grid;}
-.is-touch .picture-viewer-art{min-width:0;margin:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+/* The whole picture first, in the middle. */
+.picture-viewer-stage{display:grid;}
+.picture-viewer-art{min-width:0;margin:auto;}
+.is-touch .picture-viewer-art{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
 @media(hover:none) and (pointer:coarse){.picture-viewer-tools .btn,.picture-viewer-head .icon-tool{min-width:44px;min-height:44px;}}
 @media(max-height:480px){.is-touch.picture-viewer{height:100%;}.is-touch .picture-viewer-hint{display:none;}}
 @media(max-width:640px){.picture-viewer{height:100%;border-radius:16px;}.picture-viewer-head{min-height:52px;padding:7px 10px 7px 14px;}.picture-viewer-head strong{font-size:16px;}.picture-viewer-tools{flex-wrap:wrap;gap:6px;padding:6px 10px;}.picture-viewer-tools .btn{min-height:42px;}.is-touch .picture-viewer-percent{min-width:40px;}.is-touch .picture-viewer-hint{flex:1 1 100%;}.picture-viewer-hint{flex:1 1 100%;margin:0 2px 2px;}}

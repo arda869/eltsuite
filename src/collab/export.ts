@@ -25,6 +25,7 @@ import { extrasDocx, wordMark } from './word/extrasDocx';
 import { fieldDocx, listDocx, planFields, wrapNote, wrapRef } from './word/fields';
 import { boxDocx, headNumbering, numberingOf, planWord, wordList, wordNumbering, wordStyleOf, wordStyles } from './word/text';
 import type { WsItem, WsTask } from '../lib/worksheet';
+import { creditLines, CREDITS_TITLE, creditsIn, creditText } from '../lib/pictureCredits';
 import type { Thread } from './Comments';
 import { boxMark, finishWord, WHOLE, type Commented, type Finish } from './word/finish';
 import { wordPicture, wordsAndPictures, type WordPicture } from './word/pictures';
@@ -79,7 +80,17 @@ export async function printableTasks(json: JSONContent): Promise<[JSONContent, W
   walk(json);
   return printable;
 }
+const isCredit = (n: JSONContent) => !!n.attrs?.pictureCredit;
+/** Who made the pictures: the last lines of the text, in small print, in every copy of a document. */
+export function endWithCredits(json: JSONContent) {
+  if (json.content?.some(isCredit)) return;
+  const lines = creditLines(creditsIn(json, { lines: false }));
+  if (!lines.length) return;
+  const small = [{ type: 'fontStyle', attrs: { pt: 8 } }, { type: 'textColor', attrs: { color: '#66615b' } }], p = (text: string, bold = false): JSONContent => ({ type: 'paragraph', attrs: { pictureCredit: true }, content: [{ type: 'text', text, marks: [...(bold ? [{ type: 'bold' }] : []), ...small] }] });
+  json.content = [...(json.content ?? []), { type: 'horizontalRule', attrs: { pictureCredit: true } }, p(CREDITS_TITLE, true), ...lines.map((l) => p(creditText(l)))];
+}
 export async function prepareDocumentPrint(json: JSONContent, mediaSpace = '', thingSpace = mediaSpace) {
+  endWithCredits(json);
   await prepareThings(json, thingSpace); // things that stand free on the page, and shapes (word/things.ts)
   const [printable, { inlineWorksheetHtml }] = await Promise.all([printableTasks(json), import('../lib/worksheetHtml')]);
   const items: WsItem[] = printable.map(([,task]) => ({kind:'task',task}));
@@ -126,7 +137,7 @@ const hex = (c?: string) => {
 export function documentStats(json: JSONContent) {
   let paragraphs = 0;
   const textOf = (n: JSONContent): string => {
-    if (n.type === 'refList' || n.marks?.some((m) => m.type === 'suggestDel')) return '';
+    if (n.type === 'refList' || isCredit(n) || n.marks?.some((m) => m.type === 'suggestDel')) return '';
     if (n.type === 'text') return n.text ?? '';
     if (n.type === 'cite') return ' citation reference ';
     if (n.type === 'inlineMedia' && n.attrs?.media) return `<span>[Video: ${esc(String(n.attrs.title || 'Video'))}]</span>`;

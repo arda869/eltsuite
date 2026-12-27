@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { PHint, PRow, PRows } from '../editor/ElementPanel';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { useEditorClass } from '../editor/context';
 import { newId } from '../lib/tasks';
 import { setSpotPicture } from './activityEdits';

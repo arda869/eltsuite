@@ -1,6 +1,6 @@
 import { setDoc } from 'firebase/firestore';
 import { useBackCloses, usePageSwipe, byTouch } from '../lib/touch';
-import { canTeachLive, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -9,14 +9,13 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
 import { useGcalSetting, useGcalSync } from '../lib/gcal';
 import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
-import { callStartError, openCall, pointGuestLink, takeRoom } from '../lib/calls';
-import { joinClassVideo } from '../components/VideoCall';
+import { startSession } from '../lib/startSession';
 import { tell } from '../lib/ask';
 import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
@@ -24,7 +23,7 @@ import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { PhoneMain, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { updateItem } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
@@ -48,44 +47,6 @@ import './timetable.css';
 // Timetable: classes and meetings by day, week, month or as a list. Class sessions open the
 // lesson and the class's video room; meetings get a call room when they start, and everyone
 // invited is called. It works like a calendar: drag to add, drag to move, keys to get about.
-
-// A class session's lesson, taught live unless it is on paper (lib/lessonMode).
-// The video opens only when the class is taught online: the session is online, and its lesson, if it
-// has one, is an online lesson.
-function classPlan(s: Session, item?: Item) {
-  if (!item) return { to: `/class/${s.classId}`, video: s.online };
-  const mode = modeOfItem(item);
-  return { to: `/class/${s.classId}/lesson/${item.id}${canTeachLive(mode) ? '?teach=1' : ''}`, video: s.online && hasVideoRoom(mode) };
-}
-
-// Starting, or joining, a session. item: the lesson of this time (lessonOf in lib/sessions), if it has one.
-export async function startSession(o: Occurrence, item: Item | undefined, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void, inPerson = false) {
-  const s = o.s;
-  // In Google Meet, Teams, Zoom or another tool: that opens in its own tab (the lesson here).
-  const link = joinUrl(s);
-  // Already known to be face-to-face (the timetable has the lesson): no call opens.
-  if (link && !inPerson) {
-    window.open(link, '_blank', 'noopener');
-    if (s.kind === 'class' && s.classId) go(classPlan(s, item).to);
-    return;
-  }
-  if (external(s) && !inPerson) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
-  if (s.kind === 'class' && s.classId) {
-    const plan = classPlan(s, item);
-    if (plan.video && c && !inPerson) await joinClassVideo(c, true);
-    go(plan.to);
-    return;
-  }
-  if (s.live && Date.now() - s.live.at < 8 * 3600e3) return openCall({ url: s.live.url, title: s.title, kind: 'video', sessionId: s.id, sub: 'Meeting' });
-  try {
-    const r = await takeRoom('session:' + s.id);
-    await setSessionLive(s, { url: r.url, room: r.name, at: Date.now(), by: me.uid, byName: me.name });
-    if (s.guest) void pointGuestLink(s.guest, r.url);
-    openCall({ url: r.url, title: s.title, kind: 'video', sessionId: s.id, sub: 'Meeting' });
-  } catch (e) {
-    void tell(callStartError(e, 'We couldn’t start the meeting. Try again.'));
-  }
-}
 
 // Kept on this device: the view, the side panel, which calendars are hidden, the last class.
 const store = {

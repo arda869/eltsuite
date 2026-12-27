@@ -37,7 +37,7 @@ async function made(name, game) {
 async function opened(file, { size = { width: 1280, height: 800 }, plain = false, calm = false } = {}) {
   const ctx = await browser.newContext({ offline: true, viewport: size, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(60000);
   await p.addInitScript((plain) => {
-    window.__miniQuality = 0; if (plain) window.__miniPlain = true;
+    window.__miniQuality = 0; window.__miniScene = true; if (plain) window.__miniPlain = true;
     window.__played = 0; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && Math.abs(this.buffer.duration - 0.5) < 0.02) window.__played++; return start.apply(this, a); };
   }, plain);
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
@@ -56,6 +56,8 @@ const checks = {
     const { p, go, ready, end } = await opened(file), c = await cover(p);
     assert.deepEqual([c.kicker, c.title, c.by, c.logo], ['Word bridge', 'At the market', 'Prepared by Elif Kaya', true]); assert.match(c.says, /ELT Suite/); assert.match(c.says, /Opening your game/); assert.ok(c.art >= 1000);
     await p.screenshot({ path: `${OUT}/cover.png` }); await ready(); await axe(p, 'the start'); await fits(p, 'the start');
+    // Its own first scene stands behind the card, from the file alone.
+    await p.locator('.mini-scene img').waitFor(); await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/before-play.png` });
     await p.getByRole('button', { name: 'Play', exact: true }).focus(); await p.keyboard.press('Enter'); await p.locator('.mini[data-ready], .mini-canvas').first().waitFor(); assert.equal(await p.locator('.mini-plain').count(), 0, 'it is not drawn');
     const clue = (t) => p.locator('.mini-plate', { hasText: t }).waitFor(), spell = async (w) => { for (const x of w) { await p.keyboard.press(x); await p.waitForTimeout(350); } };
     await clue('a small open shop'); await p.waitForTimeout(800); await axe(p, 'while it is played'); await spell('stall'); await clue('round money');
@@ -137,7 +139,9 @@ const checks = {
     const saved = async (press) => { const [f] = await Promise.all([p.waitForEvent('download', { timeout: 90000 }), press()]), html = readFileSync(await f.path(), 'utf8'); assert.match(html, /id="offline-loading"/); return f.suggestedFilename(); }, shot = async (n) => { await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/${n}.png` }); };
     await p.goto(BASE + '/minigames'); await p.locator('.mk-cards').getByRole('button', { name: /^Pop-ups/ }).click(); await p.waitForURL('**/doc/*');
     const share = async () => { await p.locator('.dp-share').click(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).waitFor(); };
-    // Without words there is nothing to play: it says what is needed.
+    // With only the samples it came with, it asks first. Without words there is nothing to play: it says what is needed.
+    await share(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).click(); await p.getByText('This game still has the sample words it came with.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Change the words', exact: true }).click();
+    await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByRole('button', { name: 'Clear the samples', exact: true }).click(); await p.locator('.mini-sample').waitFor({ state: 'detached' });
     await share(); await p.getByRole('menuitem', { name: 'Download offline game', exact: true }).click(); await p.getByText('This game isn’t ready to download yet.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Got it', exact: true }).click();
     await p.getByRole('tab', { name: 'Words and clues', exact: true }).click(); await p.getByLabel('Word 1', { exact: true }).click(); for (const t of WORDS.flat()) { await p.keyboard.type(t); await p.keyboard.press('Enter'); }
     await p.getByLabel('Title of the game').or(p.locator('input.dp-title')).first().fill('Rooms at home'); await p.keyboard.press('Enter');

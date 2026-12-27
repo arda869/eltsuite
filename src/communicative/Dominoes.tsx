@@ -1,5 +1,6 @@
 import { keyed } from '../minigames/together';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { zoomOf } from '../lib/zoom';
 import './dominoes.css';
 
 // Dominoes that feel like the real game, in the ELT Suite look. The line of tiles lies on a felt
@@ -92,7 +93,8 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
     const r = table.current?.querySelector('.dm-felt')?.getBoundingClientRect();
     if (!r) return null;
     const w = slot.v ? T : L, h = slot.v ? L : T;
-    return { x: r.left + 16 + slot.x + w / 2, y: r.top + 16 + slot.y + h / 2 };
+    const z = zoomOf(table.current);
+    return { x: r.left + (16 + slot.x + w / 2) * z, y: r.top + (16 + slot.y + h / 2) * z };
   };
   const nearest = (x: number, y: number): 'start' | 'end' | null => {
     let best: 'start' | 'end' | null = null, dist = 150;
@@ -143,7 +145,7 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
       const key = el.dataset.flip!, r = el.getBoundingClientRect(), was = rects.current.get(key) ?? (drag?.id === key ? null : undefined);
       next.set(key, r);
       if (was && !reduce && (Math.abs(was.left - r.left) > 1 || Math.abs(was.top - r.top) > 1)) {
-        el.animate([{ transform: `translate(${was.left - r.left}px, ${was.top - r.top}px) rotate(${(was.width > was.height) === (r.width > r.height) ? 0 : 90}deg)`, boxShadow: '0 18px 30px rgba(30,24,18,.3)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1.12)' });
+        el.animate([{ transform: `translate(${(was.left - r.left) / zoomOf(el)}px, ${(was.top - r.top) / zoomOf(el)}px) rotate(${(was.width > was.height) === (r.width > r.height) ? 0 : 90}deg)`, boxShadow: '0 18px 30px rgba(30,24,18,.3)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1.12)' });
       }
     }
     for (const [k, r] of rects.current) if (!next.has(k)) next.set(k, r);
@@ -178,7 +180,7 @@ export function DominoTable({ line, hand, faceOf, canPlace, onPlace, error, titl
             onPointerDown={down(id)} onClick={(e) => { if (e.detail === 0) take(id); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); keyed(e.currentTarget); take(id); } }} />;
         }) : <p className="dm-empty">{empty}</p>}
       </div>
-      {drag && (() => { const f = faceOf(drag.id); return f ? <div ref={floating} className="dm-floating" style={{ left: drag.x - drag.dx, top: drag.y - drag.dy, transform: reduce ? undefined : `rotate(${drag.tilt}deg) scale(1.06)` }}><Tile face={f} className={drag.over ? 'will-snap' : ''} /></div> : null; })()}
+      {drag && (() => { const f = faceOf(drag.id); return f ? <div ref={floating} className="dm-floating" style={{ left: (drag.x - drag.dx) / zoomOf(table.current), top: (drag.y - drag.dy) / zoomOf(table.current), transform: reduce ? undefined : `rotate(${drag.tilt}deg) scale(1.06)` }}><Tile face={f} className={drag.over ? 'will-snap' : ''} /></div> : null; })()}
     </div>
   );
 }

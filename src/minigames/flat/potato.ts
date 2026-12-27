@@ -1,6 +1,6 @@
 import { picnic, seatBoxes, type Spot } from '../places';
 import type { MiniMark, MiniSteer } from '../rules';
-import { FRIENDS, holder, nextHolder, passedTo, seats, type Passed } from '../soundRules';
+import { FRIENDS, heatAt, HUSH, THROW, holder, nextHolder, passedTo, seats, type Passed } from '../soundRules';
 import type { Hit, World } from '../world';
 import { boards, fruitCut } from './parts';
 import { C, clamp, ease, settle, tilt, type Cutter, type Sheet } from './sheet';
@@ -13,7 +13,7 @@ type Pose = { x: number; y: number; R: number; nx: number; ny: number; nw: numbe
 type Seat = { id: string; name: string; now: Pose; from: Pose; to: Pose; q: number; gone: boolean };
 export function potato(s: Sheet): World {
   const { api } = s, { calm } = api, sitting = new Map<string, Seat>();
-  let index = 0, now = 0, over = false, done = 9, to: string | null = null, n = 0, holding = '', who = '', fly = 9, was: [number, number] = [500, 500], spud: [number, number] = [500, 500], second = 0, ready = false;
+  let index = 0, now = 0, over = false, done = 9, to: string | null = null, n = 0, holding = '', who = '', fly = 9, was: [number, number] = [500, 500], spud: [number, number] = [500, 500], start = 0, ticked = 0, beat = 9, warm = 0, caught = true, boom = false, ready = false;
   // One screen for everyone: the potato goes round friends with no names, and any press passes it on.
   const alone = () => api.people().length < 2, everyone = () => (alone() ? FRIENDS : api.people()), names = () => everyone().map((p) => p.id + p.name).join('|');
   const hit: Hit = { id: 'potato', label: 'Pass the potato', x: 0.5, y: 0.6, w: 0.3, h: 0.5, key: ' ' }, say = () => api.hits(over || !(alone() || holding === api.me) ? [] : [hit]);
@@ -47,7 +47,7 @@ export function potato(s: Sheet): World {
     for (const [x, y] of [[-52, -20], [-30, 42], [52, 34], [44, -38], [4, -48]]) c.disc(x, y, 6, '#8d5a28', 0, 4); for (const k of [-1, 1]) c.disc(k * 20, -4, 7, C.ink, 0, 9).disc(k * 20 + 2, -8, 2.4, C.cream, 0).disc(k * 38, 14, 8, C.hot, 0, 5); c.disc(0, 18, 8, '#6e2f22', 0, 10);
   });
   const mash = () => s.piece('mash', [-70, -50, 70, 44], (c) => { c.cut('M-62 14C-70-10-48-22-38-18-34-44-6-50 8-36 26-46 48-34 46-14 66-12 66 14 54 22 52 40 34 40 32 26 20 30 14 24 10 22 6 42-14 42-16 24-34 32-54 30-62 14Z', '#f8e3a6', 2).disc(-16, -14, 9, C.cream, 0, 6); });
-  const load = (i: number, _from: number, m: MiniMark) => { index = i; over = !!(m.r || m.x); n = m.p ?? 0; to = null; done = over ? 2 : 9; who = names(); seat(!ready); if (!ready) spud = hand(sitting.get(holding)!.now); ready = true; say(); };
+  const load = (i: number, from: number, m: MiniMark) => { index = i; start = from; ticked = heatAt(api.seed, i, Math.max(0, now - from)).tick; boom = false; over = !!(m.r || m.x); n = m.p ?? 0; to = null; done = over ? 2 : 9; who = names(); seat(!ready); if (!ready) spud = hand(sitting.get(holding)!.now); ready = true; say(); };
   const press = () => {
     // It has to land before it can be passed on.
     if (over || fly < 0.7 || !(alone() || holding === api.me)) return; const next = nextHolder(everyone(), api.seed, holding), k = n + 1; api.steer({ to: next, n: k } satisfies Passed); api.placed(k);
@@ -56,30 +56,31 @@ export function potato(s: Sheet): World {
     shape: () => { if (!ready) return; seat(true); say(); const h = sitting.get(holding); if (h) spud = hand(h.now); },
     load, press,
     tap: (x, y) => { if (Math.hypot(x * s.w - spud[0], y * s.h - spud[1]) < 90) press(); },
-    steer: (m: MiniSteer | null) => { const next = passedTo(m), k = Number((m?.v as Passed | undefined)?.n) || 0; if (next === null || over || (next === to && k <= n)) return; to = next; n = Math.max(n, k); api.sound('hop'); seat(false); say(); },
-    change: (m, before) => { n = Math.max(n, m.p ?? 0); if ((m.r || m.x) && !(before.r || before.x)) { over = true; done = 0; api.hits([]); api.sound('splat'); api.say(`The potato went off after ${n === 1 ? '1 pass' : `${n} passes`}.`); } },
+    steer: (m: MiniSteer | null) => { const next = passedTo(m), k = Number((m?.v as Passed | undefined)?.n) || 0; if (next === null || over || (next === to && k <= n)) return; to = next; n = Math.max(n, k); api.sound('throw'); caught = false; seat(false); say(); },
+    change: (m, before) => { n = Math.max(n, m.p ?? 0); if ((m.r || m.x) && !(before.r || before.x)) { over = true; boom = true; done = calm ? 0 : -HUSH; api.hits([]); api.say(`The potato went off after ${n === 1 ? '1 pass' : `${n} passes`}.`); } },
     tick: (dt, g) => {
       if (!ready) return; now = g; const list = names();
       if (!over && list !== who) { who = list; for (const [id, o] of sitting) if (!everyone().some((p) => p.id === id)) o.gone = false; seat(false); say(); }
-      // The same beat from the start of the round to its end, so it gives nothing away.
-      if (!over && Math.floor(now) !== second) { second = Math.floor(now); api.sound('tock'); }
-      fly += dt / (calm ? 0.25 : 0.55); s.scene('table:' + s.tall, table);
+      // How hot it is comes and goes, and is no sign of the end (heatAt). Then a short silence, and the bang.
+      const { heat, tick } = heatAt(api.seed, index, Math.max(0, now - start)), still = over && done < 0; if (!over && tick !== ticked) { ticked = tick; api.sound('tock'); beat = 0; } beat += dt; warm += (heat / 2 - warm) * Math.min(1, dt * 3);
+      fly += dt / (calm ? 0.25 : THROW); if (fly >= 1 && !caught) { caught = true; api.sound('catch'); } if (still) { done += dt; } if (boom && done >= 0) { boom = false; api.sound('splat'); } s.scene('table:' + s.tall, table);
       const order = everyone().map((p) => p.id).sort(), tiled = [...sitting.values()].sort((a, b) => a.now.y - b.now.y);
       for (const o of tiled) {
         o.q = Math.min(1, o.q + dt / (calm ? 0.3 : 0.55)); const k = ease(o.q); for (const x of ['x', 'y', 'R', 'nx', 'ny', 'nw', 'nh'] as const) o.now[x] = o.from[x] + (o.to[x] - o.from[x]) * k;
         if (o.gone && o.q >= 1) { sitting.delete(o.id); continue; }
         const p = o.now, i = Math.max(0, order.indexOf(o.id)), has = o.id === holding && !over, hop = calm ? 0 : (o.q < 1 ? Math.sin(k * Math.PI) * 26 : Math.abs(Math.sin(now * (over ? 6 : has ? 5 : 2) + i)) * (over ? 10 : has ? 6 : 2)), lean = tilt(i + 2, 0.05) + (over && !calm ? Math.sin(now * 9 + i) * 0.05 * clamp(2 - done, 0, 1) : 0);
         s.put(mat(i), p.x, p.y, { size: (p.R * 1.16) / 77 }); s.put(s.face(o.id, 100), p.x, p.y - hop, { size: (p.R * 0.88) / 100, turn: lean });
-        if (over) s.put(mash(), p.x, p.y - hop - p.R * 0.74, { size: (p.R / 74) * settle(clamp(done * 3, 0, 1)), turn: tilt(i, 0.16) });
+        if (over && !still) s.put(mash(), p.x, p.y - hop - p.R * 0.74, { size: (p.R / 74) * settle(clamp(done * 3, 0, 1)), turn: tilt(i, 0.16) });
         if (o.name) s.put(s.label(o.name, o.to.nw, o.to.nh, { most: 46, sh: 2, lines: 1, fill: has ? '#fbdf9b' : C.cream }), p.nx, p.ny, { size: o.to.nw ? p.nw / o.to.nw : 1, turn: tilt(i + 5, 0.014) });
       }
       const h = sitting.get(holding);
-      if (h && !over) {
-        const goal = hand(h.now), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 30 : 150) : 0, size = (h.now.R * (s.tall ? 0.5 : 0.6)) / 84; spud = [was[0] + (goal[0] - was[0]) * k, was[1] + (goal[1] - was[1]) * k]; const [x, y] = [spud[0], spud[1] - up - (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * 8)];
-        for (let i = 0; i < 3; i++) { const q = (now * 0.6 + i / 3) % 1; s.put(s.piece('steam', [-14, -40, 14, 20], (c) => c.strip('M0 18Q-14 4 0-10T0-36', C.cream, 7, 1)), x + (i - 1) * 40 * size, y - (66 + q * 60) * size, { size: size * 0.9, alpha: calm ? 0.8 : Math.sin(q * Math.PI) * 0.9 }); }
-        s.put(spudCut(), x, y, { size, turn: calm ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.1 });
+      if (h && (!over || still)) {
+        const goal = hand(h.now), k = ease(fly), up = fly < 1 ? Math.sin(k * Math.PI) * (calm ? 30 : 150) : 0, size = (h.now.R * (s.tall ? 0.5 : 0.6)) / 84; spud = [was[0] + (goal[0] - was[0]) * k, was[1] + (goal[1] - was[1]) * k]; const [x, y] = [spud[0], spud[1] - up - (calm || fly < 1 ? 0 : Math.abs(Math.sin(now * 5.2)) * 8)], swell = calm ? 1 : still ? 1.12 + (done + HUSH) * 1.2 : 1 + 0.1 * Math.max(0, 1 - beat / 0.22);
+        if (warm > 0.02) s.put(s.piece('heat', [-150, -140, 150, 140], (c) => { const a = c.g.createRadialGradient(0, 0, 30, 0, 0, 138); a.addColorStop(0, '#ff6a2acc'); a.addColorStop(1, '#ff6a2a00'); c.g.fillStyle = a; c.g.fillRect(-150, -140, 300, 280); }), x, y, { size, alpha: warm * 0.9 });
+        for (let i = 0; i < 1 + Math.round(warm * 2); i++) { const q = (now * 0.6 + i / 3) % 1; s.put(s.piece('steam', [-14, -40, 14, 20], (c) => c.strip('M0 18Q-14 4 0-10T0-36', C.cream, 7, 1)), x + (i - 1) * 40 * size, y - (66 + q * 60) * size, { size: size * 0.9, alpha: calm ? 0.8 : Math.sin(q * Math.PI) * 0.9 }); }
+        s.put(spudCut(), x, y, { size: size * swell, turn: calm ? 0 : fly < 1 ? k * 6.283 : Math.sin(now * 5.2) * 0.1 });
       }
-      if (over) { done += dt; const [x, y] = spud; if (done < 0.7) s.put(mash(), x, y, { size: 1 + ease(done / 0.3) * 1.6, alpha: 1 - ease((done - 0.35) / 0.35) }); s.bits(x, y, done, { n: 40, r: 420, size: 24, colours: ['#f8e3a6', C.cream, '#c98f4e', C.yellow] }); }
+      if (over && !still) { done += dt; const [x, y] = spud; if (done < 0.7) s.put(mash(), x, y, { size: 1 + ease(done / 0.3) * 1.6, alpha: 1 - ease((done - 0.35) / 0.35) }); s.bits(x, y, done, { n: 40, r: 420, size: 24, colours: ['#f8e3a6', C.cream, '#c98f4e', C.yellow] }); }
     },
   };
 }

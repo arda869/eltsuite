@@ -1,3 +1,4 @@
+import { Opening } from '../components/Opening';
 import { notice } from '../schwa/store';
 import { useSchwaCards } from '../schwa/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -327,7 +328,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
   useShortcutPlace(['flashset']);
-  if (!cards) return <div className="dp-msg">Opening the cards…</div>;
+  if (!cards) return <Opening kind="flash" />;
   const title = d.title || 'Flashcards';
   const opts = studyOptions();
   const isOwner = d.owner === auth.currentUser?.uid;
@@ -476,7 +477,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}
-      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} learners={records} /></Full>}
+      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub name={title} start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} learners={records} /></Full>}
     </div>
     </ToolRowContext.Provider>
   );

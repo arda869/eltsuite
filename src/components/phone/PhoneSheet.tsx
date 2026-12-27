@@ -35,10 +35,10 @@ export function PhoneSheet({ title, sub, onClose, children, className = '', styl
 }
 
 /** A row in a sheet: an icon, what it does, a few words under it, and what is at its end (a switch, an arrow). */
-export function SheetRow({ icon, label, hint, end, onClick, danger, disabled, checked }: { icon?: string; label: ReactNode; hint?: ReactNode; end?: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; /** A setting that is on or off. */ checked?: boolean }) {
+export function SheetRow({ icon, label, hint, end, onClick, danger, disabled, checked }: { /** A UiIcon's name, or a drawing. */ icon?: ReactNode; label: ReactNode; hint?: ReactNode; end?: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; /** A setting that is on or off. */ checked?: boolean }) {
   return (
     <button type="button" className={'pho-row' + (danger ? ' danger' : '')} role={checked === undefined ? undefined : 'switch'} aria-checked={checked} disabled={disabled} onClick={onClick}>
-      {icon && <UiIcon name={icon} size={22} />}
+      {typeof icon === 'string' ? <UiIcon name={icon} size={22} /> : icon}
       <span>{label}{hint && <small>{hint}</small>}</span>
       {checked === undefined ? end : <i className="pho-switch" aria-hidden="true" />}
     </button>
