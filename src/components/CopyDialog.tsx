@@ -8,11 +8,12 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { copyLesson, copyTask, hasCollab, type CollabCopy } from '../lib/copy';
 import { tasksCol } from '../lib/tasks';
 import { CollabChoice } from './CollabChoice';
+import { notice } from '../schwa/store';
 
 type Opt = { id: string; detail?: string; name: string };
 
 // "Copy to…": a lesson to a class, or a task to a lesson in any of the teacher's classes.
-export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, onDone }: { kind: 'lesson' | 'task'; fromClass: string; itemId: string; taskId?: string; title: string; onClose: () => void; onDone?: (msg: string) => void }) {
+export function CopyDialog({ kind, fromClass, itemId, taskId, title, tasks = 0, onClose, onDone }: { tasks?: number; kind: 'lesson' | 'task'; fromClass: string; itemId: string; taskId?: string; title: string; onClose: () => void; onDone?: (msg: string) => void }) {
   const { user } = useAuth();
   const [classes, setClasses] = useState<Opt[]>([]);
   const [toClass, setToClass] = useState(kind === 'task' ? fromClass : ''); // a lesson usually goes to another class: the teacher says which
@@ -52,9 +53,11 @@ export function CopyDialog({ kind, fromClass, itemId, taskId, title, onClose, on
     try {
       if (kind === 'lesson') {
         await copyLesson(fromClass, itemId, toClass, { title: toClass === fromClass ? `${title} (copy)` : title, collab: hasDocs ? collab : 'same' });
+        notice(['lesson-copied']);
         onDone?.(`Copied to ${classes.find((c) => c.id === toClass)?.name ?? 'the class'}. The copy is hidden until you show it.`);
       } else if (taskId && toItem) {
         await copyTask(fromClass, itemId, taskId, toClass, toItem, toClass === fromClass && toItem === itemId ? ' (copy)' : '', hasDocs ? collab : 'same');
+        if (toClass !== fromClass) notice(['task-copied', { from: itemId, to: toClass, tasks }]);
         onDone?.(`Copied to “${lessons.find((l) => l.id === toItem)?.name ?? 'the lesson'}”.`);
       }
       onClose();

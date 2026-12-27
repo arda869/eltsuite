@@ -1,3 +1,5 @@
+import { lessonPrinted } from '../schwa/hooks';
+import { notice } from '../schwa/store';
 import { canPrint, modeOfItem } from '../lib/lessonMode';
 import { VersionSign } from './Identity';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -63,6 +65,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
   // columns placed closer together. A learner prints the lesson as their teacher set it.
   const [density, setDensityState] = useState<Density>('cozy');
   const setDensity = (d: Density) => {
+    if (d === 'dense') notice(['dense']);
     setDensityState(d);
     saveDensity(classId, itemId, d).catch(() => setExportError('We couldn’t save the density just now. It’s used for this print, so try again later to keep it.'));
   };
@@ -203,6 +206,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
     w.document.write(html);
     w.document.close();
     w.focus();
+    lessonPrinted({ dense, plain: !learner && !clear && size === 'standard' && lessonStyleOf(cls) !== 'young' }, { path: location.pathname });
   };
   // A real PDF, opened in the viewer, to save in Files or download.
   const [preview, setPreview] = useState<{ bytes: Uint8Array; name: string } | null>(null);
@@ -211,6 +215,7 @@ export function WorksheetDialog({ classId, itemId, learner, onClose }: { classId
     setBusy('Making the PDF…');
     try {
       const bytes = await worksheetPdf(await sheetHtml(), paper);
+      lessonPrinted({ dense, plain: !learner && !clear && size === 'standard' && lessonStyleOf(cls) !== 'young' }, { path: location.pathname });
       setPreview({ bytes, name: pdfName(wsTitle, cls?.name, isExam ? 'Exam' : 'Worksheet', learner && mine && 'with my answers', withKey && (learner ? 'with the answer key' : 'with answers')) });
       setBusy('');
     } catch (e) {

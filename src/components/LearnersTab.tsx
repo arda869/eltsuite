@@ -1,3 +1,4 @@
+import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
@@ -101,6 +102,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     const added: { name: string; pin: string; id: string }[] = [];
     try {
       await addLearners(c, list, from, added);
+      notice(['learners-added', { cls: c.id, n: list.length, had: learners.length }], { cls: c.id });
       // Each teacher added from the organisation gets their sign-in in Messages.
       if (user && chosen.length) {
         const me = { key: user.uid, name: profile?.displayName || user.displayName || 'Your trainer', role: 'teacher' as const };
