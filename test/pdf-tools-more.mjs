@@ -110,7 +110,7 @@ export async function pictureAndCode(s, base, axe, found) {
   // A picture, from the same window as everywhere else; moved by the keyboard.
   const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#1b6fd0'; g.fillRect(0, 0, 300, 200); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
   await tool(p, 'Add').click(); await p.getByRole('menuitem', { name: 'Picture', exact: true }).click(); await p.getByRole('tab', { name: /Upload/ }).click();
-  await p.locator('.pic-drop input[type=file]').setInputFiles({ name: 'sea.png', mimeType: 'image/png', buffer: png });
+  await p.getByRole('dialog').last().locator('input[type=file]').setInputFiles({ name: 'sea.png', mimeType: 'image/png', buffer: png });
   const pic = p.locator('.pdf-stack .pdf-art.pic'); await pic.waitFor({ timeout: 30000 });
   const y0 = (await pic.boundingBox()).y; await pic.focus(); await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown'); assert.ok((await pic.boundingBox()).y > y0 + 10, 'the arrows move it');
   for (let i = 0; i < 8; i++) await p.keyboard.press('Shift+ArrowDown');
