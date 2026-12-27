@@ -3153,7 +3153,18 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-grid button { text-align: center !important; padding: 8px 4px !important; border: 1px solid var(--hair) !important; border-radius: 8px !important; font: 600 12px var(--sans) !important; }
 .timer-grid button:hover { background: var(--tint) !important; border-color: var(--accent) !important; color: var(--accent-text); }
 .timer-custom { display: flex; gap: 6px; } .timer-custom input { flex: 1; min-width: 0; font: inherit; border: 1px solid var(--field-line); border-radius: 8px; padding: 4px 8px; }
-.timer-running { display: flex; gap: 6px; padding-top: 6px; border-top: 1px solid var(--hair); }
+.timer-running { display: flex; align-items: center; gap: 8px; }
+.timer-running .timer-left { flex: 1; margin: 0; padding: 0; background: none; font: 600 26px/36px var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer-menu .timer-running .btn { height: 36px; padding: 0 12px; text-align: center; white-space: nowrap; }
+.timer-menu .timer-running .btn:not(.primary) { border: 1px solid var(--hair); }
+/* The time over the whole board. */
+.timer-grow { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; border-radius: 999px; background: none; color: inherit; text-align: left; cursor: zoom-in; }
+.timer-grow:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.timer-fill { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--card); color: var(--ink); }
+.timer-fill > button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-out; }
+.timer-fill > button:focus-visible { outline: none; }
+.timer-fill span { font: 600 min(56vh, calc(150vw / var(--n, 4))) / 1 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer-fill.soon { color: #c0573f; } .timer-fill.done { color: var(--right); }
 .timer-card { position: sticky; top: 8px; z-index: 20; float: right; display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--card); border: 1px solid var(--hair); box-shadow: 0 10px 26px -14px rgba(51, 48, 44, 0.45); color: var(--accent); }
 .timer-ring { display: block; }
 .timer-body { display: flex; flex-direction: column; line-height: 1.1; }

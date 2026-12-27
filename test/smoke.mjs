@@ -29,7 +29,7 @@ import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './r
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
 import { downloads, evenAndSlower, gapsAndMusic, learnerStops, markers, noiseHeard } from './recording-listening.mjs';
 import {oneList,waysIn,oldAddresses,inLessons} from './media-editor.mjs';
-import { speedPlayed, togetherKept, undoWhileRecording, voiceOverKept } from './kept-voices.mjs';
+import { speedPlayed, togetherKept, togetherMissing, undoWhileRecording, voiceOverKept } from './kept-voices.mjs';
 import {saving,stretches,features,voiceOver,finishing,again,onlySound} from './video-mode.mjs';
 import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
@@ -2373,6 +2373,7 @@ const J = {
   'Media Editor, video: every feature, the menus by mouse and keys, and the same parts as a recording':async b=>{const s=await session(b);await features(s,BASE,axe,A11Y_FOUND);return s;},
   'Media Editor, video: a voice-over that can’t be sent is kept, and leaving asks':async b=>{const s=await session(b);await voiceOverKept(s,BASE);return s;},
   'Media Editor, record together: a voice that can’t be sent is kept and sent again, and leaving asks':async b=>{const s=await session(b);await togetherKept(s,BASE);return s;},
+  'Media Editor, record together: stop waits for the host’s microphone, and whoever has no track is named':async b=>{const s=await session(b);await togetherMissing(s,BASE);return s;},
   'Media Editor, recording: undo and delete leave a take that is being recorded alone':async b=>{const s=await session(b);await undoWhileRecording(s,BASE);return s;},
   'Media Editor: a lesson’s player opens its speeds on the screen and plays the speed it shows':async b=>{const s=await session(b);await speedPlayed(s,BASE);return s;},
   'Media Editor, video: a voice-over plays the video without its sound and lands on the timeline':async b=>{const s=await session(b);await voiceOver(s,BASE);return s;},
@@ -6796,6 +6797,26 @@ const J = {
     await tab('Task').click();
     await pane.locator('.rm-tabs .timer-left', { hasText: /^\d+:\d\d$/ }).waitFor({ timeout: 5000 }).catch(() => { throw Error('The time left is not on the Tools tab'); });
     await tab('Tools').click();
+    // While it runs, the time, a minute more and Stop stand where Start was.
+    await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
+    const running = tools.locator('.timer-menu'); await running.locator('.timer-running .timer-left', { hasText: /^\d+:\d\d$/ }).waitFor();
+    if (await running.getByRole('button', { name: /^Start/ }).count()) throw Error('Start is still offered while the timer runs');
+    const ends = () => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.timer?.endsAt ?? 0, liveKey), endedAt = await ends();
+    await running.getByRole('button', { name: '+1 min', exact: true }).click();
+    for (let i = 0; i < 40 && await ends() !== endedAt + 60000; i++) await p.waitForTimeout(100);
+    if (await ends() !== endedAt + 60000) throw Error('+1 min does not add a minute');
+    if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/timer-running.png` });
+    await running.getByRole('button', { name: 'Stop the timer', exact: true }).click(); await running.waitFor({ state: 'detached' });
+    // Pick: everyone has a turn before anyone comes up twice, also after another task and with the tools put away.
+    const turns = () => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.turns ?? [], liveKey), names = await p.evaluate((c) => { const fs = JSON.parse(localStorage.getItem('mockfs')), code = fs[`classes/${c}`].classCode; return Object.keys(fs).filter((k) => k.startsWith(`rosters/${code}/`) || (k.startsWith(`classes/${c}/learners/`) && k.split('/').length === 4)).length; }, s.demo.classId);
+    const drawn = [];
+    for (let i = 0; i < 4; i++) {
+      await tools.getByRole('button', { name: 'Pick a learner', exact: true }).click();
+      for (let n = 0; n < 60 && (await turns()).length <= i; n++) await p.waitForTimeout(100);
+      drawn.push((await turns()).at(-1));
+      if (i === 1) { await tab('Task').click(); await p.locator('.task-row').nth(1).click(); await p.waitForTimeout(400); await tab('Tools').click(); }
+    }
+    if (new Set(drawn).size !== 4) throw Error(`Pick chose the same learner twice before the others had a turn: ${drawn.join(', ')} of ${names}`);
     // Back to editing: the class's tools leave, the lesson's menus (AI tools in Tools) come back under its title.
     await tools.getByRole('button', { name: /^Edit the lesson/ }).click();
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
@@ -6853,6 +6874,20 @@ const J = {
     for (const name of ['Pick a learner', 'Poll', 'Tell your class']) await tools.getByRole('button', { name, exact: true }).waitFor();
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
+    // The running time fills the board when it is clicked. A click or Escape brings it back, and Escape does no more than that.
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } }); await p.keyboard.press('t');
+    await tools.locator('.timer-menu').getByRole('button', { name: '5 min', exact: true }).click();
+    const grow = p.getByRole('button', { name: 'Fill the board with the time', exact: true }), large = p.locator('.timer-fill');
+    for (const back of ['click', 'Escape']) {
+      await grow.click(); await large.locator('span', { hasText: /^[45]:\d\d$/ }).waitFor();
+      const r = await large.evaluate((e) => { const a = e.getBoundingClientRect(), t = e.querySelector('span').getBoundingClientRect(); return { covers: a.left <= 0 && a.top <= 0 && a.right >= innerWidth && a.bottom >= innerHeight, wide: t.width / innerWidth, off: t.right > innerWidth || t.bottom > innerHeight }; });
+      if (!r.covers || r.off || r.wide < 0.4) throw Error('The time does not fill the board: ' + JSON.stringify(r));
+      if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/timer-fills.png` });
+      if (back === 'click') await large.click(); else await p.keyboard.press('Escape');
+      await large.waitFor({ state: 'detached' });
+      if (!await p.locator('.lesson-layout.fullscreen').count()) throw Error(`${back}: making the time small again leaves full screen`);
+    }
+    await p.getByRole('button', { name: 'Stop the timer', exact: true }).click();
     // The tools offer the way back, and live answers in the teacher’s own window: never on the presented page.
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     const show = p.locator('.ct-pop');
@@ -9231,6 +9266,10 @@ const J = {
     await p.locator('.help-panel').getByRole('heading', { name: 'Print or export a worksheet' }).waitFor(); await p.keyboard.press('Escape');
     await open(); await box.fill('zebra quartz'); await p.getByRole('button', { name: 'Ask Help: “zebra quartz”' }).waitFor();
     for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
+    // A game is found by what teachers call it, and opens Minigames on the games of its kind.
+    for (const [q, row] of [['quiz show', 'Top prize'], ['quiz game', 'Top prize'], ['hangman', 'Word bridge']]) { await box.fill(q); await p.waitForFunction((n) => document.querySelector('.sp-group[aria-label="Apps"] .sp-row')?.textContent.includes(n), row, { timeout: 10000 }); }
+    await found('Apps', 'Word bridge').click(); await p.waitForURL(/\/minigames\?game=bridge/); await p.getByRole('button', { name: /^Word bridge/ }).first().waitFor();
+    await open();
     await p.keyboard.press('Escape');
     await p.goto(`${BASE}/dev.html?as=Mia`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(BASE + '/messages'); await p.locator('.learner-top').waitFor(); await open();
@@ -11038,6 +11077,40 @@ const J = {
     await paper.getByRole('button', { name: 'Open Mia’s exam again' }).click(); await box.waitFor();
     await box.getByRole('button', { name: 'Open the exam again' }).click();
     await until(async () => (await run()).submittedMs === null && (await run()).reopened.length === 2, 'the exam open a second time'); await paper.waitFor({ state: 'hidden' });
+    return s;
+  },
+  'Reports: a quiz minigame shows its questions, tasks go in the lesson’s order, and a game’s score stands in the results': async (b) => {
+    const s = await session(b); const p = s.p, { classId } = s.demo;
+    await p.evaluate(async (classId) => {
+      const R = await import('/src/minigames/rules.ts'), Q = await import('/src/minigames/prizeRules.ts'), { newMini } = await import('/src/minigames/model.ts');
+      const game = { ...newMini('ladder'), title: 'First steps', items: [['am | is | are', 'My name’s Rosa and I ___ from Chile.'], ['is | are | am', 'This ___ my brother, Leo.'], ['has | have | having', 'My sister ___ a dog.']].map(([w, c]) => ({ w, c })) }; game.settings = { ...game.settings, shuffle: false };
+      const words = { ...newMini('bridge'), items: [{ w: 'cat', c: 'It says miaow.' }] };
+      let play = R.newPlay('a', 0), t = 0;
+      for (const right of [true, false]) {
+        while (!R.momentOf(game, play, t) || R.momentOf(game, play, t).ended || t - R.momentOf(game, play, t).from < 0.4) t += 0.1;
+        const q = Q.quizNow(R.ctxOf(game, play, t, 'me', [])); play = R.replied(game, play, 'a:' + (right ? q.right : 'are'), t, 'me', []); play = R.tidy(game, play, t, 'me', []);
+      }
+      const fs = JSON.parse(localStorage.getItem('mockfs')), who = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${classId}/members/`) && v.learnerId), uid = who[0].split('/')[3], learnerId = who[1].learnerId;
+      const at = `classes/${classId}/items/`, now = Date.now();
+      fs[at + 'played'] = { title: 'Game day', type: 'lesson', order: 90, taskCount: 2, hidden: false };
+      const mini = (id, mini) => ({ type: 'doc', content: [{ type: 'miniGame', attrs: { id, mini } }] });
+      // Their ids and the times they were handed in both say the second task first.
+      fs[at + 'played/tasks/z-first'] = { kind: 'task', title: 'Spell it', order: 0, hidden: false, locked: false, content: mini('g1', words) };
+      fs[at + 'played/tasks/a-second'] = { kind: 'task', title: 'The quiz', order: 1, hidden: false, locked: false, content: mini('g2', game) };
+      const answer = (taskId, responses, ago) => { fs[`classes/${classId}/answers/${taskId}_${uid}`] = { classId, itemId: 'played', taskId, learnerId, learnerUid: uid, responses, checked: true, score: 0, total: 0, submittedAt: now - ago }; };
+      answer('z-first', { g1: { mini: { ...R.newPlay('b', 0), a: { 0: { r: 1 } }, d: 1 } } }, 1000); answer('a-second', { g2: { mini: play } }, 9000);
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, classId);
+    await p.goto(`${BASE}/class/${classId}?tab=reports`);
+    const cell = p.getByRole('button', { name: /answers in “Game day”/ }); await p.locator('.rp-results .rp-cell', { hasText: '20 points · 1 of 3' }).waitFor({ timeout: 30000 });
+    if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/reports-game.png` });
+    await cell.click(); const box = p.locator('.detail-dialog');
+    await box.getByText('1 of 2 tasks with answers').waitFor(); await box.locator('.mini-kept', { hasText: 'cat' }).waitFor({ timeout: 15000 });
+    await box.getByRole('button', { name: 'Next', exact: true }).click(); await box.locator('.mini-kept', { hasText: 'My name’s Rosa' }).waitFor({ timeout: 15000 });
+    const rows = await box.locator('.mini-kept li').evaluateAll((l) => l.map((x) => [x.querySelector('.mini-asked')?.textContent, x.querySelector('.mini-word')?.textContent ?? '', [...x.querySelectorAll('.mini-tried s')].map((e) => e.textContent).join()].join(' / ')));
+    if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/reports-quiz.png` });
+    const wanted = ['My name’s Rosa and I ___ from Chile. / am / ', 'This ___ my brother, Leo. / Right answer: is / are', 'My sister ___ a dog. /  / '];
+    if (JSON.stringify(rows) !== JSON.stringify(wanted)) throw Error('The quiz in Reports: ' + JSON.stringify(rows));
     return s;
   },
   'Two teachers mark the same work: a comment keeps the other’s mark, and two different marks are asked about': async (b) => {

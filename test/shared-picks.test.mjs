@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assessTaskForLearner } from '../functions/learning/assessment.js';
 import { checkSubTaskForLearner } from '../functions/learning/check-subtask.js';
+import { nextTurn } from '../src/lib/turns.ts';
 
 const part = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
 function firestore(docs) {
@@ -53,4 +54,18 @@ test('cards in a part of a task are counted when the part is checked', async () 
   const docs = lesson([{ type: 'subTask', attrs: { id: 'p' }, content: [pack('cards', 'own')] }], { interaction: 'class' }, { a: 'goes' });
   const a = await check(docs, checkSubTaskForLearner, { partId: 'p' });
   assert.deepEqual([a.score, a.total], [1, 1]);
+});
+
+test('Pick a learner: everyone has a turn before anyone comes up twice, and nobody twice running', () => {
+  const people = (...ids) => ids.map(id => ({ id, name: id })), all = people('ken', 'mia', 'sara', 'ana');
+  let had = [], last = '';
+  for (let round = 0; round < 60; round++) {
+    const seen = new Set();
+    for (let i = 0; i < all.length; i++) { const t = nextTurn(all, had); assert.notEqual(t.winner.id, last, 'the same learner twice running'); seen.add(last = t.winner.id); had = t.had; }
+    assert.equal(seen.size, all.length, 'somebody came up twice before the others had a turn');
+  }
+  // Somebody who comes late is in this round, and somebody who has left isn't waited for.
+  let t = nextTurn(people('ken', 'mia', 'leo'), ['ken', 'mia']); assert.equal(t.winner.id, 'leo'); assert.deepEqual(t.had, ['ken', 'mia', 'leo']);
+  t = nextTurn(people('ken', 'mia'), ['sara', 'ken', 'mia']); assert.equal(t.winner.id, 'ken'); assert.deepEqual(t.had, ['ken']);
+  assert.equal(nextTurn(people('ken'), ['ken']).winner.id, 'ken', 'the only one there'); assert.equal(nextTurn([], []), null);
 });

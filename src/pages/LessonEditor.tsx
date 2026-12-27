@@ -92,6 +92,7 @@ import { serverNow } from '../lib/serverTime';
 import { TEXT_SCALE } from '../lib/auth';
 import { resolveSpelling } from '../spelling/model';
 import { ShowAnswers } from '../components/ShowAnswers';
+import { nextTurn } from '../lib/turns';
 import { PickedBanner, SpotlightCard, TimerChip, TimerLeft, TimerMenu } from '../components/LiveExtras';
 import { ReactionBurst } from '../components/ReactionBurst';
 import { AnnounceDialog } from '../components/AnnounceDialog';
@@ -619,15 +620,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [timerMenu, toolsOpen]);
   const pickLearner = () => {
     const pool = (inLesson.length ? inLesson.map((p) => ({ id: p.learnerId, name: p.name })) : classmates).filter((p) => p.name);
-    if (!pool.length) return;
-    const winner = pool[Math.floor(Math.random() * pool.length)];
+    const turn = picking ? null : nextTurn(pool, live?.turns ?? []);
+    if (!turn) return;
+    const { winner, had } = turn;
     let n = 0;
     const spin = window.setInterval(() => {
       setPicking(shortName(pool[n++ % pool.length].name, pool.map((p) => p.name)));
       if (n > 14) {
         window.clearInterval(spin);
         setPicking('');
-        setLive(classId, { picked: { name: winner.name, learnerId: winner.id, at: serverNow() } });
+        setLive(classId, { picked: { name: winner.name, learnerId: winner.id, at: serverNow() }, turns: had });
       }
     }, 90);
   };
@@ -2007,7 +2009,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {moreRows()}
       </>}
     >
-      {timerMenu && <TimerMenu running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
+      {timerMenu && <TimerMenu timer={live?.timer} running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />}
       {pollOpen && <PollPane classId={classId} poll={live?.poll} here={inLesson.length} />}
     </ClassTools>
   ) : null;
