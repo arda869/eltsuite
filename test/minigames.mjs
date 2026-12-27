@@ -11,7 +11,8 @@ export async function minigamesHome(s, base, axe, found) {
   const apps = await p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem').allInnerTexts(), at = apps.findIndex((t) => t.trim() === 'Minigames');
   if (apps[at - 1]?.trim() !== 'Resource Hub' || apps[at + 1]?.trim() !== 'People') throw Error('Minigames should be after Resource Hub and before People: ' + apps.join(', '));
   await p.keyboard.press('Escape'); await p.keyboard.press('ControlOrMeta+k'); await p.locator('.sp-input').fill('word bridge');
-  await p.waitForFunction(() => document.querySelector('.sp-title')?.textContent === 'Minigames'); await p.keyboard.press('Enter'); await p.waitForURL('**/minigames');
+  // The game's own name finds the game, which opens the Minigames app on the games of its kind.
+  await p.waitForFunction(() => document.querySelector('.sp-title')?.textContent === 'Word bridge'); await p.keyboard.press('Enter'); await p.waitForURL('**/minigames?game=bridge');
   await p.getByText('No minigames yet', { exact: true }).waitFor(); await axe(p, 'Minigames, empty', found);
   // One tile for every game, each with its own picture, the word sets after them.
   const groups = await p.evaluate(async () => (await import('/src/minigames/model.ts')).miniGroups().map((g) => ({ name: g.name, games: g.games.map((x) => x.name) })));
