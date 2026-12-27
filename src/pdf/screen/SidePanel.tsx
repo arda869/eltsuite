@@ -50,7 +50,7 @@ export function PagesTab({ src, rev, first, pages, units, cur, go, menu, busy }:
   );
 }
 export type CommentsProps = { /** Comment is on: the next click on a page puts one there. */ placing?: boolean; talk: FileTalk; trail: Trail; rev: number; open: string | null; setOpen: (id: string | null) => void };
-function CommentsTab({ placing, talk, trail, rev, open, setOpen }: CommentsProps) {
+export function CommentsTab({ placing, talk, trail, rev, open, setOpen }: CommentsProps) {
   const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">

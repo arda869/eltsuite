@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { WordControls } from '../screen/WordControls';
+import { usePaneHead } from '../screen/ui';
 import { SHIPPED } from './fontChoice';
 import { regap } from './gaps';
 import { textOf, wordChanges } from './runs';
@@ -19,10 +20,10 @@ const PROBLEM: Record<string, string> = {
 
 export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onTextBox, onClean }: { /** Learners who can edit never read what the words were before: answers may have been taken out. */ sees?: boolean; onClean?: () => void; reading?: boolean; te: TextEditing; onClose: () => void; onReadText?: () => void; onTextBox?: () => void }) {
   const cur = te.near.includes(te.chosen?.page ?? -1) ? te.pages[te.chosen!.page] : undefined;
-  const here = te.pages[te.cur];
+  const here = te.pages[te.cur], inTab = usePaneHead('Edit text', onClose);
   return (
     <aside className="pte-panel" aria-label="Edit text">
-      <header><Ic d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3" /><h2>Edit text</h2><button type="button" className="ne-btn" aria-label="Close Edit text" data-tip="Close (Esc)" onClick={onClose}><Ic d="M6 6l12 12M18 6 6 18" /></button></header>
+      {!inTab && <header><Ic d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3" /><h2>Edit text</h2><button type="button" className="ne-btn" aria-label="Close Edit text" data-tip="Close (Esc)" onClick={onClose}><Ic d="M6 6l12 12M18 6 6 18" /></button></header>}
       {te.problem ? (
         <div className="pte-say" role="status">
           <p>{PROBLEM[te.problem] ?? 'We couldn’t read the words of this PDF just now. Check your connection and try again. Your PDF is safe.'}</p>

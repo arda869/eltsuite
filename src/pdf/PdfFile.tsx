@@ -64,7 +64,7 @@ import { TextLayer } from './edit/TextLayer';
 import { FormatPanel } from './edit/FormatPanel';
 import { QuickBar, addItems, questionItems, shapeItems, zoomItems, type Pick } from './screen/QuickBar';
 import { ToolList, type Group } from './screen/ToolList';
-import { BoxPanel, Palette, Resting, ToolPanel } from './screen/SidePanel';
+import { BoxPanel, CommentsTab, Palette, Resting, ToolPanel } from './screen/SidePanel';
 import { ArrangeGrid, AddPages } from './screen/ArrangePages';
 import { GapLayer, GapsPanel, useGaps } from './screen/MakeGaps';
 import { ScanLayer, ScanPanel, cleanPage, useScan } from './screen/CleanScan';
@@ -82,11 +82,16 @@ import { LargerPanel, useLarger } from './screen/LargerPrint';
 import { ExplainPanel, PickLayer, WordsLayer, useExplain } from './screen/ExplainWords';
 import { wordStamps } from './screen/explain';
 import { SmallerPanel } from './screen/SmallerFile';
+import { PagesPane } from './screen/PagesPane';
+import { PrintPanel } from './screen/PrintPanel';
+import { PanelToggle, usePanels } from '../components/PanelToggles';
+import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
+import { PANE_WIDTHS } from '../components/SettingsPane';
 import { ShowInClass } from './screen/ShowInClass';
 import { isTeachersPage, type Exercise } from './screen/exercises';
 import { useSetup } from './screen/setup';
 import { useZoom } from './screen/useZoom';
-import { Ic, Panel, toView, useWide } from './screen/ui';
+import { Ic, PaneHead, Panel, toView, useWide, type Head } from './screen/ui';
 import './edit/edit.css';
 import './screen/screen.css';
 
@@ -108,12 +113,14 @@ export function PdfFile({ canComment, ...p }: Props) {
   return <Inner {...p} canComment={canComment ?? p.canEdit} session={session} />;
 }
 
-type Open = 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
+type Open = 'print' | 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
 function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), phone = useWide('(max-width: 700px)');
+  // On a wide screen: the pages on the left, and one pane on the right, both to fold away.
+  const panels = usePanels('pdf'), widths = usePaneWidths(PANE_WIDTHS);
   // The tool from the list that is open, and what the panel shows when none is.
-  const [open, setOpen] = useState<Open>(null), [tab, setTab] = useState<'pages' | 'comments'>('pages'), [drawer, setDrawer] = useState(false);
+  const [open, setOpen] = useState<Open>(null), [tab, setTab] = useState<'pages' | 'comments'>('pages'), [head, setHead] = useState<Head>(null), [drawer, setDrawer] = useState(false);
   const [picked, setPicked] = useState<number[]>([]), [adding, setAdding] = useState(true), [showing, setShowing] = useState(false), [art, setArt] = useState<'pic' | 'qr' | null>(null), [showAnswers, setShowAnswers] = useState(true), [noOcr, setNoOcr] = useState(false);
   const saved = useCollabSaveStatus(session.provider);
   const [placingComment, setPlacingComment] = useState(false);
@@ -489,6 +496,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     if (!(await te.close())) return;
     setPdfTool(editor, 'select'); setPlacingComment(false); setFindOpen(false); gaps.setChosen(null);
     editor.commands.blur();
+    if (k) { setTab('pages'); if (wide && !panels.right) panels.toggleRight(); }
     setOpen(k); setPicked([]); setAdding(true); setDrawer(k !== null && k !== 'task');
   };
   // A picture or a QR code goes on the page that is on the screen, chosen and ready to drag.
@@ -543,16 +551,24 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const busy = pageBusy || (undoing ? 'Bringing the pages back…' : '');
   const teach = async () => { if (await te.close()) { setOpen(null); setShowing(true); } };
   const toShow = gaps.list.filter((e) => !isTeachersPage(gaps.titles[e.page] ?? ''));
+  const showPane = (t: 'pages' | 'comments') => { setTab(t); if (wide && !panels.right) panels.toggleRight(); if (!side) setDrawer(true); };
   const T = (k: string, label: string, icon: Group['icon'], run: () => void, disabled = false) => ({ k, label, icon, run, disabled });
   const toggle = (k: NonNullable<Open>) => () => void openTool(open === k ? null : k);
-  const groups: Group[] = !pages.length ? [] : [
-    ...(canEdit && pageEdit ? [{ k: 'prepare', label: 'Prepare', icon: 'prepare' as const, tools: [...(phone ? [] : [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))]), T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] }] : []),
-    ...(teacher && isFile ? [{ k: 'teach', label: 'Teach', icon: 'show' as const, tools: [...(canEdit && !phone ? [T('gaps', 'Make gaps', 'gap', toggle('gaps')), T('words', 'Explain words', 'words', toggle('words'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] }] : []),
-    { k: 'share', label: 'Print and copies', icon: 'print' as const, tools: [
-      T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), !!exporting || !src), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), !!exporting || !src),
-      ...(teacher && isFile ? [T('copies', 'Copies for learners', 'copies', toggle('copies')), ...(canEdit && !phone ? [T('ab', 'Learner A and B', 'ab', toggle('ab'))] : []), T('savers', 'Save paper and ink', 'savers', toggle('savers')), T('larger', 'Larger print', 'larger', toggle('larger')), ...(canEdit ? [T('smaller', 'Smaller file', 'smaller', toggle('smaller'))] : [])] : []),
-    ] },
+  const busyOut = !!exporting || !src, own = canEdit && pageEdit, asTeacher = teacher && isFile, atDesk = canEdit && !phone;
+  // Every tool there is. The lists, the bar and the menus all take theirs from here.
+  const tools = [
+    ...(own && !phone ? [T('edit', 'Edit text', 'draw', () => pick(editingText ? 'select' : 'edit'))] : []), ...(own ? [T('arrange', 'Arrange pages', 'pages', toggle('arrange')), ...(phone ? [] : [T('scan', 'Clean up a scan', 'scan', toggle('scan'))]), T('header', 'Header and footer', 'header', toggle('header'))] : []),
+    ...(asTeacher ? [...(atDesk ? [T('gaps', 'Make gaps', 'gap', toggle('gaps')), T('words', 'Explain words', 'words', toggle('words'))] : []), T('task', 'Make a lesson task', 'task', toggle('task')), T('show', 'Show in class', 'show', () => void teach())] : []),
+    T('out', 'Print or download', 'print', toggle('print')), T('print', exporting === 'print' ? 'Preparing…' : 'Print', 'print', () => void exportPdf('print'), busyOut), T('download', exporting === 'download' ? 'Preparing…' : 'Download PDF', 'download', () => void exportPdf('download'), busyOut),
+    ...(asTeacher ? [T('copies', 'Copies for learners', 'copies', toggle('copies')), ...(atDesk ? [T('ab', 'Learner A and B', 'ab', toggle('ab'))] : []), T('savers', 'Save paper and ink', 'savers', toggle('savers')), T('larger', 'Larger print', 'larger', toggle('larger')), ...(canEdit ? [T('smaller', 'Smaller file', 'smaller', toggle('smaller'))] : [])] : []),
   ];
+  const the = (...ks: string[]) => ks.flatMap((k) => tools.filter((t) => t.k === k));
+  // Wide: what isn't in the bar or beside the pages, in the pane. A tablet's rail has them all.
+  const groups: Group[] = !pages.length ? [] : ([
+    { k: 'prepare', label: wide ? 'Get it ready' : 'Prepare', icon: 'prepare', tools: wide ? the('header', ...(scanned?.length ? ['scan'] : [])) : the('edit', 'arrange', 'scan', 'header') },
+    { k: 'teach', label: wide ? 'Teach with it' : 'Teach', icon: 'show', tools: the('gaps', 'words', 'task', 'show') },
+    { k: 'share', label: 'Print and copies', icon: 'print', tools: wide ? the('out', 'copies', 'ab') : the('print', 'download', 'copies', 'ab', 'savers', 'larger', 'smaller') },
+  ] satisfies Group[]).filter((g) => g.tools.length);
   printPdf.current = () => { if (src && !exporting) void exportPdf('print'); };
   const pageMenu = (i: number): MenuItem[] => [
     { label: 'Turn right', drawn: <Ic n="right" size={16} />, onClick: () => void pageOp({ kind: 'rotate', pages: [i], dir: 1 }, 'Turning the page…') },
@@ -569,16 +585,16 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   ];
   const C = (id: Parameters<typeof command>[0], run: () => void, disabled = false) => command(id, run, { disabled });
   const clip = (k: 'cut' | 'copy' | 'paste') => () => { if (k === 'paste') { void navigator.clipboard?.readText().then((t) => { if (te.block) document.execCommand('insertText', false, t); else if (inBox) editor.chain().focus().insertContent(t).run(); }).catch(() => tell(`Your browser didn’t allow that. Press ${keyLabel('Mod+V')} instead.`)); } else document.execCommand(k); };
-  const fromList = (k: string) => groups.flatMap((g) => g.tools).filter((t) => t.k === k).map((t) => ({ label: t.label, icon: ({ arrange: 'pages', header: 'headerFooter', print: 'print', download: 'download', gaps: 'gap', words: 'script', task: 'task', copies: 'groups', ab: 'groups', savers: 'print', larger: 'print', smaller: 'download', edit: 'pen', show: 'present' } as Record<string, string>)[k], disabled: t.disabled, run: t.run }));
+  const fromList = (k: string) => (pages.length ? the(k) : []).map((t) => ({ label: t.label, icon: ({ arrange: 'pages', header: 'headerFooter', print: 'print', download: 'download', gaps: 'gap', words: 'script', task: 'task', copies: 'groups', ab: 'groups', savers: 'print', larger: 'print', smaller: 'download', scan: 'script', edit: 'pen', show: 'present' } as Record<string, string>)[k], disabled: t.disabled, run: t.run }));
   const comment = () => pick('comment');
   const row = (m: Exclude<MenuItem, 'sep'>) => ({ label: m.label, icon: m.icon, drawn: m.drawn, run: m.onClick });
   const menus = [
     { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
     { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: hintOf('find'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit && sees ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
-    { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
+    { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', ...(wide ? { checked: panels.left } : {}), run: () => { if (wide) return panels.toggleLeft(); void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => showPane('comments')); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', drawn: <Ic n="comment" size={16} />, run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map(row) : []), ...(canEdit && sees ? [{ label: 'Question', icon: 'question', items: questionItems(pick).map(row) }] : []), ...(canEdit ? [{ label: 'Shape', icon: 'shape', items: shapeItems(editor, pick).map(row) }] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
-    ...(groups.some((g) => g.k === 'teach') ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('words'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
+    ...(pages.length > 0 && asTeacher ? [{ label: 'Teach', items: [...fromList('gaps'), ...fromList('words'), ...fromList('task'), ...fromList('show'), 'sep' as const, ...fromList('copies'), ...fromList('ab')] }] : []),
     ...(canEdit ? [{ label: 'Tools', items: [...fromList('edit'), ...fromList('arrange'), ...fromList('scan'), ...fromList('header'), ...(toRead.length ? ['sep' as const, { label: 'Read all the scanned pages', icon: 'script', disabled: reading.on !== null && !reading.long, run: reading.start }] : [])] }] : []),
   ];
   const toolOn = !placingComment && !['select', 'edit'].includes(st.tool);
@@ -586,6 +602,8 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const gapBox = pdfQuestions().find((q) => q.key === 'gap');
   const panel = editingText ? <FormatPanel te={te} sees={sees} onClose={() => void te.close().then((ok) => ok && setPdfTool(editor, 'select'))} onReadText={toRead.includes(cur) ? reading.start : undefined} reading={reading.on !== null || (reading.mode !== 'off' && toRead.includes(cur))} onTextBox={() => pick('text')} onClean={() => void openTool('scan')} />
     : open === 'gaps' ? <GapsPanel gaps={gaps} cur={cur} show={showAnswers} setShow={setShowAnswers} setup={setup} put={put} onClose={() => void openTool(null)} copies={() => void openTool('copies')} addGap={gapBox && (() => pick('text', { question: gapBox }))} />
+    : open === 'print' ? <PrintPanel print={the('print')[0]} download={the('download')[0]} answers={teacher && hasKey ? { on: showKey, set: setShowKey } : undefined} onClose={() => void openTool(null)}
+      more={the('savers', 'larger', 'smaller').map((t) => ({ ...t, say: { savers: 'Two or four pages on a sheet, or less ink', larger: 'For a learner who needs bigger words', smaller: 'Easier to email or upload' }[t.k]! }))} />
     : open === 'scan' ? <ScanPanel scan={scan} scanned={!scanned || scanned.includes(cur)} others={scanned ?? []} busy={!!busy} clean={(l) => void cleanUp(l)} goScan={() => goPage(scanned![0])} onClose={() => void openTool(null)} />
     : open === 'header' ? <HeaderPanel header={setup.header} set={(header) => put({ header })} pages={pages} edges={edges} onClose={() => void openTool(null)} />
     : open === 'copies' ? <CopiesPanel c={copies} title={d.title || 'PDF'} count={pages.length} titles={gaps.titles} me={me.uid} onClose={() => void openTool(null)} />
@@ -599,9 +617,14 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     : open === 'arrange' && adding ? <AddPages me={me.uid} fileId={d.id} count={pages.length} pick={picked} run={pageOp} busy={busy} onClose={() => (side ? void openTool(null) : setDrawer(false))} />
     : open === 'task' ? <Panel icon="task" title="Make a lesson task" onClose={() => void openTool(null)}><p className="pds-lead">Click an exercise on the page, or drag round the part you want. Then choose a lesson.</p><p className="hint">Gaps you’ve made and their answers go into the task.</p></Panel>
     : chosen ? <ItemPanel editor={editor} item={chosen} onClose={leaveBox} />
-    : inBox && canEdit && !placingComment ? <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /></ElementTabs></section>
+    : inBox && canEdit && !placingComment ? (wide ? <BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /> : <section className="pds-panel pds-item" aria-label="The box"><ElementTabs first="Box"><BoxPanel editor={editor} fmt={fmt} onClose={leaveBox} /></ElementTabs></section>)
     : toolOn ? <ToolPanel editor={editor} colours={wide} onClose={rest} /> : null;
-  const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={{ src, rev: revNow, first, pages, units, cur, go: (i) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }} comments={{ talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); }, placing: placingComment }} />;
+  const pagesProps = { src, rev: revNow, first, pages, units, cur, go: (i: number) => { goPage(i); if (!side) setDrawer(false); }, menu: pageEdit ? pageMenu : undefined, busy }, commentsProps = { talk, trail, rev: revNow, open: openComment, setOpen: (id) => { setOpenComment(id); if (id && phone) setDrawer(false); }, placing: placingComment };
+  const resting = <Resting tab={tab} setTab={setTab} onClose={shut} pages={pagesProps} comments={commentsProps} />;
+  // What is in the hand has the pane's first tab; choosing something else brings that tab forward again.
+  const inHand = editingText ? 'edit' : open ?? (chosen ? 'item' : inBox && canEdit && !placingComment ? 'box' : toolOn ? st.tool : ''), wasIn = useRef('');
+  useEffect(() => { if (inHand && inHand !== wasIn.current) setTab('pages'); wasIn.current = inHand; }, [inHand]);
+  const waiting = comments.filter((c) => !c.done && !c.parent).length;
   const overPages = open === 'arrange' || open === 'copies' || open === 'savers' || open === 'larger' || (open === 'ab' && !!ab.see);
   const saveNow = !canEdit ? 'saved' : undoing || pageBusy ? 'pending' : saved === 'error' || saved === 'refused' || saved === 'closed' ? 'problem' : saved;
   return (
@@ -610,10 +633,12 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
       {besideSlot && createPortal(<SaveState className={'cd-saved' + (saveNow === 'problem' ? ' error' : '')} status={saveNow}>Not saved</SaveState>, besideSlot)}
       {toolSlot && createPortal(<PeopleHere people={people} me={me.uid} max={4} />, toolSlot)}
       {menuSlot && createPortal(<DocumentMenuBar editor={editor} menus={menus} label="PDF menus" oneButton={phone} />, menuSlot)}
-      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit && pages.length > 0} canComment={canComment && pages.length > 0} asks={sees} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
+      <QuickBar editor={editor} art={teacher && isFile ? addArt : undefined} canEdit={canEdit && pages.length > 0} canComment={canComment && pages.length > 0} asks={sees} edit={wide && own} pick={pick} plain={!open} placing={placingComment} busy={!!busy} undo={undo} redo={redo} finding={findOpen} find={find} cur={cur} count={pages.length} go={goPage} zoom={zoom} />
       <OlderCopyBanner editor={editor} aw={session.provider.awareness} />
-      <div className="pds-body">
-        <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small={!wide} />
+      <div className={'pds-body' + (wide ? ' lesson-layout' + panels.cls : '')} style={wide ? { ['--lw' as string]: '200px', ['--rw' as string]: `${Math.max(PANE_WIDTHS.right, widths.widths.right)}px` } : undefined}>
+        {wide ? (panels.left || panels.moving) && <PagesPane pages={pagesProps} arranging={open === 'arrange'} arrange={own ? toggle('arrange') : undefined} /> : <ToolList groups={groups} on={showing ? 'show' : editingText ? 'edit' : open ?? ''} small />}
+        <div className="pds-mid">
+        {wide && <div className="panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the pages" /><PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the side panel" /></div>}
         <div className="pds-stage">
           <div ref={setStage} className={'pdff-page' + (showKey && teacher ? '' : ' no-key')} tabIndex={0} role="region" aria-label="Pages" onContextMenu={pageMenuAt} style={{ ['--pdf-width' as string]: zoom.width ? `${zoom.width}px` : '100%' }}>
             <EditorClassContext.Provider value={{ classId: 'doc:' + d.id, classmates: [] }}>
@@ -650,7 +675,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
               {toRead.length > 0 && <span className="pdff-find-note">{reading.on !== null ? 'Scanned pages are still being read. More matches may come.' : 'Scanned pages are searched once their text has been read.'}</span>}
             </div>
           )}
-          {!wide && canEdit && !open && <Palette editor={editor} />}
+          {(!wide || !panels.right) && canEdit && !open && <Palette editor={editor} />}
           <div className="pds-foot">
             {!ready && <span className="pdff-wait" role="status"><span className="pdff-spin" aria-hidden="true" />Opening the pages…</span>}
             {!side && (toolOn || placingComment || open === 'task') && <p className="pds-say" role="status"><span>{open === 'task' ? 'Click an exercise, or drag round the part you want.' : placingComment ? 'Click on the page where the comment goes.' : toolHint(editor)}</span><button type="button" onClick={() => (open ? void openTool(null) : rest())}>Done</button></p>}
@@ -660,7 +685,18 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
             {canEdit && !open && !exportNote && !editingText && (reading.on !== null || reading.say || (reading.mode === 'off' && toRead.length > 0 && !noOcr)) && <ReadingNote change={pageEdit && !phone} r={reading} left={toRead.length} all={toRead.length === scanned?.length} close={() => { reading.close(); setNoOcr(true); }} />}
           </div>
         </div>
-        {(side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{panel ?? resting}</aside>}
+        </div>
+        {wide && panels.right && <PaneResizer side="right" width={Math.max(PANE_WIDTHS.right, widths.widths.right)} onWidth={(w) => widths.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => widths.reset('right')} />}
+        {wide ? (panels.right || panels.moving) && (
+          <aside className="task-side folds pds-side in-tabs" aria-label="Details">
+            <PaneHead.Provider value={setHead}>
+              <ElementTabs first={head?.title ?? 'Tools'} off={!panels.right} end={head?.close && tab !== 'comments' && <button type="button" className="pds-ib" aria-label={`Close ${head.title}`} data-tip="Close (Esc)" onClick={head.close}><Ic n="close" size={16} /></button>}
+                also={{ name: 'Comments', count: waiting, on: tab === 'comments', pick: (on) => setTab(on ? 'comments' : 'pages'), children: <div className="pds-panel-b" tabIndex={0}><CommentsTab {...commentsProps} /></div> }}>
+                {panel ?? <div className="pds-panel-b" tabIndex={0}><ToolList groups={groups} on={showing ? 'show' : ''} small={false} /></div>}
+              </ElementTabs>
+            </PaneHead.Provider>
+          </aside>
+        ) : (side || drawer) && <aside className={'pds-side' + (side ? '' : ' over')} aria-label="Details">{panel ?? resting}</aside>}
         {!side && !drawer && !phone && <button type="button" className="pds-more" onClick={() => setDrawer(true)}><Ic n={chosen ? itemName(chosen)[1] : inBox && canEdit ? 'text' : 'pages'} /><span>{chosen ? itemName(chosen)[0] : inBox && canEdit ? 'Text box' : tab === 'comments' ? 'Comments' : 'Pages'}</span></button>}
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}

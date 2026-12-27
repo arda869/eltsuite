@@ -1,5 +1,5 @@
 import { BarIcon } from '../../components/barIcons';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 // The small parts every PDF tool shares: its icon, its panel on the right, a switch and a choice of a few.
 
@@ -25,10 +25,20 @@ export type IconName = keyof typeof ICON;
 const BAR: Partial<Record<IconName, string>> = { select: 'select', mark: 'highlight', draw: 'draw', text: 'textBox', comment: 'comment', plus: 'add' };
 export const Ic = ({ n, size = 18, w = 1.8 }: { n: IconName; size?: number; w?: number }) => Object.hasOwn(BAR, n) ? <BarIcon icon={BAR[n]!} size={size} /> : <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={n === 'more' ? 3 : w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[n]} /></svg>;
 
+// On a wide screen the pane's first tab carries the name of the tool in it, and the way to close it.
+export type Head = { title: string; close?: () => void } | null;
+export const PaneHead = createContext<((h: Head) => void) | null>(null);
+export function usePaneHead(title: string, onClose?: () => void) {
+  const up = useContext(PaneHead), close = useRef(onClose), can = !!onClose;
+  close.current = onClose;
+  useLayoutEffect(() => { up?.({ title, close: can ? () => close.current?.() : undefined }); return () => up?.(null); }, [up, title, can]);
+  return !!up;
+}
 export function Panel({ icon, title, onClose, foot, children, className = '' }: { icon: IconName; title: string; onClose?: () => void; foot?: ReactNode; children: ReactNode; className?: string }) {
+  const inTab = usePaneHead(title, onClose);
   return (
     <section className={'pds-panel ' + className} aria-label={title}>
-      <header><Ic n={icon} /><h2>{title}</h2>{onClose && <button type="button" className="pds-ib" aria-label={`Close ${title}`} data-tip="Close (Esc)" onClick={onClose}><Ic n="close" size={16} /></button>}</header>
+      {!inTab && <header><Ic n={icon} /><h2>{title}</h2>{onClose && <button type="button" className="pds-ib" aria-label={`Close ${title}`} data-tip="Close (Esc)" onClick={onClose}><Ic n="close" size={16} /></button>}</header>}
       <div className="pds-panel-b">{children}</div>
       {foot && <footer>{foot}</footer>}
     </section>

@@ -1,16 +1,13 @@
-import { useState } from 'react';
 import { openMenuAt } from '../../components/ContextMenu';
 import { useRoving } from './roving';
 import { Ic, type IconName } from './ui';
 
-// Everything a teacher can do with the PDF, in words and in three groups. On a tablet the groups are
-// three buttons that open the same lists.
+// Everything a teacher can do with the PDF, in words and in three groups, in the pane on the right.
+// On a tablet the groups are three buttons beside the pages that open the same lists.
 export type Tool = { k: string; label: string; icon: IconName; run: () => void; disabled?: boolean };
 export type Group = { k: string; label: string; icon: IconName; tools: Tool[] };
 export function ToolList({ groups, on, small }: { groups: Group[]; on: string; small: boolean }) {
-  const [shut, setShut] = useState(() => { try { return localStorage.getItem('pdf.tools') === 'shut'; } catch { return false; } });
   const rove = useRoving('button');
-  const fold = (v: boolean) => { setShut(v); try { localStorage.setItem('pdf.tools', v ? 'shut' : 'open'); } catch { /* it still folds */ } };
   if (small)
     return (
       <nav {...rove} className="pds-rail" aria-label="PDF tools for teachers">
@@ -18,14 +15,13 @@ export function ToolList({ groups, on, small }: { groups: Group[]; on: string; s
       </nav>
     );
   return (
-    <nav {...rove} className={'pds-tools' + (shut ? ' shut' : '')} aria-label="PDF tools for teachers">
+    <nav {...rove} className="pds-tools" aria-label="PDF tools for teachers">
       {groups.map((g) => (
         <div key={g.k} role="group" aria-label={g.label}>
           <h3>{g.label}</h3>
-          {g.tools.map((t) => <button key={t.k} type="button" className={'pds-tool' + (on === t.k ? ' on' : '')} aria-pressed={on === t.k} aria-label={t.label} data-tip={shut ? t.label : undefined} disabled={t.disabled} onClick={t.run}><Ic n={t.icon} /><span>{t.label}</span></button>)}
+          {g.tools.map((t) => <button key={t.k} type="button" className={'pds-tool' + (on === t.k ? ' on' : '')} aria-pressed={on === t.k} aria-label={t.label} disabled={t.disabled} onClick={t.run}><Ic n={t.icon} /><span>{t.label}</span></button>)}
         </div>
       ))}
-      <button type="button" className="pds-fold" aria-expanded={!shut} aria-label={shut ? 'Show the tools’ names' : 'Hide the tools’ names'} data-tip={shut ? 'Show the names' : 'Hide the names'} onClick={() => fold(!shut)}><Ic n={shut ? 'next' : 'prev'} size={14} /></button>
     </nav>
   );
 }
