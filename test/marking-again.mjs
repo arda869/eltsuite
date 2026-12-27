@@ -69,6 +69,21 @@ try {
   assert.equal(await correct('l', 'new', better), 0);
   await keyChanged(db, { time: '2020-01-01T00:00:00Z', params: {}, data: { after: { exists: true } } });
 
+  // A form or writing with nothing in it is never handed in, and one that was closed that way opens again.
+  const form = { type: 'tt', attrs: { id: 'f', kind: 'plan', mode: 'complete', data: {} } };
+  await put('l', 'form', {}, { type: 'doc', content: [form] });
+  await writes('l', 'form', 'mia', {}); await writes('l', 'form', 'leo', { f: { fields: { aim: 'Gist' } } });
+  await assert.rejects(check('l', 'form', 'mia'), (e) => e.code === 'failed-precondition');
+  assert.equal((await answer('form', 'mia')).checked, false);
+  await check('l', 'form', 'leo');
+  assert.equal((await answer('form', 'leo')).checked, true);
+  const reopen = (uid) => assessTaskForLearner(db, say(uid), { classId: 'c', itemId: 'l', taskId: 'form', action: 'reset' }, 2000);
+  await assert.rejects(reopen('leo'), (e) => e.code === 'permission-denied', 'one with words in it stays handed in');
+  await root.collection('answers').doc('form_mia').update({ checked: true, submittedAt: 5, attempts: 1, score: 0, total: 0, toMark: [], waiting: false });
+  await reopen('mia');
+  const opened = await answer('form', 'mia');
+  assert.deepEqual([opened.checked, opened.submittedAt, opened.attempts], [false, undefined, undefined]);
+
   // Checked part by part: the score is of what each part held when it was checked.
   const part = (id, q) => ({ type: 'subTask', attrs: { id }, content: [{ type: 'paragraph', content: [gap(q)] }] });
   await put('l', 'p', { a: right('x'), b: right('y') }, { type: 'doc', content: [part('s1', 'a'), part('s2', 'b')] });

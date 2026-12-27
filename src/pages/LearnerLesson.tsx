@@ -392,6 +392,13 @@ export function LearnerLesson() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [showing, changed, classId, itemId, current]);
 
+  // The task that is open now. A hand-in takes a moment, and the learner may have gone on to another task: what comes
+  // back is only for the task it was asked for, or that other one would show as handed in with nothing in it.
+  const openNow = useRef('');
+  openNow.current = `${classId}:${itemId}:${current}`;
+  const stillOn = (taskId: string) => openNow.current === `${classId}:${itemId}:${taskId}`;
+  const sayFor = (taskId: string, title: string, message: string) => setCheckError(stillOn(taskId) ? message : `“${title}”: ${message}`);
+
   // Load this learner's saved answers for the current task.
   useEffect(() => {
     if (!classId || !current || !user) return;
@@ -596,6 +603,7 @@ export function LearnerLesson() {
     const result = await assessTask(classId, itemId, base.taskId);
     const k = result.key ?? {};
     if (item?.type === 'practice' || item?.type === 'homework') recordMistakes(classId, { learnerUid: base.learnerUid, learnerId }, itemId, base.taskId, task?.content ?? null, qs, k, responses).catch(() => {});
+    if (!stillOn(base.taskId)) return;
     setKey(k);
     setChecked(true);
   }
@@ -623,19 +631,19 @@ export function LearnerLesson() {
       return;
     }
     if (!(await saves.flush(base.taskId))) {
-      setCheckError('Your answers are still on this device. Reconnect and retry before handing them in.');
+      sayFor(base.taskId, task?.title ?? '', 'Your answers are still on this device. Reconnect and retry before handing them in.');
       setBusy(false);
       return;
     }
     // The server marks and scores the stored answer before returning its protected key.
-    dirty.current = true;
+    if (stillOn(base.taskId)) dirty.current = true;
     window.clearTimeout(timer.current);
     try {
       await finishCheck();
     } catch (error) {
-      setCheckError(feedbackFailure(error));
+      sayFor(base.taskId, task?.title ?? '', feedbackFailure(error));
     } finally {
-      dirty.current = false;
+      if (stillOn(base.taskId)) dirty.current = false;
       setBusy(false);
     }
   }
@@ -646,29 +654,31 @@ export function LearnerLesson() {
     setCheckingPart(partId);
     setCheckError('');
     if (!(await saves.flush(base.taskId))) {
-      setCheckError('Your answers are still on this device. Reconnect and retry before checking this part.');
+      sayFor(base.taskId, task?.title ?? '', 'Your answers are still on this device. Reconnect and retry before checking this part.');
       setCheckingPart('');
       return;
     }
-    dirty.current = true;
+    if (stillOn(base.taskId)) dirty.current = true;
     window.clearTimeout(timer.current);
     let saved = false;
     try {
       await saveResponses(classId, base, responses, false);
       saved = true;
       const result = await checkSubTask(classId, itemId, base.taskId, partId);
-      setCheckedParts(result.checkedParts);
-      setKey(result.key);
-      setChecked(result.complete);
+      if (stillOn(base.taskId)) {
+        setCheckedParts(result.checkedParts);
+        setKey(result.key);
+        setChecked(result.complete);
+      }
       if (result.complete && (item?.type === 'practice' || item?.type === 'homework'))
         recordMistakes(classId, { learnerUid: base.learnerUid, learnerId }, itemId, base.taskId, task?.content ?? null, qs, result.key, responses).catch(() => {});
     } catch (error) {
       const reason = feedbackFailure(error);
-      setCheckError(!saved ? 'Could not save your answers. Check your connection and try again.'
+      sayFor(base.taskId, task?.title ?? '', !saved ? 'Could not save your answers. Check your connection and try again.'
         : reason.startsWith('Your answers are saved') ? 'Could not check this part. Your answers are saved; please try again.'
           : reason);
     } finally {
-      dirty.current = !saved;
+      if (stillOn(base.taskId)) dirty.current = !saved;
       setCheckingPart('');
     }
   }
@@ -679,6 +689,7 @@ export function LearnerLesson() {
     try {
       if (copies.shared) { await assessCopy(classId, itemId, base.taskId, 'reset'); return; }
       const reset = await assessTask(classId, itemId, base.taskId, 'reset', all);
+      if (!stillOn(base.taskId)) return;
       const kept = reset.responses ?? {};
       setResponses(kept);
       setChecked(false);
@@ -735,6 +746,11 @@ export function LearnerLesson() {
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
   const examLocked = (examState === 'running' && left === 0) || examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
+  // Closed as handed in with nothing in it: the server opens it again, and the learner can write.
+  const closedEmpty = !scope && !copies.shared && ownReady && ownChecked && !!ownKey && qs.length > 0 && qs.every((q) => isHandedIn(q) && !isAnswered(withShared[q.id]));
+  useEffect(() => {
+    if (closedEmpty && base) void assessTask(classId, itemId, base.taskId, 'reset').catch((e) => console.error(e));
+  }, [closedEmpty, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
   // The teacher's marks and comments in an exam wait for its results.
   const sealed = !!scope && !examShared;
   // The words that came too late go from the page too, so it shows what the teacher has.
@@ -746,7 +762,7 @@ export function LearnerLesson() {
     }));
     setExamCut(late.some(Boolean));
     const kept = await getDoc(answerRef(classId, current, user.uid)).catch(() => null);
-    if (kept) setResponses((kept.data() as AnswerDoc | undefined)?.responses ?? {});
+    if (kept && stillOn(current)) setResponses((kept.data() as AnswerDoc | undefined)?.responses ?? {});
   }
   async function submitNow(auto = false) {
     if (!scope || !user || submittingExamRef.current) return;

@@ -166,6 +166,16 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       if (questions.length && questions.every(q => covered.has(q.id)))
         throw new HttpsError('failed-precondition', 'Check each part of this activity separately.');
     }
+    // A plan, a form or writing with nothing in it is not handed in, whatever sent it here: the learner would find it
+    // closed and empty. One that was closed that way opens again. An exam is handed in as it is.
+    const nothingIn = !scope && questions.length > 0 && questions.every(q => isHandedIn(q) && !isAnswered(scored[q.id]));
+    if (nothingIn && action === 'check' && !answer.get('checked'))
+      throw new HttpsError('failed-precondition', 'There is nothing to hand in yet.');
+    if (nothingIn && action === 'reset' && answer.get('checked')) {
+      tx.update(answerRef, { checked: false, checkedParts: [], toMark: [], score: FieldValue.delete(), total: FieldValue.delete(), submittedAt: FieldValue.delete(),
+        attempts: FieldValue.delete(), late: FieldValue.delete(), waiting: waitingFor([], null, answer.get('corrections')), updatedAt: FieldValue.serverTimestamp() });
+      return { responses, checked: false, key: null };
+    }
     if (action === 'reset') {
       // Self-practice can be done again from the start as often as the learner likes. Anywhere else
       // the teacher chooses it (Checking: Try again), and what was right stays.
