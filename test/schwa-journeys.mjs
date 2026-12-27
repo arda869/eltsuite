@@ -188,7 +188,7 @@ async function onPhone(s, BASE, { axe }) {
   const put = async (q) => { await sheet.getByRole('textbox').tap(); await f.keyboard.type(q); await f.keyboard.press('Enter'); };
   await put('How do I make a lesson?'); await sheet.getByRole('button', { name: 'Show me' }).waitFor(); await axe(f, 'Schwa’s answer on a phone');
   // Something only a computer has is said, with nothing to show.
-  await put('How do I print a lesson?'); await sheet.getByText('This is on a computer or a tablet.').waitFor(); must(!(await sheet.getByRole('button', { name: 'Show me' }).count()), 'A phone offered to show a menu it does not have');
+  await put('How do I print a lesson?'); await sheet.getByText('These steps need a computer or a tablet.').waitFor(); must(!(await sheet.getByRole('button', { name: 'Show me' }).count()), 'A phone offered to show a menu it does not have');
   await f.evaluate(() => history.back()); await sheet.waitFor({ state: 'detached' }); must(f.url() === cls, 'Back left the page');
   // Every Show me it offers leads to a button that is there.
   const all = await f.evaluate(async () => { const { onPhone, PHONE_SHOWS } = await import('/src/schwa/phone.ts'), { ANSWERS } = await import('/functions/schwa/answers.js'); return ANSWERS.filter((a) => PHONE_SHOWS.has(a.id)).map((a) => ({ id: a.id, q: a.q, show: onPhone(a).show })); }), wrong = [];

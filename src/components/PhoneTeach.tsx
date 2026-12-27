@@ -58,16 +58,16 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         <button type="button" className="is-next" disabled={!onNext} onClick={onNext}><Chev d="m9 5 7 7-7 7" />Next</button>
       </div>, document.body)}
     {sheet === 'need' && waiting.length > 0 && (
-      <PhoneSheet title={waiting.length === 1 ? `${shortName(waiting[0].name, names)} needs you` : 'They need you'} onClose={close} style={look} className="pt-sheet">
+      <PhoneSheet title={waiting.length === 1 ? `${shortName(waiting[0].name, names)} needs you` : 'Learners who need you'} onClose={close} style={look} className="pt-sheet">
         {waiting.map((w) => {
           const name = shortName(w.name, names), at = where(w.id), time = since(w.hand ? w.handAt : w.stuckAt);
           return <div key={w.id} className="pt-wait"><UiIcon name={w.hand ? 'hand' : 'stuck'} size={22} /><span>{name} {w.hand ? 'has a hand up' : 'asks for help'}<small>{at ? `${at} · ${time[0].toLowerCase()}${time.slice(1)}` : time}</small></span>
-            {w.hand || !onSee ? <button type="button" className="btn" aria-label={w.hand ? `Lower ${name}’s hand` : `Seen, ${name}`} onClick={() => onLower(w.id)}>{w.hand ? 'Lower' : 'Seen'}</button> : <button type="button" className="btn" aria-label={`See ${name}’s work`} onClick={() => { close(); onSee(w.id); }}>See their work</button>}</div>;
+            {w.hand || !onSee ? <button type="button" className="btn" aria-label={w.hand ? `Lower ${name}’s hand` : `Seen, ${name}`} onClick={() => onLower(w.id)}>{w.hand ? 'Lower' : 'Seen'}</button> : <button type="button" className="btn" aria-label={`See ${name}’s work`} onClick={() => { close(); onSee(w.id); }}>See work</button>}</div>;
         })}
       </PhoneSheet>
     )}
     {sheet === 'notes' && notes && (
-      <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} Only you see these.`} onClose={close} style={look} className="pt-sheet">
+      <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} Only you see your notes.`} onClose={close} style={look} className="pt-sheet">
         <div className="pt-notes">
           {writing ? notes.edit : notes.view}
           {writing ? <button type="button" className="btn" onClick={() => (notes.first ? setWriting(false) : close())}>Done</button> : <button type="button" className="btn" onClick={() => setWriting(true)}>Edit the notes</button>}
@@ -89,7 +89,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
     {sheet === 'answers' && a && (
       <PhoneSheet title="How answers show" onClose={close} style={look} className="pt-sheet">
         <div role="radiogroup" aria-label="How answers show">
-          {([[false, 'All at once', ''], [true, 'One at a time', 'Starts with the first one']] as const).map(([v, words, hint]) => (
+          {([[false, 'All at once', ''], [true, 'One at a time', 'Starts with the first answer']] as const).map(([v, words, hint]) => (
             <button key={words} type="button" role="radio" aria-checked={one === v} className="pho-row" onClick={() => { setOne(v); close(); }}><i className="pt-radio" aria-hidden="true" /><span>{words}{hint && <small>{hint}</small>}</span></button>
           ))}
         </div>

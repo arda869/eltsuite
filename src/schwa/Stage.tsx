@@ -161,7 +161,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
             {said.kind === 'waiting' && <p>One moment…</p>}
             {said.kind === 'off' && <p>{OFF}</p>}
             {said.kind === 'answer' && <><p>{say(said.answer!).a}</p>
-              {phone && needsWide(said.answer!) && <p className="hint">This is on a computer or a tablet.</p>}
+              {phone && needsWide(said.answer!) && <p className="hint">These steps need a computer or a tablet.</p>}
               {(!phone || PHONE_SHOWS.has(said.answer!.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
             {said.kind === 'near' && <><p>{said.note ?? 'I don’t know that one.'}{said.near?.length ? ' These are the nearest I have:' : ''}</p>
               {said.near!.map((a) => <button key={a.id} type="button" className="sw-near" onClick={() => setSaid({ q: a.q, kind: 'answer', answer: a })}>{a.q}</button>)}</>}

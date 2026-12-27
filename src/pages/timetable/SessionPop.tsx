@@ -135,7 +135,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
           />
         )}
         {!isClass && online && !external(s) && <Line icon="video" title={s.live ? `On now: ${s.live.byName} started it` : 'Online'} sub={s.live ? undefined : 'The room opens when it starts'} />}
-        {lone && <Line icon="calendar" title="A lesson with a time" sub={byTouch() ? 'Choose Edit to put it in the calendar' : 'Drag it, or choose Edit, to put it in the calendar'} />}
+        {lone && <Line icon="calendar" title="A lesson with a time" sub={byTouch() ? 'Choose Edit to put the lesson in the calendar' : 'Drag it, or choose Edit, to put it in the calendar'} />}
         {clocks.length > 0 && <Line icon="timer" title={`${clock(o.start)} your time`} sub={clocks.join(' · ')} />}
         {!isClass && <Line icon="person" title={[s.ownerName ? `${s.ownerName} (organiser)` : '', ...(s.attendees ?? []).map((a) => s.names?.[a] ?? 'Colleague')].filter(Boolean).join(', ') || 'Just you'} />}
         {!isClass && !!s.guests?.length && <Line icon="message" title={`Guests: ${s.guests.map((g) => g.email).join(', ')}`} sub={s.guests.every((g) => g.sent) ? 'Invited by email' : 'The invitation goes out within 15 minutes'} />}

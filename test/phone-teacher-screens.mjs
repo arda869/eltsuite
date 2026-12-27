@@ -85,8 +85,8 @@ async function teaching(s, BASE, axe) {
   }, d.classId);
   const need = top.getByRole('button', { name: '2 need you. See who', exact: true }); await need.waitFor(); await pic(f, 'teaching'); await axe(f, 'Teaching on a phone');
   await roomy(f, 'Teaching', '.suite-topbar button, .suite-topbar a, .pt-bar button, .pt-strip, .frame-head button');
-  await need.tap(); await sheet('They need you').waitFor(); await pic(f, 'need-you'); await axe(f, 'Who needs you on a phone'); assert.match(await sheet('They need you').innerText(), /has a hand up\s+For 2 minutes[^]*asks for help\s+For 1 minute/);
-  await sheet('They need you').getByRole('button', { name: /^Lower/ }).tap(); const one = f.getByRole('dialog', { name: / needs you$/ }); await one.waitFor(); await one.getByRole('button', { name: /work$/ }).tap(); await f.locator('.detail-dialog').waitFor();
+  await need.tap(); await sheet('Learners who need you').waitFor(); await pic(f, 'need-you'); await axe(f, 'Who needs you on a phone'); assert.match(await sheet('Learners who need you').innerText(), /has a hand up\s+For 2 minutes[^]*asks for help\s+For 1 minute/);
+  await sheet('Learners who need you').getByRole('button', { name: /^Lower/ }).tap(); const one = f.getByRole('dialog', { name: / needs you$/ }); await one.waitFor(); await one.getByRole('button', { name: /work$/ }).tap(); await f.locator('.detail-dialog').waitFor();
   assert.match(await f.locator('.detail-dialog').innerText(), new RegExp(who.split(' ')[0])); await back(f); assert.equal(await f.locator('.detail-dialog').count(), 0); await f.getByRole('button', { name: 'Back to the task' }).tap();
   await top.getByRole('button', { name: '1 needs you. See who', exact: true }).waitFor();
   // The notes come up with a finger or a press, and can be written.
@@ -96,7 +96,7 @@ async function teaching(s, BASE, axe) {
   const shown = () => f.locator('.frame-body .gap-result, .frame-body .gap-revealed, .frame-body [data-revealed]').count();
   await press('Show answers').tap(); await press('Hide answers').waitFor(); assert.equal((await live()).revealed.one, -1); await pic(f, 'answers-on'); await press('Hide answers').tap(); await press('Show answers').waitFor(); assert.ok(!(await live()).revealed.one, `answers stay: ${await shown()}`);
   await press('Tools').tap(); await axe(f, 'Tools on a phone'); await sheet('Tools').getByRole('switch', { name: /^Follow me/ }).tap(); await until(f, 'nobody follows', async () => (await live()).sync === true); await pic(f, 'tools');
-  await sheet('Tools').getByRole('button', { name: /^How answers show/ }).tap(); await sheet('How answers show').getByRole('radio', { name: /^One at a time/ }).tap(); await top.getByText('They follow you').waitFor();
+  await sheet('Tools').getByRole('button', { name: /^How answers show/ }).tap(); await sheet('How answers show').getByRole('radio', { name: /^One at a time/ }).tap(); await top.getByText('Learners follow you').waitFor();
   await press('Show answers').tap(); await press('Next answer').tap(); await press('Hide answers').tap(); await press('Show answers').waitFor();
   // The timer: its time is on the button.
   await press('Tools').tap(); await sheet('Tools').getByRole('button', { name: 'Timer', exact: true }).tap(); await sheet('Timer').getByRole('button', { name: '5 min', exact: true }).tap(); await until(f, 'no time on the button', async () => /4:|5:/.test(await bar.innerText())); assert.equal(await f.locator('.pho-sheet').count(), 0);

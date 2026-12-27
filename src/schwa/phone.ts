@@ -12,7 +12,7 @@ export const PHONE_SHOWS = new Set([
 /** An answer as a phone gives it: where a phone has the thing in another place, its own words and steps. */
 const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
   apps: { a: 'Home, Classes, Calendar and People are along the bottom. Press Apps there for every other app.', show: ['button:Apps'] },
-  search: { a: 'Press Search at the top and type a few letters. It finds lessons, files, learners and messages.', show: ['@home', 'button:Search ELT Suite'] },
+  search: { a: 'Press Search at the top and type a few letters. Search finds lessons, files, learners and messages.', show: ['@home', 'button:Search ELT Suite'] },
   'learners-join': { a: 'Open the class, press the three dots at the top, then Invite learners. The class code, a link and a QR code are there.', show: ['@class', 'button:Class actions', 'item:Invite learners'] },
   notebook: { a: 'Open the class, then Notebook.', show: ['@class', 'button:Notebook'] },
   'report-download': { a: 'Open the class, then Reports. Press Download the report, under the learners.', show: ['@class', 'button:Reports', 'button:Download the report'] },

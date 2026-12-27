@@ -84,7 +84,7 @@ type Props = {
   onNotes?: (v: string) => void;
   signals?: Record<string, Signal>;
   onSpotlight?: (qid: string, text: string) => void;
-  /** A learner whose work to open now (They need you, on a phone). */
+  /** A learner whose work to open now (Learners who need you, on a phone). */
   show?: { id: string } | null;
   onShown?: () => void;
   codes?: Code[];

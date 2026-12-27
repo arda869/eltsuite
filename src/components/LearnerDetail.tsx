@@ -116,7 +116,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
           tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
         <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
-        {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} sees it` : 'They chose their own PIN'} disabled={!pin} onClick={() => { close(); asThem(); }} />}
+        {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
         <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
         {onMessage && <SheetRow icon="message" label={`Message ${first}`} onClick={() => { close(); onMessage(); }} />}
       </PhoneSheet>}
