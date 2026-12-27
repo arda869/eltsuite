@@ -317,7 +317,8 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
         // The same page breaks as Print and the downloads (pagination.ts): keep with next, keep
         // lines together, widow and orphan control, page break before, and table headings that
         // repeat on each page.
-        const paperY=(r:DOMRect)=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale});
+        // Read afresh each time: the browser can scroll the page a little while it is laid out.
+        const paperY=(r:DOMRect)=>{const now=paper.getBoundingClientRect().top;return{top:(r.top-now)/scale,bottom:(r.bottom-now)/scale};};
         const flowed=pagesOf(roots,(r)=>{const y=paperY(r);return{top:y.top-m,bottom:y.bottom-m};}),{map,cuts}=flowed;
         runs=flowed.runs;
         const paperLeft=paper.getBoundingClientRect().left;
@@ -339,7 +340,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       const next=JSON.stringify(repeats);if(next!==repeatKey.current){repeatKey.current=next;setRepeated(repeats);}
       const count=Math.max(1,Math.ceil((m+el.offsetHeight+box(runs.length-1,idsOf(runs.length-1)).bottom+pageGap-1)/stride));
       // A block too tall for its page (a form, an activity) runs through the margins: a click there is for the block.
-      const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>b.getBoundingClientRect()).map(r=>({top:(r.top-top)/scale,bottom:(r.bottom-top)/scale}));
+      const tall=roots.filter(b=>b.matches('.react-renderer, .studio-form')&&!b.querySelector('.pg-split, .pg-row-push')).map(b=>{const r=b.getBoundingClientRect(),now=paper.getBoundingClientRect().top;return{top:(r.top-now)/scale,bottom:(r.bottom-now)/scale};});
       const over=(from:number,to:number)=>tall.some(b=>b.top<to-2&&b.bottom>from+2);
       const list=Array.from({length:count},(_,i):PageRun=>{const run=runs[i]??runs[runs.length-1],b=box(i,run.ids),y=i*stride,header=over(y,y+b.top),footer=over(y+s.h-b.bottom,y+s.h);return header||footer?{...run,under:{header,footer}}:run;});
       if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(scroller.scrollTop!==was)scroller.scrollTop=was;const keep=steady.current;if(keep?.el.isConnected){const r=keep.el.getBoundingClientRect(),off=Math.round(r.top+r.height*keep.part-keep.at);if(off)scroller.scrollTop+=off;}if(placer.on)settle(ro,mo);measuring=false;window.dispatchEvent(new CustomEvent(PAGED));
