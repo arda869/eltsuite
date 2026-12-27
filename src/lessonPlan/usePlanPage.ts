@@ -5,7 +5,7 @@ import type { Task } from '../lib/tasks';
 import type { ClassDoc, Item } from '../lib/classes';
 import type { ExportTask } from '../lib/textformat';
 import type { LessonStyle } from '../lib/lessonStyle';
-import { occurrences, useClassSessions, zoneOf } from '../lib/sessions';
+import { timeOf, useClassSessions, zoneOf } from '../lib/sessions';
 import { flattenWithSections, printedVersions } from '../lib/worksheet';
 import { useLessonPlan, useTaskNotes, type Note } from '../lib/lessonPlanStore';
 import { factsOf, materialsIn, minutesOf, stagesOf, type Facts, type LessonPlan, type PlanSheet, type PlanStage } from '../lib/lessonPlan';
@@ -17,16 +17,14 @@ export type PlanLesson = {
 };
 export type PlanPage = { title: string; plan: LessonPlan; stages: PlanStage[]; notes: Record<string, Note>; known: Partial<Facts>; facts: Facts; materials: string[] };
 
-const DAY = 864e5;
 const dateText = (t: number, tz: string) => new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz });
 const timeText = (t: number, tz: string) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
 
-/** The lesson's own time in the timetable: the next one, or the last if it has been taught. */
+/** The lesson's own time in the timetable. */
 function useWhen(l: PlanLesson) {
   const sessions = useClassSessions(l.isFile ? undefined : l.classId);
   return useMemo(() => {
-    const mine = sessions.filter((s) => s.itemId === l.itemId), now = Date.now();
-    const at = occurrences(mine, now, now + 400 * DAY)[0] ?? occurrences(mine, now - 400 * DAY, now).at(-1);
+    const at = timeOf({ ...l.item, id: l.itemId }, sessions);
     if (at) return { start: at.start, mins: at.s.mins, tz: zoneOf(at.s) };
     const set = l.item.schedule?.at;
     return set ? { start: set, mins: 0, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : null;
