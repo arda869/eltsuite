@@ -1,7 +1,7 @@
 import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData } from 'firebase/firestore';
+import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
@@ -35,6 +35,7 @@ export type Chat = {
   createdBy: string;
   at: number;
   lastAt: number;
+  voiceAt?: number; // when our server last wrote down a voice note here (for search)
   searchRev?: number; // incremented when an older message is edited, deleted or restored
   last?: LastLine;
   seen?: Record<string, number>; // when each person last opened it (for unread counts; private)
@@ -59,6 +60,8 @@ export type Msg = {
   call?: { kind: 'audio' | 'video'; at: number } | null; // a call started in the chat (components/MsgCards)
   file?: { id: string; title: string; kind: string; ownerName: string; copy?: boolean /* opening it asks to make their own */ } | null; // a file from Files, shown with a preview
   place?: { kind: 'folder' | 'lesson'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together
+  voice?: { media: string; parts: number; secs: number; levels: number[]; from?: { chat: string; msg: string } } | null; // a voice note (src/messages/voice); from: the one it was forwarded from
+  heard?: string[]; // who has played it; only used for each person's own dot
   reactions?: Record<string, string[]>;
   edited?: number;
   deleted?: boolean;
@@ -258,13 +261,14 @@ const hasThing = (n?: JSONContent | null): boolean => !!n && (!BARE.has(n.type ?
 export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && !hasThing(n);
 
 // Without a connection it is kept and sent later (onItsWay). `late` hears of one refused after that.
-export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent) {
+export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent, along?: (batch: WriteBatch, id: string) => void) {
   const at = serverNow();
   const clean = JSON.parse(JSON.stringify({ ...m, by: me.key, name: me.name, role: me.role, at }));
   // The message and the chat preview must either both save or both fail. A partial
   // send used to leave a message behind while telling the sender to retry it.
   const batch = writeBatch(db);
   const message = doc(msgsCol(c.id));
+  along?.(batch, message.id);
   batch.set(message, clean);
   batch.update(doc(col, c.id), { lastAt: at, last: { id: message.id, text: previewOf(m), name: me.name, by: me.key, mentions: m.mentions ?? [] }, [`seen.${me.key}`]: at });
   await onItsWay(batch.commit(), late);
@@ -284,14 +288,14 @@ const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
   await onItsWay(batch.commit(), notSaved);
 };
 export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, edited: serverNow() })));
-export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0 });
+export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(m.voice ? { voice: null } : {}) });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).
 export const UNDO_MS = 60_000;
 const undoable = new Map<string, { chat: string; data: Record<string, unknown>; until: number }>();
 export function deleteWithUndo(c: Chat, m: Msg) {
   const { id: _id, ...rest } = m as Msg & Record<string, unknown>;
   void _id;
-  undoable.set(m.id, { chat: c.id, until: serverNow() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0 })) });
+  undoable.set(m.id, { chat: c.id, until: serverNow() + UNDO_MS, data: JSON.parse(JSON.stringify({ content: rest.content ?? null, text: rest.text ?? '', key: rest.key ?? {}, share: rest.share ?? null, blocks: rest.blocks ?? 0, ...(m.voice ? { voice: m.voice } : {}) })) });
   return deleteMsg(c, m);
 }
 export async function undoDelete(c: Chat, m: Msg) {

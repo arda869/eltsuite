@@ -2,7 +2,7 @@
 // message changes the line too, so nobody goes on reading words that were taken back.
 import { saidIn } from '../../functions/messaging/preview.js';
 
-type Said = { text?: string; share?: { title: string } | null; file?: { title: string } | null; place?: { title: string } | null; blocks?: number; mentions?: string[]; deleted?: boolean };
+type Said = { text?: string; share?: { title: string } | null; file?: { title: string } | null; place?: { title: string } | null; blocks?: number; voice?: { secs: number } | null; mentions?: string[]; deleted?: boolean };
 export type LastLine = { id?: string; text: string; name: string; by: string; mentions?: string[]; deleted?: boolean };
 
 export const DELETED = 'Message deleted';

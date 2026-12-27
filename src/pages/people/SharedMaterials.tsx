@@ -11,6 +11,7 @@ import { useMessageHistory, type Chat, type Msg, type Person } from '../../lib/c
 import { audioUrl } from '../../lib/media';
 import { questionIds } from '../../lib/questions';
 import { KIND_LABEL, type DocKind } from '../../lib/sharedDocs';
+import { voiceLine } from '../../../functions/messaging/preview.js';
 import { SharedWindow } from '../SharedPage';
 import { when, type Thing } from './book';
 import { Marked, ThingIcon } from './parts';
@@ -69,6 +70,7 @@ function thingsIn(m: Msg, space: string, open: { share: (id: string) => void; pi
   if (file) out.push(one('d' + file, { title: m.file?.title || 'A file', what: KIND_LABEL[m.file?.kind as DocKind] ?? 'File', icon: <FileIcon kind={(m.file?.kind as FileKind) ?? 'doc'} size={26} />, to: `/doc/${file}${sentAsCopy(m) ? '?copy' : ''}` }));
   if (m.place && /^\/(archive\?|class\/)/.test(m.place.to)) out.push(one('p' + m.place.to, { title: m.place.title, what: m.place.kind === 'folder' ? 'Folder' : 'Class lesson', icon: m.place.kind === 'folder' ? <FolderIcon size={24} /> : <FileIcon kind="lesson" size={26} />, to: m.place.to }));
   if (m.share) out.push(one('s' + m.share.id, { title: m.share.title, what: m.share.kind === 'lesson' ? 'Lesson' : m.share.kind === 'task' ? 'Task' : m.share.kind === 'doc' ? 'Document' : 'Media', icon: <FileIcon kind={(m.share.kind as FileKind) || 'lesson'} size={26} />, press: () => open.share(m.share!.id) }));
+  if (m.voice) out.push(one(m.id + 'v', { title: voiceLine(m.voice.secs), what: 'Recording', icon: <FileIcon kind="audio" size={26} />, press: () => open.message(m.id) }));
   const words = (m.text ?? '').replace(/\s+/g, ' ').trim(), show = () => open.message(m.id);
   const games = file ? [] : inside(m.content, ['miniGame']);
   games.forEach((g, i) => { const t = (g.attrs?.mini as { title?: string } | undefined)?.title?.trim(); out.push(one(`${m.id}g${i}`, { title: t || 'A minigame', what: 'Minigame', icon: <FileIcon kind="minigame" size={26} />, press: show })); });
