@@ -58,7 +58,8 @@
 .in-tabs .el-tabs > .pds-ib { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; color: var(--ink); }
 .in-tabs :is(.pds-panel, .pte-panel) { border-radius: 0; box-shadow: none; background: none; }
 .in-tabs .pds-panel-b { padding: 16px; }
-.pds .in-tabs .pte-panel { padding-top: 16px; }
+.pds .in-tabs .pte-panel { padding-top: 16px; border-radius: 0; box-shadow: none; background: none; }
+.pds .in-tabs .pte-panel > * { margin-inline: 12px; }
 .in-tabs .pds-panel-b:has(> .pds-tools) { padding: 16px 12px; }
 .in-tabs h3, .pds-tools h3 { color: var(--soft); font: 600 13px/20px var(--sans); letter-spacing: 0; text-transform: none; }
 .pds-ways { display: grid; gap: 4px; margin: 0 -8px; }

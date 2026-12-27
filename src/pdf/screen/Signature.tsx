@@ -64,7 +64,7 @@ export function SignatureWindow({ uid, name, onAdd, onClose }: { uid: string; na
     } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature just now. Check your connection and try again, or turn off “Keep it for next time”.'); }
   };
   return (
-    <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} footer={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Put it on the page'}</button></>}>
+    <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Put it on the page'}</button></>}>
       <div className="sgn">
         <Seg label="How" value={how} set={setHow} options={[{ k: 'draw', label: 'Write it' }, { k: 'type', label: 'Type it' }]} />
         {how === 'draw' ? <div className="sgn-pad">
