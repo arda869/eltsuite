@@ -26,6 +26,7 @@ import { ownMinigames } from './minigame-from-files.mjs';
 import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
+import { lessonOpens } from './lesson-opens-ui.mjs';
 import { makingThings } from './making.mjs';
 import { copyGoesOn } from './copy-goes-on.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
@@ -6286,6 +6287,7 @@ const J = {
   },
   'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
+  'A lesson can be written in before its windows have come, and one that can’t come says so': async (b) => { const s = await session(b); await lessonOpens(s, BASE); return s; },
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
   'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
