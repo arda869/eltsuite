@@ -88,8 +88,7 @@ const PeoplePage = lazy(() => import('./pages/people/PeoplePage'));
 const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
-const SoundStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundStudio })));
-const SoundUploadStudio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.SoundUploadStudio })));
+const RecordingPlace = lazy(() => import('./media/phone/RecordingPlace'));
 const StudioSession = lazy(() => import('./pages/StudioSession').then((m) => ({ default: m.StudioSession })));
 const TrustPage = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustPage })));
 const TrustHub = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustHub })));
@@ -437,8 +436,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/games" element={<Gone to="/minigames" says="Games aren’t part of ELT Suite any more. You can make a minigame here." />} />
           <Route path="/design" element={<Gone to="/my-files" says="Design isn’t part of ELT Suite any more. Your files are here." />} />
           <Route path="/media" element={<TeacherOnly><AppGate app="media"><AppFiles app="media" /></AppGate></TeacherOnly>} />
-          <Route path="/media/recording/new" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundUploadStudio /></ComputerOnly></TeacherOnly>} />
-          <Route path="/media/recording/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/recording/new" element={<TeacherOnly><RecordingPlace fresh /></TeacherOnly>} />
+          <Route path="/media/recording/:id" element={<TeacherOnly><RecordingPlace /></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
           <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
           <Route path="/media/together/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><StudioSession /></ComputerOnly></TeacherOnly>} />

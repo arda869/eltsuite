@@ -72,6 +72,7 @@ import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
 import { phoneStartJourneys } from './phone-start.mjs';
+import { phoneRecordJourneys } from './phone-record.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
@@ -1606,7 +1607,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   ...Object.fromEntries(Object.entries(firstHomeJourneys).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -6640,16 +6641,16 @@ const J = {
         });
         if (bad.length) throw Error(`${what} at ${width} px: controls run off the bar or sit on each other: ${JSON.stringify(bad)}`);
       }
-      // A phone says the editor needs a bigger screen. Opened anyway, the bar wraps and nothing is out of reach.
+      // A window made this narrow keeps the Recording editor; the Video editor says it needs a bigger screen. Either way the bar wraps and nothing is out of reach.
       await p.setViewportSize({ width: 390, height: 844 });
-      // One app now: opening a recording anyway opens videos too, until the tab closes.
       const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
       await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
       if (await anyway.count()) await anyway.click();
-      else if (what === 'Recording editor') throw Error('A phone should be told the editor needs a bigger screen');
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
       const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
+      // Opened on a phone, a recording is there to be heard.
+      if (what === 'Recording editor') { await p.reload(); await p.locator('.pm-card').first().waitFor({ timeout: 30000 }); if (await p.locator('.sx-tools').count()) throw Error('A phone opens the Recording editor'); }
       await p.setViewportSize({ width: 1440, height: 900 });
     };
     await fits('Recording editor');
@@ -7460,8 +7461,8 @@ const J = {
     if (keyboardHighlight !== 1) throw new Error('The menu shows more than one selection highlight.');
     await d.keyboard.press('Escape');
     await d.setViewportSize({ width: 390, height: 600 });
-    // On a phone the menus open from one button, in a sheet from the bottom edge.
-    await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
+    // On a phone it is read first; with Edit the menus open from one button, in a sheet from the bottom edge.
+    await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     const formatMenu = d.locator('.ctx-sheet'); await formatMenu.getByRole('menuitem', { name: 'All menus' }).waitFor(); await d.waitForTimeout(350);
     const menuFits = await formatMenu.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight + 1; });
     if (!menuFits) throw new Error('The document Format menu leaves the phone viewport');

@@ -3,9 +3,9 @@ import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
 import { gameOfFile } from '../offline/gameSource';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { FileLink, useOpenFile } from '../lib/openFile';
+import { FileLink, useOpenFile, placeOf } from '../lib/openFile';
 import { TopBar } from '../components/TopBar';
 import { CopyDialog } from '../components/CopyDialog';
 import { MainNav } from './ColleaguesPage';
@@ -13,6 +13,7 @@ import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
 import { MakeSheet } from '../startPages/MakeSheet';
+import { PhoneMedia } from '../media/phone/PhoneMedia';
 import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
 import { typingIn } from '../lib/keys';
@@ -23,13 +24,14 @@ import { PageFrame } from '../components/PageFrame';
 import { UiIcon } from '../components/UiIcon';
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { useAhead } from '../lib/ahead';
-import { ask, askChoice, askText, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
 import { copying as copyJob, download, setJob } from '../lib/fileJobs';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
-import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
+import { archiveUpdate, downloadItem, useArchive, type ArchiveItem } from '../lib/archive';
+import { binMedia } from '../media/binMedia';
 import { useStars, setStar } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
 import { useSharedWithMe, type Share } from '../lib/sharing';
@@ -266,10 +268,12 @@ export function AppFiles({ app }: { app: AppKey }) {
     open(k === 'video' ? '/media/video/new' : '/media/recording/new');
   };
 
+  const go = useNavigate(), here = useLocation(), record = () => go('/media/recording/new', { state: { from: placeOf(here), record: true } });
+
   // The row at the top: blank first, then what is ready to change. Media Editor's are ways to start.
   const starts = app === 'media' || app === 'reading' ? null : app;
   const cards: MakeCard[] = app === 'media' ? [
-    { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
+    handheld ? { id: 'recording', name: 'Record', about: 'Your voice, kept in My Files', art: <RecordingArt />, onPick: record } : { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
     { id: 'speech', name: 'Make speech', about: 'AI voices read your dialogue', art: <SpeechArt />, onPick: () => open('/media/recording/new?start=speech') },
     { id: 'song', name: 'Song', about: 'AI sings the words you choose', art: <SongArt />, onPick: () => open('/media/recording/new?start=song') },
@@ -287,7 +291,9 @@ export function AppFiles({ app }: { app: AppKey }) {
   ];
 
   // On a phone the files come first, and making one is a button that opens a sheet. A minigame is chosen from its pictures.
-  const sheeted = handheld && !!starts && starts !== 'minigames';
+  const sheeted = handheld && (app === 'media' || (!!starts && starts !== 'minigames'));
+  // Media Editor on a phone is Record and your recordings. Everything else is behind See all.
+  const front = handheld && app === 'media' && !params.has('show') && !params.has('all');
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
   const remove = (d: SharedDoc) => {
     const step = instant.run({ files: { [d.id]: { gone: true } } }, () => removeSharedDoc(d.id));
@@ -318,12 +324,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         return;
       }
       if (!item) return;
-      const uses = await findUses(item);
-      const lessons = [...new Set(uses.map((u) => `${u.lesson} (${u.cls})`))];
-      if (lessons.length && (await askChoice(`Delete “${e.title}”? ${lessons.length === 1 ? 'A lesson uses it' : `${lessons.length} lessons use it`}:`, { list: lessons, after: `It goes to the recycle bin in My Files for 30 days. After that it goes from ${lessons.length === 1 ? 'that lesson' : 'those lessons'} too.`, ok, danger: true })) !== 'ok') return;
-      rowsWillMove('[data-sel]');
-      await archiveRemove(uid, item.id, item);
-      showUndo(`Deleted “${e.title}”.`, () => archiveRestore(uid, item));
+      await binMedia(uid, item, is);
     } catch { void tell(`We couldn’t delete “${e.title}” just now. Check your connection and try again.`); }
   };
   const menuFor = (e: Entry): MenuItem[] => {
@@ -402,6 +403,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <TopBar {...(tool ? { kicker: <span className="suite-k">Extra tools</span> } : app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
+        {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media?.is === 'audio').map((e) => ({ id: e.id, to: e.to, name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onAll={() => setParams({ show: SHOWS.find((x) => x.k === 'audio')!.param, all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
         {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : starts || app === 'media' ? (
           <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(tool?.things ? { things: tool.things } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
@@ -503,9 +505,10 @@ export function AppFiles({ app }: { app: AppKey }) {
             </>}
           </div>
         )}
+        </>}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {sheeted && makeOpen && <MakeSheet title={MAKE[starts!]} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : 3)} or={starts === 'pdf' ? 'Or start another way' : tool?.things ? `Or start from one of these ${tool.things}` : 'Or start from a template'} onAll={tool?.things ? undefined : () => setBrowsing(true)} goes={(c) => starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
+      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : cards.slice(0, starts === 'pdf' || app === 'media' ? 5 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : tool?.things ? `Or start from one of these ${tool.things}` : 'Or start from a template'} onAll={tool?.things || app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
