@@ -111,6 +111,7 @@ async function run() {
     if (!t.wanted()) { t.done(null); continue; }
     await quiet();
     t.done(await card(t.l).catch(() => null));
+    await new Promise((ok) => setTimeout(ok, 250)); // room for clicks and typing between two pages
   }
   busy = false;
 }

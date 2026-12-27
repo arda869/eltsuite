@@ -14,7 +14,7 @@ const laid = (p) => p.evaluate(() => window.__laid);
 const cards = (p) => p.getByRole('group', { name: 'Show files as' }).getByRole('button').last().click();
 const FILE = `const text = (t) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] });
 for (const [id, title, tasks] of arg) {
-  fs['sharedDocs/' + id] = { kind: 'lesson', title, owner: 'teacher1', ownerName: 'Arda', memberIds: [], members: {}, classes: {}, path: '', mode: 'online', ltype: 'lesson', createdAt: { __ts: Date.now() - 9e6 }, updatedAt: { __ts: Date.now() - 9e6 } };
+  fs['sharedDocs/' + id] = { kind: 'lesson', docKey: 'file-' + id, title, owner: 'teacher1', ownerName: 'Arda', memberIds: [], members: {}, classes: {}, path: '', mode: 'online', ltype: 'lesson', createdAt: { __ts: Date.now() - 9e6 }, updatedAt: { __ts: Date.now() - 9e6 } };
   tasks.forEach((t, i) => (fs['sharedDocs/' + id + '/tasks/t' + i] = { kind: 'task', title: '', instructions: t, content: text(t), order: i, hidden: false, locked: false }));
 }`;
 
