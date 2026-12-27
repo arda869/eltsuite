@@ -80,9 +80,10 @@ function thingsIn(m: Msg, space: string, open: { share: (id: string) => void; pi
 }
 const fromThing = (t: Thing, by: string): Item => ({ key: t.key, title: t.title, what: t.meta.split(' · ')[0], by, at: t.at, icon: <ThingIcon t={t} />, to: t.to, stop: t.stop });
 
-export function SharedMaterials({ c, me, first, them, between, onMessage, onShare }: {
+export function SharedMaterials({ c, me, first, them, between, onMessage, onShare, learner }: {
   c?: Chat; me: Person; /** Their first name, or nothing in a group. */ first?: string; them?: string;
   between?: Between; onMessage: (id: string) => void; /** Left out where there is nobody to send to. */ onShare?: () => void;
+  /** Read by a learner: the chat is with their teacher, or with others. */ learner?: false | 'teacher' | 'others';
 }) {
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c?.id);
   const [q, setQ] = useState(''), [share, setShare] = useState(''), [picture, setPicture] = useState<{ src: string; name: string } | null>(null), [gone, setGone] = useState<string[]>([]);
@@ -112,7 +113,7 @@ export function SharedMaterials({ c, me, first, them, between, onMessage, onShar
       {loading ? <p className="pp-none" role="status">One moment…</p> : !items.length ? (
         <div className="msg-empty">
           <strong>Nothing shared yet</strong>
-          <span className="hint">{first ? `Files, lessons, tasks and pictures you and ${first} send each other appear here.` : 'Files, lessons, tasks and pictures sent in this group appear here.'}{onShare ? ' Share something from My Files to start.' : ''}</span>
+          <span className="hint">{learner ? (learner === 'teacher' ? 'Things your teacher sends you will be here.' : 'Things you send each other will be here.') : first ? `Files, lessons, tasks and pictures you and ${first} send each other appear here.` : 'Files, lessons, tasks and pictures sent in this group appear here.'}{onShare ? ' Share something from My Files to start.' : ''}</span>
           {button}{older}
         </div>
       ) : (

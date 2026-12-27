@@ -75,6 +75,34 @@ export async function peoplePanes(s, base, axe, out) {
   await p.goto(`${base}/people?c=${demo.miaChat}`); await tab('Shared materials').waitFor(); await shot('6-learner-chat');
   await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await shot('7-learner-chat-dark'); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
 
+  // ---- a learner: the same two tabs in their Messages, with what is in the chat and nothing they can't do
+  await p.evaluate(async (mia) => {
+    const { doc, setDoc } = await import('/test/mock/firestore.ts'), now = Date.now(), H = 36e5, c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = '#3f6f8f'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#f3e6c8'; g.fillRect(60, 50, 200, 100);
+    const words = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }), { doc: d2, getDoc } = await import('/test/mock/firestore.ts');
+    const chat = (await getDoc(d2({}, 'chats', mia))).data(), her = chat.members.find((k) => k !== 'teacher1');
+    const say = (id, by, at, text, more) => setDoc(doc({}, 'chats', mia, 'msgs', id), { by, name: by === 'teacher1' ? 'Arda' : 'Mia Chan', role: by === 'teacher1' ? 'teacher' : 'learner', at, text, content: { type: 'doc', content: [words(text)] }, blocks: 0, mentions: [], ...more });
+    await say('lm-task', 'teacher1', now - 4 * H, 'Which one is right?', { blocks: 1, content: { type: 'doc', content: [words('Which one is right?'), { type: 'mcq', attrs: { id: 'q9', options: ['I have been there last year.', 'I went there last year.'] } }] }, key: {} });
+    await say('lm-pic', her, now - 3.5 * H, 'My poster', { content: { type: 'doc', content: [words('My poster'), { type: 'picture', attrs: { src: c.toDataURL(), alt: 'My poster', size: 'm', mark: '' } }] } });
+    await say('lm-file', 'teacher1', now - 30 * H, 'Our plan for the poster', { file: { id: 'sd-plan', title: 'Poster plan', kind: 'doc', ownerName: 'Arda' } });
+  }, demo.miaChat);
+  await p.goto(`${base}/dev.html?as=Mia`); await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
+  await p.goto(`${base}/people?c=${demo.miaChat}`); await tab('Shared materials').click(); await p.waitForURL(/tab=shared/); await row('My poster').waitFor();
+  assert.deepEqual((await names()).slice(0, 3), ['My poster', 'Which one is right?', 'Poster plan']);
+  await row('My poster').getByText(/Picture · You/).waitFor(); await row('Which one').getByText(/Task · Arda/).waitFor();
+  assert.equal(await main.getByRole('button', { name: 'Share', exact: true }).count(), 0, 'A learner has no Share'); assert.equal(await p.locator('.pp-pan').count(), 0);
+  await row('Poster plan').getByRole('button', { name: 'More for Poster plan' }).click(); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), ['Show in the chat']); await p.keyboard.press('Escape');
+  assert.equal(await row('Poster plan').getByRole('link').getAttribute('href'), '/doc/sd-plan');
+  if (axe) await axe(p, 'Shared materials for a learner', out); await p.mouse.move(700, 800); await shot('9-learner-screen');
+  const dark = async (name) => { await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); if (axe) await axe(p, name + ', dark', out); await shot(name); await p.evaluate(() => { delete document.documentElement.dataset.theme; }); };
+  await dark('10-learner-screen-dark');
+  await row('My poster').getByRole('button').first().click(); await p.getByRole('dialog', { name: 'Picture: My poster' }).waitFor(); await p.keyboard.press('Escape');
+  await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot('11-learner-phone'); await dark('12-learner-phone-dark');
+  await row('Which one').getByRole('button').first().click(); await p.waitForURL(/m=lm-task/); await p.locator('[data-mid="lm-task"]').waitFor(); await shot('13-learner-phone-chat');
+  // A chat with nothing in it yet but words.
+  await p.evaluate((id) => { const a = JSON.parse(localStorage.mockfs); for (const k of Object.keys(a)) if (k.startsWith(`chats/${id}/msgs/lm-`)) delete a[k]; localStorage.mockfs = JSON.stringify(a); }, demo.miaChat);
+  await p.goto(`${base}/people?c=${demo.miaChat}&tab=shared`); await p.getByText('Things your teacher sends you will be here.').waitFor(); if (axe) await axe(p, 'Nothing shared, for a learner', out); await shot('14-learner-phone-nothing');
+  await p.goto(`${base}/dev.html?as=teacher`); await p.waitForFunction(() => !!window.__mockDone && sessionStorage.getItem('mockuid') === 'teacher1', null, { timeout: 30000 });
+
   // ---- a phone: one pane at a time, with no handles
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${base}/people?c=${demo.lenaChat}&tab=shared`); await row('Which one').waitFor();
   assert.equal(await p.locator('.panel-toggle').count(), 0); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Nothing scrolls sideways on a phone');
