@@ -3,12 +3,12 @@ import { lessMotion } from './motion';
 
 // Menus, windows and notices close with a short fade (src/motion.css, --t-leave). The real one goes at
 // once, exactly as before: its keys, its focus and what is under it never wait. What fades is a picture of
-// it that nobody can click, reach or hear, and the next key, press or thing that opens takes that away.
+// it that nobody can click, reach or hear, and the next key, press, file dragged in or thing that opens takes that away.
 
 let shown = 0;
 const pictures = new Set<HTMLElement>();
 const clear = () => { for (const p of [...pictures]) { pictures.delete(p); p.remove(); } };
-if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown'] as const) window.addEventListener(type, clear, true);
+if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'dragenter', 'drop'] as const) window.addEventListener(type, clear, true);
 
 // `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.
 const NOT = 'iframe, video, audio, object, embed';

@@ -62,11 +62,14 @@ export function ownTouch(target: Element | null, root: Element): boolean {
   }
   return false;
 }
-/** The tap a browser may still make of a finger that moved something. */
+/** The tap a browser may still make of a finger that moved something. Only that one: the next finger down is a new tap, and
+    what the app presses itself (the next picture) always counts, however late a busy phone gets round to it. */
 function noTap() {
-  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+  const stop = (e: Event) => { if (!e.isTrusted) return; e.preventDefault(); e.stopPropagation(); };
+  const over = () => { window.removeEventListener('click', stop, true); window.removeEventListener('pointerdown', over, true); };
   window.addEventListener('click', stop, true);
-  window.setTimeout(() => window.removeEventListener('click', stop, true), 60);
+  window.addEventListener('pointerdown', over, true);
+  window.setTimeout(over, 60);
 }
 const on = (list: [string, (e: never) => void][], to: EventTarget, opts?: AddEventListenerOptions) => {
   for (const [k, f] of list) to.addEventListener(k, f as EventListener, opts);
