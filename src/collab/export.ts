@@ -312,8 +312,10 @@ export async function printDoc(json: JSONContent, title: string, o: ExportOpts =
   const w = window.open('', '_blank');
   if (!w) return void tell('Your browser stopped the page to print from opening. Allow pop-ups for ELT Suite, then print again.');
   // A long document takes a while to lay out: the new page says so instead of staying empty.
-  w.document.write('<!doctype html><title>Getting it ready to print…</title><p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting it ready to print…</p>');
-  w.document.close();
+  if (w.document.body) {
+    w.document.title = 'Getting it ready to print…';
+    w.document.body.innerHTML = '<p role="status" style="font:16px/1.5 system-ui,sans-serif;color:#66615b;text-align:center;margin:30vh 24px 0">Getting it ready to print…</p>';
+  }
   // The words are on the page before the work starts.
   await new Promise((r) => setTimeout(r, 30));
   try { await writePages(w, json, title, o, liveRoot); } catch (e) {

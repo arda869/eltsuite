@@ -140,6 +140,17 @@ try {
       await t.evaluate(() => { window.__open = window.open; window.open = () => null; });
       await pick(t, 'File', 'Print'); await t.getByText('Your browser stopped the page to print from opening.').waitFor();
     },
+    'on the start page and in the File menu, what is done shows at once': async () => {
+      await fresh('Start page', P('Words.')); await t.goto(base + '/collab'); const row = () => t.locator('.af-row, .af-card, [data-pick]').filter({ hasText: /Start page|New name/ }).first();
+      await row().waitFor(); const slow = (n, code) => faults('mockfs-faults', ...['update', 'transaction'].map((op) => ({ op, path: '', count: n, delay: 1500, ...(code ? { code } : {}) })));
+      await row().click({ button: 'right' }); await t.getByRole('menuitem', { name: 'Rename' }).click(); await t.getByRole('dialog').getByRole('textbox').fill('New name'); await slow(1); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
+      assert.match(await row().innerText(), /New name/, 'the new name is there before it is kept'); await t.waitForTimeout(1900);
+      await slow(1, 'unavailable'); await row().click({ button: 'right' }); await t.getByRole('menuitem', { name: 'Delete' }).click(); await t.waitForTimeout(300);
+      assert.equal(await row().count(), 0, 'gone at once'); await t.locator('.undo-toast', { hasText: 'Deleted “New name”.' }).waitFor();
+      await t.getByText('We couldn’t delete “New name” just now.').waitFor(); await t.locator('.ask-scrim').getByRole('button').last().click();
+      assert.equal(await row().count(), 1, 'back, because it could not be kept'); assert.equal(await t.locator('.undo-toast').count(), 0);
+      await faults('mockfs-faults'); await t.waitForTimeout(300);
+    },
     'sharing that isn’t saved says so, and Undo gives access back': async () => {
       const id = await fresh('Sharing', P('Words.')); await share(id, 't-lena', 'edit', 'Lena Park'); await t.waitForTimeout(300);
       await t.getByRole('button', { name: 'Share', exact: true }).click(); const role = t.getByLabel('What Lena Park can do');
