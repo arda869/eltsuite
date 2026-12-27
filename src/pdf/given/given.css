@@ -1,0 +1,61 @@
+/* A PDF given to a class: the pen over its pages, the learner's page, and the teacher's list and marking. */
+.gv-pen { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.gv-pen.on { pointer-events: auto; touch-action: none; cursor: crosshair; }
+.gv-pen.on[data-tool='erase'] { cursor: cell; }
+.gv-ink { position: absolute; overflow: visible; pointer-events: none; }
+.gv-ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+.gv-card { width: 100%; max-width: 1100px; margin: 16px auto 32px; display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--hair-strong); border-radius: 16px; }
+.gv-head { position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; border-bottom: 1px solid var(--hair-strong); border-radius: 16px 16px 0 0; background: linear-gradient(color-mix(in srgb, var(--accent) 8%, var(--paper)), var(--paper)); }
+.gv-what { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gv-what strong { color: var(--accent-strong); font-size: 15px; overflow-wrap: anywhere; }
+[data-theme='dark'] .gv-what strong, [data-theme='dark'] .gv-what .late { color: var(--ink); }
+.gv-what span { color: var(--muted); font-size: 13px; }
+.gv-what .late { color: var(--accent-strong); font-weight: 700; }
+.gv-tools { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+.gv-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.gv-tools button.one { width: 36px; padding: 0; }
+.gv-tools button.on { background: var(--paper); box-shadow: 0 1px 3px rgb(0 0 0 / .14); font-weight: 700; }
+.gv-tools button:disabled { opacity: .4; cursor: default; }
+.gv-end { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.gv-count { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.gv-in { height: 36px; background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.gv-more { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--hair-strong); }
+.gv-say { margin: 12px 24px 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.gv-page { padding: 24px; }
+.gv-page .pdf-block { margin: 0; }
+
+.gv-give { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: 12px; }
+.gv-give .field { display: flex; flex-direction: column; gap: 4px; }
+.gv-give input[type='date'] { max-width: 200px; height: 36px; }
+
+.gv-learners { display: flex; flex-direction: column; gap: 12px; }
+.gv-cls { margin: 0 0 4px; font-size: 16px; }
+.gv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gv-list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.gv-list button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.gv-list button.on { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.gv-list button:disabled { cursor: default; }
+.gv-list b { display: block; font-size: 14px; }
+.gv-list small { font-size: 12.5px; color: var(--muted); }
+.gv-list small.in { color: var(--accent-text); font-weight: 700; }
+.gv-whose { margin: 0; font-weight: 700; }
+.gv-stamp.on, .pds-big.on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); border-color: var(--accent); }
+
+.gv-over { position: absolute; inset: 0; z-index: 8; display: flex; background: #ecebe8; border-radius: inherit; }
+[data-theme='dark'] .gv-over { background: var(--bg); }
+.gv-over > .gv-page { flex: 1; overflow: auto; }
+.gv-over .pdf-block { max-width: 860px; margin: 0 auto 64px; }
+.gv-pill { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; border-radius: 12px; background: #2b2925; color: #fff; font-size: 14px; }
+.gv-pill button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #4d4a45; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
+
+@media (max-width: 700px) {
+  .gv-card { margin: 0; border-width: 0; border-radius: 0; }
+  .gv-head { padding: 12px 16px; border-radius: 0; }
+  .gv-tools { flex: 1 1 100%; order: 3; justify-content: space-between; }
+  .gv-tools button { height: 44px; padding: 0 8px; }
+  .gv-tools button.one { width: 44px; }
+  .gv-in { height: 44px; }
+  .gv-more { padding: 8px 16px; }
+  .gv-page { padding: 12px 0; }
+}

@@ -500,6 +500,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
+  // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
+  if (name === 'givePdfToClass') {
+    const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);
+    const readPdf = async (chunks: string[]) => { const parts = chunks.map((c) => fromBase64(c)), all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return readPdfWith(await pdf.pdfjs(), all); };
+    try { return { data: await givePdf({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d, readPdf } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
+  }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };

@@ -32,6 +32,7 @@ import type { SpeakingConfig } from '../speaking/types';
 import { useCiteStyle } from '../lib/citeContext';
 import { inText, orderFor, reference, refsTitle, type Source } from '../lib/cite';
 import { PdfStack, toStack } from '../pdf/PdfStack';
+import { OnPdf } from '../pdf/given/onPdf';
 import { InkSvg, MARK_COLORS, ShapeSvg, answerSize, boxClass, boxStyle } from '../pdf/PdfNodes';
 import { AnswerField } from '../pdf/AnswerField';
 import { answerIn, hasAnswers } from '../pdf/answerBox';
@@ -345,6 +346,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   // Sub-tasks opened so far (by their id), and every sub-task of this task in order.
   const openSubs = useOpenSubs();
   const subs = useMemo(() => subTasksOf(content), [content]);
+  const onPdf = useContext(OnPdf);
   // Covered pictures: boxes opened here. On the teaching screen the teacher's boxes open for the
   // whole class; learners then see what the teacher has opened.
   const [covers, setCovers] = useState<Record<string, number[]>>({});
@@ -1179,6 +1181,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   );
                 })}
               </div>
+              {onPdf?.(pages)}
             </PdfStack>
             {notes}
             {said2.map((q) => <Fragment key={q.attrs!.id}>{writing(q, `${key}-said-${q.attrs!.id}`)}</Fragment>)}

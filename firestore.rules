@@ -534,6 +534,8 @@ service cloud.firestore {
                   && get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId
                      in get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('allowed', []))
               || (docId == 'key' && memberHere() && learnerMayOpenItem(classId, itemId)
+                  // A PDF given to a class: its answers never reach a learner (functions/learning/give-pdf-core.js).
+                  && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('givenPdf', false) != true
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('hidden', false) == false
                   && get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('locked', false) == false
                   && (get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)/tasks/$(taskId)).data.get('restricted', false) == false
@@ -943,6 +945,22 @@ service cloud.firestore {
         allow update: if teachesClass(classId)
           || (memberOf(classId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acks'])
               && request.resource.data.acks.diff(resource.data.get('acks', {})).affectedKeys().hasOnly([get(/databases/$(database)/documents/users/$(request.auth.uid)).data.learnerId]));
+      }
+
+      // The red pen on a learner's copy of a PDF. A teacher's marks wait in penMarks, which no learner reads, until
+      // they give the copy back: then penGiven has them, for that learner only.
+      match /penMarks/{id} {
+        allow read: if viewsClass(classId);
+        allow create, update: if teachesClass(classId) && request.resource.data.keys().hasOnly(['learnerUid', 'learnerId', 'itemId', 'taskId', 'lines', 'updatedAt', 'by'])
+          && request.resource.data.lines is string && request.resource.data.lines.size() < 900000;
+        allow delete: if teachesClass(classId);
+      }
+      match /penGiven/{id} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && id.matches('.*_' + request.auth.uid));
+        allow create, update: if teachesClass(classId) && id == request.resource.data.taskId + '_' + request.resource.data.learnerUid
+          && request.resource.data.keys().hasOnly(['learnerUid', 'learnerId', 'itemId', 'taskId', 'lines', 'at', 'by'])
+          && request.resource.data.lines is string && request.resource.data.lines.size() < 900000;
+        allow delete: if teachesClass(classId);
       }
 
       // Annotations on task text and on long answers

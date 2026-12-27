@@ -23,12 +23,13 @@ export function useCopies(of: CopyOf | null, titles: Record<number, string>, rea
   // Why a part of the header or footer isn’t on every page.
   const why = of && !header.over ? whyNot(noRoom({ ...header, pages: of.pages.map((_, i) => i).filter((i) => !gone.includes(i) && (!header.pages || header.pages.includes(i))) }, of.pages, edges), count - gone.length) : [];
   // In a lesson learners write on the page: each gap is an answer box, with the word that was there as its right answer.
+  const kept = () => { const keep = of?.pages.map((_, i) => i).filter((i) => !gone.includes(i)) ?? []; return keep.length ? keep : [0]; };
   const boxes = async () => {
     if (!of) return [];
-    const keep = of.pages.map((_, i) => i).filter((i) => !gone.includes(i)), pages = keep.length ? keep : [0], here = (of.editor.getJSON().content?.[0]?.content ?? []).filter((b) => answerIn(b) && pages.includes(Number(b.attrs?.page) || 0));
+    const pages = kept(), here = (of.editor.getJSON().content?.[0]?.content ?? []).filter((b) => answerIn(b) && pages.includes(Number(b.attrs?.page) || 0));
     return [...await gapBoxes(of.file, of.edits, pages, of.pages, newId), ...here.map((b) => ({ ...b, attrs: { ...b.attrs, page: pages.indexOf(Number(b.attrs?.page) || 0) } }))];
   };
-  return { ...m, boxes, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
+  return { ...m, boxes, kept, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
 }
 export type CopiesState = ReturnType<typeof useCopies>;
 

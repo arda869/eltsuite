@@ -6,6 +6,10 @@ import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
 import { GeneralAccess } from '../components/ShareShell';
 import { SharePeople } from '../components/SharePeople';
+import { GiveToClass } from '../pdf/given/GiveToClass';
+import { canGive, useGiven } from '../pdf/given/given';
+import { shortDay } from '../pdf/given/words';
+import { useTeacherClasses } from '../lib/coteach';
 import { copiesOfDoc } from '../lib/emailCopies';
 import { MessagesButton } from '../components/MessagesButton';
 import { SchwaSpot } from '../schwa/SchwaSpot';
@@ -290,9 +294,16 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
   const live = useSharedDoc(d.id) ?? d;
   const orgOnly = live.kind === 'doc' && !!org && (org.outside === 'org' || org.policy?.docLinks === 'org');
   const allowedTeacherIds = orgOnly ? new Set(Object.keys(org.teachers ?? {})) : undefined;
+  // A PDF open on the screen can be given to a class: each learner answers a copy of their own.
+  const me = auth.currentUser?.uid, gives = live.kind === 'pdf' && canGive(live.id) && (live.owner === me || live.members?.[me ?? '']?.role === 'edit');
+  const { classes: mine } = useTeacherClasses(gives ? me : null), was = useGiven(live.id, gives), [cls, setCls] = useState<{ id: string; name: string } | null>(null), [said, setSaid] = useState('');
   const check = (people: Person[]) => { if (allowedTeacherIds && people.some((p) => p.role === 'teacher' && !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.'); };
+  const names = new Map((mine ?? []).map((c) => [c.id, c.name]));
+  if (cls) return <GiveToClass fileId={live.id} title={live.title} cls={cls} onBack={() => setCls(null)} onGiven={(t) => { setCls(null); setSaid(t); }} />;
   return (
     <SharePeople
+      classes={gives ? { list: (mine ?? []).filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name })), onPick: setCls } : undefined}
+      more={said && <p className="s2-msg" role="status">{said} See who has done it under Learners, beside the PDF.</p>}
       roles={rolesFor(live.kind)}
       teachersOnly={!['doc', 'pdf', 'file'].includes(live.kind)}
       itemName={live.title}
@@ -300,7 +311,7 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
       ownerName={live.ownerName}
       members={live.members ?? {}}
       allowedTeacherIds={allowedTeacherIds}
-      extra={Object.entries(live.classes ?? {}).map(([k, c]) => ({ k, name: c.name, about: `Whole class, in a lesson · ${ROLES.find((r) => r.k === c.role)?.label.toLowerCase()}` }))}
+      extra={[...(was ?? []).map((g) => ({ k: g.id, name: names.get(g.classId) ?? 'Your class', about: `Each learner answers a copy${g.due ? ` · Hand in by ${shortDay(g.due)}` : ''}` })), ...Object.entries(live.classes ?? {}).map(([k, c]) => ({ k, name: c.name, about: `Whole class, in a lesson · ${ROLES.find((r) => r.k === c.role)?.label.toLowerCase()}` }))]}
       accessPanel={live.kind === 'doc' ? <DocumentLinkAccess d={live} org={org} /> : undefined}
       onShare={async (people, role) => { check(people); await shareWith(live, people, role); }}
       onTell={(people, note, me, copy) => sendDocInChat(live, me, people, note, copy)}

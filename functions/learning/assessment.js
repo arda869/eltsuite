@@ -203,9 +203,15 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       tx.update(answerRef, scope ? sharedFields(answer.data(), kept, result, run, i.due) : handInFields(answer.data(), result, now, i.due, questions, responses, i.type === 'practice', forms));
       kept?.clear();
     }
+    // A PDF given to a class: the answers never leave the server. The learner is told which of theirs are right.
+    if (t.givenPdf) return { key: null, checked: true, right: rightOnes(questions, key, scored) };
     return { key, checked: true };
   });
 }
+const rightOnes = (questions, key, responses) => Object.fromEntries(questions.flatMap(q => {
+  const score = key[q.id]?.ungraded ? null : scoreQuestion(key[q.id], responses[q.id]);
+  return score?.max > 0 ? [[q.id, score.got === score.max]] : [];
+}));
 
 // A group's shared copy of a task, taught live (src/lib/copyStore.ts): checking it closes the copy for the
 // whole group and gives each of them the key. Nobody's own answers are read or changed. The whole class's
@@ -222,7 +228,7 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
   const [member, item, task] = await Promise.all([root.collection('members').doc(uid).get(), itemRef.get(), taskRef.get()]);
   if (!member.exists || !item.exists || !task.exists) throw denied();
   const i = item.data(), t = task.data();
-  if (i.hidden || i.locked || t.hidden || t.locked || t.kind === 'section' || i.type === 'exam' || t.exam
+  if (i.hidden || i.locked || t.hidden || t.locked || t.givenPdf || t.kind === 'section' || i.type === 'exam' || t.exam
       || (t.restricted && !(t.allowed ?? []).includes(member.get('learnerId')))) throw denied();
   if (!await topicLetsIn(root, item, now)) throw denied();
   const at = realtime.ref(`copies/${classId}/${t.family ?? taskId}`);

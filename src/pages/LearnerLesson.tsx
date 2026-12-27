@@ -3,6 +3,7 @@ import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
+import { GivenPdfLearner } from '../pdf/given/LearnerPdf';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
@@ -952,6 +953,7 @@ export function LearnerLesson() {
     if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' } }));
   }, [current]);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
+  if (item?.givenPdf) return <GivenPdfLearner key={item.id} c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
     if (!before.list.some((a) => a.itemId === itemId)) {

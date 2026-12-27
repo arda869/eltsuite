@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Art } from '../Art';
 import { shortLink } from '../shortLink';
 import type { Editor } from '@tiptap/core';
@@ -17,16 +18,18 @@ import { Ic, Panel, Seg, Switch, type IconName } from './ui';
 
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
-export function Resting({ tab, setTab, pages, comments, onClose }: { tab: 'pages' | 'comments'; setTab: (t: 'pages' | 'comments') => void; pages: PagesProps; comments: CommentsProps; onClose?: () => void }) {
+export type SideTab = 'pages' | 'learners' | 'comments';
+export function Resting({ tab, setTab, pages, comments, learners, onClose }: { tab: SideTab; setTab: (t: SideTab) => void; pages: PagesProps; comments: CommentsProps; /** Once it is given to a class. */ learners?: ReactNode; onClose?: () => void }) {
   const open = comments.talk.list.filter((c) => !c.done && !c.parent).length;
   return (
     <section className="pds-panel rest" aria-label="Pages and comments">
       <header role="tablist" aria-label="Pages and comments">
         <button type="button" role="tab" id="pds-tp" aria-controls="pds-tabp" aria-selected={tab === 'pages'} className={tab === 'pages' ? 'on' : ''} onClick={() => setTab('pages')}>Pages</button>
+        {learners && <button type="button" role="tab" id="pds-tl" aria-controls="pds-tabp" aria-selected={tab === 'learners'} className={tab === 'learners' ? 'on' : ''} onClick={() => setTab('learners')}>Learners</button>}
         <button type="button" role="tab" id="pds-tc" aria-controls="pds-tabp" aria-selected={tab === 'comments'} className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments{open > 0 && <i>{open}</i>}</button>
         {onClose && <><span className="qb-grow" /><button type="button" className="pds-ib" aria-label="Close the panel" onClick={onClose}><Ic n="close" size={16} /></button></>}
       </header>
-      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'pages' ? 'pds-tp' : 'pds-tc'} tabIndex={0}>{tab === 'pages' ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
+      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'comments' ? 'pds-tc' : tab === 'learners' && learners ? 'pds-tl' : 'pds-tp'} tabIndex={0}>{tab === 'learners' && learners ? learners : tab !== 'comments' ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
     </section>
   );
 }
