@@ -70,9 +70,16 @@ export const matchOptions = (rights: string[], extras: string[], id: string): st
   shuffle([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
 
 export function hasUnresolvedActivities(content?: JSONContent | null): boolean {
-  return !!content && ((content.type==='communicativeActivity'&&!!content.attrs?.sealed)||!!content.content?.some(hasUnresolvedActivities));
+  return !!content && ((['communicativeActivity','pdfBox'].includes(content.type??'')&&!!content.attrs?.sealed)||!!content.content?.some(hasUnresolvedActivities));
 }
 
+/** A box on a PDF's page that is part of the answer key. */
+const teachersBox = (n: JSONContent) => n.type === 'pdfBox' && !!n.attrs?.key && !n.attrs.sealed;
+/** Such a box is still in what learners' browsers are sent: a task saved before these boxes were kept apart. */
+export const showsTeachersBox = (n?: JSONContent | null): boolean => !!n && (teachersBox(n) || !!n.content?.some(showsTeachersBox));
+/** The same content without the boxes kept apart, for a place with nowhere to keep them (a chat). */
+export const withoutSealedBoxes = (n: JSONContent): JSONContent => n.content ? { ...n, content: n.content.filter((c) => !(c.type === 'pdfBox' && c.attrs?.sealed)).map(withoutSealedBoxes) } : n;
+const printOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length.toString(36); };
 export const splitWords = (s: string) => s.trim().split(/\s+/).filter(Boolean);
 /** How many words someone wrote. A dash or another mark on its own is not one. */
 export const countWords = (s: string) => splitWords(s).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
@@ -97,6 +104,12 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
       // All cards and picture versions remain in a teacher-only document. The live
       // service distributes only the version each learner is allowed to receive.
       return { type: n.type, attrs: { id, kind: a.kind, instruction: a.instruction ?? '', sealed: true }, content: [] };
+    }
+    // “Only teachers see it”: the box stays in the teachers' document. Learners' browsers are only told that one is there.
+    if (teachersBox(n) && !keepActivities) {
+      const sealed = 'box-' + printOf(JSON.stringify(n));
+      activities[sealed] = structuredClone(n);
+      return { type: n.type, attrs: { page: a.page ?? 0, key: true, sealed }, content: [{ type: 'paragraph' }] };
     }
     // An asset still to be made: learners get nothing of the brief (the placeholder shows nothing to them).
     if (n.type === 'mediaBrief' && id) {
@@ -264,6 +277,7 @@ export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
     const a = n.attrs ?? {};
     const k = a.id ? key[a.id] : undefined;
     if (n.type === 'communicativeActivity' && k?.kind === 'activity') return structuredClone(k.node);
+    if (n.type === 'pdfBox' && a.sealed) { const box = key[a.sealed]; return box?.kind === 'activity' ? structuredClone(box.node) : out; }
     if (n.type === 'mediaBrief') return k?.kind === 'brief' ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === 'picture' && k?.kind === 'brief') out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {

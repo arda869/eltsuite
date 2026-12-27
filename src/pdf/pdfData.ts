@@ -135,7 +135,7 @@ export async function loadPdf(src: string, classId = '', rev = 0): Promise<Uint8
 export function forgetPdf(src: string) {
   for (const k of [...cache.keys()]) if (k === src || k.startsWith(src + '#') || k.endsWith('/' + src)) cache.delete(k);
 }
-export async function filePdfInfo(id: string): Promise<{ pages: PageSize[] } | null> {
+export async function filePdfInfo(id: string): Promise<{ pages: PageSize[]; rev?: number } | null> {
   const s = await getDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'));
-  return s.exists() ? (s.data() as { pages: PageSize[] }) : null;
+  return s.exists() ? (s.data() as { pages: PageSize[]; rev?: number }) : null;
 }

@@ -1,3 +1,4 @@
+import { answerIn } from '../pdf/answerBox';
 import { officeWords } from './officeWords';
 import { fieldMarks } from '../collab/running';
 import { fieldText } from '../collab/merge/fill';
@@ -616,12 +617,22 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
         const pages = Array.isArray(a.pages) ? a.pages : [];
         for(let i=0;i<pages.length;i++) {
           const page = (Number(a.first) || 0) + i + 1;
+          // Answer boxes are places on the page itself, so on paper they are drawn there and not asked again under it.
+          // With answers to show (a learner's own, or the key's on a slide) they are listed under the page.
+          const places: object[] = [], onPage = new Set<JSONContent>();
+          if (a.src && !t.mine && !t.keyed) for (const c of node.content ?? []) {
+            const one = Number(c.attrs?.page || 0) === i ? answerIn(c) : null;
+            if (!one) continue;
+            const kept = cur; cur = []; walk(c); cur = kept;
+            const { x, y, w, h } = c.attrs!;
+            onPage.add(c); places.push({ type: 'pdfAnswer', x, y, w, h, writing: one.type === 'writing', n: numbering.listed.has(one.attrs!.id) ? 0 : n });
+          }
           if (a.src) {
             const src = 'pdf-page:'+page+':'+a.src;
-            const drawings = (node.content || []).filter(c => (['pdfMark','pdfInk','pdfShape'].includes(c.type || '') || (c.type === 'pdfBox' && c.attrs?.art && !c.attrs.key)) && Number(c.attrs?.page || 0) === i).map(c => ({type:c.type,...c.attrs}));
+            const drawings = (node.content || []).filter(c => (['pdfMark','pdfInk','pdfShape'].includes(c.type || '') || (c.type === 'pdfBox' && c.attrs?.art && !c.attrs.key)) && Number(c.attrs?.page || 0) === i).map(c => ({type:c.type,...c.attrs}) as object).concat(places);
             cur.push({kind:'p',runs:[{pic:{src,key:drawings.length ? src+'#'+JSON.stringify(drawings) : src,size:'full',label:'',alt:'Page '+page}}]});
           }
-          node.content?.filter(c => c.type === 'pdfBox' && !c.attrs?.key && Number(c.attrs?.page || 0) === i).forEach(c=>walk(c));
+          node.content?.filter(c => c.type === 'pdfBox' && !c.attrs?.key && !onPage.has(c) && Number(c.attrs?.page || 0) === i).forEach(c=>walk(c));
         }
         if (!pages.length) {
           cur.push({kind:'note',text:'Open the attached PDF in ELT Suite.'});

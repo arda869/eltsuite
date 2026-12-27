@@ -6506,10 +6506,52 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-stack.tool-text, .pdf-stack.tool-text .pdf-page { cursor: text; }
 .pdf-stack.tool-mark, .pdf-stack.tool-mark .pdf-page { cursor: crosshair; }
 .pdf-box { position: absolute; box-sizing: border-box; min-height: 28px; padding: 6px 10px; border-radius: 8px; font: 15px/1.5 var(--serif); color: #23211d; }
+/* Boxes are the size of the page they are on: they get narrower and lower with it, in a lesson as in the PDF app. */
+.pdf-box { width: var(--pdf-w) !important; transform: scale(calc(var(--pdf-k, 1) * var(--pdf-col, 1))); transform-origin: 0 0; }
 .pdf-box.tone-paper { background: rgba(255, 255, 255, .96); box-shadow: 0 0 0 1px rgba(0, 0, 0, .12), 0 6px 16px -8px rgba(0, 0, 0, .3); }
 .pdf-box.tone-note { background: #fff4b8; box-shadow: 0 6px 16px -8px rgba(120, 90, 0, .5); }
 .pdf-box.tone-clear { background: transparent; }
 .pdf-box.tone-clear:hover, .pdf-box.tone-clear.on { box-shadow: 0 0 0 1px dashed rgba(0, 0, 0, .25); outline: 1px dashed rgba(0, 0, 0, .3); }
+/* Answer boxes: a slim box on the page's own gap, or a tall one to write several lines in. */
+.pdf-box.is-answer { min-height: 0; padding: 0; border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px #cfcac3; }
+.pdf-layer .pdf-box.is-answer:focus-within { box-shadow: 0 0 0 3px var(--accent); }
+.pdf-ans-in, .pdf-ans-said { box-sizing: border-box; display: block; width: 100%; height: 100%; margin: 0; padding: 0 .55em; border: 0; border-radius: 12px; outline: 0; background: transparent; font-family: var(--hand); line-height: 1.2; color: #2b4c9e; -webkit-text-fill-color: currentColor; opacity: 1; text-overflow: clip; }
+.pdf-ans-in.tall, .pdf-ans-said.tall { padding: .5em .7em; line-height: 1.5; resize: none; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pdf-ans-in::placeholder { font-family: var(--serif); font-size: .8em; color: #8a857d; -webkit-text-fill-color: #8a857d; }
+.pdf-ans-said:not(.tall) { display: flex; align-items: center; gap: .35em; overflow: auto hidden; white-space: nowrap; scrollbar-width: none; }
+.pdf-ans-said > * { flex: none; }
+.pdf-ans-said .ans, .pdf-ans-said .fix, .pdf-ans-said .reveal-ans { margin: 0; font-size: 1em; }
+.pdf-ans-said .ans { color: inherit; }
+.pdf-ans-said .ans.wrong { flex: 0 1 auto; min-width: 1.4em; overflow: auto hidden; scrollbar-width: none; color: #a33a2c; -webkit-text-fill-color: #a33a2c; text-decoration: line-through; text-decoration-thickness: .06em; }
+.pdf-ans-said .fix, .pdf-ans-said .reveal-ans { padding: 0; border: 0; background: none; color: #2f6b45; -webkit-text-fill-color: #2f6b45; font-family: var(--hand); }
+.pdf-ans-said .tick { width: .7em; height: .7em; color: #2f6b45; }
+.pdf-ans-in:disabled { opacity: 1; }
+textarea.pdf-ans-in.tall { position: absolute; inset: 0; width: 100%; height: 100% !important; min-height: 0; max-height: none; }
+.pdf-ans-in:is(:focus, :focus-visible, :hover, :disabled) { border: 0; outline: 0; box-shadow: none; background: transparent; }
+input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
+/* The same box where the teacher makes it: the right answer fills it, and longer ones stay inside. */
+.pdf-box.is-answer .pdf-box-body { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
+.pdf-box.is-answer .gap-node { position: static; }
+.pdf-box.is-answer .gap-node > .grip { display: none; }
+.pdf-box.is-answer .gap-chip.gap-chip { position: absolute; inset: 0; box-sizing: border-box; width: 100%; min-width: 0; padding: 0 10px 0 22px; border: 0; border-radius: 12px; box-shadow: none; font-size: 1em; line-height: 1.2; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.pdf-box.is-answer .gap-chip .gap-in { position: static; width: 100%; max-width: none; height: 100%; padding: 0; border: 0; outline: 0; background: none; font-size: 1em; }
+.pdf-box.is-answer .gap-chip .gap-under { display: none; }
+.pdf-box.is-answer .gap-node::before { position: absolute !important; left: 5px; top: 2px; z-index: 1; }
+.pdf-ans-aim { position: absolute; right: 10px; bottom: 6px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .92); color: #66615b; font: 22px/1.3 var(--sans); pointer-events: none; }
+.pdf-ans-n { position: absolute; right: 100%; top: 0; margin-right: 6px; font-size: 22px; }
+/* Its bar is as large as every other bar, however wide the page is. */
+.pdf-tools ~ .pdf-stack .pdf-box-bar { transform: scale(calc(1 / (var(--pdf-k, 1) * var(--pdf-col, 1)))); transform-origin: 0 100%; }
+.pdf-box.is-answer .node-writing, .pdf-box.is-answer .node-writing :is(.ar-rest, [role=button], .ar-screen, .task-body, .writing-q) { position: absolute; inset: 0; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; }
+.pdf-box.is-answer .writing-q textarea { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 10px 14px 10px 26px; border: 0; background: none; box-shadow: none; resize: none; font-size: 1.1em; }
+.pdf-box.is-answer .writing-q textarea::placeholder { font-size: .8em; }
+.pdf-box.is-answer .writing-q .word-count { display: none; }
+.pdf-box.is-answer .writing-q .q-num { position: absolute; left: 5px; top: 2px; }
+/* On a phone the pages stay wide enough to write on, and move sideways under the finger. */
+@media (max-width: 700px) {
+  .pdf-block.answers { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+  .pdf-block.answers > .pdf-stack { width: 720px; }
+  .pdf-block.answers::after { display: none; }
+}
 .pdf-box-body p { margin: 0 0 4px; }
 .pdf-box-body p:last-child { margin: 0; }
 /* A picture or a QR code on the page: printed as in our worksheets, measured in the page's millimetres. */
@@ -6535,6 +6577,7 @@ button.cd-avatar { border: 0; cursor: pointer; padding: 0; }
 .pdf-x { width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
 .pdf-x:hover { background: var(--surface); color: var(--ink); }
 .pdf-size { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; border-radius: 4px; }
+.pdf-size.both { right: -10px; top: auto; bottom: -10px; width: 24px; height: 24px; border-radius: 6px; cursor: nwse-resize; }
 .pdf-box:hover .pdf-size { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 .pdf-mark { position: absolute; border-radius: 2px; mix-blend-mode: multiply; }
 .pdf-mark.on { outline: 2px solid var(--accent); }

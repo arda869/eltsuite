@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/react';
 import { rehomeActivityPictures } from '../communicative/privatePictures';
 import { noteFeature } from '../discovery/store';
 import { db } from './firebase';
-import { hasUnresolvedActivities, mergeKey, splitKey, type AnswerKey } from './questions';
+import { hasUnresolvedActivities, mergeKey, showsTeachersBox, splitKey, type AnswerKey } from './questions';
 import { activityContentRef, bodyRef, fileLessonOf, keyRef, newSave, rememberKey, taskRef, withActivities, withTakenOut } from './tasks';
 import { mergeTask, printOf, type Merged, type Words } from './taskMerge';
 
@@ -106,4 +106,22 @@ export async function saveTogether(classId: string, itemId: string, taskId: stri
     if (JSON.stringify(out.known.words.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
   }
   return out;
+}
+
+/** A task saved before “Only teachers see it” boxes were kept apart still has them in the learners' copy. They move to the
+ *  teachers' document as soon as a teacher opens the lesson. Nothing else in the task changes, so an open editor keeps its place. */
+export async function keepBoxesApart(classId: string, itemId: string, taskId: string): Promise<void> {
+  if (fileLessonOf(classId)) return;
+  await runTransaction(db, async (tx) => {
+    const now = await read(classId, itemId, taskId, (ref) => tx.get(ref));
+    if (!now || !showsTeachersBox(contentOf(now))) return;
+    const nodes: Record<string, unknown> = { ...now.nodes };
+    const apart = (n: JSONContent): JSONContent => {
+      if (n.type === 'pdfBox' && showsTeachersBox(n)) { const one = splitKey({ type: 'doc', content: [n] }); Object.assign(nodes, one.activities); return one.content.content![0]; }
+      return n.content ? { ...n, content: n.content.map(apart) } : n;
+    };
+    const content = apart(contentOf(now));
+    if (now.task.restricted) tx.set(bodyRef(classId, itemId, taskId), { content }); else tx.update(taskRef(classId, itemId, taskId), { content });
+    tx.set(activityContentRef(classId, itemId, taskId), { nodes });
+  });
 }
