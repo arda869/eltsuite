@@ -39,6 +39,13 @@ checks['a long question to look at again stays on the end card'] = async () => {
     assert.ok(all.every(([l, r]) => l >= c.x && r <= c.r), `${look}, ${size}: the card ends at ${Math.round(c.r)}, the words at ${Math.round(Math.max(...all.map(([, r]) => r)))}`);
   });
 };
+checks['the end card keeps its buttons whole, with room under them'] = async () => {
+  // Out of time with nothing answered: as much to look at again as the card ever has. Then the same with a long question.
+  for (const size of Object.keys(SIZES)) for (const look of LOOKS) for (const items of [SHORT, [LONG, ...SHORT]]) await open({ game: 'double', look, size, items }, async (p) => {
+    for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 610); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700);
+    const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 10 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
+  });
+};
 
 for (const [name, run] of Object.entries(checks).filter(([n]) => process.argv.slice(2).every((w) => n.toLowerCase().includes(w.toLowerCase())))) {
   try { await run(); console.log(`ok   ${name}`); } catch (e) { process.exitCode = 1; console.log(`FAIL ${name}\n     ${e.message.split('\n').slice(0, 6).join('\n     ')}`); }

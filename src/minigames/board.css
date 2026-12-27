@@ -92,3 +92,13 @@
 .mini[data-look='simple'] .mini-switch[aria-checked='true'] i { background: var(--m-solid); }
 .mini[data-look='simple'] .mini-socket { fill: var(--m-off); stroke: none; }
 @media (prefers-reduced-motion: reduce) { .mini-canvas { transition: none; } .mini.is-paused .is-hung .mini-card, .mini > .mini-cover[role='status'] { animation: none; } }
+
+/* The end of a game: Play again is always whole. When there is much to look at again, only that list is moved along. */
+.mini .mini-card.is-end { display: flex; flex-direction: column; }
+.mini .mini-card.is-end > * { flex: none; }
+.mini .mini-card.is-end > .mini-again { flex: 0 1 auto; min-height: 56px; overflow: auto; }
+.mini.is-side .mini-card.is-end { max-width: min(600px, 100%); padding-block: 12px 14px; }
+.mini.is-side .is-end .mini-stars svg { width: 32px; height: 32px; }
+.mini.is-side .is-end h3 { font-size: 26px; }
+.mini.is-side .is-end :is(p, .mini-again) { margin-top: 4px; }
+.mini.is-side .is-end .mini-row { margin-top: 10px; }
