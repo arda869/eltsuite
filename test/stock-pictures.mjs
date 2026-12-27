@@ -175,7 +175,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await guard(s.ctx, s.errors);
       await p.setViewportSize({ width: 1440, height: 900 });
       const openAdd = async () => {
-        await p.getByRole('button', { name: 'Upload a video, picture or sound', exact: true }).click();
+        await p.getByRole('button', { name: 'Choose from My Files', exact: true }).click();
         const win = p.getByRole('dialog', { name: 'Add a video, picture or sound' });
         await win.waitFor();
         return win;

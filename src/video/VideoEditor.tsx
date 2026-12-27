@@ -815,6 +815,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     setFinishing(false);
     if (!engine.current) return;
     let project = p;
+    const credits = creditsOf(p, assets); // before a clip below takes a new name
     say("");
     setAway(false);
     setMaking({ stage: "record", p: 0, seconds: long });
@@ -824,7 +825,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         if (choices.replace && before?.home) {
           const was = mediaAsset(before.home.classId, before.home.mediaId);
           if (project.tracks.some((t) => t.clips.some((c) => c.asset === was))) {
-            const id = await saveAsset(await assetBlob(was), { ...fileMeta, name: before.name, kind: "video", duration: before.duration ?? 0 });
+            const id = await saveAsset(await assetBlob(was), { ...fileMeta, name: before.name, kind: "video", duration: before.duration ?? 0, ...(before.credits?.length ? { credit: before.credits.join("\n") } : {}) });
             const swap = (x: VideoProject) => ({ ...x, tracks: x.tracks.map((t) => ({ ...t, clips: t.clips.map((c) => (c.asset === was ? { ...c, asset: id } : c)) })) });
             project = swap(project);
             past.current = past.current.map(swap);
@@ -839,7 +840,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         setKept(true);
         if (projectRef.current === project) setDirty(false);
       }
-      const made = await makeVideo({ engine: engine.current, project, projectId, credits: creditsOf(project, assets), choices, uid, space: classId || `user:${uid}`, before, progress: (m) => alive.current && setMaking(m) });
+      const made = await makeVideo({ engine: engine.current, project, projectId, credits, choices, uid, space: classId || `user:${uid}`, before, progress: (m) => alive.current && setMaking(m) });
       if (!alive.current) showToast(made.said);
       else {
         setMessage("");

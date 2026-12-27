@@ -157,7 +157,7 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; credits?: string[]; way?: Way }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const ref = doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
@@ -507,7 +507,7 @@ export const changedSince = async (classId: string, mediaId: string, opened: Man
 // blob null: the sound is as it was, and only its words, points or name change. expect: the version this one was made
 // from; when another has been kept since, nothing is changed (ChangedElsewhere).
 export class ChangedElsewhere extends Error { constructor() { super('A newer version of this recording has been kept.'); } }
-export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
+export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; credits?: string[]; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
   const bytes = blob && new Uint8Array(await blob.arrayBuffer());
   const parts = bytes ? Math.max(1, Math.ceil(bytes.length / PART)) : 0;
   const places = placesOf(item);
