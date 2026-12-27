@@ -26,8 +26,9 @@ function push(lesson: string, label: string, undo: () => Promise<void>, ahead = 
     try { await undo(); } catch (e) {
       console.error(e);
       set([...gone.slice(0, here), entry, ...gone.slice(here)]);
+      showUndo('We couldn’t undo that just now. Check your connection and try again.', entry.back);
       if (!ahead) throw e;
-      return showUndo('We couldn’t undo that just now. Check your connection and try again.', entry.back);
+      return;
     }
     undone(entry.back);
   } };
@@ -113,6 +114,14 @@ export function movedWithUndo(classId: string, itemId: string, t: Task, was: Rec
     Object.entries(was).forEach(([id, order], i) => { if (still[i]) b.update(taskRef(classId, itemId, id), { order }); });
     await b.commit();
   }));
+  return () => forget(back);
+}
+
+/** Any other change to a task that shows at once, with its notice: one list, so Undo always takes back the last thing done.
+ *  Gives a way to forget it, if it couldn't be kept. */
+export function changedWithUndo(classId: string, itemId: string, label: string, said: string, undo: () => Promise<void>) {
+  const back = push(lessonKey(classId, itemId), label, undo);
+  showUndo(said, back);
   return () => forget(back);
 }
 

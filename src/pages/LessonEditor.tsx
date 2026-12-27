@@ -64,7 +64,7 @@ import { DraftLine } from '../ai/DraftLine';
 import { aroundOf, putAiChange, type Around } from '../editor/aiChange';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
-import { deleteTaskWithUndo, madeWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { changedWithUndo, deleteTaskWithUndo, madeWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
 import { useAhead } from '../lib/ahead';
 import { placeFor, tasksAhead, type Keep, type TaskStep } from '../lib/taskAhead';
 import type { JSONContent } from '@tiptap/react';
@@ -2020,8 +2020,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     };
     const saved = put(kind);
     // At once, not when the save has come back: Ctrl+Z straight after is about this.
-    showUndo(!kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was));
-    void saved.catch(() => setCopyMsg('We couldn’t save the break just now. Check your connection and try again.'));
+    const forget = changedWithUndo(classId, itemId, kind ? 'Take the break off' : 'Put the break back', !kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was));
+    void saved.catch(() => (forget(), setCopyMsg('We couldn’t save the break just now. Check your connection and try again.')));
   };
   // Where a task's activity prints. Moving it is one step, and Undo (or Ctrl+Z) puts it back.
   const tasksToday = useRef(tasks);
@@ -2029,8 +2029,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const setPaperPlace = (id: string, place: PlaceChoice['on']) => {
     const was = tasksToday.current.find((x) => x.id === id)?.print?.place ?? null;
     const put = (to: PlaceChoice['on'] | null) => setTaskFlags(classId, itemId, id, { print: { ...tasksToday.current.find((x) => x.id === id)?.print, place: to } });
-    void put(place).then(() => showUndo(place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was)))
-      .catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
+    const saved = put(place), forget = changedWithUndo(classId, itemId, 'Move the activity back', place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was));
+    void saved.catch(() => (forget(), setCopyMsg('We couldn’t save that just now. Check your connection and try again.')));
   };
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined }, sheet && mode === 'edit');
   // In the Paper view, with a task selected and not while typing: Ctrl+Shift+Enter starts it in the
