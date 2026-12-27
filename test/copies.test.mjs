@@ -53,7 +53,12 @@ test('the lesson that is copied is as it should be', async () => {
   assert.equal(t.restricted, true); assert.equal(t.content, null); forMia((await whole(C, L, some)).content); same(before.content);
 });
 test('Duplicate on a task', async () => {
-  const [a, b] = await copy.duplicateTask(C, L, [mixed, some]), one = await whole(C, L, a);
+  const got = await tasksOf(C, L), rows = [mixed, some].map((id) => ({ id, ...got.find((t) => t.anchor === id || t.title === (id === mixed ? 'Mixed' : 'For Mia')) }));
+  const copies = copy.copiesOf(C, L, rows, 0.5), [a, b] = copies.to;
+  // What the list shows at once is where the copy is then kept.
+  assert.deepEqual(copies.tasks.map((t) => [t.id, t.title, t.order]), [[a, 'Mixed (copy)', 0.5], [b, 'For Mia (copy)', 0.5]]);
+  await copy.duplicateTask(C, L, copies); const one = await whole(C, L, a);
+  assert.deepEqual([one.title, one.order], ['Mixed (copy)', 0.5]);
   same(one.content); fresh(one.content); forMia((await whole(C, L, b)).content);
 });
 test('a task copied to another lesson or class', async () => {

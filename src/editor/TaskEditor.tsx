@@ -21,7 +21,8 @@ import { OwnAiWindow } from './OwnAiWindow';
 import { imageToData } from '../lib/flash';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
-import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
+import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Selection } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
 import { createPortal } from 'react-dom';
 import { keyHint } from '../lib/keys';
@@ -781,6 +782,27 @@ function toolbarKeys(e: React.KeyboardEvent<HTMLDivElement>, editor: Editor) {
   }
 }
 
+// What is copied is what was chosen: words from a table cell, a box or a picture's description, without the table, box or
+// picture around them. Its first and last lines stay open, so words go into a sentence rather than onto lines of their own.
+function copied(sel: Selection): Slice {
+  if (!(sel instanceof TextSelection)) return new Slice(sel.content().content, 0, 0);
+  const { $from, $to } = sel, doc = $from.doc;
+  let d = $from.sharedDepth($to.pos);
+  // As far out as it has to go to stand in a task by itself: rows need their table, list items their list.
+  let content = Fragment.empty;
+  for (; ; d--) {
+    content = $from.node(d).slice($from.pos - $from.start(d), $to.pos - $from.start(d)).content;
+    if ($from.node(d).inlineContent) {
+      const line = Fragment.from($from.node(d).copy(content));
+      content = doc.type.contentMatch.matchFragment(line) ? line : Fragment.from(doc.type.schema.nodes.paragraph.create(null, content));
+      break;
+    }
+    if (!d || doc.type.contentMatch.matchFragment(content)) break;
+  }
+  const line = (n: PMNode | null) => (n?.isTextblock && !n.type.spec.isolating ? 1 : 0);
+  return new Slice(content, line(content.firstChild), line(content.lastChild));
+}
+
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
@@ -949,14 +971,14 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   function copyOut(view: EditorView, e: ClipboardEvent, cut: boolean) {
     const sel = view.state.selection;
     if (sel.empty || !e.clipboardData) return false;
-    const slice = sel.content();
+    const slice = copied(sel);
     const ed = editorRef.current;
     if (!ed) return false;
     const html = getHTMLFromFragment(slice.content, ed.schema);
     const json = (slice.content.toJSON() ?? []) as JSONContent[];
     // Elements are written so that they paste back; words alone are copied as they always were.
     const text = teacherRef.current && hasElement(json) ? asText(json, classRef.current) : slice.content.textBetween(0, slice.content.size, '\n', ' ');
-    e.clipboardData.setData('text/html', clipHtml({ v: 1, space: classRef.current, content: json }, html, text));
+    e.clipboardData.setData('text/html', clipHtml({ v: 1, space: classRef.current, content: json, open: [slice.openStart, slice.openEnd] }, html, text));
     e.clipboardData.setData('text/plain', text);
     e.preventDefault();
     if (cut) view.dispatch(view.state.tr.deleteSelection());
@@ -976,7 +998,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         return;
       }
     }
-    ed.chain().focus().insertContent(content.map(freshIds)).run();
+    if (!clip.open || !(clip.open[0] || clip.open[1])) return void ed.chain().focus().insertContent(content.map(freshIds)).run();
+    ed.chain().focus().command(({ tr, state }) => { tr.replaceSelection(new Slice(Fragment.fromJSON(state.schema, content.map(freshIds)), ...clip.open!)).scrollIntoView(); return true; }).run();
   }
   async function pastePictures(files: File[]) {
     const ed = editorRef.current;
