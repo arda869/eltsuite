@@ -39,7 +39,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
   /** Adds it to the lesson, and its last step before the sound itself waits `delay`, then is refused if there is a `code`. */
   const addSlowly = async (s, d, fault) => {
     await s.p.evaluate((fault) => { const t = setInterval(() => { const at = Object.entries(JSON.parse(localStorage.getItem('mockfs'))).find(([k, v]) => k.includes('/media/') && v.coming)?.[0]; if (!at) return; clearInterval(t); sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: at.replace('/media/', '/mediaScripts/'), count: 1, ...fault }])); }, 20); }, fault);
-    await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached' });
+    await main(d, 'Add to the task').click(); await d.waitFor({ state: 'detached' });
     for (let n = 0; n < 40 && !(await order(s)).some((x) => x.media); n++) await s.p.waitForTimeout(250);
   };
   /** Another tab of the same browser, signed in as the teacher. */
@@ -69,7 +69,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await main(d, 'Listen to it').click(); await listening(d); await plays(p, d); await axe(p, 'Make a listening: listen');
       // Kept in My Files first, then added: it is one file.
       await main(d, 'Save to My Files').click(); await main(d, 'In My Files').waitFor();
-      await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached', timeout: 60000 });
+      await main(d, 'Add to the task').click(); await d.waitFor({ state: 'detached', timeout: 60000 });
       await p.waitForFunction(() => document.querySelector('.task-editor .mp, .task-editor .media-node, .task-editor [data-type=media]'), null, { timeout: 30000 }).catch(() => {});
       let now = []; for (let n = 0; n < 40 && !now.some((x) => x.media); n++) { await p.waitForTimeout(500); now = await order(s); }
       assert.deepEqual(now.map((x) => x.title ?? x).slice(0, 3), ['Before you listen', 'At the hotel', 'After you listen'], 'it goes in where the cursor was');
@@ -92,7 +92,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       const s = await session(b), { p } = s, d = await fromLesson(s, 'Make a listening');
       await ownScript(d, TALK); await d.getByRole('textbox', { name: 'Title', exact: true }).fill('At the hotel'); await main(d, 'Make the voices').click(); await listening(d);
       await p.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
-      await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached', timeout: 5000 });
+      await main(d, 'Add to the task').click(); await d.waitFor({ state: 'detached', timeout: 5000 });
       await shot(p, 'in-the-lesson-at-once'); const player = p.locator('.task-editor .mp', { hasText: 'At the hotel' }); await player.evaluate((el) => el.scrollIntoView({ block: 'center' })); await player.locator('.mp-play').click(); await player.locator('.mp-play[aria-label*="Pause"]').waitFor(); await player.locator('.mp-play').click(); // it plays from here
       const panel = p.getByRole('region', { name: 'Uploads and downloads' }); await panel.getByText('You’re offline. Try again when you’re back.', { exact: true }).waitFor(); assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 0); await axe(p, 'Make a listening: it couldn’t go up');
       await p.evaluate(() => { delete navigator.onLine; window.dispatchEvent(new Event('online')); }); await panel.getByRole('button', { name: 'Try At the hotel again', exact: true }).click(); await added(p);
@@ -202,9 +202,9 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await d.getByRole('button', { name: 'Daily routines', exact: true }).click(); await choose(p, d, 'Music style', 'Folk'); await axe(p, 'Make a song: topic');
       await main(d, 'Write the lyrics').click(); const words = d.getByRole('textbox', { name: 'Lyrics', exact: true }); await words.waitFor({ timeout: 60000 });
       assert.equal(await d.getByRole('textbox', { name: 'Title', exact: true }).inputValue(), 'Here we go'); await words.fill('Every morning, here we go.\nTime to learn and time to grow.'); await axe(p, 'Make a song: words');
-      await main(d, 'Make the song').click(); await d.locator('.mp-play').waitFor({ timeout: 60000 }); await d.locator('button:not(:disabled)', { hasText: 'Add to the lesson' }).waitFor({ timeout: 60000 }); await axe(p, 'Make a song: listen');
+      await main(d, 'Make the song').click(); await d.locator('.mp-play').waitFor({ timeout: 60000 }); await d.locator('button:not(:disabled)', { hasText: 'Add to the task' }).waitFor({ timeout: 60000 }); await axe(p, 'Make a song: listen');
       const asked = await p.evaluate(() => JSON.parse(localStorage.getItem('mockSongLastRequest'))); assert.equal(asked.approved, true); assert.match(asked.brief.lyrics, /time to grow\.$/);
-      await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached', timeout: 60000 });
+      await main(d, 'Add to the task').click(); await d.waitFor({ state: 'detached', timeout: 60000 });
       let now = []; for (let n = 0; n < 40 && !now.some((x) => x.media); n++) { await p.waitForTimeout(500); now = await order(s); }
       assert.deepEqual(now.map((x) => x.title ?? x).slice(0, 3), ['Before you listen', 'Here we go', 'After you listen']);
       await added(p); assert(Object.values(await db(p)).some((v) => v.stems?.vocals && v.title === 'Here we go'), 'the singing and the music are kept apart');

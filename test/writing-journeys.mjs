@@ -165,7 +165,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
       const topic = w.getByRole('button', { name: /Topic/ }).or(w.getByRole('combobox', { name: /Topic/ })).first(); await topic.waitFor();
       want(/Food/.test(await topic.innerText()), 'The topic it came from is not chosen: ' + await topic.innerText());
       await w.getByLabel('New lesson name').fill('From the Hub'); await w.getByRole('button', { name: /^Add to / }).last().click();
-      await w.getByRole('heading', { name: /^It’s in/ }).waitFor({ timeout: 15000 });
+      await w.waitFor({ state: 'detached' }); await p.locator('.fj li[data-state="done"]').getByText(/^It’s in/).waitFor({ timeout: 15000 }); // the copy goes on in the panel
       const made = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).find((v) => v?.title === 'From the Hub')?.topicId);
       want(made === 'empty', 'The lesson went to topic ' + made);
       await p.goto(`${BASE}/timetable`); await p.locator('[data-occ]', { hasText: 'Online on its own' }).first().click();
