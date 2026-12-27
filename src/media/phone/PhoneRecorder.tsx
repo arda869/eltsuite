@@ -6,8 +6,10 @@ import type { From } from '../../lib/openFile';
 import { useLeaveGuard } from '../../lib/leaveGuard';
 import { recordingEditorUrl } from '../../lib/recordingScript';
 import { newId } from '../../lib/tasks';
+import { encodeSoFar, savedQ } from '../../lib/audioEncode';
 import { saveScript } from '../../editor/MediaNode';
 import { drafts, flagDrafts, type KeptTake } from '../draftStore';
+import { encodeAhead } from '../encodeAhead';
 import { downloadTake } from '../keptTakes';
 import { makeKeeper, type Why } from '../keeper';
 import { letGo, micError, openMic } from '../TakeCheck';
@@ -22,7 +24,7 @@ import { useRecordingMenu } from './useRecordingMenu';
 // the page being closed, never loses it. Only Cancel throws it away, and it asks.
 
 type Step = 'ready' | 'opening' | 'on' | 'making' | 'done' | 'unread';
-type Now = { rec: MediaRecorder; stream: MediaStream; ctx: AudioContext; parts: Blob[]; take: KeptTake; free: () => void; timer: number; thrown: boolean; written: number; safe: boolean };
+type Now = { rec: MediaRecorder; stream: MediaStream; ctx: AudioContext; parts: Blob[]; take: KeptTake; free: () => void; timer: number; thrown: boolean; written: number; safe: boolean; ahead: () => void };
 const BARS = 42;
 
 export function PhoneRecorder({ uid }: { uid: string }) {
@@ -55,7 +57,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), ctx = new AudioContext();
       void ctx.resume();
       const ears = ctx.createAnalyser(), buf = new Float32Array((ears.fftSize = 1024)); ctx.createMediaStreamSource(stream).connect(ears);
-      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: today(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false };
+      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: today(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false, ahead: () => {} };
       now.current = n;
       let heard = 0, last = performance.now(), size = 0; const list: number[] = [];
       rec.ondataavailable = (e) => {
@@ -76,6 +78,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
         if (on) { heard += (t - last) / 1000; ears.getFloatTimeDomainData(buf); let top = 0; for (const v of buf) top = Math.max(top, Math.abs(v)); list.push(top); if (alive.current) { setSecs(heard); setBars(list.slice(-BARS)); } }
         last = t;
       }, 100);
+      n.ahead = encodeAhead(() => new Blob(n.parts, { type: rec.mimeType || 'audio/webm' }), () => heard, (x, rate, off) => encodeSoFar(x, rate, savedQ(), off));
       rec.start(1000);
       setSecs(0); setBars([]); setPaused(false); setTaken(false); setUnsafe(false); setStep('on');
     } catch (e) {
@@ -84,7 +87,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       if (alive.current) { setError(micError(e)); setStep('ready'); }
     } finally { starting.current = false; }
   };
-  const shut = (n: Now) => { window.clearInterval(n.timer); n.stream.getAudioTracks().forEach((t) => { t.onended = null; t.onmute = null; }); letGo(n.stream); void n.ctx.close().catch(() => {}); };
+  const shut = (n: Now) => { n.ahead(); window.clearInterval(n.timer); n.stream.getAudioTracks().forEach((t) => { t.onended = null; t.onmute = null; }); letGo(n.stream); void n.ctx.close().catch(() => {}); };
   const throwAway = (n: Now) => { n.thrown = true; now.current = null; if (n.rec.state !== 'inactive') n.rec.stop(); shut(n); void drafts.dropTake(n.take).catch(() => {}).then(n.free); };
 
   // ------------------------------------------------------------ what was said, in My Files
