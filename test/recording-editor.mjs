@@ -195,7 +195,7 @@ export async function controlsInReach(s, base, axe, out) {
   await p.locator('.sx-line-text').fill('Good morning.');
   await p.keyboard.press('Escape');
   assert.equal(await p.evaluate(() => document.activeElement?.tagName), 'BODY');
-  await p.keyboard.press('Home'); await p.getByRole('button', { name: /^Add a line/ }).first().click();
+  await p.keyboard.press('Home'); await p.getByRole('button', { name: /^Add a line/ }).first().click(); await p.evaluate(() => document.activeElement?.blur?.());
   await p.waitForFunction(() => document.querySelector('.ed-note span')?.textContent === 'There’s already a line here. Click it to change it, or move the playhead to a gap.');
   const plays = async (why) => { await p.keyboard.press('Space'); await button(p, 'Stop').waitFor({ timeout: 5000 }).catch(() => { throw Error('Space should play ' + why); }); await p.keyboard.press('Space'); await button(p, 'Stop').waitFor({ state: 'detached' }); };
   await plays('after Escape leaves a text box');

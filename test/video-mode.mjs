@@ -120,7 +120,7 @@ export async function features(s, base, axe, out) {
   assert.deepEqual(await items('Add'), ['Video, picture or sound…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
   await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).focus(); await p.keyboard.press('ArrowDown'); await p.locator('.document-menu-popup[aria-label="File"]').waitFor(); await p.keyboard.press('ArrowRight'); await p.locator('.document-menu-popup[aria-label="Edit"]').waitFor(); await p.keyboard.press('Escape');
   const pick = async (name, n = 0) => { await clips(p).filter({ hasText: name }).nth(n).click({ position: { x: 30, y: 20 } }); };
-  const seek = async (t) => { await p.keyboard.press('Home'); for (let i = 0; i < Math.floor(t); i++) await p.keyboard.press('Shift+ArrowRight'); for (let i = 0; i < Math.round((t % 1) * 10); i++) await p.keyboard.press('ArrowRight'); };
+  const seek = async (t) => { await p.keyboard.press('Home'); for (let i = 0; i < Math.floor(t); i++) await p.keyboard.press('ArrowRight'); for (let i = 0; i < Math.round((t % 1) * 10); i++) await p.keyboard.press('.'); };
   // Split, undo, redo, duplicate, cut, copy, paste, delete, ripple delete (found by name in the menus).
   await pick('Market', 0); await seek(1.5); await p.keyboard.press('s'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+z'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+y'); assert.equal((await now())['Video 1'], 2);
@@ -159,7 +159,7 @@ export async function features(s, base, axe, out) {
   await btn(p, 'To the start').click(); await btn(p, 'Loop the clip').or(btn(p, 'Loop the video')).click(); await btn(p, 'Play').click(); await btn(p, 'Pause').waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 0.3, null, { timeout: 30000 }); await p.keyboard.press('Space'); await btn(p, 'Play').waitFor();
   // Sharing a file with a colleague, and the keys sheet. Saved, it opens again as it was.
   await choose(p, 'Add', 'Video, picture or sound…'); const adding = p.getByRole('dialog', { name: 'Add a video, picture or sound' }); await adding.getByText('From your other videos', { exact: true }).click(); await adding.getByRole('button', { name: /^Share / }).first().click(); await p.getByRole('dialog', { name: /^Share / }).getByRole('button', { name: 'Cancel' }).click(); await p.keyboard.press('Escape'); await adding.waitFor({ state: 'detached' });
-  await p.keyboard.press('?'); await p.getByRole('dialog', { name: 'Shortcuts' }).getByText('close the gap on its track').waitFor(); await p.keyboard.press('Escape');
+  await p.keyboard.press('?'); await p.getByRole('dialog', { name: 'Keyboard shortcuts' }).getByText('Delete and close the gap').waitFor(); await p.keyboard.press('Escape');
   await p.keyboard.press('Control+s'); await clean(p); const kept = (await projects(p)).trip; assert.equal(kept.width, 1920); assert.equal(kept.background, '#223344'); assert.equal(kept.tracks.find((t) => t.name === 'Narrator').gain, 0.5);
   // The same parts as the Recording editor.
   const parts = ['.sx-bar', '.daw-transport', '.daw-play', '.daw-lcd', '.daw-meter', '.daw-zoom', '.sx-ruler .sx-tick', '.sx-playhead', '.sx-head-cell .sx-tname', '.sx-ms', '.sx-tvol', '.sx-clip', '.task-side'];
@@ -184,7 +184,7 @@ export async function voiceOver(s, base) {
   });
   const at = () => p.evaluate(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]));
   const take = async () => { await btn(p, 'Stop recording').first().waitFor(); await p.waitForFunction(() => parseFloat(document.querySelector('.daw-lcd b').textContent.split(':')[1]) > 2.3, null, { timeout: 30000 }); };
-  await p.keyboard.press('Home'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); assert.equal(await at(), 2);
+  await p.keyboard.press('Home'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); assert.equal(await at(), 2);
   await p.keyboard.press('r'); await take();
   assert.deepEqual(await p.evaluate(() => window.outs.map((n) => n.gain?.value)), [0], 'the video’s own sound is off, so the microphone doesn’t hear it');
   assert(await btn(p, 'Split').isDisabled(), 'nothing else changes while it records');

@@ -94,6 +94,9 @@ export const SHORTCUTS = T({
   on: { places: ['media', 'player'], label: 'On', keys: ['Right'], all: true },
   backMore: { places: ['media'], label: 'Back 5 seconds', keys: ['Shift+Left'] },
   onMore: { places: ['media'], label: 'On 5 seconds', keys: ['Shift+Right'] },
+  // Without these nobody could cut to the tenth of a second with the keyboard alone.
+  backTenth: { places: ['media'], label: 'Back a tenth of a second', keys: [','] },
+  onTenth: { places: ['media'], label: 'On a tenth of a second', keys: ['.'] },
   toStart: { places: ['media', 'player'], label: 'To the start', keys: ['Home'], all: true },
   toEnd: { places: ['media', 'player'], label: 'To the end', keys: ['End'], all: true },
   louder: { places: ['player'], label: 'Louder', keys: ['Up'], all: true },

@@ -210,7 +210,8 @@ export function MenuHost() {
             aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
-            aria-keyshortcuts={it.letter}
+            aria-label={it.hint ? it.label : undefined}
+            aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
               last = { x: open.x, y: open.y, anchorTop: open.anchorTop };

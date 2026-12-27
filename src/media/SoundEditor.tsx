@@ -1154,6 +1154,8 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       else if (is('on')) used(), nudge(1);
       else if (is('backMore')) used(), nudge(-5);
       else if (is('onMore')) used(), nudge(5);
+      else if (is('backTenth')) used(), nudge(-0.1);
+      else if (is('onTenth')) used(), nudge(0.1);
       else if (is('zoomIn')) used(), zoomBy(1.6);
       else if (is('zoomOut')) used(), zoomBy(1 / 1.6);
       else if (is('record')) used(), e.repeat || (rec ? stopRec() : void startRec());

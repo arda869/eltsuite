@@ -907,6 +907,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       else if (is("on")) seek(head + 1);
       else if (is("backMore")) seek(head - 5);
       else if (is("onMore")) seek(head + 5);
+      else if (is("backTenth")) seek(head - 0.1);
+      else if (is("onTenth")) seek(head + 0.1);
       else if (is("closeGap")) sel ? cutPart() : ripple();
       else if (is("remove")) sel ? cutPart() : remove();
       else if (is("zoomIn")) zoomTo(1.6);
@@ -964,7 +966,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     { label: "Add", items: [
       { label: "Video, picture or sound…", icon: "picture", keys: ["upload", "media", "my files"], disabled: !ready || locked, run: () => setAdding("files") },
       recordTool,
-      { label: "Caption", icon: "videoCaptions", disabled: locked || !begun, run: addCaption },
+      { label: "Caption", icon: "videoCaptions", disabled: locked || !ready, run: addCaption },
       { label: "Pause for a question", icon: "videoPause", disabled: locked || !long || p.tracks.length > 28, run: () => void freezeFrame() },
       "sep",
       ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || !begun || p.tracks.length >= 30, run: () => addTrack(kind) })),

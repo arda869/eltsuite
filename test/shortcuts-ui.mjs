@@ -67,7 +67,7 @@ export async function learnersHaveNone(s, base) {
   // ? shows only what learners have.
   await p.keyboard.press('?'); const list = p.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true }); await list.waitFor(); const words = await list.innerText();
   assert.doesNotMatch(words, /Go to…|New…|Teaching|Marking|Media Editor|Settings/); await p.keyboard.press('Escape'); await list.waitFor({ state: 'detached' });
-  await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`); await p.locator('.task-body').first().waitFor(); await p.waitForTimeout(600);
+  await p.goto(`${base}/learn/${demo.itemId}`); await p.locator("main").first().waitFor(); await p.waitForTimeout(1500);
   const url = p.url(); for (const k of ['g', 'n', 'h', 'Shift+R', 'c', 's', 't']) await p.keyboard.press(k); await nothing(p, 'a learner’s lesson has letters'); assert.equal(p.url(), url);
 }
 

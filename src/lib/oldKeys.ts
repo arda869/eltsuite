@@ -27,9 +27,9 @@ export const OLD_KEYS: Old[] = [
     E: 'Open the session and press Edit.', 3: '3 days is in the list of views.', A: 'Schedule is in the list of views.',
   }),
   ...button(['media'], {
-    'Mod+B': 'Press S to split.', T: 'Add a script line from the Add menu.', G: 'Add silence from the Add menu.', F: 'Drag the corner of a clip to fade it.', L: 'Loop has a button beside Play.',
+    T: 'Add a script line from the Add menu.', G: 'Add silence from the Add menu.', F: 'Drag the corner of a clip to fade it.', L: 'Loop has a button beside Play.',
     M: 'Mute a track with its button.', Z: 'Zoom to the selection has a button beside the zoom.', C: 'Add a caption from the Add menu.',
-    ',': 'Press ← to go back 1 second.', '.': 'Press → to go on 1 second.', '[': 'Press ← to go back 1 second.', ']': 'Press → to go on 1 second.',
+    '[': 'Press ← to go back 1 second.', ']': 'Press → to go on 1 second.',
   }),
   ...button(['pdf'], { W: 'Edit text is in the Tools list now.', S: 'Shapes are in the Add button.' }),
   ...button(['flashcards'], { S: 'Star a card with its button.' }),

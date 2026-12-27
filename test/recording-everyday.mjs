@@ -45,7 +45,7 @@ const has = async (p, name) => p.waitForFunction((n) => [...document.querySelect
 const focused = (p) => p.evaluate(() => { const e = document.activeElement; return e?.getAttribute('aria-label') || e?.innerText?.trim() || e?.tagName; });
 const head = (p) => p.locator('.daw-lcd b').innerText();
 const at = async (p, clock) => { await p.waitForFunction((c) => document.querySelector('.daw-lcd b').textContent === c, clock, { timeout: 8000 }).catch(async () => { throw Error(`the playhead is at ${await head(p)}, not ${clock}`); }); };
-// A click on the ruler puts the playhead there; it goes whole seconds with the keys, so a tenth is a click.
+// A click on the ruler puts the playhead there; the comma and the full stop take it to the tenth.
 async function playhead(p, seconds) {
   await p.keyboard.press('Home');
   for (let i = 0; i < Math.floor(seconds); i++) await p.keyboard.press('ArrowRight');

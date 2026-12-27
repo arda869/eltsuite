@@ -50,7 +50,7 @@ export function ShortcutSettings({ Row, Toggle }: Parts) {
               <div key={c.id} className={'kys-row' + (on ? ' on' : '')}>
                 <span className="kys-what">{c.label}</span>
                 <span className="kys-keys" aria-live="polite">
-                  {on ? <span className="kys-wait">{group === 'Everywhere' ? 'Press the keys…' : 'Press a letter…'}</span> : now ? <kbd>{label(now)}</kbd> : <span className="hint">No key</span>}
+                  {on ? <span className="kys-wait">{group === 'Everywhere' ? 'Press the keys…' : 'Press a letter…'}</span> : now ? <><kbd>{label(now)}</kbd>{group !== 'Everywhere' && combo[c.id] && <> or <kbd>{label(combo[c.id]!)}</kbd></>}</> : <span className="hint">No key</span>}
                   {saved[c.id] && !on && <span className="kys-mine">Yours</span>}
                 </span>
                 <span className="kys-btns">

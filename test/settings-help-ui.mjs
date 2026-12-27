@@ -29,7 +29,7 @@ export async function settingsFaults(s, BASE) {
   // A letter that is taken in the same list: which row has it.
   await p.goto(BASE + '/settings#set-keyboard-shortcuts');
   const home = p.locator('.kys-row').filter({ has: p.getByText('Home', { exact: true }) });
-  await home.getByRole('button', { name: 'Change', exact: true }).click();
+  await home.getByRole('button', { name: 'Change the key: Home', exact: true }).click();
   await p.keyboard.press('c');
   const why = home.getByRole('alert');
   await why.waitFor(); await p.waitForTimeout(1500);

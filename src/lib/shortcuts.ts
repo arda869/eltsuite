@@ -21,9 +21,9 @@ export const tipOf = (words: string, id: ShortcutId) => { const h = hintOf(id); 
 // Until we know this is a teacher, letters wait: a guest in a call or a lesson has none.
 let learner = true;
 export const keysForLearner = (on: boolean) => { learner = on; if (on) lettersOn = true; };
-/** A window, a question or a full-page view over the page. `within`: the part that asks, which may be in one itself. */
+/** A window, a question or a full-page view over the page, that can be seen (some are kept behind, put away). `within`: the part that asks, which may be in one itself. */
 export function covered(within?: Element | null): boolean {
-  return [...document.querySelectorAll('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], dialog[open], .ask-scrim')].some((x) => !within || !x.contains(within));
+  return [...document.querySelectorAll('.wn-back:not(.wn-hidden), [role="dialog"][aria-modal="true"], dialog[open], .ask-scrim')].some((x) => (!within || !x.contains(within)) && x.getClientRects().length > 0);
 }
 const inList = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[role="menu"], [role="listbox"], [role="combobox"], [role="menubar"]');
 /** Letters, numbers and signs pressed alone: only where nobody writes, chooses in a list or has a window open, and not when switched off. */
