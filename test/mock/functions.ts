@@ -361,10 +361,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const rooms = await getDocs(collection(db, 'callRooms'));
-    const free = rooms.docs.find(room => room.data().state === 'free');
-    if (!uid || !free) throw Error('No call room is free right now.');
-    await updateDoc(free.ref, { state: 'used', by: uid, usedAt: Date.now(), for: d.forWhat });
-    return { data: { url: free.data().url, name: free.id } };
+    const whats: string[] = d.forWhats ?? [d.forWhat], free = rooms.docs.filter(room => room.data().state === 'free').slice(0, whats.length);
+    if (!uid || free.length < whats.length) throw Error('No call room is free right now.');
+    for (const [i, room] of free.entries()) await updateDoc(room.ref, { state: 'used', by: uid, usedAt: Date.now(), for: whats[i] });
+    const got = free.map(room => ({ url: room.data().url, name: room.id }));
+    return { data: d.forWhats ? { rooms: got } : got[0] };
   }
   if (name === 'endCallRoom') {
     const { getAuth } = await import('./auth');

@@ -32,14 +32,30 @@ export class NoRoomError extends Error {
 
 // Takes a free room for a call: one of the first few, at random, so two people starting calls at
 // the same moment rarely reach for the same one.
-export async function takeRoom(forWhat: string): Promise<{ url: string; name: string }> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) throw new NoRoomError();
+function mayCall() {
+  if (!auth.currentUser) throw new NoRoomError();
   // An organisation that has used its call minutes this month starts no new call (see firestore.rules).
   const org = currentOrg();
   if (org && !orgHasRoom(org, 'callMinutes')) throw new LimitError(limitMessage(org, 'callMinutes'));
+}
+export async function takeRoom(forWhat: string): Promise<{ url: string; name: string }> {
+  mayCall();
   const result = await httpsCallable<{ forWhat: string }, { url: string; name: string }>(getFunctions(app, 'us-central1'), 'startCallRoom')({ forWhat });
   return result.data;
+}
+
+/** A room for each group of a class, asked for together: all of them or none. */
+export async function takeRooms(forWhats: string[]): Promise<{ url: string; name: string }[]> {
+  if (forWhats.length < 2) return Promise.all(forWhats.map(takeRoom));
+  mayCall();
+  type Room = { url: string; name: string };
+  const got = (await httpsCallable<{ forWhat: string; forWhats: string[] }, { rooms: Room[] } | Room>(getFunctions(app, 'us-central1'), 'startCallRoom')({ forWhat: forWhats[0], forWhats })).data;
+  if ('rooms' in got) return got.rooms;
+  // A server from before gives the first one only: the rest are asked for one by one.
+  const rooms = [got];
+  try { for (const what of forWhats.slice(1)) rooms.push(await takeRoom(what)); }
+  catch (e) { rooms.forEach((r) => finishReservedRoom(r.url)); throw e; }
+  return rooms;
 }
 
 // A call in a chat: everyone in it is called; the room stays theirs until the call ends.

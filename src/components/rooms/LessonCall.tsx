@@ -205,7 +205,7 @@ export function LessonCall(p: Props) {
   };
   const start = () =>
     guard('Opening the rooms…', async () => {
-      await startGroups(lesson, plan, (n, of) => setBusy(`Opening room ${n} of ${of}…`));
+      await startGroups(lesson, plan, (n) => setBusy(n === 1 ? 'Opening the room…' : `Opening ${n} rooms…`));
       setLeft([]);
       setMic(false);
       setStage('board');

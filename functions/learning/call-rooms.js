@@ -3,8 +3,17 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
-export async function reserveCallRoom(db, uid, forWhat) {
+export const reserveCallRoom = async (db, uid, forWhat) => (await reserveCallRooms(db, uid, [forWhat]))[0];
+
+/** A room for each of these, all or none. More than one is only for the groups of one class. */
+export async function reserveCallRooms(db, uid, forWhats) {
+  const [forWhat] = Array.isArray(forWhats) ? forWhats : [], many = forWhats?.length ?? 0;
   if (!uid || !limited(forWhat)) throw new HttpsError('invalid-argument', 'Choose a call to start.');
+  if (many > 1) {
+    const group = /^breakout:([^:]+):([^:]+)$/, one = what => limited(what) ? group.exec(what) : null, cls = one(forWhat)?.[1];
+    if (many > 12) throw new HttpsError('resource-exhausted', 'Finish an existing call before starting another.');
+    if (!cls || new Set(forWhats).size !== many || forWhats.some(what => one(what)?.[1] !== cls)) throw new HttpsError('invalid-argument', 'Choose a call to start.');
+  }
   const user = (await db.doc(`users/${uid}`).get()).data();
   const teacher = user?.role === 'teacher';
   const learner = user?.role === 'learner';
@@ -40,20 +49,23 @@ export async function reserveCallRoom(db, uid, forWhat) {
   const allowance = db.doc(`callReservationLimits/${uid}_${hour}`);
   const activeRef = db.doc(`callActiveReservations/${uid}`);
   for (let tries = 0; tries < 5; tries++) {
-    const free = await db.collection('callRooms').where('state', '==', 'free').limit(10).get();
-    if (free.empty) throw new HttpsError('resource-exhausted', 'No call room is free right now. Try again in a few minutes.');
-    const pick = free.docs[Math.floor(Math.random() * free.size)];
+    const free = await db.collection('callRooms').where('state', '==', 'free').limit(9 + many).get();
+    if (free.size < many) throw new HttpsError('resource-exhausted', 'No call room is free right now. Try again in a few minutes.');
+    const left = [...free.docs], picks = forWhats.map(() => left.splice(Math.floor(Math.random() * left.length), 1)[0]);
     const result = await db.runTransaction(async tx => {
-      const [room, rate, active] = await Promise.all([tx.get(pick.ref), tx.get(allowance), tx.get(activeRef)]);
-      if (room.get('state') !== 'free') return null;
-      if ((rate.get('count') ?? 0) >= 30) throw new HttpsError('resource-exhausted', 'Too many calls have been started from this account. Try again later.');
+      const [rate, active, ...found] = await Promise.all([tx.get(allowance), tx.get(activeRef), ...picks.map(pick => tx.get(pick.ref))]);
+      if (found.some(room => room.get('state') !== 'free')) return null;
+      if ((rate.get('count') ?? 0) + many > 30) throw new HttpsError('resource-exhausted', 'Too many calls have been started from this account. Try again later.');
       const rooms = Object.fromEntries(Object.entries(active.get('rooms') ?? {}).filter(([, entry]) => Date.now() - (entry?.at ?? 0) < 8 * 3600000));
-      if (Object.keys(rooms).length >= (learner ? 2 : 12))
+      if (Object.keys(rooms).length + many > (learner ? 2 : 12))
         throw new HttpsError('resource-exhausted', 'Finish an existing call before starting another.');
-      tx.update(pick.ref, { state: 'used', by: uid, usedAt: Date.now(), for: forWhat });
-      tx.set(allowance, { count: FieldValue.increment(1), expiresAt: new Date((hour + 2) * 3600000) }, { merge: true });
-      tx.set(activeRef, { rooms: { ...rooms, [pick.id]: { at: Date.now(), for: forWhat } } });
-      return { url: room.get('url'), name: pick.id };
+      picks.forEach((pick, i) => {
+        tx.update(pick.ref, { state: 'used', by: uid, usedAt: Date.now(), for: forWhats[i] });
+        rooms[pick.id] = { at: Date.now(), for: forWhats[i] };
+      });
+      tx.set(allowance, { count: FieldValue.increment(many), expiresAt: new Date((hour + 2) * 3600000) }, { merge: true });
+      tx.set(activeRef, { rooms });
+      return picks.map((pick, i) => ({ url: found[i].get('url'), name: pick.id }));
     });
     if (result) return result;
   }
@@ -80,6 +92,8 @@ export async function finishCallRoom(db, uid, roomId) {
 export const startCallRoom = onCall({ region: 'us-central1', maxInstances: 10 }, req => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   if (req.auth.token?.proxyBy) throw new HttpsError('permission-denied', 'Calls are unavailable in this view.');
+  // Browsers from before ask for one room (forWhat); the groups of a lesson are asked for together (forWhats).
+  if (Array.isArray(req.data?.forWhats)) return reserveCallRooms(getFirestore(), req.auth.uid, req.data.forWhats).then(rooms => ({ rooms }));
   return reserveCallRoom(getFirestore(), req.auth.uid, req.data?.forWhat);
 });
 export const endCallRoom = onCall({ region: 'us-central1', maxInstances: 10 }, req => {
