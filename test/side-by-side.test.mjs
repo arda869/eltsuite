@@ -13,7 +13,7 @@ globalThis.document ??= Object.assign(new EventTarget(), { documentElement: { da
 globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} close() {} };
 const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
 const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts'), 'firebase-admin/auth': mock('server-shims.ts') };
-const out = await build({ stdin: { contents: `export { atOnce, inOrder } from './src/lib/atOnce.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const out = await build({ stdin: { contents: `export { atOnce, inOrder } from './src/lib/atOnce.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, refreshShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
 const file = new URL(`./.side-${process.pid}.mjs`, import.meta.url);
 await writeFile(file, out.outputFiles[0].text);
 let app; try { app = await import(file.href); } finally { await unlink(file); }
@@ -110,6 +110,31 @@ test('a picture that can’t be reached is never left out without a word', async
   const links = () => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter((k) => /^shares\/[^/]+$/.test(k)).length, had = links();
   await fault({ op: 'get', path: 'classes/one/media/pic3' }, () => assert.rejects(app.createShare({ owner: 'teacher1', ownerName: 'Arda', kind: 'lesson', title: 'Long', mode: 'link', people: [], notes: true, src: { classId: 'one', itemId: 'long' }, item: { type: 'lesson' } })));
   assert.equal(links(), had);
+});
+test('updating what is shared: the link has the lesson as it was or as it is now, never some of each', async (t) => {
+  const c = 'six', lesson = ['classes', c, 'items', await app.copyLesson('one', 'long', (await fs.setDoc(at('classes', c), { name: c, teacherId: 'teacher1' }), c))];
+  const id = await app.createShare({ owner: 'teacher1', ownerName: 'Arda', kind: 'lesson', title: 'Long', mode: 'link', people: [], notes: true, src: { classId: c, itemId: lesson[3] }, item: { type: 'lesson' } });
+  const read = async () => ({ tasks: (await app.shareTasks(id)).map((x) => x.data.title), count: (await app.readShare(id)).count }), was = await read(); assert.equal(was.tasks.length, N);
+  // Since then: two tasks renamed, one deleted, one more.
+  const rows = (await fs.getDocs(fs.query(fs.collection(db, ...lesson, 'tasks'), fs.orderBy('order')))).docs;
+  for (const i of [0, 9]) await fs.updateDoc(rows[i].ref, { title: 'Newer ' + i });
+  await fs.deleteDoc(rows[4].ref); await fs.setDoc(at(...lesson, 'tasks', 'more'), { kind: 'task', title: 'One more', instructions: '', content: { type: 'doc', content: [] }, order: 40 });
+  const now = was.tasks.map((x, i) => (i === 0 || i === 9 ? 'Newer ' + i : x)).filter((_, i) => i !== 4).concat('One more');
+  for (const f of [{ op: 'batch', path: `shares/${id}` }, { op: 'get', path: `classes/${c}/media` }]) {
+    await fault(f, async () => assert.rejects(app.refreshShare(await app.readShare(id)))); assert.deepEqual(await read(), was, 'as it was when the update fails');
+  }
+  // Whoever opens the link while it is updated.
+  const seen = new Set(), stop = fs.onSnapshot(fs.collection(db, 'shares', id, 'tasks'), (x) => seen.add(x.docs.map((d) => d.data()).sort((a, b) => a.order - b.order).map((d) => d.data.title).join('|')));
+  await new Promise((r) => setTimeout(r, 20)); const r = await rounds(async () => app.refreshShare(await app.readShare(id))); await new Promise((r) => setTimeout(r, 20)); stop();
+  assert.deepEqual(await read(), { tasks: now, count: N }); assert.deepEqual([...seen], [was.tasks.join('|'), now.join('|')]); few(r, 18, 'update', t);
+});
+test('what a colleague shared, into My Files: all of it, or no file', async (t) => {
+  const id = await app.createShare({ owner: 'teacher1', ownerName: 'Arda', kind: 'lesson', title: 'Long', mode: 'link', people: [], notes: true, src: { classId: 'one', itemId: 'long' }, item: { type: 'lesson' } });
+  const share = await app.readShare(id), tasks = await app.shareTasks(id), me = { uid: 'mia', name: 'Mia' };
+  const mine = () => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, d]) => /^sharedDocs\/[^/]+$/.test(k) && d.owner === 'mia' && !d.deletedAt).map(([k]) => k);
+  await fault({ op: 'batch', path: 'sharedDocs' }, () => assert.rejects(app.copySharedMaterial(share, tasks, me), /couldn’t copy “Task/)); assert.deepEqual(mine(), []);
+  const r = await rounds(() => app.copySharedMaterial(share, tasks, me)); assert.deepEqual(mine().map((k) => k.replace('sharedDocs', '/doc')), [r.gave]); few(r, 18, 'into My Files', t);
+  const { tasks: got } = await app.gatherLesson('file:' + r.gave.slice(5), ''); assert.deepEqual(got.map((x) => [x.title, x.notes]), Array.from({ length: N }, (_, i) => ['Task ' + i, 'Note ' + i]));
 });
 test('pictures three at a time are listed in the order they were chosen', async () => {
   let now = 0, most = 0; const listed = [];

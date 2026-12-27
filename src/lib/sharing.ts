@@ -1,4 +1,4 @@
-import { atOnce, ifLetIn } from './atOnce';
+import { atOnce, ifLetIn, named, steps } from './atOnce';
 import { currentOrg } from './admin';
 import { useEffect, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore';
@@ -120,12 +120,16 @@ async function copyMediaKeep(from: string, to: string, ids: Iterable<string>) {
   }
 }
 
-// Writes the read-only copy: tasks (with answer keys, and notes if chosen) and their media.
-async function fillShare(id: string, s: Omit<Share, 'id'>) {
+// Writes the read-only copy: tasks (with answer keys, and notes if chosen) and their media. A new one is given its link
+// afterwards. One that is being updated is read by whoever has its link, so everything of it is read first, its pictures
+// and sounds go in beside the old ones, and then the tasks, the plan and the lesson change in one write (`patch`): the
+// link has the lesson as it was or as it is now, never some of each, and if any of it fails it stays as it was.
+async function fillShare(id: string, s: Omit<Share, 'id'>, patch?: Partial<Share>) {
   const space = 'share:' + id;
-  const old = await getDocs(collection(db, 'shares', id, 'tasks')).catch(() => null);
+  const old = patch ? await getDocs(collection(db, 'shares', id, 'tasks')) : null;
   const kept = new Set<string>();
   let count = 0;
+  const last = writeBatch(db), put = (row: ReturnType<typeof doc>, data: DocumentData) => (patch ? void last.set(row, data) : setDoc(row, data));
   if ((s.kind === 'lesson' || s.kind === 'task') && s.src.classId && s.src.itemId) {
     const { classId, itemId } = s.src;
     const snap = await getDocs(query(tasksCol(classId, itemId), orderBy('order')));
@@ -134,20 +138,20 @@ async function fillShare(id: string, s: Omit<Share, 'id'>) {
       const [parts, n] = await Promise.all([readTaskParts(classId, itemId, t.id, strip(t.data())), s.notes ? getDoc(notesRef(classId, itemId, t.id)) : Promise.resolve(null)]);
       const { data: all, key } = await packActivityPictures(parts, classId, (picture, d) => setDoc(mediaDoc(space, picture), d)), data = forAnyone(all);
       mediaIds([data, key], ids);
-      await setDoc(doc(db, 'shares', id, 'tasks', t.id), { data, key, ...(n?.exists() ? { notes: strip(n.data()) } : {}), order });
+      await put(doc(db, 'shares', id, 'tasks', t.id), { data, key, ...(n?.exists() ? { notes: strip(n.data()) } : {}), order });
       kept.add(t.id);
       if (data.kind !== 'section') count++;
     });
     await copyMediaKeep(classId, space, ids);
     // The lesson plan goes with the notes it is made of, without what is only this class's or this teacher's.
     const plan = s.kind === 'lesson' && s.notes ? await loadPlan(classId, itemId) : null, planRow = doc(db, 'shares', id, 'plan', 'plan');
-    if (plan) await setDoc(planRow, planForCopy(readPlan(plan), Object.fromEntries(snap.docs.map((t) => [t.id, t.id])), 'colleague'));
-    else await deleteDoc(planRow).catch(() => {});
+    if (plan) await put(planRow, planForCopy(readPlan(plan), Object.fromEntries(snap.docs.map((t) => [t.id, t.id])), 'colleague'));
+    else last.delete(planRow);
   }
-  // Tasks that are no longer in it go once the new ones are there: it is never seen half empty.
-  await atOnce((old?.docs ?? []).filter((d) => !kept.has(d.id)), (d) => deleteDoc(d.ref).catch(() => {}));
   if (s.kind === 'media' && s.archive?.home) await copyMediaKeep(s.archive.home.classId, space, [s.archive.home.mediaId]);
-  return count;
+  if (patch) (old?.docs ?? []).filter((d) => !kept.has(d.id)).forEach((d) => last.delete(d.ref));
+  last.update(doc(db, 'shares', id), clean({ ...patch, count }) as DocumentData);
+  await last.commit();
 }
 
 // Firestore takes no undefined values.
@@ -159,8 +163,7 @@ const clean = (v: unknown): unknown => {
 export async function createShare(s: Omit<Share, 'id' | 'at' | 'updated' | 'count'>) {
   const r = await addDoc(collection(db, 'shares'), clean({ ...s, at: Date.now(), updated: Date.now(), count: 0 }) as DocumentData);
   try {
-    const count = await fillShare(r.id, { ...s });
-    await updateDoc(r, { count });
+    await fillShare(r.id, { ...s });
   } catch (e) {
     await stopShare(r.id).catch((x) => console.error(x)); // no link to half a lesson
     throw e;
@@ -173,8 +176,7 @@ export async function refreshShare(sh: Share) {
     const it = await getDoc(doc(db, 'classes', sh.src.classId, 'items', sh.src.itemId));
     if (it.exists()) patch.item = strip(it.data());
   }
-  patch.count = await fillShare(sh.id, { ...sh, ...patch });
-  await updateDoc(doc(db, 'shares', sh.id), clean(patch) as DocumentData);
+  await fillShare(sh.id, { ...sh, ...patch }, patch);
 }
 export const setShareAccess = (id: string, mode: Share['mode'], people: string[]) => updateDoc(doc(db, 'shares', id), { mode, people });
 export async function stopShare(id: string) {
@@ -249,7 +251,7 @@ async function carry(space: string, toClass: string, values: unknown[]) {
   });
   return map;
 }
-export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: string, toItem: string) {
+export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: string, toItem: string, at?: (part: number) => void) {
   const space = 'share:' + sh.id, picture = async (id: string) => (await getDoc(mediaDoc(space, id)).catch(() => null))?.data();
   tasks = await unpackActivityPictures(tasks, toClass, picture);
   const contents = await ownDocuments(tasks.map((t) => t.data.content));
@@ -257,26 +259,26 @@ export async function copyTasksInto(sh: Share, tasks: SharedTask[], toClass: str
   const map = await carry(space, toClass, tasks.map((t) => [t.data, t.key]));
   const existing = await getDocs(tasksCol(toClass, toItem));
   const order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const ids: Record<string, string> = {};
+  const ids: Record<string, string> = {}, step = steps(tasks.length + 1, at);
   for (const t of tasks) ids[t.id] = doc(tasksCol(toClass, toItem)).id;
   const linked = versionsIn(tasks.map((t) => ({ id: t.id, data: forAnyone(t.data) })), ids, 'another class');
   await allOrNone(toClass, toItem, Object.values(ids), () => atOnce(tasks, async (t, i) => {
     const b = writeBatch(db);
     const { data, key } = await partsFor(toClass, { data: withoutExam(remap(linked[i], map) as DocumentData), key: remap(t.key, map) as DocumentData });
     writeTaskParts(b, toClass, toItem, ids[t.id], { data: { ...data, order: order + i, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }, key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
-    await b.commit();
+    step(await named(linked[i].title, b.commit()));
   }));
   // A whole lesson, made as a lesson of its own, brings its plan. Added to a lesson that has tasks, it keeps that lesson's plan.
   if (sh.kind === 'lesson' && existing.empty) await placePlan(await sharePlan(sh.id), toClass, toItem, ids, 'colleague');
   return tasks.length ? ids[tasks[0].id] : '';
 }
-export async function copyLessonInto(sh: Share, tasks: SharedTask[], toClass: string) {
+export async function copyLessonInto(sh: Share, tasks: SharedTask[], toClass: string, at?: (part: number) => void) {
   const items = await getDocs(collection(db, 'classes', toClass, 'items'));
   const order = items.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const it: DocumentData = copyOfItem((sh.item ?? {}) as DocumentData);
   // The lesson itself is written last: until every task is in, it isn't in the class at all.
   const ref = doc(collection(db, 'classes', toClass, 'items'));
-  await copyTasksInto(sh, tasks, toClass, ref.id);
+  await copyTasksInto(sh, tasks, toClass, ref.id, at);
   await setDoc(ref, {
     ...it,
     title: sh.title,

@@ -1594,8 +1594,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, []);
 
   const insertBefore = useRef<string|null>(null);
-  async function placeInserted(ids:string[]) {
-    const anchor=insertBefore.current;insertBefore.current=null;
+  async function placeInserted(ids:string[],anchor:string|null) {
     if(!anchor||!ids.length)return;
     const saved=await getDocs(query(tasksCol(classId,itemId),orderBy('order')));
     const rows=saved.docs, moving=rows.filter(r=>ids.includes(r.id)||ids.includes(r.get('family'))), rest=rows.filter(r=>!moving.includes(r));
@@ -1604,8 +1603,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
   // A way to start chosen under an empty task 1: what it makes takes that task's place.
   const replaceBlank = useRef<string|null>(null);
-  const dropBlank=async(ids:string[])=>{
-    const blank=replaceBlank.current;replaceBlank.current=null;
+  const dropBlank=async(ids:string[],blank:string|null)=>{
     if(!blank||ids.includes(blank))return;
     const snap=await getDoc(taskRef(classId,itemId,blank)).catch(()=>null);
     if(snap?.exists()&&isBlankTask(snap.data() as Task))await deleteTask(classId,itemId,blank).catch(()=>{});
@@ -1626,7 +1624,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if(id!==task?.id&&tasks.some(t=>t.id===id))return void select(id);
     if(task)await takeAiChange(task.id,kind==='edit');
   };
-  const finishInserted=async(ids:string[],select=true)=>{try{await placeInserted(ids);await dropBlank(ids);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  /** Where what is being added goes, for whoever asked last: before a task, in place of an empty one, or at the end. */
+  const takePlace=()=>{const at={before:insertBefore.current,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;return at;};
+  const finishInserted=async(ids:string[],select=true,at=takePlace())=>{try{await placeInserted(ids,at.before);await dropBlank(ids,at.blank);if(select&&ids[0])setSelected(ids[0]);}catch{setCopyMsg('The task was added, but its position could not be saved. Drag it into place.');}};
+  // Tasks being copied in while the teacher goes on: the place they were asked for is kept until they are here. Whoever is
+  // writing by then, or in another task or lesson, isn't taken away from it: the panel has Open.
+  const isOpen=useRef('');isOpen.current=`${classId}:${itemId}:${task?.id??''}`;
+  const copyingIn=()=>{
+    const at=takePlace(),open=isOpen.current;
+    return async(ids:string[])=>{
+      const stayed=isOpen.current===open&&!typingIn(document.activeElement);
+      await finishInserted(ids,stayed,stayed?at:{before:at.before,blank:null});
+    };
+  };
   // The Add window's Go to rows (SOW-016): Teacher's notes, A new task, Make a task with AI.
   useEffect(()=>{
     const go=(e:Event)=>{
@@ -3069,7 +3079,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
       {materialImport&&<MaterialImport classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('Reviewed task added.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
-      {importing && <ImportTasksDialog classId={classId} itemId={itemId} onClose={() => {setImporting(false);insertBefore.current=null;}} onDone={(m, id, ids) => {showToast(m);if(id)void finishInserted(ids??[id]);}} />}
+      {importing && <ImportTasksDialog classId={classId} itemId={itemId} title={item?.title ?? 'this lesson'} onClose={() => {setImporting(false);insertBefore.current=null;}} onStart={copyingIn} />}
       {copyMsg && (
         <div className="toasts">
           <div className="toast">

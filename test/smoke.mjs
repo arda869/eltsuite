@@ -23,6 +23,7 @@ import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { makingThings } from './making.mjs';
+import { copyGoesOn } from './copy-goes-on.mjs';
 import { lessonPaste, lessonSeveral, lessonSure } from './lesson-sure.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
@@ -4706,8 +4707,10 @@ const J = {
       if(!now)await box.uncheck();
       await w.getByText(now?'Your learners can open it as soon as you add it.':'Only you see it until you show it.',{exact:true}).waitFor();
       await w.getByRole('button',{name:'Add to Demo class',exact:true}).click();
-      await w.getByRole('heading',{name:'It’s in Demo class'}).waitFor({timeout:15000});
-      await w.getByText(now?'Your learners can see it now.':/is hidden, so your learners can’t see it yet/).waitFor();
+      // The window closes at once; the panel says how it went, in the Hub's words, and opens the lesson.
+      await w.waitFor({state:'detached'});const done=p.locator('.fj li[data-state="done"]').filter({hasText:'It’s in Demo class'});await done.waitFor({timeout:15000});
+      await done.getByText(now?/Your learners can see it now\./:/It’s hidden, so your learners can’t see it yet/).waitFor();
+      if(!now){await done.getByRole('button',{name:'Open '+title}).click();await p.waitForURL(/\/class\/[^/]+\/lesson\//);await p.locator('.task-row').first().waitFor();}
     };
     await add(true,'When can we meet?');await add(false,'When can we meet? Later');
     // Save counts once, and a class you only view isn't a place to add to.
@@ -6102,6 +6105,7 @@ const J = {
   'The lesson editor does what you did at once, and says what it couldn’t do': async (b) => { const s = await session(b); await lessonSure(s, BASE); return s; },
   'Several tasks are chosen, moved, hidden, copied and deleted together, each with one Undo': async (b) => { const s = await session(b); await lessonSeveral(s, BASE); return s; },
   'Words, questions and pictures copied in a task go where they are pasted': async (b) => { const s = await session(b); await lessonPaste(s, BASE); return s; },
+  'Copying: the window closes at once, the copy goes on in the panel, and there is never half a copy': async (b) => { const s = await session(b); await copyGoesOn(s, BASE); return s; },
   'Making something new shows one waiting screen until the file is there, makes one file, and comes back when it can’t': async (b) => { const s = await session(b); await makingThings(s, BASE); return s; },
   'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {

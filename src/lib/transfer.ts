@@ -1,4 +1,4 @@
-import { atOnce } from './atOnce';
+import { atOnce, named, steps } from './atOnce';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { densityOf } from './density';
 import type { Density } from './worksheet';
@@ -46,16 +46,16 @@ export function download(name: string, text: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-// Creates a new lesson (hidden) from imported tasks.
-export async function createLessonFromImport(classId: string, topicId: string | null, title: string, tasks: ImportedTask[]) {
+// Creates a new lesson from imported tasks. It is hidden unless `more` says otherwise.
+export async function createLessonFromImport(classId: string, topicId: string | null, title: string, tasks: ImportedTask[], more: { hidden?: boolean; schedule?: { at: number } } = {}, at?: (part: number) => void) {
   const items = await getDocs(collection(db, 'classes', classId, 'items'));
   const order = items.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const itemRef = doc(collection(db, 'classes', classId, 'items'));
   const own = await withOwnDocuments(tasks);
   // The lesson itself is written last: until every task is in, it isn't in the class at all.
-  const ids = await appendTasksFromImport(classId, itemRef.id, own, 0);
+  const ids = await appendTasksFromImport(classId, itemRef.id, own, 0, at);
   const b0 = writeBatch(db);
-  b0.set(itemRef, { topicId, type: 'lesson', title: title || 'Imported lesson', order, hidden: true, locked: false, taskCount: visibleTaskCount(tasks), createdAt: serverTimestamp() });
+  b0.set(itemRef, { topicId, type: 'lesson', title: title || 'Imported lesson', order, hidden: true, locked: false, taskCount: visibleTaskCount(tasks), createdAt: serverTimestamp(), ...more });
   await allOrNone(classId, itemRef.id, ids, () => b0.commit());
   return itemRef.id;
 }
@@ -66,11 +66,11 @@ export async function withOwnDocuments(tasks: ImportedTask[]): Promise<ImportedT
 }
 
 /** Copies a complete version family together. Unassigned companions stay in private bodies until the teacher sets distribution in Classes. */
-export async function appendTasksFromImport(classId: string, itemId: string, tasks: ImportedTask[], startOrder: number) {
+export async function appendTasksFromImport(classId: string, itemId: string, tasks: ImportedTask[], startOrder: number, at?: (part: number) => void) {
   const file = !!fileLessonOf(classId); // a lesson file keeps answers in its content and has no private parts
   if (!file) tasks=await Promise.all(tasks.map(async task=>({...task,content:await rehomeActivityPictures(ownClassIds(task.content),classId)})));
   const refs = tasks.map(() => doc(tasksCol(classId, itemId)));
-  const grouped = new Map<string, number[]>();
+  const grouped = new Map<string, number[]>(), step = steps(tasks.length + 1, at);
   tasks.forEach((task, index) => { if (task.family) grouped.set(task.family, [...(grouped.get(task.family) ?? []), index]); });
   await allOrNone(classId, itemId, refs.map((r) => r.id), () => atOnce(tasks, async (t, index) => {
     const ref = refs[index];
@@ -106,7 +106,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       if (isOtherVersion) b.set(doc(ref, 'private', 'body'), { content });
     }
     if (t.notes) b.set(notesRef(classId, itemId, ref.id), { text: t.notes, ...(t.notesDoc ? { doc: t.notesDoc } : {}), updatedAt: serverTimestamp() });
-    await b.commit();
+    step(await (at ? named(t.title, b.commit()) : b.commit()));
   }));
   return refs.map(ref => ref.id);
 }

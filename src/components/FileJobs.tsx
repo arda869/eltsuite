@@ -30,7 +30,7 @@ export function FileJobs() {
   useEffect(() => { if (bad) setSmall(false); }, [bad]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;
-    const t = window.setTimeout(clearJobs, 6000);
+    const t = window.setTimeout(clearJobs, jobs.some((j) => j.way === 'copy' && j.open) ? 12000 : 6000); // longer to read, and there is something to press
     return () => window.clearTimeout(t);
   }, [jobs, busy, bad, near]);
   if (!jobs.length) return null;
