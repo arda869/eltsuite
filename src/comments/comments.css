@@ -166,9 +166,14 @@ p.cx-who-sees { color: var(--muted); font-weight: 400; }
 .cx-layer.cx-foot { position: fixed; z-index: 1300; top: auto; left: 0; right: 0; bottom: var(--kb, 0px); height: auto; pointer-events: auto; animation: cx-rise .26s cubic-bezier(.22, .8, .28, 1); }
 @keyframes cx-rise { from { transform: translateY(100%); } }
 .cx-layer.cx-foot .cx-card { position: static; width: auto; transform: none; animation: none; clip-path: none; border-radius: 20px 20px 0 0; padding: 4px 4px env(safe-area-inset-bottom); box-shadow: 0 -16px 40px -16px rgba(40, 30, 20, .5); }
+.cx-layer.cx-foot.in-window { z-index: 1460; }
 .cx-foot { outline: none; }
 .cx-foot > .cx-card > .cx-quote { margin: 16px 16px 0; }
 .cx-foot .cx-ib, .cx-foot .cx-send { width: 40px; height: 40px; }
+.cx-foot .cx-codes button { min-width: 44px; height: 44px; font-size: 14px; }
+.cx-foot .cx-quiet { height: 40px; }
+/* Never taller than what the keyboard leaves. */
+.cx-layer.cx-foot > .cx-card { max-height: calc(var(--vv-h, 100dvh) - 8px); overflow-y: auto; overscroll-behavior: contain; }
 .cx-layer.cx-foot .cx-box textarea { font-size: 16px; }
 .is-change .cx-by { flex-wrap: wrap; gap: 0 8px; }
 .cx-foot .cx-card.open .cx-scroll { max-height: 46vh; margin: 0 -12px; padding: 8px 12px 0; }

@@ -100,6 +100,12 @@ html:root .shell.shell > .page-frame.page-frame:has(.chq-one) { padding-bottom: 
 .wfr-codes button { min-width: 36px; height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
 .wfr-codes button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); }
 .wfr-mark footer { display: flex; justify-content: space-between; gap: 8px; }
+/* On a phone it opens at the foot of the screen, over the keyboard, as choosing a code does (comments/comments.css). */
+@media (max-width: 640px) {
+  .wfr-mark { position: fixed; z-index: 1300; top: auto !important; bottom: var(--kb, 0px); max-width: none; max-height: calc(var(--vv-h, 100dvh) - 8px); overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
+  .wfr-codes button { min-width: 44px; height: 44px; font-size: 14px; }
+  .wfr-mark footer .btn { min-height: 44px; }
+}
 .chw-you ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .chw-you li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin: 0; padding: 4px 0; font: 400 15px/24px var(--serif); }
 .chw-you li .btn { flex: none; color: inherit; font: 400 13px/24px var(--sans); }

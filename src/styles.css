@@ -1848,6 +1848,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .am-tip > [role='tooltip'] { position: absolute; z-index: 5; left: 0; top: 100%; display: grid; gap: 4px; width: max-content; max-width: min(240px, 60vw); padding: 8px 12px; border-radius: 8px; background: var(--ink); color: var(--paper); font: 500 14px/20px var(--sans); text-align: left; white-space: normal; }
 .am-tip[data-side='left'] > [role='tooltip'] { left: auto; right: 0; }
 .rd-clear .am-text { font-family: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; }
+@media (pointer: coarse) { .am-x { position: relative; } .am-x::after { content: ''; position: absolute; inset: -14px -12px -14px -4px; } }
 .am-x { border: 0; background: transparent; color: var(--soft); cursor: pointer; font-size: 12px; padding: 0 1px; }
 .code-key { display: flex; flex-direction: column; gap: 4px; }
 .code-key-list { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--sans); color: var(--muted); }
