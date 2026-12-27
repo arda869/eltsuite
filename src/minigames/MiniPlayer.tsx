@@ -501,7 +501,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
 
   const at = g(), moment = play ? momentOf(game, play, at) : null, list = play ? wordsOf(game, play) : words, asked = moment ? list[moment.i] : null, ctx: Ctx | null = play && moment ? { game, play, words: list, g: at, me, people, ...(calm ? { still: true } : {}), ...(hold ? { held: hold.said } : {}), ...moment } : null, lives = play && livesLeft(game, play, moment?.i ?? currentWord(game, play)), left = timeLeft(game, at);
   const count = play && moment ? kind.later ? Math.min(words.length, rightCount(play) + (moment.ended && markOf(play, moment.i).r ? 0 : 1)) : orderOf(game, play).indexOf(moment.i) + 1 : 0, playing = inside && !!play && !over && (state === 'world' || state === 'plain'), waitsFor = playing && play ? Math.ceil(untilGo(play, clock()) / COUNT - 0.05) : 0;
-  useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate) { setSaid(kind.ask(asked)); if (kind.listen === true && !waitsFor) { voice.current?.prepare(words.map((w) => SAYS[game.game]?.(w) ?? '')); listen(); } } }, [playing, moment?.i, go, waitsFor > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate) setSaid(kind.ask(asked)); }, [playing, moment?.i, go]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What is heard waits for the count.
+  useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate && kind.listen === true && !waitsFor) { voice.current?.prepare(words.map((w) => SAYS[game.game]?.(w) ?? '')); listen(); } }, [playing, moment?.i, go, waitsFor > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const mark = play && moment ? markOf(play, moment.i) : null;
   // The clue lands: large in the middle at the start, and dropped into its place after that.
   const clue = useRef<HTMLDivElement>(null);
