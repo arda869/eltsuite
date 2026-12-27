@@ -1363,11 +1363,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     freeOf.current = at;
     return false;
   };
-  const stillChanged = () => work.current.changed;
+  const stillChanged = () => work.current.changed, cut = () => navigator.onLine === false;
   const keepIt = async () => {
     const w = work.current, uid = user?.uid;
     if (!uid) throw new Stuck('failed');
-    if (navigator.onLine === false) throw new Stuck('offline');
+    if (cut()) throw new Stuck('offline');
     const stillSame = () => { if (work.current.project !== w.project || work.current.quality !== w.quality) throw new Moved(); };
     try {
       const f = file.current;
@@ -1431,7 +1431,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if (e instanceof ChangedElsewhere) throw new Stuck('changed');
       if (e instanceof Stuck || e instanceof Moved) throw e;
       if ((e as { code?: string })?.code === 'permission-denied' && (await getDoc(docRef(db, 'accounts', uid)).then((a) => !!a.data()?.over, () => false))) throw new Stuck('full');
-      if (navigator.onLine === false) throw new Stuck('offline');
+      if (cut()) throw new Stuck('offline');
       throw e;
     }
   };
