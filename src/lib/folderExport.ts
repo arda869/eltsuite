@@ -52,7 +52,7 @@ export { textLayerWords, drawTextLayer } from './pdfText';
 import { textLayerWords, drawTextLayer } from './pdfText';
 
 // A PDF of a document: its text laid out on A4 pages, with the brand at the top.
-export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = '', about: { author?: string; space?: string; /** who made it, in small print at the end: never on a document written in Collab */ credit?: boolean } = {}): Promise<Uint8Array> {
+export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = '', about: { author?: string; space?: string; /** who made it, in small print at the end: never on a document written in Collab */ credit?: boolean; /** Told before each page is drawn; it can stop the work by throwing. */ at?: (page: number, of: number) => void } = {}): Promise<Uint8Array> {
   const [{ jsPDF }, h2c] = await Promise.all([import('jspdf'), import('html2canvas')]);
   const host = document.createElement('div');
   const metrics = layout ? pageMetrics(layout) : null;
@@ -161,6 +161,8 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     let textW = host.offsetWidth;
     const slice = (y: number, h: number, clear = false) => h2c.default(host, {
       scale, y, height: Math.ceil(h), width: textW,
+      // Only the document is copied for the drawing, not the whole app behind it, for each page again.
+      ignoreElements: (el) => el.parentElement === document.body && el !== host && !/^(STYLE|LINK)$/.test(el.tagName),
       useCORS: true, backgroundColor: clear || backed ? null : pageColour || '#fff', windowWidth: metrics ? Math.max(metrics.w, textW) : 595,
       onclone: d => {
         d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach(x => { x.style.clipPath = 'none'; if (clear) x.style.background = 'none'; });
@@ -170,6 +172,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     const across = pageW, tall = pageH;
     for (let i = 0; i < shown.length; i++) {
       const { from, to, repeat } = shown[i];
+      about.at?.(i + 1, shown.length);
       const h = to - from, lift = repeat ? repeat.height : 0, mt = roomOf(i).top * k;
       const pageW = sideways[i] ? tall : across, pageH = sideways[i] ? across : tall;
       textW = sideways[i] ? wide : host.offsetWidth;

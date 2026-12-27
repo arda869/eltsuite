@@ -34,10 +34,12 @@ import { useDocumentTools } from './DocumentEditingTools';
 import { useAccessibilityCheck } from './AccessibilityPanel';
 import { useLineFocus } from './LineFocus';
 import { ParagraphDialog } from './ParagraphDialog';
+import { PAGED } from './word/pageNumbers';
 import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, insertDocumentSection, insertPageBreak, sectionColumns, sectionOrientation, currentSectionOrientation } from './DocumentStructure';
 import { useDocumentHistory } from './DocumentHistory';
 import { documentClipboard } from './documentClipboard';
 import { ask, tell } from '../lib/ask';
+import { download, dropJob, jobsNow } from '../lib/fileJobs';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
@@ -138,7 +140,10 @@ import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';
 import { changeCase, downloadText, isReading, readAloud, stepTextSize } from './wordFeatures';
 import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
-import { addTab, allTabsJSON, fieldOf, tabFragments, unnamedTab, useDocTabs } from './tabs';
+import { placeNow, relOf, underBar, writesIn } from './heldPlace';
+import { placeOf, takeUpAgain, type TabPlace } from './tabPlaces';
+import { addTab, allTabsJSON, fieldOf, removeTab, tabFragments, unnamedTab, useDocTabs, type DocTab as OneTab } from './tabs';
+import { dismissUndo, showUndo } from '../components/UndoToast';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
 import { splitKey, type Responses } from '../lib/questions';
@@ -270,7 +275,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [viewResp, setViewResp] = useState<Responses>({});
   const [toc, setToc] = useState(false);
   const [viewEl, setViewEl] = useState<HTMLDivElement | null>(null);
-  const [pdfError,setPdfError] = useState('');
+  const aliveRef = useRef(true);
+  useEffect(() => { aliveRef.current = true; return () => void (aliveRef.current = false); }, []);
   const [fileFor, setFileFor] = useState<{ doc: JSONContent; name: string; review: Review | null } | null>(null), [comparing, setComparing] = useState(false);
   const [pdfPrev, setPdfPrev] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   // When they may do less than this, and then as much again, they are back where they were.
@@ -336,11 +342,19 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const tabs = useDocTabs(session.doc);
   const [tabWanted, setTabWanted] = useState(() => { try { return new URLSearchParams(location.search).get('tab') || 'default'; } catch { return 'default'; } });
   const tabId = tabs.some((t) => t.id === tabWanted) ? tabWanted : tabs[0].id;
-  const openTab = (id: string) => {
+  // Each tab opens where it was left, with its own Undo (tabPlaces.ts); one opened for the first time, at its top.
+  const tabHeld = useRef<{ doc: Y.Doc; at: Map<string, TabPlace> }>({ doc: session.doc, at: new Map() });
+  if (tabHeld.current.doc !== session.doc) tabHeld.current = { doc: session.doc, at: new Map() };
+  // write: the cursor goes into its text. Not when a heading, a comment or a version asked for the tab: that is where it goes on to.
+  const tabNext = useRef<{ id: string; write: boolean } | null>(null);
+  const openTab = (id: string, write = false) => {
+    const e = edRef.current;
+    if (id !== tabId && e && !e.isDestroyed) tabHeld.current.at.set(tabId, placeOf(e, page ? document.querySelector<HTMLElement>('.cd-host') : null));
+    tabNext.current = { id, write };
+    if (id === tabId && write && e && !e.isDestroyed && e.isEditable && !phone) e.view.focus();
     setTabWanted(id);
     if (page) try { const u = new URL(location.href); if (id === 'default') u.searchParams.delete('tab'); else u.searchParams.set('tab', id); window.history.replaceState(window.history.state, '', u); } catch { /* address is a convenience */ }
   };
-  // Another tab opens at its top, not where the last one was. A heading or comment asked for goes on from there.
   const lastTab = useRef(tabId);
   useLayoutEffect(() => {
     if (lastTab.current === tabId) return;
@@ -389,6 +403,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // What the comments’ lights need to know (commentPlaces.ts).
   const places = useRef<{ tab: string; threads: Record<string, Thread & { spot?: Spot }> | null }>({ tab: tabId, threads: null });
   places.current = { tab: tabId, threads: threadsIn.current ? threads : null };
+  const barRef = useRef<Editor | null>(null);
   const editor = useEditor(
     {
       extensions: [
@@ -411,6 +426,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       ],
       editable: eff !== 'view',
       editorProps: {
+        // The bar covers the top of the page, so the line being written stops below it, and a little above the bottom edge.
+        scrollMargin: underBar(barRef, 24), scrollThreshold: underBar(barRef, 8),
         attributes: { class: 'cd-text', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' },
         // Word and Outlook: real lists and paragraphs, without Office markup or empty lines.
         transformPastedHTML: cleanPastedHTML,
@@ -502,7 +519,26 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     window.addEventListener('ll:copy-as-text', copy);
     return () => window.removeEventListener('ll:copy-as-text', copy);
   }, [editor, teacher, eff]);
-  edRef.current = editor;
+  edRef.current = barRef.current = editor;
+  // Its new editor is on the page: the cursor, Undo and the place on the page as they were in this tab.
+  useEffect(() => {
+    const next = tabNext.current;
+    if (!editor || editor.isDestroyed || !next || next.id !== tabId || !writesIn(editor, session.doc.getXmlFragment(fieldOf(tabId)))) return; // not the last tab's editor, which is there a moment longer
+    tabNext.current = null;
+    const was = tabHeld.current.at.get(tabId), host = page ? document.querySelector<HTMLElement>('.cd-host') : null;
+    if (was) takeUpAgain(editor, was);
+    // Typing goes on in the text, unless something else has been opened to type in since (a tab being renamed).
+    const write = () => { if (!editor.isDestroyed && editor.isEditable && !editor.view.hasFocus() && !document.activeElement?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) editor.view.focus(); };
+    if (next.write && !phone) { write(); requestAnimationFrame(write); window.setTimeout(write, 60); } // its page is still being put together, which can take the cursor out again
+    if (!was?.top || !host || !next.write) return;
+    // Pages and pictures take their places over the next moments; a scroll of your own ends it.
+    const scroller = scrollerOf(host), put = () => { scroller.scrollTop = was.top; };
+    put();
+    const until = window.setTimeout(() => stop(), 1200), stop = () => { window.clearTimeout(until); window.removeEventListener(PAGED, put); ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((n) => window.removeEventListener(n, stop, true)); };
+    window.addEventListener(PAGED, put);
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((n) => window.addEventListener(n, stop, true));
+    return stop;
+  }, [editor, tabId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Somebody who can only suggest: what their page sends is only ever that (onlySuggestions.ts).
   useEffect(() => {
     if (!editor || !suggests) return;
@@ -600,6 +636,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const fullLayout = useMemo(() => ({ ...layout, running: hf.running }), [layout, hf.running]);
   const documentTools = useDocumentTools(editor, eff === 'edit' || eff === 'suggest', eff === 'edit', !!page && eff !== 'view', layout.font);
   const history = useDocumentHistory(editor, docKey, me.uid, author.name, fullLayout, hf.restore, !!page, eff === 'edit', synced, session.doc, tabId, tabs, openTab);
+  // A tab goes at once, with Undo, and what it said is kept in the version history. Only when that can't be done does it ask first.
+  const deleteTab = async (t: OneTab) => {
+    const i = tabs.findIndex((x) => x.id === t.id), beside = tabs[i === 0 ? 1 : i - 1];
+    if (i < 0 || !beside) return;
+    const words = JSON.stringify(yXmlFragmentToProsemirrorJSON(session.doc.getXmlFragment(fieldOf(t.id)))).replace(/"(type|attrs)":/g, '').length > 60;
+    if (words && !history.canKeep(t.id) && !(await ask(`Delete the tab “${t.title}”? Its text goes too, and it’s too long to keep in the version history.`, { ok: 'Delete tab', danger: true }))) return;
+    if (words) void history.keep(`Before “${t.title}” was deleted`, t.id).catch(() => {});
+    if (t.id === tabId) openTab(beside.id, true);
+    tabHeld.current.at.delete(t.id);
+    const back = removeTab(session.doc, t.id);
+    showUndo(`Deleted the tab “${t.title}”.`, () => { if (!back()) throw new Error('The tab can’t come back'); openTab(t.id, true); });
+  };
   const [longSeen, setLongSeen] = useState(false);
   // Tools → Check accessibility: everyone can look; only editors can fix, checked when they do.
   const canEditNow = useRef(false);
@@ -694,25 +742,30 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // The document as a PDF, opened in the viewer to save in My Files or download.
   const makePdf = async (o: ExportOpts, password = '', filled?: JSONContent, name = title) => {
     o = exportForRole(o, !!teacher);
-    setPdfError('');
-    try {
+    const file = (name || 'Document') + '.pdf';
+    let bytes: Uint8Array | null = null;
+    const make = async (at: (part?: number, says?: string) => void) => {
+      at(undefined, 'Getting it ready…');
       const [{ htmlToPdf }, { docBodyHtml, needsLogo, prepareDocumentPrint }, { orgMark }] = await Promise.all([import('../lib/folderExport'), import('./export'), import('../lib/brand')]);
       const content = filled ?? (allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent);
       await prepareDocumentPrint(content, mediaSpace || classId);
-      const bytes = await htmlToPdf(docBodyHtml(content, name, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, name, { author: author0, space: mediaSpace || classId });
-      if (password) return saveBytes(await (await import('./word/pdfLock')).lockPdf(bytes, password), name || 'Document');
-      setPdfPrev({ bytes, name: name || 'Document' });
-    } catch (e) {
-      if (password) throw e;
-      setPdfError('We couldn’t make the PDF just now. Try the download again.');
-      console.error(e);
-    }
+      bytes = await htmlToPdf(docBodyHtml(content, name, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, name, { author: author0, space: mediaSpace || classId, at: (n, of) => at((n - 1) / of, `Page ${n} of ${of}`) });
+    };
+    // With a password the window it was typed in says how it goes.
+    if (password) { await make(() => {}); return saveBytes(await (await import('./word/pdfLock')).lockPdf(bytes!, password), name || 'Document'); }
+    // It opens in the viewer when it is ready. Somewhere else by then: it is downloaded.
+    await download(file, async (at) => {
+      await make(at);
+      at(1);
+      if (aliveRef.current) { setPdfPrev({ bytes: bytes!, name: name || 'Document' }); window.setTimeout(() => jobsNow().forEach((j) => { if (j.name === file && j.state === 'done') dropJob(j.id); }), 0); } else saveBytes(bytes!, name || 'Document');
+    }, 'We couldn’t make the PDF just now. Your document is still here.');
   };
   // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
   const mayReview = allowed.some((m) => m !== 'view');
   const reviewOf = (json: JSONContent): Review | null => { const r = mayReview ? reviewIn(json, threads) : null; return r && (r.comments || r.suggestions) ? r : null; };
   const wordFile = (json: JSONContent, name: string, keep: boolean, password = '', o: ExportOpts = { ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, layout: fullLayout }) => downloadDocx(json, name, exportForRole({ ...o, style: citeStyle, review: keep ? { threads } : undefined }, !!teacher, mayReview), password);
-  const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else void wordFile(json, name, false); };
+  const wordNow = (...a: Parameters<typeof wordFile>) => void download((a[1] || 'Document') + '.docx', () => wordFile(...a), 'We couldn’t make the file just now. Your document is still here.');
+  const downloadWord = (json: JSONContent, name: string) => { const review = reviewOf(json); if (review) setFileFor({ doc: json, name, review }); else wordNow(json, name, false); };
   const startComment = () => {
     const whole = wholeChosen(editor);
     // With only the cursor in a word, the comment is about that word.
@@ -745,7 +798,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'emoji', run: tool('Emoji') },
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => void hf.write('header')) }, { id: 'page-numbers', run: go(() => void hf.write('footer', true)) });
-    if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); }) });
+    if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId), true); setNavCollapsed(false); }) });
     if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text to comment on it.'); }) });
     return rows;
   })();
@@ -783,23 +836,30 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const unmark = (id: string) => {
     if (teacher || modes.includes('edit')) unmarkComment(session.doc, id);
   };
+  // Not saved after all: it is back as it was, on its words.
+  const notDone = (what: string) => void tell(`${what} just now. It’s still here. Check your connection and try again.`);
+  const markAgain = (id: string, spot?: Spot | null) => {
+    const e = edRef.current, at = spot && spot.tab === tabId && e && !e.isDestroyed && (teacher || modes.includes('edit')) ? [placeNow(e, relOf(spot.a)), placeNow(e, relOf(spot.b))] : [];
+    if (e && at[0] != null && at[1] != null && at[1] > at[0]) e.view.dispatch(e.state.tr.addMark(at[0], at[1], e.schema.marks.comment.create({ id })).setMeta('collab-ok', true).setMeta('addToHistory', false));
+  };
   const resolve = (id: string) => {
     // Where its words are, for a comment kept without it: Undo brings it back to them.
     const now = !threads[id]?.spot ? spots.find((x) => x.id === id) : undefined, spot = now && spotAt(editor, tabId, now.from, now.to);
     unmark(id);
     if (activeComment === id) setActiveComment(null);
-    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now(), ...(spot ? { spot } : {}) }).catch(() => {});
+    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now(), ...(spot ? { spot } : {}) }).catch(() => { markAgain(id, spot); dismissUndo(); notDone('We couldn’t mark the comment as done'); });
   };
-  const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => {});
+  const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => notDone('We couldn’t open the comment again'));
   const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }), text).then((ok) => { if (ok) tellNamed(text, id, (rid ? threads[id]?.r?.[rid] : threads[id])?.text); return ok; });
   const reactTo = (id: string, rid: string | null, emoji: string | null) => void kept(set(collabRef(docKey, `${rid ? `c/${id}/r/${rid}` : `c/${id}`}/re/${me.uid}`), emoji), '');
   const deleteComment = async (id: string, rid: string | null) => {
-    if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => {});
+    if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => notDone('We couldn’t delete the reply'));
     const n = Object.keys(threads[id]?.r ?? {}).length;
     if (!(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete comment', danger: true }))) return;
+    const now = spots.find((x) => x.id === id), spot = now && spotAt(editor, tabId, now.from, now.to);
     unmark(id);
     setActiveComment(null);
-    set(collabRef(docKey, `c/${id}`), null).catch(() => {});
+    set(collabRef(docKey, `c/${id}`), null).catch(() => { markAgain(id, spot); notDone('We couldn’t delete the comment'); });
   };
   // A comment’s words can be in another tab: it opens, and the conversation with it once its text is there.
   const openComment = (id: string) => {
@@ -995,7 +1055,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {savedNote}
       {personAt && <PersonCard p={personAt.p} r={personAt.r} me={me.uid} onClose={() => setPersonAt(null)} />}
       {picFor && <PictureDialog editor={picFor} classId="" onClose={() => setPicFor(null)} />}
-      {pdfError && <p role="alert">{pdfError}</p>}
       {fileFor && <DownloadWindow start="word" keepFirst={!!teacher} review={fileFor.review} onClose={() => setFileFor(null)} onDownload={(c) => (c.kind === 'word' ? wordFile(fileFor.doc, fileFor.name, c.keep, c.password) : makePdf({ ...EXPORT_DEFAULT, author: author0, space: mediaSpace || classId, style: citeStyle, layout: fullLayout }, c.password))} />}
       {comparing && <CompareWindow doc={session.doc} docKey={docKey} title={title} me={{ uid: me.uid, name: author.name }} schema={editor.schema} here={() => editor.getJSON()} onClose={() => setComparing(false)} />}
       {pdfPrev && <PdfPreview bytes={pdfPrev.bytes} name={pdfPrev.name} onClose={() => setPdfPrev(null)} />}
@@ -1089,7 +1148,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <UiIcon name={flags.lock ? 'lock' : 'unlock'} size={14} /> {flags.lock ? 'Locked' : 'Lock'}
           </button>
         )}
-        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} review={() => reviewOf(editor.getJSON())} size={layout.sized ? layout.pt : undefined} onExport={(kind, o, keep) => (kind === 'word' ? void wordFile(editor.getJSON(), title, keep, '', { ...o, layout: page ? fullLayout : undefined }) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
+        {(teacher || canDownload) && <DownloadMenu teacher={!!teacher} review={() => reviewOf(editor.getJSON())} size={layout.sized ? layout.pt : undefined} onExport={(kind, o, keep) => (kind === 'word' ? wordNow(editor.getJSON(), title, keep, '', { ...o, layout: page ? fullLayout : undefined }) : void makePdf({ ...o, style: citeStyle, layout: page ? fullLayout : undefined }))} />}
         
         {page && (
           <button type="button" className={'cd-icon cd-cmt' + (notesShown ? ' on' : '')} aria-pressed={notesShown} onClick={toggleNotes} aria-label="Comments and suggestions" data-tip="Comments and suggestions">
@@ -1200,7 +1259,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Index entry', icon: 'bookmark', keys: ['mark a word for the index'], run: () => markEntry(editor) },
             { label: 'Index', icon: 'toc', keys: ['words and page numbers'], run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { of: 'index', pages: true } }).run(); } },
           ] },
-          { label: 'Document tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId)); setNavCollapsed(false); } },
+          { label: 'Document tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId), true); setNavCollapsed(false); } },
           'sep',
           { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
           { label: 'Person…', icon: 'person', disabled: inRunning, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
@@ -1389,7 +1448,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so only changes to the words count. {allowed.includes('edit') ? 'Change to Editing for the page, tables and how things look.' : 'The page, tables and how things look are for people who can edit.'}</div>}
       {inPanes(<div className={'cd-main' + (page && (docked || !showSide) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
-        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id), setNavOver(false))} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
+        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id, true), setNavOver(false))} onDelete={(t) => void deleteTab(t)} onWrite={() => edRef.current?.view.focus()} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
         <div ref={setPageEl} className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
