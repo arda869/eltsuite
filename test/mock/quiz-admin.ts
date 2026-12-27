@@ -49,6 +49,8 @@ const colRef = (path: string): any => ({
   path,
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
+  // Also those that only have something under them.
+  listDocuments: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((id) => docRef(path + '/' + id)),
 });
 const narrowed = (path: string, filters: [string, string, unknown][], most?: number): any => ({
   limit: (n: number) => narrowed(path, filters, n),

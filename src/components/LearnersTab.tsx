@@ -9,7 +9,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { useClassAnswers } from '../lib/reports';
 import { piecesToMark, type Piece } from '../lib/markWork';
 import { looseName } from '../../functions/learning/learner-name.js';
-import { addLearners, removeLearner, resetPin, type Learner } from '../lib/learners';
+import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
+import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { type ClassDoc } from '../lib/classes';
 import { canEdit } from '../lib/coteach';
@@ -30,7 +31,7 @@ import { chatError, openChat, sendMsg, type Chat } from '../lib/chat';
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
 // manage: an organisation admin's view: add and remove learners and their PINs, nothing of their work.
-export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false, portfolio = false, onPortfolio }: { c: ClassDoc; learners: Learner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean; /** Learners open at their portfolio. */ portfolio?: boolean; onPortfolio?: (on: boolean) => void }) {
+export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false, portfolio = false, onPortfolio }: { c: ClassDoc; learners: Learner[]; /** Moved to another class since; their work is still here. */ moved?: MovedLearner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean; /** Learners open at their portfolio. */ portfolio?: boolean; onPortfolio?: (on: boolean) => void }) {
   const isSuper = !!useSuper();
   const { user, profile } = useAuth();
   const presence = usePresence(manage ? '' : c.id);
@@ -39,13 +40,15 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
   const [busy, setBusy] = useState('');
-  const [joined, setJoined] = useState<{ id: string; name: string; pin: string }[]>([]); // just added: how they sign in
+  const [joined, setJoined] = useState<{ id: string; name: string; pin: string }[]>([]); // just added, or moved: how they sign in
+  const [movedTo, setMovedTo] = useState<ClassDoc | null>(null); // the class they are in now, when they were moved
+  const [changing, setChanging] = useState<{ what: 'name' | 'class'; l: Learner } | null>(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const answers = useClassAnswers(manage ? '' : c.id);
-  const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, learners)), [manage, user, c, answers, items, learners]);
+  const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, [...learners, ...moved])), [manage, user, c, answers, items, learners, moved]);
   const [marking, setMarking] = useState<Piece | null>(null);
   const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
   const waits = (l: Learner) => pieces.filter((x) => theirs(x, l)).length;
@@ -72,6 +75,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     .filter((l) => l.displayName.toLowerCase().includes(search.trim().toLowerCase()));
 
   const opened = learners.find((l) => l.id === openId);
+  const left = opened ? undefined : moved.find((l) => l.id === openId);
+  if (left) return <LearnerDetail key={left.id} c={c} learner={left} items={items} movedTo={left.toName} portfolio={portfolio} onPortfolio={onPortfolio} onBack={() => onOpen?.('')} />;
   if (opened) return <LearnerDetail key={opened.id} c={c} learner={opened} items={items} pin={pins[opened.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={() => onOpen?.('')} />;
 
   async function add(e: FormEvent) {
@@ -154,11 +159,12 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     }
   }
 
-  function printCards(list: Learner[] = sorted) {
+  function printCards(list: Learner[] = sorted) { printPins(c, list.map((l) => ({ name: l.displayName, pin: pins[l.id] ?? '—' }))); }
+  function printPins(c: ClassDoc, list: { name: string; pin: string }[]) {
     const rows = list
       .map(
         (l) =>
-          `<div class="pc"><div class="n">${l.displayName.replace(/</g, '&lt;')}</div><div class="k">Class code</div><div class="v">${c.classCode}</div><div class="k">PIN</div><div class="v">${pins[l.id] ?? '—'}</div><div class="u">${classJoinLink(c.classCode).replace(/^https?:\/\//, '')}</div></div>`,
+          `<div class="pc"><div class="n">${l.name.replace(/</g, '&lt;')}</div><div class="k">Class code</div><div class="v">${c.classCode}</div><div class="k">PIN</div><div class="v">${l.pin}</div><div class="u">${classJoinLink(c.classCode).replace(/^https?:\/\//, '')}</div></div>`,
       )
       .join('');
     const w = window.open('', '_blank');
@@ -174,7 +180,8 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
     w.document.close();
   }
 
-  const link = classJoinLink(c.classCode).replace(/^https?:\/\//, '');
+  const joinedIn = movedTo ?? c;
+  const link = classJoinLink(joinedIn.classCode).replace(/^https?:\/\//, '');
   const message = async (l: Learner) => {
     if (!user) return;
     try {
@@ -193,11 +200,14 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
       ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : 'They chose their own PIN', disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
       ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show PIN and copy it yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
       { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+      ...(manage ? [] : ['sep' as const,
+        { label: 'Change the name…', icon: 'edit', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'name', l }) },
+        { label: 'Move to another class…', icon: 'folder', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'class', l }) }]),
       'sep' as const,
       { label: tr('Remove from the class…'), icon: 'trash', danger: true, onClick: () => void remove(l) },
     ];
   };
-  const close = () => { if (busy !== 'add') { setAdding(false); setJoined([]); setError(''); } };
+  const close = () => { if (busy !== 'add') { setAdding(false); setJoined([]); setMovedTo(null); setError(''); } };
 
   return (
     <div className="learners">
@@ -250,16 +260,36 @@ export function LearnersTab({ c, learners, pins, own = {}, items = [], openId = 
         </ul>
       )}
 
+      {!manage && moved.length > 0 && (
+        <section className="lr-moved" aria-labelledby="lr-moved">
+          <h3 id="lr-moved">Moved to another class</h3>
+          <ul className="cw-topic lr-list">
+            {[...moved].sort((a, b) => a.displayName.localeCompare(b.displayName)).map((l) => (
+              <li key={l.id} className="cw-row lr-row">
+                <span className="lr-face"><Avatar name={l.displayName} size={40} /></span>
+                <span className="lr-who">
+                  <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>
+                  <span className="lr-when">Moved to {l.toName}. Their work here is kept.</span>
+                </span>
+                {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {changing?.what === 'name' && <RenameLearner c={c} learner={changing.l} learners={learners} onClose={() => setChanging(null)} />}
+      {changing?.what === 'class' && user && <MoveLearner c={c} learner={changing.l} uid={user.uid} onClose={() => setChanging(null)} onMoved={(to, name, pin) => { setMovedTo(to); setJoined([{ id: changing.l.id, name, pin }]); setCopied(false); setChanging(null); }} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {edits && (adding || joined.length > 0) && (joined.length ? (
-        <Window size="sm" steady title={joined.length === 1 ? `${joined[0].name} is in the class` : tr(`${joined.length} learners are in the class`)} onClose={close} className="lr-added" actions={<>
-          <button type="button" className="btn" onClick={() => (setJoined([]), setAdding(true))}>Add more</button>
+        <Window size="sm" steady title={movedTo ? `${joined[0].name} is in ${movedTo.name}` : joined.length === 1 ? `${joined[0].name} is in the class` : tr(`${joined.length} learners are in the class`)} onClose={close} className="lr-added" actions={<>
+          {!movedTo && <button type="button" className="btn" onClick={() => (setJoined([]), setAdding(true))}>Add more</button>}
           <button type="button" className="btn primary" onClick={close}>Done</button>
         </>}>
-          <p className="lr-how">They sign in at <b>{link}</b> with their name and their PIN.</p>
+          <p className="lr-how">They sign in at <b>{link}</b> with their name and {movedTo ? 'this new PIN' : 'their PIN'}.{movedTo && <> Their class code is now <b>{movedTo.classCode}</b>. The old code and PIN don’t work for them any more.</>}</p>
           <div className="inv-ways">
-            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(c, a.name, a.pin)).join('\n\n')).then((ok) => setCopied(ok))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
-            <button type="button" className="btn" onClick={() => printCards(learners.filter((l) => joined.some((a) => a.name === l.displayName)))}><UiIcon name="print" size={16} /> Print PIN cards</button>
+            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(joinedIn, a.name, a.pin)).join('\n\n')).then((ok) => setCopied(ok))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
+            <button type="button" className="btn" onClick={() => printPins(joinedIn, joined)}><UiIcon name="print" size={16} /> {movedTo ? 'Print their PIN card' : 'Print PIN cards'}</button>
           </div>
           <ul className="lr-pins">{joined.map((a) => <li key={a.name}><span>{a.name}</span><b>{a.pin}</b></li>)}</ul>
         </Window>

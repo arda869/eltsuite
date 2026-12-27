@@ -573,6 +573,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { token: 'pass:' + d.uid, name: u.displayName } };
   }
   if(name==='deleteAccount'){if(localStorage.getItem('mockDeleteError'))throw Error(localStorage.getItem('mockDeleteError')!);localStorage.setItem('mockDeleteRequest',JSON.stringify(d));await setDoc(doc(db,`accounts/${d.uid}`),{suspended:true,deletionRequested:true},{merge:true});return {data:{accepted:true}};}
+  // The real service, against the mock databases and sign-in accounts.
+  if (name === 'renameLearner' || name === 'moveLearner') {
+    if (sessionStorage.getItem('mockLearnerOffline')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ renameLearnerIn, moveLearnerTo }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learners/change.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser, auth = u ? { uid: u.uid, token: {} } : null;
+    try { return { data: name === 'renameLearner' ? await renameLearnerIn(adminDb as never, auth as never, d as never) : await moveLearnerTo(adminDb as never, mockIdentities as never, auth as never, d as never) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
+  }
   if(name==='deleteLearnerIdentity'){
     const {getAuth}=await import('./auth');
     const uid=getAuth().currentUser?.uid;

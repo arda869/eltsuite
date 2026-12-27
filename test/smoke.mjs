@@ -12,6 +12,7 @@ import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
+import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
@@ -12045,6 +12046,7 @@ const J = {
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
+  ...learnerChangeJourneys({ session, BASE }),
   ...chatJourneys({ session, BASE }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
