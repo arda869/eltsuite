@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLeaving } from '../lib/leaving';
+import { useState, useRef } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { isOnline, usePresence, useSomeHere } from '../lib/presence';
 import { Avatar } from './avatars';
@@ -9,7 +10,8 @@ export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: st
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   // The names are read once somebody asks for them.
   const here = usePresence(classId, !!at).filter((p) => p.itemId === itemId && isOnline(p)), counted = useSomeHere(classId, itemId).n, n = at && here.length ? here.length : counted;
-  const ref = useDismiss<HTMLSpanElement>(!!at, () => setAt(null));
+  const ref = useDismiss<HTMLSpanElement>(!!at, () => setAt(null)), who = useRef<HTMLSpanElement>(null);
+  useLeaving(who, !!at);
   const teacher = teacherName?.split(' ')[0] ?? 'your teacher';
   const people = [...here].sort((a, b) => (a.learnerId === selfId ? -1 : b.learnerId === selfId ? 1 : a.name.localeCompare(b.name)));
   return (
@@ -19,7 +21,7 @@ export function LiveLine({ classId, itemId, teacherName, selfId }: { classId: st
         <span>Live<span className="ll-with"> with {teacher}</span>{n > 0 && ` · ${n} here`}</span>
       </button>
       {at && (
-        <span className="menu ll-who" role="group" aria-label="Who is here" style={{ left: at.left, top: at.top }}>
+        <span ref={who} className="menu ll-who" role="group" aria-label="Who is here" style={{ left: at.left, top: at.top }}>
           <b>{teacherName ?? 'Your teacher'} is teaching</b>
           {people.map((p) => <span key={p.id} className="ll-one"><Avatar k={p.avatar} name={p.name} size={28} />{p.learnerId === selfId ? 'You' : shortName(p.name, here.map((x) => x.name))}</span>)}
         </span>

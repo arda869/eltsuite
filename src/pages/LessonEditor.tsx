@@ -1,3 +1,4 @@
+import { useLeaving } from '../lib/leaving';
 import { SaveState } from '../components/SaveState';
 import { openMenuAt } from '../components/ContextMenu';
 import { FoldTop } from '../components/FoldTop';
@@ -732,7 +733,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     }));
     setCardDrafts({ heading: 'Make flashcards from this lesson', drafts: draftsFromLesson(whole) });
   };
-  const exportRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null), exportMenu = useRef<HTMLDivElement>(null);
+  useLeaving(exportMenu, exportOpen);
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
   const [actionTool, setActionTool] = useState<'edit' | 'answers' | 'next' | null>(null);
@@ -2273,7 +2275,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {!menuBar && !teachScreen && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
           {exportOpen && (
-            <div className="menu" role="menu">
+            <div ref={exportMenu} className="menu" role="menu">
               {moreRows('menuitem')}
             </div>
           )}

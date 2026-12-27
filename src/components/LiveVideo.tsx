@@ -1,3 +1,4 @@
+import { useLeaving } from '../lib/leaving';
 import { useEffect, useRef, useState } from 'react';
 import { LearnerNews } from './LearnerNews';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -24,6 +25,8 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
   const inVideo = open?.classId === c.id;
   const sessions = useClassSessions(c.id);
   const [menu, setMenu] = useState(false);
+  const menuEl = useRef<HTMLDivElement>(null);
+  useLeaving(menuEl, menu);
   const [busy, setBusy] = useState(false);
   // An online class in the timetable: going live opens the video room too.
   const opened = useRef(false);
@@ -72,7 +75,7 @@ export function TeacherLiveVideo({ c, live, teachingHere, groupSets, itemId, doc
             <UiIcon name="groups" size={15} /> {rooms ? 'Group rooms open' : 'Group rooms'}
           </button>
           {menu && (
-            <div className="menu lv-menu" role="menu">
+            <div ref={menuEl} className="menu lv-menu" role="menu">
               <span className="lv-menu-h">{set.name}</span>
               {!rooms ? (
                 <button role="menuitem" disabled={busy} onClick={() => void openRooms()}>

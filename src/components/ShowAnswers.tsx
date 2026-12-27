@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useLeaving } from '../lib/leaving';
+import { useState, useRef } from 'react';
 import { useDismiss } from '../lib/useDismiss';
 import { Chevron } from './Chevron';
 import { UiIcon } from './UiIcon';
@@ -7,7 +8,8 @@ import { UiIcon } from './UiIcon';
 export function ShowAnswers({ shown, total, some, onShow, onHide }: { shown: number; total: number; some: boolean; onShow: (n: number) => void; onHide: () => void }) {
   const [open, setOpen] = useState(false);
   const [single, setSingle] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
+  useLeaving(menu, open);
   const all = shown < 0 || shown >= total;
   const next = single && !all;
   const showNext = () => onShow(all ? 1 : Math.min(total, shown + 1));
@@ -20,7 +22,7 @@ export function ShowAnswers({ shown, total, some, onShow, onHide }: { shown: num
       </button>
       <button type="button" className="btn sa-more" aria-label="More ways to show the answers" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Chevron open={open} /></button>
       {open && (
-        <span className="menu" role="menu">
+        <span ref={menu} className="menu" role="menu">
           {total > 1 && <button type="button" role="menuitem" onClick={go(() => { setSingle(true); showNext(); })}>One at a time<span className="hint">{shown > 0 && !all ? `${shown} of ${total} shown` : 'Starts with the first one'}</span></button>}
           {!all && (some || single) && <button type="button" role="menuitem" onClick={go(() => { setSingle(false); onShow(-1); })}>All of them</button>}
           {next && some && <button type="button" role="menuitem" onClick={go(() => { setSingle(false); onHide(); })}>Hide the answers</button>}

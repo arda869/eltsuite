@@ -1,3 +1,4 @@
+import { useLeaving } from '../lib/leaving';
 import { nearDay } from '../lib/days';
 import { DestinationPicker } from '../components/WorkWindows';
 import { PeoplePicker, Window, type PersonOption } from '../components/Window';
@@ -904,7 +905,8 @@ export function MsgSettings({ uid }: { uid: string }) {
   const [sounds, setS] = useState(soundsOn());
   const [appOpen, setAppOpen] = useState(false);
   const prefs = useMsgPrefs(uid || undefined);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
+  useLeaving(menu, open);
   return (
     <span className="msg-set" ref={ref}>
       {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
@@ -912,7 +914,7 @@ export function MsgSettings({ uid }: { uid: string }) {
         <UiIcon name="bell" size={15} />
       </button>
       {open && (
-        <span className="menu msg-set-menu" role="menu">
+        <span ref={menu} className="menu msg-set-menu" role="menu">
           <label className="switch-row">
             <span>
               Sounds

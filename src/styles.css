@@ -2549,7 +2549,7 @@ button.pq-col-head { border: 0; background: none; padding: 0; line-height: 1.7; 
 .note-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #b8b8b8; float: left; height: 0; pointer-events: none; }
 /* Drawer */
 .nb-drawer-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(32, 30, 28, 0.35); display: flex; justify-content: flex-end; }
-.nb-drawer { width: min(560px, 100%); height: 100%; overflow: auto; padding: 18px 20px 30px; background: var(--paper); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; gap: 12px; animation: drawer-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.nb-drawer { width: min(560px, 100%); height: 100%; overflow: auto; padding: 18px 20px 30px; background: var(--paper); box-shadow: -20px 0 60px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; gap: 12px; animation: drawer-in var(--t-pane) var(--e-out); }
 @keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } }
 .nb-drawer-head { display: flex; align-items: center; justify-content: space-between; }
 .nb-drawer-head h2 { margin: 0; font-family: var(--serif); font-size: 22px; }
@@ -6424,16 +6424,11 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .dock-tab-ic:hover { background: var(--surface); color: var(--ink); }
 .dock-launch { min-width: 180px !important; }
 .dock-tab.has-new .dock-tab-main b { color: var(--accent-text); }
-.dock-bar .dock-win { position: relative; right: auto; bottom: auto; width: 360px; height: min(520px, calc(100vh - 120px)); margin-bottom: 12px; border-radius: 16px; animation: dock-up .2s cubic-bezier(.2, .8, .3, 1); transform-origin: bottom center; }
-.dock-win.leaving-min { animation: dock-down .17s ease-in forwards; }
-.dock-win.leaving-close { animation: dock-out .17s ease-in forwards; }
-@keyframes dock-up { from { opacity: 0; transform: translateY(40px) scale(.92); } to { opacity: 1; transform: none; } }
-@keyframes dock-down { to { opacity: 0; transform: translateY(70%) scaleY(.2) scaleX(.7); } }
-@keyframes dock-out { to { opacity: 0; transform: scale(.94); } }
-.dock-max-scrim { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; background: rgba(40, 34, 28, .28); animation: dock-fade .18s ease-out; }
+.dock-bar .dock-win { position: relative; right: auto; bottom: auto; width: 360px; height: min(520px, calc(100vh - 120px)); margin-bottom: 12px; border-radius: 16px; animation: dock-up var(--t-move) var(--e-out); }
+@keyframes dock-up { from { opacity: 0; transform: translateY(8px); } }
+.dock-max-scrim { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; background: rgba(40, 34, 28, .28); animation: dock-fade var(--t-show) var(--e-out); }
 @keyframes dock-fade { from { opacity: 0; } }
-.dock-max-scrim .dock-win { position: relative; right: auto; bottom: auto; width: min(980px, calc(100vw - 80px)); height: min(860px, calc(100vh - 80px)); border-radius: 18px; animation: dock-grow .22s cubic-bezier(.2, .8, .3, 1); }
-@keyframes dock-grow { from { opacity: 0; transform: translateY(30vh) scale(.5); } }
+.dock-max-scrim .dock-win { position: relative; right: auto; bottom: auto; width: min(980px, calc(100vw - 80px)); height: min(860px, calc(100vh - 80px)); border-radius: 18px; animation: suite-pop-in var(--t-show) var(--e-out); }
 .dock-face { display: inline-flex; flex: none; }
 .dock-face.group { width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--surface); color: var(--muted); display: grid; }
 .dock-head { cursor: default; }
@@ -9118,8 +9113,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 /* Messages (1.19): the list under the top bar's Messages button, chat windows that float at the
    bottom right without taking room, and minimised chats as round faces on the right edge. */
 .dock-pop { position: fixed; z-index: 80; width: 360px; max-width: calc(100vw - 32px); }
-.dock-pop .dock-win { position: relative; inset: auto; width: 100%; height: auto; min-height: 200px; max-height: min(480px, calc(100vh - 96px)); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair), 0 16px 40px var(--shadow); animation: dock-drop .16s ease-out; }
-@keyframes dock-drop { from { opacity: 0; transform: translateY(-8px); } }
+.dock-pop .dock-win { position: relative; inset: auto; width: 100%; height: auto; min-height: 200px; max-height: min(480px, calc(100vh - 96px)); border-radius: 12px; box-shadow: 0 0 0 1px var(--hair), 0 16px 40px var(--shadow); animation: dock-drop var(--t-show) var(--e-out); }
+@keyframes dock-drop { from { opacity: 0; transform: translateY(-4px); } }
 .dock-bar { right: 16px; bottom: 16px; gap: 12px; max-width: calc(100vw - 32px); }
 .dock-bar.with-faces { right: 72px; max-width: calc(100vw - 88px); }
 .dock-bar .dock-win { margin-bottom: 0; border-radius: 14px; box-shadow: 0 0 0 1px var(--hair), 0 16px 44px var(--shadow); height: min(var(--dock-h, 520px), calc(100vh - var(--suite-header-height, 64px) - 32px)); }

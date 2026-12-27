@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react';
+import { lessMotion } from './motion';
 
 // Menus, windows and notices close with a short fade (src/motion.css, --t-leave). The real one goes at
 // once, exactly as before: its keys, its focus and what is under it never wait. What fades is a picture of
@@ -15,7 +16,7 @@ const MOST = 1500;
 
 type At = Map<Element, [number, number]>;
 function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: () => void } | null {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || el.querySelector(NOT) || el.getElementsByTagName('*').length > MOST) return null;
+  if (lessMotion() || el.querySelector(NOT) || el.getElementsByTagName('*').length > MOST) return null;
   const copy = el.cloneNode(true) as HTMLElement;
   const from = [el, ...el.querySelectorAll<HTMLElement>('*')], to = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
   from.forEach((a, i) => {
@@ -32,6 +33,25 @@ function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: 
   copy.dataset.leaving = '';
   const settle = () => from.forEach((a, i) => { const at = scrolled.get(a); if (at) [to[i].scrollTop, to[i].scrollLeft] = at; });
   return { copy, settle };
+}
+
+/** Call just before `el` is taken away among other things that will close up behind it: it fades where it stood. */
+export function leaveHere(el: HTMLElement | null, host = el?.parentElement) {
+  if (!el || !host) return;
+  const at = el.getBoundingClientRect(), scrolled: At = new Map();
+  for (const a of [el, ...el.querySelectorAll('*')]) if (a.scrollTop || a.scrollLeft) scrolled.set(a, [a.scrollTop, a.scrollLeft]);
+  const picture = pictureOf(el, scrolled);
+  if (!picture) return;
+  Object.assign(picture.copy.style, { position: 'fixed', inset: 'auto', left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px', margin: '0' });
+  put(picture, host);
+}
+function put({ copy, settle }: { copy: HTMLElement; settle: () => void }, host: Element) {
+  host.append(copy);
+  settle();
+  pictures.add(copy);
+  const done = () => { pictures.delete(copy); copy.remove(); };
+  copy.addEventListener('animationend', done, { once: true });
+  window.setTimeout(done, 600);
 }
 
 /** What is in `ref` fades as it goes, when `open` stops being so or its part of the page is taken away.
@@ -55,15 +75,9 @@ export function useLeaving(ref: RefObject<HTMLElement | null>, open: unknown, be
         if (el.isConnected || !host.isConnected || (!beside && shown !== at)) return;
         const picture = pictureOf(el, scrolled);
         if (!picture) return;
-        const { copy, settle } = picture;
-        host.append(copy);
+        put(picture, host);
         // One that takes up room among other things would move them.
-        if (!beside && !['fixed', 'absolute'].includes(getComputedStyle(copy).position)) return copy.remove();
-        settle();
-        pictures.add(copy);
-        const done = () => { pictures.delete(copy); copy.remove(); };
-        copy.addEventListener('animationend', done, { once: true });
-        window.setTimeout(done, 600);
+        if (!beside && !['fixed', 'absolute'].includes(getComputedStyle(picture.copy).position)) { pictures.delete(picture.copy); picture.copy.remove(); }
       });
     };
   }, [open, ref, beside]);
