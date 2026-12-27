@@ -10,6 +10,7 @@ import { shapeInner } from './shapeDraw';
 import { nearest, rowsBetween, sizeNear, wordsOn } from './markWords';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
+import { answerIn, gapAt, placeAt, placeDrawn, type BoxPlace } from './answerBox';
 
 // A PDF with notes on it: text boxes that hold anything a task can (text, IPA, gaps, choices)
 // and highlights. The same nodes work in a lesson and in a PDF in Files.
@@ -131,7 +132,41 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     // A place on the screen, in the measures of one page.
     const on = (page: number, cx: number, cy: number): [number, number] => { const s = toStack(pages, page, 0, 0); return [(((cx - r.left) / r.width) * 100 - s.pageLeft) / s.pageW, (((cy - r.top) / r.height) * 100 - s.top) / s.pageH]; };
     const lim = (v: number) => Math.max(0, Math.min(1, v));
-    const wrapOf = (page: number) => stackOf(e.currentTarget)?.querySelectorAll<HTMLElement>('.pdf-pagewrap')[page];
+    // A question that is set in the pane is chosen, so its settings are there straight away.
+    const chooseIn = (pos: number) => { const put = editor.state.doc.nodeAt(pos); if (put?.type.name === 'pdfBox') put.forEach((n, at) => { if (n.isAtom && editor.isEditable && elementKind(n.type.name)) editor.commands.setNodeSelection(pos + 1 + at); }); };
+    const stack = stackOf(e.currentTarget), wrapOf = (page: number) => stack?.querySelectorAll<HTMLElement>('.pdf-pagewrap')[page];
+    // One answer to write: a box that fits its place. Click the gap printed on the page, or drag to draw the box.
+    const asks = store.pending?.key === 'gap' || store.pending?.key === 'writing' ? store.pending.key : null;
+    if (tool === 'text' && asks) {
+      const q = store.pending!, at = fromStack(pages, fx, fy), size = pages[at.page] ?? { w: 595, h: 842 };
+      let to: [number, number] | null = null;
+      const fs = sizeNear(wrapOf(at.page), e.clientX, e.clientY, ((toStack(pages, at.page, 0, 0).pageW / 100) * r.width) / size.w);
+      const drawn = () => { const p = placeDrawn(at.page, at, { x: lim(to![0]), y: lim(to![1]) }, size); return p; };
+      const move = (ev: PointerEvent) => {
+        if (!to && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+        to = on(at.page, ev.clientX, ev.clientY);
+        const p = drawn(), s = toStack(pages, p.page, p.x, p.y);
+        setDraft({ x: s.left / 100, y: s.top / 100, w: (p.w * s.pageW) / 100, h: (p.h * s.pageH) / 100 });
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        setDraft(null);
+        const place: BoxPlace = to ? drawn() : placeAt(asks, at, size, fs, gapOn(wrapOf(at.page), at, fs / size.w));
+        const { schema } = editor.state, tr = editor.state.tr.insert(end, schema.nodes.pdfBox.create({ ...place, tone: 'paper', fs }, schema.nodes.paragraph.create()));
+        tr.setSelection(TextSelection.create(tr.doc, end + 2));
+        editor.view.dispatch(tr);
+        editor.view.focus();
+        setPdfTool(editor, 'select');
+        q.run(editor);
+        chooseIn(end);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      return;
+    }
     if (tool === 'text') {
       const at = fromStack(pages, fx, fy);
       const { schema } = editor.state;
@@ -160,9 +195,7 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       setPdfTool(editor, 'select');
       if (!q) return;
       q.run(editor);
-      // One that is set in the pane is chosen, so its settings are there straight away.
-      const put = editor.state.doc.nodeAt(end);
-      if (put?.type.name === 'pdfBox') put.forEach((n, at) => { if (n.isAtom && editor.isEditable && elementKind(n.type.name)) editor.commands.setNodeSelection(end + 1 + at); });
+      chooseIn(end);
       return;
     }
     if (tool === 'shape') {
@@ -274,6 +307,15 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
   );
 }
 
+/** The gap printed on the page at this place, in fractions of the page. */
+function gapOn(wrap: HTMLElement | undefined, at: { x: number; y: number }, em: number) {
+  const c = wrap?.querySelector('canvas');
+  if (!c?.width || !c.height) return null;
+  try {
+    const got = gapAt(c.getContext('2d')!.getImageData(0, 0, c.width, c.height), at.x * c.width, at.y * c.height, em * c.width);
+    return got && { left: got.left / c.width, right: got.right / c.width, y: got.y / c.height };
+  } catch { return null; }
+}
 function moveByFinger(e: React.PointerEvent) {
   const box = e.currentTarget.closest<HTMLElement>('.pdff-page'), id = e.pointerId;
   if (!box || !e.isPrimary) return;
@@ -387,7 +429,7 @@ export function ToolOptions({ editor }: { editor: Editor }) {
 function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; x: number; y: number; w: number; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null; art?: Art | null };
+  const held = node.attrs as { page: number; x: number; y: number; w: number; h?: number | null; tone: string; key?: boolean; fs?: number; box?: { ex: string } | null; art?: Art | null }, one = answerIn(node.toJSON()), a = one ? held : { ...held, h: null };
   useSpread();
   const at = toStack(pages, a.page, a.x, a.y);
   const editable = editor.isEditable, asked = !useContext(SeesAnswers) && hasQuestion(node);
@@ -402,9 +444,9 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const r = st.getBoundingClientRect();
     const x0 = e.clientX;
     const y0 = e.clientY;
-    const start = { left: (at.left / 100) * r.width, top: (at.top / 100) * r.height, w: a.w };
+    const start = { left: (at.left / 100) * r.width, top: (at.top / 100) * r.height, w: a.w, h: a.h ?? 0 }, page = pages[a.page] ?? { w: 595, h: 842 };
     const move = (ev: PointerEvent) => {
-      if (mode === 'size') return updateAttributes({ w: Math.max(0.08, Math.min(1 - a.x, start.w + (ev.clientX - x0) / ((r.width * at.pageW) / 100))) });
+      if (mode === 'size') return updateAttributes({ ...(a.h ? { h: Math.max(12 / page.h, Math.min(1 - a.y, start.h + (ev.clientY - y0) / ((r.height * at.pageH) / 100))) } : {}), w: Math.max(a.h ? 24 / page.w : 0.08, Math.min(1 - a.x, start.w + (ev.clientX - x0) / ((r.width * at.pageW) / 100))) });
       const p = fromStack(pages, (start.left + ev.clientX - x0) / r.width, (start.top + ev.clientY - y0) / r.height);
       updateAttributes({ page: p.page, x: Math.min(p.x, 1 - a.w), y: p.y });
     };
@@ -424,12 +466,12 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
           </span>
           <span className="pdf-bar-sep" />
           <span className="pdf-tones" role="radiogroup" aria-label="Look">
-            {(['paper', 'note', 'clear'] as const).map((t) => (
+            {!a.h && (['paper', 'note', 'clear'] as const).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={(a.tone || 'paper') === t} className={'pdf-tone t-' + t + ((a.tone || 'paper') === t ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ tone: t })} aria-label={t === 'paper' ? 'White box' : t === 'note' ? 'Sticky note' : 'Just the text'} data-tip={t === 'paper' ? 'White box' : t === 'note' ? 'Sticky note' : 'Just the text, no box'} />
             ))}
           </span>
-          <span className="pdf-bar-sep" />
-          <button type="button" className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show it to everyone' : 'Make it part of the answer key: only teachers see it'}>
+          {!a.h && <span className="pdf-bar-sep" />}
+          <button type="button" hidden={!!a.h} className={'pdf-keybtn' + (a.key ? ' on' : '')} onMouseDown={(e) => e.preventDefault()} onClick={() => updateAttributes({ key: !a.key })} aria-pressed={!!a.key} data-tip={a.key ? 'Only teachers see this box. Press to show it to everyone' : 'Make it part of the answer key: only teachers see it'}>
             Answer key
           </button>
           <button type="button" className="pdf-x" onMouseDown={(e) => e.preventDefault()} onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Delete the box" data-tip="Delete the box">
@@ -440,7 +482,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
       {a.key && <span className="pdf-keytag" contentEditable={false}>Answer key · teachers only</span>}
       {a.art && <ArtBody a={a.art} move={editable ? (dx, dy) => updateAttributes({ x: Math.max(0, Math.min(1 - a.w, a.x + dx)), y: Math.max(0, Math.min(0.98, a.y + dy)) }) : undefined} remove={() => deleteWithUndo(deleteNode, editor)} />}
       {asked ? <LearnerBox box={node} /> : <NodeViewContent className="pdf-box-body" />}
-      {editable && <span className="pdf-size" onPointerDown={drag('size')} contentEditable={false} title="Drag to change the width" />}
+      {editable && <span className={'pdf-size' + (a.h ? ' both' : '')} onPointerDown={drag('size')} contentEditable={false} title={a.h ? 'Drag to change the size' : 'Drag to change the width'} />}
     </NodeViewWrapper>
   );
 }
@@ -515,7 +557,7 @@ export const PdfBox = Node.create({
   content: 'block+',
   isolating: true,
   defining: true,
-  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false }, fs: { default: null }, box: { default: null }, art: { default: null } }), // art: a picture or a QR code (Art.tsx); fs: the size of its words, in the page's points · box: the word box of an exercise (screen/MakeGaps)
+  addAttributes: () => ({ page: { default: 0 }, x: { default: 0.1 }, y: { default: 0.1 }, w: { default: 0.3 }, tone: { default: 'paper' }, key: { default: false }, fs: { default: null }, h: { default: null }, sealed: { default: null, renderHTML: () => ({}) }, box: { default: null }, art: { default: null } }), // sealed: an answer key box whose words are kept apart (splitKey) · h: how tall an answer box is (answerBox.ts) · art: a picture or a QR code (Art.tsx); fs: the size of its words, in the page's points · box: the word box of an exercise (screen/MakeGaps)
   parseHTML: () => [{ tag: 'div[data-pdfbox]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-pdfbox': '' }), 0],
   addNodeView: () => ReactNodeViewRenderer(BoxView),
@@ -543,12 +585,15 @@ function thin(pts: [number, number][]) {
 const pathOf = (pts: [number, number][]) => pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join('');
 // A drawn line, over its page.
 // How a box stands on its page, the same where it is written and where learners see it (TaskRenderer).
-type BoxLook = { page: number; x: number; y: number; w: number; tone?: string; key?: boolean; fs?: number; art?: Art | null };
-export const boxClass = (a: BoxLook) => 'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '');
+type BoxLook = { page: number; x: number; y: number; w: number; /** An answer box: how tall, as a fraction of the page's height. */ h?: number | null; tone?: string; key?: boolean; fs?: number; art?: Art | null };
+export const boxClass = (a: BoxLook) => 'pdf-box tone-' + (a.tone || 'paper') + (a.key ? ' is-key' : '') + (a.fs ? ' sized' : '') + (a.art ? ' has-art is-' + a.art.kind : '') + (a.h ? ' is-answer' : '');
 export function boxStyle(a: BoxLook, pages: PageSize[]): React.CSSProperties {
   const at = toStack(pages, a.page, a.x, a.y), wide = pages[a.page]?.w ?? 595;
-  return { left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / wide}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.fs ? { fontSize: (a.fs * BOX_W) / wide } : {}) };
+  return { left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * 100}%`, ['--mm' as string]: `${(BOX_W * 2.8346) / wide}px`, ['--pdf-w' as string]: `${a.w * BOX_W}px`, ['--pdf-col' as string]: at.pageW / 100, ...(a.h ? { height: answerTall(a.h, pages[a.page]) } : {}), ...(a.fs ? { fontSize: (a.fs * BOX_W) / wide } : {}) };
 }
+/** How tall an answer box is, and how large the words written in it start, in the boxes' own pixels. */
+const answerTall = (h: number, page?: PageSize) => h * (page ? page.h / page.w : 1.414) * BOX_W;
+export const answerSize = (a: BoxLook, pages: PageSize[], kind: string) => { const page = pages[a.page], own = ((a.fs || 12) * BOX_W) / (page?.w ?? 595); return Math.round(kind === 'gap' ? Math.min(answerTall(a.h ?? 0, page) * 0.62, own * 1.6) : own * 1.1); };
 
 export function InkSvg({ pages, page, pts, color, thick = 1, onErase }: { thick?: number; pages: PageSize[]; page: number; pts: [number, number][]; color: string; onErase?: () => void }) {
   const at = toStack(pages, page, 0, 0);

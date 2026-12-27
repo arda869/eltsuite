@@ -21,6 +21,7 @@ import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
+import { download } from '../lib/fileJobs';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
@@ -43,8 +44,8 @@ import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
-import { typedIn } from '../minigames/kinds';
-import { miniGroup, miniGroups, miniName, playable, type MiniGroup } from '../minigames/model';
+import { readyIn } from '../minigames/kinds';
+import { miniGroup, miniGroups, miniName, type MiniGroup } from '../minigames/model';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { MakingApp, StartTemplate, ToolApp } from '../startPages/types';
@@ -189,8 +190,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const loading = app === 'media' ? archive === null || projects === null || (tab === 'shared' && shares === null) : mine === null || withMe === null || ((tab === 'mine' || tab === 'recent') && !lists[tab].length && ((app === 'collab' && lib === null) || (app === 'lessons' && inClass === null)));
   const s = q.trim().toLowerCase();
   const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.media ? (e.media.is === 'video' ? 'Video' : 'Recording') : e.doc?.mini ? miniName(e.doc.mini.game) : KIND_LABEL[e.kind as DocKind]);
-  // How many of a minigame's words (or sentences, or questions) are ready to play.
-  const wordsIn = (e: Entry) => { const m = e.doc?.mini; if (!m) return ''; const n = playable(m.items, m.game).length, [one, more] = typedIn(m.game); return n ? `${n} ${n === 1 ? one : more}` : `No ${more} yet`; };
+  const wordsIn = (e: Entry) => (e.doc?.mini ? readyIn(e.doc.mini) : '');
   const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
   const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : found;
@@ -324,7 +324,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', onClick: () => void renameMedia(e) },
-        ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => void downloadItem(m.item!).catch(() => void tell('We couldn’t download it just now. Check your connection and try again.')) }] : []),
+        ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
       ] : []),

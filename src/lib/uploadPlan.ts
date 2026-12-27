@@ -19,12 +19,16 @@ export const opensAlone = (files: Named[]) => files.length === 1 && ['pdf', 'sou
 
 /** A reason a teacher can read: `why` finishes “name”: …  */
 export class CantAdd extends Error {}
+export class CantDownload extends Error {}
+/** The teacher pressed Cancel: nothing went wrong, so nothing is said. */
+export class Stopped extends Error {}
 export type LeftOut = { name: string; why: string };
 export async function uploadEach<F extends Named>(files: F[], save: (f: F, kind: UploadKind) => Promise<unknown>, saying: (f: F, n: number, of: number) => void = () => {}): Promise<LeftOut[]> {
   const left: LeftOut[] = [];
   for (const [i, f] of files.entries()) {
     saying(f, i + 1, files.length);
     try { await save(f, uploadKind(f)); } catch (e) {
+      if (e instanceof Stopped) continue;
       if (!(e instanceof CantAdd)) console.error('A file was not added', e);
       left.push({ name: f.name, why: e instanceof CantAdd ? e.message : 'the upload didn’t finish. Check your connection and try again.' });
     }

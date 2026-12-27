@@ -8,13 +8,17 @@ import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
 import { REDRAWN } from './addPictures';
 import { fishDrawing } from '../communicative/fishPictures';
-import { MINI_GAMES, type MiniKind } from '../minigames/model';
+import { gameForLesson } from '../minigames/fromFile';
+import { readyIn } from '../minigames/kinds';
+import { isMiniLook, lookOf, MINI_GAMES, miniName, type MiniGame, type MiniKind } from '../minigames/model';
+import { useAuth } from '../lib/auth';
+import { useMyDocs, type SharedDoc } from '../lib/sharedDocs';
 import { MiniStyle } from '../minigames/together';
 import { pictureOf } from '../minigames/worlds';
 import { ReadingSample } from './ReadingSample';
 import { BOX_STYLES } from './TextBox';
 import { ADD_CARDS, ADD_GROUPS, ADD_TITLE, TRY_WORDS, addLabel, addName, cardOfKey, everyday, groupOf, hiddenGroups, kindOfKey, liveKinds, paperWord, screenAndPaper, type AddCard, type AddGroupId, type AddHost, type AddKind } from './addCatalogue';
-import { searchAdds, type AddHit } from './addSearch';
+import { searchAdds, withOwnGames, type AddHit } from './addSearch';
 import './add-pictures.css';
 import './add-things.css';
 
@@ -850,6 +854,8 @@ for(const form of STUDIO_FORMS)PREVIEW['studio-'+form.kind]=()=> <Box label={for
 // ------------------------------------------------------------------ pictures
 
 // New pictures for things that had none of their own (SOW-016 item 9).
+/** One of the teacher's own: in the look chosen for it, or this class's, as the game will be in the lesson. */
+const OwnWorld = ({ game }: { game: MiniGame }) => <img className="gl-world" src={pictureOf(game.game, lookOf(isMiniLook(game.look) ? game : { game: game.game }, useContext(MiniStyle)))} alt="" loading="lazy" />;
 const DRAWN: Record<string, string> = {
   // Two cards with a fact each and a gap each, so learners have to ask.
   'activity-cue-pair': '<span class="gl-two"><span class="gl-box t-sky tight"><span class="gl-box-label">Learner A</span><span class="gl-sent gl-nw">Time: 10.15</span><span class="gl-sent gl-nw">Price: <span class="gl-gap" style="width:26px"></span></span></span><span class="gl-box t-sage tight"><span class="gl-box-label">Learner B</span><span class="gl-sent gl-nw">Time: <span class="gl-gap" style="width:26px"></span></span><span class="gl-sent gl-nw">Price: £12</span></span></span>',
@@ -921,7 +927,7 @@ const recall = (k: string) => { try { return localStorage.getItem(k); } catch { 
 type View = { at: 'start' } | { at: 'group'; id: AddGroupId } | { at: 'kinds'; card: string; back: AddGroupId | 'start' };
 export type AddGoToRow = { id: string; run: () => void };
 
-export function InsertGallery({ commands, onPick, onClose, host = 'lesson', title, where, start, query: firstQuery = '', goto = [], suggest = null, blocked }: {
+export function InsertGallery({ commands, onPick, onClose, host = 'lesson', title, where, start, query: firstQuery = '', goto = [], suggest = null, blocked, own }: {
   /** What can be added here (their keys and run). */
   commands: GalleryCmd[];
   onPick: (key: string) => void;
@@ -939,6 +945,8 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   suggest?: { why: string; keys: string[] } | null;
   /** Why a key can't go where the cursor is, or null. */
   blocked?: (key: string) => string | null;
+  /** A lesson's window offers the teacher's own minigames too: where the lesson keeps its media, and what puts the copy in. */
+  own?: { space: string; place: (game: MiniGame) => void };
 }) {
   const id = useId();
   const keys = useMemo(() => new Set(commands.map((c) => c.key)), [commands]);
@@ -964,10 +972,39 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   useEffect(() => { remember('ll.addView', list ? 'list' : 'pictures'); }, [list]);
   useEffect(() => { remember('ll.addLearner', learner ? '1' : '0'); }, [learner]);
 
+  // ---- the teacher's own minigames, asked for once they are looked for: in Minigames, or by a search
+  const { user } = useAuth();
+  const canOwn = !!own && groups.some((g) => g.id === 'minigames');
+  const [mineOn, setMineOn] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const looks = canOwn && (!!q.trim() || (view.at === 'group' && view.id === 'minigames'));
+  useEffect(() => { if (looks) setAsked(true); }, [looks]);
+  const files = useMyDocs(asked ? user?.uid : undefined);
+  const games = useMemo(() => {
+    const all = new Map([...(files.mine ?? []), ...(files.withMe ?? [])].filter((d) => d.kind === 'minigame' && d.mini && keys.has('mini-' + d.mini.game)).map((d) => [d.id, d]));
+    return [...all.values()].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+  }, [files.mine, files.withMe, keys]);
+  const [copying, setCopying] = useState(''), [copyError, setCopyError] = useState('');
+  // Closed while a game was being copied: it doesn't go in.
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const addOwn = async (gameId: string) => {
+    const d = games.find((g) => g.id === gameId);
+    if (!d || !own || copying || blocked?.('mini-' + d.mini!.game)) return;
+    setCopying(d.id); setCopyError('');
+    try {
+      const game = await gameForLesson(d, own.space);
+      if (here.current) own.place(game);
+    } catch (e) {
+      console.warn(e);
+      if (here.current) { setCopying(''); setCopyError(`We couldn’t add “${d.title}” just now. Check your connection and try again. Your lesson is as it was.`); }
+    }
+  };
+
   const gotoIds = goto.map((g) => g.id);
-  const found = useMemo(() => (q.trim() ? searchAdds(q, { has: (k) => keys.has(k), goto: gotoIds, hide }) : null), [q, keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const found = useMemo(() => { if (!q.trim()) return null; const all = searchAdds(q, { has: (k) => keys.has(k), goto: gotoIds, hide }); return canOwn ? withOwnGames(all, games, q) : all; }, [q, keys, games, canOwn]); // eslint-disable-line react-hooks/exhaustive-deps
   const hits = found ? found.hits.filter((h) => !narrow || h.group === narrow) : [];
-  useEffect(() => setActive(0), [q, narrow]);
+  useEffect(() => { setActive(0); setCopyError(''); }, [q, narrow]);
   // A new page of the window (a card's kinds, or back): focus moves into it, so keys keep working.
   const lastView = useRef(view);
   useEffect(() => {
@@ -988,9 +1025,10 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   const runHit = (h: AddHit | undefined) => {
     if (!h) return;
     if (h.type === 'goto') { goto.find((g) => g.id === h.goto.id)?.run(); return; }
+    if (h.type === 'own') { void addOwn(h.own.id); return; }
     add(h.key);
   };
-  const hitName = (h: AddHit) => (h.type === 'goto' ? h.goto.name : h.kind ? `${h.card.name} · ${h.kind.name.charAt(0).toLowerCase() + h.kind.name.slice(1)}` : h.card.name);
+  const hitName = (h: AddHit) => (h.type === 'goto' ? h.goto.name : h.type === 'own' ? h.own.title : h.kind ? `${h.card.name} · ${h.kind.name.charAt(0).toLowerCase() + h.kind.name.slice(1)}` : h.card.name);
 
   const notHereLine = (c: AddCard) => `${c.name} goes in ${c.kinds.some((k) => k.key.startsWith('studio-') || k.key.startsWith('block-') || ['cite', 'reflist', 'h1', 'h2', 'h3', 'text', 'checklist', 'divider'].includes(k.key)) ? 'a document' : 'a lesson'}, not in ${host === 'document' ? 'a document' : host === 'message' ? 'a message' : 'a lesson'}.`;
 
@@ -1076,6 +1114,27 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       {items.map((it, i) => <Fragment key={it.kind?.key ?? it.c.id}>{card({ c: it.c, kind: it.kind, usual: it.usual, i })}</Fragment>)}
     </div>
   );
+  /** One of the teacher's own games: its picture as it will look here, its name, how much is in it and which game it is. */
+  const ownCard = (d: SharedDoc, i: number) => {
+    const no = blocked?.('mini-' + d.mini!.game) ?? null, lineId = `${id}-o-${d.id}`;
+    return (
+      <div className={'gallery-cell' + (no ? ' no' : '')} data-own={d.id}>
+        <button type="button" className="gallery-card" tabIndex={i === focus ? 0 : -1} aria-label={addLabel(d.title)} aria-describedby={lineId} aria-disabled={no || copying ? true : undefined} onFocus={() => setFocus(i)} onClick={() => void addOwn(d.id)}>
+          <span className="gallery-pic" aria-hidden="true"><OwnWorld game={d.mini!} /></span>
+          {list && <span className="add-row-ic" aria-hidden="true"><UiIcon name="minigames" size={16} /></span>}
+          <span className="gallery-title">{d.title}</span>
+          <span className="gallery-about" id={lineId}>{no ?? (copying === d.id ? 'Adding…' : <><span className="add-tags"><span className="add-tag">{readyIn(d.mini!)}</span></span>{miniName(d.mini!.game)}</>)}</span>
+        </button>
+      </div>
+    );
+  };
+  const ownBody = () => files.failed ? (
+    <div className="add-none"><p role="alert">We couldn’t open your minigames just now. Check your connection and try again.</p><button type="button" className="btn small-btn" onClick={files.retry}>Try again</button></div>
+  ) : games.length ? (
+    <div className={'add-grid' + (list ? ' is-list' : '')} role="group" aria-label="Your minigames" onKeyDown={(e) => onGridKey(e, games.length)}>{games.map((d, i) => <Fragment key={d.id}>{ownCard(d, i)}</Fragment>)}</div>
+  ) : files.mine === null || files.withMe === null ? <p className="hint" role="status">One moment…</p> : (
+    <div className="add-none"><p><b>No minigames in My Files yet.</b> Make one in the Minigames app and it will appear here, ready to add to any lesson.</p></div>
+  );
   const pill = (key: string, star?: boolean) => {
     const c = cardOfKey(key);
     if (!c) return null;
@@ -1088,13 +1147,18 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
 
   // ---------------------------------------------------------------- what the right side shows
 
+  const atGames = canOwn && view.at === 'group' && view.id === 'minigames', fromFiles = atGames && mineOn;
   const switches = (
     <span className="add-switches">
+      {atGames && <span className="add-seg add-from" role="group" aria-label="Which minigames">
+        <button type="button" aria-pressed={!mineOn} onClick={() => { setMineOn(false); setFocus(0); }}>New</button>
+        <button type="button" aria-pressed={mineOn} onClick={() => { setMineOn(true); setFocus(0); }}>From My Files</button>
+      </span>}
       <span className="add-seg" role="group" aria-label="Show as">
         <button type="button" aria-pressed={!list} onClick={() => setList(false)}>Pictures</button>
         <button type="button" aria-pressed={list} onClick={() => setList(true)}>List</button>
       </span>
-      <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip={tr('See it as learners do')}><Eye /> {tr('As a learner')}</button>
+      {!fromFiles && <button type="button" className={'add-eye' + (learner ? ' on' : '')} aria-pressed={learner} onClick={() => setLearner((v) => !v)} data-tip={tr('See it as learners do')}><Eye /> {tr('As a learner')}</button>}
     </span>
   );
 
@@ -1105,6 +1169,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
     peekKeys = hits.filter((h) => h.type === 'card').map((h) => (h as { key: string }).key);
     body = (
       <section className="add-search-results" aria-label="Matches">
+        {copyError && <p className="add-error" role="alert">{copyError}</p>}
         {count > 0 ? (
           <>
             {found.nearest && <p className="add-dym">Nothing has all of those words. These are the nearest.</p>}
@@ -1112,8 +1177,9 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
             <ul className="add-results" role="listbox" aria-label="Matches" id={id + '-results'}>
               {hits.map((h, i) => {
                 const name = hitName(h);
-                const key = h.type === 'card' ? h.key : 'goto-' + h.goto.id;
-                const no = h.type === 'card' ? blocked?.(h.key) ?? null : null;
+                const key = h.type === 'goto' ? 'goto-' + h.goto.id : h.key;
+                const file = h.type === 'own' ? games.find((d) => d.id === h.own.id) : undefined;
+                const no = h.type === 'card' ? blocked?.(h.key) ?? null : file ? blocked?.('mini-' + file.mini!.game) ?? null : null;
                 return (
                   <li key={key + i} role="option" id={`${id}-r-${i}`} aria-selected={i === active} className={'add-result' + (i === active ? ' on' : '') + (no ? ' no' : '') + (h.type === 'goto' ? ' is-goto' : '')}
                     aria-label={h.type === 'goto' ? `Go to ${h.goto.name}` : addLabel(name)}
@@ -1121,9 +1187,9 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
                     <span className="add-row-ic" aria-hidden="true">{h.type === 'goto' ? <Arrow /> : <UiIcon name={groupOf(h.group)?.icon ?? 'plus'} size={16} />}</span>
                     <span className="add-result-text">
                       <b>{h.type === 'goto' && <span className="add-goto">Go to </span>}<Marked text={name} words={found.words} /></b>
-                      <small>{no ?? (h.type === 'card' && h.also ? <>Also called <Marked text={h.also} words={found.words} /></> : h.type === 'goto' ? h.goto.line : h.kind ? h.kind.line : h.card.line)}</small>
+                      <small>{no ?? (h.type === 'own' ? file && (copying === file.id ? 'Adding…' : `${miniName(file.mini!.game)} · ${readyIn(file.mini!)}`) : h.type === 'card' && h.also ? <>Also called <Marked text={h.also} words={found.words} /></> : h.type === 'goto' ? h.goto.line : h.kind ? h.kind.line : h.card.line)}</small>
                     </span>
-                    <span className="add-result-group">{h.type === 'goto' ? 'Elsewhere' : groupOf(h.group)?.name}</span>
+                    <span className="add-result-group">{h.type === 'goto' ? 'Elsewhere' : h.type === 'own' ? 'From My Files' : groupOf(h.group)?.name}</span>
                   </li>
                 );
               })}
@@ -1154,13 +1220,14 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   } else if (view.at === 'group') {
     const g = groupOf(view.id)!;
     const items = cards.filter((c) => c.group === view.id);
-    peekKeys = items.map(usualKey);
+    peekKeys = fromFiles ? [] : items.map(usualKey);
     const see = g.seeGroup && groups.some((x) => x.id === g.seeGroup) ? g.seeGroup : '';
     body = (
       <section className="add-sec" aria-labelledby={id + '-gh'}>
-        <header className="add-gh"><span><h3 id={id + '-gh'}>{g.name}</h3><p>{g.line}</p></span>{switches}</header>
-        {grid(items.map((c) => ({ c })), g.name)}
-        {g.see && see && <p className="add-see"><button type="button" className="link-btn" onClick={() => setView({ at: 'group', id: see as AddGroupId })}>{g.see}</button></p>}
+        <header className="add-gh"><span><h3 id={id + '-gh'}>{g.name}</h3><p>{fromFiles ? 'Games you made. A copy goes into this lesson.' : g.line}</p></span>{switches}</header>
+        {fromFiles && copyError && <p className="add-error" role="alert">{copyError}</p>}
+        {fromFiles ? ownBody() : grid(items.map((c) => ({ c })), g.name)}
+        {g.see && see && !fromFiles && <p className="add-see"><button type="button" className="link-btn" onClick={() => setView({ at: 'group', id: see as AddGroupId })}>{g.see}</button></p>}
       </section>
     );
   } else {
@@ -1182,7 +1249,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   }
 
   // As a learner: the card under the pointer or the focus.
-  const shownKey = peek && peekKeys.includes(peek) ? peek : found ? (hits[active]?.type === 'card' ? (hits[active] as { key: string }).key : peekKeys[0]) : peekKeys[focus] ?? peekKeys[0];
+  const shownKey = peek && peekKeys.includes(peek) ? peek : found ? (hits[active]?.type === 'card' ? (hits[active] as { key: string }).key : hits[active]?.type === 'own' ? undefined : peekKeys[0]) : peekKeys[focus] ?? peekKeys[0];
   const pc = shownKey ? cardOfKey(shownKey) : undefined;
   const pk = shownKey ? kindOfKey(shownKey) : undefined;
   const pkinds = pc ? liveKinds(pc, has) : [];
@@ -1220,7 +1287,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   };
   const n = found?.hits.length ?? 0;
   const best = hits[active];
-  const status = !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”. Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`;
+  const status = copying ? 'Adding…' : !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”. Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`;
   const search = (
     <div className={'add-bar' + (q ? ' typing' : '')}>
       <label htmlFor={id + '-q'} className="sr">Search what you can add</label>
@@ -1249,7 +1316,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       railLabel="Groups"
       railFoot={<p className="aw-hint">Tip: type / in your text to add without opening this window.</p>}
       onKey={onKey}
-      className={'add-things' + (learner ? ' with-learner' : '') + (list ? ' as-list' : '')}
+      className={'add-things' + (learner && !fromFiles ? ' with-learner' : '') + (list ? ' as-list' : '')}
       status={status}
     >
       <div className="add-body" ref={bodyRef}>

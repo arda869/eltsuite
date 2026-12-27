@@ -10,6 +10,11 @@ export async function clearVoices(db, classId, uid) {
     for (const d of (await q.get()).docs) await d.ref.delete();
 }
 
+/** The same in the classes they were moved out of (change.js), when their account goes. */
+export async function clearLeftClasses(db, profile, uid) {
+  for (const id of profile?.get('movedFrom') ?? []) if (typeof id === 'string' && id && !id.includes('/')) { await clearChecks(db, id, uid); await clearVoices(db, id, uid); }
+}
+
 export async function deleteLearnerIdentityForClass(db, identities, auth, data) {
   if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   if (auth.token?.proxyBy) throw new HttpsError('permission-denied', 'Leave the learner preview first.');
@@ -34,6 +39,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
   await clearChecks(db, classId, uid);
   await clearVoices(db, classId, uid);
+  await clearLeftClasses(db, profile, uid);
   return { deleted: true };
 }
 

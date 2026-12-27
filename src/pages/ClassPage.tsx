@@ -14,7 +14,7 @@ import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
 import { canEdit, emailKey, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
-import type { Learner } from '../lib/learners';
+import type { Learner, MovedLearner } from '../lib/learners';
 import { theme } from '../lib/themes';
 import { TopBar } from '../components/TopBar';
 import { LessonsTab } from '../components/LessonsTab';
@@ -119,6 +119,7 @@ export function ClassPage() {
   const topicState = useCollection<Topic>(['classes', classId, 'topics'], ok);
   const itemState = useCollection<Item>(['classes', classId, 'items'], ok);
   const learnerState = useCollection<Learner>(['classes', classId, 'learners'], ok);
+  const moved = useCollection<MovedLearner>(['classes', classId, 'movedLearners'], ok).rows; // without it only their names are missing
   const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && edits);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !edits || secretState.loaded);
@@ -237,10 +238,10 @@ export function ClassPage() {
           {tab === 'lessons' ? (
             <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => (setResultsItem(i), setTab('reports'))} />
           ) : tab === 'learners' ? (
-            <LearnersTab c={c} learners={learners} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
+            <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={setLearnerOpen} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id))} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id))} />
               <ClassRecordings classId={c.id} />
             </>
           ) : tab === 'discussion' ? (

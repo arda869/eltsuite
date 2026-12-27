@@ -12,18 +12,21 @@ import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
+import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
+import { ownMinigames } from './minigame-from-files.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
-import { filesSelect, filesTold } from './files-select.mjs';
+import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { firstClickStays, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
 import { boxDrawn } from './pdf-box-drawn.mjs';
+import { boxesOnGaps, gapsToLesson, learnersOnPdf } from './pdf-answers.mjs';
 import {chooseSelect} from './select.mjs';
 import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
@@ -2090,6 +2093,9 @@ const J = {
   'PDF: a scan is read by itself, and a line of it is changed, found, downloaded and undone': async b => { const s = await session(b); return scanReadAndChanged(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: a phone asks before it reads a scan, a changed scan is turned, and crooked words say why not': async b => { const s = await session(b); return scanEdges(s, BASE); },
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
+  'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
+  'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
+  'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: a text box is seen in the download, where it stands on the page': async b => { const s = await session(b); return boxDrawn(s, BASE); },
   'A task kept in the older text form: its PDF from Organisation Files pastes in': async b => {
     const s = await session(b);
@@ -2394,6 +2400,7 @@ const J = {
   'Minigames: the start page has a tile for every game, word sets to start from, and your own games':async b=>{const s=await session(b);return minigamesHome(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a game’s page, its words and settings, saved on their own, at every size':async b=>{const s=await session(b);return minigameFile(s,BASE,axe,A11Y_FOUND);},
   'Minigames: typing and pasting a list, and changing game without losing it':async b=>{const s=await session(b);return minigameTyping(s,BASE);},
+  'Minigames: one from My Files goes into a class lesson and a lesson file as a copy of its own':async b=>{const s=await session(b);return ownMinigames(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a link to play without an account, its scores, and its QR code on paper':async b=>{const s=await session(b);return minigameLink(s,BASE,axe,A11Y_FOUND);},
   'Start pages: every page to write on opens as a PDF':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'pdf');},
   'Old standalone tasks gone: a lesson task that was linked to one opens with its content in the editor, on paper, in Teaching, as a learner, in a lesson file, in the Resource Hub copy, in a shared copy and from search':async b=>{const s=await session(b);await standaloneLinksGone(s,BASE);return s;},
@@ -6153,6 +6160,7 @@ const J = {
   },
   'My Files says what each file is, who can open it and what uses space, and an uploaded sound leaves it as it was': async (b) => { const s = await session(b); await filesTold(s, BASE, wav(4)); return s; },
   'My Files: a click chooses, two clicks or Enter open, Ctrl and Shift choose more, and on touch a tap opens and holding chooses': async (b) => { const s = await session(b); await filesSelect(s, b, BASE, axe, A11Y_FOUND); return s; },
+  'My Files does what you did at once, says what it couldn’t do, and shows each upload and download': async (b) => { const s = await session(b); await filesSure(s, BASE); return s; },
   'My Files on phones: a list, ⋮ opens an action sheet, and + makes something': async (b) => {
     const s = await session(b);
     await s.p.evaluate(() => {
@@ -12045,6 +12053,7 @@ const J = {
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
+  ...learnerChangeJourneys({ session, BASE }),
   ...chatJourneys({ session, BASE }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),

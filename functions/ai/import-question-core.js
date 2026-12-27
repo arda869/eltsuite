@@ -859,6 +859,12 @@ function mixed(list, seed) {
   return a;
 }
 var matchOptions = (rights, extras, id) => shuffle2([...rights.filter((r) => r.trim()), ...extras.filter((x) => x.trim()).sort()], id);
+var teachersBox = (n) => n.type === "pdfBox" && !!n.attrs?.key && !n.attrs.sealed;
+var printOf = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36) + s.length.toString(36);
+};
 var splitWords = (s) => s.trim().split(/\s+/).filter(Boolean);
 var pairOn = (a) => a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
 function splitKey(content, keepActivities = false, before) {
@@ -872,6 +878,11 @@ function splitKey(content, keepActivities = false, before) {
     if (n.type === "communicativeActivity" && id && !keepActivities) {
       activities[id] = structuredClone(n);
       return { type: n.type, attrs: { id, kind: a.kind, instruction: a.instruction ?? "", sealed: true }, content: [] };
+    }
+    if (teachersBox(n) && !keepActivities) {
+      const sealed = "box-" + printOf(JSON.stringify(n));
+      activities[sealed] = structuredClone(n);
+      return { type: n.type, attrs: { page: a.page ?? 0, key: true, sealed }, content: [{ type: "paragraph" }] };
     }
     if (n.type === "mediaBrief" && id) {
       key[id] = { kind: "brief", brief: structuredClone(a.brief ?? {}) };
@@ -1016,6 +1027,10 @@ function mergeKey(saved, savedKey) {
     const a = n.attrs ?? {};
     const k = a.id ? key[a.id] : void 0;
     if (n.type === "communicativeActivity" && k?.kind === "activity") return structuredClone(k.node);
+    if (n.type === "pdfBox" && a.sealed) {
+      const box = key[a.sealed];
+      return box?.kind === "activity" ? structuredClone(box.node) : out;
+    }
     if (n.type === "mediaBrief") return k?.kind === "brief" ? { type: n.type, attrs: { id: a.id, brief: structuredClone(k.brief) } } : out;
     if (n.type === "picture" && k?.kind === "brief") out.attrs = { ...a, generatedBrief: structuredClone(k.brief) };
     if (k) {

@@ -13,15 +13,15 @@ import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
-import { newSharedDoc, removeSharedDoc, restoreSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
+import { newSharedDoc, removeSharedDoc, renameDoc, setDocPath, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
 import { usePhone } from '../lib/useMedia';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArchiveDocs, SharedPlace, downloadTask, taskMd } from './ArchiveLibrary';
-import { moveLibTasks, removeLibTask, restoreLibTask, renameLibTask, type LibTask } from '../lib/libtasks';
+import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
+import { type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail, TaskDetail, TaskWindow } from './LibraryParts';
 import { RecordTogether } from './StudioSession';
 import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
@@ -43,9 +43,9 @@ import { MainNav } from './ColleaguesPage';
 import { UiIcon } from '../components/UiIcon';
 import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
-import { arrayRemove, arrayUnion, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, deleteField, doc as fsDoc, onSnapshot as fsSnap, updateDoc as fsUpdate } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { addFolder, archiveRemove, archiveRestore, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, moveItems, parentOf, removeFolderMarks, renameFolder, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
+import { addFolder, archiveRemove, archiveUpdate, downloadItem, downloadZip, findUses, formatBytes, inTree, leafOf, parentOf, removeFolderMarks, itemRef, moveFolderMarks, useArchive, useFolders, type ArchiveItem } from '../lib/archive';
 import { nameFailed } from '../lib/fileNames';
 import { spaceOf, spaceParts } from '../lib/spaceParts';
 import { makeFolder } from '../lib/newFolder';
@@ -60,10 +60,13 @@ import { WorksheetDialog } from '../components/WorksheetDialog';
 import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
-import { showUndo } from '../components/UndoToast';
+import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
-import { leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
+import { CantDownload, Stopped, leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
+import { addJobs, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
+import { aheadOf, foldersAhead, useAhead } from '../lib/ahead';
+import { normalFileName, placeNamedFiles } from '../lib/fileNames';
 import { saveUpload } from '../lib/uploadToFiles';
 import { savedQ } from '../lib/audioEncode';
 import type { PicQuality } from '../editor/PackNode';
@@ -154,6 +157,7 @@ const store = (k: string, v: unknown) => {
   }
 };
 
+let lastUpload: Promise<unknown> = Promise.resolve();
 export function MediaArchive() {
   const { user } = useAuth();
   const uid = user?.uid;
@@ -184,10 +188,10 @@ export function MediaArchive() {
   const items = useMemo(() => allItems?.filter((i) => !i.deletedAt) ?? null, [allItems]);
   // Standalone tasks are retired: every task lives in a lesson, so My Files lists none.
   const libTasks: LibTask[] = [];
-  const markers = useFolders(uid);
+  const keptMarkers = useFolders(uid);
   const shares = useMyShares(uid);
   const sharedIds = useMemo(() => new Set((shares ?? []).map((s) => s.src?.archiveId).filter(Boolean) as string[]), [shares]);
-  const [cutIds,setCutIds]=useState<string[]>([]),[pasting,setPasting]=useState(false);
+  const [cutIds,setCutIds]=useState<string[]>([]);
   useEffect(()=>{if(!uid)return;try{const v=JSON.parse(sessionStorage.getItem('elt.resources.cut.'+uid)||'[]');setCutIds(Array.isArray(v)?v.filter(x=>typeof x==='string'):[]);}catch{setCutIds([]);}},[uid]);
   const setCut=(ids:string[])=>{setCutIds(ids);try{if(uid)sessionStorage.setItem('elt.resources.cut.'+uid,JSON.stringify(ids));}catch{}};
   // Starred: kept with the teacher's account (users/{uid}.starredFiles), so it follows them.
@@ -228,7 +232,6 @@ export function MediaArchive() {
   const [details, setDetailsS] = useState(() => stored('ll.maDetails', false));
   const setDetails = (v: boolean) => (setDetailsS(v), store('ll.maDetails', v));
   const [dialog, setDialog] = useState<{ tab: MediaTab; file?: File } | null>(null);
-  const [upBusy, setUpBusy] = useState('');
   const [over, setOver] = useState(false);
   const [moving, setMoving] = useState<{ list: Entry[]; folders: string[] } | null>(null);
   const [editing, setEditing] = useState<string | null>(null); // a library task open in its window
@@ -258,35 +261,44 @@ export function MediaArchive() {
   // Several are all kept, one after another; Word files then ask, one at a time, what they should become.
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => void (here.current = false); }, []);
-  const lastUpload = useRef<Promise<unknown>>(Promise.resolve());
+  // Added while others are still going up: after them, so their names never mix. Leaving the site is asked about first.
+  const inTurn = (run: () => Promise<unknown>) => { lastUpload = lastUpload.then(run, run); };
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
     if (!files.length || !uid) return;
-    const alone = opensAlone(files), one = files.length === 1;
+    const alone = opensAlone(files);
     if (alone && uploadKind(files[0]) !== 'pdf') return setDialog({ tab: 'upload', file: files[0] });
     const to = inClasses(folder) ? '' : folder;
-    const save = (f: File) => saveUpload(f, uploadKind(f), { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() });
-    const run = async () => {
-      const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-      window.addEventListener('beforeunload', stay);
-      const words: File[] = [];
-      try {
-        const left = await uploadEach(files, async (f, kind) => {
-          if (kind === 'word' && f.size <= MAX_FILE && here.current) return void words.push(f);
-          const id = await save(f);
-          if (alone && id && here.current) open(`/doc/${id}`);
-        }, (f, n, of) => setUpBusy(one && uploadKind(f) === 'picture' ? 'Adding the picture…' : `Uploading ${f.name}…${of > 1 ? ` ${n} of ${of}` : ''}`));
-        // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
-        if (!here.current) left.push(...(await uploadEach(words, save)));
-        else if (words.length) setWords((l) => [...l, ...words.map((f) => ({ f, to }))]);
-        if (left.length) void tell(leftOutTitle(left.length, files.length), { list: left.map(leftOutLine), ...(left.length < files.length && !words.length ? { after: 'The others are in My Files.' } : {}) });
-      } finally {
-        window.removeEventListener('beforeunload', stay);
-        setUpBusy('');
-      }
+    const how = { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() };
+    const names = files.length;
+    const ids = addJobs(files.map((f) => ({ way: 'up' as const, name: f.name, state: 'waiting' as const })));
+    ids.forEach((id) => setJob(id, { stop: () => setJob(id, { state: 'stopped', stop: undefined }) }));
+    const words: File[] = [];
+    // One file, with its place in the panel. A file that failed is tried again the same way.
+    const one = async (f: File, id: number, ask = false) => {
+      if (jobOf(id)?.state === 'stopped') return;
+      const kind = uploadKind(f);
+      if (ask && kind === 'word' && f.size <= MAX_FILE && here.current) return void (words.push(f), dropJob(id));
+      const canStop = kind === 'other' || kind === 'word';
+      setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined, ...(canStop ? { stop: () => setJob(id, { state: 'stopped', stop: undefined }) } : { stop: undefined }) });
+      let made = '';
+      const at = (part: number): void => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, part < 1 ? { part } : { part, says: 'Finishing…', stop: undefined }); };
+      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at })) || ''; });
+      if (jobOf(id)?.state === 'stopped') return;
+      if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
+      setJob(id, { state: 'done', part: 1, says: undefined, stop: undefined, ...(made ? { open: () => navigate(`/doc/${made}`) } : {}) });
+      return made;
     };
-    // Added while others are still going up: after them, so their messages and names never mix.
-    lastUpload.current = lastUpload.current.then(run, run);
+    const run = async () => {
+      for (const [k, f] of files.entries()) {
+        const id = await one(f, ids[k], true);
+        if (alone && names === 1 && id && here.current) open(`/doc/${id}`);
+      }
+      // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
+      if (!here.current) for (const f of words) await one(f, addJobs([{ way: 'up', name: f.name, state: 'waiting' }])[0]);
+      else if (words.length) setWords((l) => [...l, ...words.map((f) => ({ f, to }))]);
+    };
+    inTurn(run);
   };
   addRef.current = addFiles;
 
@@ -315,7 +327,11 @@ export function MediaArchive() {
     const finished = new Set((allItems ?? []).flatMap((r) => ['file-' + r.id, ...(r.videoProject && !r.deletedAt ? [r.videoProject] : [])]));
     return (projects ?? []).filter((p) => !finished.has(p.id)).map(entryOfProject);
   }, [projects, allItems]);
-  const entries = useMemo(() => [...all.map(entryOfItem), ...making, ...ownDocs.map(entryOfDoc), ...(classLessons.list ?? []).map(entryOfLesson), ...(handIns ?? []).map(entryOfHandIn)], [all, making, ownDocs, classLessons.list, handIns]);
+  const kept = useMemo(() => [...all.map(entryOfItem), ...making, ...ownDocs.map(entryOfDoc), ...(classLessons.list ?? []).map(entryOfLesson), ...(handIns ?? []).map(entryOfHandIn)], [all, making, ownDocs, classLessons.list, handIns]);
+  // What was just moved, renamed or deleted shows at once (src/lib/ahead.ts); if it can't be kept, it goes back.
+  const instant = useAhead();
+  const entries = useMemo(() => aheadOf(kept, instant.steps, inClasses), [kept, instant.steps]);
+  const markers = useMemo(() => foldersAhead(keptMarkers, instant.steps), [keptMarkers, instant.steps]);
   // Colleagues’ files, on the Start page beside your own.
   const foreignDocs = useMemo(() => (docsWithMe ?? []).filter((d) => d.owner !== uid).map((d): Entry => ({ ...entryOfDoc(d), foreign: true })), [docsWithMe, uid]);
   const pool = useMemo(() => [...entries, ...foreignDocs], [entries, foreignDocs]);
@@ -442,40 +458,47 @@ export function MediaArchive() {
     if (inside !== folder) openFolder(inside);
     if (section === 'media') setSel(new Set(['f:' + path]));
   };
-  const doRename = async (key: string, name: string) => {
-    setRenaming(null);
-    const n = name.trim();
-    if (!n || !uid) return;
+  // Where an entry is kept, for the changes made together (placeNamedFiles).
+  const refOf = (e: Entry) => (e.item ? itemRef(uid!, e.item.id) : fsDoc(db, 'sharedDocs', e.doc!.id));
+  const placeAll = async (list: { e: Entry; to: string }[], patch = {}) => {
+    const by = new Map<string, Entry[]>();
+    list.filter(({ e }) => e.item || e.doc).forEach(({ e, to }) => by.set(to, [...(by.get(to) ?? []), e]));
+    await Promise.all([...by].map(([to, es]) => placeNamedFiles(uid!, to, es.map((e) => ({ ref: refOf(e), name: e.name })), patch)));
+  };
+  // A folder with everything in it, under a new name or in another folder. Its own record goes last, so nothing
+  // is ever without a folder.
+  const placeFolder = async (from: string, to: string, inside: Entry[], folders: string[]) => {
+    await placeAll(inside.map((e) => ({ e, to: to + e.folder.slice(from.length) })));
+    await moveFolderMarks(uid!, from, to, folders);
+  };
+  const insideOf = (f: string) => entries.filter((e) => inTree(e.folder, f) && !fixed(e));
+  const [badName, setBadName] = useState('');
+  /** Keeps a new name. When the folder has that name already, says so and leaves the box open. */
+  const doRename = async (key: string, name: string): Promise<boolean> => {
+    const n = name.trim(), done = () => { setBadName(''); setRenaming(null); return true; };
+    if (!n || !uid) return done();
     if (key.startsWith('f:')) {
-      const f = key.slice(2);
-      const leaf = n.replace(/\//g, '-');
-      if (leaf === leafOf(f)) return;
+      const f = key.slice(2), leaf = n.replace(/\//g, '-');
+      if (leaf === leafOf(f)) return done();
       const to = parentOf(f) ? `${parentOf(f)}/${leaf}` : leaf;
-      if (allFolders.some((x) => x !== f && x.toLocaleLowerCase() === to.toLocaleLowerCase())) return void tell('A folder with that name already exists here.');
-      let folderRenamed = false;
-      try {
-        await renameFolder(uid, f, to, all, allFolders);
-        folderRenamed = true;
-        const results = await Promise.allSettled([
-          ...tasks.filter((t) => inTree(t.folder, f)).map((t) => moveLibTasks(uid, [t.id], to + t.folder.slice(f.length))),
-          ...ownDocs.filter((d) => inTree(d.path || '', f)).map((d) => setDocPath(d.id, to + (d.path || '').slice(f.length))),
-        ]);
-        if (results.some((result) => result.status === 'rejected')) throw new Error('Some contents could not be moved.');
-      } catch {
-        await tell('We couldn’t finish renaming this folder and moving everything inside it. Check both folder names and retry any items left behind.');
-        if (folderRenamed && inTree(folder, f)) setFolder(to + folder.slice(f.length), true);
-        setSel(new Set(['f:' + (folderRenamed ? to : f)]));
-        return;
-      }
+      if (allFolders.some((x) => x !== f && x.toLocaleLowerCase() === to.toLocaleLowerCase())) return setBadName('There’s already a folder with this name here.'), false;
+      done();
+      const inside = insideOf(f), folders = allFolders;
+      const kept = instant.run({ folders: [[f, to]] }, () => placeFolder(f, to, inside, folders));
       if (inTree(folder, f)) setFolder(to + folder.slice(f.length), true);
       setSel(new Set(['f:' + to]));
-      return;
+      await kept.catch(() => {
+        if (inTree(at.current.folder, to)) setFolder(f + at.current.folder.slice(to.length), true);
+        void tell(`We couldn’t rename “${leafOf(f)}”. Check your connection and try again.`);
+      });
+      return true;
     }
     const e = entries.find((x) => x.key === key);
-    if (!e || n === e.name || fixed(e)) return;
-    if (e.item) await archiveUpdate(uid, e.item, { name: n }).catch((e) => void tell(nameFailed(e)));
-    else if (e.task) await renameLibTask(uid, e.task.id, n).catch(() => void tell('We couldn’t rename this task. Try again.'));
-    else if (e.doc) await renameDoc(e.doc.id, n).catch((e) => void tell(nameFailed(e)));
+    if (!e || n === e.name || fixed(e)) return done();
+    if (entries.some((x) => x.key !== key && !fixed(x) && x.folder === e.folder && normalFileName(x.name) === normalFileName(n))) return setBadName('There’s already a file with this name here.'), false;
+    done();
+    await instant.run({ files: { [key]: { name: n } } }, async () => { if (e.item) await archiveUpdate(uid, e.item, { name: n }); else if (e.doc) await renameDoc(e.doc.id, n); }).catch((x) => void tell(nameFailed(x)));
+    return true;
   };
   // Deleting works like a drive: files and documents go to the recycle bin (a folder's
   // contents too, keeping their place, so a restore brings the folder back); library
@@ -488,7 +511,6 @@ export function MediaArchive() {
     const inside = entries.filter((e) => folders.some((f) => inTree(e.folder, f)) && !picked.some((p) => p.key === e.key));
     const list = picked.filter((e) => !fixed(e));
     const binned = [...list.filter((e) => e.item || e.doc), ...inside.filter((e) => e.item || e.doc)];
-    const moving = inside.filter((e) => e.task);
     const stuck = inside.filter((e) => e.cls || e.hand);
     if (!list.length && !folders.length) {
       if (lockedOut.length || picked.length) await tell('Class folders, class lessons and hand-ins can’t be deleted here. Delete them in the class.');
@@ -500,132 +522,124 @@ export function MediaArchive() {
       : list.length === 1 && !folders.length ? `Deleted “${list[0].name}”.`
       : `Deleted ${[folders.length ? `${folders.length} ${folders.length === 1 ? 'folder' : 'folders'}` : '', list.length ? `${list.length} ${list.length === 1 ? 'item' : 'items'}` : ''].filter(Boolean).join(' and ')}.`;
     const removedFolders = folders.flatMap((f) => [f, ...allFolders.filter((g) => g.startsWith(f + '/'))]);
-    const failed: Entry[] = [];
-    for (const e of binned) {
-      try {
-        if (e.item) await archiveRemove(uid, e.item.id, e.item);
-        else if (e.doc) await removeSharedDoc(e.doc.id);
-      } catch { failed.push(e); }
-    }
-    for (const e of list.filter((x) => x.task)) {
-      try { await removeLibTask(uid, e.task!); } catch { failed.push(e); }
-    }
-    let foldersLeft = 0;
-    for (const f of folders) {
-      const tasksHere = moving.filter((e) => inTree(e.folder, f)).map((e) => e.task!.id);
-      try { if (tasksHere.length) await moveLibTasks(uid, tasksHere, parentOf(f)); } catch { failed.push(...moving.filter((e) => inTree(e.folder, f))); }
+    let failed: Entry[] = [], foldersLeft: string[] = [];
+    const gone = [...binned];
+    if (folders.some((f) => inTree(folder, f))) setFolder(parentOf(folders.find((f) => inTree(folder, f))!), true);
+    setSel(new Set());
+    // Folders with something that can't be deleted here stay.
+    const going = folders.filter((f) => !stuck.some((e) => inTree(e.folder, f)));
+    const step = instant.run({ files: Object.fromEntries(gone.map((e) => [e.key, { gone: true }])), folders: going.map((f) => [f, null]) }, async () => {
+      const kept = await Promise.allSettled(gone.map((e) => (e.item ? archiveRemove(uid, e.item.id, e.item) : removeSharedDoc(e.doc!.id))));
+      failed = gone.filter((_, k) => kept[k].status === 'rejected');
       // Keep the folder while anything in it is still there, so nothing is left without a place.
-      if (failed.some((e) => inTree(e.folder, f)) || stuck.some((e) => inTree(e.folder, f))) { foldersLeft++; continue; }
-      try { await removeFolderMarks(uid, f, allFolders); } catch { foldersLeft++; }
-    }
-    if (folders.some((f) => inTree(folder, f)) && !foldersLeft) setFolder(parentOf(folders.find((f) => inTree(folder, f))!), true);
-    setSel(new Set(failed.map((e) => e.key)));
-    const gone = [...binned, ...list.filter((x) => x.task)].filter((e) => !failed.includes(e));
-    const movedBack = moving.filter((e) => !failed.includes(e));
-    const foldersGone = foldersLeft ? [] : removedFolders;
-    if (gone.length || foldersGone.length) showUndo(what, async () => {
-      for (const f of foldersGone) await addFolder(uid, f);
-      for (const e of gone) {
-        if (e.item) await archiveRestore(uid, e.item);
-        else if (e.doc) await restoreSharedDoc(e.doc);
-        else if (e.task) await restoreLibTask(uid, e.task);
-      }
-      for (const f of [...new Set(movedBack.map((e) => e.folder))]) await moveLibTasks(uid, movedBack.filter((e) => e.folder === f).map((e) => e.task!.id), f);
-      setSel(new Set(gone.map((e) => e.key)));
+      foldersLeft = going.filter((f) => failed.some((e) => inTree(e.folder, f)));
+      for (const f of going.filter((f) => !foldersLeft.includes(f))) await removeFolderMarks(uid, f, allFolders).catch(() => void foldersLeft.push(f));
+      if (failed.length || foldersLeft.length) throw new Error('Not everything was deleted.');
     });
+    if (gone.length || going.length) showUndo(what, async () => {
+      await step.catch(() => {});
+      const back = gone.filter((e) => !failed.includes(e));
+      await Promise.all(removedFolders.map((f) => addFolder(uid, f)));
+      await placeAll(back.map((e) => ({ e, to: e.folder })), { deletedAt: deleteField() });
+      setSel(new Set(back.map((e) => e.key)));
+    });
+    await step.catch(() => {});
+    if (failed.length) setSel(new Set(failed.map((e) => e.key)));
     const problems = [
-      failed.length ? `We couldn’t delete ${failed.length === 1 ? '1 item' : `${failed.length} items`}: ${failed.map((e) => e.name).join(', ')}. They’re still selected, so you can try again.` : '',
-      stuck.length ? `${stuck.length === 1 ? 'A class lesson or hand-in' : `${stuck.length} class lessons or hand-ins`} can’t be deleted here, so ${foldersLeft === 1 ? 'its folder stays' : 'their folders stay'}.` : '',
+      failed.length ? `We couldn’t delete ${failed.length === 1 ? `“${failed[0].name}”` : nItems(failed.length)}. ${failed.length === 1 ? 'It’s' : 'They’re'} still selected, so you can try again.` : foldersLeft.length ? 'We couldn’t delete the folder. Check your connection and try again.' : '',
+      stuck.length ? `${stuck.length === 1 ? 'A class lesson or hand-in' : `${stuck.length} class lessons or hand-ins`} can’t be deleted here, so ${folders.length - going.length === 1 ? 'its folder stays' : 'their folders stay'}.` : '',
       lockedOut.length ? 'Class folders can’t be deleted here. Delete them in the class.' : '',
     ].filter(Boolean);
     if (problems.length) await tell(problems.join(' '));
   };
   const deleteF = (f: string) => removeAll([], [f]);
   const removeE = (list: Entry[]) => removeAll(list, []);
-  const downloadOffline = async (entry: Entry) => {
+  const downloadOffline = (entry: Entry) => {
     const what = entry.doc?.kind === 'minigame' ? 'game' : 'lesson';
-    setBusy(`Making the offline ${what}…`);
-    let say = `We couldn’t download the ${what} just now. Refresh the page and try again. Your ${what} is still here.`;
-    try { say = await (await import('../offline/export')).downloadOfflineLesson({ doc: entry.doc, lesson: entry.cls }); } catch { /* said below */ }
-    setBusy('');
-    if (say) await tell(say);
+    void download(`${entry.name || kindOf(entry)}, for offline`, async (at) => {
+      at(undefined, `Making the offline ${what}…`);
+      const say = await (await import('../offline/export')).downloadOfflineLesson({ doc: entry.doc, lesson: entry.cls }).catch(() => { throw new CantDownload(`We couldn’t download the ${what}. Refresh the page and try again.`); });
+      if (say) void tell(say);
+    });
   };
-  const download = async (list: Entry[], folders: string[] = []) => {
+  const downloadDoc = (d: SharedDoc) => void download(dlName(d), () => downloadAnyFile(d.id, d.file ? { ...d.file, name: dlName(d) } : undefined, d.title));
+  const downloadAll = (list: Entry[], folders: string[] = []) => {
     const every = [...new Map([...list, ...entries.filter((e) => folders.some((f) => inTree(e.folder, f)))].filter(canDownload).map((e) => [e.key, e])).values()];
     if (!every.length) return void tell('There’s nothing here to download. Open a hand-in or a video being made to download it.');
-    if(every.length===1&&!folders.length&&(every[0].cls||every[0].doc?.kind==='lesson'))return downloadOffline(every[0]);
-    if (every.length === 1 && !folders.length && every[0].doc?.kind === 'file') return void downloadAnyFile(every[0].doc.id, every[0].doc.file ? { ...every[0].doc.file, name: dlName(every[0].doc) } : undefined).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
-    if (every.length === 1 && !folders.length && (every[0].item || every[0].task)) return every[0].item ? void downloadItem(every[0].item).catch(() => {}) : every[0].task && downloadTask(every[0].task);
-    setBusy('Putting the files together…');
+    const alone = every.length === 1 && !folders.length ? every[0] : null;
+    if (alone && (alone.cls || alone.doc?.kind === 'lesson')) return downloadOffline(alone);
+    if (alone?.doc?.kind === 'file') return downloadDoc(alone.doc);
+    if (alone?.item) return alone.item.link ? void downloadItem(alone.item).catch(() => {}) : void download(alone.name, () => downloadItem(alone.item!));
     const base = folders.length === 1 && !list.length ? folders[0] : folder;
-    try {
+    const zip = folders.length === 1 && !list.length ? leafOf(folders[0]) : folder ? leafOf(folder) : 'My Files';
+    void download(alone ? alone.name : `${zip}.zip`, async (at) => {
       // Documents, slides, flashcards, reading, PDFs and lessons, each in the form used outside the app.
       const { sharedDocFiles, classLessonFiles } = await import('../lib/folderExport');
       const others = every.filter((e) => e.doc || e.cls);
       const made: { folder: string; name: string; data: Uint8Array }[] = [];
+      const say = (n: number) => at(n / every.length, `${n} of ${every.length} ${every.length === 1 ? 'file' : 'files'} ready`);
       for (let i = 0; i < others.length; i++) {
         const e = others[i];
-        setBusy(`Making the files… ${i + 1} of ${others.length}`);
-        const out = await (e.doc ? sharedDocFiles(e.doc) : classLessonFiles(e.cls!)).catch(() => { throw new Error(`Could not prepare “${e.name}”. No ZIP was saved.`); });
-        if (!out.length) throw new Error(`“${e.name}” produced no file. No ZIP was saved.`);
+        say(i);
+        const cant = () => new CantDownload(`“${e.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
+        const out = await (e.doc ? sharedDocFiles(e.doc) : classLessonFiles(e.cls!)).catch(() => { throw cant(); });
+        if (!out.length) throw cant();
         made.push(...out.map((f) => ({ folder: e.folder, name: f.name, data: f.data })));
       }
-      await downloadZip(
-        every.filter((e) => e.item).map((e) => e.item!),
-        folders.length === 1 && !list.length ? leafOf(folders[0]) : folder ? leafOf(folder) : 'My Files',
-        base,
-        (d, t) => setBusy(`Putting the files together… ${d} of ${t}`),
-        every.filter((e) => e.task).map((e) => ({ folder: e.folder, name: e.name, text: taskMd(e.task!) })),
-        made,
-      );
-      setBusy('');
-    } catch (error) {
-      setBusy('');
-      await tell(error instanceof Error ? error.message : 'We couldn’t make the download. Try fewer items.');
-    }
+      await downloadZip(every.filter((e) => e.item).map((e) => e.item!), zip, base, (d) => say(others.length + d), [], made);
+    });
   };
-  const put = (e: Entry, to: string) => (e.item ? moveItems(uid!, [e.item], to) : e.task ? moveLibTasks(uid!, [e.task.id], to) : e.doc ? setDocPath(e.doc.id, to) : Promise.resolve());
-  const moveTo = async (list: Entry[], to: string) => {
-    if (!uid) return;
-    if (inClasses(to)) return;
-    const moving = list.filter((e) => !fixed(e) && e.folder !== to);
-    if (!moving.length) return;
-    const outcomes = await Promise.allSettled(moving.map((e) => put(e, to)));
-    const failed = moving.filter((_, index) => outcomes[index].status === 'rejected'), moved = moving.filter((e) => !failed.includes(e));
-    setSel(new Set(failed.map((e) => e.key)));
-    if (moved.length) showUndo(`Moved ${moved.length === 1 ? `“${moved[0].name}”` : nItems(moved.length)} to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, async () => { await Promise.all(moved.map((e) => put(e, e.folder))); });
-    if (failed.length) await tell(`${failed.length} ${failed.length === 1 ? 'item could' : 'items could'} not be moved: ${failed.map((e) => e.name).join(', ')}. The remaining selection is ready to retry.`);
-  };
+  const moveTo = (list: Entry[], to: string) => relocate(list.map((e) => e.key), to);
   const beginCut=(ids:string[])=>setCut(ids.filter(id=>id.startsWith('f:')?!inClasses(id.slice(2)):entries.some(e=>e.key===id&&!fixed(e))));
-  const pasteCut=(to=folder)=>moveKeys(cutIds,to);
-  // Files and folders together, cut and pasted or dropped on a folder.
-  const moveKeys=async(cutIds:string[],to:string)=>{
-    if(!uid||!cutIds.length||pasting)return;
-    if(inClasses(to))return void tell('Class folders follow their classes. Choose a personal folder to paste these items.');
-    const folders=cutIds.filter(k=>k.startsWith('f:')).map(k=>k.slice(2)).filter(f=>!cutIds.some(k=>k.startsWith('f:')&&k.slice(2)!==f&&inTree(f,k.slice(2))));
-    if(folders.some(f=>inTree(to,f)))return void tell('Choose a place outside the folder you’re moving.');
-    const changed=folders.map(from=>({from,to:to?to+'/'+leafOf(from):leafOf(from)})).filter(f=>f.from!==f.to);
-    if(changed.some(f=>allFolders.some(x=>x.toLocaleLowerCase()===f.to.toLocaleLowerCase())))return void tell('A folder with that name already exists at the destination. Choose another folder.');
-    const files=entries.filter(e=>cutIds.includes(e.key)&&!fixed(e)&&!folders.some(f=>inTree(e.folder,f)));
-    if(cutIds.some(id=>!id.startsWith('f:')&&!entries.some(e=>e.key===id)))return void tell('A cut item is no longer available. Cancel the cut, refresh My Files and select the remaining items.');
-    setPasting(true);
-    try{
-      for(const f of changed){await renameFolder(uid,f.from,f.to,all,allFolders);for(const t of tasks.filter(t=>inTree(t.folder,f.from)))await moveLibTasks(uid,[t.id],f.to+t.folder.slice(f.from.length));for(const d of ownDocs.filter(d=>inTree(d.path||'',f.from)))await setDocPath(d.id,f.to+(d.path||'').slice(f.from.length));}
-      const its=files.filter(e=>e.item&&e.folder!==to).map(e=>e.item!);if(its.length)await moveItems(uid,its,to);
-      const ts=files.filter(e=>e.task&&e.folder!==to).map(e=>e.task!.id);if(ts.length)await moveLibTasks(uid,ts,to);
-      await Promise.all(files.filter(e=>e.doc&&e.folder!==to).map(e=>setDocPath(e.doc!.id,to)));
-      // Moving the folder you are in takes you along with it.
-      const here=changed.find(f=>inTree(folder,f.from));if(here)setFolder(here.to+folder.slice(here.from.length),true);
-      setCut([]);setSel(new Set([...files.map(e=>e.key),...changed.map(f=>'f:'+f.to)]));
-    }catch{await tell('We couldn’t finish moving every item. Your files have not been deleted. Check the source and destination folders, then retry any items that remain.');}
-    finally{setPasting(false);}
+  const pasteCut = async (to = folder) => {
+    if (cutIds.some((id) => (id.startsWith('f:') ? !allFolders.includes(id.slice(2)) : !entries.some((e) => e.key === id)))) return setCut([]), void tell('Something you cut has been moved or deleted since. Choose the files again.');
+    if (await relocate(cutIds, to)) setCut([]);
+  };
+  // Every way of moving comes here: dropped on a folder, cut and pasted, Move to…. What moves shows in its new place
+  // at once, one Undo brings all of it back, and what couldn't be moved is back where it was, still selected.
+  const relocate = async (ids: string[], to: string): Promise<boolean> => {
+    if (!uid || !ids.length) return false;
+    if (inClasses(to)) return void tell('This folder follows its class, so files can’t be moved here. Add them to the class instead.'), false;
+    const picked = ids.filter((k) => k.startsWith('f:')).map((k) => k.slice(2)).filter((f) => !inClasses(f)), top = picked.filter((f) => !picked.some((g) => g !== f && inTree(f, g)));
+    if (top.some((f) => inTree(to, f))) return void tell('A folder can’t go inside itself. Choose another place.'), false;
+    const dirs = top.map((from) => ({ from, to: to ? `${to}/${leafOf(from)}` : leafOf(from) })).filter((f) => f.from !== f.to);
+    const taken = dirs.find((f) => allFolders.some((x) => x.toLocaleLowerCase() === f.to.toLocaleLowerCase()));
+    if (taken) return void tell(`${to ? `“${leafOf(to)}”` : 'My Files'} already has a folder called “${leafOf(taken.to)}”. Rename one of them first.`), false;
+    const files = entries.filter((e) => ids.includes(e.key) && !fixed(e) && e.folder !== to && !top.some((f) => inTree(e.folder, f)));
+    if (!files.length && !dirs.length) return true;
+    const folders = allFolders, contents = dirs.map((d) => insideOf(d.from)), was = folder;
+    const moved = instant.run({ files: Object.fromEntries(files.map((e) => [e.key, { folder: to }])), folders: dirs.map((d) => [d.from, d.to]) }, async () => {
+      await placeAll(files.map((e) => ({ e, to })));
+      for (const [k, d] of dirs.entries()) await placeFolder(d.from, d.to, contents[k], folders);
+    });
+    const here = dirs.find((d) => inTree(folder, d.from)); // the folder you are in takes you along
+    if (here) setFolder(here.to + folder.slice(here.from.length), true);
+    const keys = [...files.map((e) => e.key), ...dirs.map((d) => 'f:' + d.to)];
+    window.setTimeout(() => setSel(new Set(to === was ? keys : [])));
+    const n = files.length + dirs.length;
+    showUndo(`Moved ${n === 1 ? `“${files[0]?.name ?? leafOf(dirs[0].from)}”` : nItems(n)} to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, async () => {
+      await moved.catch(() => {});
+      await instant.run({ files: Object.fromEntries(files.map((e) => [e.key, { folder: e.folder }])), folders: dirs.map((d) => [d.to, d.from]) }, async () => {
+        await placeAll(files.map((e) => ({ e, to: e.folder })));
+        for (const [k, d] of dirs.entries()) await placeFolder(d.to, d.from, contents[k].map((e) => ({ ...e, folder: d.to + e.folder.slice(d.from.length) })), folders.map((f) => (inTree(f, d.from) ? d.to + f.slice(d.from.length) : f)));
+      });
+    });
+    return moved.then(() => true, () => {
+      dismissUndo();
+      if (here && inTree(at.current.folder, here.to)) setFolder(here.from + at.current.folder.slice(here.to.length), true);
+      setSel(new Set([...files.map((e) => e.key), ...dirs.map((d) => 'f:' + d.from)]));
+      void tell(`We couldn’t move ${n === 1 ? `“${files[0]?.name ?? leafOf(dirs[0].from)}”` : nItems(n)}. Check your connection and try again.`);
+      return false;
+    });
   };
   // Drag onto a folder (in the pane, the breadcrumbs or the files) to move it there.
   const [dropOn, setDropOn] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<Set<string>>(new Set());
   const folderDrop = (f: string) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (!e.dataTransfer.types.includes(MOVE) || inClasses(f)) return; // class folders follow the classes
+      if (!e.dataTransfer.types.includes(MOVE) || inClasses(f) || dragging.has('f:' + f)) return; // class folders follow the classes
       e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
       setDropOn(f);
     },
     onDragLeave: () => setDropOn((d) => (d === f ? null : d)),
@@ -637,8 +651,7 @@ export function MediaArchive() {
       e.stopPropagation();
       setDropOn(null);
       if (ids.includes('f:' + f)) return;
-      if (ids.some((k) => k.startsWith('f:'))) void moveKeys(ids, f);
-      else void moveTo(entries.filter((x) => ids.includes(x.key)), f);
+      void relocate(ids, f);
     },
   });
   // Dragging something chosen takes everything chosen with it.
@@ -648,7 +661,13 @@ export function MediaArchive() {
       const ids = sel.has(key) ? [...movable.map((x) => x.key), ...freeFolders.map((f) => 'f:' + f)] : [key];
       e.dataTransfer.setData(MOVE, JSON.stringify(ids));
       e.dataTransfer.effectAllowed = 'move';
+      // What is carried: the first one's name and how many, whatever the browser would have drawn.
+      const tag = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'drag-files' }));
+      tag.appendChild(Object.assign(document.createElement('span'), { textContent: ids.length > 1 ? nItems(ids.length) : key.startsWith('f:') ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '' }));
+      e.dataTransfer.setDragImage(tag, -12, 8);
+      window.setTimeout(() => { tag.remove(); setDragging(new Set(ids)); });
     },
+    onDragEnd: () => { setDragging(new Set()); setDropOn(null); },
   });
   // Every file opens in this tab; Ctrl or ⌘ and Enter, or the middle button, opens a new one.
   const open = useOpenFile(section === 'home' ? 'My Files' : section === 'library' ? libName(myOrg) : folder ? leafOf(folder) : PLACE_NAME[recent ? 'recent' : starredView ? 'starred' : section] ?? 'My Files');
@@ -690,7 +709,7 @@ export function MediaArchive() {
     if (made) showToast(`${d.title} is in My Files now.`);
     else void tell('We couldn’t make the copy. Check how much space you have left, then try again.');
   };
-  const saveFile = (en: Entry) => void downloadAnyFile(en.doc!.id, en.doc!.file ? { ...en.doc!.file, name: dlName(en.doc!) } : undefined, en.doc!.title).catch((error) => void tell(error instanceof Error ? error.message : 'We couldn’t download the file just now. Try again.'));
+  const saveFile = (en: Entry) => downloadDoc(en.doc!);
   const starRow = (keys: string[]): MenuItem => {
     const on = keys.every((k) => starred.includes(k));
     return { label: on ? 'Remove star' : 'Star', icon: 'star', onClick: () => toggleStar(keys, !on) };
@@ -703,7 +722,7 @@ export function MediaArchive() {
       ...(free ? [
         { label: `Move ${nItems(free)} to…`, icon: 'folder', onClick: () => setMoving({ list: movable, folders: freeFolders }) },
       ] : []),
-      { label: `Download ${nItems(sel.size)}`, icon: 'import', onClick: () => void download(selEntries, selFolders) },
+      { label: `Download ${nItems(sel.size)}`, icon: 'import', onClick: () => void downloadAll(selEntries, selFolders) },
       ...(free ? ['sep' as const, { label: `Delete ${nItems(free)}`, icon: 'trash', danger: true, onClick: () => void removeAll(movable, freeFolders) }] : []),
     ];
   };
@@ -736,7 +755,7 @@ export function MediaArchive() {
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
-        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void download([en])) } as MenuItem]),
+        ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
         { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
@@ -745,7 +764,7 @@ export function MediaArchive() {
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
       { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
-      en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void download([en]) },
+      en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
       { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeE([en]) },
     ];
@@ -762,10 +781,10 @@ export function MediaArchive() {
   const folderMenu = (f: string): MenuItem[] => sel.size > 1 && sel.has('f:' + f) ? manyMenu() : inClasses(f) ? [{ label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) }, ...(classOfFolder(f) ? [{ label: 'Open the class', icon: 'classes', onClick: () => open(`/class/${classOfFolder(f)!.classId}`) } as MenuItem] : [])] : [
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
-    ...(cutIds.length?[{label:'Paste items here',icon:'folder',disabled:pasting,onClick:()=>void pasteCut(f)} as MenuItem]:[]),
+    ...(cutIds.length?[{label:'Paste items here',icon:'folder',onClick:()=>void pasteCut(f)} as MenuItem]:[]),
     { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
     { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
-    { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void download([], [f]) },
+    { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void downloadAll([], [f]) },
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: () => void deleteF(f) },
   ];
@@ -844,7 +863,7 @@ export function MediaArchive() {
   ];
   const emptyMenu: MenuItem[] = [
     ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, newMenu[1], { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(3)) } as MenuItem, 'sep' as const]),
-    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:pasting||inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
+    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
     ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
   ];
   useEffect(() => {
@@ -870,13 +889,14 @@ export function MediaArchive() {
   const nameOf = (key: string, text: string, cls = 'ma-name') => nameBox(key, text, cls) ?? <span className={cls}>{text}</span>;
   const nameBox = (key: string, text: string, cls = 'ma-name') =>
     renaming === key ? (
+      <span className="ma-renaming">
       <input
         className={'ma-rename ' + cls}
         defaultValue={text}
         autoFocus
         onFocus={(e) => {
           const v = e.target.value;
-          const dot = key.startsWith('f:') ? -1 : -1;
+          const dot = key.startsWith('f:') ? -1 : v.search(/\.[a-z0-9]{1,5}$/i); // typing replaces the name, not .xlsx
           e.target.setSelectionRange(0, dot > 0 ? dot : v.length);
         }}
         onClick={(e) => e.stopPropagation()}
@@ -886,11 +906,16 @@ export function MediaArchive() {
           e.stopPropagation();
           // preventDefault: the same key press must not also press the button of a message this opens.
           if (e.key === 'Enter') (e.preventDefault(), (e.target as HTMLInputElement).blur());
-          if (e.key === 'Escape') setRenaming(null);
+          if (e.key === 'Escape') (setBadName(''), setRenaming(null));
         }}
-        onBlur={(e) => void doRename(key, e.target.value)}
+        onInput={() => badName && setBadName('')}
+        onBlur={(e) => { const box = e.target; void doRename(key, box.value).then((kept) => { if (!kept) window.setTimeout(() => box.isConnected && box.focus()); }); }}
         aria-label="New name"
+        aria-invalid={!!badName || undefined}
+        aria-describedby={badName ? 'ma-bad-name' : undefined}
       />
+      {badName && <span id="ma-bad-name" className="ma-bad-name" role="alert">{badName}</span>}
+      </span>
     ) : undefined;
 
   // ---------------------------------------------------------------- the folder tree
@@ -1125,7 +1150,7 @@ export function MediaArchive() {
       {oneEntry?.doc && !oneEntry.foreign && <BarButton icon="person" label="Share" onClick={() => setSharing(oneEntry.doc!)} />}
       {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="cut" label="Cut" onClick={() => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)])} />}
       {movable.length + freeFolders.length > 0 && <BarButton icon="folder" label="Move to…" onClick={() => setMoving({ list: movable, folders: freeFolders })} />}
-      {(selEntries.some(canDownload) || selFolders.some(countIn)) && <BarButton icon="import" label="Download" onClick={() => void download(selEntries, selFolders)} />}
+      {(selEntries.some(canDownload) || selFolders.some(countIn)) && <BarButton icon="import" label="Download" onClick={() => void downloadAll(selEntries, selFolders)} />}
       {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="trash" label="Delete" onClick={() => void removeAll(movable, freeFolders)} />}
       {one && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, oneFolder ? folderMenu(oneFolder) : oneEntry ? entryMenu(oneEntry) : [])} />}
     </SelectionBar>
@@ -1191,7 +1216,7 @@ export function MediaArchive() {
 
         {section === 'home' && (
           <main className="ma-main fh-main">
-            {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
+            {busy && <BusyToast text={busy} onClose={() => setBusy('')} />}
             <HomeView
               head={<h1 className="sr-only">My Files</h1>}
               make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
@@ -1257,10 +1282,10 @@ export function MediaArchive() {
             </div>
             {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
             {notLoaded}
-            {(upBusy || busy) && <BusyToast text={upBusy || busy} onClose={() => (setBusy(''), setUpBusy(''))} />}
+            {busy && <BusyToast text={busy} onClose={() => setBusy('')} />}
             {/* The selection bar sits over the tools, so nothing below moves when files are picked. */}
             <div className="ma-toolline"><div className="ma-toolwrap">
-            {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose a personal folder to paste.':''}</span><button type="button" className="btn small-btn" disabled={pasting||inClasses(folder)} onClick={()=>void pasteCut()}>{pasting?'Moving…':'Paste items here'}</button><button type="button" className="btn small-btn" disabled={pasting} onClick={()=>setCut([])}>Cancel cut</button></div>}
+            {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose a personal folder to paste.':''}</span><button type="button" className="btn small-btn" disabled={inClasses(folder)} onClick={()=>void pasteCut()}>Paste items here</button><button type="button" className="btn small-btn" onClick={()=>setCut([])}>Cancel cut</button></div>}
             {selectionBar}
               {toolsRow(false)}
             </div>
@@ -1367,7 +1392,7 @@ export function MediaArchive() {
             folders={allFolders.filter((f) => f.startsWith(oneFolder + '/'))}
             onOpen={() => setFolder(oneFolder)}
             onRename={() => void renameF(oneFolder)}
-            onDownload={() => void download([], [oneFolder])}
+            onDownload={() => void downloadAll([], [oneFolder])}
             onDelete={() => void deleteF(oneFolder)}
             onClose={() => setDetails(false)}
           />
@@ -1384,7 +1409,7 @@ export function MediaArchive() {
             extra={[['Lessons, collab documents and more', entries.filter((e) => inTree(e.folder, folder) && (e.cls || e.doc)).length]]}
             onOpen={() => {}}
             onRename={() => void renameF(folder)}
-            onDownload={() => void download([], [folder])}
+            onDownload={() => void downloadAll([], [folder])}
             onDelete={() => void deleteF(folder)}
             onClose={() => setDetails(false)}
           />
@@ -1436,7 +1461,7 @@ export function MediaArchive() {
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
-          onMove={(to) => (void (moving.folders.length ? moveKeys([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
+          onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
         {addingTo && <Suspense fallback={null}><CopyToClass docId={addingTo.id} title={addingTo.title} type={addingTo.ltype} mode={storedModeOf(addingTo)} onClose={() => setAddingTo(null)} /></Suspense>}
         {sharingLesson && !lessonWarned && (
         <Window title={<>Share “{sharingLesson.title}”</>} label="Share the lesson" size="sm" role="alertdialog" onClose={() => setSharingLesson(null)}

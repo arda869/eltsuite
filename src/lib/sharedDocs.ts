@@ -179,7 +179,7 @@ export const roleOf = (d: SharedDoc, uid: string): DocRole | null => (d.owner ==
 export async function renameDoc(id: string, title: string) {
   const ref = doc(col, id); const d = (await getDoc(ref)).data() as SharedDoc;
   if (!d) throw new Error('This file no longer exists.');
-  await writeNamedFile(ref, d, title, { updatedAt: serverTimestamp() });
+  await writeNamedFile(ref, d, title, {}); // a new name doesn't make a file newer, so it keeps its place in the list
 }
 export const touchDoc = (id: string) => updateDoc(doc(col, id), { updatedAt: serverTimestamp() }).catch(() => {});
 export const removeSharedDoc = (id: string) => updateDoc(doc(col, id), { deletedAt: Date.now(), updatedAt: serverTimestamp() });

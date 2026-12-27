@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { openMenuAt } from '../../components/ContextMenu';
 import { savePdf } from '../pdfExport';
 import { joinPdfs } from '../pageTools';
+import { newId } from '../../lib/tasks';
+import { answerIn } from '../answerBox';
+import { gapBoxes } from '../gapBoxes';
 import { PageCanvas } from './ArrangePages';
 import { AddToLesson } from './AddToLesson';
 import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copies';
@@ -19,7 +22,13 @@ export function useCopies(of: CopyOf | null, titles: Record<number, string>, rea
   const m = useMade(of && ready ? async () => { const keep = of.pages.map((_, i) => i).filter((i) => !gone.includes(i)); return { learner: await made(await learnersCopy({ ...of, header }, keep.length ? keep : [0])), teacher: await made(await teachersCopy(of)) }; } : null, JSON.stringify([gone, header, sig]));
   // Why a part of the header or footer isn’t on every page.
   const why = of && !header.over ? whyNot(noRoom({ ...header, pages: of.pages.map((_, i) => i).filter((i) => !gone.includes(i) && (!header.pages || header.pages.includes(i))) }, of.pages, edges), count - gone.length) : [];
-  return { ...m, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
+  // In a lesson learners write on the page: each gap is an answer box, with the word that was there as its right answer.
+  const boxes = async () => {
+    if (!of) return [];
+    const keep = of.pages.map((_, i) => i).filter((i) => !gone.includes(i)), pages = keep.length ? keep : [0], here = (of.editor.getJSON().content?.[0]?.content ?? []).filter((b) => answerIn(b) && pages.includes(Number(b.attrs?.page) || 0));
+    return [...await gapBoxes(of.file, of.edits, pages, of.pages, newId), ...here.map((b) => ({ ...b, attrs: { ...b.attrs, page: pages.indexOf(Number(b.attrs?.page) || 0) } }))];
+  };
+  return { ...m, boxes, why, name: name ?? !!h.name, setName, cls, setCls, hasCls: !!(h.cls || h.unit || h.number), gone, setGone: setLeft, notes };
 }
 export type CopiesState = ReturnType<typeof useCopies>;
 
@@ -56,7 +65,7 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
       <h3>Pages in the learner’s copy</h3>
       {Array.from({ length: count }, (_, i) => <Switch key={i} label={`Page ${i + 1}`} hint={c.notes.includes(i) ? `${titles[i]} · for teachers` : titles[i]} on={!c.gone.includes(i)} disabled={!c.gone.includes(i) && c.gone.length >= count - 1} set={(v) => c.setGone(v ? c.gone.filter((x) => x !== i) : [...c.gone, i])} />)}
       <p className="hint">The learner’s copy is a file of its own. The answers and your notes aren’t anywhere in it.</p>
-      {adding && c.out && <AddToLesson me={me} bytes={c.out.learner.bytes} sizes={c.out.learner.sizes} title={title} onClose={() => setAdding(false)} />}
+      {adding && c.out && <AddToLesson me={me} bytes={c.out.learner.bytes} sizes={c.out.learner.sizes} title={title} boxes={c.boxes} onClose={() => setAdding(false)} />}
     </Panel>
   );
 }

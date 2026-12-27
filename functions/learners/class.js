@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
+import { clearLeftClasses } from './delete.js';
 
 // Removes a class for good. It runs here, not in the browser, because some of what a class holds is
 // private to its learners (their notes, their survey receipts) or written only by the server, so the
@@ -28,6 +29,7 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     if (profile.get('role') !== 'learner' || profile.get('classId') !== classId) continue;
     try { await identities.deleteUser(uid); }
     catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
+    await clearLeftClasses(db, profile, uid);
     await db.recursiveDelete(profile.ref);
   }
   for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages', 'notebookPoint']) await realtime.ref(`${root}/${classId}`).remove();

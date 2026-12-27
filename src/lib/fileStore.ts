@@ -41,7 +41,7 @@ export const fileKindName = (name: string) => {
 };
 export const sizeText = (n: number) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
-export async function saveAnyFile(owner: { uid: string; name: string }, f: File, folder = ''): Promise<string> {
+export async function saveAnyFile(owner: { uid: string; name: string }, f: File, folder = '', at?: (part: number) => void): Promise<string> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const hash = await sha256(bytes);
   const id = await newSharedDoc(owner, 'file', f.name, folder);
@@ -51,6 +51,7 @@ export async function saveAnyFile(owner: { uid: string; name: string }, f: File,
       const writes = await Promise.allSettled(Array.from({ length: Math.min(4, n - k) }, (_, j) => setDoc(partRef(id, k + j), { part: k + j, data: toBase64(bytes.subarray((k + j) * PART, (k + j + 1) * PART)) })));
       const failed = writes.find((result) => result.status === 'rejected');
       if (failed?.status === 'rejected') throw failed.reason;
+      at?.(Math.min(1, (k + 4) / n)); // throws when the teacher cancels: what was sent is then taken away
     }
     const file: FileInfo = { name: f.name, type: f.type || 'application/octet-stream', bytes: bytes.length, parts: n, sha256: hash };
     // The record becomes visible only after every part has saved.

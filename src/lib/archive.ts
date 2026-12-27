@@ -1,4 +1,5 @@
 import { inWords } from '../../functions/emoji/teaching.js';
+import { CantDownload } from './uploadPlan';
 import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
@@ -74,7 +75,7 @@ export async function archiveGet(uid: string, id: string): Promise<ArchiveItem |
 
 // Rename, move to a folder, tag, or change the script. A new script reaches every class that uses it.
 export async function archiveUpdate(uid: string, item: ArchiveItem, patch: Partial<Pick<ArchiveItem, 'name' | 'folder' | 'tags' | 'script' | 'duration'>>) {
-  if (patch.name !== undefined || patch.folder !== undefined) await writeNamedFile(doc(col(uid), item.id), { owner: uid, path: patch.folder ?? item.folder }, patch.name ?? item.name, { ...patch, updatedAt: Date.now() }, false, patch.name === undefined);
+  if (patch.name !== undefined || patch.folder !== undefined) await writeNamedFile(doc(col(uid), item.id), { owner: uid, path: patch.folder ?? item.folder }, patch.name ?? item.name, { ...patch, ...(Object.keys(patch).every((k) => k === 'name' || k === 'folder') ? {} : { updatedAt: Date.now() }) }, false, patch.name === undefined);
   else await updateDoc(doc(col(uid), item.id), { ...patch, updatedAt: Date.now() });
   if (patch.script !== undefined || patch.name !== undefined) {
     const places = [...(item.home ? [[item.home.classId, item.home.mediaId] as const] : []), ...Object.entries(item.copies ?? {})];
@@ -381,17 +382,17 @@ export async function removeFolderMarks(uid: string, name: string, folders: stri
   if (up) b.set(doc(db, 'users', uid, 'archiveFolders', folderId(up)), { name: up, at: Date.now() });
   await b.commit();
 }
-export async function renameFolder(uid: string, from: string, to: string, items: ArchiveItem[], folders: string[], places: Record<string, string> = {}) {
+/** A folder's own record under its new name, with the folders in it, once its files have gone there. */
+export async function moveFolderMarks(uid: string, from: string, to: string, folders: string[]) {
   const map = (f: string) => to + f.slice(from.length);
   const b = writeBatch(db);
-  Object.entries(places).filter(([, f]) => inTree(f, from)).forEach(([k, f]) => b.set(doc(db, 'users', uid, 'libPlaces', k), { folder: map(f), at: Date.now() }));
-  for (const i of items.filter((i) => inTree(i.folder, from))) await archiveUpdate(uid, i, { folder: map(i.folder) });
   [from, ...folders.filter((f) => f.startsWith(from + '/'))].forEach((f) => {
     b.delete(doc(db, 'users', uid, 'archiveFolders', folderId(f)));
     b.set(doc(db, 'users', uid, 'archiveFolders', folderId(map(f))), { name: map(f), at: Date.now() });
   });
   await b.commit();
 }
+export const itemRef = (uid: string, id: string) => doc(col(uid), id);
 // Tasks live in lessons; the library only remembers which folder each one is shown in.
 export const placeKey = (classId: string, taskId: string) => `${classId}__${taskId}`;
 export function useLibPlaces(uid?: string | null) {
@@ -407,10 +408,6 @@ export async function placeTasks(uid: string, keys: string[], folder: string) {
   keys.forEach((k) => b.set(doc(db, 'users', uid, 'libPlaces', k), { folder, at: Date.now() }));
   await b.commit();
 }
-export async function moveItems(uid: string, list: ArchiveItem[], folder: string) {
-  for (const i of list) await archiveUpdate(uid, i, { folder });
-}
-
 // YouTube links: the video id, for the player.
 export function youTubeId(url: string) {
   const m = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/.exec(url);
@@ -542,11 +539,11 @@ const saveText = (text: string, name: string) => {
 };
 export const safeName = (n: string) => n.replace(/[\\/:*?"<>|]+/g, '').trim();
 export async function downloadItem(item: ArchiveItem) {
+  const f = item.link ? null : await itemFile(item);
+  if (!f && !item.link) throw new Error('The file behind this item is missing.');
   const tr = transcriptOf(item);
   if (tr) saveText(tr, `${safeName(item.name) || 'media'} transcript.txt`);
-  if (item.link) return void window.open(item.link, '_blank', 'noopener');
-  const f = await itemFile(item);
-  if (!f) return;
+  if (!f) return void window.open(item.link, '_blank', 'noopener');
   const a = document.createElement('a');
   a.href = f.url;
   a.download = f.name;
@@ -567,10 +564,10 @@ export async function downloadZip(items: ArchiveItem[], zipName: string, base = 
     if (it.link) links.push(`${dir}${it.name}: ${it.link}`);
     else {
       const f = await itemFile(it).catch(() => null);
-      if (!f) throw new Error(`Could not add “${it.name}” to the download. No ZIP was saved.`);
+      if (!f) throw new CantDownload(`“${it.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
       if (f) {
         const response = await fetch(f.url);
-        if (!response.ok) throw new Error(`Could not download “${it.name}” (${response.status}). No ZIP was saved.`);
+        if (!response.ok) throw new CantDownload(`“${it.name}” couldn’t be read, so nothing was downloaded. Try again, or leave it out.`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         let p = dir + f.name;
         for (let k = 2; files[p]; k++) p = dir + f.name.replace(/(\.[a-z0-9]+)$/i, ` (${k})$1`);

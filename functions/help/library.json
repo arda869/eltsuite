@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.tools-listening-say.1",
+  "version": "2026-12-27.learner-changes.1",
   "articles": [
     {
       "id": "navigation",
@@ -1150,14 +1150,16 @@
         "What kinds of activities can I add?",
         "Where is the Add window?",
         "How do I use slash commands?",
-        "How do I find a gap fill or a listening task?"
+        "How do I find a gap fill or a listening task?",
+        "How do I add a minigame I already made to a lesson?"
       ],
-      "keywords": "find everything you can add what kinds of activities can i add? where is the add window? where is the insert menu? how do i use slash commands? search gap fill listening speaking in pairs favourites",
+      "keywords": "find everything you can add what kinds of activities can i add? where is the add window? where is the insert menu? how do i use slash commands? search gap fill listening speaking in pairs favourites minigame from my files copy",
       "summary": "The Add window holds everything a task or document can hold, in eight groups, with a picture and one line for each, and a search that knows teachers’ words.",
       "steps": [
         "Place the cursor where the new thing should go, then choose + Add in the toolbar, or type / in the text.",
         "Search with your own words, such as “cloze”, “listening” or “speaking in pairs”. Each match says why it matched. Or choose a group on the left: Questions, Texts, sound and video, Speaking and writing, and more.",
         "Things that look alike are one card with kinds, such as Gap with a word bank. Choose the card for the usual kind, or its kinds to see them all. A new element that can start another way, such as a gap as word formation, shows Start as in its bar until you change it. Star what you use most: it stays in Start here and comes first when you type /.",
+        "For a minigame you already made, choose Minigames, then From My Files, or search for its name. A copy goes into the lesson. Changing the game or the copy later doesn’t change the other.",
         "Turn on As a learner to see how it looks on screen and on paper before you add it."
       ],
       "source": "src/editor/InsertGallery.tsx; src/editor/addCatalogue.ts; src/editor/addSearch.ts; src/editor/TaskEditor.tsx",
@@ -1170,7 +1172,7 @@
         "learner-preview"
       ],
       "benefit": "",
-      "reviewedAt": "2026-12-19",
+      "reviewedAt": "2026-12-27",
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
@@ -2002,20 +2004,24 @@
     {
       "id": "learner-pins",
       "category": "Learners and teaching",
-      "title": "Add learners and reset a PIN",
+      "title": "Add learners, reset a PIN, change a name or move a learner",
       "questions": [
         "How do I add learners?",
         "How do I reset a student PIN?",
-        "Can I print sign-in cards?"
+        "Can I print sign-in cards?",
+        "How do I change a learner’s name?",
+        "How do I move a learner to another class?"
       ],
-      "keywords": "add learners and reset a pin how do i add learners? how do i reset a student pin? can i print sign-in cards?",
+      "keywords": "add learners and reset a pin how do i add learners? how do i reset a student pin? can i print sign-in cards? change correct rename name spelling move learner another class level up switch class",
       "summary": "Learners use their class code, name and PIN. PIN details should be shared privately.",
       "steps": [
         "Open the class’s Learners tab and choose Add learners. Enter names using the available controls.",
         "Use Show for a learner’s PIN or Print PIN cards when needed. Give each learner only their own details.",
-        "For a forgotten class-managed PIN, use More → Reset PIN; the old PIN stops working. A learner who set up their own sign-in may have different controls."
+        "For a forgotten PIN, open the ••• menu beside the learner’s name and choose Give a new PIN. The old PIN stops working. A learner who set their own PIN or password keeps it.",
+        "To correct a name, open the same menu and choose Change the name. The new name shows on their past work, posts and chats too, and they sign in with it from then on. Their PIN stays the same.",
+        "To move a learner, choose Move to another class and pick one of your classes. Their work so far stays in the old class, under Moved to another class. They get a new class code and a new PIN, which you see straight away. They can’t be moved while they’re in the live lesson or in the middle of an exam."
       ],
-      "source": "src/components/LearnersTab.tsx; src/pages/LearnerJoin.tsx",
+      "source": "src/components/LearnersTab.tsx; src/components/LearnerChange.tsx; src/pages/LearnerJoin.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
@@ -3053,6 +3059,38 @@
       "verification": "Source reviewed; availability depends on account and device."
     },
     {
+      "id": "pdf-answers",
+      "category": "Documents and PDFs",
+      "title": "Let learners answer a PDF on screen",
+      "questions": [
+        "Can learners fill in a PDF worksheet on screen?",
+        "How do I put answer boxes on a PDF?",
+        "How do I see what each learner wrote on a PDF?"
+      ],
+      "keywords": "pdf worksheet answer boxes gaps fill in on screen type on a pdf hand in learners answer a pdf homework",
+      "summary": "Put a PDF in a class lesson and add answer boxes to it. Each learner writes on their own copy and hands it in.",
+      "steps": [
+        "In a class lesson, choose Add to task, then PDF, and pick your worksheet.",
+        "In the bar over the page, choose Question, then Gap. Click a printed gap and the box fits it. Type the right answer.",
+        "For a longer answer, choose Question, then the writing question, and drag across the space. You mark this one yourself.",
+        "Learners write on the page and choose Hand in. With gaps only, the button is Check answers.",
+        "In Teach live, the Task tab shows who has answered. Choose a learner under the task to see their page."
+      ],
+      "source": "src/pdf/PdfNodes.tsx; src/pdf/answerBox.ts; src/pdf/AnswerField.tsx",
+      "href": "/classes",
+      "action": "Open Classes",
+      "app": "classes",
+      "requiresPilot": false,
+      "requiresAi": false,
+      "related": [
+        "pdf-work",
+        "pdf-gaps-copies"
+      ],
+      "benefit": "",
+      "reviewedAt": "2026-12-27",
+      "verification": "Source reviewed; availability depends on account and device."
+    },
+    {
       "id": "pdf-work",
       "category": "Documents and PDFs",
       "title": "Upload and annotate a PDF",
@@ -3077,6 +3115,7 @@
       "requiresAi": false,
       "related": [
         "pdf-edit-text",
+        "pdf-answers",
         "pdf-gaps-copies",
         "pdf-clean-scan",
         "material-import"
@@ -3099,7 +3138,7 @@
       "steps": [
         "Open the PDF on a computer or tablet and choose Make gaps. Click a word to make a gap. Click the gap again to change it, or to put the word back.",
         "Choose a word box if you want one, mixed up or A to Z. Choose Header and footer for a name line, the class, the unit and page numbers.",
-        "Choose Copies for learners. The learner’s copy is a file of its own, without the answers or your notes. Print both, download them, or add the learner’s copy to a lesson.",
+        "Choose Copies for learners. The learner’s copy is a file of its own, without the answers or your notes. Print both, download them, or add the learner’s copy to a lesson, where each gap is a box to write in.",
         "Give learners the learner’s copy. If you share the PDF itself, people you share it with can find the answers in it.",
         "Choose Show in class to put one exercise on the board and show the answers one at a time."
       ],

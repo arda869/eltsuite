@@ -2,7 +2,7 @@ import { MISSING, NOUGHTS, ODD } from './classicKinds';
 import { TRACK } from './dashKinds';
 import { DOUBLE, LADDER } from './prizeKinds';
 import type { Here } from './classicRules';
-import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
+import { playable, type MiniGame, type MiniItem, type MiniKind, type MiniSettings } from './model';
 import type { MiniPlay } from './rules';
 import { MOST_GROUPS, sortProblem } from './more';
 import { fuse, herd, holder, passedTo } from './soundRules';
@@ -129,3 +129,5 @@ const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
 export const kindOf = (k: MiniKind): KindRules => ({ ...USUAL, ...KINDS[k] });
 /** What a teacher types for this game, line by line: one, and more than one. What’s missing makes its rounds from things. */
 export const typedIn = (k: MiniKind): [string, string] => (k === 'missing' ? ['thing', 'things'] : k === 'potato' ? ['topic', 'topics'] : kindOf(k).noun);
+/** How many of a game's words (or sentences, or questions) are ready to play, in words. */
+export const readyIn = (m: Pick<MiniGame, 'game' | 'items'>): string => { const n = playable(m.items ?? [], m.game).length, [one, more] = typedIn(m.game); return n ? `${n} ${n === 1 ? one : more}` : `No ${more} yet`; };

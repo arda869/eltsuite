@@ -61,3 +61,34 @@ export async function writeNamedFile(ref: DocumentReference, scope: FileScope, r
   }
   throw new Error('This folder is changing in another window. Try again.');
 }
+
+/** Files going into one folder together, in one step: each keeps its name, or gets a number when the folder has that
+ *  name already. Moving them one by one made every file wait for the one before, and a long list ran out of tries. */
+export async function placeNamedFiles(owner: string, path: string, files: { ref: DocumentReference; name: string }[], patch: DocumentData = {}) {
+  for (let at = 0; at < files.length; at += 200) await placeSome(owner, path, files.slice(at, at + 200), patch);
+}
+async function placeSome(owner: string, path: string, files: { ref: DocumentReference; name: string }[], patch: DocumentData) {
+  const lock = await lockRef({ owner, path }), moving = new Set(files.map((f) => f.ref.path));
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const version = Number((await getDoc(lock)).data()?.version ?? 0); // before the lists, as in writeNamedFile
+    const [docs, media] = await Promise.all([getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', owner))), getDocs(collection(db, 'users', owner, 'archive'))]);
+    const used = new Set([
+      ...docs.docs.filter((d) => !moving.has(d.ref.path) && !d.data().deletedAt && !d.data().folder && (d.data().path || '') === path).map((d) => String(d.data().title || 'Untitled')),
+      ...media.docs.filter((d) => !moving.has(d.ref.path) && !d.data().deletedAt && (d.data().folder || '') === path).map((d) => String(d.data().name || 'Untitled')),
+    ].map(normalFileName));
+    const named = files.map((f) => { const name = uniqueFileName(f.name.trim().slice(0, 120) || 'Untitled', used); used.add(normalFileName(name)); return { ref: f.ref, name }; });
+    try {
+      await runTransaction(db, async (tx) => {
+        if (Number((await tx.get(lock)).data()?.version ?? 0) !== version) throw new RetryNames();
+        tx.set(lock, { owner, folder: '', path, version: version + 1 });
+        for (const f of named) tx.update(f.ref, f.ref.path.startsWith('users/') ? { ...patch, folder: path, name: f.name } : { ...patch, path, title: f.name });
+      });
+      return;
+    } catch (e) {
+      if (e instanceof RetryNames) continue;
+      if ((e as { code?: string })?.code === 'permission-denied' && Number((await getDoc(lock)).data()?.version ?? 0) !== version) continue;
+      throw e;
+    }
+  }
+  throw new Error('This folder is changing in another window. Try again.');
+}
