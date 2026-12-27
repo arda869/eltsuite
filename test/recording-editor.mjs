@@ -69,10 +69,10 @@ export async function neverLost(s, base, axe, out) {
   await openReady(p, base, demo);
   // Split at the playhead, so there is something to lose.
   await p.locator('.sx-clip:not(.sfx)').nth(1).click({ position: { x: 200, y: 20 } });
-  await p.keyboard.press('Control+b');
+  await p.keyboard.press('s');
   await p.waitForFunction(() => document.querySelectorAll('.sx-clip:not(.sfx)').length === 3);
 
-  // G then F: the editor's own keys, never “go to My Files”.
+  // G and F do nothing here: no list opens over the recording.
   await p.keyboard.press('g'); await p.keyboard.press('f'); await p.waitForTimeout(400);
   assert.match(p.url(), /\/sound|\/recording/, 'G F left the editor');
   await editor(p);
@@ -121,7 +121,7 @@ export async function neverLost(s, base, axe, out) {
   assert.ok(await contrast(light) >= 4.5, 'the highlighted item of a menu on a light page is hard to read'); await p.keyboard.press('Escape');
   // Outside the editor G then F still goes to My Files.
   await p.goto(`${base}/media?as=teacher`); await p.locator('main').first().waitFor(); await p.waitForTimeout(800);
-  await p.keyboard.press('g'); await p.keyboard.press('f');
+  await p.keyboard.press('g'); await p.getByRole('menu', { name: 'Go to…' }).waitFor(); await p.keyboard.press('f');
   await p.waitForURL(/\/my-files|\/archive/);
 }
 
@@ -195,7 +195,7 @@ export async function controlsInReach(s, base, axe, out) {
   await p.locator('.sx-line-text').fill('Good morning.');
   await p.keyboard.press('Escape');
   assert.equal(await p.evaluate(() => document.activeElement?.tagName), 'BODY');
-  await p.keyboard.press('Home'); await p.keyboard.press('t');
+  await p.keyboard.press('Home'); await p.getByRole('button', { name: /^Add a line/ }).first().click();
   await p.waitForFunction(() => document.querySelector('.ed-note span')?.textContent === 'There’s already a line here. Click it to change it, or move the playhead to a gap.');
   const plays = async (why) => { await p.keyboard.press('Space'); await button(p, 'Stop').waitFor({ timeout: 5000 }).catch(() => { throw Error('Space should play ' + why); }); await p.keyboard.press('Space'); await button(p, 'Stop').waitFor({ state: 'detached' }); };
   await plays('after Escape leaves a text box');

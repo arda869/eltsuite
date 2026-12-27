@@ -45,7 +45,7 @@ const has = async (p, name) => p.waitForFunction((n) => [...document.querySelect
 const focused = (p) => p.evaluate(() => { const e = document.activeElement; return e?.getAttribute('aria-label') || e?.innerText?.trim() || e?.tagName; });
 const head = (p) => p.locator('.daw-lcd b').innerText();
 const at = async (p, clock) => { await p.waitForFunction((c) => document.querySelector('.daw-lcd b').textContent === c, clock, { timeout: 8000 }).catch(async () => { throw Error(`the playhead is at ${await head(p)}, not ${clock}`); }); };
-// A click on the ruler puts the playhead there; the comma and the full stop take it to the tenth.
+// A click on the ruler puts the playhead there; it goes whole seconds with the keys, so a tenth is a click.
 async function playhead(p, seconds) {
   await p.keyboard.press('Home');
   for (let i = 0; i < Math.floor(seconds); i++) await p.keyboard.press('ArrowRight');
@@ -139,7 +139,7 @@ export async function keyboardOnly(s, base, axe, out) {
   assert(Math.abs(secs(await head(p)) - secs(was) - 1) < 0.011, 'the playhead moved a second'); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
   // Nor does its menu, closed with Escape, hand the clip to the arrows.
   await p.locator('.sx-clip').nth(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await p.keyboard.press('Escape'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
-  await quiet(p); await p.keyboard.press('?'); assert.match(await p.locator('.sx-keys').innerText(), /With the keyboard[\s\S]*Remove the picked clip and close the gap[\s\S]*Zoom to the selection/i); await p.keyboard.press('Escape');
+  await quiet(p); await p.keyboard.press('?'); assert.match(await p.locator('.sc-panel').innerText(), /Split[\s\S]*Delete and close the gap[\s\S]*Show all of it/i); await p.keyboard.press('Escape');
 
   // Closing puts the keyboard on + New.
   while (await button(p, 'Undo').isEnabled()) await button(p, 'Undo').click();
@@ -165,10 +165,10 @@ export async function quickEdits(s, base, axe, out) {
   await tom.click(); await p.keyboard.press('Delete'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip').length === 4); await has(p, 'Maya, clip, 0:15.0 to 0:19.0'); await p.keyboard.press('Control+z');
   await p.keyboard.press('Escape'); await tom.click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Delete and close the gap/ }).click(); await has(p, 'Maya, clip, 0:11.0 to 0:15.0'); await p.keyboard.press('Control+z');
 
-  // Z with nothing chosen does nothing, and its button is off. A stretch fills the view, 0 shows it all.
+  // With nothing chosen the button that zooms to it is off. A stretch fills the view, 0 shows it all.
   await p.keyboard.press('Escape'); const zoom = button(p, 'Zoom to selection'), label = p.locator('.daw-zoom-n');
-  assert.equal(await zoom.getAttribute('aria-disabled'), 'true'); await p.keyboard.press('z'); assert.equal(await label.innerText(), 'All');
-  await select(p, 7, 9); assert.equal(await zoom.getAttribute('aria-disabled'), 'false'); await p.keyboard.press('z'); await p.waitForTimeout(200);
+  assert.equal(await zoom.getAttribute('aria-disabled'), 'true'); await p.keyboard.press('z'); await p.waitForTimeout(150); assert.equal(await label.innerText(), 'All');
+  await select(p, 7, 9); assert.equal(await zoom.getAttribute('aria-disabled'), 'false'); await zoom.click(); await p.waitForTimeout(200);
   const fills = () => p.evaluate(() => { const s = document.querySelector('.sx-sel, .sx-clip.picked').getBoundingClientRect(), v = document.querySelector('.sx-tl').getBoundingClientRect(); return { share: s.width / (v.width - 168), inside: s.left >= v.left + 167 && s.right <= v.right + 1 }; });
   let f = await fills(); assert(f.share >= 0.8 && f.inside, `the stretch fills ${Math.round(f.share * 100)}% of the view`);
   await axe(p, 'Recording editor: zoomed to a stretch', out);

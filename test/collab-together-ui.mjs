@@ -140,7 +140,7 @@ try {
       const id = await fresh('Commenting', P('The cat sat on the mat.'));
       await share(id, 't-lena', 'comment', 'Lena Park');
       const l = await as('t-lena'); await open(l, id);
-      await choose(l, 'sat on'); await l.keyboard.press('Control+Alt+m'); await l.getByRole('textbox', { name: 'Write a comment' }).fill('A better verb?'); await l.keyboard.press('Enter');
+      await choose(l, 'sat on'); await l.getByRole('button', { name: 'Add a comment', exact: true }).click(); await l.getByRole('textbox', { name: 'Write a comment' }).fill('A better verb?'); await l.keyboard.press('Enter');
       const lit = (p) => p.locator('.cd-host .cm-mark').allInnerTexts();
       await until(() => lit(t), ['sat on'], 'the owner sees which words it is about');
       await choose(t, 'The', 0); await t.keyboard.type('Yesterday ');
@@ -150,7 +150,7 @@ try {
     },
     'a footnote': async () => {
       const id = await fresh('Notes', P('First line.'), P('Second line.'));
-      await choose(t, 'First line', 0); await t.keyboard.press('Control+Alt+f');
+      await choose(t, 'First line', 0); await pick(t, 'Insert', 'Footnote');
       const box = t.getByRole('textbox', { name: 'Footnote text' }); await box.waitFor(); await t.waitForTimeout(200); await t.keyboard.type('Taken from a letter');
       await t.locator('.cd-host p', { hasText: 'Second' }).click();
       const note = () => ed(t, (e) => { let x = null; e.state.doc.descendants((n) => { if (n.type.name === 'footnote') x = n.attrs.text; }); return x; });
@@ -168,7 +168,7 @@ try {
     },
     'versions and comments in several tabs': async () => {
       await fresh('Tabs', P('Words of tab one.'));
-      await choose(t, 'tab one'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await choose(t, 'tab one'); await t.getByRole('button', { name: 'Add a comment', exact: true }).click(); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Which tab?'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
       await pick(t, 'File', 'Version history…'); await t.getByRole('button', { name: 'Save version' }).click();
       await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('textbox').fill('First'); await t.getByRole('dialog').filter({ hasText: 'What do you want to call' }).getByRole('button', { name: 'Save version' }).click();
       await t.locator('.dh-pick', { hasText: 'First' }).waitFor(); await t.getByRole('button', { name: 'Close version history' }).click();
@@ -191,7 +191,7 @@ try {
     },
     'copies, pasting and what is offered': async () => {
       await fresh('Copying', P('The cat sat.'), P('straße'));
-      await choose(t, 'cat'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
+      await choose(t, 'cat'); await t.getByRole('button', { name: 'Add a comment', exact: true }).click(); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter'); await t.waitForTimeout(400);
       await t.evaluate(() => navigator.clipboard.writeText('NEW')); await choose(t, 'sat'); await pick(t, 'Edit', 'Paste without formatting');
       await until(() => lines(t).then((x) => x[0]), 'The cat NEW.', 'plain pasted words stay in the line');
       await choose(t, 'straße'); await pick(t, 'Format', 'Change case', 'UPPERCASE'); await until(() => lines(t).then((x) => x[1]), 'STRASSE');
@@ -266,7 +266,7 @@ try {
       assert.equal(sheets(readFileSync(await f.path())).length > 0, true); assert.equal(f.suggestedFilename(), 'Handout.pdf'); await t.keyboard.press('Escape');
     },
     'the emoji for a reply are whole': async () => {
-      await fresh('Reactions', P('Words of the text.')); await choose(t, 'Words'); await t.keyboard.press('Control+Alt+m'); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter');
+      await fresh('Reactions', P('Words of the text.')); await choose(t, 'Words'); await t.getByRole('button', { name: 'Add a comment', exact: true }).click(); await t.getByRole('textbox', { name: 'Write a comment' }).fill('Hm'); await t.keyboard.press('Enter');
       await t.locator('.cd-host .cm-mark').first().click(); const box = t.locator('.cx-pop textarea'); await box.fill('Yes'); await t.keyboard.press('Enter'); await t.locator('.cx-pop .cx-one').nth(1).waitFor();
       for (const n of [1, 0]) {
         await t.locator('.cx-pop').getByRole('button', { name: 'React', exact: true }).nth(n).click(); await t.waitForTimeout(300);

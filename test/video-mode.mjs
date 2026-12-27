@@ -52,7 +52,7 @@ export async function saving(s, base) {
   await btn(p, 'Keep editing').click(); assert.equal(await p.getByLabel('Video name').inputValue(), 'Third change');
   await choose(p, 'File', 'Discard changes'); await btn(p, 'Discard changes').click(); await p.waitForFunction(() => document.querySelector('[aria-label="Video name"]')?.value === 'Second change'); await clean(p);
   // A new video takes its address at its first Save, and carries on where it was.
-  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await btn(p, 'Upload a video, picture or sound').waitFor(); assert.equal(await p.locator('.sx-tl').count(), 0, 'the timeline comes with the first clip'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Escape'); await p.keyboard.press('Control+s'); await clean(p);
+  await choose(p, 'File', 'New…'); await p.getByRole('button', { name: /^A video/ }).click(); await p.waitForURL('**/media/video/new'); await btn(p, 'Upload a video, picture or sound').waitFor(); assert.equal(await p.locator('.sx-tl').count(), 0, 'the timeline comes with the first clip'); await p.getByLabel('Video name').fill('Harbour'); await p.getByLabel('Video name').blur(); await choose(p, 'Add', 'Caption'); await typing(p, 'Your caption'); await p.keyboard.press('Escape'); await p.keyboard.press('Control+s'); await clean(p);
   await p.waitForFunction(() => /video\/[\w-]{8,}$/.test(location.pathname)); assert(await btn(p, 'Undo').isEnabled()); assert.equal(await clips(p).count(), 1); await p.keyboard.press('Control+z'); assert.equal(await clips(p).count(), 0); await p.keyboard.press('Control+y'); await p.keyboard.press('Control+s'); await clean(p);
   // The list, with Videos chosen, opens another project.
   await choose(p, 'File', 'Open from the list…'); await p.waitForURL('**/media?show=videos'); assert.equal(await p.getByRole('radio', { name: /^Videos/ }).getAttribute('aria-checked'), 'true');
@@ -92,10 +92,10 @@ export async function stretches(s, base, axe, out) {
   await choose(p, 'Add', 'Caption'); await typing(p, 'Your caption'); await p.keyboard.type('Look at the clock.');
   await clips(p).filter({ hasText: 'Look at the clock.' }).waitFor(); assert.equal(await loop(), 'false', 'typing worked the editor’s keys'); await btn(p, 'Play').waitFor();
   await p.keyboard.press('Escape'); await p.keyboard.press('Control+z'); await clips(p).filter({ hasText: 'Look at the clock.' }).waitFor({ state: 'detached' });
-  await p.getByRole('button', { name: /^Hide the settings/ }).click(); await p.waitForTimeout(500); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: /^Hide the settings/ }).click(); await p.waitForTimeout(500); await choose(p, 'Add', 'Caption'); await typing(p, 'Your caption'); await p.keyboard.press('Escape');
   await choose(p, 'Add', 'Pause for a question'); await typing(p, 'What happens next?');
   // Finish says when the pictures end first.
-  await p.keyboard.press('Escape'); await p.keyboard.press('End'); await p.keyboard.press('c'); await typing(p, 'Your caption'); await p.keyboard.press('Control+e');
+  await p.keyboard.press('Escape'); await p.keyboard.press('End'); await choose(p, 'Add', 'Caption'); await typing(p, 'Your caption'); await btn(p, 'Finish').click();
   await p.getByRole('dialog', { name: 'Finish the video' }).getByText(/^The pictures end at 0:\d\d and the video at 0:\d\d\./).waitFor();
 }
 
@@ -122,15 +122,15 @@ export async function features(s, base, axe, out) {
   const pick = async (name, n = 0) => { await clips(p).filter({ hasText: name }).nth(n).click({ position: { x: 30, y: 20 } }); };
   const seek = async (t) => { await p.keyboard.press('Home'); for (let i = 0; i < Math.floor(t); i++) await p.keyboard.press('Shift+ArrowRight'); for (let i = 0; i < Math.round((t % 1) * 10); i++) await p.keyboard.press('ArrowRight'); };
   // Split, undo, redo, duplicate, cut, copy, paste, delete, ripple delete (found by name in the menus).
-  await pick('Market', 0); await seek(1.5); await p.keyboard.press('Control+b'); assert.equal((await now())['Video 1'], 2);
+  await pick('Market', 0); await seek(1.5); await p.keyboard.press('s'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+z'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+y'); assert.equal((await now())['Video 1'], 2);
-  await pick('Market', 0); await p.keyboard.press('Alt+/'); await p.keyboard.type('close the gap'); await p.getByRole('option', { name: /Delete and close the gap/ }).or(p.locator('[role=menuitem]:has-text("Delete and close the gap")')).first().waitFor(); await p.keyboard.press('Enter');
+  await pick('Market', 0); await choose(p, 'Edit', 'Search the menus'); await p.keyboard.type('close the gap'); await p.getByRole('option', { name: /Delete and close the gap/ }).first().waitFor(); await p.keyboard.press('Enter');
   await p.waitForFunction(() => document.querySelectorAll('.sx-row')[2].querySelectorAll('.sx-clip').length === 1); assert(await clips(p).filter({ hasText: 'Market' }).first().evaluate((e) => parseFloat(e.style.left) < 1), 'the gap closed');
   // A right-click on a clip chooses it and has its own menu.
   await clips(p).filter({ hasText: 'Market' }).first().click({ button: 'right', position: { x: 20, y: 20 } });
   assert.deepEqual(await p.locator('.ctx-menu .ctx-l').allInnerTexts(), ['Play from here', 'Split here', 'Duplicate', 'Cut', 'Copy', 'Detach the sound', 'Delete', 'Delete and close the gap']);
   await p.getByRole('menuitem', { name: /^Duplicate/ }).click(); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+z'); assert.equal((await now())['Video 1'], 1);
-  await pick('Market', 0); await p.keyboard.press('Control+d'); assert.equal((await now())['Video 1'], 2);
+  await pick('Market', 0); await p.keyboard.press('d'); assert.equal((await now())['Video 1'], 2);
   await p.keyboard.press('Control+x'); assert.equal((await now())['Video 1'], 1); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 2); await p.keyboard.press('Control+c'); await p.keyboard.press('Control+v'); assert.equal((await now())['Video 1'], 3);
   await p.keyboard.press('Delete'); assert.equal((await now())['Video 1'], 2);
   // Clip settings: speed, volume, frame, position and fades, typed times, another track.
@@ -142,7 +142,7 @@ export async function features(s, base, axe, out) {
   await select('Move to track', 't3'); assert.equal((await now())['Video 2'], 1);
   await choose(p, 'Edit', 'Detach the sound'); const sounds = Object.entries(await now()).reduce((n, [, v]) => n + v, 0); assert(sounds >= 6, 'its sound is a clip of its own');
   // Captions, a pause for a question, tracks: add, rename, move, mute, solo, hide, volume.
-  await p.keyboard.press('End'); await p.keyboard.press('c'); await insp.locator('textarea').fill('Look at the stalls.'); await clips(p).filter({ hasText: 'Look at the stalls.' }).waitFor();
+  await p.keyboard.press('End'); await choose(p, 'Add', 'Caption'); await insp.locator('textarea').fill('Look at the stalls.'); await clips(p).filter({ hasText: 'Look at the stalls.' }).waitFor();
   const n = await p.locator('.sx-row[data-vtrack]').count(); await seek(1); await choose(p, 'Add', 'Pause for a question'); await p.waitForFunction((n) => document.querySelectorAll('.sx-row[data-vtrack]').length > n, n, { timeout: 30000 }); await insp.locator('textarea').waitFor(); // its question is in the pane, ready to change
   await choose(p, 'Add', 'Sound track'); for (const kind of ['Video track', 'Caption track']) { await p.locator('.sx-ruler').getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: kind, exact: true }).click(); } // the + over the tracks has the same list assert.equal(await p.locator('.sx-tname', { hasText: 'Sound ' }).count() > 0, true);
   await p.locator('.sx-tname', { hasText: 'Voice-over' }).dblclick(); await p.locator('.ask-scrim input').fill('Narrator'); await btn(p, 'Rename').click(); await btn(p, 'Mute Narrator').click(); await btn(p, 'Solo Narrator').click(); await btn(p, 'Hide Video 2').click(); await p.getByLabel('Narrator volume').fill('0.5');
@@ -211,7 +211,7 @@ export async function finishing(s, base, axe, out) {
   await open(p, `${base}/media/video/trip`); await clean(p);
   const files = await videos(p), assets = await assetCount(p), saveds = [];
   p.on('download', (d) => saveds.push(d));
-  await p.keyboard.press('Control+e'); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.waitFor();
+  await btn(p, 'Finish').click(); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.waitFor();
   await w.getByText('captions kept as the script').waitFor(); await axe(p, 'Finish the video', out);
   // Another shape says so; too big a file says what to do. Then a wide 1080p video, for My Files and to download.
   const size = async (v) => { await w.getByRole('button', { name: 'Size' }).click(); await p.locator(`.sel-list:visible [data-value="${v}"]`).click(); };
@@ -229,7 +229,7 @@ export async function finishing(s, base, axe, out) {
   const shown = await p.evaluate(async ({ classId, mediaId }) => { const { loadManifest, soundUrl } = await import('/src/lib/archive.ts'); const m = await loadManifest(classId, mediaId), v = document.createElement('video'); v.src = await soundUrl(classId, mediaId, m); await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = no; }); return { w: v.videoWidth, h: v.videoHeight, d: v.duration, video: m.video, project: m.videoProject }; }, film1.home);
   assert.equal(shown.w, 1920); assert.equal(shown.h, 1080); assert(Math.abs(shown.d - 3) < 0.4, `its length is in the file: ${shown.d}`); assert.equal(shown.video, true); assert.equal(shown.project, 'trip');
   // Hiding the tab stops it, and says the project is still here. Nothing is added.
-  await p.keyboard.press('Control+e'); await make(p); await p.getByText('Putting the pictures and sound together').waitFor(); await p.waitForTimeout(700);
+  await btn(p, 'Finish').click(); await make(p); await p.getByText('Putting the pictures and sound together').waitFor(); await p.waitForTimeout(700);
   await p.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; });
   await p.locator('.ed-note', { hasText: 'Your project is still here.' }).waitFor({ timeout: 20000 }); assert.equal((await videos(p)).length, after.length); assert.equal(saveds.length, 1);
   // From the list it opens its project, with every track. One made before opens as one clip and says so.
@@ -260,16 +260,16 @@ export async function again(s, base) {
   // Finishing again: it shows the lessons that use the video before anything is replaced.
   const { p, demo } = s;
   const made = await seed(s, base); await project(p, made); await open(p, `${base}/media/video/trip`); await clean(p);
-  await p.keyboard.press('Control+e'); await make(p, { download: false }); await ready(p);
+  await btn(p, 'Finish').click(); await make(p, { download: false }); await ready(p);
   const one = (await videos(p)).find((v) => v.videoProject === 'trip');
   await inLesson(p, demo, one);
-  await p.keyboard.press('c'); await p.keyboard.press('Control+e'); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.getByText('You’ve finished this video before').waitFor(); await w.locator('.vf-uses li').first().waitFor({ timeout: 20000 });
+  await choose(p, 'Add', 'Caption'); await btn(p, 'Finish').click(); const w = p.getByRole('dialog', { name: 'Finish the video' }); await w.getByText('You’ve finished this video before').waitFor(); await w.locator('.vf-uses li').first().waitFor({ timeout: 20000 });
   assert(await w.getByLabel(/Keep it and add a new one/).isChecked()); await w.getByLabel(/Replace it everywhere/).check(); await w.getByText('those lessons show the new one').waitFor();
   await make(p, { download: false }); await ready(p);
   const then = (await videos(p)).filter((v) => v.videoProject === 'trip'); assert.equal(then.length, 1); assert.equal(then[0].home.mediaId, one.home.mediaId); assert.equal(then[0].script.length, 3);
-  await p.keyboard.press('Control+e'); await make(p, { download: false }); await ready(p); assert.equal((await videos(p)).filter((v) => v.videoProject === 'trip').length, 2);
+  await btn(p, 'Finish').click(); await make(p, { download: false }); await ready(p); assert.equal((await videos(p)).filter((v) => v.videoProject === 'trip').length, 2);
   // If the MP4 can't be made, the teacher still gets the video.
-  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await p.keyboard.press('Control+e'); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.locator('.ed-note', { hasText: 'We couldn’t make the MP4 just now' }).waitFor();
+  await p.evaluate(() => localStorage.setItem('mockConvertFail', '1')); const d = p.waitForEvent('download'); await btn(p, 'Finish').click(); await make(p, { library: false }); assert.equal((await d).suggestedFilename(), 'Our market trip.webm'); await p.locator('.ed-note', { hasText: 'We couldn’t make the MP4 just now' }).waitFor();
 }
 
 export async function onlySound(s, base) {

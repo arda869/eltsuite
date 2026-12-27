@@ -181,7 +181,7 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
       onPointerLeave={() => e.playing && setAwake(false)}
     >
       <div className="vs-screen" ref={e.host} />
-      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press H or the eye to show it.</span></div>}
+      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press the eye to show it.</span></div>}
       <div className="vs-hit" onClick={toggle} onDoubleClick={fullscreen} aria-hidden="true" />
       {!e.playing && e.ready && !locked && (
         <button type="button" className="vs-big" aria-label="Play" onClick={toggle}><Ic d={P.play} size={34} fill /></button>

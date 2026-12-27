@@ -125,7 +125,7 @@ try {
 
   // 4. Find and replace: whole words, wildcards, Replace all as one step to undo.
   await d.evaluate(() => { const ed = document.querySelector('.ProseMirror').editor; ed.commands.insertContentAt(ed.state.doc.content.size, { type: 'paragraph', content: [{ type: 'text', text: 'The stall, the stalls and a stallholder. In 2024 and 1999.' }] }); });
-  await d.locator('.ProseMirror').press('ControlOrMeta+h');
+  await d.getByRole('menuitem', { name: 'Edit', exact: true }).click(); await d.getByRole('menuitem', { name: /^Replace…/ }).click();
   const find = d.getByRole('dialog', { name: 'Find and replace' });
   const status = find.locator('.document-find-navigation [role=status]');
   await find.getByRole('textbox', { name: 'Find', exact: true }).fill('stall');
@@ -184,7 +184,7 @@ try {
   await d.waitForFunction(() => document.querySelector('.ProseMirror')?.editor?.isEditable);
 
   // 6. Search the menus finds “keep with next”, which brings the pane to its Paragraph settings.
-  await d.keyboard.press('Alt+/');
+  await d.getByRole('menuitem', { name: 'Tools', exact: true }).click(); await d.getByRole('menuitem', { name: /^Search the menus/ }).click();
   await d.keyboard.type('keep with next');
   await d.getByRole('option', { name: /Paragraph…/ }).first().waitFor();
   await d.keyboard.press('Enter');
@@ -194,7 +194,7 @@ try {
   await shot(d, '5.01-paragraph-breaks');
   assert.equal(await d.getByRole('dialog', { name: 'Paragraph' }).count(), 0, 'the pane has these settings, so no window opens');
   // Everyday words find a command too: “read slowly” finds Line focus.
-  await d.keyboard.press('Alt+/');
+  await d.getByRole('menuitem', { name: 'Tools', exact: true }).click(); await d.getByRole('menuitem', { name: /^Search the menus/ }).click();
   await d.keyboard.type('read slowly');
   await d.getByRole('option', { name: /Three lines/ }).first().waitFor();
   await d.keyboard.press('Escape');

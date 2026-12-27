@@ -176,8 +176,8 @@ export async function waysIn(s, base, axe, out) {
   await homeMake('Video'); await blankVideo();
 
   // The shortcuts.
-  const keys = async (a, z) => { await p.goto(`${base}/classes`); await p.locator('.suite-topbar').waitFor(); await p.waitForTimeout(500); await p.keyboard.press(a); await p.keyboard.press(z); };
-  await keys('g', 'a'); await p.waitForURL('**/media');
+  const keys = async (a, z) => { await p.goto(`${base}/classes`); await p.locator('.suite-topbar').waitFor(); await p.waitForTimeout(500); await p.keyboard.press(a); await p.getByRole('menu', { name: a === 'g' ? 'Go to…' : 'New…' }).waitFor(); await p.keyboard.press(z); };
+  await keys('g', 'm'); await p.waitForURL('**/media');
   await keys('n', 'r'); await p.waitForURL('**/media/recording/new');
   await keys('n', 'v'); await p.waitForURL('**/media/video/new');
 

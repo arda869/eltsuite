@@ -1,3 +1,4 @@
+import { tipOf } from '../lib/shortcuts';
 import './map-window.css';
 import { FigureFrame } from './FigureFrame';
 import { NSelect } from '../components/Select';
@@ -533,8 +534,8 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   const one = (k: 'one' | 'all', name: string) => <button type="button" role="tab" aria-selected={side === k} className={side === k ? 'on' : ''} onClick={() => setSide(k)}>{name}</button>;
   return <FigureFrame page={page} title="Edit map" className="dz-chart-window dz-map-editor" bodyClassName="dz-map-body" initial="window" onClose={finish}
     headActions={<>
-      <button type="button" className="icon-btn" aria-label="Undo" data-tip="Undo (Ctrl+Z)" disabled={!history.current.past.length} onClick={() => travel('undo')}><Glyph icon="undo" /></button>
-      <button type="button" className="icon-btn" aria-label="Redo" data-tip="Redo (Ctrl+Y)" disabled={!history.current.future.length} onClick={() => travel('redo')}><Glyph icon="redo" /></button>
+      <button type="button" className="icon-btn" aria-label="Undo" data-tip={tipOf('Undo', 'undo')} disabled={!history.current.past.length} onClick={() => travel('undo')}><Glyph icon="undo" /></button>
+      <button type="button" className="icon-btn" aria-label="Redo" data-tip={tipOf('Redo', 'redo')} disabled={!history.current.future.length} onClick={() => travel('redo')}><Glyph icon="redo" /></button>
       {page ? <span className="fig-preview-as" role="group" aria-label="Preview"><span aria-hidden="true">Preview</span>{([['class', 'Class'], ['phone', 'Phone'], ['print', 'Print']] as const).map(([k, label]) => <button key={k} type="button" className="btn small-btn ghost" aria-pressed={previewSize === k} onClick={() => setPreviewSize(k)}>{label}</button>)}</span> : <MoreButton label="More for this map" items={() => sizes.map(([k, label], i) => ({ label, checked: previewSize === k, group: i ? undefined : 'See it as big as it is', onClick: () => setPreviewSize(k) }))} />}
     </>}
     note={<span className="dz-map-zoom" role="group" aria-label="Zoom"><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.max(.75, value - .25))} disabled={zoom <= .75} aria-label="Zoom out"><ZoomSign /></button><span>{Math.round(zoom * 100)}%</span><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.min(2.5, value + .25))} disabled={zoom >= 2.5} aria-label="Zoom in"><ZoomSign more /></button></span>}

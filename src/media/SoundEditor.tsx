@@ -2137,10 +2137,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           let i = ls.findIndex((l) => t < l.b);
           if (i < 0) i = ls.length - 1;
           return (
-            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note="The script follows the old timing. Press R to stop." />
+            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note={`The script follows the old timing. ${hintOf('record') ? 'Press R to stop.' : 'Press Stop when you’re done.'}`} />
           );
         })()}
-        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? 'Last line. Press R to stop.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
+        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? hintOf('record') ? 'Last line. Press R to stop.' : 'Last line. Press Stop when you’re done.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
@@ -2177,7 +2177,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             (!tr.music || pv.lines.some((l) => lineTrack(l) === tr.id)) && <div className="sx-row sx-script" key={'s-' + tr.id}>
               <span className="sx-head-cell">
                 <b className="sx-tname">Script</b>
-                <button type="button" className="sx-addto" onClick={() => addLine(tr.id)} aria-label="Add a line" data-tip="Add a line at the playhead (T)"><PlusIcon /></button>
+                <button type="button" className="sx-addto" onClick={() => addLine(tr.id)} aria-label="Add a line" data-tip="Add a line at the playhead"><PlusIcon /></button>
               </span>
               <span className="sx-lane" data-script-track={tr.id} onPointerDown={backgroundDown}>
                 {pv.lines.filter((l) => lineTrack(l) === tr.id).sort((x, y) => x.a - y.a).map((l) => (

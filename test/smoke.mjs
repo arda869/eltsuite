@@ -3103,7 +3103,7 @@ const J = {
     }
     await p.reload(); await p.getByRole('button', { name: 'Show the title and menus' }).waitFor();
     if (await p.getByRole('menuitem', { name: 'File', exact: true }).isVisible()) throw new Error('The bar should stay folded after a reload');
-    await p.keyboard.press('ControlOrMeta+Shift+f'); await p.getByRole('menuitem', { name: 'File', exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Show the title and menus' }).click(); await p.getByRole('menuitem', { name: 'File', exact: true }).waitFor();
     // Nothing says Saved. The browser asks before the window closes only while something isn't saved yet.
     const asks = () => p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
     await p.waitForFunction(() => document.querySelector('.cd-saved')?.dataset.state === 'saved');
@@ -3216,8 +3216,9 @@ const J = {
     await s.p.keyboard.press('h');
     await s.p.waitForFunction(({ liveKey, taskId }) => JSON.parse(localStorage.getItem('mockfs'))[liveKey]?.revealed?.[taskId] === 0, { liveKey, taskId });
     if ((await s.p.evaluate((taskKey) => JSON.parse(localStorage.getItem('mockfs'))[taskKey]?.hidden, taskKey)) !== false) throw Error('H hid the task instead of its answers');
-    await s.p.keyboard.press('Shift+H');
-    await s.p.waitForFunction((taskKey) => JSON.parse(localStorage.getItem('mockfs'))[taskKey]?.hidden === true, taskKey);
+    // No key hides the task: Shift+H did, and now does nothing.
+    await s.p.keyboard.press('Shift+H'); await s.p.waitForTimeout(400);
+    if ((await s.p.evaluate((taskKey) => JSON.parse(localStorage.getItem('mockfs'))[taskKey]?.hidden, taskKey)) === true) throw Error('Shift+H still hides the task');
     return s;
   },
   'Lesson editor: compact panels and non-overlapping toolbars': async(b)=>{
@@ -6565,7 +6566,7 @@ const J = {
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
     if ((await p.locator('.sx-menus [role=menuitem]').allInnerTexts()).map((t) => t.trim()).join('|') !== 'File|Edit|Add') throw Error('The video’s menus: ' + (await p.locator('.sx-menus').innerText()));
     await p.keyboard.press('?');
-    await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
+    await p.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
     await axe(p, 'Video editor top bar', A11Y_FOUND);
     await p.goto(`${BASE}/media/recording/x?class=${demo.classId}&media=${demo.mediaId}`);
@@ -6629,7 +6630,7 @@ const J = {
     await bar.locator('.live-chip', { hasText: 'Live' }).getByText(/^\d+ of \d+ here$/).waitFor();
     await bar.getByRole('button', { name: 'End the lesson' }).waitFor();
     // Nothing else is in the bar: the tools are in the pane, one place for each.
-    for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
+    for (const name of ['Class tools', 'Timer', 'Notebook', 'Poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
     if (await bar.locator('.mode-btn').count()) throw Error('The mode menu is still in the bar while teaching');
     // Zones: where you are, then Follow me, then your things.
     const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.end-lesson')]; });
@@ -6654,7 +6655,7 @@ const J = {
     for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
     await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
     const phoneTools = p.locator('.ct-pop');
-    for (const name of ['Timer (T)', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -6669,7 +6670,7 @@ const J = {
     await tab('People').press('ArrowLeft');
     if (await tab('Tools').getAttribute('aria-selected') !== 'true') throw Error('Arrow keys do not move between the pane’s tabs');
     const tools = pane.getByRole('region', { name: 'Class tools' });
-    for (const name of ['Timer (T)', 'Pick a learner', 'Poll', 'Flashcards race', 'Tell your class', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
+    for (const name of ['Timer', 'Pick a learner', 'Poll', 'Flashcards race', 'Tell your class', 'Show the class code large, with its QR code', 'Full screen (F)', 'Notebook']) await tools.getByRole('button', { name, exact: true }).waitFor();
     for (const name of [/^Edit the lesson/, /^As a learner/, /^Groups/, /^Keyboard shortcuts/, /^Lesson recap/]) await tools.getByRole('button', { name }).waitFor();
     if (await tools.getByRole('button', { name: /Companion/ }).count()) throw Error('Teacher’s Companion is still among the tools');
     if (await pane.locator('.lp-people').isVisible()) throw Error('The Tools tab shows the people too');
@@ -6684,14 +6685,16 @@ const J = {
     await recap.getByText('We don’t know who was in class, because nobody joined this lesson live.', { exact: true }).waitFor();
     if (await recap.getByRole('checkbox').count()) throw Error('Lesson recap: a tick box that nothing reads');
     await recap.getByRole('button', { name: 'Close', exact: true }).last().click(); await recap.waitFor({ state: 'detached' });
-    // The keys still work: S syncs the class, T opens the timer.
+    // Follow me and the timer are buttons only: S and T do nothing.
     const liveKey = `classes/${s.demo.classId}/live/state`;
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
-    await p.keyboard.press('s');
-    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('S does not sync the class from the top bar'); });
+    await p.keyboard.press('s'); await p.keyboard.press('t'); await p.waitForTimeout(400);
+    if (await p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey) || await tools.locator('.timer-menu').count()) throw Error('A letter still works the class');
+    await bar.getByRole('button', { name: 'Follow me', exact: true }).click();
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does not sync the class from the top bar'); });
     await bar.getByRole('button', { name: 'Follow me', exact: true, pressed: true }).waitFor();
-    await p.keyboard.press('t');
-    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in the pane'); });
+    await tools.getByRole('button', { name: 'Timer', exact: true }).click();
+    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('The timer does not open in the pane'); });
     const wideTimer = await tools.locator('.timer-menu').evaluate((m) => { const b = m.getBoundingClientRect(); return [...m.querySelectorAll('button, input')].some((x) => { const r = x.getBoundingClientRect(); return r.left < b.left || r.right > b.right; }); });
     if (wideTimer) throw Error('The timer’s buttons spill out of its box');
     await tools.getByRole('button', { name: /^Start \d+ min/ }).click();
@@ -6700,7 +6703,7 @@ const J = {
     await pane.locator('.rm-tabs .timer-left', { hasText: /^\d+:\d\d$/ }).waitFor({ timeout: 5000 }).catch(() => { throw Error('The time left is not on the Tools tab'); });
     await tab('Tools').click();
     // While it runs, the time, a minute more and Stop stand where Start was.
-    await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
+    await tools.getByRole('button', { name: 'Timer', exact: true }).click();
     const running = tools.locator('.timer-menu'); await running.locator('.timer-running .timer-left', { hasText: /^\d+:\d\d$/ }).waitFor();
     if (await running.getByRole('button', { name: /^Start/ }).count()) throw Error('Start is still offered while the timer runs');
     const ends = () => p.evaluate((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.timer?.endsAt ?? 0, liveKey), endedAt = await ends();
@@ -6765,19 +6768,17 @@ const J = {
     await tools.getByRole('button', { name: 'Follow me', exact: true }).click();
     await p.waitForFunction((k) => JSON.parse(localStorage.getItem('mockfs'))[k]?.sync === true, liveKey, { timeout: 5000 }).catch(() => { throw Error('Follow me does nothing in full screen'); });
     await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
-    await p.keyboard.press('t');
-    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('T does not open the timer in full screen'); });
+    await tools.getByRole('button', { name: 'Class tools', exact: true }).click(); await tools.getByRole('button', { name: 'Timer', exact: true }).click();
+    await tools.locator('.timer-menu').waitFor({ timeout: 4000 }).catch(() => { throw Error('The timer does not open in full screen'); });
     // Esc leaves full screen, so the menus are closed with their own buttons here.
-    await tools.getByRole('button', { name: 'Timer (T)', exact: true }).click();
+    await tools.getByRole('button', { name: 'Timer', exact: true }).click();
     await tools.locator('.timer-menu').waitFor({ state: 'detached' });
-    // T opened the tools for the timer alone, so they close with it. The button opens them all.
-    await p.locator('.ct-pop').waitFor({ state: 'detached' });
-    await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     for (const name of ['Pick a learner', 'Poll', 'Tell your class']) await tools.getByRole('button', { name, exact: true }).waitFor();
     await tools.getByRole('button', { name: 'Class tools', exact: true }).click();
     await p.locator('.ct-pop').waitFor({ state: 'detached' });
     // The running time fills the board when it is clicked. A click or Escape brings it back, and Escape does no more than that.
-    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } }); await p.keyboard.press('t');
+    await p.locator('.frame-head').first().click({ position: { x: 4, y: 4 } });
+    await tools.getByRole('button', { name: 'Class tools', exact: true }).click(); await tools.getByRole('button', { name: 'Timer', exact: true }).click();
     await tools.locator('.timer-menu').getByRole('button', { name: '5 min', exact: true }).click();
     const grow = p.getByRole('button', { name: 'Fill the board with the time', exact: true }), large = p.locator('.timer-fill');
     for (const back of ['click', 'Escape']) {
@@ -7369,7 +7370,7 @@ const J = {
     await menuPick(d, 'Format', 'Paragraph styles', 'Heading 1');
     if (!await d.locator('.ProseMirror h1').count()) throw new Error('Format › Paragraph styles › Heading 1 made no heading.');
     await d.keyboard.press('ArrowDown'); await d.keyboard.press('End');
-    await d.keyboard.press('ControlOrMeta+Alt+f');
+    await menuPick(d, 'Insert', 'Footnote');
     await d.waitForSelector('.doc-fn-pop textarea'); await d.waitForFunction(() => document.activeElement?.tagName === 'TEXTAREA');
     await d.keyboard.type('Adapted for B1 learners.');
     await d.getByRole('button', { name: 'Done', exact: true }).click();
@@ -7955,7 +7956,7 @@ const J = {
       const editor = document.querySelector('.task-editor .ProseMirror')?.editor;
       return JSON.stringify(editor?.getJSON().content.find(n => n.attrs?.id === diagramId)) === original;
     }, { diagramId, original: JSON.stringify(original) });
-    await s.p.keyboard.press('Control+Shift+P');
+    await menuPick(s.p, 'View', 'As a learner');
     const gap = s.p.locator(`.dg [data-qid="${gapId}"] input`);
     await gap.waitFor({ state: 'visible' });
     await gap.fill('coffee');
@@ -8587,7 +8588,7 @@ const J = {
     await see(s.p, '.ttb-dialog', 'the new session dialog');
     await s.p.fill('.ttb-dialog input[placeholder^="The lesson"], .ttb-dialog .field input:not([type])', 'Speaking club');
     await s.p.click('.ttb-dialog button[type=submit]');
-    await s.p.keyboard.press('a');
+    await s.p.getByRole('radio', { name: 'Schedule', exact: true }).click();
     await see(s.p, '.ttb-srow:has-text("Speaking club")', 'the session in the schedule');
     // Changing a repeating one asks first: this one, or every time?
     await s.p.evaluate(async () => { const { addSession } = await import('/src/lib/sessions.ts'); await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'meeting', title: 'Every week', start: new Date().setHours(23, 0, 0, 0), mins: 30, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null }); });
@@ -8685,7 +8686,7 @@ const J = {
       const { addSession } = await import('/src/lib/sessions.ts'), at = new Date(); at.setDate(at.getDate() + 2); at.setHours(18, 30, 0, 0);
       await addSession({ owner: 'teacher1', ownerName: 'Arda', kind: 'class', classId, itemId: null, title: 'Demo class', start: at.getTime(), mins: 60, repeat: { freq: 'week', every: 1, end: 'count', count: 3 }, online: true, live: null });
     }, demo);
-    await s.p.keyboard.press('a'); await s.p.locator('.ttb-srow').first().waitFor();
+    await s.p.getByRole('radio', { name: 'Schedule', exact: true }).click(); await s.p.locator('.ttb-srow').first().waitFor();
     form = await offers(await day(1), '18:30', 'the class’s usual time');
     await s.p.waitForTimeout(400); await s.p.keyboard.press('Escape'); await form.waitFor({ state: 'detached', timeout: 5000 });
     // The second time: Choose opens the list there, and the pick is for that date only.
@@ -8767,7 +8768,7 @@ const J = {
     await s.p.locator('.ttb-room', { hasText: '1 waiting' }).getByRole('button', { name: /^Open / }).waitFor();
     if (!(await s.p.title()).includes('Calendar')) throw Error('Old Rooms links should open the Calendar.');
     // Its card: the lesson, the groups, who is waiting. A learner only in the lesson is not waiting.
-    await s.p.keyboard.press('a');
+    await s.p.getByRole('radio', { name: 'Schedule', exact: true }).click();
     await s.p.locator('.ttb-srow').first().click();
     const card = s.p.locator('.ttb-card');
     await card.getByText('1 learner is waiting in the room').waitFor();
@@ -8786,7 +8787,7 @@ const J = {
     const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
     await s.p.goto(`${BASE}/timetable`);
     await s.p.locator('.ttb-room').first().waitFor();
-    await s.p.keyboard.press('a');
+    await s.p.getByRole('radio', { name: 'Schedule', exact: true }).click();
     await s.p.locator('.ttb-srow', { hasText: 'Room 4' }).first().click();
     await card.getByText('Face to face, so there’s no video').waitFor();
     if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
@@ -9262,7 +9263,7 @@ const J = {
     if (await s.p.getByRole('option', { name: /Mia Chan/ }).count()) throw Error('Groups shows a learner');
     await s.p.getByRole('button', { name: 'Learners', exact: true }).click();
     await s.p.getByRole('option', { name: /Mia Chan/ }).waitFor();
-    await s.p.locator('body').press('/');
+    await s.p.getByRole('searchbox').or(s.p.locator('input[placeholder^="Search"], input[placeholder^="Find"]')).first().focus();
     await s.p.keyboard.type('two turns');
     await s.p.getByRole('group', { name: 'Messages' }).getByRole('option', { name: /turns/ }).waitFor();
     await s.p.keyboard.press('ArrowDown'); await s.p.keyboard.press('Enter');
@@ -11533,13 +11534,9 @@ const J = {
     await p.locator('.sh-sheet').first().waitFor();
     if (await lessonTypeNow(p) !== 'Online lesson') throw Error('Looking at the paper changed the lesson type.');
     if (await mode() !== was) throw Error('Looking at a lesson on paper changed the lesson: ' + await mode());
-    await p.keyboard.press('Control+Alt+KeyP');
+    await menuPick(p, 'View', 'Paper view');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
-    await p.keyboard.press('Control+Alt+KeyP');
-    await p.locator('.sh-sheet').first().waitFor();
-    // From As a learner, too.
-    await p.keyboard.press('Control+Alt+KeyP');
-    await p.keyboard.press('Control+Shift+KeyP');
+    await menuPick(p, 'View', 'As a learner');
     await p.locator('.frame-body .task-body').first().waitFor();
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();

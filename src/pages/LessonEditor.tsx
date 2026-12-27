@@ -2013,7 +2013,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const toolsShown = !toolsInPane && (toolsOpen || timerMenu);
   const teachTools = teachScreen ? (
     <span className="tb-teach" role="group" aria-label="Teaching tools">
-      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely (S)` : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely` : 'Bring everyone to the task you’re on, and keep them with you'}>
         <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
         <span className="tbar-label">Follow me</span>
       </button>

@@ -49,12 +49,12 @@ try {
   const choose = (p, words) => editor(p, (e, w) => { let at = -1; e.state.doc.descendants((n, pos) => { if (at < 0 && n.isText && n.text.includes(w)) at = pos + n.text.indexOf(w); }); e.commands.focus(); e.commands.setTextSelection({ from: at, to: at + w.length }); e.commands.scrollIntoView(); }, words);
   const tops = () => d.evaluate(() => [...document.querySelectorAll('.cd-host .ProseMirror > *')].map((e) => Math.round(e.getBoundingClientRect().height * 10 + e.offsetTop)).join());
   const before = await tops();
-  await choose(d, 'Paragraph 4'); await d.waitForTimeout(300); await d.keyboard.press('Control+Alt+m'); await write(d).waitFor(); await d.waitForTimeout(400);
+  await choose(d, 'Paragraph 4'); await d.waitForTimeout(300); await d.getByRole('button', { name: 'Add a comment', exact: true }).click(); await write(d).waitFor(); await d.waitForTimeout(400);
   assert.equal(await d.evaluate(() => document.activeElement?.tagName), 'TEXTAREA', 'the cursor is in the new comment');
   await d.keyboard.type('Half a thought'); await d.keyboard.press('Escape'); await until(async () => (await pop(d).count()) === 0, 'Esc puts it away');
   await d.getByRole('button', { name: 'Your comment, not sent yet' }).click(); assert.equal(await write(d).inputValue(), 'Half a thought', 'unsent words are kept');
   await write(d).fill('Could this be simpler?'); await d.keyboard.press('Enter'); await until(async () => (await d.locator('.cd-host .cm-mark').count()) > 0, 'the words are lit');
-  for (const n of [1, 9, 17, 30]) { await d.keyboard.press('Escape'); await choose(d, `Paragraph ${n}.`); await d.waitForTimeout(200); await d.keyboard.press('Control+Alt+m'); await write(d).fill('Number ' + n); await d.keyboard.press('Enter'); await d.waitForTimeout(500); }
+  for (const n of [1, 9, 17, 30]) { await d.keyboard.press('Escape'); await choose(d, `Paragraph ${n}.`); await d.waitForTimeout(200); await d.getByRole('button', { name: 'Add a comment', exact: true }).click(); await write(d).fill('Number ' + n); await d.keyboard.press('Enter'); await d.waitForTimeout(500); }
   await d.keyboard.press('Escape');
   for (const size of [[1440, 900], [1000, 620], [820, 560]]) {
     await d.setViewportSize({ width: size[0], height: size[1] }); await d.waitForTimeout(900); assert.equal(await facesClear(d, '.cd-host .ProseMirror > p'), true, 'faces at ' + size);

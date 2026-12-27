@@ -1033,7 +1033,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       <Transport
         head={head} total={long} playing={playing} stopWord="Pause" disabled={!ready || locked || !long} meter={meter}
         onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
-        record={{ on: recording, busy: !ready || recordOff, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
+        record={{ on: recording, busy: !ready || recordOff, label: recording ? "Stop recording" : "Record a voice-over", tip: tipOf(recording ? "Stop recording" : "Record a voice-over", "record"), note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
         loop={{ on: loop, label: sel ? "Loop the selection" : picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}
         split={{ disabled: locked || !canSplit, onClick: split }}
         undo={{ disabled: locked || !past.current.length, onClick: undo }}

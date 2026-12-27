@@ -59,8 +59,8 @@ export async function editWords(s, base, axe, found) {
   await p.setViewportSize({ width: 1440, height: 900 });
   const id = await seedPdf(p, 'worksheet', 'Daily routines');
   await openDoc(p, base, id);
-  await p.keyboard.press('w');
-  assert.equal(await editTool(p).getAttribute('aria-pressed'), 'true', 'W chooses Edit text');
+  await editTool(p).click();
+  assert.equal(await editTool(p).getAttribute('aria-pressed'), 'true', 'Edit text is chosen');
   await p.locator('.pte-panel').getByText('Don’t use Edit text to hide private details.').waitFor();
   await openBlock(p, 'Maria gets up');
   await p.keyboard.press('Control+End');
