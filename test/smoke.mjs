@@ -29,6 +29,7 @@ import {resourcesLayout,fieldCut} from './resources-layout.mjs';
 import { abCopies, explainWords, largerPrint, pictureAndCode, smallerFile, printSavers } from './pdf-tools-more.mjs';
 import { changeWhatIsMade, halfUpload, pagesByKeyboard, pagesShown, takenOutStaysOut, toolsStayOn, wordsOnPage } from './pdf-pages-journey.mjs';
 import { firstClickStays, keysKeepPages, scanEdges, scanReadAndChanged } from './pdf-scan-journey.mjs';
+import { layoutAndSignature } from './pdf-layout-journey.mjs';
 import { givenToClass } from './pdf-class-journey.mjs';
 import { cleanScan, editRefused, editTogether, editWords, pdfList, teacherTools } from './pdf-edit-journey.mjs';
 import { answersHidden, longerParagraph, questionSettings, searchMovesPages } from './pdf-questions.mjs';
@@ -2118,6 +2119,7 @@ const J = {
   'PDF: the first click on a page leaves it where it is, with every tool': async b => { const s = await session(b); return firstClickStays(s, BASE); },
   'PDF answers: a click on a printed gap makes a box that fits it, and a drag makes one to write in': async b => { const s = await session(b); return boxesOnGaps(s, BASE); },
   'PDF answers: two learners answer their own copies, hand in, and the teacher sees who wrote what': async b => { const s = await session(b); return learnersOnPdf(s, BASE); },
+  'PDF: tools and settings at the right, pages at the left, and a signature with the date': async b => { const s = await session(b); return layoutAndSignature(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF: given to a class, each learner answers a copy, and the red pen is given back': async b => { const s = await session(b); return givenToClass(s, BASE, A11Y && axe, A11Y_FOUND); },
   'PDF answers: gaps made in a PDF are boxes to write in once it is in a lesson': async b => { const s = await session(b); return gapsToLesson(s, BASE); },
   'PDF: no key or paste takes the pages out, and a file that lost them finds them again': async b => { const s = await session(b); return keysKeepPages(s, BASE); },
