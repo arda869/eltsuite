@@ -1029,6 +1029,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   // One made with AI (Make a listening, Make a song) can take a while: it goes where the cursor is when it is added.
   const mediaPlace = classId || `user:${auth.currentUser?.uid ?? ''}`, mediaInto = classId.startsWith('chat:') ? 'message' : 'lesson';
   const putMedia = (p: Picked) => {
+    const editor = editorRef.current; // the one there is now: a listening can take minutes to make
     if (!editor || editor.isDestroyed) return;
     leaveSelection(editor);
     const media = newMedia();

@@ -18,8 +18,10 @@ export const makeSoundJourneys = (session, BASE, axe) => {
     const { p, demo } = s;
     await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
     const text = p.locator('.task-editor .editor-host .ProseMirror').first();
+    await text.waitFor(); await p.waitForTimeout(1500); // the page has settled, so nothing takes the cursor away
     await text.click(); await p.keyboard.press('ControlOrMeta+End'); await p.keyboard.press('Enter');
     await p.keyboard.type('Before you listen'); await p.keyboard.press('Enter'); await p.keyboard.type('After you listen'); await p.keyboard.press('ArrowUp'); await p.keyboard.press('End');
+    await text.getByText('Before you listen', { exact: true }).waitFor();
     await openFromMenu(p, name);
     const d = maker(p, name); await d.waitFor({ timeout: 60000 });
     return d;
