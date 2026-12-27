@@ -44,7 +44,7 @@ async function goesBack(s, BASE) {
   await back(f); assert.equal(await where(f), cls, 'one Back from the link'); assert.equal(await f.locator('.pho-apps').count(), 0);
   // Teaching: a tool closes first, one Back never ends or leaves the lesson, and a second straight after does leave the page.
   await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
-  await f.getByRole('button', { name: 'Class tools' }).tap(); await f.locator('.ct-pop').waitFor(); await back(f); assert.equal(await f.locator('.ct-pop').count(), 0, 'Back closes the tools');
+  const tools = f.getByRole('dialog', { name: 'Tools', exact: true }); await f.getByRole('button', { name: 'Tools', exact: true }).tap(); await tools.waitFor(); await back(f); assert.equal(await tools.count(), 0, 'Back closes the tools');
   await back(f); await f.getByText('Press Back again to leave. The lesson stays on.').waitFor(); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'one Back leaves a live lesson');
   await f.waitForTimeout(3600); await back(f); assert.ok(await f.locator('.lesson-layout.teaching').count(), 'a Back much later is a first one again');
   await back(f); await until(f, 'Back twice stays in the lesson', async () => !(await f.locator('.lesson-layout.teaching').count()));
@@ -128,7 +128,7 @@ async function work(s, BASE) {
   await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); await both('Teaching');
   // On its side: the arrows and the answers are on the screen, and the end of the task can be reached.
   await f.setViewportSize({ width: 844, height: 340 }); await f.waitForTimeout(500);
-  const out = await f.locator('.frame-foot button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'the foot is cut off sideways'); await pic(f, 'sideways');
+  assert.equal(await f.locator('.pt-bar button:visible').count(), 6); const out = await f.locator('.pt-bar button').evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.width && (r.top < 0 || r.bottom > innerHeight || r.right > innerWidth)).length); assert.equal(out, 0, 'what is pressed is cut off sideways'); await pic(f, 'sideways');
   await f.context().close();
 }
 

@@ -8,7 +8,7 @@ import './phone.css';
 // A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
 // (useWindowKeys has the last two, as for every window).
 export function PhoneSheet({ title, sub, onClose, children, className = '', style, clear }: {
-  title: string; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
+  title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
   /** The page behind stays as bright as it was (choosing how the words on it look). */ clear?: boolean;
 }) {
   const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), id = useId();

@@ -101,7 +101,7 @@ async function teaching(s, BASE) {
   for (const [width, height] of [[390, 844], [360, 640], [820, 1180]]) {
     const f = await device(s, width, height);
     await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await f.locator('.frame-body').first().waitFor();
-    const more = f.getByRole('button', { name: 'Other ways to use this lesson' }), arrows = f.locator('.frame-foot .nav-arrow');
+    const more = f.getByRole('button', { name: 'Other ways to use this lesson' }), arrows = f.locator('.frame-foot .nav-arrow').or(f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: /^(Previous|Next)$/ }));
     const seen = async (what) => { await f.waitForTimeout(400); const out = await arrows.evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.top < 0 || r.bottom > innerHeight || r.right > innerWidth).map((r) => Math.round(r.bottom))); assert.ok(await arrows.count() >= 2, 'no arrows'); assert.deepEqual(out, [], `${what} at ${width}×${height}: an arrow is off the screen`); };
     if (width < 640) await seen('Looking through a lesson');
     await more.tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
@@ -109,7 +109,7 @@ async function teaching(s, BASE) {
     for (let i = 0; i < 6; i++) {
       await seen(`Teaching, task ${i + 1}`);
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
-      const next = f.locator('.frame-foot').getByRole('button', { name: /^Next/ }); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
+      const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
     }
     await f.context().close();
   }

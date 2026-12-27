@@ -81,6 +81,9 @@ type Props = {
   onNotes?: (v: string) => void;
   signals?: Record<string, Signal>;
   onSpotlight?: (qid: string, text: string) => void;
+  /** A learner whose work to open now (They need you, on a phone). */
+  show?: { id: string } | null;
+  onShown?: () => void;
   codes?: Code[];
   annotations?: Annotation[];
   /** Taught live: the copies of this task, and the one the teacher has open. */
@@ -155,7 +158,7 @@ type Place = { room: string; focus: string | null; status: Status; open: { learn
 const PLACES = new Map<string, Place>();
 const blankPlace = (): Place => ({ room: 'all', focus: null, status: 'all', open: null, scroll: 0 });
 
-export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
+export function LivePanel({ show, onShown, classId, taskId, content: saved, answerKey: savedKey, presence, exam, revealedIds = [], onRevealQuestion, tab = 'answers', onTab, notes = '', notesEditor, people, top, pane, instead, tools, signals = {}, onSpotlight, codes = DEFAULT_CODES, annotations = [], rooms, only, name: taskName, asks, tagOf, onPopOut, popoutBlocked = false, copies }: Props) {
   // The task as it is shown, and below every answer in the places shown (lib/keptPlaces.ts).
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
   const placeKey = `${classId}:${taskId}`;
@@ -223,6 +226,7 @@ export function LivePanel({ classId, taskId, content: saved, answerKey: savedKey
   }, [classId, taskId]);
 
   const ids = new Set(roster.map((l) => l.id));
+  useEffect(() => { const l = show && allRoster.find((x) => x.id === show.id); if (l) { setDetail(l); onShown?.(); } }, [show, allRoster.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const uidOf = Object.fromEntries(allRoster.map((l) => [l.id, l.authUid]));
   // What learners have written so far is in their copy; what is saved with them is a moment behind it.
   const written = useMemo(() => {

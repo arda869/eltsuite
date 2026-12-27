@@ -311,7 +311,7 @@ export function SignalBar({ classId, uid, name, learnerId, noHand }: { noHand?: 
   return (
     <div className="signal-bar" role="group" aria-label="Tell your teacher">
       {!noHand && <button type="button" className="sig-btn" aria-pressed={!!me?.hand} data-tip={me?.hand ? 'Put your hand down' : 'Your teacher sees it'} onClick={() => send({ hand: !me?.hand, handAt: serverNow() })}><UiIcon name="hand" size={20} /><span>Hand up</span></button>}
-      <button type="button" className="sig-btn" aria-pressed={!!me?.stuck} data-tip={me?.stuck ? 'Press when you’re OK' : 'Tell your teacher'} onClick={() => send({ stuck: !me?.stuck })}><UiIcon name="stuck" size={20} /><span>I’m stuck</span></button>
+      <button type="button" className="sig-btn" aria-pressed={!!me?.stuck} data-tip={me?.stuck ? 'Press when you’re OK' : 'Tell your teacher'} onClick={() => send({ stuck: !me?.stuck, stuckAt: serverNow() })}><UiIcon name="stuck" size={20} /><span>I’m stuck</span></button>
       <span className="sig-react" ref={reactRef}>
         <IconBtn icon="react" label="Send a reaction" aria-expanded={open} active={open} onClick={() => setOpen((o) => !o)} />
         {open && (

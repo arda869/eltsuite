@@ -6688,15 +6688,16 @@ const J = {
       if (off.length) throw Error(`At ${width} px the teaching bar runs off the screen: ` + off.join(', '));
       for (const name of ['Follow me', 'End the lesson']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar at ${width} px`);
     }
-    // On a phone the tools are icons and nothing, the place name included, hangs off the screen.
+    // On a phone they are along the bottom, and nothing, the place name included, hangs off the screen.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(150);
     const offPhone = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && r.right > innerWidth + 1; }).map((e) => e.getAttribute('aria-label') || e.className).slice(0, 3));
     if (offPhone.length) throw Error('On a phone the teaching bar runs off the screen: ' + offPhone.join(', '));
-    for (const name of ['Follow me', 'Class tools']) if (!await bar.getByRole('button', { name, exact: true }).isVisible()) throw Error(`${name} is not in the teaching bar on a phone`);
-    await bar.getByRole('button', { name: 'Class tools', exact: true }).click();
-    const phoneTools = p.locator('.ct-pop');
+    await p.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).click();
+    const phoneTools = p.getByRole('dialog', { name: 'Tools', exact: true });
+    await phoneTools.getByRole('switch', { name: /^Follow me/ }).waitFor();
     for (const name of ['Timer', 'Pick a learner', 'Poll']) await phoneTools.getByRole('button', { name, exact: true }).waitFor();
+    await phoneTools.evaluate((m) => Promise.all(m.getAnimations().map((x) => x.finished)));
     if (await phoneTools.evaluate((m) => { const r = m.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight; })) throw Error('The class’s tools run off a phone’s screen');
     await p.keyboard.press('Escape');
     await phoneTools.waitFor({ state: 'detached' });
@@ -6767,15 +6768,15 @@ const J = {
     await tools.getByRole('button', { name: /^Edit the lesson/ }).click();
     await bar.getByRole('menubar', { name: 'Lesson menus' }).waitFor();
     if (await bar.getByRole('group', { name: 'Teaching tools' }).count()) throw Error('The teaching tools stay in the bar while editing');
-    // A phone keeps one bar too, with icons.
+    // A phone keeps one bar at the top too, and the tools are along the bottom.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
     await p.locator('.mode-btn').click();
     await p.getByRole('menuitemradio', { name: /Teaching/ }).click();
-    await bar.getByRole('group', { name: 'Teaching tools' }).waitFor();
+    await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
     if (await p.locator('.teach-bar, .session-strip').count()) throw Error('A phone still has a second row while teaching');
-    const phoneOff = await p.evaluate(() => { const a = document.querySelector('.suite-topbar .avatar')?.getBoundingClientRect(); return a ? Math.round(a.right - innerWidth) : 99; });
-    if (phoneOff > 0) throw Error(`Your menu is cut off on a phone while teaching (${phoneOff} px)`);
+    const phoneOff = await bar.getByRole('button', { name: 'End the lesson', exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().right - innerWidth));
+    if (phoneOff > 0) throw Error(`End is cut off on a phone while teaching (${phoneOff} px)`);
     return s;
   },
   'Teach live: full screen keeps Follow me and the class’s tools over the task, and they go back to their places after (SOW-002, 1.20)': async (b) => {
