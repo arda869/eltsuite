@@ -49,7 +49,7 @@ async function answersAndHands(s, BASE) {
   await M.getByRole('button', { name: 'Hand up' }).click();
   const up = () => T.evaluate((c) => Object.entries(JSON.parse(localStorage.mockrtdb ?? '{}')).filter(([k]) => k.includes(`sessions/${c}/signals`)).some(([, v]) => JSON.stringify(v).includes('"hand":true')) || (localStorage.mockrtdb ?? '').includes('"hand":true'), d.classId);
   await until(T, 'the hand is not up', up);
-  await T.getByRole('button', { name: 'End the lesson' }).click();
+  await T.getByRole('button', { name: 'End the lesson' }).first().click(); await T.getByRole('dialog').getByRole('button', { name: 'End the lesson' }).click();
   await until(T, 'the hand is still up after the lesson', async () => !(await up()));
 }
 
@@ -86,7 +86,24 @@ async function homeAndClass(s, BASE) {
   await row.click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Results' }).click(); await p.locator('.rp-back').waitFor(); await p.waitForTimeout(400);
   assert.equal(await p.evaluate(() => Math.max(window.scrollY, document.querySelector('.shell')?.scrollTop ?? 0)), 0, 'Results opened part of the way down');
 }
+// A quick drag that ends outside the learner's words marks those words only, and still offers the codes.
+async function markingDrag(s, BASE) {
+  const { p, ctx, demo: d } = s;
+  await lesson(p, d, 'story', [[{ type: 'writing', attrs: { id: 'w', minWords: 0, points: 10, rubric: 'none', criteria: [] } }]], { title: 'A story' });
+  const M = await asLearner(ctx, BASE, 'Mia'); await M.goto(`${BASE}/learn/story`); await M.locator('.writing-q textarea').fill('Last summer I have gone to Japan with my cousin. We wanted to visit Kyoto, but we took the wrong train.');
+  await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await M.waitForTimeout(1500); await M.close();
+  await p.goto(`${BASE}/class/${d.classId}?tab=reports`); await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 60000 });
+  await p.locator('.rp-marks button').filter({ hasText: 'A story' }).first().click(); const words = p.locator('.wn .am-text').first(); await words.waitFor(); await p.waitForTimeout(900);
+  const drag = async (x, y, to) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(...to); await p.mouse.up(); await p.waitForTimeout(400); };
+  const inside = () => p.evaluate(() => { const g = getSelection(), r = g.rangeCount ? g.getRangeAt(0) : null, w = document.querySelector('.wn .am-text'); return !!r && !r.collapsed && w.contains(r.startContainer) && w.contains(r.endContainer); });
+  let r = await words.boundingBox(); await drag(r.x + 20, r.y + 25, [r.x + 90, r.y + 25]);
+  await p.locator('.cx-layer button').first().click(); await p.locator('.cx-codes button').first().click(); await p.locator('.am-coded').first().waitFor();
+  r = await words.boundingBox(); const win = await p.locator('.wn').last().boundingBox();
+  await drag(r.x + 40, r.y + 57, [win.x + win.width - 60, win.y + win.height - 90]);
+  assert.ok(await inside(), 'the drag took in more than the learner’s words'); await p.locator('.cx-layer button').first().waitFor();
+}
 export const smallFaultJourneys = {
+  'Marking: a drag past the learner’s words keeps to them, and offers the codes': markingDrag,
   'Teach live: every kind of answer shows to learners on their own, only who is here is counted, and hands go down at the end': answersAndHands,
   'An exam: nothing of it before Start, Hand in is quiet until the last part and says how many answers are empty': examStartAndHandIn,
   'Home waits for the calendar, a lesson is Today or Tomorrow everywhere, and Results opens at the top': homeAndClass,
