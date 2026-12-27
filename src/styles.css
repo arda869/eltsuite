@@ -877,7 +877,11 @@ a.btn.primary { color: #ffffff; }
 .task-list > .task-picks { position: sticky; bottom: 0; z-index: 6; flex: none; height: 0; }
 .task-list:has(> .task-picks) > .task-insert { visibility: hidden; }
 .task-list > .task-picks > .ma-selbar { inset: auto 0 0 0; flex-wrap: nowrap; height: 36px; min-height: 36px; padding: 0 3px; gap: 4px; border-radius: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, var(--hair)); }
-.task-list > .task-picks .btn.link { display: none; }
+/* It fits the narrowest list, with a mouse or a finger. */
+.task-list > .task-picks > .ma-selbar { gap: 2px; }
+.task-list > .task-picks > .ma-selbar b { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.task-list > .task-picks > .ma-selbar > :is(.ftile-more, .btn.small-btn) { flex: none; width: 30px; min-width: 30px; height: 30px; min-height: 30px; padding: 0; }
+.task-list > .task-picks > .ma-selbar > :is(.btn.link, span:empty) { display: none; }
 .task-pick { min-width: 0; }
 .mcq-tools { align-items: center; }
 .mcq-tools .grip, .tbox-tools .grip { width: auto; white-space: nowrap; line-height: 1; vertical-align: middle; }

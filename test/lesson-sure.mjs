@@ -14,7 +14,7 @@ export async function lessonSure(s, base) {
   const faults = (list) => p.evaluate((l) => sessionStorage.setItem('mockfs-faults', JSON.stringify(l)), list);
   const writes = (more) => faults(['set', 'update', 'batch', 'transaction', 'delete'].map((op) => ({ op, path: '', count: 999, ...more })));
   const row = (n) => p.locator('.task-row').nth(n), names = async () => (await p.locator('.task-row .task-pick').allInnerTexts()).map((t) => t.replace(/^\s*\d+\s*/, '').trim());
-  const shows = (t, timeout = 1500) => p.waitForFunction((t) => document.querySelector('input.task-title')?.value === t, t, { timeout });
+  const shows = (t, timeout = 1500) => p.waitForFunction((t) => document.querySelector('input.task-title')?.value === t, t, { timeout }).catch(async () => { throw Error(`“${await p.evaluate(() => document.querySelector('input.task-title')?.value)}” is open, not “${t}”`); });
   const list = (want, timeout = 1500) => p.waitForFunction((w) => JSON.stringify([...document.querySelectorAll('.task-row .task-pick')].map((e) => e.innerText.replace(/^\s*\d+\s*/, '').trim())) === w, JSON.stringify(want), { timeout }).catch(async () => { throw Error(`The list is ${JSON.stringify(await names())}, not ${JSON.stringify(want)}`); });
   const stored = (title) => p.evaluate(([root, title]) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith(root) && !k.slice(root.length).includes('/') && (!title || v.title === title)).map(([k, v]) => ({ ...v, id: k.slice(root.length) })).sort((a, b) => a.order - b.order), [root, title]);
   const menu = async (n, item) => { await row(n).click({ button: 'right' }); await p.getByRole('menuitem', { name: item }).first().click(); };
@@ -45,7 +45,8 @@ export async function lessonSure(s, base) {
   for (const [what, item, text] of [['move', /^Move down/, /We couldn’t move/], ['hide', /^Hide/, /We couldn’t hide/], ['copy', /^Duplicate/, /We couldn’t copy/]]) {
     await menu(1, item); await said(text); assert.deepEqual(await names(), now, `after a ${what} that wasn’t kept`); await p.getByRole('button', { name: 'Got it' }).click();
   }
-  // An added task that couldn't be kept comes back with its words.
+  // An added task that couldn't be kept comes back with its words. It is refused once they are written.
+  await writes({ code: 'unavailable', delay: 1500 });
   await p.keyboard.press('Control+Alt+n'); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
