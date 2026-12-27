@@ -299,7 +299,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
         {print && <Suspense fallback={null}><PrintNotebook classId={classId} tabs={tabs} pages={tree.pages} page={meta} tab={tab} open={page} first={print} only={!!only} teacher={teacher} onClose={() => setPrint(null)} /></Suspense>}
         {history && page && meta && <Suspense fallback={null}><History classId={classId} page={page} meta={meta} me={me} onClose={() => setHistory(false)} /></Suspense>}
         {teacher && <input ref={fileInput} type="file" multiple hidden aria-label="Files for this page" onChange={(e) => { [...(e.target.files ?? [])].forEach((f) => void canvas.current?.addFile(f)); e.target.value = ''; }} />}
-        {sound && <Suspense fallback={null}><MediaDialog classId={classId} tab={sound.from} file={sound.file} onClose={() => setSound(null)} onPick={(p) => { setSound(null); canvas.current?.addSound(p); }} /></Suspense>}
+        {sound && <Suspense fallback={null}><MediaDialog into="page" classId={classId} tab={sound.from} file={sound.file} onClose={() => setSound(null)} onPick={(p) => { setSound(null); canvas.current?.addSound(p); }} /></Suspense>}
         {picture && <PictureDialog classId="" onClose={() => setPicture(false)} pick={{ title: 'Add a picture', options: null, open: true, onPick: (src, about) => void fetch(src).then((r) => r.blob()).then((b) => canvas.current?.addPicture(b, about.alt, about.credit)).catch(fail) }} />}
         {editor && !editor.isDestroyed && <>
           <DefinitionPop editor={editor} open={define} onClose={() => setDefine(false)} />

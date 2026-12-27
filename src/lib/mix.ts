@@ -45,6 +45,12 @@ export function sameSound(a?: string, b?: string): boolean {
   try { return heard(a) === heard(b); } catch { return false; }
 }
 
+// What a recording's mix is made from, as one text. The words, markers and track names change nothing learners hear.
+export const soundOf = (p: Project) => {
+  const { lines: _lines, markers: _markers, ...x } = p;
+  return JSON.stringify({ ...x, tracks: x.tracks.map(({ name: _name, ...t }) => t), length: projectLen(p) });
+};
+
 // ------------------------------------------------------------------ filters
 
 // A biquad filter (RBJ cookbook), run over a whole buffer.

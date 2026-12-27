@@ -21,7 +21,7 @@ export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link';
 export type Picked = { mediaId: string; archiveId: string; kind: 'audio' | 'video'; title: string };
 const MAX_MIN = 20;
 
-export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures }: { classId: string; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
+export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task' }: { classId: string; /** Where it goes, in words. */ into?: 'task' | 'page'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
   const { user } = useAuth();
   useReturnFocus();
   const [tab, setTab] = useState<MediaTab>(start);
@@ -110,7 +110,8 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           source={source}
           classId={classId}
           folder={folder}
-          backLabel="Cancel"
+          backLabel={noArchive ? 'Back to My Files' : 'Back without adding it'}
+          add={noArchive ? undefined : `Add to the ${into}`}
           /* Opened straight on this sound: leaving it goes back to where the teacher was, not to a window they never opened. */
           onBack={() => ((source.blank && startedBlank.current) || (dropped && source.file === dropped) ? onClose() : setSource(null))}
           onSaved={(s) => onPick({ mediaId: s.mediaId, archiveId: s.archiveId, kind: 'audio', title: s.title })}
