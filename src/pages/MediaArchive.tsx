@@ -290,7 +290,6 @@ export function MediaArchive() {
     if (alone && uploadKind(files[0]) !== 'pdf') return setDialog({ tab: 'upload', file: files[0] });
     const to = inClasses(folder) ? '' : folder;
     const how = { me: { uid, name: user?.displayName || 'Teacher' }, folder: to, picture: quality(), sound: savedQ() };
-    const names = files.length;
     const ids = addJobs(files.map((f) => ({ way: 'up' as const, name: f.name, state: 'waiting' as const })));
     ids.forEach((id) => setJob(id, { stop: () => setJob(id, { state: 'stopped', stop: undefined }) }));
     const words: File[] = [];
@@ -310,15 +309,9 @@ export function MediaArchive() {
       return made;
     };
     const run = async () => {
-      // Pictures next to each other go three at a time; anything else has its turn alone.
-      for (let k = 0; k < files.length;) {
-        let end = k;
-        while (end < files.length && uploadKind(files[end]) === 'picture') end++;
-        if (end > k) { const from = k; await inOrder(files.slice(k, end), (f, i, turn) => one(f, ids[from + i], true, turn)); k = end; continue; }
-        const id = await one(files[k], ids[k], true);
-        if (alone && names === 1 && id && here.current) open(`/doc/${id}`);
-        k++;
-      }
+      // Three at a time. Each is listed once those chosen before it are, so they keep the order they were chosen in.
+      const [id] = await inOrder(files, (f, i, turn) => one(f, ids[i], true, turn));
+      if (alone && id && here.current) open(`/doc/${id}`);
       // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
       if (!here.current) for (const f of words) await one(f, addJobs([{ way: 'up', name: f.name, state: 'waiting' }])[0]);
       else if (words.length) setWords((l) => [...l, ...words.map((f) => ({ f, to }))]);
