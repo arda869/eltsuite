@@ -15,7 +15,8 @@ export function KeyPlace({ stage, kind, editor, pages }: { stage: HTMLElement; k
   const [at, setAt] = useState<At | null>(null), [said, say] = useState(''), now = useRef({ at, pages });
   now.current = { at, pages };
   const stack = stage.querySelector<HTMLElement>('.pdf-stack');
-  useEffect(() => { setAt(null); say(''); }, [kind]);
+  // Another tool starts afresh, before the effect below looks for where.
+  useEffect(() => { now.current.at = null; setAt(null); say(''); }, [kind]);
   useEffect(() => {
     if (!stack) return;
     const wraps = () => [...stack.querySelectorAll<HTMLElement>('.pdf-pagewrap')], wordsOf = (page: number) => { const w = wraps()[page]; return w ? wordsOn(w, true) : []; };

@@ -30,7 +30,7 @@ export async function wordsOnPage(s, base) {
   assert.match(copied, /row2 learners read these words/);
   // The right-click menu, on those words.
   await p.mouse.click(a.x, a.y, { button: 'right' });
-  assert.deepEqual((await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()), ['Copy', 'Highlight', 'Comment', 'Edit text']);
+  assert.deepEqual((await p.getByRole('menu').getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()), ['Copy', 'Highlight', 'Comment', 'Edit text']);
   await shot(p, 'pdf-words-menu');
   await p.getByRole('menuitem', { name: 'Highlight' }).click();
   await until(async () => (await items(p, 'pdfMark')).length === 1, 'the words are highlighted');
@@ -216,7 +216,9 @@ export async function halfUpload(s, base) {
   await p.setViewportSize({ width: 1440, height: 900 });
   const id = await p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'pdf', 'Half a worksheet'));
   await p.goto(`${base}/my-files?show=files`); await p.waitForTimeout(2500);
-  assert.equal(await p.getByText('Half a worksheet').count(), 0, 'it isn’t in My Files');
+  await p.getByText('Half a worksheet').first().waitFor(); await p.getByText(/Upload not finished/).first().waitFor();
+  await p.getByText('Half a worksheet').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Delete' }).waitFor();
+  assert.equal(await p.getByRole('menuitem', { name: /Share|Download/ }).count(), 0, 'it can’t be sent from My Files'); await p.keyboard.press('Escape');
   await p.goto(`${base}/doc/${id}`);
   await p.getByRole('alert').getByText('The upload of this PDF didn’t finish').waitFor({ timeout: 60000 });
   assert.equal(await p.locator('.dp-share').isDisabled(), true); assert.equal(await p.locator('.pds-tool').count(), 0, 'no tools for pages that aren’t there');

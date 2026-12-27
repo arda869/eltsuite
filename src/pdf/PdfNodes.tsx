@@ -228,7 +228,8 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       // Words go where they were clicked: their first line stands on the place, with its first letter there.
       if (!store.pending && pages[at.page]) { const { w, h } = pages[at.page]; at.x = Math.max(0, at.x - 10 / BOX_W); at.y = Math.max(0, at.y - ((6 / BOX_W) * w + fs * 1.05) / h); }
       const empty = emptyBox(editor);
-      const box = schema.nodes.pdfBox.create(newBox(at, { w: store.pending?.key === 'media' ? 0.46 : 0.3, question: !!store.pending, fs }), schema.nodes.paragraph.create());
+      // Near the right edge the box is narrower, so its first letter still stands on the place.
+      const box = schema.nodes.pdfBox.create(newBox(at, { w: store.pending ? (store.pending.key === 'media' ? 0.46 : 0.3) : Math.max(0.1, Math.min(0.3, 0.99 - at.x)), question: !!store.pending, fs }), schema.nodes.paragraph.create());
       const tr = editor.state.tr.insert(end, box);
       tr.setSelection(TextSelection.create(tr.doc, end + 2));
       if (empty) tr.delete(empty.from, empty.to); // nothing was written in the one before
