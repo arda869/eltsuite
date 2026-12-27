@@ -11,6 +11,9 @@ import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { menuSize, placeAtPointer } from './placeMenu';
 
+import { ClipRow } from './ClipRow';
+import { CLIP_ORDER, splitClip } from '../lib/clipCount';
+import { clipUsed } from '../lib/clipUses';
 import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer';
 // Right-click menus, the same everywhere: openMenu(event, items) from any onContextMenu.
 // <MenuHost/> is mounted once, next to the dialogs.
@@ -192,13 +195,17 @@ export function MenuHost() {
     return () => window.removeEventListener('keydown', key, true);
   }, [open]);
   if (!open) return null;
+  // A right-click menu, not the list of a button.
+  const byPointer = open.anchorTop === undefined;
+  const { clip, rest } = byPointer ? splitClip(open.items) : { clip: [], rest: open.items };
   return createPortal(
     <>
     {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
     <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '') + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+      {clip.length > 0 && <ClipRow cells={clip.map((c) => ({ label: c.label, hint: c.hint, disabled: c.disabled, run: () => { setOpen(null); c.onClick(); } }))} />}
       {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
       {open.title && <span className="ctx-group" role="presentation">{open.title}</span>}
-      {open.items.map((it, i) =>
+      {rest.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
         ) : (
@@ -216,6 +223,7 @@ export function MenuHost() {
             onClick={() => {
               last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
               setOpen(null);
+              if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
               it.onClick();
             }}
           >

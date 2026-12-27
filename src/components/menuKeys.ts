@@ -14,7 +14,8 @@ const refocus = (el: HTMLElement) => {
 
 // Keys for every menu (role="menu" with role="menuitem" buttons): ↑ ↓ Home End move, a letter jumps
 // to the next item starting with it, Enter or Space chooses (the buttons' own click), Escape and
-// Tab close. Focus goes into the menu when it opens and back where it was when it closes.
+// Tab close. Cut, Copy and Paste (ClipRow) and a line of colours are each one row: ← and → move along it, and ↑ and ↓
+// come back to the cell last used. Focus goes into the menu when it opens and back where it was when it closes.
 // first: put focus on the first item (opened from the keyboard) rather than on the menu itself.
 export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: () => void, first = false) {
   useLeaving(ref, open);
@@ -31,10 +32,21 @@ export function useMenuKeys(ref: RefObject<HTMLElement>, open: unknown, close: (
     // After the menu has its place on screen (it is measured hidden first).
     // Focus that is in the menu by then stays where it is.
     const t = window.setTimeout(() => { if (!menu.contains(document.activeElement)) (first ? items()[0] ?? menu : menu).focus({ preventScroll: true }); }, 0);
+    const ROWS = '.clip-row, .hl-swatches', cells = new Map<Element, HTMLElement>(); // the one last used in each row
     const key = (e: KeyboardEvent) => {
-      const list = items();
-      if (!list.length) return;
-      const i = list.indexOf(document.activeElement as HTMLElement);
+      const all = items();
+      if (!all.length) return;
+      const now = document.activeElement as HTMLElement, at = all.includes(now) ? now.closest(ROWS) : null, row = at ? all.filter((x) => x.closest(ROWS) === at) : [];
+      if (at) cells.set(at, now);
+      const kept = (r: Element) => { const c = cells.get(r); return c && all.includes(c) ? c : all.find((x) => x.closest(ROWS) === r); };
+      if (row.includes(now) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        e.stopPropagation();
+        return row[(row.indexOf(now) + (e.key === 'ArrowRight' ? 1 : -1) + row.length) % row.length].focus();
+      }
+      // A letter finds every cell; ↑ and ↓ take a row as one.
+      const list = e.key.length === 1 ? all : all.filter((x) => { const r = x.closest(ROWS); return !r || x === kept(r); });
+      const i = list.indexOf(now);
       const go = (j: number) => (e.preventDefault(), e.stopPropagation(), list[(j + list.length) % list.length].focus());
       if (e.key === 'ArrowDown') go(i + 1);
       else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);

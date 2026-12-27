@@ -1,0 +1,20 @@
+/* Cut, Copy and Paste in one row at the top of a right-click menu (ClipRow.tsx). The row never makes its menu wider,
+   so the menu is the same width with the words and without them. */
+.clip-row { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0 0 4px; padding: 0 0 4px; border-bottom: 1px solid var(--hair); contain: inline-size; }
+.clip-row > .ctx-item.clip-cell { flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 52px; padding: 6px 2px; font-size: 12.5px; line-height: 1.2; text-align: center; }
+.clip-row > .clip-cell > .ctx-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; }
+.clip-row > .clip-cell > .ctx-ic svg { width: 20px; height: 20px; }
+.clip-row > .clip-cell > .ctx-l { flex: none; max-width: 100%; overflow-wrap: break-word; text-align: center; }
+.clip-row.is-icons > .ctx-item.clip-cell { justify-content: center; min-height: 36px; padding: 0; }
+.clip-row.is-icons > .clip-cell > .ctx-l { display: none; }
+/* A phone's action sheet: room for a finger. */
+.ctx-sheet > .clip-row { margin-bottom: 8px; padding-bottom: 8px; }
+.ctx-sheet > .clip-row > .ctx-item.clip-cell { min-height: 64px; padding: 10px 4px; font-size: 14px; }
+@media (pointer: coarse) { .clip-row.is-icons > .ctx-item.clip-cell { min-height: 44px; } }
+/* Windows contrast themes draw no pill, so the cell in use has a line around it, and one that can’t be used is grey. */
+@media (forced-colors: active) {
+  .clip-row { border-bottom-color: CanvasText; }
+  .clip-row > .ctx-item.clip-cell:is(:hover, :focus):not(:disabled) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .clip-row > .ctx-item.clip-cell:disabled { opacity: 1; color: GrayText; }
+  .clip-row > .clip-cell:disabled > .ctx-ic { color: GrayText; }
+}
