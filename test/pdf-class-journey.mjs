@@ -13,6 +13,8 @@ const db = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
 async function onPhone(q, name, { writes = false } = {}) {
   await q.setViewportSize({ width: 390, height: 844 }); const cdp = await q.context().newCDPSession(q); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }), tap = async (x, y) => { await touch('touchStart', [x, y]); await touch('touchEnd'); };
+  // Both taps are sent at once, as a finger does: it does not wait for a page that is busy drawing.
+  const twice = (x, y) => Promise.all([touch('touchStart', [x, y]), touch('touchEnd'), touch('touchStart', [x, y]), touch('touchEnd')]);
   const look = () => q.evaluate(() => { const v = document.querySelector('.gv-page'), s = v.querySelector('.pdf-stack').getBoundingClientRect(), r = v.getBoundingClientRect(); return { wide: Math.round(s.width), left: Math.round(s.left), over: document.documentElement.scrollWidth - innerWidth, top: r.top, high: r.height }; });
   const wide = async (test, say) => { let w; for (let i = 0; i < 40; i++) { w = await look(); if (test(w)) { await q.waitForTimeout(350); return w; } await q.waitForTimeout(100); } assert.fail(`${say}: ${JSON.stringify(w)}`); };
   const whole = (say) => wide((w) => w.wide === 390 && w.left === 0 && w.over <= 1, say);
@@ -34,8 +36,8 @@ async function onPhone(q, name, { writes = false } = {}) {
   // Two fingers, then a double tap, above the title where no box is.
   const mid = (await look()).top + 30;
   await touch('touchStart', [150, mid], [240, mid]); for (let i = 1; i <= 6; i++) await touch('touchMove', [150 - i * 12, mid], [240 + i * 12, mid]); await touch('touchEnd');
-  await wide((w) => w.wide > 600, 'two fingers make the page larger'); await tap(200, mid); await tap(200, mid); await whole('a double tap shows the whole page');
-  await tap(200, mid); await tap(200, mid); await wide((w) => w.wide > 600, 'a double tap goes in'); await tap(200, mid); await tap(200, mid); await whole('and out again');
+  await wide((w) => w.wide > 600, 'two fingers make the page larger'); await twice(200, mid); await whole('a double tap shows the whole page');
+  await twice(200, mid); await wide((w) => w.wide > 600, 'a double tap goes in'); await twice(200, mid); await whole('and out again');
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach();
 }
 
