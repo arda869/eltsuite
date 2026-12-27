@@ -1,7 +1,7 @@
 import { useContext, useMemo, useState } from 'react';
 import { Extension, type Editor } from '@tiptap/core';
 import { EditorClassContext } from '../../editor/context';
-import { useImageSrc } from '../../editor/PackNode';
+import { useImageSrc } from '../../lib/imageSrc';
 import { PictureDialog } from '../../editor/Picture';
 import { NSelect } from '../../components/Select';
 import type { Layout } from '../documentLayout';

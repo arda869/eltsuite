@@ -119,8 +119,7 @@ export function ResourceAdapt({ activity, onClose, preferredClassId }: { activit
         await updateItem(selectedClass.id, lessonId, { taskCount: before + visibleTaskCount(tasks) });
         itemId = lessonId;
       } else if (!itemId) {
-        itemId = await createLessonFromImport(selectedClass.id, null, title, tasks);
-        await updateItem(selectedClass.id, itemId, { hidden: false });
+        itemId = await createLessonFromImport(selectedClass.id, null, title, tasks, { hidden: false });
       }
       setDraftItemId(itemId);
       const into = where === 'existing' ? lessons?.find(item => item.id === lessonId)?.title ?? title : title;

@@ -47,6 +47,8 @@ export function useKeptWork(uid: string, kind: MakeKind) {
       start();
       return () => void write(() => drafts.dropMake(gone)).then(() => was?.());
     },
+    /** Which one is being kept now. */
+    now: () => ({ kind: kind as string, id: id.current }),
     /** One the teacher doesn't want any more. */
     remove: (m: KeptMake) => { setList((l) => l.filter((x) => x.id !== m.id)); void write(() => drafts.dropMake(m)); },
     /** Carries on with one: its sounds, and from now on it is the one being kept. */

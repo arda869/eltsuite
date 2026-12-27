@@ -3,7 +3,7 @@ import {STUDIO_FORMS} from './studioForms';
 import { InvestigationNode } from '../linguistics/InvestigationNode';
 import { auth } from '../lib/firebase';
 import { isLearnerEmail } from '../lib/learners';
-import { uploadPicture } from '../editor/PackNode';
+import { uploadPicture } from '../lib/uploadPicture';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { PasteAfter } from '../editor/pasteAfter';

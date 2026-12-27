@@ -2,6 +2,7 @@
 // Guests choose a nickname; a learner signed in to the game's class plays under their own name.
 // Live: the screen follows the teacher's game and shows everything the big screen shows.
 // At their own pace: the player moves through the questions themselves.
+import { PictureCredits } from '../components/PictureCredits';
 import { usePhone } from '../components/phone';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -260,6 +261,7 @@ function TaskAnswer({ q, draft, setDraft, busy, classId }: { q: LiveSlide; draft
   return (
     <div className="qz-qcard-task">
       <TaskRenderer content={q.content || null} responses={draft} onChange={(id, v) => setDraft((d) => ({ ...d, [id]: v }))} classId={classId} disabled={busy} />
+      <PictureCredits contents={[q.content]} />
     </div>
   );
 }

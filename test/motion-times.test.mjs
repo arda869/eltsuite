@@ -19,7 +19,7 @@ const ALLOWED = [
   ['src/styles.css', /\.mention\.me|\.burst-item|\.nav-arrow\.pulse|\.block-node\.flash|\.pen-(fill|slash)|slash-opt/], ['src/search/search.css', /\.bub-found/],
   ['src/notebook/notebook.css', /\.cnb-caret/], ['src/components/pointing.css', /\.pt-/], ['src/start/start.css', /\.gs-ring/],
   // Waits before it starts, so a passing pointer or a quick save shows nothing.
-  ['src/cohesion.css', /\.row-actions/], ['src/windows.css', /\.cd-save-status|\.wn-toast/], ['src/styles.css', /\.frame-veil|\.bub-tools/], ['src/pages/timetable.css', /\.ttb-nothing/],
+  ['src/cohesion.css', /\.row-actions/], ['src/windows.css', /\.cd-save-status|\.wn-toast/], ['src/styles.css', /\.frame-veil|\.bub-tools/], ['src/pages/timetable.css', /\.ttb-nothing/], ['src/components/later.css', /\.later-wait/],
 ];
 const TIME = /(?<![\w.#-])\d*\.?\d+m?s\b/g;
 const quiet = (t) => parseFloat(t) === 0;

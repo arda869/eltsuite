@@ -15,6 +15,7 @@ import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
+import { copying, NOT_COPIED } from '../lib/fileJobs';
 import { deleteItem, deleteTopic, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
@@ -37,10 +38,11 @@ import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
-import { WorksheetDialog } from './WorksheetDialog';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import './class-page.css';
+import { later } from './later';
+const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
 export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
@@ -87,15 +89,9 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     if (busy.current) return;
     busy.current = true;
     say('Copying…');
-    try {
-      await copyLesson(c.id, item.id, c.id, { title, ...(to === kind && kind !== 'exam' ? {} : to === 'self' || to === 'exam' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson', mode: to }) });
-      say(`${done}. The copy is hidden until you show it.`);
-    } catch {
-      say('');
-      void tell('We couldn’t finish the copy. Your original hasn’t changed. Try again in a moment.');
-    } finally {
-      busy.current = false;
-    }
+    const made = await copying(item.title, (at) => copyLesson(c.id, item.id, c.id, { title, at, ...(to === kind && kind !== 'exam' ? {} : to === 'self' || to === 'exam' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson', mode: to }) }), () => say(`${done}. The copy is hidden until you show it.`), NOT_COPIED);
+    if (!made) say(''); // the panel says why, with Try again
+    busy.current = false;
   };
   const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards goes too.' : 'Its tasks and your learners’ answers to it go too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });

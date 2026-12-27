@@ -11,7 +11,8 @@
 //
 // pictures(key, { words, kind, page }, fetch) finds pictures (functions/stock/search.js) and answers
 // { pictures, more } in our own shape, or throws a StockError: 'busy' (the service's limit) or
-// 'unreachable'. It sends the words, the kind and the page, and nothing about who asked. `file` is where
+// 'unreachable'. videos() does the same for short videos: the copy nearest 1280 × 720, and a tiny one to look at
+// first. Both send the words, the kind and the page, and nothing about who asked. `file` is where
 // our server can fetch the picture from; it never goes to a browser.
 //
 // What each service asks of us, read on 27 December 2026 (their API pages and terms), and how we meet it:
@@ -116,6 +117,7 @@ export async function pixabayPictures(key, { words, kind = 'all', page = 1 }, fe
   return { pictures, more: page * PER_PAGE < (Number(body.totalHits) || 0) };
 }
 
+const PEXELS_HOSTS = Object.freeze(['images.pexels.com', 'videos.pexels.com']);
 export async function pexelsPictures(key, { words, kind = 'all', page = 1 }, fetchImpl = fetch, { timeoutMs = SEARCH_TIMEOUT_MS } = {}) {
   if (kind === 'drawing') return { pictures: [], more: false }; // Pexels has photos only
   const url = new URL('https://api.pexels.com/v1/search');
@@ -133,19 +135,53 @@ export async function pexelsPictures(key, { words, kind = 'all', page = 1 }, fet
   return { pictures, more: !!body.next_page && pictures.length > 0 };
 }
 
-// hosts: where a picture may be fetched from, and nowhere else. limits: requests in any stretch of `ms`,
+// A short video: the file nearest 1280 × 720 of those the service has, and the smallest to look at first.
+const HD = 1280 * 720;
+const nearest = (files) => [...files].sort((a, b) => Math.abs(a.w * a.h - HD) - Math.abs(b.w * b.h - HD))[0];
+const smallest = (files) => [...files].sort((a, b) => a.w * a.h - b.w * b.h)[0];
+
+export async function pixabayVideos(key, { words, page = 1 }, fetchImpl = fetch, { timeoutMs = SEARCH_TIMEOUT_MS } = {}) {
+  const url = new URL('https://pixabay.com/api/videos/');
+  for (const [name, value] of Object.entries({ key, q: words, video_type: 'all', safesearch: 'true', per_page: PER_PAGE, page })) url.searchParams.set(name, String(value));
+  const body = await answerOf(fetchImpl, url.href, undefined, timeoutMs);
+  const videos = (Array.isArray(body.hits) ? body.hits : []).flatMap((hit) => {
+    const files = Object.values(hit?.videos ?? {}).flatMap((f) => { const file = addressOn(f?.url, PIXABAY_HOSTS); return file && size(f.width) && size(f.height) ? [{ file, w: size(f.width), h: size(f.height), bytes: size(f.size), thumb: addressOn(f.thumbnail, PIXABAY_HOSTS) }] : []; });
+    const at = addressOn(hit?.pageURL, ['pixabay.com']), best = nearest(files), tiny = smallest(files), thumb = tiny?.thumb || best?.thumb;
+    if (!best || !thumb || !at || !/^\d+$/.test(String(hit.id))) return [];
+    const by = plain(hit.user, 80), title = plain(String(hit.tags ?? '').split(',').slice(0, 3).join(', '), 120) || 'Video';
+    return [{ id: String(hit.id), title, by, at, thumb, preview: tiny.file, file: best.file, bytes: best.bytes, seconds: size(hit.duration), w: best.w, h: best.h, credit: creditLine(title, by, 'Pixabay Content License', 'Pixabay', at) }];
+  });
+  return { pictures: videos, more: page * PER_PAGE < (Number(body.totalHits) || 0) };
+}
+
+export async function pexelsVideos(key, { words, page = 1 }, fetchImpl = fetch, { timeoutMs = SEARCH_TIMEOUT_MS } = {}) {
+  const url = new URL('https://api.pexels.com/videos/search');
+  for (const [name, value] of Object.entries({ query: words, per_page: PER_PAGE, page })) url.searchParams.set(name, String(value));
+  const body = await answerOf(fetchImpl, url.href, { Authorization: key }, timeoutMs);
+  const videos = (Array.isArray(body.videos) ? body.videos : []).flatMap((video) => {
+    const files = (Array.isArray(video?.video_files) ? video.video_files : []).flatMap((f) => { const file = f?.file_type === 'video/mp4' ? addressOn(f.link, PEXELS_HOSTS) : ''; return file && size(f.width) && size(f.height) ? [{ file, w: size(f.width), h: size(f.height), bytes: size(f.size) }] : []; });
+    const at = addressOn(video?.url, ['www.pexels.com']), thumb = addressOn(video?.image, PEXELS_HOSTS), best = nearest(files);
+    if (!best || !thumb || !at || !/^\d+$/.test(String(video.id))) return [];
+    // Pexels gives a video no title: its address says what it shows (/video/rain-on-a-window-123/).
+    const by = plain(video.user?.name, 80), slug = plain((/\/video\/([a-z0-9-]*?)-?\d+\/?$/.exec(new URL(at).pathname)?.[1] ?? '').replaceAll('-', ' '), 120), title = slug ? slug[0].toUpperCase() + slug.slice(1) : 'Video';
+    return [{ id: String(video.id), title, by, at, thumb, preview: smallest(files).file, file: best.file, bytes: best.bytes, seconds: size(video.duration), w: best.w, h: best.h, credit: creditLine(title, by, 'Pexels License', 'Pexels', at) }];
+  });
+  return { pictures: videos, more: !!body.next_page && videos.length > 0 };
+}
+
+// hosts: where a picture or video may be fetched from, and nowhere else. limits: requests in any stretch of `ms`,
 // a little under what the service allows. keepMs: how long a search's results are kept.
 export const STOCK_SERVICES = Object.freeze([
   Object.freeze({
     id: 'pexels', name: 'Pexels', gives: 'Pictures and videos',
     keyUrl: 'https://www.pexels.com/api/', secret: 'ELT_STOCK_PEXELS_API_KEY', check: checkPexels,
-    pictures: pexelsPictures, hosts: Object.freeze(['images.pexels.com']), keepMs: DAY,
+    pictures: pexelsPictures, videos: pexelsVideos, hosts: PEXELS_HOSTS, keepMs: DAY,
     limits: Object.freeze([{ ms: HOUR, max: 180 }, { ms: 31 * DAY, max: 19000 }]),
   }),
   Object.freeze({
     id: 'pixabay', name: 'Pixabay', gives: 'Pictures, illustrations and videos',
     keyUrl: 'https://pixabay.com/api/docs/', secret: 'ELT_STOCK_PIXABAY_API_KEY', check: checkPixabay,
-    pictures: pixabayPictures, hosts: PIXABAY_HOSTS, keepMs: DAY,
+    pictures: pixabayPictures, videos: pixabayVideos, hosts: PIXABAY_HOSTS, keepMs: DAY,
     limits: Object.freeze([{ ms: 60000, max: 90 }]),
   }),
 ]);

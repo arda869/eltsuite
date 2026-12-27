@@ -2,6 +2,7 @@ import { WinActions, Window } from './Window';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { NSelect } from './Select';
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -11,12 +12,14 @@ import { tasksCol } from '../lib/tasks';
 import { theme } from '../lib/themes';
 import type { ClassDoc } from '../lib/classes';
 import { CollabChoice } from './CollabChoice';
+import { copying, NOT_COPIED, setJob } from '../lib/fileJobs';
 
 type T = { id: string; title: string; instructions: string; kind?: string; content?: unknown; hidden?: boolean };
 
-// "+ From another lesson": copy tasks in from any lesson in any of your classes.
-export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classId: string; itemId: string; onClose: () => void; onDone: (msg: string, firstId?: string, ids?: string[]) => void }) {
-  const { user } = useAuth();
+// "+ From another lesson": copy tasks in from any lesson in any of your classes. The window closes at once and the copying goes
+// on in the panel. `onStart` keeps the place the tasks are for, and gives what puts them there.
+export function ImportTasksDialog({ classId, itemId, title, onClose, onStart }: { classId: string; itemId: string; /** The lesson they go into. */ title: string; onClose: () => void; onStart: () => (ids: string[]) => Promise<void> }) {
+  const { user } = useAuth(), navigate = useNavigate();
   const [classes, setClasses] = useState<ClassDoc[]>([]);
   const [fromClass, setFromClass] = useState(classId);
   const [lessons, setLessons] = useState<{ id: string; title: string; type: string }[]>([]);
@@ -24,7 +27,6 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
   const [tasks, setTasks] = useState<T[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [collab, setCollab] = useState<CollabCopy>('copy');
-  const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -55,19 +57,15 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
   const withCollab = chosen.some((t) => hasCollab(t.content));
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  async function go() {
-    setErr('');
-    try {
-      setBusy('Copying…');
-      const ids = await copyTasks(fromClass, fromItem, chosen.map((t) => t.id), classId, itemId, fromClass === classId && fromItem === itemId ? ' (copy)' : '', collab);
-      onDone(chosen.length === 1 ? `Copied “${chosen[0].title || 'Untitled task'}” in.` : `Copied ${chosen.length} tasks in.`, ids[0], ids);
-      onClose();
-    } catch (e) {
-      console.error(e);
-      setErr('That copy didn’t work. Try again.');
-    } finally {
-      setBusy('');
-    }
+  function go() {
+    const put = onStart(), from = lessons.find((l) => l.id === fromItem)?.title ?? 'another lesson';
+    let made: string[] = [];
+    void copying(chosen.length === 1 ? chosen[0].title || 'Untitled task' : `${chosen.length} tasks from “${from}”`, async (at) => {
+      made = await copyTasks(fromClass, fromItem, chosen.map((t) => t.id), classId, itemId, fromClass === classId && fromItem === itemId ? ' (copy)' : '', collab, at);
+      await put(made);
+      return made[0];
+    }, (id, job) => setJob(job, { says: `In “${title}”`, open: () => navigate(`/class/${classId}/lesson/${itemId}?task=${id}`) }), NOT_COPIED);
+    onClose();
   }
 
   return (
@@ -125,11 +123,11 @@ export function ImportTasksDialog({ classId, itemId, onClose, onDone }: { classI
         </div>
         {withCollab && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error">{err}</span>}
-        <WinActions note={busy || undefined}>
+        <WinActions>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!!busy || !chosen.length} onClick={go}>
+          <button className="btn primary" disabled={!chosen.length} onClick={go}>
             {chosen.length > 1 ? `Copy ${chosen.length} tasks in` : 'Copy in'}
           </button>
         </WinActions>

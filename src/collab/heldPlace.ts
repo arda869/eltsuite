@@ -1,3 +1,4 @@
+import { barBottom } from './barBottom';
 import type { Editor } from '@tiptap/core';
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from 'y-prosemirror';
 import * as Y from 'yjs';
@@ -23,6 +24,6 @@ export function placeNow(editor: Editor, held: Rel | null): number | null {
 export const relOf = (kept: string) => Y.createRelativePositionFromJSON(JSON.parse(kept)) as Rel;
 /** How much room the cursor keeps from the edges of what it scrolls in: below the bar at the top, whatever its height now. */
 export const underBar = (editor: { current: Editor | null }, room: number) => ({
-  get top() { const e = editor.current; return room + (e && !e.isDestroyed ? parseFloat(getComputedStyle(e.view.dom).getPropertyValue('--cd-bar-bottom')) || 0 : 0); },
+  get top() { const e = editor.current; return room + (e && !e.isDestroyed ? barBottom(e.view.dom) : 0); },
   bottom: room + 16, left: 5, right: 5,
 });

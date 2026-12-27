@@ -1,6 +1,7 @@
+import { atOnce, ifLetIn, named, steps } from './atOnce';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { db } from './firebase';
-import { deleteTaskIn, fileLessonOf, notesRef, tasksCol, writeShares, type Task } from './tasks';
+import { allOrNone, deleteTaskIn, fileLessonOf, notesRef, tasksCol, writeShares, type Task } from './tasks';
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
@@ -23,8 +24,8 @@ async function rewriteCollab<T>(content: T, mode: CollabCopy): Promise<T> {
     if (n.type === 'collab' && n.attrs?.docKey) {
       const old = String(n.attrs.docKey);
       const key = newId();
-      if (mode === 'copy') await Promise.all([copyState(old, key).catch(() => false), copyState(`${old}~t`, `${key}~t`).catch(() => false)]);
-      else await copyState(`${old}~t`, `${key}~t`).catch(() => false); // starting slides come along
+      if (mode === 'copy') await Promise.all([ifLetIn(copyState(old, key)), ifLetIn(copyState(`${old}~t`, `${key}~t`))]);
+      else await ifLetIn(copyState(`${old}~t`, `${key}~t`)); // starting slides come along
       return { ...n, attrs: { ...n.attrs, docKey: key } };
     }
     return n.content ? { ...n, content: await Promise.all(n.content.map(walk)) } : n;
@@ -46,31 +47,32 @@ async function partsOf(fromClass: string, itemId: string, taskId: string, saved:
 
 // Copies tasks (content, answer key and teacher notes) into a lesson, at the end. Versions copied together stay together.
 // Gives the new ids, in the same order.
-export async function copyTasks(fromClass: string, fromItem: string, taskIds: string[], toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same'): Promise<string[]> {
+export async function copyTasks(fromClass: string, fromItem: string, taskIds: string[], toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string[]> {
   const [existing, ...found] = await Promise.all([getDocs(tasksCol(toClass, toItem)), ...taskIds.map((id) => Promise.all([getDoc(doc(tasksCol(fromClass, fromItem), id)), getDoc(notesRef(fromClass, fromItem, id))]))]);
   if (found.some(([t]) => !t.exists())) throw new Error('missing');
   let order = existing.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
-  const refs = taskIds.map(() => doc(tasksCol(toClass, toItem))), ids = Object.fromEntries(taskIds.map((id, i) => [id, refs[i].id])), parts: Omit<TaskParts, 'data'>[] = [], rows: { id: string; data: DocumentData }[] = [];
-  for (const [i, id] of taskIds.entries()) {
-    const { data: d0, ...more } = await partsOf(fromClass, fromItem, id, found[i][0].data() as DocumentData, toClass);
+  const refs = taskIds.map(() => doc(tasksCol(toClass, toItem))), ids = Object.fromEntries(taskIds.map((id, i) => [id, refs[i].id]));
+  const step = steps(taskIds.length + 1, at);
+  const made = await atOnce(taskIds, async (id, i) => {
+    const { data: d0, ...more } = step(await named(found[i][0].data()?.title, partsOf(fromClass, fromItem, id, found[i][0].data() as DocumentData, toClass)));
     // No exam mode in the copy; one made from an exam-mode task starts hidden (copyOfTask).
-    const data: DocumentData = { ...copyOfTask(d0), content: await rewriteCollab(d0.content, collab) };
+    const data: DocumentData = { ...copyOfTask(d0), content: await named(d0.title, rewriteCollab(d0.content, collab)) };
     // Keep its anchor in another lesson, so references copied with it still find it; a second copy
     // in the same lesson is a new activity with its own.
     data.anchor = fromClass === toClass && fromItem === toItem ? refs[i].id : data.anchor || id;
-    parts.push(more);
-    rows.push({ id, data });
-  }
-  const linked = versionsIn(rows, ids, fromClass === toClass ? 'same class' : 'another class'), batch = writeBatch(db);
+    return { parts: more as Omit<TaskParts, 'data'>, row: { id, data } };
+  });
+  const parts = made.map((m) => m.parts), linked = versionsIn(made.map((m) => m.row), ids, fromClass === toClass ? 'same class' : 'another class'), batch = writeBatch(db);
   for (const [i, data] of linked.entries()) writeTaskParts(batch, toClass, toItem, refs[i].id, { ...parts[i], data: { ...data, title: (data.title ?? '') + titleSuffix, order: order++, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, found[i][1].exists() ? found[i][1].data() : undefined);
+  // Their aims and minutes first: if those can't be copied there is no copy, rather than one that seems whole.
+  await atOnce(taskIds, (id, i) => copyStage([fromClass, fromItem, id], [toClass, toItem, refs[i].id]));
   await batch.commit();
-  for (const [i, id] of taskIds.entries()) await copyStage([fromClass, fromItem, id], [toClass, toItem, refs[i].id]);
   return refs.map((r) => r.id);
 }
 /** One task, with its versions when it is the first of them. Gives the task's new id. */
-export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same'): Promise<string> {
+export async function copyTask(fromClass: string, fromItem: string, taskId: string, toClass: string, toItem: string, titleSuffix = '', collab: CollabCopy = 'same', at?: (part: number) => void): Promise<string> {
   const saved = (await getDocs(tasksCol(fromClass, fromItem))).docs, versions = ((saved.find((d) => d.id === taskId)?.data().variants ?? []) as string[]).filter((id) => saved.some((d) => d.id === id));
-  return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, titleSuffix, collab))[0];
+  return (await copyTasks(fromClass, fromItem, [taskId, ...versions], toClass, toItem, titleSuffix, collab, at))[0];
 }
 
 // A copy of a task in its own lesson, with all its versions. The lesson shows the copies from `copiesOf` at once, in
@@ -103,28 +105,25 @@ export async function duplicateTasks(classId: string, itemId: string, sets: (Cop
       put: (b: WriteBatch) => writeTaskParts(b, classId, itemId, to, { ...more, data: { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() } }, notes) };
   }));
   await writeShares([...shares, ...Object.entries(others).map(([id, order]) => ({ writes: 1, put: (b: WriteBatch) => void b.update(at(id), { order }), back: () => {} }))]);
-  for (const { id, to } of all) await copyStage([classId, itemId, id], [classId, itemId, to]).catch(() => {});
+  await atOnce(all, ({ id, to }) => copyStage([classId, itemId, id], [classId, itemId, to]).catch(() => {}));
 }
 
 // Copies a whole lesson with all its tasks into a class (the same one for "Duplicate").
-export async function copyLesson(fromClass: string, itemId: string, toClass: string, opts: { title?: string; topicId?: string | null; type?: 'lesson' | 'homework' | 'exam' | 'practice'; mode?: LessonMode; collab?: CollabCopy } = {}) {
-  const item = await getDoc(doc(db, 'classes', fromClass, 'items', itemId));
+export async function copyLesson(fromClass: string, itemId: string, toClass: string, opts: { title?: string; topicId?: string | null; type?: 'lesson' | 'homework' | 'exam' | 'practice'; mode?: LessonMode; collab?: CollabCopy; /** How far it is, 0 to 1. */ at?: (part: number) => void } = {}) {
+  // Prepare every task before creating the lesson. If private media cannot be
+  // read, the copy stops with a visible error and no incomplete lesson appears.
+  const [item, all, tasks, plan] = await Promise.all([getDoc(doc(db, 'classes', fromClass, 'items', itemId)), getDocs(collection(db, 'classes', toClass, 'items')), getDocs(query(tasksCol(fromClass, itemId), orderBy('order'))), loadPlan(fromClass, itemId)]);
   if (!item.exists()) throw new Error('missing');
-  const all = await getDocs(collection(db, 'classes', toClass, 'items'));
   const order = all.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const data = item.data() as DocumentData;
   const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
   const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
   const newRef = doc(collection(db, 'classes', toClass, 'items'));
-  const tasks = await getDocs(query(tasksCol(fromClass, itemId), orderBy('order')));
-  // Prepare every task before creating the lesson. If private media cannot be
-  // read, the copy stops with a visible error and no incomplete lesson appears.
-  const plan = await loadPlan(fromClass, itemId), ids: Record<string, string> = {};
-  const prepared: { id: string; parts: TaskParts; notes?: DocumentData }[] = [];
-  for (const t of tasks.docs) {
-    const n = await getDoc(notesRef(fromClass, itemId, t.id)), { data: d0, ...more } = await partsOf(fromClass, itemId, t.id, t.data(), toClass);
-    prepared.push({ id: t.id, parts: { ...more, data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await rewriteCollab(d0.content, opts.collab ?? 'same') } }, ...(n.exists() ? { notes: n.data() } : {}) });
-  }
+  const ids: Record<string, string> = {}, step = steps(tasks.docs.length * 2 + 1, opts.at);
+  const prepared = await atOnce(tasks.docs, async (t): Promise<{ id: string; parts: TaskParts; notes?: DocumentData }> => {
+    const [n, { data: d0, ...more }] = step(await named(t.data().title, Promise.all([getDoc(notesRef(fromClass, itemId, t.id)), partsOf(fromClass, itemId, t.id, t.data(), toClass)])));
+    return { id: t.id, parts: { ...more, data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await named(d0.title, rewriteCollab(d0.content, opts.collab ?? 'same')) } }, ...(n.exists() ? { notes: n.data() } : {}) };
+  });
   const batch = writeBatch(db);
   batch.set(newRef, {
     ...data,
@@ -137,14 +136,17 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     taskCount: tasks.docs.filter((t) => t.data().kind !== 'section' && !t.data().hidden && !(t.data().family && t.data().family !== t.id)).length,
     createdAt: serverTimestamp(),
   });
-  await batch.commit();
   for (const { id } of prepared) ids[id] = doc(tasksCol(toClass, newRef.id)).id;
   const linked = versionsIn(prepared.map(({ id, parts }) => ({ id, data: parts.data })), ids, toClass === fromClass ? 'same class' : 'another class');
-  for (const [i, { id, parts, notes }] of prepared.entries()) {
-    const b = writeBatch(db);
-    writeTaskParts(b, toClass, newRef.id, ids[id], { ...parts, data: { ...linked[i], createdAt: serverTimestamp() } }, notes);
-    await b.commit();
-  }
-  await placePlan(plan, toClass, newRef.id, ids, toClass === fromClass ? 'same' : 'other');
+  // The lesson itself is written last: until every task is in, it isn't in the class at all.
+  await allOrNone(toClass, newRef.id, Object.values(ids), async () => {
+    await atOnce(prepared, async ({ id, parts, notes }, i) => {
+      const b = writeBatch(db);
+      writeTaskParts(b, toClass, newRef.id, ids[id], { ...parts, data: { ...linked[i], createdAt: serverTimestamp() } }, notes);
+      step(await named(linked[i].title, b.commit()));
+    });
+    await placePlan(plan, toClass, newRef.id, ids, toClass === fromClass ? 'same' : 'other');
+    step(await batch.commit());
+  });
   return newRef.id;
 }

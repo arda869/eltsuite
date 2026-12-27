@@ -38,7 +38,7 @@ import { backToNew } from '../media/returnFocus';
 import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
 import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
 import { removeProject, saveProject, type SavedProject } from '../video/library';
-import { useLibrary, type LibDoc } from './ArchiveLibrary';
+import { useLibrary, type LibDoc } from '../lib/library';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
 import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
 import { KindTile } from '../components/LessonModeSwitch';
@@ -502,7 +502,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
       {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}
       {placingMedia && <AddToLesson media={placingMedia} onClose={() => setPlacingMedia(null)} />}
-      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={(said) => { setCopied((n) => n + 1); void tell(said); }} />}
+      {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}

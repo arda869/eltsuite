@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './auth';
-import { createDemoClass } from './demo';
 
 /** “Try a demo class”, on Home and in Classes: makes it and opens it. `step` says what is happening ('' when nothing is). */
 export function useDemoClass(onError: (say: string) => void) {
@@ -13,6 +12,8 @@ export function useDemoClass(onError: (say: string) => void) {
     onError('');
     setStep('Making the class');
     try {
+      // The lesson it is made of is large: it comes when the class is asked for, not with every visit to Home.
+      const { createDemoClass } = await import('./demo');
       const { classId } = await createDemoClass(user.uid, setStep, user.displayName);
       navigate(`/class/${classId}`);
     } catch (e) {

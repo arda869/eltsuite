@@ -69,6 +69,19 @@ export function usePageEdits(src: string, page: number): string {
   return now;
 }
 
+/** Whether the changes to these pages are known yet. Until then they aren't drawn: what somebody took out must never show for a moment. */
+export function useEditsKnown(src: string, rev: number): boolean {
+  const read = () => !live.has(src) || live.get(src)!.rev === rev;
+  const [known, set] = useState(read);
+  useEffect(() => {
+    set(read());
+    const f = (e: Event) => (e as CustomEvent<string>).detail === src && set(read());
+    bell.addEventListener('change', f);
+    return () => bell.removeEventListener('change', f);
+  }, [src, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  return known;
+}
+
 // ---- the shared document -----------------------------------------------------------------------
 const MAP = 'pdfEdits';
 export const editsMap = (d: Y.Doc) => d.getMap<PdfEdit>(MAP);
@@ -88,12 +101,12 @@ export function bindEdits(d: Y.Doc, fileId: string, revOf: () => number, by: str
     const rev = revOf(), list = inForce(m, rev);
     (list.length ? setDoc(mirror(fileId), { rev, edits: JSON.stringify(list) }) : deleteDoc(mirror(fileId))).catch((e) => { console.error('pdf edits', e); dirty = true; });
   };
-  const read = () => {
+  const read = (): void => {
     const l = live.get(src);
     if (!l) return;
-    const rev = revOf(), edits = inForce(m, rev), same = JSON.stringify(edits) === JSON.stringify(l.edits);
+    const rev = revOf(), edits = inForce(m, rev), same = JSON.stringify(edits) === JSON.stringify(l.edits), known = l.rev === rev;
     l.rev = rev;
-    if (same) return;
+    if (same) { if (!known) ring(src); return; }
     l.edits = edits;
     l.version++;
     ring(src);

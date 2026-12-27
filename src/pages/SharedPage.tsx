@@ -1,8 +1,11 @@
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { CantOpen } from '../components/CantOpen';
 import { PageFrame } from '../components/PageFrame';
 import { DestinationPicker } from '../components/WorkWindows';
 import { Window } from '../components/Window';
 import { copySharedMaterial } from '../lib/copySharedMaterial';
+import { copying as inPanel, NOT_COPIED, setJob } from '../lib/fileJobs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
@@ -11,7 +14,7 @@ import { useAuth } from '../lib/auth';
 import { isLearnerEmail } from '../lib/learners';
 import { allTeacherClasses, canEdit } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
-import { acceptColleague, copyLessonInto, copyMediaToArchive, copyTasksInto, readColleagueLink, readShare, nameInLink, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
+import { acceptColleague, copyLessonInto, copyTasksInto, readColleagueLink, readShare, nameInLink, rememberShare, shareTasks, type Share, type SharedTask } from '../lib/sharing';
 import { addTask, tasksCol } from '../lib/tasks';
 import { newCollab } from '../editor/CollabNode';
 import { copyState } from '../collab/provider';
@@ -25,7 +28,7 @@ import './shared-page.css';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { CollabDoc } from '../collab/CollabDoc';
 import { MediaPlayer } from '../media/Player';
-import { useImageSrc } from '../editor/PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 import { questionIds, scoreTask, type AnswerKey } from '../lib/questions';
 import type { Responses } from '../lib/tasks';
 
@@ -171,7 +174,7 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
       )}
       <div className="center-col">
         <main className="task-frame" data-activity-number={cur + 1}>
-          {t ? <PlayTask key={t.id} t={t} space={'share:' + sh.id} /> : <div className="frame-inner"><Loader label="Opening the tasks" /></div>}
+          {t ? <PlayTask key={t.id} t={t} space={'share:' + sh.id} all={cur === shown.length - 1 ? shown : undefined} /> : <div className="frame-inner"><Loader label="Opening the tasks" /></div>}
         </main>
       </div>
       {(side || t?.notes?.text) && (
@@ -190,7 +193,8 @@ function SharedContent({ sh, tasks, cur, setCur, side }: { sh: Share; tasks: Sha
 }
 
 // One task to try: answer it like a learner, check, try again. Nothing is saved.
-function PlayTask({ t, space }: { t: SharedTask; space: string }) {
+// all: on the last task, every task shared, for the credits of their pictures.
+function PlayTask({ t, space, all }: { t: SharedTask; space: string; all?: SharedTask[] }) {
   const [responses, setResponses] = useState<Responses>({});
   const [checked, setChecked] = useState<AnswerKey | null>(null);
   const qs = questionIds(t.data.content ?? null);
@@ -206,6 +210,7 @@ function PlayTask({ t, space }: { t: SharedTask; space: string }) {
         <div className="doc">
           <TaskRenderer content={t.data.content ?? null} responses={responses} onChange={(id, r) => !checked && setResponses((x) => ({ ...x, [id]: r }))} results={checked} classId={space} />
         </div>
+        {all && <PictureCredits contents={creditedIn(all.map((x) => x.data))} />}
       </div>
       {qs.length > 0 && (
         <div className="shv-foot">
@@ -288,8 +293,6 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
   const [stage,setStage] = useState<'class'|'lesson'>('class');
   const [lessons, setLessons] = useState<{ id: string; title: string }[]>([]);
   const [toItem, setToItem] = useState('');
-  const [busy, setBusy] = useState('');
-  const [err, setErr] = useState('');
   const needLesson = sh.kind === 'task' || sh.kind === 'doc';
   useEffect(() => {
     if (!user || sh.kind === 'media') return;
@@ -307,53 +310,43 @@ function CopyOut({ sh, tasks, onClose }: { sh: Share; tasks: SharedTask[]; onClo
       setToItem(list[0]?.id ?? '');
     });
   }, [needLesson, toClass]);
-  async function go() {
-    if (!user) return;
-    setBusy('Copying…');
-    setErr('');
-    try {
-      if (destination !== 'class') {
-        navigate(await copySharedMaterial(sh,tasks,{uid:user.uid,name:user.displayName || 'Teacher'},destination));
-        return;
-      }
-      if (sh.kind === 'media') {
-        await copyMediaToArchive(sh, user.uid);
-        navigate('/my-files');
-      } else if (sh.kind === 'lesson') {
-        const id = await copyLessonInto(sh, tasks, toClass);
-        navigate(`/class/${toClass}/lesson/${id}`);
-      } else if (sh.kind === 'task') {
-        const id = await copyTasksInto(sh, tasks, toClass, toItem);
-        navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
-      } else if (sh.kind === 'doc' && sh.src.docKey) {
+  // Makes the copy where it was asked for, and gives the address it opens at.
+  async function make(at: (part: number) => void): Promise<string> {
+      // Copy can be pressed before the tasks have been read: they are read first, so a copy is never an empty lesson.
+      const all = tasks.length || sh.kind === 'media' || sh.kind === 'doc' ? tasks : await shareTasks(sh.id);
+      if (destination !== 'class') return copySharedMaterial(sh, all, { uid: user!.uid, name: user!.displayName || 'Teacher' }, at);
+      if (sh.kind === 'lesson') return `/class/${toClass}/lesson/${await copyLessonInto(sh, all, toClass, at)}`;
+      if (sh.kind === 'task') return `/class/${toClass}/lesson/${toItem}?task=${await copyTasksInto(sh, all, toClass, toItem, at)}`;
+      if (sh.kind === 'doc' && sh.src.docKey) {
         // A new task with a shared document that begins as a copy of this one.
         const key = newId();
-        await copyState(sh.src.docKey, key);
-        await copyState(`${sh.src.docKey}~t`, `${key}~t`).catch(() => false);
+        await Promise.all([copyState(sh.src.docKey, key), copyState(`${sh.src.docKey}~t`, `${key}~t`).catch(() => false)]);
         const block = newCollab();
         const ex = await getDocs(tasksCol(toClass, toItem));
         const order = ex.docs.reduce((m, d) => Math.max(m, Number(d.data().order ?? 0)), -1) + 1;
         const id = await addTask(toClass, toItem, order, 'task', { title: sh.title, instructions: '', content: { type: 'doc', content: [{ ...block, attrs: { ...block.attrs, docKey: key, kind: sh.src.docKind ?? 'doc', title: sh.title, scope: 'class' } }, { type: 'paragraph' }] } });
-        navigate(`/class/${toClass}/lesson/${toItem}?task=${id}`);
+        return `/class/${toClass}/lesson/${toItem}?task=${id}`;
       }
-    } catch (e) {
-      console.error(e);
-      setErr('That copy didn’t work. Try again.');
-      setBusy('');
-    }
+      throw new Error('This can’t be copied there.');
+  }
+  // The window closes at once, and the copy goes on in the panel at the bottom right. Open there leads to it.
+  function go() {
+    if (!user) return;
+    const name = classes.find((c) => c.id === toClass)?.name ?? 'your class', lesson = lessons.find((l) => l.id === toItem)?.title ?? 'the lesson';
+    const says = destination !== 'class' ? 'In My Files' : sh.kind === 'lesson' ? `In ${name}, hidden from learners until you show it` : `In “${lesson}”`;
+    void inPanel(sh.title, make, (to, job) => setJob(job, { says, open: () => navigate(to) }), NOT_COPIED);
+    onClose();
   }
   return (
-    <Window title="Make a copy" label="Make a copy" onClose={onClose} closeDisabled={!!busy} size="md" steady className="wn-dest"
-      note={busy ? <span role="status">{busy}</span> : undefined}
+    <Window title="Make a copy" label="Make a copy" onClose={onClose} size="md" steady className="wn-dest"
       actions={<>
-        <button type="button" className="btn" onClick={onClose} disabled={!!busy}>Cancel</button>
-        <button type="button" className="btn primary" disabled={!!busy || (destination === 'class' && (!toClass || (needLesson && !toItem)))} onClick={go}>Copy</button>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn primary" disabled={destination === 'class' && (!toClass || (needLesson && !toItem))} onClick={go}>Copy</button>
       </>}>
         <span className="hint">Your copy is yours to change. Shared documents inside it are copied too.</span>
         <div className="library-task-list" role="group" aria-label="Copy destination"><button type="button" className="library-task-row" aria-pressed={destination === 'files'} onClick={() => setDestination('files')}><UiIcon name="folder" size={24}/><span><strong>My Files</strong><small>{sh.kind === 'media' ? 'Save the media to My Files.' : sh.kind === 'doc' ? 'A document you can edit and share yourself.' : 'A lesson file you can keep, edit and use in any class.'}</small></span><span aria-hidden="true">{destination === 'files' && <UiIcon name="check" size={16} />}</span></button>{sh.kind !== 'media' && <button type="button" className="library-task-row" aria-pressed={destination === 'class'} onClick={() => setDestination('class')}><UiIcon name="groups" size={24}/><span><strong>A class</strong><small>{sh.kind === 'lesson' ? 'Copy into a class, hidden until you show it.' : 'Add to a lesson in one of your classes.'}</small></span><span aria-hidden="true">{destination === 'class' && <UiIcon name="check" size={16} />}</span></button>}</div>
         {destination === 'class' && <DestinationPicker opens={stage === 'class' && needLesson} label={stage === 'class' ? 'Classes' : 'Lessons'} items={stage === 'class' ? classes.map(item => ({id:item.id,label:item.name,icon:'groups'})) : lessons.map(item => ({id:item.id,label:item.title,icon:'lessonDevices'}))} selected={stage === 'class' ? toClass : toItem} onSelect={id => {if(stage === 'class'){setToClass(id);if(needLesson)setStage('lesson');}else setToItem(id);}} breadcrumbs={stage === 'class' ? 'Your classes' : classes.find(item => item.id === toClass)?.name} onBack={stage === 'lesson' ? () => setStage('class') : undefined} empty={stage === 'class' ? 'Make a class first, or choose My Files.' : 'No lessons in this class yet.'}/>}
         <div className="destination-summary"><strong>{sh.title}</strong><br/>Copy to {destination === 'files' ? 'My Files' : `${classes.find(item => item.id === toClass)?.name || 'a class'}${needLesson ? ' / ' + (lessons.find(item => item.id === toItem)?.title || 'a lesson') : ''}`}. The original stays unchanged.</div>
-        {err && <span className="error" role="alert">{err}</span>}
     </Window>
   );
 }

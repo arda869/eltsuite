@@ -10,7 +10,7 @@ import './file-jobs.css';
 const SAYS: Record<Job['state'], (j: Job) => string> = {
   waiting: () => 'Waiting',
   going: (j) => j.says ?? (j.part ? `${Math.round(j.part * 100)}%` : j.way === 'up' ? 'Uploading…' : j.way === 'copy' ? 'Making a copy…' : 'Getting it ready…'),
-  done: (j) => ({ up: 'Added', down: 'Downloaded', copy: 'Copy made' })[j.way],
+  done: (j) => (j.way === 'copy' && j.says) || ({ up: 'Added', down: 'Downloaded', copy: 'Copy made' })[j.way],
   failed: (j) => j.why ?? '',
   stopped: () => 'Cancelled',
 };
@@ -29,11 +29,11 @@ export function FileJobs() {
   const jobs = useJobs(), [small, setSmall] = useState(false), [near, setNear] = useState(false);
   const busy = jobs.some(running), bad = jobs.some((j) => j.state === 'failed');
   // A file still on its way up would be lost with the window: the browser asks first.
-  useCloseGuard(jobs.some((j) => j.way === 'up' && running(j)));
+  useCloseGuard(jobs.some((j) => j.way === 'up' && (running(j) || !!j.unkept)));
   useEffect(() => { if (bad) setSmall(false); }, [bad]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;
-    const t = window.setTimeout(clearJobs, 6000);
+    const t = window.setTimeout(clearJobs, jobs.some((j) => j.way === 'copy' && j.open) ? 12000 : 6000); // longer to read, and there is something to press
     return () => window.clearTimeout(t);
   }, [jobs, busy, bad, near]);
   if (!jobs.length) return null;

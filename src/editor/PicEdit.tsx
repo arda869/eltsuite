@@ -1,6 +1,6 @@
 import { WinActions, Window } from '../components/Window';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
-import { useImageSrc } from './PackNode';
+import { useImageSrc } from '../lib/imageSrc';
 
 // Picture editing that never changes the stored picture: a crop and a colour filter are kept on the
 // picture in the task, so the teacher can change them again later. Printing and Word files bake
