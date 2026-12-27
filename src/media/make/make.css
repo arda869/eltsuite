@@ -98,7 +98,7 @@ html:root[data-theme='dark'] .pho-over > .mks-sheet > * { --accent: color-mix(in
 .mks-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; }
 .mks-strip > progress { grid-column: 1 / -1; display: block; width: 100%; height: 4px; overflow: hidden; appearance: none; border: 0; border-radius: 4px; background: var(--surface); }
 .mks-strip > progress::-webkit-progress-bar { background: var(--surface); }
-.mks-strip > progress::-webkit-progress-value { background: var(--accent); transition: width .3s; }
+.mks-strip > progress::-webkit-progress-value { background: var(--accent); transition: width var(--t-move) var(--e-move); }
 .mks-strip > progress::-moz-progress-bar { background: var(--accent); }
 
 /* Listen */
