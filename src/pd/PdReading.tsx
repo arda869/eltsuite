@@ -1,4 +1,4 @@
-import { Opening } from '../components/Waiting';
+import { Opening } from '../components/Opening';
 import { copyText } from '../lib/copyText';
 import './reading-editor.css';
 import { useEffect, useRef, useState } from 'react';

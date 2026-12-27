@@ -51,7 +51,7 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
-import { Opening } from '../components/Waiting';
+import { Opening } from '../components/Opening';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';

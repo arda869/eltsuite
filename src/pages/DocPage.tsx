@@ -1,5 +1,5 @@
 import { CantOpen } from '../components/CantOpen';
-import { Opening } from '../components/Waiting';
+import { Opening } from '../components/Opening';
 import { makeThing, makingCopy } from '../lib/useMaking';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';

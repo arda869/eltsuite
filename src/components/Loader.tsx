@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { useFadeAway } from '../lib/leaving';
 import { Mark } from './Wordmark';
-import { useWaiting } from './Waiting';
+import { useWaiting } from './Opening';
 
 // The ELT Suite mark, its lines filling in one by one, while something loads. When the waiting screen is up already
 // (a file being made or opened), a whole page of it, or one with `after`, keeps that instead.

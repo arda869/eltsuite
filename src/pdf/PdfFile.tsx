@@ -40,7 +40,7 @@ import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { ProtectedPdf, stillPictures } from './protected';
 import { PagesBusy } from './versions';
-import { useWaiting } from '../components/Waiting';
+import { useWaiting } from '../components/Opening';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import { usePagePrint, type MenuItem } from '../components/ContextMenu';

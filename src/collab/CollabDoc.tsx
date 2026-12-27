@@ -1,4 +1,4 @@
-import { useWaiting } from '../components/Waiting';
+import { useWaiting } from '../components/Opening';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { SaveState } from '../components/SaveState';
 import { FoldTop } from '../components/FoldTop';

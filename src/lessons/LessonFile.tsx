@@ -20,7 +20,7 @@ import { startLessonSession } from '../lib/lessonSession';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
-import { Opening } from '../components/Waiting';
+import { Opening } from '../components/Opening';
 
 // A whole lesson kept in Files: sections and tasks, written here, then added to any class as a
 // new lesson. Answers stay with the tasks.

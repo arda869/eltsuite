@@ -1,4 +1,4 @@
-import { Opening } from '../components/Waiting';
+import { Opening } from '../components/Opening';
 import { notice } from '../schwa/store';
 import { useSchwaCards } from '../schwa/hooks';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';

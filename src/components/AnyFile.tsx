@@ -1,4 +1,4 @@
-import { Opening } from './Waiting';
+import { Opening } from './Opening';
 import { useEffect, useState } from 'react';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { downloadAnyFile, extOf, fileKindName, sizeText } from '../lib/fileStore';

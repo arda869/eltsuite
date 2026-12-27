@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { waiting, type Look } from '../lib/waiting';
+import { waiting } from '../lib/waiting';
 import { isMaking, leaveMaking, setGoTo } from '../lib/useMaking';
 import { useLeaving } from '../lib/leaving';
 import { AppLogo } from './AppGrid';
@@ -8,22 +8,6 @@ import { FileIcon } from './FileIcon';
 import './waiting.css';
 
 const SLOW = 'This is taking longer than usual. Keep this page open.';
-
-/** While `on`, the waiting screen stays if it is there; with a `look` it comes if it isn't. `most`: no longer than this. */
-export function useWaiting(on: boolean, look?: Look, most?: number) {
-  const { kind, sub, line } = look ?? {};
-  useLayoutEffect(() => {
-    if (!on) return;
-    const done = waiting.hold(kind ? { kind, sub, line: line! } : null);
-    const t = most ? window.setTimeout(done, most) : 0;
-    return () => { window.clearTimeout(t); done(); };
-  }, [on, kind, sub, line, most]);
-}
-/** In place of a page or a part of one that is still being fetched. */
-export function Opening({ kind = 'file', sub, line = 'Opening…' }: Partial<Look>) {
-  useWaiting(true, { kind, sub, line });
-  return null;
-}
 
 export function WaitingHost() {
   const w = useSyncExternalStore(waiting.watch, waiting.now);
