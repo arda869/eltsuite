@@ -73,6 +73,8 @@ const calmNow = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 /** The games whose answers stand still: they come in one after another. In the others they fly, run or rise in by themselves. */
 const COMES_IN = new Set(['odd', 'maze', 'sort', 'bugs', 'echo', 'missing']);
 /** No time to wait for a start: less motion was asked for, or a test says so. */
+/** The middle of something, in the game's own box. */
+const middle = (e: Element, box: Element) => { const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return { x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top }; };
 const noIntro = () => calmNow() || (window as { __miniIntro?: boolean }).__miniIntro === false;
 const NOBODY: MiniPerson[] = [];
 /** The pictures with no words of their own in them. In the others the signs are blurred, so nobody takes them for the teacher's words. */
@@ -131,9 +133,11 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (landing.current) land();
     const q = now.current.game, it = wordsOf(q, p)[i], k = kindOf(q.game), last = pressed.current && performance.now() - pressed.current.at < 2500 ? pressed.current : null, more = (mark.n ?? 0) > (before.n ?? 0);
     const hit = how === 'lost' && !more ? null : struckIn(pressable.current, how === 'right' ? k.answer(it) : how === 'part' ? undefined : mark.w?.[mark.w.length - 1], last?.id ?? (mark.q !== undefined ? `q${mark.q}` : null)), v = room.current.frame;
-    const at = how === 'right' && hit && !calmNow() ? LANDS_AT[q.game] ?? hit : hit, spot = at ? { x: v.x + at.x * v.w, y: v.y + at.y * v.h } : last?.el ? { x: last.x, y: last.y } : { x: v.x + v.w / 2, y: v.y + v.h * 0.5 };
+    // On a card it is the answer that was chosen, whoever chose it.
+    const chosen = k.card && !last?.el ? r.querySelector('.mini-quiz-answers .is-chosen, .mini-quiz-answers .is-right') : null, own = last?.el ? { el: last.el, x: last.x, y: last.y } : chosen && { el: chosen, ...middle(chosen, r) };
+    const at = how === 'right' && hit && !calmNow() ? LANDS_AT[q.game] ?? hit : hit, spot = at ? { x: v.x + at.x * v.w, y: v.y + at.y * v.h } : own ? { x: own.x, y: own.y } : { x: v.x + v.w / 2, y: v.y + v.h * 0.5 };
     if (how !== 'part') feel.current!.expect();
-    landing.current = { how, hit, el: hit ? null : last?.el ?? null, spot, streak: how === 'right' ? streakOf(p) : 0, timer: window.setTimeout(land, how === 'part' || k.card ? 0 : 1100) };
+    landing.current = { how, hit, el: hit ? null : own?.el ?? null, spot, streak: how === 'right' ? streakOf(p) : 0, timer: window.setTimeout(land, how === 'part' || k.card ? 0 : 1100) };
     if (how === 'part' || !world.current) land();
   }, [land]);
   /** A world's sounds. Those of an answer say that it has landed. */
@@ -475,7 +479,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const hurry = () => { const p = now.current.play; if (p && inside) commit(startNow(p, now.current.clock(), kindOf(now.current.game.game).card ? 0.35 : 0)); };
   const touched = (e: { target: EventTarget }) => {
     const el = (e.target as Element).closest?.<HTMLElement>('.mini-hit, .mini-choices button, .mini-quiz-answers button, .mini-grid button, .mini-ask .mini-go'), r = root.current; if (!el || !r) return;
-    const a = el.getBoundingClientRect(), b = r.getBoundingClientRect(); pressed.current = { id: el.dataset.point ?? null, el: el.dataset.point ? null : el, x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top, at: performance.now() };
+    pressed.current = { id: el.dataset.point ?? null, el: el.matches('.mini-hit') ? null : el, ...middle(el, r), at: performance.now() };
   };
   // Pressing and dragging what is in the picture, and swiping or tapping the picture itself.
   const inFrame = (e: PointerEvent) => { const r = layer.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
