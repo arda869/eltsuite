@@ -4,7 +4,6 @@ import type { MakeKind } from './maker';
 
 // What is being made is kept in this browser as it goes (draftStore.ts), so closing the window, going back or a closed
 // tab never loses words or sounds that were paid for. It goes once the listening or song has been saved, or after 30 days.
-export type Kept = { list: KeptMake[]; /** This browser wouldn't keep it. */ failed: boolean };
 
 export function useKeptWork(uid: string, kind: MakeKind) {
   const [list, setList] = useState<KeptMake[]>([]), [failed, setFailed] = useState(false);

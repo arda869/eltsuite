@@ -68,6 +68,14 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await openFromMenu(p, 'Make a listening'); await maker(p, 'Make a listening').waitFor(); await p.waitForTimeout(500); assert.equal(await p.getByRole('button', { name: /^Carry on with/ }).count(), 0);
       return s;
     },
+    'Make a listening and Make a song are never there for learners': async (b) => {
+      const s = await session(b, { as: 'Mia' }), { p, demo } = s;
+      for (const at of [`/class/${demo.classId}/lesson/${demo.itemId}`, '/media', '/media/recording/new?start=speech', '/media/recording/new?start=song']) {
+        await p.goto(BASE + at); await p.waitForTimeout(3000);
+        assert.equal(await p.getByText(/^Make a (listening|song)/).count(), 0, at + ' shows it to a learner'); assert.equal(await p.locator('.mks').count(), 0, at);
+      }
+      return s;
+    },
     'Make a listening: another way of speaking warns first, and one press goes back': async (b) => {
       const s = await session(b), { p } = s;
       await p.goto(`${BASE}/media`); await p.getByRole('button', { name: /^Make a listening/ }).click(); const d = maker(p, 'Make a listening'); await d.waitFor({ timeout: 60000 });
@@ -82,6 +90,9 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await d.getByRole('button', { name: 'Change Mia', exact: true }).click(); await d.getByRole('button', { name: 'Mia: voice', exact: true }).click(); await p.locator('.sel-list:visible').getByRole('option').last().click();
       await d.getByRole('alert').filter({ hasText: 'This needs 2 new voices.' }).waitFor(); await main(d, 'Go back to the voices you had').click(); await main(d, 'Listen to it').waitFor();
       assert.equal(await calls(p), 4, 'changing your mind costs nothing');
+      // A tablet folds the settings into the row, and they open over the window.
+      await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet'); await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
+      await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, 'Make a listening: words in the dark'); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
       // Fast and messy is heard before it is saved.
       await d.getByRole('radio', { name: 'Fast and messy', exact: true }).click(); await main(d, 'Make the voices').click(); await listening(d); assert.equal(await calls(p), 8);
       assert.equal(await main(d, 'Save to My Files').count(), 0); await main(d, 'Listen to it').click(); await main(d, 'Save to My Files').waitFor();
