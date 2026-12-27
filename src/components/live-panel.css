@@ -20,7 +20,10 @@
 .lg-done { position: absolute; left: 12px; top: 19px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); background: var(--right); color: #fff; }
 .lg-done svg { width: 8px; height: 8px; stroke-width: 2.6; }
 :root[data-theme='dark'] .lg-done { color: #17201a; }
-.lg-tomark { flex: none; margin-left: auto; padding: 0 8px; border-radius: 99px; background: var(--tint); color: var(--accent-text); font: 600 12px/20px var(--sans); }
+/* Under the learner's name, so the name keeps its place in a narrow pane. */
+.lgrid .lg-name:has(.lg-tomark) { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 4px 0; }
+.lgrid .lg-name:has(.lg-tomark) .lg-first { flex: 1 1 0; min-width: 0; }
+.lg-tomark { flex: 0 0 calc(100% - 28px); margin-left: 28px; color: var(--accent-text); font: 600 12px/16px var(--sans); }
 .lgrid .lg-cell { display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
 .lgrid .lg-cell.is-mini { place-items: center start; }
 .lg-m { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: 6px; background: var(--track); color: var(--muted); }
