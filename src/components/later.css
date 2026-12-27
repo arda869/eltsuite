@@ -1,4 +1,4 @@
 /* A window whose code is still coming: said in the middle of the page, if it takes more than a moment. */
-.later-wait { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; pointer-events: none; animation: later-wait 0.15s 0.4s both; }
+.later-wait { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; pointer-events: none; animation: later-wait var(--t-show) var(--e-out) 0.4s both; }
 .later-wait > .loader { padding: 24px 32px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
 @keyframes later-wait { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }

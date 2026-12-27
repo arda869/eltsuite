@@ -34,6 +34,9 @@ export async function chatGames(s, base, axe, out) {
   assert.ok(!JSON.stringify(sent[1].content).includes('pic1'), 'The copy uses the chat’s own picture');
   assert.match((await fs())[`chats/${demo.miaChat}`].last.text, /Minigame: At the airport/);
   assert.deepEqual(engine(), [], 'Nothing of the game loads before Play');
+  // It is among the things shared in the chat, and leads back to its message.
+  await p.getByRole('tab', { name: 'Shared materials', exact: true }).click(); await main.locator('.pp-thing', { hasText: 'At the airport' }).getByText(/Minigame · You/).waitFor();
+  await main.locator('.pp-thing', { hasText: 'At the airport' }).getByRole('button').first().click(); await card('At the airport').waitFor();
   // A later change to the file doesn't reach what was sent.
   await p.evaluate(() => { const a = JSON.parse(localStorage.mockfs); a['sharedDocs/mg-one'].mini.items[0].w = 'zz'; localStorage.mockfs = JSON.stringify(a); });
 

@@ -171,7 +171,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
 
 // In the People app the chat has the whole of its bar: a line about the person (page.sub), the button
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
-export type ChatPage = { face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
+export type ChatPage = { /** Under the name: what else there is of this person. */ tabs?: ReactNode; /** Another tab's page, in place of the messages. */ instead?: ReactNode; face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
 
 export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage }) {
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
@@ -235,7 +235,10 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   const end = useRef<HTMLDivElement>(null);
   const historyRestore = useRef<{ height: number; top: number; count: number } | null>(null);
   const previousMessages = useRef<{ chatId: string } | null>(null);
-  const nearBottom = useRef(true);
+  const nearBottom = useRef(true), wasAt = useRef(0);
+  // On another tab the messages aren't on the page. Coming back is to the newest ones.
+  const away = !!page?.instead;
+  if (away) nearBottom.current = true;
   const people = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
   const colleaguesHere = c.members.filter((k) => k !== me.key && c.roles[k] === 'teacher');
   // The class teacher decides whether learners may send task elements.
@@ -248,11 +251,12 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
   // Nobody is told before we know that this teacher has them on, or while the page is out of sight.
   const tells = !teacher || (!!prefs.ready && receipts);
   useEffect(() => {
+    if (away) return; // on another tab nothing has been read
     const look = () => void (document.visibilityState === 'visible' && markRead(c, me.key, tells));
     look();
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
-  }, [c.lastAt, tells]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c.lastAt, tells, away]); // eslint-disable-line react-hooks/exhaustive-deps
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
   useLayoutEffect(() => {
@@ -266,7 +270,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       scroller.scrollTop = scroller.scrollHeight;
     }
     previousMessages.current = { chatId: c.id };
-  }, [c.id, msgs, hasOlder]);
+  }, [c.id, msgs, hasOlder, away]);
   const showOlder = () => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
     if (scroller) historyRestore.current = { height: scroller.scrollHeight, top: scroller.scrollTop, count: msgs?.length ?? 0 };
@@ -423,9 +427,13 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           <button type="button" className="icon-btn" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, groupRows)}><UiIcon name="more" size={18} /></button>
         )}
       </header>
+      {page?.tabs}
+      {page?.instead ?? <>
       <div className="chat-body" tabIndex={0} role="region" aria-label="Message history" onScroll={(event) => {
         const el = event.currentTarget;
-        nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+        // Only going up leaves the end: a picture that loads late makes the chat longer without anyone moving.
+        nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100 || (nearBottom.current && el.scrollTop >= wasAt.current);
+        wasAt.current = el.scrollTop;
       }} onLoadCapture={(event) => {
         // A picture or GIF takes its room once it has loaded: at the end of the chat, stay at the end.
         if (nearBottom.current) event.currentTarget.scrollTop = event.currentTarget.scrollHeight;
@@ -534,6 +542,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
           </span>
         )}
       </div>
+      </>}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
       {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}
