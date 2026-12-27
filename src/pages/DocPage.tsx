@@ -6,6 +6,7 @@ import { MessagesButton } from '../components/MessagesButton';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
 import { usePhone } from '../lib/useMedia';
 import { tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
@@ -25,7 +26,7 @@ import { NSelect } from '../components/Select';
 import { doc as fsDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { isTool, noName, ownName, TOOL } from '../tools/model';
-import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, unshare, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
+import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, unshare, shareAgain, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
 import { useMyOrg } from '../lib/admin';
 import { useDirectory } from '../lib/directory';
 import type { Person } from '../lib/chat';
@@ -309,8 +310,11 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
         await shareToRead(live, people);
         await sendDocInChat(live, dir.me, people, note, true);
       }}
-      onRole={(k, r) => void setMemberRole(live, k, r)}
-      onRemove={(k) => void unshare(live, k)}
+      onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do just now. It’s as it was. Check your connection and try again.`))}
+      onRemove={(k) => {
+        const was = live.members?.[k], name = was?.name ?? 'them';
+        void unshare(live, k).then(() => { if (was) showUndo(`You’ve stopped sharing “${live.title}” with ${name}.`, () => shareAgain(live, k, was)); }, () => tell(`We couldn’t stop sharing it with ${name} just now. They can still open it. Check your connection and try again.`));
+      }}
       onClose={onClose}
       link={live.link?.token ? documentAccessLink(live) : docLink(live.id)}
     />

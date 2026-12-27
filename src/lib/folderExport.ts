@@ -52,7 +52,7 @@ export { textLayerWords, drawTextLayer } from './pdfText';
 import { textLayerWords, drawTextLayer } from './pdfText';
 
 // A PDF of a document: its text laid out on A4 pages, with the brand at the top.
-export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = '', about: { author?: string; space?: string; /** who made it, in small print at the end: never on a document written in Collab */ credit?: boolean } = {}): Promise<Uint8Array> {
+export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: Layout, title = '', about: { author?: string; space?: string; /** who made it, in small print at the end: never on a document written in Collab */ credit?: boolean; /** Told before each page is drawn; it can stop the work by throwing. */ at?: (page: number, of: number) => void } = {}): Promise<Uint8Array> {
   const [{ jsPDF }, h2c] = await Promise.all([import('jspdf'), import('html2canvas')]);
   const host = document.createElement('div');
   const metrics = layout ? pageMetrics(layout) : null;
@@ -161,15 +161,34 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
     let textW = host.offsetWidth;
     const slice = (y: number, h: number, clear = false) => h2c.default(host, {
       scale, y, height: Math.ceil(h), width: textW,
+      // Only the document is copied for the drawing, not the whole app behind it, for each page again.
+      ignoreElements: (el) => el.parentElement === document.body && el !== host && !/^(STYLE|LINK)$/.test(el.tagName),
       useCORS: true, backgroundColor: clear || backed ? null : pageColour || '#fff', windowWidth: metrics ? Math.max(metrics.w, textW) : 595,
       onclone: d => {
         d.querySelectorAll<HTMLElement>('[data-pdfhost]').forEach(x => { x.style.clipPath = 'none'; if (clear) x.style.background = 'none'; });
         plainColours(d);
       },
     });
+    // Copying a long document for the drawing takes far longer than drawing it, so pages that follow one another are
+    // drawn together and cut apart, as many as fit well inside the smallest canvas limit (a phone's).
+    let slab: { y: number; to: number; c: HTMLCanvasElement } | null = null;
+    const plain = (i: number) => !sideways[i] && !(free.length && thingsOf(shown[i]).some((t) => t.thing.p.wrap === 'behind'));
+    const pagePart = async (i: number) => {
+      const { from, to } = shown[i], h = Math.ceil(to - from);
+      if (!slab || from < slab.y || from + h > slab.to) {
+        let end = from + h;
+        for (let j = i + 1; j < shown.length && plain(j) && shown[j].from >= from; j++) { const next = shown[j].from + Math.ceil(shown[j].to - shown[j].from); if (next - from > 4000 || (next - from) * textW * scale * scale > 14e6) break; end = Math.max(end, next); }
+        slab = { y: from, to: end, c: await slice(from, end - from) };
+      }
+      const c = document.createElement('canvas');
+      c.width = slab.c.width; c.height = h * scale;
+      c.getContext('2d')!.drawImage(slab.c, 0, -Math.round((from - slab.y) * scale));
+      return c;
+    };
     const across = pageW, tall = pageH;
     for (let i = 0; i < shown.length; i++) {
       const { from, to, repeat } = shown[i];
+      about.at?.(i + 1, shown.length);
       const h = to - from, lift = repeat ? repeat.height : 0, mt = roomOf(i).top * k;
       const pageW = sideways[i] ? tall : across, pageH = sideways[i] ? across : tall;
       textW = sideways[i] ? wide : host.offsetWidth;
@@ -185,7 +204,7 @@ export async function htmlToPdf(bodyHtml: string, brand: Brand | null, layout?: 
       const here = thingsOf(shown[i]), under = here.some((t) => t.thing.p.wrap === 'behind');
       const lay = (behind: boolean) => { for (const t of here) { const p = pics.find((x) => x.t === t); if (p && (t.thing.p.wrap === 'behind') === behind) pdf.addImage(p.png, 'PNG', p.x * k, p.y * k, p.w * k, p.h * k); } };
       lay(true);
-      const part = h >= 2 ? await slice(from, h, under) : null, sheet = part && !under ? over(part, ml / k, mt / k + lift) : part;
+      const part = h < 2 ? null : under || sideways[i] ? await slice(from, h, under) : await pagePart(i), sheet = part && !under ? over(part, ml / k, mt / k + lift) : part;
       if (sheet) pdf.addImage(sheet.toDataURL(under ? 'image/png' : 'image/jpeg', 0.92), under ? 'PNG' : 'JPEG', ml, mt + lift * k, pageW - ml - mr, h * k);
       lay(false);
       for (const t of here) if (!t.thing.p.rot) { const p = pics.find((x) => x.t === t); if (p) drawTextLayer(pdf, textLayerWords(p.holder), { ml: p.x * k, mt: p.y * k, k, from: 0 }); }

@@ -19,7 +19,8 @@ import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { Chevron } from '../components/Chevron';
 import { PageFrame } from '../components/PageFrame';
 import { UiIcon } from '../components/UiIcon';
-import { showUndo } from '../components/UndoToast';
+import { dismissUndo, showUndo } from '../components/UndoToast';
+import { useAhead } from '../lib/ahead';
 import { ask, askChoice, askText, tell } from '../lib/ask';
 import { copyFile } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
@@ -195,7 +196,10 @@ export function AppFiles({ app }: { app: AppKey }) {
   const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.media ? (e.media.is === 'video' ? 'Video' : 'Recording') : e.doc?.mini ? miniName(e.doc.mini.game) : KIND_LABEL[e.kind as DocKind]);
   const wordsIn = (e: Entry) => (e.doc?.mini ? readyIn(e.doc.mini) : '');
   const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
-  const found = lists[tab].filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
+  // A new name shows at once, and so does a file that was deleted; if it can't be kept, it is back as it was (lib/ahead.ts, as in My Files).
+  const instant = useAhead();
+  const now = instant.steps.reduce((l, step) => l.flatMap((e) => { const c = step.files?.[e.id]; return c?.gone ? [] : c?.name ? [{ ...e, title: c.name }] : [e]; }), lists[tab]);
+  const found = now.filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : found;
   const whereText = (e: Entry) => tool && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id] ?? (tool.kind === 'flash' && !Object.keys(e.doc.used ?? {}).length ? '' : usedLine(e.doc.used)) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
   const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (tool ? whereText(e) : whereOf(e)) : e.who);
@@ -278,10 +282,14 @@ export function AppFiles({ app }: { app: AppKey }) {
   ];
 
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
-  const remove = (d: SharedDoc) => (rowsWillMove('[data-sel]'), void removeSharedDoc(d.id).then(() => showUndo(`Deleted “${d.title}”.`, () => restoreSharedDoc(d)), say(`delete “${d.title}”`)));
+  const remove = (d: SharedDoc) => {
+    const step = instant.run({ files: { [d.id]: { gone: true } } }, () => removeSharedDoc(d.id));
+    showUndo(`Deleted “${d.title}”.`, () => step.then(() => restoreSharedDoc(d)));
+    step.catch(() => { dismissUndo(); say(`delete “${d.title}”`)(); });
+  };
   const rename = async (d: SharedDoc) => {
     const name = (await askText('What should it be called?', d.title))?.trim();
-    if (name && name !== d.title) await renameDoc(d.id, name).catch((e) => void tell(nameFailed(e)));
+    if (name && name !== d.title) await instant.run({ files: { [d.id]: { name } } }, () => renameDoc(d.id, name)).catch((e) => void tell(nameFailed(e)));
   };
   const copy = async (d: SharedDoc) => {
     setBusy(`Copying “${d.title}”…`);

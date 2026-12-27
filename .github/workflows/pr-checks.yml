@@ -277,7 +277,7 @@ jobs:
       - name: The pane at the right of a Collab document (Firebase simulated)
         run: node test/collab-pane-ui.mjs
       - name: A Collab document with other people and tabs in it (Firebase simulated)
-        run: node test/collab-tabs.mjs && node test/collab-together-ui.mjs
+        run: node test/collab-tabs.mjs && node test/collab-together-ui.mjs && node test/collab-feel-ui.mjs
       - name: Emoji in lessons, documents, notes, chats and on paper (Firebase simulated)
         run: node --test test/emoji.test.mjs && node test/emoji-ui.mjs
       - name: Shared windows (board 08) and the windows moved onto them (Firebase simulated)

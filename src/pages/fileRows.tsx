@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { MoveDialog } from '../components/MoveDialog';
-import { showUndo } from '../components/UndoToast';
+import { dismissUndo, showUndo } from '../components/UndoToast';
 import { leafOf, useArchive, useFolders } from '../lib/archive';
 import { tell } from '../lib/ask';
 import { copyBeside } from '../lib/copyFile';
@@ -35,18 +35,21 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
   };
   const make = () => work(async () => go(`/doc/${await newSharedDoc(me, 'doc')}`), 'We couldn’t make the document just now. Check your connection and try again.');
   const copy = () => (owner ? work(async () => { go(`/doc/${await copyBeside(d, me)}`); }, `We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is as it was.`) : take?.());
+  // Both show at once, as in My Files, and are taken back when they can't be kept.
   const bin = () => work(async () => {
-    await removeSharedDoc(d.id);
+    const gone = removeSharedDoc(d.id);
     go(leaveTo);
-    showUndo(`Moved “${d.title}” to the recycle bin.`, () => restoreSharedDoc(d));
+    showUndo(`Moved “${d.title}” to the recycle bin.`, () => gone.then(() => restoreSharedDoc(d)));
+    await gone.catch((e) => { dismissUndo(); throw e; });
   }, `We couldn’t move “${d.title}” to the recycle bin just now. Check your connection and try again.`);
   const move = (to: string) => {
     setMoving(false);
     const from = d.path ?? '';
     if (to === from) return;
     work(async () => {
-      await setDocPath(d.id, to);
-      showUndo(`Moved “${d.title}” to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, () => setDocPath(d.id, from));
+      const moved = setDocPath(d.id, to);
+      showUndo(`Moved “${d.title}” to ${to ? `“${leafOf(to)}”` : 'My Files'}.`, () => moved.then(() => setDocPath(d.id, from)));
+      await moved.catch((e) => { dismissUndo(); throw e; });
     }, `We couldn’t move “${d.title}” just now. Check your connection and try again. It is where it was.`);
   };
   // The name is changed where it shows: in the bar.

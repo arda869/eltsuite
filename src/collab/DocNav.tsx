@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type * as Y from 'yjs';
-import { addTab, duplicateTab, moveTab, removeTab, renameTab, type DocTab } from './tabs';
+import { addTab, duplicateTab, moveTab, renameTab, type DocTab } from './tabs';
 import { moreRef, openMore, type MenuItem } from '../components/ContextMenu';
-import { ask } from '../lib/ask';
 
 export type NavHeading = { text: string; level: number; num?: string };
 
 // The left sidebar of a document page, as in Google Docs: the document's tabs, and under the open
 // tab its headings. Click a heading to go to it. Editors add, rename, move, copy and remove tabs.
-export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, collapsed, onCollapse, bookmarks = [], onBookmark }: {
+export function DocNav({ doc, tabs, current, onTab, onDelete, onWrite, heads, onHeading, canEdit, collapsed, onCollapse, bookmarks = [], onBookmark }: {
   bookmarks?: { id: string; label: string }[];
   onBookmark?: (id: string) => void;
   doc: Y.Doc;
   tabs: DocTab[];
   current: string;
   onTab: (id: string) => void;
+  onDelete: (t: DocTab) => void;
+  /** Named: writing goes on in the text. */
+  onWrite: () => void;
   heads: NavHeading[];
   onHeading: (i: number) => void;
   canEdit: boolean;
@@ -22,7 +24,7 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
   onCollapse: (v: boolean) => void;
 }) {
   const [renaming, setRenaming] = useState('');
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), dropped = useRef(false); // Escape: the old name stays
   useEffect(() => { if (renaming) input.current?.select(); }, [renaming]);
   if (collapsed) {
     return (
@@ -41,7 +43,7 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
       { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => moveTab(doc, t.id, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: i >= tabs.length - 1, onClick: () => moveTab(doc, t.id, 1) },
       'sep',
-      { label: 'Delete', icon: 'trash', danger: true, disabled: tabs.length < 2, onClick: () => void ask(`Delete the tab “${t.title}”? Its text goes too. You can’t undo this.`, { ok: 'Delete tab' }).then((ok) => { if (!ok) return; if (t.id === current) onTab(tabs[i === 0 ? 1 : i - 1].id); removeTab(doc, t.id); }) },
+      { label: 'Delete', icon: 'trash', danger: true, disabled: tabs.length < 2, onClick: () => onDelete(t) },
     ];
   };
   return (
@@ -69,8 +71,8 @@ export function DocNav({ doc, tabs, current, onTab, heads, onHeading, canEdit, c
                 defaultValue={t.title}
                 aria-label="Tab name"
                 maxLength={80}
-                onBlur={(e) => (renameTab(doc, t.id, e.target.value), setRenaming(''))}
-                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRenaming(''); }}
+                onBlur={(e) => { if (!dropped.current && e.target.value.trim() !== t.title) renameTab(doc, t.id, e.target.value); dropped.current = false; setRenaming(''); }}
+                onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); onWrite(); } if (e.key === 'Escape') { e.preventDefault(); dropped.current = true; setRenaming(''); onWrite(); } }}
               />
             ) : (
               <button type="button" className="dn-tab-btn" aria-current={t.id === current ? 'page' : undefined} onClick={() => onTab(t.id)} onDoubleClick={() => canEdit && setRenaming(t.id)}>

@@ -48,4 +48,8 @@ const titles = (d) => T.readTabs(d).map((t) => t.title).sort();
   x.getArray('tabList').insert(0, [T.FIRST_TAB, { id: 'b', title: 'Tab 2' }, T.FIRST_TAB, { id: 'b', title: 'Learner B' }]);
   assert.deepEqual(T.readTabs(x).map((t) => t.title), ['Tab 1', 'Learner B']); assert.equal(textOf(x.getXmlFragment('default')) + textOf(x.getXmlFragment('tab-b')), 'AimsLisbon');
   T.moveTab(x, 'b', -1); assert.deepEqual(T.readTabs(x).map((t) => t.id), ['b', 'default']); T.removeTab(x, 'default'); assert.deepEqual(T.readTabs(x).map((t) => t.id), ['b']); assert.equal(textOf(x.getXmlFragment('tab-b')), 'Lisbon'); }
+// Deleting a tab can be undone: it is back where it was, with its words, also after somebody else has written in another tab.
+{ const [x, y, meet] = pair((d) => { const one = T.addTab(d, 'One'); d.getXmlFragment(T.fieldOf(one)).insert(0, [para('Kept')]); T.addTab(d, 'Two'); }), one = T.readTabs(x)[1].id;
+  const back = T.removeTab(x, one); y.getXmlFragment('default').insert(1, [para('Theirs')]); meet(); assert.deepEqual(T.readTabs(y).map((t) => t.title), ['Tab 1', 'Two']);
+  assert.equal(back(), true); meet(); assert.deepEqual(T.readTabs(y).map((t) => t.title), ['Tab 1', 'One', 'Two']); assert.equal(textOf(y.getXmlFragment(T.fieldOf(one))), 'Kept'); assert.equal(textOf(x.getXmlFragment('default')), 'Aims|Theirs'); }
 console.log('PASS document tabs');
