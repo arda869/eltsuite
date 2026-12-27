@@ -89,7 +89,7 @@ export function Palette({ editor }: { editor: Editor }) {
   );
 }
 // The box being written in: its words, and how the box looks.
-export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.ReactNode; onClose: () => void }) {
+export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: React.ReactNode; sign: { again: () => void; forget: () => void }; onClose: () => void }) {
   const { $from } = editor.state.selection;
   let d = $from.depth;
   while (d > 0 && $from.node(d).type.name !== 'pdfBox') d--;
@@ -102,7 +102,14 @@ export function BoxPanel({ editor, fmt, onClose }: { editor: Editor; fmt: React.
   // With the whole box chosen, a change is for all of its words.
   const words = () => { const n = editor.state.doc.nodeAt(pos)!; return d ? editor.chain().focus() : editor.chain().focus().setTextSelection({ from: pos + 2, to: pos + n.nodeSize - 2 }); };
   return (
-    a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
+    a.art?.kind === 'pic' && a.art.sign ? <Panel icon="sign" title="Signature" onClose={onClose}>
+      <p className="hint">Drag it by its handle, or use the arrow keys. Drag its corner to change the size.</p>
+      <Switch label="Part of the answer key" hint="Only teachers see it, and it’s left out of learners’ copies" on={!!a.key} set={(key) => set({ key })} />
+      <h3>Your saved signature</h3>
+      <button type="button" className="btn pds-big" onClick={sign.again}>Write a new one</button>
+      <button type="button" className="btn pds-big" onClick={sign.forget}>Delete the saved one</button>
+      <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Take it off this page</button>
+    </Panel> : a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
       <p className="hint">Drag it by its handle, or use the arrow keys.{a.art.kind === 'pic' ? ' Drag its corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
       {a.art.kind === 'qr' ? <label className="pds-f"><span>Title</span><input className="input" defaultValue={a.art.title} key={a.art.url} maxLength={80} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== (a.art as { title: string }).title) set({ art: { ...a.art, title } as Art }); }} /></label>
         : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="For people who can’t see it" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}

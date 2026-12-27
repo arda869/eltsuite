@@ -427,3 +427,9 @@ html:root[data-theme='dark'] :is(.gap-layer .gap-w, .rtt-ex):not(:hover, :focus-
 .pdf-kp > i { position: absolute; }
 .pdf-kp-x { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 2px 100% no-repeat, linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 100% 2px no-repeat; }
 .pdf-kp-w { border-radius: 2px; outline: 2px solid var(--dp-deep, #1f6f6f); outline-offset: 1px; background: rgba(47, 111, 196, .22); }
+/* Your signature: the place to write it is as white as the page it goes on. */
+.sgn { display: grid; gap: 16px; } .sgn .hint { margin: 0; color: var(--soft); font-size: 13px; } .sgn .pds-seg { justify-self: start; } .sgn .pds-seg button { padding: 0 16px; }
+.sgn-pad { position: relative; display: grid; justify-items: end; gap: 4px; }
+.sgn-pad canvas { width: 100%; aspect-ratio: 520 / 180; border-radius: 12px; background: linear-gradient(#cfccc6, #cfccc6) 50% 76% / calc(100% - 48px) 1px no-repeat #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); cursor: crosshair; touch-action: none; }
+.sgn-pad > span { position: absolute; left: 0; right: 0; top: 28%; color: #66615b; text-align: center; pointer-events: none; }
+.sgn-type { display: grid; gap: 8px; } .sgn-type .input { height: 72px; background: #fff; color: #2a4a9c; font: 32px var(--hand); }

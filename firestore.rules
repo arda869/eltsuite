@@ -278,6 +278,13 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/colleagueLinks/$(request.resource.data.via)).data.from == uid);
         allow delete: if active() && (isSelf(uid) || request.auth.uid == other);
       }
+      // Their signature for PDFs, if they keep it: one small picture that nobody else can read.
+      match /signature/mine {
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid) && isTeacher() && request.resource.data.keys().hasOnly(['src', 'ar', 'at'])
+          && request.resource.data.src is string && request.resource.data.src.size() < 200000 && request.resource.data.src.matches('data:image/png;base64,.*')
+          && request.resource.data.ar is number && request.resource.data.at is number;
+      }
       // Things shared with this teacher through a link, kept so they can find them again
       match /received/{shareId} {
         allow read: if isSelf(uid) && !learnerAccount();

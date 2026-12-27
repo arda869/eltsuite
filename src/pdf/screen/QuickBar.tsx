@@ -12,8 +12,10 @@ import { SIZES, type useZoom } from './useZoom';
 
 // The bar over the pages. It is the same whatever tool is chosen: nothing in it comes, goes or moves.
 export type Pick = (t: PdfTool | 'comment', more?: { question?: ReturnType<typeof pdfQuestions>[number] | typeof RECORDING }) => void;
+/** What Add puts on the page by itself, without a click on it. */
+export type ArtKind = 'pic' | 'qr' | 'sign' | 'date';
 type Props = {
-  editor: Editor; canEdit: boolean; canComment: boolean; pick: Pick; art?: (k: 'pic' | 'qr') => void; placing: boolean; busy: boolean; plain: boolean; /** Questions can be added here. */ asks: boolean; /** Edit text stands in the bar. */ edit?: boolean;
+  editor: Editor; canEdit: boolean; canComment: boolean; pick: Pick; art?: (k: ArtKind) => void; placing: boolean; busy: boolean; plain: boolean; /** Questions can be added here. */ asks: boolean; /** Edit text stands in the bar. */ edit?: boolean;
   undo: { can: boolean; run: () => void }; redo: { can: boolean; run: () => void };
   finding: boolean; find: () => void; cur: number; count: number; go: (i: number) => void; zoom: ReturnType<typeof useZoom>;
 };
@@ -30,7 +32,7 @@ export function shapeItems(editor: Editor, pick: Pick) {
   return SHAPES.map((s) => ({ label: s.label, drawn: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: s.icon }} />, onClick: () => shape(s.k) }));
 }
 // What Add and the Insert menu both offer first. Questions and shapes are a list each in both.
-export function addItems(editor: Editor, pick: Pick, art?: (k: 'pic' | 'qr') => void): Exclude<MenuItem, 'sep'>[] {
+export function addItems(editor: Editor, pick: Pick, art?: (k: ArtKind) => void): Exclude<MenuItem, 'sep'>[] {
   return [
     ...(art ? [{ label: 'Picture', icon: 'picture', onClick: () => art('pic') }, { label: 'Sound or video as a QR code', drawn: <Ic n="qr" size={16} />, onClick: () => art('qr') }] : []),
     ...(editor.schema.nodes.media ? [{ label: 'Recording or video', drawn: <Ic n="sound" size={16} />, onClick: () => pick('text', { question: RECORDING }) }] : []),
@@ -40,7 +42,9 @@ const addMenu = (editor: Editor, pick: Pick, art: Props['art'], asks: boolean): 
   ...addItems(editor, pick, art),
   ...(asks ? [{ label: 'Question', icon: 'question', next: true, onClick: () => openNext(questionItems(pick)) }] : []),
   { label: 'Shape', icon: 'shape', next: true, onClick: () => openNext(shapeItems(editor, pick)) },
+  ...(art ? ownItems(art) : []),
 ];
+export const ownItems = (art: (k: ArtKind) => void): Exclude<MenuItem, 'sep'>[] => [{ label: 'Your signature', drawn: <Ic n="sign" size={16} />, onClick: () => art('sign') }, { label: 'Today’s date', drawn: <Ic n="date" size={16} />, onClick: () => art('date') }];
 const hold = (e: React.MouseEvent) => e.preventDefault();
 const B = ({ n, label, run, off, on }: { n: IconName; label: string; run: () => void; off?: boolean; on?: boolean }) => <button type="button" className={'qb-i' + (on ? ' on' : '')} aria-label={label} aria-pressed={on} data-tip={label} disabled={off} onMouseDown={hold} onClick={run}><Ic n={n} /></button>;
 export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy, plain, asks, edit, undo, redo, finding, find, cur, count, go, zoom }: Props) {
@@ -52,7 +56,7 @@ export function QuickBar({ editor, canEdit, canComment, pick, art, placing, busy
         {(canEdit ? (edit ? [...TOOLS, EDIT] : TOOLS) : canComment ? TOOLS.slice(0, 1) : []).map((t) => { const on = plain && !placing && st.tool === t.k && !st.pending; return <button key={t.k} type="button" role="radio" aria-checked={on} aria-keyshortcuts={t.key && hintOf(t.key)} aria-label={t.label} className={'qb-t' + (on ? ' on' : '')} data-tip={t.key ? tipOf(t.tip, t.key) : t.tip} onMouseDown={hold} onClick={() => pick(t.k)}><Ic n={t.icon} /><span>{t.label}</span></button>; })}
         {canComment && <button type="button" role="radio" aria-checked={placing} className={'qb-t' + (placing ? ' on' : '')} aria-label="Comment on the page" data-tip="Comment: click where it goes" onMouseDown={hold} onClick={() => pick('comment')}><Ic n="comment" /><span>Comment</span></button>}
       </span>
-      {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip={asks ? 'Add a picture, a QR code, a question or a shape' : 'Add a picture, a recording or a shape'} onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addMenu(editor, pick, art, asks))}><Ic n="plus" size={16} /><span>Add</span></button>}
+      {canEdit && <button type="button" className="qb-add" aria-label="Add" aria-haspopup="menu" data-tip={asks ? 'Add a picture, a question, a shape, your signature and more' : 'Add a picture, a recording or a shape'} onMouseDown={hold} onClick={(e) => openMenuAt(e.currentTarget, addMenu(editor, pick, art, asks))}><Ic n="plus" size={16} /><span>Add</span></button>}
       <span className="qb-grow" />
       <B n="search" label={tipOf('Search the PDF', 'find')} on={finding} run={find} />
       <span className="qb-sep" />
