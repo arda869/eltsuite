@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/react';
 import { doc, getDoc } from 'firebase/firestore';
+import { atOnce } from './atOnce';
 import { db } from './firebase';
 import { openChat, sendMsg, type Chat, type Person } from './chat';
 
@@ -25,17 +26,19 @@ export const placeCard = (p: { kind: 'folder' | 'lesson'; title: string; to: str
 /** One message to each person, in their own chat with you. One that doesn't go never stops the others. */
 export async function sendEach(me: Person, people: Person[], message: (p: Person, chatId: string) => Message | Promise<Message>): Promise<Told> {
   const told: Told = { sent: [], notAllowed: [], failed: [] };
-  for (const p of people) {
-    if (p.quiet) { told.notAllowed.push(p); continue; }
+  // Several at once; what became of each is told in the order they were chosen in.
+  const how = await atOnce(people, async (p): Promise<keyof Told> => {
+    if (p.quiet) return 'notAllowed';
     try {
       const id = await openChat(me, [p]);
       const chat = { id, ...((await getDoc(doc(db, 'chats', id))).data() as Omit<Chat, 'id'>) } as Chat;
       await sendMsg(chat, me, { ...(await message(p, id)), mentions: [p.key] });
-      told.sent.push(p);
+      return 'sent';
     } catch (e) {
       console.error('Something was shared, but its message did not go', e);
-      ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' ? told.notAllowed : told.failed).push(p);
+      return (e as { details?: { reason?: string } })?.details?.reason === 'not-yours' ? 'notAllowed' : 'failed';
     }
-  }
+  }, 5);
+  people.forEach((p, i) => told[how[i]].push(p));
   return told;
 }

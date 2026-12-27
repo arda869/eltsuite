@@ -11,6 +11,7 @@ import { getDocs, orderBy, query } from 'firebase/firestore';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item } from '../lib/classes';
+import { atOnce } from '../lib/atOnce';
 import { tasksCol, type Task } from '../lib/tasks';
 import { useNotebook } from '../lib/notebook';
 import { useLessonResponses } from '../lib/survey';
@@ -116,7 +117,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     const rs = all ? list : cur ? [cur] : [];
     setMsg('Sharing…');
     await persist(rs);
-    for (const r of rs) await shareRecap(c.id, { ...r, comment: r.id === cur?.id ? comment : r.comment }, true);
+    await atOnce(rs, (r) => shareRecap(c.id, { ...r, comment: r.id === cur?.id ? comment : r.comment }, true));
     setMsg(all ? `Shared with ${rs.length} learners.` : `Shared with ${cur?.name}.`);
   };
   const unshare = async () => {

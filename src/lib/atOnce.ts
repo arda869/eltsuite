@@ -35,13 +35,15 @@ export function steps(of: number, at?: (part: number) => void) {
   return <T,>(x: T): T => { at?.(Math.min(1, ++done / Math.max(1, of))); return x; };
 }
 
-/** Pictures going up a few at a time. Each is listed in My Files only once those chosen before it are (`turn`), so they
- *  stay in the order they were chosen in, however long each takes. */
-export function inOrder<F>(files: F[], send: (f: F, i: number, turn: () => Promise<unknown>) => Promise<unknown>, most = 3) {
+/** Things sent a few at a time, each finished only once those before it are (`turn`): pictures stay in the order they
+ *  were chosen in, however long each takes. When one fails the others go on being put in, unless `strict`: then
+ *  `turn` fails too, so nothing after it is put in either. */
+export function inOrder<F, R>(files: readonly F[], send: (f: F, i: number, turn: () => Promise<unknown>) => Promise<R>, most = 3, strict = false): Promise<R[]> {
   let before: Promise<unknown> = Promise.resolve();
   return atOnce(files, (f, i) => {
     const wait = before, mine = send(f, i, () => wait);
-    before = Promise.all([wait, mine.catch(() => {})]);
+    before = Promise.all([wait, strict ? mine : mine.catch(() => {})]);
+    before.catch(() => {}); // told by whoever waits for it
     return mine;
   }, most);
 }
