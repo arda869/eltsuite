@@ -66,7 +66,7 @@ export function sendUp(build: () => Promise<Built>, to: Omit<Going, 'ids' | 'up'
       setJob(id, { state: 'done', part: 1, ...(open ? { open: () => open(picked) } : {}) });
       here();
     } catch (e) {
-      if (!(e instanceof KeepEditing)) console.error('A recording did not go up', e);
+      if (!(e instanceof KeepEditing) && navigator.onLine !== false) console.error('A recording did not go up', e);
       const why = navigator.onLine === false ? 'You’re offline. Try again when you’re back.' : (e as { code?: string })?.code === 'permission-denied' ? 'There may not be enough space left for it. Delete something you don’t need, then try again.' : 'It didn’t go up. Check your connection and try again.';
       setJob(id, { state: 'failed', why, again: () => void go(id) });
     }

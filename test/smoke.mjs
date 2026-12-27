@@ -5505,7 +5505,7 @@ const J = {
     await voiceShown('Marin', 'A changed service’s voices were not refreshed');
     if (await makerLine(d, 1).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
     if (await d.getByRole('button', { name: /^(Play|Stop) line 1$/ }).count()) throw Error('A voice from before must not count as ready for the new voices');
-    await d.getByRole('button', { name: 'Speaker A: accent', exact: true }).waitFor();
+    await d.getByRole('button', { name: 'Change Speaker A', exact: true }).click(); await d.getByRole('button', { name: 'Speaker A: accent', exact: true }).waitFor();
     await s.p.evaluate(() => { localStorage.setItem('mockSpeechModel', 'gemini-3.8-flash-tts'); window.dispatchEvent(new Event('focus')); });
     await voiceShown('Kore', 'The third service’s own voices did not load');
     if (!await d.getByRole('button', { name: 'Hear Speaker A’s voice', exact: true }).isDisabled()) throw Error('A voice without a real sample must not play another one');

@@ -69,9 +69,10 @@ try {
   await room.getByText('Off', { exact: true }).click(); await room.getByText('Quieter', { exact: true }).click();
   await over.getByText('Full', { exact: true }).click(); await p.waitForFunction((was) => document.querySelector('.daw-lcd').textContent === was, long);
   await p.keyboard.press('Escape');
-  await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('Control+s');
-  await p.locator('.ask-input').fill('At the station'); await button('Save').last().click();
+  // It keeps itself in My Files, under the name it is given here.
+  await p.getByLabel('Name', { exact: true }).fill('At the station'); await p.keyboard.press('Enter'); await p.evaluate(() => document.activeElement?.blur?.()); await p.keyboard.press('Control+s');
   await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.kind === 'audio' && v.title === 'At the station'));
+  await p.waitForTimeout(5000); // the last change has gone up too
   const first = (await media()).find((m) => m.title === 'At the station'); assert.equal(first.way, 'messy');
   const project = JSON.parse(first.project).project; assert.equal(project.lines.length, 4); assert(project.tracks.some((t) => t.room)); assert(!(JSON.parse(first.project).sources.some((s) => s.id === 'room')), 'the room is made, not stored');
   pass('overlaps and room sound can be turned down, and the way is kept with the recording');

@@ -12,6 +12,7 @@ const set = (p, k, v) => p.evaluate(([k, v]) => (v === null ? localStorage.remov
 const fits = async (d, what) => assert(await d.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth + 1), what + ' is wider than the screen');
 
 export const makeSoundJourneys = (session, BASE, axe) => {
+  const shot = async (p, n) => { if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/${n}.png` }); };
   /** The lesson, with the cursor between two paragraphs, and the window opened from Sound or video. */
   const fromLesson = async (s, name) => {
     const { p, demo } = s;
@@ -82,9 +83,9 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await ownScript(d, TALK); await d.getByRole('textbox', { name: 'Title', exact: true }).fill('At the hotel'); await main(d, 'Make the voices').click(); await listening(d);
       await p.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
       await main(d, 'Add to the lesson').click(); await d.waitFor({ state: 'detached', timeout: 5000 });
-      const player = p.locator('.task-editor .mp', { hasText: 'At the hotel' }); await player.locator('.mp-play').click(); await player.locator('.mp-play[aria-label*="Pause"]').waitFor(); await player.locator('.mp-play').click(); // it plays from here
+      await shot(p, 'in-the-lesson-at-once'); const player = p.locator('.task-editor .mp', { hasText: 'At the hotel' }); await player.evaluate((el) => el.scrollIntoView({ block: 'center' })); await player.locator('.mp-play').click(); await player.locator('.mp-play[aria-label*="Pause"]').waitFor(); await player.locator('.mp-play').click(); // it plays from here
       const panel = p.getByRole('region', { name: 'Uploads and downloads' }); await panel.getByText('You’re offline. Try again when you’re back.', { exact: true }).waitFor(); assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 0); await axe(p, 'Make a listening: it couldn’t go up');
-      await p.evaluate(() => { delete navigator.onLine; }); await panel.getByRole('button', { name: 'Try At the hotel again', exact: true }).click(); await added(p);
+      await p.evaluate(() => { delete navigator.onLine; window.dispatchEvent(new Event('online')); }); await panel.getByRole('button', { name: 'Try At the hotel again', exact: true }).click(); await added(p);
       assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4);
       await p.reload(); await p.locator('.task-editor .mp', { hasText: 'At the hotel' }).locator('.mp-play').click(); await p.locator('.task-editor .mp-play[aria-label*="Pause"]').waitFor({ timeout: 30000 }); // and after a reload from what went up
       await openFromMenu(p, 'Make a listening'); await maker(p, 'Make a listening').waitFor(); await p.waitForTimeout(500); assert.equal(await p.getByRole('button', { name: /^Carry on with/ }).count(), 0);
