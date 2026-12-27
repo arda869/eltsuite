@@ -4,10 +4,11 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { syncSharedDocumentAccess } from './access.js';
+import { documentLinkPolicy } from './link-policy.js';
+export { documentLinkPolicy };
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const token = () => randomBytes(32).toString('base64url');
-export const documentLinkPolicy = org => org?.policy?.docLinks === 'org' || (!org?.policy?.docLinks && org?.outside === 'org') ? 'org' : 'anyone';
 export const documentLinkRole = link => ['view', 'comment', 'suggest', 'edit'].includes(link?.role) ? link.role : 'view';
 const safeId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(value);
 export const sameToken = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
