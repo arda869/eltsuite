@@ -123,6 +123,8 @@ export async function scanEdges(s, base) {
   await p.waitForTimeout(3000);
   assert.deepEqual(await readPages(p, id), [], 'a phone asks first');
   await shot(p, 'scan-phone');
+  const at = await note.boundingBox();
+  assert.ok(at.x >= 0 && at.x + at.width <= 390, `the note is on the screen, not ${at.x} to ${at.x + at.width}`);
   await note.getByRole('button', { name: 'Read the text' }).click();
   await note.getByText('You can now select and search the words on the scanned pages.').waitFor({ timeout: 90000 });
 

@@ -29,7 +29,10 @@ export async function makeFromTemplate(t: StartTemplate, owner: { uid: string; n
       if (t.style) await updateDoc(doc(db, 'sharedDocs', id), { lessonStyle: t.style });
       await appendTasksFromImport(FILE_LESSON + id, '', importLesson(t.text).tasks, 0);
     } else if (t.app === 'collab') await saveStart(id, docHtml(t.content()));
-    else if (t.app === 'flashcards') await addRows(id, 0, t.items.map((i) => ({ word: i.w, meaning: i.c })));
+    else if (t.app === 'flashcards') {
+      await addRows(id, 0, t.items.map((i) => ({ word: i.w, meaning: i.c })));
+      await updateDoc(doc(db, 'sharedDocs', id), { 'flash.brief': { n: t.items.length, first: t.items[0]?.w ?? '' } });
+    }
     else if (t.app === 'pdf') await saveFilePdf(id, bytes!.bytes, bytes!.pages);
     return id;
   } catch (e) {

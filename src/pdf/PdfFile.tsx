@@ -32,8 +32,9 @@ import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
+import { notePages } from './PdfList';
 import { getPdf, setPdfSpread } from './PdfStack';
-import { ocrWordsOf, pageHasText, readPage, saveOcrPage, useOcr, type OcrPage } from './ocr';
+import { ocrWordsOf, readPage, saveOcrPage, scannedPages, useOcr, type OcrPage } from './ocr';
 import { useScanReading, type ScanReading } from './useScanReading';
 import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
@@ -312,14 +313,16 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     if (!srcNow || !pageCount) return;
     let live = true;
     void getPdf(srcNow, '', revNow, true).then(async (pdf) => {
-      const out: number[] = [];
-      for (let i = 0; i < pdf.numPages && live; i++) if (!(await pageHasText(pdf, i).catch(() => true))) out.push(i);
+      const out = await scannedPages(pdf, () => live);
       if (live) setScans({ rev: revNow, pages: out });
     }).catch(() => {});
     return () => { live = false; };
   }, [srcNow, pageCount, revNow]);
   const firstNow = Number(editor?.state.doc.firstChild?.attrs.first) || 0;
   const ocrCount = Object.keys(ocr).length;
+  // The list of PDFs says how many pages this one has.
+  const changedAt = d.updatedAt?.toMillis?.() ?? 0;
+  useEffect(() => { if (isFile && pageCount && changedAt) notePages(d.id, changedAt, pageCount); }, [isFile, pageCount, changedAt, d.id]);
   useEffect(() => { forgetTexts(); }, [ocrCount]);
   useEffect(() => {
     if (!findOpen || !srcNow || query.trim().length < 2) { setHits([]); return; }

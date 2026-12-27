@@ -25,6 +25,7 @@ import { newFileRows } from '../lib/newFileMenu';
 import { FileIcon, FolderIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { FolderTile, TileGrid, type GridItem } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
+import { firstIn } from '../lib/flash';
 import { FilePreview } from './FilesHome';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -271,7 +272,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     <TileGrid from={from} heading={heading} items={docs.map((d) => ({
       id: 'd:' + d.id, name: d.title, to: `/doc/${d.id}`, menu: () => tidy(menuFor(d)),
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
-      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />,
       note: [KIND_LABEL[d.kind], d.owner !== uid ? `From ${d.ownerName}` : Object.keys(d.members ?? {}).length ? `Shared with ${Object.keys(d.members).length}` : 'Only you', Object.values(d.classes ?? {}).map((c) => c.name).join(', ')].filter(Boolean).join(' · '),
       open: (e) => { if (!openDocPicture(d, docs, e)) open(`/doc/${d.id}`, e); },
     }))} />
@@ -396,7 +397,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
     ...docs.map((d) => ({
       id: 'd:' + d.id, at: d.updatedAt?.toMillis?.() ?? 0, name: d.title, to: `/doc/${d.id}`,
       icon: <FileIcon kind={d.kind as FileKind} size={20} sub={d.kind === 'lesson' ? modeOfItem(d) ?? undefined : undefined} />,
-      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />,
+      preview: <FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />,
       lead: byMe ? undefined : <Avatar k={d.owner} name={d.ownerName} size={22} />,
       what: d.kind === 'lesson' ? wordsFor(d) : KIND_LABEL[d.kind],
       note: byMe ? withWhom(Object.values(d.members ?? {}).map((m) => m.name.split(' ')[0])) : d.ownerName,

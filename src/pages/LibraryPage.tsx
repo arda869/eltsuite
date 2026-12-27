@@ -6,6 +6,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { UiIcon } from '../components/UiIcon';
 import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
+import { firstIn } from '../lib/flash';
 import { FilePreview, ago } from './FilesHome';
 import { FileIcon, kindColour, type FileKind } from '../components/FileIcon';
 import { Loader } from '../components/Loader';
@@ -127,7 +128,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
             {shown.map((d) => (
               <FileTile key={d.id} id={d.id} name={d.title} picks={picks} menu={() => menuFor(d)}
                 icon={<FileIcon kind={d.kind as FileKind} sub={d.kind === 'lesson' ? modeOfItem(d) ?? d.ltype : undefined} size={20} />}
-                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d) }} />}
+                preview={<FilePreview p={{ kind: d.kind as FileKind, title: d.title, colour: kindColour(d.kind as FileKind), img: worldOf(d), word: firstIn(d) }} />}
                 note={[d.kind === 'lesson' ? kindLabel(d) : KIND_LABEL[d.kind], d.updatedAt?.toMillis ? ago(d.updatedAt.toMillis()) : ''].filter(Boolean).join(' · ')} />
             ))}
           </div>

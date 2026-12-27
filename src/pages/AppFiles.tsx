@@ -41,10 +41,11 @@ import { useLibrary, type LibDoc } from './ArchiveLibrary';
 import { useClassLessons, type ClassLesson } from '../lib/classFiles';
 import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/itemKind';
 import { KindTile } from '../components/LessonModeSwitch';
+import { cardsIn, firstIn } from '../lib/flash';
 import { FilePreview, ago } from './FilesHome';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
 import { BlankPage, GameWorld } from '../startPages/Preview';
-import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking } from '../pdf/PdfList';
+import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking, usePdfPages } from '../pdf/PdfList';
 import { TemplateBrowser } from '../startPages/TemplateBrowser';
 import { APP_COLOUR, TEMPLATES } from '../startPages/catalogue';
 import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
@@ -103,6 +104,7 @@ const TOOLS: Record<ToolApp, { kind: ToolKind | 'flash'; make: string; blank: [s
   talks: { kind: 'talk', make: 'New conversation', blank: ['Your own situation', 'You choose what happens'], things: 'situations' },
   pronunciation: { kind: 'say', make: 'New practice', blank: ['Your own words', 'Type words or a sentence'] },
 };
+const NONE: Entry[] = [];
 const ms = (d: SharedDoc) => d.updatedAt?.toMillis?.() ?? 0;
 const full = (t: number) => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Where a file is, when it isn't simply in the teacher's files. */
@@ -194,7 +196,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const loading = app === 'media' ? archive === null || projects === null || (tab === 'shared' && shares === null) : mine === null || withMe === null || ((tab === 'mine' || tab === 'recent') && !lists[tab].length && ((app === 'collab' && lib === null) || (app === 'lessons' && inClass === null)));
   const s = q.trim().toLowerCase();
   const kindWord = (e: Entry) => (e.lesson ? LESSON_LABEL[e.lesson] : e.media ? (e.media.is === 'video' ? 'Video' : 'Recording') : e.doc?.mini ? miniName(e.doc.mini.game) : KIND_LABEL[e.kind as DocKind]);
-  const wordsIn = (e: Entry) => (e.doc?.mini ? readyIn(e.doc.mini) : '');
+  const pageCounts = usePdfPages(app === 'pdf' ? lists[tab] : NONE);
+  const wordsIn = (e: Entry) => (e.doc?.mini ? readyIn(e.doc.mini) : e.doc?.kind === 'flash' ? cardsIn(e.doc) : pageCounts[e.id] ? `${pageCounts[e.id]} ${pageCounts[e.id] === 1 ? 'page' : 'pages'}` : '');
   const wordsOf = (e: Entry) => (e.media ? `${e.media.words} ${e.media.item ? scripts[e.media.item.id] ?? '' : ''}` : '');
   // A new name shows at once, and so does a file that was deleted; if it can't be kept, it is back as it was (lib/ahead.ts, as in My Files).
   const instant = useAhead();
@@ -392,7 +395,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   );
   const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
   const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} />);
-  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color, img: worldOf(e.doc) }} />;
+  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color, img: worldOf(e.doc), word: firstIn(e.doc) }} />;
   const things = FILTER[app].replace('Filter these ', '');
   return (
     <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>
@@ -463,7 +466,7 @@ export function AppFiles({ app }: { app: AppKey }) {
               <FileTile key={e.id} id={e.id} name={e.title} className="af-card" picks={picks} to={e.to} menu={() => menuFor(e)} acts={star(e)}
                 icon={e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={20} />}
                 preview={app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
-                note={[wordsIn(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
+                note={[app === 'pdf' ? '' : wordsIn(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
             ))}
           </div>
         ) : shown.length ? (

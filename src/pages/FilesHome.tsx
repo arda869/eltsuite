@@ -141,7 +141,7 @@ export function ahead(t: number, now = Date.now()) {
 // ---------------------------------------------------------------- what Home shows
 type Drag = React.ComponentProps<typeof FileTile>['drag'];
 export type HomeFolder = { path: string; name: string; where: string; locked: boolean; over: boolean; menu: () => MenuItem[]; drag: Drag };
-export type Preview = { kind: FileKind; sub?: string; title: string; colour: string; img?: string; caption?: string };
+export type Preview = { kind: FileKind; sub?: string; title: string; colour: string; img?: string; caption?: string; /** A set of cards: its first word. */ word?: string };
 export type HomeFile = {
   key: string; name: string; /** The box it is renamed in. */ title?: ReactNode; kindLabel: string; kind: FileKind; sub?: string;
   reason: string; owner: string; ownerInitials: string; mine: boolean; location: string;
@@ -268,7 +268,7 @@ export function FilePreview({ p }: { p: Preview }) {
         <span className="fh-prev cards">
           <span className="fh-cd c3" />
           <span className="fh-cd c2" />
-          <span className="fh-cd c1"><b>{p.title}</b></span>
+          <span className="fh-cd c1"><b>{p.word || p.title}</b></span>
         </span>
       );
     default:

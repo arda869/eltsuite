@@ -107,6 +107,22 @@ async function shot(id: string): Promise<Omit<Shot, 'at'> | null> {
     return { url: c.toDataURL('image/jpeg', 0.82), pages: info.pages.length };
   } finally { void (pdf as unknown as { loadingTask?: { destroy: () => Promise<void> } }).loadingTask?.destroy(); forgetPdf(src); }
 }
+// How many pages a PDF has, for its row. Known in this browser once the PDF has been open or shown as a card, and only
+// while the file hasn't changed since: the list never reads a file to count them.
+const pagesKey = (id: string) => `pdf-pages:${auth.currentUser?.uid ?? ''}:${id}`;
+type Counted = { at: number; pages: number };
+export const notePages = (id: string, at: number, pages: number) => void kvSet(pagesKey(id), { at, pages } satisfies Counted);
+export function usePdfPages(files: { id: string; at: number }[]): Record<string, number> {
+  const [known, setKnown] = useState<Record<string, number>>({}), key = files.map((f) => `${f.id}@${f.at}`).join(' ');
+  useEffect(() => {
+    let live = true;
+    void Promise.all(files.map(async (f) => [f.id, (await kvGet<Counted>(pagesKey(f.id)).catch(() => undefined))] as const)).then((all) => {
+      if (live) setKnown(Object.fromEntries(all.flatMap(([id, k]) => (k && k.at === files.find((f) => f.id === id)!.at ? [[id, k.pages]] : []))));
+    });
+    return () => { live = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return known;
+}
 /** A PDF's first page on its card; `instead` (the drawn page) until it is ready, and when it can't be made. */
 export function PdfPicture({ id, at, instead }: { id: string; at: number; instead: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null), [s, set] = useState<Shot | null>(null);
@@ -119,7 +135,7 @@ export function PdfPicture({ id, at, instead }: { id: string; at: number; instea
         if (!live) return;
         if (k) set(k);
         if (k?.at === at) return;
-        line.push(async () => { if (!live) return; const made = await shot(id).catch(() => null); if (!made) return; await kvSet(key, { ...made, at }); if (live) set({ ...made, at }); });
+        line.push(async () => { if (!live) return; const made = await shot(id).catch(() => null); if (!made) return; await kvSet(key, { ...made, at }); notePages(id, at, made.pages); if (live) set({ ...made, at }); });
         next();
       });
     }, { rootMargin: '200px' });

@@ -111,7 +111,7 @@
 .pds-coms { display: grid; gap: 12px; }
 
 /* What the screen has to say, at the foot of the pages */
-.pds-foot { position: absolute; z-index: 12; left: 12px; right: 12px; bottom: 12px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.pds-foot { position: absolute; z-index: 12; left: 12px; right: 12px; bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; pointer-events: none; }
 .pds-foot > * { pointer-events: auto; }
 .pds-say { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; box-sizing: border-box; padding: 4px 16px; border-radius: 12px; background: #2f2c28; color: #fff; box-shadow: 0 12px 28px -12px rgba(0, 0, 0, .5); }
 .pds-say button { height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .16); color: #fff; font: 600 13px var(--sans); cursor: pointer; }

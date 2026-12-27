@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { db } from '../lib/firebase';
+import { pdfjs } from './pdfData';
 import { getPdf } from './PdfStack';
 import { liveEdits } from './edit/records';
 import { scanEdits, wordsNow, wordsText, type Size } from './edit/scan';
@@ -61,6 +62,28 @@ export async function pageHasText(pdf: PDFDocumentProxy, n: number): Promise<boo
   const tc = await (await pdf.getPage(n + 1)).getTextContent();
   const chars = (tc.items as { str?: string }[]).reduce((k, i) => k + (i.str ?? '').trim().length, 0);
   return chars > 20;
+}
+
+/**
+ * The pages whose words are a picture, so they can't be selected or searched until they are read (OCR). A page to write
+ * on (our Writing page, ruled or squared paper) has no picture and next to no words: there is nothing on it to read.
+ */
+export async function scannedPages(pdf: PDFDocumentProxy, going: () => boolean = () => true): Promise<number[]> {
+  const out: number[] = [], { OPS } = await pdfjs();
+  const PICTURES = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageXObjectRepeat, OPS.paintImageMaskXObject, OPS.paintImageMaskXObjectGroup, OPS.paintImageMaskXObjectRepeat]);
+  // Shapes filled in: the letters of a page whose words are drawn, not written. Ours has a few (Name, Date, Title).
+  const FILLED = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]), FEW = 12;
+  // Looking at what is drawn takes a while on a real scan, whose pages are large: only small files and the first few pages.
+  const small = (await pdf.getDownloadInfo().catch(() => ({ length: Infinity }))).length / pdf.numPages < 30000;
+  for (let i = 0, looked = 0; i < pdf.numPages && going(); i++) {
+    if (await pageHasText(pdf, i).catch(() => true)) continue;
+    if (small || looked++ < 3) {
+      const ops = await pdf.getPage(i + 1).then((p) => p.getOperatorList()).then((l) => l.fnArray, () => null);
+      if (ops && !ops.some((f) => PICTURES.has(f)) && ops.filter((f) => FILLED.has(f)).length <= FEW) continue;
+    }
+    out.push(i);
+  }
+  return out;
 }
 
 type Worker = { recognize: (img: HTMLCanvasElement) => Promise<{ data: { text: string; confidence: number; words?: { text: string; confidence: number; bbox: { x0: number; y0: number; x1: number; y1: number } }[] } }>; terminate: () => Promise<unknown> };
