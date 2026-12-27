@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { unitOf } from '../minigames/final';
 import { gameForLesson, gameInFile } from '../minigames/fromFile';
 import { kindOf } from '../minigames/kinds';
-import { miniNeeds } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { miniName, type MiniGame } from '../minigames/model';
 import { resultOf, scoreOf, wordsOf, type MiniPlay } from '../minigames/rules';
 import { msgsCol, type Msg, type Person } from './chat';

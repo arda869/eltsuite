@@ -1,7 +1,8 @@
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { MiniOptions, MiniWords, miniNeeds } from '../minigames/MiniFields';
+import { MiniOptions, MiniWords } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { MiniLink } from '../minigames/MiniLink';
 import { MiniSoundFields } from '../minigames/MiniSoundFields';
 import { miniOf, MiniTask } from '../minigames/MiniTask';

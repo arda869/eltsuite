@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Window } from './Window';
 import { gameForLesson, gameInFile } from '../minigames/fromFile';
-import { miniNeeds } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { lookOf, miniName, newMini, type MiniGame } from '../minigames/model';
 import { pictureOf } from '../minigames/worlds';
 import { WORD_SETS } from '../startPages/wordSets';

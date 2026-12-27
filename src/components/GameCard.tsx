@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Window } from './Window';
 import type { Msg, Person } from '../lib/chat';
 import { endOf, gameName, keepPlay, saidOf, usePlays, type ChatPlay } from '../lib/chatGames';
-import { miniNeeds } from '../minigames/MiniFields';
+import { miniNeeds } from '../minigames/needs';
 import { miniOf } from '../minigames/MiniTask';
 import { lookOf, miniName, type MiniGame } from '../minigames/model';
 import type { MiniPlay } from '../minigames/rules';
