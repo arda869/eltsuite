@@ -18,6 +18,7 @@ import { YoungArt, youngIconLabel } from '../lessons/young';
 import { strongAccent } from './lessonStyle';
 import { resolveTable, tableBaseCss, tableHtml } from './tableModel';
 import { credit, hubShare } from './brand';
+import { creditLines, CREDITS_TITLE } from './pictureCredits';
 import { BoxFrame, type BoxAttrs } from '../editor/TextBox';
 import { BoxMedia, ReadingPiece } from '../editor/ReadingFrame';
 import { isReading } from '../editor/readingLooks';
@@ -759,7 +760,7 @@ h1 { margin: 0 0 ${small ? 2.5 : 3.2}mm; font: 800 ${small ? 12.5 : 15.5}pt/1.12
 .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(${cols}, 1fr); column-gap: ${L.gap}mm; padding: ${L.pad}mm var(--side) 0; }
 .later > .cols { padding-top: var(--side); }
 .col { height: 100%; overflow: hidden; }
-.ws-credit { margin-top: 6mm; padding-top: 2.5mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; }
+.ws-credit.ws-credit { padding: 2.5mm 0 .6mm; border-top: .5pt solid #d6d3cd; display: flex; flex-direction: column; gap: .6mm; font: 7.5pt/1.4 Karla, sans-serif; color: #6f6a64; break-inside: avoid; } .ws-credit b { font-weight: 700; color: #4b4843; } .ws-credit.ws-credit.more { padding-top: 0; border-top: 0; } .ws-credit span { overflow-wrap: anywhere; } .ws-credit a { color: inherit; text-decoration: none; }
 .foot { flex: none; display: flex; justify-content: space-between; align-items: center; height: ${small ? 11 : 14}mm; padding-left: var(--side); font: 500 6.8pt Karla, sans-serif; color: #4b4843; }
 .foot-l { display: flex; flex-direction: column; gap: .5mm; min-width: 0; padding-right: 4mm; }
 .foot-note { font: 400 5.6pt/1.3 Karla, sans-serif; color: #8a847d; }
@@ -1169,6 +1170,15 @@ export function marksCss(accent: string) {
   const root = css.match(/:root\s*\{[^}]*\}/g)?.find((r) => r.includes('--pw')) ?? '';
   return `${root}\n${rulesFor(css, (sel) => /(^|[\s,>+~(])\.(pr-|ph-|subs|sym|ipa|stw)/.test(sel))}`;
 }
+/** Who made the pictures, in small print after the last task: before the worksheets and the answer key. A long list goes on in
+ *  the next column or page, a few lines at a time. */
+function creditUnits(tasks: WsTask[], opts: Options): string[] {
+  const lines = creditLines(tasks.flatMap((t) => [...(t.credits ?? []), ...(opts.notes && !opts.learner ? t.noteCredits ?? [] : [])]));
+  const said = lines.map((l) => `<span>${l.map((p) => (p.url ? `<a href="${esc(p.url)}">${esc(p.t)}</a>` : esc(p.t))).join('')}</span>`), out: string[] = [];
+  for (let i = 0; i < said.length; i += CREDITS_TOGETHER) out.push(`<div class="unit ws-credit${i ? ' more' : ''}">${i ? '' : `<b>${CREDITS_TITLE}</b>`}${said.slice(i, i + CREDITS_TOGETHER).join('')}</div>`);
+  return out;
+}
+const CREDITS_TOGETHER = 8;
 export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
@@ -1191,7 +1201,7 @@ export function sheetParts(title: string, items: WsItem[], opts: Options) {
   }
   const html = worksheetHtml(title, items, opts);
   const pick = (id: string) => html.match(new RegExp(`<template id="${id}">([\\s\\S]*?)</template>`))?.[1] ?? '';
-  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credit: '', layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*$/)?.[0] ?? '' };
+  return { css: sheetCss(opts), band: pick('band-main'), foot: pick('foot'), pieces, credits: opts.lesson === false ? [] : creditUnits(items.flatMap((i) => (i.kind === 'task' ? [i.task] : [])), opts), layout: sheetLayout(opts), worksheets: pick('worksheets'), code: pick('u-main').match(/<div class="unit code-end">[\s\S]*?(?=<div class="unit ws-credit|$)/)?.[0] ?? '' };
 }
 
 export function worksheetHtml(title: string, items: WsItem[], opts: Options) {
@@ -1417,6 +1427,7 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
 
   const closing = units.length && opts.lesson !== false ? codeEnd(items) : '';
   if (closing) units.push(closing);
+  if (!alone && opts.lesson !== false) units.push(...creditUnits(tasks, opts));
 
   // For the teacher: each exercise's answers and, when chosen, its teacher's notes.
   const anyAnswers = hasRealAnswers(tasks);

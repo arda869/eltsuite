@@ -1,3 +1,5 @@
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { isMac } from '../lib/keys';
 import { isKey, type ShortcutId } from '../lib/shortcutTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
@@ -249,6 +251,7 @@ function Player({ data }: { data: OfflinePackage }) {
                       onSharedReset={(id) => change((s) => ({ picks: { ...s.picks, [id]: { taskId: task.id, pickId: id, h: [], b: [], seq: (s.picks[id]?.seq ?? 0) + 1, by: '' } } }))}
                     />
                   </RefsContext.Provider></OfflineAnswers.Provider></MiniStyle.Provider></ActivityHalfContext.Provider></LocalActivityMode.Provider>
+                  {!canGo(1) && <PictureCredits contents={creditedIn(steps)} />}
                 </div>
                 <div className="frame-foot">
                   <span className="hint">{count > 0 ? 'Teaching · click a question to show its answer to the class' : ''}</span>

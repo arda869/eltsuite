@@ -42,7 +42,7 @@ export type El =
   | (Box & { k: 'pic'; name: string; data: string; alt: string; link?: string; radius?: number; /** Only its upper corners are round. */ top?: boolean; /** Cut off at each side, as a part of the picture. */ crop?: [left: number, top: number, right: number, bottom: number] })
   | (Box & { k: 'media'; name: string; data: string; ext: string; video: boolean; cover: string; alt: string });
 
-export type SlideKind = 'title' | 'section' | 'task' | 'answers';
+export type SlideKind = 'title' | 'section' | 'task' | 'answers' | 'credits';
 export type Slide = { kind: SlideKind; /** What it is, for the preview and people who can't see it. */ name: string; back: string; els: El[]; notes: string[]; task?: string; number?: boolean };
 /** left: what isn't on the slides, and why. also: what to print or bring as well. */
 export type Deck = { title: string; slides: Slide[]; left: LeftOut[]; theme: Theme };

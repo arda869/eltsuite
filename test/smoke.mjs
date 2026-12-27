@@ -4039,8 +4039,9 @@ const J = {
     await d.getByRole('menuitem', { name: 'Insert', exact: true }).click();
     await d.getByRole('menuitem', { name: 'Picture…', exact: true }).click();
     await choose(d);
-    await d.locator('.pic-credit').filter({ hasText: 'Test artist' }).waitFor();
-    await d.reload(); await d.locator('.pic-credit').filter({ hasText: 'CC BY 4.0' }).waitFor();
+    await d.locator('.pic-credits').filter({ hasText: 'Test artist' }).waitFor();
+    await d.reload(); await d.locator('.pic-credits').filter({ hasText: 'CC BY 4.0' }).waitFor();
+    if (await d.locator('.ProseMirror').filter({ hasText: 'Test artist' }).count()) throw Error('The credit still stands beside the picture in a document');
     await d.close();
     // The same in a lesson, at a size the teacher sets, which stays for learners.
     await free(s.p);
@@ -4058,6 +4059,8 @@ const J = {
     if (!await s.p.locator('.pic-node .pic-l').first().count()) throw Error('The picture did not use the chosen Large size');
     await s.p.locator('.pic-node .pic').first().click();
     const widthField = s.p.locator('.el-panel').getByRole('group', { name: 'Size on screen' }).getByRole('spinbutton', { name: 'Width' });
+    const creditField = s.p.locator('.el-panel').getByLabel('Picture credit');
+    if (!(await creditField.inputValue()).includes('Test artist')) throw Error('The Picture pane doesn’t show the credit');
     await widthField.fill('180');
     await widthField.press('Enter');
     await s.p.waitForFunction(() => document.querySelector('.pic-node .pic')?.style.width === '180px');
@@ -4071,6 +4074,89 @@ const J = {
     await s.p.locator('.task-row').last().locator('button').first().click();
     await s.p.locator('.pic-rendered img').first().waitFor();
     if (await s.p.locator('.pic-rendered .pic').first().evaluate((el) => el.style.width) !== '180px') throw Error('The learner does not see the size the teacher set');
+    await s.p.locator('.frame-body > .pic-credits').filter({ hasText: 'Test artist' }).waitFor();
+    if (await s.p.locator('.pic-rendered').filter({ hasText: 'Test artist' }).count()) throw Error('The credit still stands beside the picture for learners');
+    return s;
+  },
+
+  'On paper an activity stands where it is in its task, and picture credits come once, at the end': async (b) => {
+    const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+    const seed = (density) => p.evaluate(({ classId, itemId, density }) => {
+      const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`, src = '/test/fixtures/import-shapes.jpg';
+      for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
+      const say = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+      const pic = (name, who, id) => ({ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: name, size: 's', credit: `“${name}” by ${who}, CC BY 4.0, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=${id}` } }] });
+      const ranking = { type: 'communicativeActivity', attrs: { id: 'rank', kind: 'ranking', instruction: '', settings: {} }, content: [1, 2, 3].map((n) => ({ type: 'pickCard', attrs: { activityItemId: 'r' + n, title: 'Choice ' + n }, content: [{ type: 'paragraph' }] })) };
+      fs[root + 'one'] = { kind: 'task', title: 'One', instructions: 'Put them in order.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [say('Before it.'), ranking, pic('Harbour', 'Ann Lee', 1), say('After it.')] } };
+      fs[root + 'two'] = { kind: 'task', title: 'Two', instructions: 'Look.', order: 1, hidden: false, locked: false, content: { type: 'doc', content: [pic('Harbour', 'Ann Lee', 1), pic('Bridge', 'Jo Park', 2), say('The last line.')] } };
+      fs[`classes/${classId}/items/${itemId}`] = { ...fs[`classes/${classId}/items/${itemId}`], density };
+      localStorage.setItem('mockfs', JSON.stringify(fs));
+    }, { classId, itemId, density });
+    for (const density of ['cozy', 'dense']) {
+      await seed(density);
+      await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+      await p.locator('.task-list').first().waitFor();
+      await p.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
+      await p.waitForFunction(() => [...document.querySelectorAll('.sh-block')].some((e) => [...e.querySelectorAll('*')].some((x) => x.shadowRoot?.querySelector('.ws-credit'))));
+      const seen = await p.evaluate(() => {
+        const blocks = [...document.querySelectorAll('.sh-block')].map((b) => ({ id: b.dataset.b, root: [...b.querySelectorAll('*')].find((x) => x.shadowRoot)?.shadowRoot }));
+        const one = blocks[0].root, tops = [[...one.querySelectorAll('p')].find((x) => x.textContent.includes('Before it.')), one.querySelector('.pa-piece'), one.querySelector('.ws-picture, .pic'), [...one.querySelectorAll('p')].find((x) => x.textContent.includes('After it.'))].map((x) => x && Math.round(x.getBoundingClientRect().top));
+        return { tops, ids: blocks.map((x) => x.id), credit: blocks.map((x) => x.root?.querySelector('.ws-credit')?.textContent ?? ''), beside: blocks.slice(0, 2).some((x) => x.root.textContent.replace(/[^]*?<\/style>/, '').includes('Ann Lee')) };
+      });
+      if (seen.tops.some((t, i) => t == null || (i && t <= seen.tops[i - 1]))) throw Error(`${density}: the activity or what follows it is out of its place on paper: ${JSON.stringify(seen.tops)}`);
+      if (seen.beside) throw Error(`${density}: a credit still stands beside its picture on paper`);
+      const last = seen.credit.at(-1);
+      if (!last.startsWith('Picture credits') || seen.credit.filter(Boolean).length !== 1 || last.split('Harbour').length !== 2 || !last.includes('Bridge')) throw Error(`${density}: the picture credits should be once, at the end: ${JSON.stringify(seen.credit)}`);
+    }
+    await p.evaluate(() => (localStorage.setItem('ll.sheetView', ''), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'screen' }))));
+    // While writing: nothing under the first task, and every credit under the last.
+    const pick = (name) => p.locator('.task-row').filter({ hasText: name }).first().locator('button.task-pick').click();
+    await pick('One'); await p.locator('.frame-body .ProseMirror').filter({ hasText: 'Before it.' }).waitFor();
+    if (await p.locator('.pic-credits').count()) throw Error('The credits stand under a task that isn’t the last');
+    await pick('Two'); await p.locator('.pic-credits li').nth(1).waitFor();
+    return s;
+  },
+  'Hiding the title and menus is one smooth movement, in a lesson and a document': async (b) => {
+    const s = await session(b), p = s.p;
+    // Every frame of a press: where the page under the bar is, and how much of the bar is left.
+    const watch = async (page, name, below) => {
+      await page.getByRole('button', { name }).focus();
+      await page.evaluate((below) => {
+        const out = (window.__fold = []), end = performance.now() + 520;
+        const look = () => { out.push(Math.round(document.querySelector(below).getBoundingClientRect().top * 10) / 10); if (performance.now() < end) requestAnimationFrame(look); else out.done = true; };
+        look();
+      }, below);
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => window.__fold.done);
+      return page.evaluate(() => ({ tops: [...window.__fold], focus: document.activeElement?.matches('.top-fold') }));
+    };
+    const smooth = ({ tops, focus }, up, where) => {
+      const from = tops[0], to = tops.at(-1), far = Math.abs(to - from), between = new Set(tops.filter((t) => Math.abs(t - from) > 1 && Math.abs(t - to) > 1)).size;
+      if (far < 30 || (up ? to > from : to < from)) throw Error(`${where}: the page should move ${up ? 'up' : 'down'}, ${from} to ${to}`);
+      if (between < 3) throw Error(`${where}: the page jumps instead of sliding (${tops.join(', ')})`);
+      if (tops.some((t, i) => i && (up ? t > tops[i - 1] + 0.6 : t < tops[i - 1] - 0.6))) throw Error(`${where}: the page goes back on itself (${tops.join(', ')})`);
+      if (!focus) throw Error(`${where}: the keyboard focus is lost`);
+    };
+    const both = async (page, below, where) => {
+      const start = await page.locator(below).first().evaluate((e) => e.getBoundingClientRect().top);
+      smooth(await watch(page, 'Hide the title and menus', below), true, where + ', folding');
+      smooth(await watch(page, 'Show the title and menus', below), false, where + ', opening');
+      // Two quick presses end where they began.
+      const fold = page.locator('.top-fold').first(); await fold.click(); await page.waitForTimeout(80); await fold.click(); await page.waitForTimeout(450);
+      const now = await page.locator(below).first().evaluate((e) => e.getBoundingClientRect().top);
+      if (Math.abs(now - start) > 1) throw Error(`${where}: two quick presses leave the page at ${now} px, not ${start}`);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const still = await watch(page, 'Hide the title and menus', below), kinds = new Set(still.tops);
+      if (kinds.size > 2) throw Error(`${where}: with less motion the bar should not slide (${still.tops.join(', ')})`);
+      await page.getByRole('button', { name: 'Show the title and menus' }).click();
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    };
+    await p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}`);
+    await p.locator('.frame-body .ProseMirror').first().waitFor(); await p.waitForTimeout(500);
+    await both(p, '.lesson-tools-row', 'A lesson');
+    const d = await newFile(s, 'Collab document');
+    await d.locator('.ProseMirror').first().waitFor(); await d.waitForTimeout(500);
+    await both(d, '.cd-pagebar', 'A document');
     return s;
   },
 

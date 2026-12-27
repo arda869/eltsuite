@@ -31,9 +31,9 @@ async function drawn(n: JSONContent, space: string): Promise<Omit<ThingAttrs, 'p
   // A height of its own crops the picture to it, as on screen.
   const frame = pic.querySelector<HTMLElement>('.pic');
   if (h && frame) { frame.style.height = `${h}px`; frame.classList.add('pl-crop'); }
-  const only = !a.credit && !n.content?.length && !a.mark && !(Array.isArray(a.tags) && a.tags.length) && !h ? pic.querySelector('img')?.getAttribute('src') ?? '' : '';
+  const only = !n.content?.length && !a.mark && !(Array.isArray(a.tags) && a.tags.length) && !h ? pic.querySelector('img')?.getAttribute('src') ?? '' : '';
   const ratio = Object.values(media as Record<string, { w: number; h: number; data: string }>)[0];
-  return { html: pic.outerHTML + (a.credit ? `<small class="pl-credit">${esc(String(a.credit))}</small>` : ''), w, h: h || (ratio?.w ? (w * ratio.h) / ratio.w : 0), ...(only.startsWith('data:image/') ? { png: only } : {}) };
+  return { html: pic.outerHTML, w, h: h || (ratio?.w ? (w * ratio.h) / ratio.w : 0), ...(only.startsWith('data:image/') ? { png: only } : {}) };
 }
 
 /** Takes the things out of a document's text, in place: what is left is words. */

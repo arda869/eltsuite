@@ -1,3 +1,4 @@
+import { PictureCredits } from '../components/PictureCredits';
 import { Window } from '../components/Window';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -127,6 +128,7 @@ export function TaskDetail({ task, onOpen, onDownload, onRemove, onClose }: { ta
         {task.instructions && <span className="hint">{task.instructions}</span>}
         <div className="lt-preview-body doc">
           <LocalActivityMode.Provider value={true}><TaskRenderer content={splitKey(task.content,true).content} responses={{}} onChange={() => {}} disabled classId="" /></LocalActivityMode.Provider>
+          <PictureCredits contents={[task.content]} />
         </div>
       </div>
       <span className="ma-detail-acts">

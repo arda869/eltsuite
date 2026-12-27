@@ -1,0 +1,10 @@
+/* The credits of a lesson's pictures, in small print after its last task. The same words and look on paper: .ws-credit. */
+.pic-credits { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--hair); font: 12px/1.5 var(--sans); color: var(--muted); text-align: left; }
+.pic-credits strong { font-weight: 700; }
+.pic-credits ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.pic-credits li { margin: 0; padding: 0; overflow-wrap: anywhere; }
+.pic-credits li::before, .pic-credits li::marker { content: none; }
+.pic-credits a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+.pic-credits a:hover, .pic-credits a:focus-visible { text-decoration-color: currentColor; }
+/* Under the pages of a Collab document, as wide as they are. */
+.pic-credits.cd-credits { box-sizing: border-box; width: min(816px, calc(100% - 32px)); margin: 24px auto 32px; }

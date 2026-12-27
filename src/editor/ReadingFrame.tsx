@@ -1,3 +1,4 @@
+import { besidePhoto } from '../lib/pictureCredits';
 import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { colsOf, headType, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix, ratingOf, READING, type BoxMore, type LineAs, type ReadingStyle } from './readingLooks';
@@ -145,7 +146,8 @@ export function ReadingFrame({ attrs, children, counts, set, setMore, photoPlace
   const photo = (className = '') => (src ? <BoxPhoto src={src} alt={m.alt ?? ''} className={className} /> : photoPlace ?? null);
   const { className, style: vars } = readingClass(attrs, counts);
   const body = () => <div className={'tbox-body' + (set ? '' : ' bx-live')}>{children}</div>;
-  const credit = setMore || m.credit?.trim() ? (src && m.credit?.trim() ? <div className="bx-credit" contentEditable={setMore ? false : undefined}>{m.credit}</div> : null) : null;
+  // Only a credit the teacher typed stands here: one from a library is at the end of the lesson (pictureCredits.ts).
+  const by = besidePhoto(m.credit), credit = src && by ? <div className="bx-credit" contentEditable={setMore ? false : undefined}>{by}</div> : null;
   // The outer element is what a look measures itself against, so it fits a phone and a narrow column on paper.
   const wrap = (inner: ReactNode) => <div className="bx-wrap"><div className={className} style={vars}>{inner}</div></div>;
 
