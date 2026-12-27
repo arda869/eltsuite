@@ -152,7 +152,9 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await rule.scrollIntoViewIfNeeded();
       await shot(p, 'stock-5-rule-1440');
       await rule.click();
-      await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['orgs/stock-org'].policy.stock === false);
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('mockfs'))['orgs/stock-org'].policy?.stock === false, null, { timeout: 10000 }).catch(async () => {
+        throw Error('The rule was not saved: ' + await rule.getAttribute('aria-checked') + ' ' + JSON.stringify((await stored(p))['orgs/stock-org']) + ' ' + JSON.stringify(s.errors));
+      });
       await p.goto(lesson(s));
       await p.locator('.task-insert').last().waitFor();
       const again = await openWindow(p);
@@ -161,7 +163,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       if (await again.getByRole('tab', { name: 'Stock pictures' }).count()) throw Error('The organisation’s rule did not take stock away');
       const ask = (pg) => pg.evaluate(async () => { const { httpsCallable } = await import('/test/mock/functions.ts'); try { await httpsCallable({}, 'stockSearch')({ words: 'rain', page: 1, kind: 'all' }); return 'answered'; } catch (e) { return e.code; } });
       if (await ask(p) !== 'functions/permission-denied') throw Error('The callable answered although the rule is off');
-      const l = await session(b, { as: 'learner' });
+      const l = await session(b, { as: 'Mia' });
       await PUT(l.p, 'admin/stock', KEYED);
       if (await ask(l.p) !== 'functions/permission-denied') throw Error('The callable answered a learner');
       s.errors.push(...l.errors);
