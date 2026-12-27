@@ -1,0 +1,284 @@
+import { useEffect, useRef, type RefObject } from 'react';
+import { E, T, lessMotion } from './motion';
+
+/* Fingers on the page, one way everywhere. Mouse and keyboard are left alone: each of these only adds to a button.
+
+     swipe(el, …)      one finger along (axis 'x') or down (axis 'y'); what it moves follows, and can be let go
+     pinch(el, …)      two fingers: zoom about the point between them, and move about; the last finger may go on moving
+     doubleTap(el, …)  two quick taps in one place
+     carry(e, …)       from onPointerDown: a thing is picked up, goes with the finger and is put down on a place.
+                       With `hold` it is picked up after that long (a line of a list), so a quick move still scrolls
+     glide(el, …)      from where the finger left it to where it belongs; with less motion it is there at once
+     useBackCloses()   the phone's Back closes what is open over the page, not the page
+
+   The first four give back a function that takes them away. In React: useEffect(() => swipe(ref.current!, {…}), []).
+   What swipe leaves alone: the screen's edges (Back is the phone's), an up and down scroll, a page made larger, words
+   being chosen, fields, sliders, and anything that says it has gestures of its own: its CSS has a touch-action
+   (none, pan-y …), it scrolls sideways, or it (or something round it) has data-own-touch.
+   data-swiped: this is what the swipe itself moves, so its touch-action is the swipe's. */
+
+export type Way = -1 | 0 | 1;
+type Axis = 'x' | 'y';
+export const EDGE = 24, START = 10;
+
+// ---------------------------------------------------------------- what the numbers mean (tested on their own)
+
+/** Which way a finger is going, once it has gone far enough to say. */
+export const heading = (dx: number, dy: number): Axis | null => (Math.hypot(dx, dy) < START ? null : Math.abs(dx) > Math.abs(dy) * 1.3 ? 'x' : 'y');
+/** The edges of the screen are the phone's own. */
+export const atEdge = (x: number, width: number) => x < EDGE || x > width - EDGE;
+/** What a finger went, or a third of it where there is nothing that way. */
+export const held = (d: number, open: boolean) => (open ? d : d / 3);
+/** Let go: does it go on (which way), or back? A quarter of the way is enough, or a flick. Turning back takes it back. */
+export function letGo(d: number, speed: number, size: number): Way {
+  const way = Math.sign(d) as Way;
+  if (!way || speed * way < -0.15) return 0;
+  return Math.abs(d) >= Math.min(size / 4, 110) || (Math.abs(d) >= 24 && speed * way > 0.35) ? way : 0;
+}
+/** Px a millisecond over the last tenth of a second. */
+export function speedOf(trail: { t: number; d: number }[], now: number): number {
+  const last = trail.at(-1), from = trail.find((p) => now - p.t <= 100);
+  return !last || !from || last.t === from.t ? 0 : (last.d - from.d) / (last.t - from.t);
+}
+type P = { x: number; y: number };
+const middle = (f: P[]) => ({ x: f.reduce((s, p) => s + p.x, 0) / f.length, y: f.reduce((s, p) => s + p.y, 0) / f.length, far: f.length > 1 ? Math.hypot(f[0].x - f[1].x, f[0].y - f[1].y) : 0 });
+/** One step of two fingers: how much larger, about which point, and how far they moved. */
+export function pinchStep(was: P[], now: P[]) {
+  const a = middle(was), b = middle(now);
+  return { scale: a.far > 8 && b.far > 8 && was.length === now.length ? b.far / a.far : 1, x: b.x, y: b.y, dx: b.x - a.x, dy: b.y - a.y };
+}
+
+// ---------------------------------------------------------------- the page
+
+const FIELDS = 'input:not([type=radio], [type=checkbox], [type=button]), textarea, select, [contenteditable="true"], [role=slider], [data-own-touch]';
+const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02;
+/** Something under the finger, inside `root`, that has gestures of its own. */
+export function ownTouch(target: Element | null, root: Element): boolean {
+  if (target?.closest(FIELDS)) return true;
+  for (let el = target; el && el !== root; el = el.parentElement) {
+    const css = getComputedStyle(el);
+    if (!el.hasAttribute('data-swiped') && !/^(auto|manipulation)?$/.test(css.touchAction)) return true;
+    if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(css.overflowX) && css.display !== 'inline') return true;
+  }
+  return false;
+}
+/** The tap a browser may still make of a finger that moved something. */
+function noTap() {
+  const stop = (e: Event) => { e.preventDefault(); e.stopPropagation(); };
+  window.addEventListener('click', stop, true);
+  window.setTimeout(() => window.removeEventListener('click', stop, true), 60);
+}
+const on = (list: [string, (e: never) => void][], to: EventTarget, opts?: AddEventListenerOptions) => {
+  for (const [k, f] of list) to.addEventListener(k, f as EventListener, opts);
+  return () => { for (const [k, f] of list) to.removeEventListener(k, f as EventListener, opts); };
+};
+
+export type SwipeOpts = {
+  axis: Axis;
+  /** Asked as the finger goes down: may this be a swipe now? */
+  may?: (e: PointerEvent) => boolean;
+  /** Is there something that way (1 right or down, -1 left or up)? With nothing there it only gives a little. */
+  can?: (way: 1 | -1) => boolean;
+  /** What follows the finger. */
+  move: (d: number) => void;
+  /** The finger has gone: 1 or -1 it goes on that way, 0 it goes back. `d` is where it was left. */
+  end: (way: Way, d: number) => void;
+};
+export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
+  let id = -1, from = { x: 0, y: 0, t: 0 }, ours = false, d = 0, trail: { t: number; d: number }[] = [], away: (() => void) | null = null;
+  const fingers = new Set<number>();
+  const stop = (way: Way) => { const was = ours; id = -1; ours = false; away?.(); away = null; if (was) { noTap(); o.end(way, d); } };
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y, along = o.axis === 'x' ? dx : dy, can = (n: number) => !!n && (o.can?.(n > 0 ? 1 : -1) ?? true);
+    if (!ours) {
+      const way = heading(dx, dy);
+      if (!way) return;
+      // Another way, a finger that rested first (it is choosing words), or down where only up is: not a swipe.
+      if (way !== o.axis || e.timeStamp - from.t > 450 || window.getSelection()?.isCollapsed === false || (o.axis === 'y' && !can(along))) return stop(0);
+      ours = true;
+      from = { ...from, x: e.clientX, y: e.clientY };
+      return;
+    }
+    d = held(along, can(along));
+    trail = [...trail, { t: e.timeStamp, d }].slice(-12);
+    o.move(d);
+  };
+  const up = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (e.pointerId !== id) return;
+    const size = o.axis === 'x' ? el.offsetWidth : el.offsetHeight, open = !d || (o.can?.(d > 0 ? 1 : -1) ?? true);
+    stop(e.type === 'pointercancel' || !open ? 0 : letGo(d, speedOf(trail, e.timeStamp), size));
+  };
+  const down = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear();
+    fingers.add(e.pointerId);
+    if (fingers.size > 1) return stop(0); // two fingers are a pinch
+    if (e.defaultPrevented || zoomed() || (o.axis === 'x' && atEdge(e.clientX, window.innerWidth)) || ownTouch(e.target as Element, el) || o.may?.(e) === false) return;
+    id = e.pointerId; from = { x: e.clientX, y: e.clientY, t: e.timeStamp }; d = 0; trail = []; ours = false;
+    away = on([['pointermove', move], ['pointerup', up], ['pointercancel', up]], window);
+  };
+  // Once it is ours the browser doesn't scroll with it.
+  const guard = (e: TouchEvent) => { if (ours && e.cancelable) e.preventDefault(); };
+  // Up and down stay the browser's. A page somebody made larger is moved about with one finger, so not then.
+  const was = el.style.touchAction, own = getComputedStyle(el).touchAction === 'none';
+  const allow = () => { if (o.axis === 'x' && !own) el.style.touchAction = zoomed() ? was : 'pan-y pinch-zoom'; };
+  allow();
+  const offs = [on([['pointerdown', down]], el), on([['pointerup', (e: PointerEvent) => fingers.delete(e.pointerId)], ['pointercancel', (e: PointerEvent) => fingers.delete(e.pointerId)]], window), on([['touchmove', guard]], el, { passive: false }), window.visualViewport ? on([['resize', allow]], window.visualViewport) : () => {}];
+  return () => { stop(0); offs.forEach((f) => f()); if (o.axis === 'x' && !own) el.style.touchAction = was; };
+}
+
+export type PinchOpts = { may?: () => boolean; start?: () => void; move: (step: ReturnType<typeof pinchStep>) => void; end?: () => void };
+export function pinch(el: HTMLElement, o: PinchOpts): () => void {
+  const fingers = new Map<number, P>();
+  let going = false;
+  const down = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2 && !going && o.may?.() !== false) { going = true; o.start?.(); }
+  };
+  const move = (e: PointerEvent) => {
+    if (!fingers.has(e.pointerId)) return;
+    const was = [...fingers.values()];
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (going) o.move(pinchStep(was, [...fingers.values()]));
+  };
+  const up = (e: PointerEvent) => { if (fingers.delete(e.pointerId) && going && !fingers.size) { going = false; noTap(); o.end?.(); } };
+  const guard = (e: TouchEvent) => { if ((going || e.touches.length > 1) && o.may?.() !== false && e.cancelable) e.preventDefault(); };
+  const offs = [on([['pointerdown', down]], el, { capture: true }), on([['pointermove', move], ['pointerup', up], ['pointercancel', up]], window), on([['touchmove', guard]], el, { passive: false })];
+  return () => offs.forEach((f) => f());
+}
+
+export function doubleTap(el: HTMLElement, then: (x: number, y: number) => void): () => void {
+  let from = { x: 0, y: 0, t: 0 }, last = { x: 0, y: 0, t: 0 }, alone = true;
+  const down = (e: PointerEvent) => { if (e.pointerType !== 'touch') return; alone = e.isPrimary; from = { x: e.clientX, y: e.clientY, t: e.timeStamp }; };
+  const up = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch' || !alone || e.timeStamp - from.t > 300 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > START) return;
+    if (e.timeStamp - last.t < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 32) { last.t = 0; then(e.clientX, e.clientY); } else last = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  };
+  return on([['pointerdown', down], ['pointerup', up]], el);
+}
+
+export type CarryOpts = {
+  /** The places it can be put down on: a selector. The one under the finger has data-over. */
+  onto: string;
+  /** Only places in here (the task, the question). */
+  within?: Element | null;
+  /** Picked up. */
+  start?: () => void;
+  /** Put down: on a place, or on none of them (null). */
+  drop: (place: HTMLElement | null) => void;
+  hold?: number;
+};
+/** From onPointerDown, for a finger only. What can be carried straight away needs `touch-action: none` in its CSS. */
+export function carry(e: { nativeEvent: PointerEvent; currentTarget: EventTarget }, o: CarryOpts) {
+  const ev = e.nativeEvent, el = e.currentTarget as HTMLElement;
+  if (ev.pointerType !== 'touch' || !ev.isPrimary || ev.clientX < 8 || ev.clientX > window.innerWidth - 8) return;
+  const x0 = ev.clientX, y0 = ev.clientY, id = ev.pointerId, native = el.draggable;
+  let ready = !o.hold, ghost: HTMLElement | null = null, over: HTMLElement | null = null, x = x0, y = y0, frame = 0;
+  el.draggable = false; // the browser's own dragging would take the finger away
+  const box = scrollerOf(el);
+  const look = () => {
+    ghost!.style.translate = `${x - x0}px ${y - y0}px`;
+    const at = document.elementFromPoint(x, y)?.closest<HTMLElement>(o.onto) ?? null, place = at && (!o.within || o.within.contains(at)) ? at : null;
+    if (place !== over) { over?.removeAttribute('data-over'); place?.setAttribute('data-over', ''); over = place; }
+  };
+  // Near the top or the bottom, the page comes along.
+  const along = () => {
+    const r = box === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : box.getBoundingClientRect(), top = Math.max(0, r.top), end = Math.min(window.innerHeight, r.bottom);
+    const by = y < top + 64 ? -Math.min(12, (top + 64 - y) / 4) : y > end - 72 ? Math.min(12, (y - end + 72) / 4) : 0;
+    if (by) { box.scrollTop += by; look(); }
+    frame = requestAnimationFrame(along);
+  };
+  const lift = () => {
+    const r = el.getBoundingClientRect();
+    ghost = el.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('id'); ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('data-carried', ''); ghost.classList.add('is-carried');
+    // Beside the thing itself, so it is dressed the same.
+    (el.closest('.task-body') ?? document.body).append(ghost);
+    Object.assign(ghost.style, { position: 'fixed', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, margin: '0', zIndex: '1000', pointerEvents: 'none' });
+    const g = ghost.getBoundingClientRect();
+    ghost.style.left = `${2 * r.left - g.left}px`; ghost.style.top = `${2 * r.top - g.top}px`;
+    el.setAttribute('data-lifted', '');
+    navigator.vibrate?.(8);
+    o.start?.();
+    frame = requestAnimationFrame(along);
+  };
+  const move = (m: PointerEvent) => {
+    if (m.pointerId !== id) return;
+    x = m.clientX; y = m.clientY;
+    if (!ghost) {
+      if (Math.hypot(x - x0, y - y0) < 6) return;
+      if (!ready) return finish(); // it was a scroll
+      lift();
+    }
+    look();
+  };
+  const finish = (place?: HTMLElement | null) => {
+    window.clearTimeout(timer); cancelAnimationFrame(frame); offs.forEach((f) => f());
+    if (native) el.draggable = true;
+    over?.removeAttribute('data-over'); el.removeAttribute('data-lifted');
+    if (!ghost) return;
+    const g = ghost;
+    noTap();
+    if (place) g.remove(); else glide(g, { from: { translate: g.style.translate }, to: { translate: '0px 0px' } }, () => g.remove());
+    o.drop(place ?? null);
+  };
+  const timer = o.hold ? window.setTimeout(() => { ready = true; lift(); look(); }, o.hold) : 0;
+  const offs = [
+    on([['pointermove', move], ['pointerup', (m: PointerEvent) => { if (m.pointerId === id) finish(over); }], ['pointercancel', (m: PointerEvent) => { if (m.pointerId === id) finish(); }]], window),
+    on([['touchmove', (m: TouchEvent) => { if (ready && m.cancelable) m.preventDefault(); }]], el, { passive: false }),
+    on([['contextmenu', (m: Event) => { m.preventDefault(); m.stopPropagation(); }]], window, { capture: true }),
+  ];
+}
+function scrollerOf(el: Element): Element {
+  for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+  return document.scrollingElement ?? document.documentElement;
+}
+
+/** What the finger let go of goes on to its place, in the app's own time. Nothing stays behind on it. */
+export function glide(el: HTMLElement, { from, to, time = T.move }: { from: Keyframe; to: Keyframe; time?: number }, then?: () => void) {
+  if (lessMotion(el) || !el.animate) return void then?.();
+  const run = el.animate([from, to], { duration: time, easing: E.out, fill: 'forwards' });
+  // A hidden page plays nothing: what comes next never waits for it.
+  let done = false;
+  const end = () => { if (done) return; done = true; then?.(); run.cancel(); };
+  run.onfinish = end;
+  window.setTimeout(end, time + 120);
+}
+
+/** Back closes what is open (a picture, a sheet) and leaves the page where it is. Closed another way, its step in the
+    browser's history goes too. One step serves one after another (the next picture). */
+export function useBackCloses(open: boolean, close: () => void) {
+  const now = useRef(close);
+  now.current = close;
+  useEffect(() => {
+    if (!open) return;
+    backUsers++;
+    if (!history.state?.over) history.pushState({ ...(history.state ?? {}), over: 1 }, '');
+    let gone = false;
+    const pop = () => { if (!history.state?.over) { gone = true; now.current(); } };
+    window.addEventListener('popstate', pop);
+    return () => {
+      window.removeEventListener('popstate', pop);
+      backUsers--;
+      if (!gone) window.setTimeout(() => { if (!backUsers && history.state?.over) history.back(); }, 0);
+    };
+  }, [open]);
+}
+let backUsers = 0;
+
+/** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */
+export const byTouch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
+/** swipe() for a component: the newest answers are always the ones asked. */
+export function useSwipe(ref: RefObject<HTMLElement>, on: boolean, o: SwipeOpts, again?: unknown) {
+  const now = useRef(o);
+  now.current = o;
+  useEffect(() => {
+    if (!on || !ref.current) return;
+    return swipe(ref.current, { axis: now.current.axis, may: (e) => now.current.may?.(e) ?? true, can: (w) => now.current.can?.(w) ?? true, move: (d) => now.current.move(d), end: (w, d) => now.current.end(w, d) });
+  }, [ref, on, again]); // eslint-disable-line react-hooks/exhaustive-deps
+}

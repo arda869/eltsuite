@@ -289,11 +289,11 @@ export function LiveDock({ className = '', children }: { className?: string; chi
   useLayoutEffect(() => {
     const el = ref.current, column = el?.parentElement;
     if (!el || !column) return;
-    const measure = () => column.style.setProperty('--live-h', `${el.offsetHeight}px`);
+    const measure = () => { column.style.setProperty('--live-h', `${el.offsetHeight}px`); column.style.setProperty('--live-w', `${el.offsetWidth}px`); };
     const watch = new ResizeObserver(measure);
     watch.observe(el);
     measure();
-    return () => { watch.disconnect(); column.style.removeProperty('--live-h'); };
+    return () => { watch.disconnect(); column.style.removeProperty('--live-h'); column.style.removeProperty('--live-w'); };
   }, []);
   return <div ref={ref} className={'live-float' + (className ? ' ' + className : '')}>{children}</div>;
 }

@@ -186,6 +186,7 @@ html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-h
 .fl-in.ok { border-color: var(--right); color: var(--right); background: color-mix(in srgb, var(--right) 12%, var(--paper)); } .fl-in.no { border-color: var(--wrong); color: var(--ink); background: color-mix(in srgb, var(--wrong) 10%, var(--paper)); }
 .fl-hear { display: inline-flex; align-items: center; gap: 12px; }
 .fl-big-say { display: grid; place-items: center; width: 64px; height: 64px; border: 0; border-radius: 999px; background: var(--accent-strong, var(--accent)); color: #fff; cursor: pointer; transition: transform var(--t-show) var(--e-move); } .fl-big-say:active { transform: scale(0.94); }
+.fl-flip { position: relative; }
 .fl-flip .fc.big { --fc-w: min(640px, calc(100vw - 48px)); --fc-h: min(400px, 52vh); }
 .fl-q .st-options { width: 100%; } .fl-q .st-opt { min-height: 56px; font-size: 16px; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .fl-foot { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; }
