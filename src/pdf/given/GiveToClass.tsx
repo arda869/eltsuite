@@ -25,7 +25,7 @@ export function GiveToClass({ fileId, title, cls, onBack, onGiven }: { fileId: s
         setBusy('Telling your learners…');
         const told = await sendEach(dir.me, learners, () => placeCard({ kind: 'lesson', title, to: `/class/${cls.id}/lesson/${itemId}` }, dir.me, say.trim() || `I’ve given you a PDF: ${title}.`)).catch(() => null);
         const missed = told ? told.failed.length + told.notAllowed.length : learners.length;
-        if (missed) said += ` We couldn’t send ${missed === learners.length ? 'the message' : `the message to ${shownPlural(missed, 'learner')}`}, but it’s on their Home page.`;
+        if (missed) said += ` We couldn’t send ${missed === learners.length ? 'the message' : `the message to ${shownPlural(missed, 'learner')}`}, but the PDF is on every learner’s Home page.`;
       }
       onGiven(said);
     } catch (e) { console.error('give', e); setError(whyNotGiven(e)); setBusy(''); }
@@ -43,7 +43,7 @@ export function GiveToClass({ fileId, title, cls, onBack, onGiven }: { fileId: s
         <label className="field"><span>Hand in by</span><input type="date" min={today()} max="2099-12-31" value={due} disabled={!!busy} onChange={(e) => setDue(e.target.value)} /></label>
         <p className="hint">Your answers aren’t in the copies. Your own PDF doesn’t change, and learners can’t see each other’s answers.</p>
       </div>
-      {messages && <label className="s2-check"><input type="checkbox" checked={tell} disabled={!!busy} onChange={(e) => setTell(e.target.checked)} />Send it in Messages<span className="s2-msg">in your own chat with each of them</span></label>}
+      {messages && <label className="s2-check"><input type="checkbox" checked={tell} disabled={!!busy} onChange={(e) => setTell(e.target.checked)} />Send the PDF in Messages<span className="s2-msg">in your chat with each learner</span></label>}
     </Window>
   );
 }

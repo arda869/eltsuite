@@ -42,7 +42,7 @@ export function HeaderPanel({ header = {}, set, pages, edges, onClose }: { heade
   const gone = whyNot(noRoom(header, pages, edges), pages.length);
   return (
     <Panel icon="header" title="Header and footer" onClose={onClose} foot={hasHeader(header) && <button type="button" className="btn small-btn" onClick={() => set(undefined)}>Remove the header and footer</button>}>
-      <p className="pds-lead">What you choose shows on the pages as you choose it. The PDF underneath isn’t changed.</p>
+      <p className="pds-lead">The pages show your choices straight away. The PDF underneath doesn’t change.</p>
       <h3>At the top</h3>
       <Switch label="A line for the name" on={!!header.name} set={(name) => put({ name })} />
       <label className="pds-f"><span>Class</span><input value={cls} maxLength={60} placeholder="B1 Evening" onChange={(e) => setCls(e.target.value)} onBlur={() => cls !== (header.cls ?? '') && put({ cls })} onKeyDown={(e) => e.key === 'Enter' && put({ cls })} /></label>

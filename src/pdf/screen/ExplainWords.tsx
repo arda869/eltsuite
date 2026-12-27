@@ -105,23 +105,23 @@ export function ExplainPanel({ s, words, gaps, cur, many, onClose }: { s: Explai
   return (
     <Panel icon="words" title="Explain words" onClose={onClose} foot={<>
       {missing > 0 && s.ready.length > 0 && <p className="sv-n">{missing === 1 ? 'One word has no meaning yet, so it stays' : `${missing} words have no meaning yet, so they stay`} off the page.</p>}
-      <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put them on the page'}</button>
+      <button type="button" className="btn primary" disabled={!s.ready.length || !s.changed || s.busy} onClick={() => void s.save()}>{s.busy ? 'Finding the room…' : s.on ? 'Save the changes' : 'Put the words on the page'}</button>
     </>}>
-      <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see it in every copy.</p>
-      <div className="pds-f"><span>Where they go</span><Seg label="Where they go" value={s.how} set={s.setHow} options={[{ k: 'foot', label: 'Foot of the page' }, { k: 'end', label: 'A page at the end' }]} /></div>
-      {lost.length > 0 && <p className="pte-warn" role="status">The words on {say(lost)} aren’t on the paper now, because the page was turned. Save them again and we’ll find the room.</p>}
+      <p className="pds-lead">Click a word on the page and write a short meaning. Your learners see the meaning in every copy.</p>
+      <div className="pds-f"><span>Where the words go</span><Seg label="Where the words go" value={s.how} set={s.setHow} options={[{ k: 'foot', label: 'Foot of the page' }, { k: 'end', label: 'A page at the end' }]} /></div>
+      {lost.length > 0 && <p className="pte-warn" role="status">The words on {say(lost)} aren’t on the paper now, because the page was turned. Save the words again and we’ll find the room.</p>}
       <ul className="wds-list" ref={box}>
         {sorted.map((n) => s.list.filter((x) => x.page === n).map((x, i) => (
           <li key={x.id} data-word={x.id}>
             {many && i === 0 && <span className="wds-page">Page {n + 1}</span>}
             <span className="pds-row"><input value={x.word} maxLength={60} aria-label="Word" placeholder="Word" onChange={(e) => set(x.id, { word: e.target.value })} /><button type="button" className="pds-ib" title="Remove" aria-label={`Remove ${x.word || 'this word'}`} onClick={() => s.setList((l) => l.filter((y) => y.id !== x.id))}><Ic n="close" size={16} /></button></span>
-            <input value={x.meaning} maxLength={160} aria-label={`Meaning of ${x.word || 'this word'}`} placeholder="What it means" onChange={(e) => set(x.id, { meaning: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur(); }} />
+            <input value={x.meaning} maxLength={160} aria-label={`Meaning of ${x.word || 'this word'}`} placeholder="Meaning" onChange={(e) => set(x.id, { meaning: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur(); }} />
           </li>
         )))}
       </ul>
       <button type="button" className="btn sm" onClick={() => s.add(cur, '')}><Ic n="plus" size={16} /> Add a word</button>
       {told.length > 0 && <p className="pte-warn" role="status">{told.map((x) => `“${x.word}”`).join(', ')} {told.length === 1 ? 'is' : 'are'} also the answer to a gap, so learners would see {told.length === 1 ? 'it' : 'them'} here.</p>}
-      {s.on && <button type="button" className="btn link" disabled={s.busy} onClick={() => void s.clear()}>Remove them all from the page</button>}
+      {s.on && <button type="button" className="btn link" disabled={s.busy} onClick={() => void s.clear()}>Remove all the words from the page</button>}
     </Panel>
   );
 }

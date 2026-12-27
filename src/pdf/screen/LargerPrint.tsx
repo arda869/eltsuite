@@ -23,7 +23,7 @@ export function LargerPanel({ s, title, onClose }: { s: LargerState; title: stri
       <p className="sv-n" role="status">{o && !s.busy ? <><b>{o.sizes.length} {o.sizes.length === 1 ? 'page' : 'pages'} of {o.paper.toUpperCase()}</b>{o.from ? <>. Most words are {pt(o.from)} pt in the PDF and {pt(o.to)} pt here.</> : null}</> : 'Making the words larger…'}</p>
       <span className="pds-two"><button type="button" className="btn primary" disabled={off} onClick={() => printMade(() => o!.bytes)}><Ic n="print" size={16} /> Print</button><button type="button" className="btn" disabled={off} onClick={() => savePdf(o!.bytes, `${title} (larger print)`)}><Ic n="download" size={16} /> Download</button></span>
     </>}>
-      <p className="pds-lead">A copy with bigger words, for learners who need it. Your PDF isn’t changed.</p>
+      <p className="pds-lead">A copy with bigger words, for learners who need larger print. Your PDF isn’t changed.</p>
       <div className="pds-f"><span>Paper</span><Seg label="Paper" value={s.paper} set={s.setPaper} options={[{ k: 'a4', label: 'A4, more pages' }, { k: 'a3', label: 'A3' }]} /></div>
       {s.paper === 'a4' ? <><div className="pds-f"><span>How much bigger</span><Seg label="How much bigger" value={s.k} set={s.setK} options={[{ k: '1.25', label: 'A quarter' }, { k: '1.5', label: 'Half' }, { k: '2', label: 'Double' }]} /></div>
         <p className="hint">Pages are divided only where they are white, and read in the same order. The line at the foot of each page is left out, and the new pages are numbered.</p></>

@@ -87,7 +87,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
   return (
     <div className="arr" role="region" aria-label="Arrange pages">
       <div className="arr-bar" role="toolbar" aria-label="What to do with the chosen pages">
-        <span className="arr-say"><b>{S.length ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (S.length ? 'Drag to move, or choose what to do' : 'Drag a page to move it, or click to choose it')}</span></span>
+        <span className="arr-say"><b>{S.length ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (S.length ? 'Drag to move, or choose what to do' : 'Drag a page to another place, or click a page to choose it')}</span></span>
         {([['left', 'Turn left', () => turn(-1)], ['right', 'Turn right', () => turn(1)], ['copy', 'Copy', copy], ['save', 'Save as a new PDF', () => save(S)], ['unit', 'Name as a unit', name], ['bin', 'Delete', del]] as const).map(([n, l, f]) => <button key={n} type="button" className="btn small-btn" disabled={!S.length || !!busy} aria-label={`${l}${S.length ? `: ${say(S)}` : ''}`} data-tip={l} onClick={f}><Ic n={n} size={16} /><span>{l}</span></button>)}
         <button type="button" className="btn small-btn primary" onClick={onClose}>Done</button>
       </div>
@@ -129,7 +129,7 @@ export function AddPages({ me, fileId, count, pick, run, busy, onClose }: { me: 
   const put = async (bytes: Uint8Array, pages: number[]) => { if (await run({ kind: 'insert', after, bytes, pages }, 'Adding pages…')) setFrom(null); };
   return (
     <Panel icon="plus" title="Add pages" onClose={onClose}>
-      <p className="pds-lead">New pages go {where}.{!pick.length && ' Choose a page first to put them after it.'}</p>
+      <p className="pds-lead">New pages go {pick.length ? where : 'at the end, or after the page you choose'}.</p>
       <button type="button" className="btn pds-big" disabled={!!busy || !!say} onClick={() => file.current?.click()}><Ic n="file" /> Choose a PDF</button>
       {say && <p className="hint" role="status">{say}</p>}
       {error && <p className="error" role="alert">{error}</p>}

@@ -65,7 +65,7 @@ export function CopiesPanel({ c, title, count, titles, me, onClose }: { c: Copie
       {c.why.map((t) => <p key={t} className="pte-warn" role="status">{t}</p>)}
       <h3>Pages in the learner’s copy</h3>
       {Array.from({ length: count }, (_, i) => <Switch key={i} label={`Page ${i + 1}`} hint={c.notes.includes(i) ? `${titles[i]} · for teachers` : titles[i]} on={!c.gone.includes(i)} disabled={!c.gone.includes(i) && c.gone.length >= count - 1} set={(v) => c.setGone(v ? c.gone.filter((x) => x !== i) : [...c.gone, i])} />)}
-      <p className="hint">The learner’s copy is a file of its own. The answers and your notes aren’t anywhere in it.</p>
+      <p className="hint">The learner’s copy is a file of its own. The copy has no answers and none of your notes.</p>
       {adding && c.out && <AddToLesson me={me} bytes={c.out.learner.bytes} sizes={c.out.learner.sizes} title={title} boxes={c.boxes} onClose={() => setAdding(false)} />}
     </Panel>
   );

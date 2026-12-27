@@ -79,13 +79,13 @@ export async function givenToClass(s, base, axe, found) {
   await who('Mia').click(); const over = p.locator('.gv-over'); await over.locator('.pdf-page[data-drawn="1"]').first().waitFor({ timeout: 60000 }); assert.match(await over.innerText(), /Istanbul/); assert.equal(await over.locator('.gv-ink path').count(), 2); await shot(p, 'b3-learners');
   if (axe) await axe(p, 'PDF: a learner’s copy', found);
   await p.getByRole('button', { name: /Mark Mia/ }).click(); const box = await over.locator('.pdf-pagewrap').first().boundingBox(), Q = (x, y) => [box.x + box.width * x, box.y + box.height * y];
-  await p.getByText('Mia sees your marks when you give it back.').waitFor();
+  await p.getByText('Mia sees your marks when you give the copy back.').waitFor();
   await line(p, [Q(.3, .2), Q(.33, .215), Q(.37, .2)]); await p.getByRole('button', { name: 'Tick' }).click(); await p.mouse.click(...Q(.62, .23)); await p.getByRole('button', { name: 'Cross' }).click(); await p.mouse.click(...Q(.62, .19));
   await until(async () => await over.locator('.gv-ink path').count() === 5, 'three red marks'); await shot(p, 'b4-red-pen');
   if (axe) await axe(p, 'PDF: the red pen', found);
   await p.waitForTimeout(1500); assert.equal(await mia.locator('.gv-ink path').count(), 2, 'Mia doesn’t see them yet');
-  await p.getByRole('button', { name: 'Give it back to Mia' }).click(); await p.getByRole('button', { name: 'Given back to Mia' }).waitFor();
-  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given this back/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back');
+  await p.getByRole('button', { name: 'Give the copy back to Mia' }).click(); await p.getByRole('button', { name: 'Given back to Mia' }).waitFor();
+  await until(async () => await mia.locator('.gv-ink path').count() === 5, 'now she does'); await mia.getByText(/given your PDF back/).waitFor(); await mia.bringToFront(); await shot(mia, 'c4-given-back');
   await p.bringToFront(); await p.getByRole('button', { name: 'My PDF' }).click(); await over.waitFor({ state: 'detached' }); assert.equal(await p.locator('.pdf-box').count(), 7, 'the teacher’s own PDF is as it was');
   return known(s);
 }

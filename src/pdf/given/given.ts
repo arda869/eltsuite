@@ -48,7 +48,7 @@ export async function giveToClass(fileId: string, classId: string, ask: { title:
   }
 }
 /** Why it wasn't given, in the server's own words when it had some. */
-export const whyNotGiven = (e: unknown) => (/(failed-precondition|permission-denied|invalid-argument)$/.test((e as { code?: string })?.code ?? '') && / /.test((e as Error).message) ? (e as Error).message : 'We couldn’t give it to the class just now. Check your connection and try again. Your PDF is safe.');
+export const whyNotGiven = (e: unknown) => (/(failed-precondition|permission-denied|invalid-argument)$/.test((e as { code?: string })?.code ?? '') && / /.test((e as Error).message) ? (e as Error).message : 'We couldn’t give the PDF to the class just now. Check your connection and try again. Your PDF is safe.');
 
 /** Everybody's answers to one given PDF, for the class's teachers. */
 export function useGivenAnswers(g: Given | null): AnswerDoc[] | null {

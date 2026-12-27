@@ -6,7 +6,7 @@ type More = Go & { icon: IconName; say: string };
 export function PrintPanel({ print, download, more, answers, onClose }: { print: Go; download: Go; more: More[]; /** There are answers to leave in or out. */ answers?: { on: boolean; set: (v: boolean) => void }; onClose: () => void }) {
   return (
     <Panel icon="print" title="Print or download" onClose={onClose}>
-      <p className="pds-lead">The whole PDF, with everything you’ve added to it.</p>
+      <p className="pds-lead">The whole PDF, with everything you’ve added.</p>
       <button type="button" className="btn primary pds-big" disabled={print.disabled} onClick={print.run}><Ic n="print" /> {print.label}</button>
       <button type="button" className="btn pds-big" disabled={download.disabled} onClick={download.run}><Ic n="download" /> {download.label}</button>
       {answers && <Switch label="With the answer key" hint="Shows on your screen too" on={answers.on} set={answers.set} />}

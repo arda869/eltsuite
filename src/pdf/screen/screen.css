@@ -346,6 +346,9 @@ span.item-undrawn { display: inline-block; }
   .qb-zoom, .qb-add span { display: none; }
   .qb-sep { margin: 0 4px; }
   .qb-i, .qb-t, .qb-add { flex: none; }
+  /* Add is always in reach: the other tools go under it as the row is moved. */
+  .qb-t.on { width: 44px; padding: 0; } .qb-t.on span { display: none; }
+  .pds-quick .qb-add { position: sticky; right: 0; z-index: 2; margin-left: 4px; justify-content: center; box-shadow: 0 0 0 1px var(--pds-line), -10px 0 10px -2px var(--tools-pill, #f6eae8); }
   .pds-body { flex-direction: column; gap: 0; }
   .pds-stage { border-radius: 0; }
   .pds .pdff-page { padding: 12px; }

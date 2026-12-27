@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 // The small parts every PDF tool shares: its icon, its panel on the right, a switch and a choice of a few.
 
 export const ICON = {
+  ask: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.7 9.6a2.4 2.4 0 1 1 3.500 2.200c-.8.4-1.200.9-1.200 1.700v.4M12 16.800v.01', shapes: 'M4 4.500h8.500V13H4zM15.500 10a5 5 0 1 1-5 6',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11', redo: 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   select: 'M4 4l6.5 15 2.2-6.3L19 10.5zM15.5 17.5v.01', mark: 'm9 15 3.5 1 7-7.5-4-4L8 12zM9 15l-1.5-3M9 15l-3 3h3.5M4 21h9', draw: 'M5 19l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L9 17.5zM14.5 6l3 3',
   text: 'M5 7V4.5h14V7M12 4.5v15M9 19.5h6', comment: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-8l-4 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9h8M8 12h5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14',

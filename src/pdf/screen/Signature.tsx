@@ -61,7 +61,7 @@ export function SignatureWindow({ uid, name, onAdd, onClose }: { uid: string; na
       if (!s) return setBusy(false);
       if (keep) await setDoc(place(uid), { ...s, at: Date.now() });
       onAdd(s);
-    } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature just now. Check your connection and try again, or turn off “Keep it for next time”.'); }
+    } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature just now. Check your connection and try again, or turn off “Keep the signature for next time”.'); }
   };
   return (
     <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Put it on the page'}</button></>}>
@@ -75,8 +75,8 @@ export function SignatureWindow({ uid, name, onAdd, onClose }: { uid: string; na
           {!lines.length && <span aria-hidden="true">Write here</span>}
           <button type="button" className="btn link small" disabled={!lines.length} onClick={() => setLines([])}>Start again</button>
         </div> : <label className="sgn-type"><span>Your name</span><input className="input" value={typed} maxLength={60} autoFocus onChange={(e) => setTyped(e.target.value)} /></label>}
-        <Switch label="Keep it for next time" hint="In your account. Only you can use it from there." on={keep} set={setKeep} />
-        <p className="hint">Everyone who can open this PDF can see your signature on it.</p>
+        <Switch label="Keep the signature for next time" hint="We save your signature in your account. Only you can use the saved signature." on={keep} set={setKeep} />
+        <p className="hint">Everyone who can open this PDF can see your signature.</p>
       </div>
     </Window>
   );

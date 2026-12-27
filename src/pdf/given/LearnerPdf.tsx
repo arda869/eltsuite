@@ -60,7 +60,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   const [hand, setHand] = useState<PenHand>({ tool: null, colour: 'yellow', thick: 1 }), back = useRef<Line[][]>([]);
   const base = useMemo(() => ({ learnerUid: uid, learnerId, itemId: item.id, taskId }), [uid, learnerId, item.id, taskId]);
   const saves = useMemo(() => new ResponseSaveQueue(`${classId}:${item.id}:${uid}`, (b, value, change) => saveChanged(classId, b, value, change), () => tick((n) => n + 1), localStorage, serverNow,
-    () => void tell('You also changed some answers on another device. We kept those.')), [classId, item.id, uid]);
+    () => void tell('You also changed some answers on another device. We kept the answers from the other device.')), [classId, item.id, uid]);
   useEffect(() => {
     saves.activate();
     const on = () => { tick((n) => n + 1); saves.reconnect(); }, off = () => tick((n) => n + 1);
@@ -96,15 +96,15 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
   const status = saves.status(taskId), stuck = status === 'error' || status === 'waiting';
   const handIn = async () => {
     if (busy) return;
-    if (answered < of && !(await ask(`${of - answered} not answered. Hand it in now? You can’t change your answers after that.`, { ok: 'Hand in', cancel: 'Keep working', danger: false }))) return;
-    if (answered >= of && !(await ask('Hand it in now? You can’t change your answers after that.', { ok: 'Hand in', cancel: 'Keep working', danger: false }))) return;
+    if (answered < of && !(await ask(`${of - answered} not answered. Hand in your work now? You can’t change your answers after you hand it in.`, { ok: 'Hand in', cancel: 'Keep working', danger: false }))) return;
+    if (answered >= of && !(await ask('Hand in your work now? You can’t change your answers after you hand it in.', { ok: 'Hand in', cancel: 'Keep working', danger: false }))) return;
     setBusy(true); setError(''); setHand((h) => ({ ...h, tool: null }));
     try {
-      if (!(await saves.flush(taskId))) return setError('Your answers are still on this device. Check your connection, then hand it in again.');
+      if (!(await saves.flush(taskId))) return setError('Your answers are still on this device. Check your connection, then choose Hand in again.');
       setRight((await assessTask(classId, item.id, taskId)).right ?? {});
     } catch (e) {
       console.error(e);
-      setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand it in just now. Your answers are saved. Check your connection and try again.');
+      setError((e as { code?: string }).code?.endsWith('failed-precondition') ? 'There is nothing to hand in yet. Write an answer first.' : 'We couldn’t hand in your work just now. Your answers are saved. Check your connection and try again.');
     } finally { setBusy(false); }
   };
   const th = theme(c?.themeColor), closed = item.locked || task?.locked;
@@ -118,7 +118,7 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
         <h1 className="sr-only">{item.title}</h1>
         <header className="gv-head">
           <div className="gv-what">
-            <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read this. You can highlight it and draw on it.')}</strong>
+            <strong>{item.givenPdf!.say || (of ? 'Write your answers on the page.' : 'Read the PDF. You can highlight words and draw on the pages.')}</strong>
             {item.due && <span className={!done && item.due < serverNow() ? 'late' : ''}>{done ? 'Handed in' : `Hand in by ${day(item.due)}`}</span>}
           </div>
           {!done && !closed && loaded && <div className="gv-tools" role="toolbar" aria-label="Tools">
@@ -136,10 +136,10 @@ export function GivenPdfLearner({ c, item }: { c: ClassDoc | null; item: Item })
           {hand.tool === 'pen' && <Seg label="Thickness" value={String(hand.thick)} set={(v) => setHand((h) => ({ ...h, thick: Number(v) }))} options={[{ k: '0.6', label: 'Thin' }, { k: '1', label: 'Medium' }, { k: '2', label: 'Thick' }]} />}
           <span className="hint">To move the page, choose Write.</span>
         </div>}
-        {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers just now. They are still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
-        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given this back. Their marks are on the page.</p>}
-        {closed ? <div className="ma-empty"><strong>This is closed for now</strong><span className="hint">You can go on when your teacher opens it again. What you wrote is kept.</span></div>
-          : task === null ? <div className="ma-empty"><strong>We couldn’t open this</strong><span className="hint">Go back to Home and open it again.</span></div>
+        {(error || stuck) && <p className="gv-say" role="alert">{error || (status === 'waiting' ? 'You’re offline. Your answers are kept on this device.' : 'We couldn’t save your answers just now. Your answers are still here.')} {stuck && <button type="button" className="btn small-btn" onClick={() => void saves.retry(taskId)}>Try again</button>}</p>}
+        {done && given?.there && <p className="gv-say ok" role="status">Your teacher has given your PDF back. Your teacher’s marks are on the page.</p>}
+        {closed ? <div className="ma-empty"><strong>This PDF is closed for now</strong><span className="hint">You can go on when your teacher opens the PDF again. Your answers are saved.</span></div>
+          : task === null ? <div className="ma-empty"><strong>We couldn’t open this PDF</strong><span className="hint">Go back to Home and open the PDF again.</span></div>
           : !loaded ? <Loader label="Opening your PDF" />
           : <div className="gv-page"><OnPdf.Provider value={over}>
             <TaskRenderer content={task!.content} responses={responses} onChange={change} results={done && right ? asKey(right, responses, task!.content) : null} hideAnswers disabled={done || busy || isProxyTab()} classId={classId} itemId={item.id} taskId={taskId} selfId={learnerId} />
