@@ -673,9 +673,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';
     if (d.expectedModel && d.expectedModel !== model) throw Object.assign(Error('The voice model changed. Reload the available voices.'), { code: 'functions/failed-precondition' });
     if (model.startsWith('eleven_') !== d.voice.startsWith('elevenlabs:') || model.startsWith('gemini-') !== d.voice.startsWith('google:')) throw Error('Choose a voice from the current provider.');
+    if (localStorage.getItem('mockVoiceDelayMs')) await new Promise(r => setTimeout(r, Number(localStorage.getItem('mockVoiceDelayMs'))));
     localStorage.setItem('mockSpeechRequest', JSON.stringify(d));
     localStorage.setItem('mockVoiceCallCount',String(Number(localStorage.getItem('mockVoiceCallCount')||0)+1));
-    if (d.text.includes('FAIL_TEST')) throw Object.assign(Error('We couldn’t make this voice just now.'), { details: { charged: false } });
+    if (d.text.includes('FAIL_TEST') || d.text === localStorage.getItem('mockVoiceFailOn')) throw Object.assign(Error('We couldn’t make this voice just now.'), { details: { charged: false } });
     // One second a line, or as long as the words take when a test needs people over each other.
     const n=localStorage.getItem('mockVoiceByLength')?Math.round(24000*Math.max(0.4,d.text.length/14)):24000,bytes=new Uint8Array(n*2), view=new DataView(bytes.buffer);
     for(let i=0;i<n;i++)view.setInt16(i*2,Math.sin(i/24000*Math.PI*440)*8000,true);
@@ -689,7 +690,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const {messyScript}=await import('../../functions/speech/messy.js');
     return {data:{lines:messyScript(d.rewrite.lines,d.rewrite.keep),by:'ai'}};
   }
-  if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:'Natural conversational English'})),
+  if (name === 'recordingDialogue') return {data:{lines:Array.from({length:d.turns},(_,i)=>({speaker:d.speakers[i%d.speakers.length].id,text:i%2?'Of course. I meant this Friday, not Thursday.':'Sorry, could you clarify which day you mean?',direction:d.name?'':'Natural conversational English'})),
     ...(d.name?{title:'Moving the meeting',people:d.speakers.map((s,i)=>({id:s.id,name:d.name.includes(s.id)?['Alex','Priya','Sam','Maya','Leo','Nina','Tom','Ana'][i]:s.name,voice:i%2?'higher':'lower'}))}:{})}};
   if (name === 'convertVideo') {
     // The stand-in gives back the same file under the name of an MP4, or refuses when a test asks it to.

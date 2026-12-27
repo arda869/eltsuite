@@ -32,5 +32,5 @@ export function Hearing({ s, mode, onMode }: { s: Song; mode: SongMode; onMode: 
     {one && <p className="mks-hint">This song is one track, with no sing-along. <button type="button" className="mks-link" onClick={() => s.asOne(false)}>Make the sing-along</button></p>}
   </div>;
 }
-export const Versions = ({ s }: { s: Song }) => s.work.versions.length > 1 ? <Field label="Version"><NSelect aria-label="Version" value={s.work.at} onChange={(e) => s.patch({ at: Number(e.target.value) })}>{s.work.versions.map((v, i) => <option key={v.id} value={i}>{i + 1}{i === s.work.versions.length - 1 ? ' · newest' : ''}</option>)}</NSelect></Field> : null;
+export const Versions = ({ s }: { s: Song }) => s.work.versions.length > 1 ? <Field label="Version"><NSelect aria-label="Version" value={s.work.at} onChange={(e) => s.choose(Number(e.target.value))}>{s.work.versions.map((v, i) => <option key={v.id} value={i}>{i + 1}{i === s.work.versions.length - 1 ? ' · newest' : ''}</option>)}</NSelect></Field> : null;
 export const Another = ({ s }: { s: Song }) => <AiButton type="button" className="btn" credits={1} disabled={s.busy || !s.wordsReady} onClick={() => void s.run('song')}>Make another version</AiButton>;

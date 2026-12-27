@@ -143,6 +143,8 @@ export function useSong({ keep, step }: { keep: KeptWork; step: (s: Step) => voi
     work, patch, edit, live, doing, making: doing || (live.showing ? kind.current : ''), error, setError, run, version, full, current, stems, urlOf,
     words, wordsReady: !!words && styleReady(work.brief.style),
     blobOf: (mode: SongMode) => version && sounds.get(`${mode}|${version.id}`),
+    /** An earlier version, with the words and settings it was made from. Other words can be put back. */
+    choose: (at: number) => { const w = now.current, b = w.versions[at].brief; patch({ at, brief: { ...b }, before: w.brief.lyrics !== b.lyrics ? { title: w.brief.title, lyrics: w.brief.lyrics } : w.before }); },
     again: () => setAttempt((n) => n + 1),
     asOne: (on: boolean) => patch({ versions: now.current.versions.map((v, i) => (i === now.current.at ? { ...v, asOne: on } : v)) }),
     putBack: () => { const w = now.current; if (w.before) patch({ brief: { ...w.brief, ...w.before }, before: { title: w.brief.title, lyrics: w.brief.lyrics } }); },

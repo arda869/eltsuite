@@ -113,7 +113,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
           <section className="hq-stock-row" aria-labelledby="hq-stock-free">
             <div className="hq-stock-about">
               <h2 id="hq-stock-free">Sounds and music</h2>
-              <p>Sound effects come from our own library and music from Make song. They need no key.</p>
+              <p>Sound effects come from our own library and music from Make a song. They need no key.</p>
             </div>
           </section>
           <p className="hq-stock-safe">

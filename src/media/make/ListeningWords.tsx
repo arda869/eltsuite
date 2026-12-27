@@ -30,6 +30,9 @@ export function Script({ l, at, onAt, onSheet }: { l: Listening; at: string; onA
   useEffect(() => { if (!box.current) return; let w = 0; const o = new ResizeObserver(([e]) => { if (e.contentRect.width !== w) { w = e.contentRect.width; size(); } }); o.observe(box.current); return () => o.disconnect(); }, []);
   // The line being made stays in view.
   useEffect(() => { if (run) boxes.current[run.at]?.closest('.mks-line')?.scrollIntoView({ block: 'nearest' }); }, [run?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A line is moved by dragging its name onto another line, with Alt and the arrows, or with Move up and Move down.
+  const [drag, setDrag] = useState(''), [over, setOver] = useState('');
+  const drop = (id: string) => { const from = work.lines.findIndex((x) => x.id === drag), to = work.lines.findIndex((x) => x.id === id); if (from >= 0 && to >= 0 && from !== to) { const next = work.lines.filter((x) => x.id !== drag); next.splice(to, 0, work.lines[from]); l.setLines(next); } setDrag(''); setOver(''); };
   const focus = (id: string, end = false) => requestAnimationFrame(() => { const el = boxes.current[id]; el?.focus(); const n = end ? el?.value.length ?? 0 : 0; el?.setSelectionRange(n, n); });
   const add = () => { const last = work.lines.at(-1), who = work.people[(work.people.findIndex((p) => p.id === last?.speaker) + 1) % work.people.length], id = newId(); l.setLines([...work.lines, { id, speaker: who.id, text: '', direction: '' }]); onAt(id); focus(id); };
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>, x: SpokenLine, i: number) => {
@@ -51,8 +54,9 @@ export function Script({ l, at, onAt, onSheet }: { l: Listening; at: string; onA
     <div className="mks-script" ref={box} role="group" aria-label="The script">
       {work.lines.map((x, i) => {
         const p = work.people.find((q) => q.id === x.speaker) ?? work.people[0], has = l.takes.has(keyOf(x, l.cast)), now = run?.at === x.id, bad = l.failed[x.id], voiced = has && !!x.text.trim();
-        return <div className={'mks-line' + (at === x.id ? ' on' : '') + (bad ? ' bad' : '')} key={x.id}>
-          <button type="button" className={'kl-who ' + colour(p.id)} aria-label={`Line ${i + 1}, ${p.name || 'no name'}: its settings`} aria-pressed={at === x.id} onClick={() => { onAt(x.id); onSheet?.(); }}>{p.name || 'No name'}</button>
+        return <div className={'mks-line' + (at === x.id ? ' on' : '') + (bad ? ' bad' : '') + (over === x.id && drag !== x.id ? (work.lines.findIndex((y) => y.id === drag) < i ? ' drop-after' : ' drop-before') : '')} key={x.id}
+          onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(x.id); } }} onDrop={(e) => { if (drag) { e.preventDefault(); drop(x.id); } }}>
+          <button type="button" className={'kl-who ' + colour(p.id)} aria-label={`Line ${i + 1}, ${p.name || 'no name'}: its settings`} aria-pressed={at === x.id} draggable={!off && !run} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.text); setDrag(x.id); }} onDragEnd={() => { setDrag(''); setOver(''); }} onClick={() => { onAt(x.id); onSheet?.(); }}>{p.name || 'No name'}</button>
           <textarea aria-label={`Line ${i + 1}`} aria-description={`${p.name}, ${voiced ? 'has a voice' : 'no voice yet'}`} ref={(el) => { boxes.current[x.id] = el; }} rows={1} maxLength={1200} readOnly={off || !!run} value={x.text} placeholder={i ? 'Write the next line…' : 'Write the first line…'} onFocus={() => onAt(x.id)} onChange={(e) => l.change(x.id, { text: e.target.value.replace(/\n/g, ' ') })} onKeyDown={(e) => key(e, x, i)} />
           <span className="mks-end">{now ? <AiMark active size={18} /> : voiced && <button type="button" className="btn mks-ic" aria-label={`${l.playing === x.id ? 'Stop' : 'Play'} line ${i + 1}`} onClick={() => l.playLine(x)}>{l.playing === x.id ? <Stop /> : <PlayIcon />}</button>}</span>
           {bad && <p className="mks-bad" role="alert"><span>Line {i + 1}: {bad}</span>{!run && <AiButton type="button" className="btn" credits={1} disabled={l.busy || l.noVoices} onClick={() => void l.make(x)}>Make this line again</AiButton>}</p>}
@@ -102,6 +106,9 @@ const ACCENTS = ['', 'British (southern England)', 'American (General American)'
 export function VoicesPane({ l, children }: { l: Listening; children?: React.ReactNode }) {
   const { work } = l, [open, setOpen] = useState(''), off = l.busy, colour = coloursOf(work.lines, work.people), back = work.back;
   const warn = back && l.lost > 0, backName = back && back.way !== work.way ? WAY_NAMES[back.way] : 'the voices you had';
+  // The way back is on the screen as soon as it is needed.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (warn) box.current?.scrollIntoView({ block: 'nearest' }); }, [warn, l.lost]);
   return <>
     <Head>Voices</Head>
     {l.voiceState === 'loading' && <p className="mks-hint" role="status">Getting the voices…</p>}
@@ -127,7 +134,7 @@ export function VoicesPane({ l, children }: { l: Listening; children?: React.Rea
     <button type="button" className="mks-link" disabled={off || work.people.length >= MOST_PEOPLE} onClick={l.addPerson}>Add a person</button>
     <Rule />
     <WayChoice value={work.way} onChange={(way) => l.recast({ way })} disabled={off} />
-    {warn && <div className="mks-warn" role="alert"><b>This needs {l.lost === 1 ? '1 new voice' : `${l.lost} new voices`}.</b><span>That is {credits(l.lost)}. The {nVoices(l.lost).replace(/^\d+ /, '')} you have {l.lost === 1 ? 'stays' : 'stay'} until then.</span><button type="button" className="btn" disabled={off} onClick={l.goBack}>Go back to {backName}</button></div>}
+    {warn && <div className="mks-warn" role="alert" ref={box}><b>This needs {l.lost === 1 ? '1 new voice' : `${l.lost} new voices`}.</b><span>That is {credits(l.lost)}. The {nVoices(l.lost).replace(/^\d+ /, '')} you have {l.lost === 1 ? 'stays' : 'stay'} until then.</span><button type="button" className="btn" disabled={off} onClick={l.goBack}>Go back to {backName}</button></div>}
     {work.way === 'messy' && written(work.lines).length > 1 && !work.lines.some((x) => x.begins && x.begins !== 'after') && <><AiButton type="button" className="btn" credits={1} disabled={off} working={l.drafting === 'rewrite'} onClick={() => void l.rewrite()}>Write the words for fast talk</AiButton><p className="mks-hint">People hesitate and cut in, so the words change a little. You can put these back.</p></>}
     {children}
   </>;

@@ -117,7 +117,8 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
     finally { lock.current = false; if (mounted.current) setDrafting(''); }
   };
   const useOwn = () => {
-    const w = now.current, r = readScript(w.own ?? '', w.people, voices, newId);
+    // With nothing typed it starts on one empty line.
+    const w = now.current, r = w.own?.trim() ? readScript(w.own, w.people, voices, newId) : { people: w.people, lines: [{ id: newId(), speaker: w.people[0].id, text: '', direction: '' }] };
     if (typeof r === 'string') return setError(r);
     const before = written(w.lines).length ? { title: w.title, people: w.people, lines: w.lines, way: w.way } : undefined;
     setError('');
