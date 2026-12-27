@@ -10,14 +10,16 @@ export function Rolling({ value, long = 300, after, still, start = value }: { va
   const [shown, setShown] = useState(start), had = useRef(start), raf = useRef(0);
   useEffect(() => {
     const from = had.current; let off = false;
-    if (still || value <= from) { had.current = value; setShown(value); return; }
+    if (still || value <= from || document.hidden) { had.current = value; setShown(value); return; }
+    // It never waits long: a page in the background draws nothing, and has its number all the same.
+    let begun = false; const late = window.setTimeout(() => { off = true; cancelAnimationFrame(raf.current); had.current = value; setShown(value); }, 4000 + long);
     const go = () => {
-      if (off) return; const t0 = performance.now(); had.current = value;
+      if (off || begun) return; begun = true; const t0 = performance.now(); had.current = value;
       const step = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / long)); setShown(Math.round(from + (value - from) * (1 - (1 - k) ** 3))); if (k < 1) raf.current = requestAnimationFrame(step); };
       raf.current = requestAnimationFrame(step);
     };
     if (after) after(go); else go();
-    return () => { off = true; cancelAnimationFrame(raf.current); had.current = value; };
+    return () => { off = true; window.clearTimeout(late); cancelAnimationFrame(raf.current); had.current = value; };
   }, [value, still, long]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>{still ? value : shown}</>;
 }
