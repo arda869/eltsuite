@@ -249,26 +249,36 @@ export function glide(el: HTMLElement, { from, to, time = T.move }: { from: Keyf
   window.setTimeout(end, time + 120);
 }
 
-/** Back closes what is open (a picture, a sheet) and leaves the page where it is. Closed another way, its step in the
-    browser's history goes too. One step serves one after another (the next picture). */
+/** Back closes what is open (a picture, a sheet) and leaves the page where it is. What was opened last closes first: a
+    sheet over a text being written, then the writing. Closed another way, its step in the browser's history goes too.
+    One step serves one after another (the next picture). */
 export function useBackCloses(open: boolean, close: () => void) {
   const now = useRef(close);
   now.current = close;
   useEffect(() => {
     if (!open) return;
-    backUsers++;
-    if (!history.state?.over) history.pushState({ ...(history.state ?? {}), over: 1 }, '');
-    let gone = false;
-    const pop = () => { if (!history.state?.over) { gone = true; now.current(); } };
-    window.addEventListener('popstate', pop);
+    const me = { close: () => now.current() };
+    if (!overs.length) window.addEventListener('popstate', wentBack);
+    overs.push(me);
+    if (steps() < overs.length) history.pushState({ ...(history.state ?? {}), over: overs.length }, '');
     return () => {
-      window.removeEventListener('popstate', pop);
-      backUsers--;
-      if (!gone) window.setTimeout(() => { if (!backUsers && history.state?.over) history.back(); }, 0);
+      const i = overs.indexOf(me);
+      if (i < 0) return; // Back closed it
+      overs.splice(i, 1);
+      window.setTimeout(() => {
+        if (!overs.length) window.removeEventListener('popstate', wentBack);
+        const spare = steps() - overs.length;
+        if (spare > 0) history.go(-spare);
+      }, 0);
     };
   }, [open]);
 }
-let backUsers = 0;
+const overs: { close: () => void }[] = [];
+const steps = () => Number(history.state?.over) || 0;
+function wentBack() {
+  for (const n = steps(); overs.length > n;) overs.pop()!.close();
+  if (!overs.length) window.removeEventListener('popstate', wentBack);
+}
 
 /** The screen is pressed with a finger (a phone or a tablet), so words about keys and hovering don't fit it. */
 export const byTouch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
