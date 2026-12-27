@@ -204,7 +204,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others }: 
       <button type="button" className="btn" aria-label="Zoom out" disabled={!smaller} onClick={() => zoomTo(smaller)}><UiIcon name="zoomOut" /></button>
       <span className="picture-viewer-percent" aria-live="polite">{Math.round(zoom * 100)}%</span>
       <button type="button" className="btn" aria-label="Zoom in" disabled={!larger} onClick={() => zoomTo(larger)}><UiIcon name="zoomIn" /></button>
-      {!dark && <button type="button" className="btn picture-viewer-fit" onClick={() => zoomTo(1)}>Fit picture</button>}
+      {!dark && <button type="button" className="btn picture-viewer-fit" onClick={() => zoomTo(1)}>{finger ? 'Fit' : 'Fit picture'}</button>}
       {!dark && others && <>
         <button type="button" className="btn picture-viewer-side" aria-label="Previous picture" disabled={!others.onPrev} onClick={others.onPrev}><UiIcon name="prev" /></button>
         <button type="button" className="btn" aria-label="Next picture" disabled={!others.onNext} onClick={others.onNext}><UiIcon name="next" /></button>

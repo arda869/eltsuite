@@ -47,7 +47,8 @@ import { PollCard } from '../components/Poll';
 import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { glide, useSwipe, type Way } from '../lib/touch';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
@@ -879,6 +880,24 @@ export function LearnerLesson() {
   const taskNo = numberOf(task?.id);
   /** What another task is called: its title, or its number when it has none. */
   const nameOf = (id: string) => { const title = tasks.find((t) => t.id === id)?.title?.trim(), n = numberOf(id); return title ? `“${title}”` : n ? `Task ${n}` : 'another task'; };
+  // A finger sideways: the task before or after, as the two arrows. Never in an exam, nor while the teacher moves the class.
+  const frame = useRef<HTMLElement>(null), swiped = useRef<Way>(0);
+  const words = () => [...(frame.current?.querySelectorAll<HTMLElement>(':scope > .frame-inner > :is(.frame-head, .frame-body)') ?? [])];
+  const swipeable = !!task && !scope && item?.type !== 'exam' && !synced && !ended && !sessionOver && !nb.open && !(boardOpen && onBoard);
+  useSwipe(frame, swipeable, {
+    axis: 'x', can: (way) => !!(way > 0 ? prevOpen : nextOpen),
+    move: (d) => words().forEach((el) => { el.style.translate = `${d}px 0`; }),
+    end: (way, d) => {
+      const all = words(), to = way > 0 ? prevOpen : way < 0 ? nextOpen : undefined, wide = frame.current?.offsetWidth ?? 0;
+      all.forEach((el, i) => { el.style.translate = ''; glide(el, { from: { translate: `${d}px 0` }, to: { translate: `${to ? way * wide : 0}px 0` } }, i ? undefined : () => { if (to) { swiped.current = way; go(to.id); } }); });
+      if (!all.length && to) go(to.id);
+    },
+  }, itemLoadState);
+  useLayoutEffect(() => {
+    const way = swiped.current;
+    swiped.current = 0;
+    if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' } }));
+  }, [current]);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
@@ -971,7 +990,7 @@ export function LearnerLesson() {
           </div>
         )}
         {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
-        <main data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
+        <main ref={frame} data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
           {!sessionOver && !ended && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
           {sessionOver ? (
             <div className="frame-inner"><LessonOver onBack={() => setSessionSeen(true)} /></div>

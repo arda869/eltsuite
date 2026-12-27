@@ -363,6 +363,14 @@ button.qz-card:active:not(:disabled) { transform: translateY(2px); box-shadow: i
   .qz-main { padding: 0 14px; }
   .qz-self { grid-template-columns: 1fr; }
 }
+/* A phone on its side: the question and all four answers on the screen. */
+@media (max-height: 500px) and (min-width: 500px) {
+  .qz-phone-top { padding: 4px 14px; } .qz-phone-main { padding: 6px 12px; gap: 6px; }
+  .qz-phone .qz-timebar { height: 18px; } .qz-phone .qz-timebar b { font-size: 13px; line-height: 18px; }
+  .qz-phone .qz-qcard { padding: 6px 16px; gap: 2px; } .qz-phone .qz-qcard-prompt { font-size: 20px; }
+  .qz-phone .qz-answered-line { font-size: 14px; }
+  .qz-phone .qz-cards { gap: 8px; } .qz-phone .qz-card { min-height: 56px; flex-direction: row; gap: 10px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .qz-floaters, .qz-confetti { display: none; }
   .qz-stage *, .qz-stage *::before, .qz-stage *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

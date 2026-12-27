@@ -4,7 +4,7 @@ import { auth, db } from '../lib/firebase';
 import type { Card, FlashConfig } from '../lib/flash';
 import { askable, promptOf, sidesOf, type Ask, type Sides } from './sides';
 import { normalise } from './scoring';
-import { applyAttempt, blank, type Attempt, type Progress } from './evidence';
+import { applyAttempt, blank, type Attempt, type CardProgress, type Progress } from './evidence';
 import { mergeTest, practised, withTest, type TestScore } from './classReport';
 
 // Study progress for one person and one set: every answer as an attempt (evidence.ts), which cards
@@ -61,6 +61,8 @@ export type Study = {
   who: string | null;
   // Add one answer, or change it: an attempt recorded again with the same id replaces it.
   record: (a: Attempt) => void;
+  /** The last answer taken back: the card as it was before it. */
+  putBack: (id: string, was: CardProgress | undefined) => void;
   star: (id: string) => void;
   reset: (ids?: string[]) => void;
   opened: (mode?: string) => void;
@@ -179,6 +181,12 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
     active: () => { tick(); if (clock.current.unsent >= 20_000) sendTime(); },
     rest: () => { tick(); clock.current.last = 0; sendTime(); },
     record: (a) => save(clean({ [a.card]: applyAttempt(latest.current[a.card], a) })),
+    putBack: (id, was) => {
+      const now = latest.current[id], p = clean({ ...blank(), ...was, star: !!now?.star, last: Date.now() });
+      // What the answer added is taken out of the saved record too, where a save only adds.
+      const gone = (from: object | undefined, to: object | undefined) => Object.fromEntries(Object.keys(from ?? {}).filter((k) => !(k in (to ?? {}))).map((k) => [k, deleteField()]));
+      save({ [id]: p }, { [id]: { ...p, ...gone(now, p), ...(p.ev ? { ev: { ...p.ev, ...gone(now?.ev, p.ev) } } : {}) } });
+    },
     star: (id) => { const p = { ...blank(), ...latest.current[id] }; save(clean({ [id]: { ...p, star: !p.star, last: Date.now() } })); },
     // When the learner opened the set, and each way of studying they used: for the teacher's view in a
     // class. Only where progress is kept with a class (the teacher reads deckProgress).
