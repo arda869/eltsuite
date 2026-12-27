@@ -7497,7 +7497,7 @@ const J = {
     await dash.click(); await box.press('Escape'); await dash.waitFor(); if (await records() !== 1) throw Error('Escape in the box marked someone present.');
     // Enter takes the minutes shown in grey: the longest anyone was there.
     await dash.click(); if (await box.getAttribute('placeholder') !== '58') throw Error('The box should offer the length of the lesson.');
-    await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); if ((await kept())[0] !== 0 || await p.locator('.rp-min-btn', { hasText: '58 min' }).count() !== 2) throw Error('Enter didn’t keep the minutes shown in grey.');
+    await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); const added = await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => /\/attendance\//.test(k) && v.corrected === 58).length); if (added !== 1 || await p.locator('.rp-min-btn', { hasText: '58 min' }).count() !== 2) throw Error(`Enter didn’t keep the minutes shown in grey (${added}).`);
     await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
     await dash.click(); await box.fill('45'); await box.press('Enter'); await p.getByText(/ marked present\./).waitFor(); await p.getByRole('button', { name: 'Undo', exact: true }).click(); await p.waitForFunction(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /\/attendance\//.test(k)).length === 1);
     if ((await kept()).length) throw Error('Undo left the attendance there.');

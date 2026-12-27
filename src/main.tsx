@@ -1,7 +1,7 @@
 import './communicative/activities.css';
 import './communicative/pieces.css';
 import { SpellingAssistant } from './spelling/SpellingAssistant';
-import { AppError, watchChunkErrors } from './components/AppError';
+import { AppError, OverPage, watchChunkErrors } from './components/AppError';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
@@ -451,17 +451,10 @@ createRoot(document.getElementById('root')!).render(
         </Routes>
         </Suspense>
         </RouteErrorBoundary>
-        <Suspense fallback={null}>
-          <HelpAssistant />
-          <ChatDock />
-          <TeacherTags />
-          <UsageWatch />
-          <FeatureDiscovery />
-          <StartGuide />
-          <ShortcutRunner />
-          <CallHost />
-          <LiveStartWatch />
-        </Suspense>
+        {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
+        {[HelpAssistant, ChatDock, TeacherTags, UsageWatch, FeatureDiscovery, StartGuide, ShortcutRunner, CallHost, LiveStartWatch].map((Part, i) => (
+          <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
+        ))}
         <SearchHost />
         <UndoHost />
         <PasteNotesHost />

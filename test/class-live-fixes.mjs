@@ -217,7 +217,23 @@ async function versionPill(s, BASE) {
   calm(s);
 }
 
+// Offline, a page or Search that was never opened can't be fetched: it says so, and nothing is blank.
+async function offlineOpen(s, BASE) {
+  const { p, ctx, demo: d } = s; await p.setViewportSize({ width: 1440, height: 900 });
+  await p.goto(`${BASE}/class/${d.classId}`); const lesson = p.locator(`a[href*="${d.itemId}"]`).first(); await lesson.waitFor(); await p.waitForTimeout(1500);
+  await ctx.setOffline(true);
+  try {
+    await p.keyboard.press('Control+k'); await p.getByText('we couldn’t open Search', { exact: false }).waitFor(); assert.ok(await lesson.isVisible(), 'the page stays when Search can’t open');
+    await lesson.click(); await p.getByRole('alert').filter({ hasText: 'You’re offline, so we couldn’t open this page' }).waitFor();
+    await p.getByRole('button', { name: 'Go back', exact: true }).click(); await lesson.waitFor();
+    await lesson.click(); await p.getByRole('alert').filter({ hasText: 'You’re offline, so we couldn’t open this page' }).waitFor();
+  } finally { await ctx.setOffline(false); }
+  await p.locator('.task-list .task-row').first().waitFor({ timeout: 30000 });
+  s.errors.length = 0; // the files that couldn't be fetched are what this is about
+}
+
 export const classLiveJourneys = {
+  'Offline: a lesson or Search that was never opened says so, and opens once you are back': offlineOpen,
   'Reports: a lesson that was all speaking has been started by those who took part': speakingIsWork,
   'Teach live: the version above a task is as wide as its words': versionPill,
   'Discussion: the empty board and the card are whole': discussionCards,
