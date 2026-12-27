@@ -404,6 +404,11 @@ edition by hand; anything the owner loaded, edited or took out is left alone, an
 a listed file. `node scripts/hub-publish.mjs` checks the files on a computer; `test/hub-publish.mjs` runs it
 against the emulator. Before listing a file, look at its page and its printed sheet.
 
+A card's picture starts at the first picture or board on the printed page: `pageStart` (`pageStart.ts`) measures it when the
+page is drawn and it is kept with the saved picture (`start` in `resourceHubPreviews`). Hub cards and a new teacher's first
+Home (`src/pages/FirstHome.tsx`, shown only while they have no class) both draw it with `HubPagePic`. After a new kind of
+activity, look at its card.
+
 ## Resource Hub insights
 
 `recordResourceHubMetric` counts opens, PDFs, Class copies, saves, live teaching and AI adaptations,

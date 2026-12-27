@@ -98,11 +98,12 @@ export function useTeacherClasses(uid?: string | null) {
   }, [uid, attempt]);
   const retry = () => (setError(''), setOwn(null), setShared(null), setAttempt((a) => a >= 3 ? 0 : a + 1));
   const classes = useMemo(() => {
-    if (!own) return null;
+    // None of their own yet: wait to hear about the ones shared with them, so nobody is shown an empty start by mistake.
+    if (!own || (!own.length && !shared)) return null;
     const seen = new Set(own.map((c) => c.id));
     return [...own, ...(shared ?? []).filter((c) => !seen.has(c.id))];
   }, [own, shared]);
-  return { classes, error, loading: own === null, retry };
+  return { classes, error, loading: classes === null, retry };
 }
 
 // Invitations waiting for this teacher.

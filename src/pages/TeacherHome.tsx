@@ -13,7 +13,7 @@ import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classe
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
 import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
-import { createDemoClass } from '../lib/demo';
+import { useDemoClass } from '../lib/useDemoClass';
 import { CoverArt } from '../components/Covers';
 import { Loader } from '../components/Loader';
 import { ClassInvite } from '../components/ClassInvite';
@@ -82,19 +82,7 @@ export function TeacherHome() {
   const [showArchived, setShowArchived] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
   const [deleteError, setDeleteError] = useState('');
-  const [demoStep, setDemoStep] = useState('');
-  async function makeDemo() {
-    if (!user) return;
-    try {
-      const { classId } = await createDemoClass(user.uid, setDemoStep, user.displayName);
-      navigate(`/class/${classId}`);
-    } catch (e) {
-      console.error(e);
-      setError('We couldn’t make the demo class. Try again in a moment.');
-    } finally {
-      setDemoStep('');
-    }
-  }
+  const { step: demoStep, make: makeDemo } = useDemoClass(setError);
 
   const mine = useTeacherClasses(user?.uid);
   const myOrg = useMyOrg();
@@ -290,7 +278,7 @@ export function TeacherHome() {
                 <button className="btn primary" onClick={() => setCreating(true)}>
                   Make a class
                 </button>
-                <button className="btn" disabled={!!demoStep} onClick={makeDemo}>
+                <button className="btn" disabled={!!demoStep} onClick={() => void makeDemo()}>
                   {demoStep ? demoStep + '…' : 'Try a demo class'}
                 </button>
               </span>}

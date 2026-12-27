@@ -1,0 +1,24 @@
+/* Real pages: the activity's own printed page, from its first picture or board on a card, two fanned, or a small one. Home shows them too. */
+.hb-pic { position:relative; isolation:isolate; display:block; width:100%; height:100%; overflow:hidden; background:#ecebe7; }
+.hb-paper { position:absolute; display:block; overflow:hidden; border-radius:2px; background:#fff; box-shadow:0 1px 5px rgba(38,36,32,.16); }
+.hb-paper img { display:block; width:100%; height:auto; user-select:none; }
+.hb-paper-blank { display:block; width:100%; aspect-ratio:210/297; background:linear-gradient(#ecebe7 0 10%, #fff 10%); }
+.hb-pic.is-loading .hb-paper-blank { background:linear-gradient(100deg,#fff 40%,#f6f5f2 50%,#fff 60%) 0 0/200% 100%; animation:hb-shimmer 1.4s linear infinite; }
+@keyframes hb-shimmer { to { background-position:-200% 0; } }
+@media (prefers-reduced-motion:reduce) { .hb-pic.is-loading .hb-paper-blank, .hb-pic.is-card img { animation:none; } }
+/* A card: the page a little wider than the card, so its margins go, on the level's colour, from --start (pageStart.ts). */
+.hb-pic.is-card { background:color-mix(in srgb, var(--lv) 15%, #fff); }
+.hb-pic.is-card .front { left:-5%; right:-5%; top:0; border-radius:0; box-shadow:none; background:none; transform:translateY(var(--start)); mix-blend-mode:multiply; }
+.hb-pic.is-card img { animation:hb-pic-in var(--t-show, .2s) ease-out; }
+.hb-pic.is-card .hb-paper-blank { background:none; animation:none; }
+@keyframes hb-pic-in { from { opacity:0; } }
+.hb-pic.is-fan .hb-paper { width:62%; }
+.hb-pic.is-fan .front { left:20%; top:16px; transform:rotate(-2deg); z-index:1; }
+.hb-pic.is-fan .back { left:30%; top:26px; transform:rotate(4deg); }
+.hb-pic.is-thumb { width:30px; height:42px; border-radius:3px; background:#fff; box-shadow:0 0 0 1px rgba(51,48,44,.12); }
+.hb-pic.is-thumb .front { inset:0; box-shadow:none; border-radius:0; }
+
+
+/* An activity's level, in the level's colour (LevelChip). */
+.hb-level { display:inline-flex; align-items:center; height:22px; padding:0 8px; border:0; border-radius:11px; background:color-mix(in srgb, var(--lv) 16%, #fff); color:color-mix(in srgb, var(--lv) 55%, #000); font:700 12px var(--sans); letter-spacing:.02em; white-space:nowrap; }
+:root[data-theme='dark'] .hb-level { background:color-mix(in srgb, var(--lv) 26%, var(--paper)); color:color-mix(in srgb, var(--lv) 45%, #fff); }
