@@ -1,3 +1,4 @@
+import { PictureCredits } from '../components/PictureCredits';
 import { madeNow } from '../lib/motion';
 import { leaveTheGroup, renameTheGroup } from '../lib/groupActions';
 import { nearDay } from '../lib/days';
@@ -667,6 +668,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
               {m.content && !isEmptyContent(m.content) && !(fileOf(m) && !m.file && /^I shared .* with you/.test(m.text)) && (
                 <div className={'bub-doc doc' + (m.blocks ? ' has-blocks' : '')} onCopy={(e) => setClip(e, clip(), window.getSelection()?.toString() || m.text)}>
                   <TaskRenderer content={m.content} responses={viewing ? (viewing.responses as Responses) : responses} onChange={(id, r) => !viewing && setResponses((x) => ({ ...x, [id]: r }))} results={viewing ? m.key ?? {} : checked} revealed={showKey && !viewing ? m.key ?? {} : null} classId={'chat:' + c.id} classmates={c.members.map((k) => ({ id: k, name: c.names[k] ?? '' }))} selfId={me.key} />
+                  <PictureCredits contents={[m.content]} />
                 </div>
               )}
               {viewing && (

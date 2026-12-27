@@ -361,7 +361,6 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
         </PicFrame>
       </span>
       <NodeViewContent as="span" contentEditable={editor.isEditable} role="textbox" aria-label="Picture description" className={'pic-caption' + (node.content.size ? ' has-text' : '')} data-placeholder={editor.isEditable ? 'Add description…' : undefined} />
-      {a.credit&&<small className="pic-credit" contentEditable={false}>{a.credit}</small>}
       {editor.isEditable && a.generatedBrief && <span className="pic-brief-actions" contentEditable={false}><button type="button" className="btn ghost small" onClick={() => replacementFile.current?.click()}>Replace</button><button type="button" className="btn ghost small" onClick={() => setBriefOpen(true)}>Brief</button><small>Teachers only</small></span>}
       {editor.isEditable && a.generatedBrief && <input type="file" accept="image/*" hidden ref={replacementFile} onChange={async event => { const file = event.target.files?.[0]; event.target.value = ''; if (!file) return; try { if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.'); const src = await uploadPicture(classId, file, 'standard', a.alt); updateAttributes({ src }); setReplacementError(''); } catch (cause) { setReplacementError((cause as Error).message || 'The picture could not be replaced.'); } }} />}
       {replacementError && <span role="alert" className="error">{replacementError}</span>}
@@ -394,7 +393,7 @@ function PictureView({ node, updateAttributes, selected, editor, getPos }: NodeV
 // black-and-white version and crop under More.
 function PicturePanel({ editor, node, pos, update }: ElementProps) {
   const { classId } = useEditorClass();
-  const a = node.attrs as { w: number; h: number; alt: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
+  const a = node.attrs as { w: number; h: number; alt: string; credit?: string; size: PicSize; mark: PicMark; cover: CoverMode; grid: number; coverBy: string; pid: string; tags: PicTag[]; bw?: string };
   const [sizeFor, setSizeFor] = useState<'screen' | 'paper'>('screen');
   const choice = useElementChoice();
   const paper = (node.attrs.print ?? null) as { mm: number; hmm?: number } | null;
@@ -448,6 +447,8 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
             </span>
           </div>
           <PField label="Description for screen readers" value={a.alt ?? ''} placeholder="Describe the picture for screen readers" set={(v) => update({ alt: v })} />
+          <PField label="Picture credit" value={a.credit ?? ''} placeholder="Who made it, and its licence" set={(v) => update({ credit: v.trim() })} />
+          {!!a.credit?.trim() && <PHint>It is with the picture credits at the end.</PHint>}
         </>
       }
       more={

@@ -9,7 +9,7 @@ const NAMED: Record<string, number> = { s: 180, m: 300, l: 460 };
 const INLINE = new Set(['text', 'hardBreak', 'docTab', 'footnote', 'dateChip', 'personChip', 'bookmark', 'cite', 'sym', 'ipa', 'stress', 'picture', 'placedThing', 'equation', 'mergeField', 'runField', 'crossRef', 'indexEntry']);
 const simple = (n: JSONContent) => {
   const a = n.attrs ?? {};
-  return /^data:image\//.test(String(a.src)) && !a.cover && !a.filter && !a.mark && !a.placement && !a.tags?.length && !a.credit && !n.content?.length;
+  return /^data:image\//.test(String(a.src)) && !a.cover && !a.filter && !a.mark && !a.placement && !a.tags?.length && !n.content?.length;
 };
 /** Whether a paragraph can go to Word as words and real pictures. */
 export const wordsAndPictures = (n: JSONContent) => ['paragraph', 'heading'].includes(n.type ?? '') && !!n.content?.some((c) => c.type === 'picture') && n.content.every((c) => INLINE.has(c.type ?? '') && (c.type !== 'picture' || simple(c)));

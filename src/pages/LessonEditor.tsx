@@ -204,6 +204,8 @@ import { followWay, picksIn, setTaskHasWay, spacesIn, VisitedSpace } from '../li
 import { PickPlay } from '../components/PickPlay';
 import { useClassmates } from '../lib/learners';
 import { applyAccess, familyOf, isVariant, LEVELS, makeVariant, newVariant, roleOf, ROLE_NAMES, useClassLevels, useGroupSets, useTaskBodies } from '../lib/groups';
+import { PictureCredits } from '../components/PictureCredits';
+import { creditedIn } from '../lib/pictureCredits';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
@@ -711,6 +713,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const ti = taskList.findIndex((x) => x.id === selected);
   const prevTask = ti > 0 ? taskList[ti - 1] : undefined;
   const nextTask = ti >= 0 && ti < taskList.length - 1 ? taskList[ti + 1] : undefined;
+  // Who made the lesson's pictures, after its last task: as learners see it, and here while it is written.
+  const lessonCredits = task && !nextTask ? <PictureCredits contents={creditedIn(taskList.map((t) => (t.id === task.id && draft ? { ...t, instrDoc: draft.instrDoc, content: draft.content } : t)))} /> : null;
   const toggleSync = () => setLive(classId, live?.sync ? { sync: false, syncRoom: null, roomTask: null } : { sync: true, taskId: selected, ...(live?.syncRoom ? { roomTask: { [live.syncRoom]: selected } } : {}) });
   // The lesson board: one board with pages for the whole lesson. While teaching, learners follow the page.
   const boardPage = (teachingHere && live?.board?.page) || boardPageLocal || firstPage(item);
@@ -2198,6 +2202,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onFlashcards={viewer ? undefined : (sel) => setCardDrafts({ heading: 'Make cards from your selection', drafts: draftsFromSelection(sel.slice, sel.text, sel.block, sel.near, draft.title || task.title) })}
                     places={linkPlaces}
                   /></LessonTaskSurface>
+                  {lessonCredits}
                 </div>
               </div>
   ) : null;
@@ -2967,6 +2972,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, itemId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
                   /></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
+                  {lessonCredits}
                 </div>
                 <div className="frame-foot">
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : 'Click a question to show its answer to the class'}</span>

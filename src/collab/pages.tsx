@@ -1,3 +1,4 @@
+import { barBottom, barBottomOf } from './barBottom';
 import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
@@ -234,7 +235,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     const box = ref.current; if (!box) return;
     window.clearTimeout(holds.current); holds.current = window.setTimeout(() => { steady.current = null; }, 700);
     if (steady.current?.el.isConnected) return;
-    const top = (parseFloat(getComputedStyle(box).getPropertyValue('--cd-bar-bottom')) || 0) + 40, roots = rootsOf(box);
+    const top = barBottom(box) + 40, roots = rootsOf(box);
     if (writing && editor && !editor.isDestroyed && editor.view.hasFocus()) {
       const at = editor.view.domAtPos(editor.state.selection.head).node, mine = roots.find((b) => b.contains(at)), r = mine?.getBoundingClientRect();
       if (mine && r && r.bottom > top - 40 && r.top < window.innerHeight) return void (steady.current = { el: mine, at: r.top, part: 0 });
@@ -365,17 +366,14 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
     if (!shell || !bar) return;
     // The sticky top is already the toolbar's border-box top. Adding its margin again
     // leaves a strip of the moving page visible above the ruler while scrolling.
-    const set = () => { const cs = getComputedStyle(bar); shell.style.setProperty('--cd-bar-bottom', `${(parseFloat(cs.top) || 0) + bar.offsetHeight}px`); };
+    const set = () => shell.style.setProperty('--cd-bar-bottom', barBottomOf(bar));
     set();
     const ro = new ResizeObserver(set);
     ro.observe(bar);
     const menu = shell.querySelector<HTMLElement>('.document-menubar');
     if (menu) ro.observe(menu);
-    // Folding the title and menus away (FoldTop) moves the toolbar up without changing its size.
-    const fold = new MutationObserver(set);
-    fold.observe(document.documentElement, { attributes: true, attributeFilter: ['data-top-folded', 'data-top-tall'] });
     window.addEventListener('resize', set);
-    return () => { ro.disconnect(); fold.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
+    return () => { ro.disconnect(); window.removeEventListener('resize', set); shell.style.removeProperty('--cd-bar-bottom'); };
   }, [tools]);
   // While a header or footer is being written the text only waits: one click there changes nothing, and
   // a double-click goes back to it, with the cursor where you clicked.
