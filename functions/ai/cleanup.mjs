@@ -30,6 +30,16 @@ for (const owner of await db.collection('songPrivate').listDocuments()) {
   }
 }
 
+// Questions Schwa had no answer for are kept for 90 days (functions/schwa/index.js).
+for (let page = 0; page < 20; page++) {
+  const snapshot = await db.collection('schwaQuestions').where('expiresAt', '<=', cutoff).limit(400).get();
+  if (snapshot.empty) break;
+  const batch = db.batch();
+  for (const record of snapshot.docs) batch.delete(record.ref);
+  await batch.commit();
+  if (snapshot.size < 400) break;
+}
+
 // Help is gone. What it left (feedback and daily counters) still goes when its 30 days are up.
 for (const owner of await db.collection('helpPrivate').listDocuments()) {
   for (let page = 0; page < 20; page++) {

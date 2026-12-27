@@ -363,6 +363,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { requested: true } };
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'askSchwa') {
+    // A stand-in for the model: it knows one more way to ask, and nothing else.
+    localStorage.setItem('mockSchwa', JSON.stringify(d));
+    return { data: /limit/.test(String(d.question)) ? { kind: 'limit' } : /register/.test(String(d.question)) ? { kind: 'answer', id: 'attendance' } : { kind: 'none' } };
+  }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
     localStorage.setItem('mockPaperInstruction', JSON.stringify(d));
