@@ -54,7 +54,8 @@ export const MiniGameNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(withRest(MiniGameView, 'Minigame', { ownPanel: true })),
 });
 
-export const newMiniGame = (game: MiniKind = 'bridge') => ({ type: 'miniGame', attrs: { id: 'm' + newId(), mini: newMini(game), board: false } });
+/** A new game, or a copy of one from My Files (src/minigames/fromFile.ts). */
+export const newMiniGame = (game: MiniKind = 'bridge', mini: MiniGame = newMini(game)) => ({ type: 'miniGame', attrs: { id: 'm' + newId(), mini, board: false } });
 
 registerElement('miniGame', {
   // Which game it is stands in its settings, with the pictures.
