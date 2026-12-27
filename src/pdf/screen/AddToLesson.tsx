@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
+import type { JSONContent } from '@tiptap/react';
 import { db } from '../../lib/firebase';
 import { useTeacherClasses } from '../../lib/coteach';
 import { addTask } from '../../lib/tasks';
@@ -30,13 +31,14 @@ export function LessonChoice({ c }: { c: ReturnType<typeof useLessonChoice> }) {
 }
 export const nextOrder = async (classId: string, itemId: string) => (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs.reduce((m, t) => Math.max(m, Number(t.data().order) || 0), -1) + 1;
 
-export function AddToLesson({ me, bytes, sizes, title, onClose }: { me: string; bytes: Uint8Array; sizes: PageSize[]; title: string; onClose: () => void }) {
+export function AddToLesson({ me, bytes, sizes, title, boxes, onClose }: { me: string; bytes: Uint8Array; sizes: PageSize[]; title: string; /** The boxes learners write in, on its gaps. */ boxes?: () => Promise<JSONContent[]>; onClose: () => void }) {
   const c = useLessonChoice(me), [name, setName] = useState(title), [busy, setBusy] = useState(false), [error, setError] = useState(''), [link, setLink] = useState('');
   const add = async () => {
     setBusy(true); setError('');
     try {
+      const places = (await boxes?.()) ?? [];
       const media = await saveClassPdf(c.classId, bytes, sizes, name.trim() || title);
-      const id = await addTask(c.classId, c.itemId, await nextOrder(c.classId, c.itemId), 'task', { title: name.trim() || 'Task', instructions: '', content: { type: 'doc', content: [{ type: 'pdfBlock', attrs: { src: `media:${media}`, pages: sizes, title: name.trim() || title, inLesson: true } }, { type: 'paragraph' }] } });
+      const id = await addTask(c.classId, c.itemId, await nextOrder(c.classId, c.itemId), 'task', { title: name.trim() || 'Task', instructions: '', content: { type: 'doc', content: [{ type: 'pdfBlock', attrs: { src: `media:${media}`, pages: sizes, title: name.trim() || title, inLesson: true }, ...(places.length ? { content: places } : {}) }, { type: 'paragraph' }] } });
       setLink(`/class/${c.classId}/lesson/${c.itemId}?task=${id}`);
     } catch (e) { console.error(e); setError('We couldn’t add it to the lesson just now. Check your connection and try again. Your PDF is unchanged.'); }
     finally { setBusy(false); }

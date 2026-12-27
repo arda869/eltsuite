@@ -6,6 +6,9 @@ import { useAuth } from '../lib/auth';
 import { useMyDocs } from '../lib/sharedDocs';
 import { RtdbProvider } from '../collab/provider';
 import { MAX_PDF, filePdfInfo, loadPdf, openPdf, pageSizes, saveClassPdf, type PageSize } from './pdfData';
+import { keptEdits } from './edit/records';
+import { gapBoxes } from './gapBoxes';
+import { newId } from '../lib/tasks';
 import { FileIcon } from '../components/FileIcon';
 import { AddWindow } from '../components/AddWindow';
 import { UiIcon } from '../components/UiIcon';
@@ -33,7 +36,7 @@ async function blockOf(docKey: string, uid: string): Promise<{ notes: JSONConten
   }
 }
 
-type ChosenPdf = { id?: string; title: string; bytes: Uint8Array; pages: PageSize[]; units: Unit[]; notes: JSONContent[] };
+type ChosenPdf = { id?: string; title: string; bytes: Uint8Array; pages: PageSize[]; units: Unit[]; notes: JSONContent[]; gaps?: JSONContent[] };
 type PdfSource = 'mine'|'upload'|'shared'|'link';
 export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick: (node: JSONContent) => void; onClose: () => void }) {
   const { user } = useAuth();
@@ -50,7 +53,9 @@ export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick:
     try {
       const [bytes, info, content] = await Promise.all([loadPdf('file:' + id), filePdfInfo(id), blockOf(docKey, user.uid)]);
       const pages = info?.pages ?? await pageSizes(await openPdf(bytes));
-      prepare({id,title,bytes,pages,...content});
+      // Gaps made in its words become boxes to write in.
+      const kept = await keptEdits(id, info?.rev ?? null), gaps = kept ? await gapBoxes({ src: 'file:' + id, rev: kept.rev }, kept.edits, pages.map((_, i) => i), pages, newId) : [];
+      prepare({id,title,bytes,pages,...content,gaps});
     } catch { setError('We couldn’t open the PDF. Try again.'); } finally { setBusy(''); }
   };
   const upload = async (file: File) => {
@@ -91,7 +96,7 @@ export function PdfPick({ classId, onPick, onClose }: { classId: string; onPick:
     try {
       const first = range[0] - 1, last = range[1] - 1;
       const pages = chosen.pages.slice(first,last + 1);
-      const notes = chosen.notes.filter(node => (Number(node.attrs?.page) || 0) >= first && (Number(node.attrs?.page) || 0) <= last).map(node => ({...node,attrs:{...node.attrs,page:(Number(node.attrs?.page) || 0) - first}}));
+      const notes = [...(chosen.gaps ?? []), ...chosen.notes].filter(node => (Number(node.attrs?.page) || 0) >= first && (Number(node.attrs?.page) || 0) <= last).map(node => ({...node,attrs:{...node.attrs,page:(Number(node.attrs?.page) || 0) - first}}));
       const mediaId = await saveClassPdf(classId,chosen.bytes,chosen.pages,chosen.title);
       const part = pages.length !== chosen.pages.length ? ` (pages ${first + 1}–${last + 1})` : '';
       onPick({type:'pdfBlock',attrs:{src:'media:' + mediaId,pages,title:chosen.title + part,...(chosen.id ? {from:chosen.id} : {}),inLesson:true,first},content:notes});
