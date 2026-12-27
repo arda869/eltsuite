@@ -1,3 +1,4 @@
+import { E, T, lessMotion } from '../lib/motion';
 import { useLeaving } from '../lib/leaving';
 import { SaveState } from '../components/SaveState';
 import { openMenuAt } from '../components/ContextMenu';
@@ -1158,7 +1159,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [classId, itemId, taskIds, !!draft]);
 
   // A newly opened task settles in: a short fade from 0.6 and a 4 px rise. Not on the first task, and
-  // not for anyone who has asked for less motion.
+  // not for anyone who has asked for less motion, or on the class's screen.
   const frameInner = useRef<HTMLDivElement>(null);
   const shownTask = useRef('');
   useLayoutEffect(() => {
@@ -1166,8 +1167,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!id || id === shownTask.current) return;
     const first = !shownTask.current;
     shownTask.current = id;
-    if (first || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    frameInner.current?.animate?.([{ opacity: 0.6, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: 120, easing: 'ease-out' });
+    if (first || lessMotion(frameInner.current)) return;
+    frameInner.current?.animate?.([{ opacity: 0.6, translate: '0 4px' }, { opacity: 1, translate: '0 0' }], { duration: T.show, easing: E.out });
   }, [editorKey]);
 
   const lastVersion = useRef<Record<string, number>>({});
@@ -2354,7 +2355,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
       {item && (
-        <LessonEditorShell context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+        <LessonEditorShell still={teachScreen || present} context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught is in File › Lesson type, not here. */}

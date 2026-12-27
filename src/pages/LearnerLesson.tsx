@@ -599,12 +599,20 @@ export function LearnerLesson() {
     fbTimer.current = window.setTimeout(sendWaiting, 900);
   }
 
+  // The marks fade in where the answers are, once, for the answers just checked (src/motion.css).
+  const marking = () => {
+    const sheet = bodyRef.current?.closest<HTMLElement>('.lesson-layout');
+    if (!sheet) return;
+    sheet.dataset.marking = '';
+    window.setTimeout(() => { delete sheet.dataset.marking; }, 600);
+  };
   async function finishCheck() {
     if (!base) return;
     const result = await assessTask(classId, itemId, base.taskId);
     const k = result.key ?? {};
     if (item?.type === 'practice' || item?.type === 'homework') recordMistakes(classId, { learnerUid: base.learnerUid, learnerId }, itemId, base.taskId, task?.content ?? null, qs, k, responses).catch(() => {});
     if (!stillOn(base.taskId)) return;
+    marking();
     setKey(k);
     setChecked(true);
   }
@@ -667,6 +675,7 @@ export function LearnerLesson() {
       saved = true;
       const result = await checkSubTask(classId, itemId, base.taskId, partId);
       if (stillOn(base.taskId)) {
+        marking();
         setCheckedParts(result.checkedParts);
         setKey(result.key);
         setChecked(result.complete);
@@ -880,7 +889,7 @@ export function LearnerLesson() {
       {liveHere && race && user && learnerId && <RacePhone classId={classId} itemId={itemId} race={race} uid={user.uid} learnerId={learnerId} />}
       {liveHere && live?.poll && user && <PollCard classId={classId} itemId={itemId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
-      <div className={'lesson-layout learner' + panels.cls}>
+      <div className={'lesson-layout learner' + panels.cls} data-still={scope ? '' : undefined}>
         <button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
           <span><strong>Tasks</strong><span>{ended ? 'Choose a task' : nb.open ? 'Class notebook' : task?.title || 'Choose a task'}</span></span>
           <Chevron open={taskListOpen} />

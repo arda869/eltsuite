@@ -89,3 +89,18 @@ html:root :is(.set-toggle, .mode-switch, .pd-switch-k), html:root :is(.set-toggl
 html:root :is(.ui-chevron, .inv-details .ui-chevron, .set-chev), html:root :is(.lesson-support-tools > summary, .chevron-after)::after { transition: transform var(--t-move) var(--e-move); }
 .el-fold > .el-sec-body { animation: suite-open var(--t-move) var(--e-out) backwards; }
 @keyframes suite-open { from { opacity: 0; translate: 0 -4px; } }
+
+/* A mark someone has just made (src/lib/motion.ts): it grows in where it is. A star's outline fills. */
+.is-new:is(.ma-star, .ma-starred, .bub-react) { animation: suite-mark var(--t-show) var(--e-out); }
+@keyframes suite-mark { from { opacity: 0; scale: .6; } }
+.af-star { transition: color var(--t-show) var(--e-move); }
+.af-star path { fill-opacity: 0; transition: fill-opacity var(--t-show) var(--e-move); }
+.af-star.on path { fill-opacity: 1; }
+
+/* Something about the page has changed where it stands: it couldn't be saved, or the answers are marked. */
+.save-state.problem { animation: suite-fade-in var(--t-show) var(--e-out); }
+[data-marking] :is(.gap-result, .order-q .ans, .slash-choice .tick, .foot-status, .frame-foot .big) { animation: suite-fade-in var(--t-show) var(--e-out); }
+[data-marking] .opt :is(.letter, .radio, span) { transition: background-color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move), color var(--t-show) var(--e-move); }
+
+/* Nothing moves in an exam, or on the screen the class is looking at. */
+[data-still] { --t-leave: 0s; --t-show: 0s; --t-move: 0s; --t-pane: 0s; }

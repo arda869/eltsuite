@@ -1,3 +1,4 @@
+import { madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { useLeaving } from '../lib/leaving';
 import { nearDay } from '../lib/days';
@@ -742,7 +743,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
         {!m.deleted && m.reactions && Object.values(m.reactions).some((l) => l.length) && (
           <span className="bub-reacts">
             {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
-              <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
+              <button key={k} type="button" className={'bub-react' + (l.includes(me.key) ? ' on' : '') + madeNow(m.id + k)} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
                 {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
               </button>
             ))}

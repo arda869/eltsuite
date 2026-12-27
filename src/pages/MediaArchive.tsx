@@ -1,3 +1,4 @@
+import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { WAY_NAMES } from '../../functions/speech/ways.js';
 import { keyHint } from '../lib/keys';
@@ -202,6 +203,7 @@ export function MediaArchive() {
   useEffect(() => { if (!uid) return; return fsSnap(fsDoc(db, 'users', uid), (d) => { const v = d.data()?.starredFiles; setStarred(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []); }, () => {}); }, [uid]);
   const toggleStar = (keys: string[], on: boolean) => {
     if (!uid || !keys.length) return;
+    if (on) keys.forEach((k) => justMade('star' + k));
     setStarred((s) => (on ? [...new Set([...s, ...keys])] : s.filter((k) => !keys.includes(k))));
     for (const k of keys) { const e = pool.find((x) => x.key === k), a = e && appStar(e); if (a && on !== !!appStars[a]) void setStar(uid, a, on); }
     void fsUpdate(fsDoc(db, 'users', uid), { starredFiles: on ? arrayUnion(...keys) : arrayRemove(...keys) }).catch(() => tell('We couldn’t save your star just now. Check your connection and try again.'));
@@ -1015,7 +1017,7 @@ export function MediaArchive() {
     <>
       {e.item?.duration ? <span className="ma-dur">{fmtTime(e.item.duration)}</span> : null}
       <span className="ma-badges">
-        {starred.includes(e.key) && <span className="ma-shared ma-starred" role="img" aria-label="Starred"><UiIcon name="star" size={11} /></span>}
+        {starred.includes(e.key) && <span className={'ma-shared ma-starred' + madeNow('star' + e.key)} role="img" aria-label="Starred"><UiIcon name="star" size={11} /></span>}
         {e.item && sharedIds.has(e.item.id) && <SharedMark />}
         {(e.item?.script?.length ?? 0) > 0 && <span className="ma-badge" data-tip="Has a transcript"><UiIcon name="script" size={11} /></span>}
       </span>
@@ -1122,7 +1124,7 @@ export function MediaArchive() {
         {box(en.key, en.name)}
         {en.item && en.kind === 'image' && (en.item.thumb || en.item.link) ? <img className="ma-lthumb" src={en.item.thumb || en.item.link} alt="" draggable={false} /> : <FileIcon kind={en.kind} size={phone ? 24 : 18} sub={iconSub(en)} />}
         {phone ? <span className="ma-lstack">{nameOf(en.key, en.name, 'ma-lname-t')}<span className="ma-lmeta">{[kindOf(en), en.at ? dayOf(en.at) : ''].filter(Boolean).join(' · ')}</span></span> : nameOf(en.key, en.name, 'ma-lname-t')}
-        {starred.includes(en.key) && <span className="ma-star" aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
+        {starred.includes(en.key) && <span className={'ma-star' + madeNow('star' + en.key)} aria-label="Starred" role="img"><UiIcon name="star" size={14} /></span>}
         {en.item && sharedIds.has(en.item.id) && <SharedMark />}
         {en.task && en.task.uses.length > 0 && (
           <span className="ma-linked" data-tip={`Linked in ${en.task.uses.length} ${en.task.uses.length === 1 ? 'lesson' : 'lessons'}`}>

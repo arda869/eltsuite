@@ -18,7 +18,7 @@ export function rowsWillMove(rows: string) {
   const all = () => [...document.querySelectorAll<HTMLElement>(rows)].filter((r) => !r.closest('[data-leaving]'));
   const before = all();
   const root = before[0]?.closest<HTMLElement>('main, .pp-list') ?? before[0]?.parentElement;
-  if (!root || lessMotion()) return;
+  if (!root || lessMotion(root)) return;
   const home = root.getBoundingClientRect(), was = new Map(before.map((r) => [r, { at: r.getBoundingClientRect(), host: r.parentElement }]));
   const seen = (top: number, bottom: number) => bottom > 0 && top < window.innerHeight;
   const moving: Animation[] = [];
