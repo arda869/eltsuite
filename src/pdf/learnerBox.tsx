@@ -1,12 +1,9 @@
-import { createContext, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Paper, paperSheet, putSheet, type Sheet } from '../editor/AtRest';
 
 // A box with a question in it, as learners get it: drawn by the print engine, so its answers aren't there.
 // Learners see it in the file, and it is what goes into a learner's copy.
-
-/** Whether the person looking may see answers. */
-export const SeesAnswers = createContext(true);
 
 const QUESTIONS = new Set(['gap', 'choice', 'dropgap', 'wordbank', 'match', 'order', 'writing', 'mcq', 'pq', 'packGap']);
 export function hasQuestion(box: PMNode): boolean {

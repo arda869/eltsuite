@@ -1,14 +1,19 @@
 import { hintOf, tipOf, type ShortcutId } from '../lib/shortcuts';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { LearnerBox, SeesAnswers, hasQuestion } from './learnerBox';
+import { LearnerBox, hasQuestion } from './learnerBox';
+import { SeesAnswers } from './seesAnswers';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, TextSelection, type EditorState } from '@tiptap/pm/state';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { useEditorClass } from '../editor/context';
 import { openMenuAt } from '../components/ContextMenu';
 import { BOX_W, PdfStack, fromStack, toStack, useSpread } from './PdfStack';
 import { shapeInner } from './shapeDraw';
-import { nearest, rowsBetween, sizeNear, wordsOn } from './markWords';
+import { chooseWords, chosenOn, lineOf, nearest, rowsBetween, sizeNear, wordsOn } from './markWords';
+import { itemAt, partsOfMark } from './pageItems';
+import { Swatches } from './Swatches';
 import type { PageSize } from './pdfData';
 import { newMedia } from '../editor/MediaNode';
 import { answerIn, gapAt, placeAt, placeDrawn, type BoxPlace } from './answerBox';
@@ -77,6 +82,77 @@ function usePagesOf(e: Editor, getPos: () => number | undefined): PageSize[] {
   }, [e]); // eslint-disable-line react-hooks/exhaustive-deps
   return pages;
 }
+/** Nothing is chosen on the pages, and the cursor is in no box. */
+export function chooseNothing(e: Editor) {
+  const { state, view } = e, first = state.doc.firstChild;
+  if (first?.type.name !== 'pdfBlock' || state.selection instanceof GapCursor) return;
+  const tr = state.tr, empty = e.isEditable ? emptyBox(e) : null;
+  if (empty) tr.delete(empty.from, empty.to); // a text box nobody wrote in
+  view.dispatch(tr.setSelection(new GapCursor(tr.doc.resolve(1))));
+}
+/** Pressed on the pages themselves: whoever was writing in a box has stopped. */
+export const PAGE_PRESSED = 'll:pdf-page-pressed';
+/** The highlight, pen line or shape that is chosen: every part of it, as places in the document. */
+export function chosenItem(e: Editor): { node: PMNode; at: number[] } | null {
+  const sel = e.state.selection;
+  if (!(sel instanceof NodeSelection) || !['pdfMark', 'pdfInk', 'pdfShape'].includes(sel.node.type.name)) return null;
+  const start = sel.$from.start(), block = sel.$from.parent;
+  return { node: sel.node, at: sel.node.type.name === 'pdfMark' ? partsOfMark(block, sel.from - start).map((o) => start + o) : [sel.from] };
+}
+export function changeItem(e: Editor, attrs: Record<string, unknown>) {
+  const it = chosenItem(e);
+  if (!it) return;
+  const tr = e.state.tr, sel = e.state.selection.from;
+  it.at.forEach((p) => tr.setNodeMarkup(p, undefined, { ...e.state.doc.nodeAt(p)!.attrs, ...attrs }));
+  e.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, sel)));
+}
+export function deleteItem(e: Editor) {
+  const it = chosenItem(e);
+  if (!it) return;
+  const start = e.state.selection.$from.start();
+  deleteWithUndo(() => {
+    const tr = e.state.tr;
+    [...it.at].reverse().forEach((p) => tr.delete(p, p + (e.state.doc.nodeAt(p)?.nodeSize ?? 1)));
+    e.view.dispatch(tr.setSelection(new GapCursor(tr.doc.resolve(start))));
+  }, e);
+}
+/** Highlights the words chosen with Select, in the highlighter's colour. False when there are none. */
+export function markChosen(e: Editor): boolean {
+  const stack = e.view.dom.querySelector<HTMLElement>('.pdf-stack'), block = e.state.doc.firstChild;
+  if (!stack || block?.type.name !== 'pdfBlock') return false;
+  const pages = (block.attrs.pages as PageSize[]) ?? [], r = stack.getBoundingClientRect(), { schema } = e.state, made: PMNode[] = [], lim = (v: number) => Math.max(0, Math.min(1, v));
+  stack.querySelectorAll<HTMLElement>('.pdf-pagewrap').forEach((wrap, page) => {
+    const words = wordsOn(wrap, true), on = chosenOn(words);
+    if (!on) return;
+    const s = toStack(pages, page, 0, 0), x = (v: number) => lim((((v - r.left) / r.width) * 100 - s.pageLeft) / s.pageW), y = (v: number) => lim((((v - r.top) / r.height) * 100 - s.top) / s.pageH);
+    rowsBetween(words, ...on).forEach((w) => made.push(schema.nodes.pdfMark.create({ page, x: x(w.l), y: y(w.t), w: x(w.r) - x(w.l), h: y(w.b) - y(w.t), color: pdfStore(e).color })));
+  });
+  if (!made.length) return false;
+  const g = made.length > 1 ? Math.random().toString(36).slice(2, 9) : '';
+  e.view.dispatch(e.state.tr.insert(e.state.doc.firstChild!.nodeSize - 1, made.map((n) => n.type.create({ ...n.attrs, g }))));
+  window.getSelection()?.removeAllRanges();
+  return true;
+}
+/** The words chosen on the pages with Select; '' when there are none. */
+export const wordsChosen = () => { const s = window.getSelection(); return s && !s.isCollapsed && (s.anchorNode?.parentElement)?.closest('.pdff .pdf-pages') ? s.toString() : ''; };
+/** What a right-click on the pages is on: something drawn there (chosen now), or words (the word under it, unless it is among words chosen already). */
+export function pointAt(e: Editor, x: number, y: number): { item?: boolean; words: string; at: { page: number; x: number; y: number } } | null {
+  const stack = e.view.dom.querySelector<HTMLElement>('.pdf-stack'), block = e.state.doc.firstChild;
+  if (!stack || block?.type.name !== 'pdfBlock') return null;
+  const pages = (block.attrs.pages as PageSize[]) ?? [], r = stack.getBoundingClientRect(), at = fromStack(pages, (x - r.left) / r.width, (y - r.top) / r.height), wrap = stack.querySelectorAll<HTMLElement>('.pdf-pagewrap')[at.page];
+  const words = wrap ? wordsOn(wrap, true) : [], had = chosenOn(words), near = nearest(words, x, y), among = !!had && near.at >= had[0] && near.at <= had[1] && near.d < 24;
+  if (among) return { words: wordsChosen(), at };
+  const hit = e.isEditable ? itemAt(block, pages, r, x, y) : null;
+  if (hit) {
+    window.getSelection()?.removeAllRanges();
+    e.view.dispatch(e.state.tr.setSelection(NodeSelection.create(e.state.doc, 1 + hit.off)));
+    return { item: true, words: '', at };
+  }
+  if (near.at < 0 || near.d > 12) return null;
+  chooseNothing(e);
+  chooseWords(words, near.at, near.at);
+  return { words: wordsChosen(), at };
+}
 const stackOf = (el: Element | null) => el?.closest('.pdf-stack') as HTMLElement | null;
 
 function BlockView({ node, editor, getPos }: NodeViewProps) {
@@ -98,32 +174,9 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     if ((e.target as HTMLElement).closest('.pdf-box, .pdf-mark, .pdf-tools')) return;
     const r = e.currentTarget.getBoundingClientRect();
     if (tool === 'erase') {
-      // The drawn line nearest the click, if it is within a few pixels, goes.
-      const start = (getPos() ?? 0) + 1;
-      let best: { pos: number; size: number; d: number } | null = null;
-      node.forEach((c, off) => {
-        if (c.type.name !== 'pdfInk') return;
-        const at = toStack(pages, c.attrs.page, 0, 0);
-        for (const [px, py] of (c.attrs.pts ?? []) as [number, number][]) {
-          const x = r.left + ((at.pageLeft + px * at.pageW) / 100) * r.width;
-          const y = r.top + ((at.top + py * at.pageH) / 100) * r.height;
-          const d = Math.hypot(x - e.clientX, y - e.clientY);
-          if (!best || d < best.d) best = { pos: start + off, size: c.nodeSize, d };
-        }
-      });
-      // Shapes and stamps: a click on or near one.
-      node.forEach((c, off) => {
-        if (c.type.name !== 'pdfShape') return;
-        const at = toStack(pages, c.attrs.page, 0, 0);
-        const xs = [c.attrs.x1, c.attrs.x2].map((v: number) => r.left + ((at.pageLeft + v * at.pageW) / 100) * r.width), ys = [c.attrs.y1, c.attrs.y2].map((v: number) => r.top + ((at.top + v * at.pageH) / 100) * r.height);
-        const inside = e.clientX >= Math.min(...xs) - 8 && e.clientX <= Math.max(...xs) + 8 && e.clientY >= Math.min(...ys) - 8 && e.clientY <= Math.max(...ys) + 8;
-        if (inside && (!best || best.d > 0)) best = { pos: start + off, size: c.nodeSize, d: 0 };
-      });
-      const hit = best as { pos: number; size: number; d: number } | null;
-      if (hit && hit.d < 12) {
-        e.preventDefault();
-        editor.view.dispatch(editor.state.tr.delete(hit.pos, hit.pos + hit.size));
-      }
+      // The line, shape or stamp at the click, or within a few pixels of it, goes.
+      const hit = itemAt(node, pages, r, e.clientX, e.clientY, true, 12), start = (getPos() ?? 0) + 1;
+      if (hit) { e.preventDefault(); editor.view.dispatch(editor.state.tr.delete(start + hit.off, start + hit.off + hit.size)); }
       return;
     }
     const fx = (e.clientX - r.left) / r.width;
@@ -171,9 +224,14 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     if (tool === 'text') {
       const at = fromStack(pages, fx, fy);
       const { schema } = editor.state;
-      const box = schema.nodes.pdfBox.create(newBox(at, { w: store.pending?.key === 'media' ? 0.46 : 0.3, question: !!store.pending, fs: pages[at.page] ? sizeNear(wrapOf(at.page), e.clientX, e.clientY, ((toStack(pages, at.page, 0, 0).pageW / 100) * r.width) / pages[at.page].w) : 12 }), schema.nodes.paragraph.create());
+      const fs = pages[at.page] ? sizeNear(wrapOf(at.page), e.clientX, e.clientY, ((toStack(pages, at.page, 0, 0).pageW / 100) * r.width) / pages[at.page].w) : 12;
+      // Words go where they were clicked: their first line stands on the place, with its first letter there.
+      if (!store.pending && pages[at.page]) { const { w, h } = pages[at.page]; at.x = Math.max(0, at.x - 10 / BOX_W); at.y = Math.max(0, at.y - ((6 / BOX_W) * w + fs * 1.05) / h); }
+      const empty = emptyBox(editor);
+      const box = schema.nodes.pdfBox.create(newBox(at, { w: store.pending?.key === 'media' ? 0.46 : 0.3, question: !!store.pending, fs }), schema.nodes.paragraph.create());
       const tr = editor.state.tr.insert(end, box);
       tr.setSelection(TextSelection.create(tr.doc, end + 2));
+      if (empty) tr.delete(empty.from, empty.to); // nothing was written in the one before
       editor.view.dispatch(tr.scrollIntoView());
       editor.view.focus();
       // The box is drawn a moment later (longer on a slow computer): then put the cursor in it, so what you type goes there.
@@ -193,8 +251,9 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       // A question: it goes straight into the new box, and takes the cursor itself.
       const q = store.pending;
       if (!q) window.setTimeout(place, 0);
-      setPdfTool(editor, 'select');
+      // Text box stays on for the next one, as Highlight and Draw do. A question has settings to look at first.
       if (!q) return;
+      setPdfTool(editor, 'select');
       q.run(editor);
       chooseIn(end);
       return;
@@ -289,15 +348,52 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
+  // In the PDF app the page is its own: Select chooses its words (drag, or press twice for a word and three times for a
+  // line), and a press on a highlight, a pen line or a shape chooses that. A press on an empty place chooses nothing.
+  const own = !node.attrs.inLesson, from = useRef<{ wrap: HTMLElement; at: number } | null>(null);
+  const press = (e: React.MouseEvent<HTMLDivElement>) => {
+    const t = e.target as HTMLElement, host = e.currentTarget.querySelector<HTMLElement>('.pdf-pages');
+    if (!own || tool !== 'select' || e.button !== 0 || !host || !(host.contains(t) || t === e.currentTarget)) return;
+    e.preventDefault();
+    host.focus({ preventScroll: true });
+    window.dispatchEvent(new CustomEvent(PAGE_PRESSED));
+    const r = e.currentTarget.getBoundingClientRect(), wrap = [...host.querySelectorAll<HTMLElement>('.pdf-pagewrap')].find((w) => { const b = w.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; });
+    const words = wrap ? wordsOn(wrap, true) : [], near = nearest(words, e.clientX, e.clientY), on = near.at >= 0 && near.d < 24;
+    chooseNothing(editor);
+    if (wrap && e.shiftKey && from.current?.wrap === wrap && near.at >= 0) return chooseWords(words, from.current.at, near.at);
+    window.getSelection()?.removeAllRanges();
+    if (!wrap || !on) from.current = null; else {
+      from.current = { wrap, at: near.at };
+      if (e.detail === 2) return chooseWords(words, near.at, near.at);
+      if (e.detail > 2) return chooseWords(words, ...lineOf(words, near.at));
+    }
+    let moved = false;
+    const move = (ev: MouseEvent) => {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = true;
+      if (words.length && near.at >= 0 && near.d < 200) chooseWords(words, near.at, nearest(words, ev.clientX, ev.clientY).at);
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      if (moved || !editor.isEditable) return;
+      const now = editor.state.doc.nodeAt(getPos() ?? 0), hit = now && itemAt(now, pages, r, e.clientX, e.clientY);
+      if (!hit) return;
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, (getPos() ?? 0) + 1 + hit.off)));
+      editor.view.focus();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
   return (
-    <NodeViewWrapper className={'pdf-block' + (editable ? ' editing' : '')} data-drag-handle="">
+    <NodeViewWrapper className={'pdf-block' + (editable ? ' editing' : '') + (own ? ' own' : '')} data-drag-handle="">
       {editable && node.attrs.inLesson && (
         <span className="pdf-tools" contentEditable={false}>
           <b className="pdf-tools-t">{node.attrs.title || 'PDF'}</b>
           <ToolButtons editor={editor} />
         </span>
       )}
-      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} tool={tool} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
+      <PdfStack src={node.attrs.src} classId={classId} pages={pages} onDown={down} onPress={own ? press : undefined} tool={tool} first={Number(node.attrs.first) || 0} rev={Number(node.attrs.rev) || 0}>
         <NodeViewContent className="pdf-layer" />
         {line && <InkSvg pages={pages} page={line.page} pts={line.pts} color={line.color} thick={store.thick} />}
         {shapeDraft && <ShapeSvg pages={pages} a={shapeDraft} />}
@@ -306,6 +402,13 @@ function BlockView({ node, editor, getPos }: NodeViewProps) {
       </PdfStack>
     </NodeViewWrapper>
   );
+}
+
+/** The text box the cursor is in, when nothing was written in it. */
+export function emptyBox(e: Editor): { from: number; to: number } | null {
+  const { $from } = e.state.selection;
+  for (let d = $from.depth; d > 0; d--) { const n = $from.node(d); if (n.type.name === 'pdfBox') return n.childCount === 1 && n.firstChild!.type.name === 'paragraph' && !n.firstChild!.childCount && !n.attrs.art && !n.attrs.h && !n.attrs.box ? { from: $from.before(d), to: $from.after(d) } : null; }
+  return null;
 }
 
 /** The gap printed on the page at this place, in fractions of the page. */
@@ -389,13 +492,7 @@ export function ToolButtons({ editor, options = true, labels = true, words = fal
 export function ToolOptions({ editor }: { editor: Editor }) {
   const store = useTool(editor);
   if (store.tool === 'mark' && !store.pending)
-    return (
-      <span className="pdf-opts" role="radiogroup" aria-label="Highlighter colour">
-        {MARK_COLORS.map((c) => (
-          <button key={c.k} type="button" role="radio" aria-checked={store.color === c.k} className={'pdf-sw' + (store.color === c.k ? ' on' : '')} style={{ background: c.bg.replace(/[\d.]+\)$/, '.85)') }} aria-label={c.label} data-tip={c.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'mark', c.k)} />
-        ))}
-      </span>
-    );
+    return <Swatches label="Highlighter colour" ink={false} of={MARK_COLORS.map((c) => ({ ...c, c: c.bg.replace(/[\d.]+\)$/, '.85)') }))} on={store.color} set={(k) => setPdfTool(editor, 'mark', k)} />;
   if (store.tool === 'shape')
     return (
       <span className="pdf-opts pdf-shape-opts">
@@ -406,27 +503,17 @@ export function ToolOptions({ editor }: { editor: Editor }) {
             </button>
           ))}
         </span>
-        <span role="radiogroup" aria-label="Colour" className="pdf-opts">
-          {INK_COLORS.map((c) => (
-            <button key={c.k} type="button" role="radio" aria-checked={(store.ink ?? 'ink') === c.k} className={'pdf-sw ink' + ((store.ink ?? 'ink') === c.k ? ' on' : '')} style={{ background: c.c }} aria-label={c.label} data-tip={c.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'shape', c.k)} />
-          ))}
-        </span>
+        <Swatches label="Colour" of={INK_COLORS} on={store.ink ?? 'ink'} set={(k) => setPdfTool(editor, 'shape', k)} />
       </span>
     );
-  if (store.tool === 'draw')
-    return (
-      <span className="pdf-opts" role="radiogroup" aria-label="Pen colour">
-        {myColor(editor) && (
-          <button type="button" role="radio" aria-checked={store.ink === myColor(editor)} className={'pdf-sw ink mine' + (store.ink === myColor(editor) ? ' on' : '')} style={{ background: myColor(editor), color: myColor(editor) }} aria-label="My colour" data-tip="My colour: everyone sees who drew what" onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'draw', myColor(editor))} />
-        )}
-        {INK_COLORS.map((c) => (
-          <button key={c.k} type="button" role="radio" aria-checked={(store.ink ?? 'ink') === c.k} className={'pdf-sw ink' + ((store.ink ?? 'ink') === c.k ? ' on' : '')} style={{ background: c.c }} aria-label={c.label} data-tip={c.label} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, 'draw', c.k)} />
-        ))}
-      </span>
-    );
+  if (store.tool === 'draw') {
+    const mine = myColor(editor);
+    return <Swatches label="Pen colour" of={[...(mine ? [{ k: mine, c: mine, label: 'My colour', mine: true }] : []), ...INK_COLORS]} on={store.ink ?? 'ink'} set={(k) => setPdfTool(editor, 'draw', k)} />;
+  }
   return null;
 }
 
+const EDGES = ['top', 'right', 'bottom', 'left'] as const;
 function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected }: NodeViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const pages = usePagesOf(editor, getPos);
@@ -436,8 +523,8 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
   const editable = editor.isEditable, asked = !useContext(SeesAnswers) && hasQuestion(node);
   // The cursor is in this box: it has the ring.
   const writing = useEditorState({ editor, selector: ({ editor: e }) => { const p = getPos(), { from, to } = e.state.selection; return e.isFocused && p !== undefined && from > p && to < p + node.nodeSize; } });
-  const drag = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
-    if (!editable) return;
+  const drag = (mode: 'move' | 'size' | 'left') => (e: React.PointerEvent) => {
+    if (!editable || e.button > 0) return;
     e.preventDefault();
     e.stopPropagation();
     const st = stackOf(ref.current);
@@ -446,7 +533,11 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const x0 = e.clientX;
     const y0 = e.clientY;
     const start = { left: (at.left / 100) * r.width, top: (at.top / 100) * r.height, w: a.w, h: a.h ?? 0 }, page = pages[a.page] ?? { w: 595, h: 842 };
+    let begun = false;
     const move = (ev: PointerEvent) => {
+      if (!begun && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      begun = true;
+      if (mode === 'left') { const least = a.h ? 24 / page.w : 0.08, end = a.x + a.w, x = Math.max(0, Math.min(end - least, a.x + (ev.clientX - x0) / ((r.width * at.pageW) / 100))); return updateAttributes({ x, w: end - x }); }
       if (mode === 'size') return updateAttributes({ ...(a.h ? { h: Math.max(12 / page.h, Math.min(1 - a.y, start.h + (ev.clientY - y0) / ((r.height * at.pageH) / 100))) } : {}), w: Math.max(a.h ? 24 / page.w : 0.08, Math.min(1 - a.x, start.w + (ev.clientX - x0) / ((r.width * at.pageW) / 100))) });
       const p = fromStack(pages, (start.left + ev.clientX - x0) / r.width, (start.top + ev.clientY - y0) / r.height);
       updateAttributes({ page: p.page, x: Math.min(p.x, 1 - a.w), y: p.y });
@@ -454,6 +545,11 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      // Pressed and not moved: the box is chosen.
+      const pos = getPos();
+      if (begun || pos === undefined) return;
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
+      editor.view.focus();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -483,20 +579,17 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
       {a.key && <span className="pdf-keytag" contentEditable={false}>Answer key · teachers only</span>}
       {a.art && <ArtBody a={a.art} move={editable ? (dx, dy) => updateAttributes({ x: Math.max(0, Math.min(1 - a.w, a.x + dx)), y: Math.max(0, Math.min(0.98, a.y + dy)) }) : undefined} remove={() => deleteWithUndo(deleteNode, editor)} />}
       {asked ? <LearnerBox box={node} /> : <NodeViewContent className="pdf-box-body" />}
+      {editable && EDGES.map((k) => <span key={k} className={'pdf-edge ' + k} onPointerDown={drag('move')} contentEditable={false} title="Drag to move" />)}
+      {editable && !a.art && <span className="pdf-size left" onPointerDown={drag('left')} contentEditable={false} title="Drag to change the width" />}
       {editable && <span className={'pdf-size' + (a.h ? ' both' : '')} onPointerDown={drag('size')} contentEditable={false} title={a.h ? 'Drag to change the size' : 'Drag to change the width'} />}
     </NodeViewWrapper>
   );
 }
 
-function MarkView({ node, editor, getPos, deleteNode: deleteOne, selected }: NodeViewProps) {
-  const deleteNode = () => {
-    const g = String(node.attrs.g || ''), block = editor.state.doc.resolve(getPos() ?? 0);
-    if (!g) return deleteOne();
-    const tr = editor.state.tr, at: [number, number][] = [];
-    block.parent.forEach((n, off) => { if (n.type.name === 'pdfMark' && n.attrs.g === g) at.push([block.start() + off, n.nodeSize]); });
-    at.reverse().forEach(([p, n]) => tr.delete(p, p + n));
-    editor.view.dispatch(tr);
-  };
+/** Whether this is chosen, or is part of the highlight that is. */
+const useChosen = (editor: Editor, getPos: () => number | undefined) => useEditorState({ editor, selector: ({ editor: e }) => { const p = getPos(); return p !== undefined && !!chosenItem(e)?.at.includes(p); } });
+function MarkView({ node, editor, getPos }: NodeViewProps) {
+  const selected = useChosen(editor, getPos);
   const pages = usePagesOf(editor, getPos);
   useSpread();
   const a = node.attrs as { page: number; x: number; y: number; w: number; h: number; color: string };
@@ -504,7 +597,7 @@ function MarkView({ node, editor, getPos, deleteNode: deleteOne, selected }: Nod
   return (
     <NodeViewWrapper className={'pdf-mark' + (selected ? ' on' : '')} style={{ left: `${at.left}%`, top: `${at.top}%`, width: `${a.w * at.pageW}%`, height: `${a.h * at.pageH}%`, background: markBg(a.color) }}>
       {selected && editor.isEditable && (
-        <button type="button" className="pdf-x" onClick={() => deleteWithUndo(deleteNode, editor)} aria-label="Remove the highlight">
+        <button type="button" className="pdf-x" onClick={() => deleteItem(editor)} aria-label="Remove the highlight">
           ×
         </button>
       )}
@@ -540,10 +633,28 @@ export const PdfBlock = Node.create({
 // A press on the page itself gives the editor the focus, and the editor then brings its cursor into
 // view: in some box pages away, or after the last page. The page stays where it was pressed; writing
 // and the keyboard still bring the cursor into view.
+let stillUntil = 0;
+/** What happens in this moment (Undo) doesn't move the pages to wherever the cursor ends up. */
+export const holdPages = () => { stillUntil = performance.now() + 300; };
+const bare = ({ selection: s }: EditorState) => (s instanceof GapCursor && s.$from.parent.type.name === 'pdfBlock') || (s instanceof NodeSelection && ['pdfBox', 'pdfMark', 'pdfInk', 'pdfShape'].includes(s.node.type.name));
 function stayPut() {
   let onPage = false;
   return new Plugin({
-    props: { handleScrollToSelection: () => onPage },
+    props: {
+      handleScrollToSelection: () => onPage || performance.now() < stillUntil,
+      // Nothing is written over something drawn, or on the bare page. A box or a highlight that was copied can still be pasted.
+      handleTextInput: (view) => bare(view.state),
+      handlePaste: (view, _, slice) => bare(view.state) && !slice.content.firstChild?.type.name.startsWith('pdf'),
+      // The whole highlight goes, however many lines it has.
+      handleKeyDown: (view, e) => {
+        if (['Backspace', 'Delete', 'Enter'].includes(e.key) && view.state.selection instanceof GapCursor && view.state.selection.$from.parent.type.name === 'pdfBlock') return true;
+        const ed = (view.dom as HTMLElement & { editor?: Editor }).editor;
+        if (!['Backspace', 'Delete'].includes(e.key) || !ed || !ed.isEditable || !chosenItem(ed)) return false;
+        e.preventDefault();
+        deleteItem(ed);
+        return true;
+      },
+    },
     view: (view) => {
       const press = (e: Event) => { const t = e.target as HTMLElement; onPage = view.dom.contains(t) && !!t.closest('.pdf-stack') && !t.closest('.pdf-box'); }, key = () => { onPage = false; };
       window.addEventListener('pointerdown', press, true);
@@ -609,9 +720,9 @@ function InkView({ node, editor, getPos, deleteNode }: NodeViewProps) {
   useSpread();
   const store = useTool(editor);
   const pages = usePagesOf(editor, getPos);
-  const a = node.attrs as { page: number; pts: [number, number][]; color: string; t?: number };
+  const a = node.attrs as { page: number; pts: [number, number][]; color: string; t?: number }, on = useChosen(editor, getPos);
   return (
-    <NodeViewWrapper as="span" className="pdf-ink-node" contentEditable={false}>
+    <NodeViewWrapper as="span" className={'pdf-ink-node' + (on ? ' on' : '')} contentEditable={false}>
       <InkSvg pages={pages} page={a.page} pts={a.pts ?? []} color={a.color} thick={a.t || 1} onErase={editor.isEditable && store.tool === 'erase' ? () => deleteNode() : undefined} />
     </NodeViewWrapper>
   );
@@ -619,7 +730,7 @@ function InkView({ node, editor, getPos, deleteNode }: NodeViewProps) {
 export const PdfInk = Node.create({
   name: 'pdfInk',
   atom: true,
-  selectable: false,
+  selectable: true,
   addAttributes: () => ({ page: { default: 0 }, pts: { default: [] }, color: { default: 'ink' }, t: { default: 1 } }), // t: how thick, 1 is the usual pen
   parseHTML: () => [{ tag: 'span[data-pdfink]' }],
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes({ 'data-pdfink': '' }, { 'data-page': HTMLAttributes.page })],
@@ -645,9 +756,9 @@ export function ShapeSvg({ pages, a }: { pages: PageSize[]; a: ShapeAttrs }) {
 }
 function ShapeView({ node, editor, getPos }: NodeViewProps) {
   useSpread();
-  const pages = usePagesOf(editor, getPos);
+  const pages = usePagesOf(editor, getPos), on = useChosen(editor, getPos);
   return (
-    <NodeViewWrapper as="span" className="pdf-ink-node" contentEditable={false}>
+    <NodeViewWrapper as="span" className={'pdf-ink-node' + (on ? ' on' : '')} contentEditable={false}>
       <ShapeSvg pages={pages} a={node.attrs as ShapeAttrs} />
     </NodeViewWrapper>
   );
@@ -655,7 +766,7 @@ function ShapeView({ node, editor, getPos }: NodeViewProps) {
 export const PdfShape = Node.create({
   name: 'pdfShape',
   atom: true,
-  selectable: false,
+  selectable: true,
   addAttributes: () => ({ page: { default: 0 }, kind: { default: 'arrow' }, x1: { default: 0 }, y1: { default: 0 }, x2: { default: 0.1 }, y2: { default: 0.1 }, color: { default: 'ink' } }),
   parseHTML: () => [{ tag: 'span[data-pdfshape]' }],
   renderHTML: ({ HTMLAttributes }) => ['span', mergeAttributes({ 'data-pdfshape': '' }, { 'data-page': HTMLAttributes.page })],

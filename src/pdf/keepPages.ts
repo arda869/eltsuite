@@ -1,4 +1,5 @@
 import { Extension, type Editor } from '@tiptap/core';
+import { GapCursor } from '@tiptap/pm/gapcursor';
 import { NodeSelection, Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { filePdfInfo } from './pdfData';
 
@@ -33,6 +34,12 @@ export const KeepPages = Extension.create({
       filterTransaction: (tr, state) => {
         if (!tr.docChanged || tr.getMeta('y-sync$') || !srcOf(state)) return true;
         return !!tr.doc.firstChild?.attrs.src;
+      },
+      // Nothing was chosen, and then somebody else changed the pages, or the file has just opened: still nothing is.
+      // (The shared document would put the cursor in the first box it finds.)
+      appendTransaction: (trs, old, now) => {
+        if (!trs.some((t) => t.getMeta('y-sync$')) || inOnePlace(old) || !inOnePlace(now) || now.doc.firstChild?.type.name !== 'pdfBlock') return null;
+        return now.tr.setSelection(new GapCursor(now.doc.resolve(1)));
       },
     }),
   ],

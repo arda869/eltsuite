@@ -6590,9 +6590,20 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 .pdf-tone.on { box-shadow: 0 0 0 2px var(--accent); }
 .pdf-x { width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
 .pdf-x:hover { background: var(--surface); color: var(--ink); }
-.pdf-size { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; border-radius: 4px; }
-.pdf-size.both { right: -10px; top: auto; bottom: -10px; width: 24px; height: 24px; border-radius: 6px; cursor: nwse-resize; }
-.pdf-box:hover .pdf-size { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* Boxes are drawn at a set width and scaled with the page: one --u is one pixel on the screen. */
+.pdf-box { --u: calc(1px / (var(--pdf-k, 1) * var(--pdf-col, 1))); }
+/* A box is moved by any of its edges, and made wider or narrower from both sides. */
+.pdf-edge { position: absolute; z-index: 2; cursor: move; touch-action: none; }
+.pdf-edge.top, .pdf-edge.bottom { left: calc(var(--u) * -7); right: calc(var(--u) * -7); height: calc(var(--u) * 11); }
+.pdf-edge.left, .pdf-edge.right { top: 0; bottom: 0; width: calc(var(--u) * 11); }
+.pdf-edge.top { top: calc(var(--u) * -7); } .pdf-edge.bottom { bottom: calc(var(--u) * -7); }
+.pdf-edge.left { left: calc(var(--u) * -7); } .pdf-edge.right { right: calc(var(--u) * -7); }
+.pdf-size { position: absolute; z-index: 3; right: calc(var(--u) * -8); top: 50%; width: calc(var(--u) * 16); height: min(100%, calc(var(--u) * 32)); transform: translateY(-50%); cursor: ew-resize; touch-action: none; }
+.pdf-size.left { right: auto; left: calc(var(--u) * -8); }
+.pdf-size.both { right: calc(var(--u) * -10); top: auto; bottom: calc(var(--u) * -10); width: calc(var(--u) * 20); height: calc(var(--u) * 20); transform: none; cursor: nwse-resize; }
+.pdf-size::after { content: ''; position: absolute; inset: 0 calc(var(--u) * 5); border-radius: calc(var(--u) * 3); background: #fff; box-shadow: 0 0 0 calc(var(--u) * 1.5) var(--accent); opacity: 0; }
+.pdf-size.both::after { inset: calc(var(--u) * 4); }
+.pdf-box:is(:hover, :focus-within, .on, .writing) > .pdf-size::after { opacity: 1; }
 .pdf-mark { position: absolute; border-radius: 2px; mix-blend-mode: multiply; }
 .pdf-mark.on { outline: 2px solid var(--accent); }
 .pdf-mark.draft { pointer-events: none; }
