@@ -1,0 +1,43 @@
+/* Flashcards on a phone (Modes.tsx): one top row, one large card, what a swipe does, and two buttons. */
+.fcp { background: var(--page); }
+.fcp-n { flex: none; color: var(--muted); font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.fcp .fl-full-b { overflow: hidden; } .fcp .fl-full-b:has(.st-done) { overflow: auto; justify-content: center; padding: 0 16px; }
+.fcp .st-table { flex: 1; min-height: 0; box-sizing: border-box; gap: 0; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.fcp .st-table > .st-meter { width: 100%; height: 6px; }
+.fcp .st-fc-card { flex: 1; min-height: 0; width: 100%; margin: 18px 0 24px; animation: none; }
+.fcp .st-fc-card::before, .fcp .st-fc-card::after { border-radius: 20px; }
+.fcp .st-fc-card.st-fc-card .fc.big { --fc-w: 100%; --fc-h: 100%; display: block; }
+.fcp .fc-face { border-radius: 20px; }
+.fcp .fc.big.size-s { font-size: 24px; } .fcp .fc.big.size-m { font-size: 32px; } .fcp .fc.big.size-l { font-size: 38px; }
+.fcp .fc.big .fc-field:not(.lead) .fc-text { font-size: .7em; }
+.fcp .st-fc-card > .fc { position: relative; z-index: 1; }
+/* The next card is there as soon as this one moves. */
+.fcp .st-under { position: absolute; inset: 0; visibility: hidden; } .fcp :is([data-going], .fly-l, .fly-r) > .st-under { visibility: visible; }
+.fcp .st-fc-tools { top: 12px; right: 12px; gap: 12px; padding: 0; background: none; } .fcp :is(.st-star, .st-say) { width: 44px; height: 44px; } .fcp :is(.st-star, .st-say) svg { width: 22px; height: 22px; } .fcp :is(.st-star, .st-say)::after { display: none; }
+.fcp :is(.fly-l, .fly-r) > .st-fc-tools { opacity: 0; }
+.fcp .st-fc-card:has(> .fc.flipped) > .st-fc-tools { z-index: 2; }
+/* What letting go would say, on the card itself */
+.fcp .st-way { inset: 0; z-index: 2; box-sizing: border-box; padding: 16px; border: 2px solid var(--way); border-radius: 20px; background: none; translate: var(--dx, 0) 0; rotate: var(--turn, 0deg); }
+.fcp .st-way.know { --way: color-mix(in srgb, var(--right) 82%, #000); background: none; } .fcp .st-way.learn { --way: var(--accent); text-align: right; }
+.fcp .st-way > b { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 12px; background: var(--way); color: #fff; font: 600 17px/1.3 var(--sans); }
+.fcp .st-fc-card.st-fc-card:is(.fly-l, .fly-r) { animation: none; }
+.fcp .fly-r > :is(.fc, .st-way) { animation: fcp-r var(--t-pane) var(--e-move) forwards; } .fcp .fly-l > :is(.fc, .st-way) { animation: fcp-l var(--t-pane) var(--e-move) forwards; }
+@keyframes fcp-r { to { transform: translateX(110vw) rotate(8deg); } }
+@keyframes fcp-l { to { transform: translateX(-110vw) rotate(-8deg); } }
+.fcp .st-say-line { flex: none; display: grid; place-items: center; min-height: 44px; margin-bottom: 8px; padding: 0 24px; color: var(--muted); font: 15px/1.4 var(--sans); text-align: center; text-wrap: balance; }
+.fcp .st-say-line > * { grid-area: 1 / 1; } .fcp .st-let { visibility: hidden; }
+.fcp .st-table:has(> [data-going='right']) .st-let.know, .fcp .st-table:has(> [data-going='left']) .st-let.learn { visibility: visible; }
+.fcp .st-table:has(> [data-going]) .st-say-line:has(> .st-let) > :is(.st-rest, .st-was) { visibility: hidden; }
+.st-was { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; } .st-was > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .st-was b { color: var(--ink); font-weight: 600; }
+.st-was button { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 15px/1 var(--sans); }
+.fcp .st-sort { flex: none; gap: 12px; width: 100%; margin: 0; } .fcp .st-sort > * { flex: 1; height: 56px; padding-inline: 8px; border-radius: 14px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.fcp .st-sort-b { transition: background-color var(--t-show) var(--e-move), color var(--t-show) var(--e-move), opacity var(--t-show) var(--e-move); }
+.fcp .st-table:has(> [data-going='right']) .st-sort-b.know { border-color: transparent; background: color-mix(in srgb, var(--right) 82%, #000); color: #fff; }
+.fcp .st-table:has(> [data-going='left']) .st-sort-b.learn { border-color: transparent; background: var(--accent); color: #fff; }
+.fcp .st-table:has(> [data-going='right']) .st-sort-b.learn, .fcp .st-table:has(> [data-going='left']) .st-sort-b.know { opacity: .4; }
+/* On its side: the card at the left, the words and the buttons beside it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .fcp .st-table { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: auto 1fr auto; align-items: stretch; column-gap: 28px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .fcp .st-table > .st-meter { grid-column: 1 / -1; } .fcp .st-fc-card { grid-row: 2 / 4; width: auto; margin: 14px 8px 12px; } .fcp .st-say-line { align-self: end; padding: 0; } .fcp .st-table > .st-sort { flex-direction: column; align-items: stretch; margin-bottom: 12px; } .fcp .st-sort > * { flex: none; height: 48px; }
+  .fcp .fc.big.size-m { font-size: 26px; }
+}

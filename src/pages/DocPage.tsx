@@ -4,7 +4,9 @@ import { Opening } from '../components/Opening';
 import { makeThing, makingCopy } from '../lib/useMaking';
 import { Window } from '../components/Window';
 import { FileName } from '../components/FileName';
-import { AccessRow, AddPeople, GeneralAccess, RoleMenu, ShareShell } from '../components/ShareShell';
+import { GeneralAccess } from '../components/ShareShell';
+import { SharePeople } from '../components/SharePeople';
+import { copiesOfDoc } from '../lib/emailCopies';
 import { MessagesButton } from '../components/MessagesButton';
 import { SchwaSpot } from '../schwa/SchwaSpot';
 import { AccountMenu, AppMark, TopBar, AppsGridButton } from '../components/TopBar';
@@ -13,7 +15,7 @@ import { tell } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { OrgLogo } from '../components/OrgLook';
 import { PdfFile } from '../pdf/PdfFile';
-import { lazy, Suspense, useEffect, useMemo, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { auth } from '../lib/firebase';
@@ -32,13 +34,11 @@ import { db } from '../lib/firebase';
 import { isTool, noName, ownName, TOOL } from '../tools/model';
 import { ROLES, rolesFor, docLink, documentAccessLink, openDocumentLink, setDocumentLink, measureDoc, KIND_LABEL, type DocKind, modesFor, renameDoc, roleOf, looksOf, sendDocInChat, setMemberRole, shareWith, shareToRead, touchDoc, unshare, shareAgain, useSharedDoc, type DocRole, type SharedDoc } from '../lib/sharedDocs';
 import { useMyOrg } from '../lib/admin';
-import { useDirectory } from '../lib/directory';
 import type { Person } from '../lib/chat';
 import { UiIcon } from '../components/UiIcon';
 import { FileComments } from '../components/FileComments';
 import { peopleOf, tellClass, tellInChat, useClassPeople } from '../comments/named';
 import { FileIcon, setFileFavicon } from '../components/FileIcon';
-import { PersonFace } from '../components/avatars';
 import { AnyFile } from '../components/AnyFile';
 import { openMenuAt, usePagePrint } from '../components/ContextMenu';
 import { FILE_LOOK } from '../components/suiteIcons';
@@ -286,16 +286,15 @@ function TakeCopy({ d, me, onClose }: { d: SharedDoc; me: { uid: string; name: s
 
 // Sharing: people and what each can do, with a chat message that carries the link.
 export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
-  const dir = useDirectory();
   const org = useMyOrg();
   const live = useSharedDoc(d.id) ?? d;
   const orgOnly = live.kind === 'doc' && !!org && (org.outside === 'org' || org.policy?.docLinks === 'org');
   const allowedTeacherIds = orgOnly ? new Set(Object.keys(org.teachers ?? {})) : undefined;
+  const check = (people: Person[]) => { if (allowedTeacherIds && people.some((p) => p.role === 'teacher' && !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.'); };
   return (
     <SharePeople
       roles={rolesFor(live.kind)}
       teachersOnly={!['doc', 'pdf', 'file'].includes(live.kind)}
-      title="Share document"
       itemName={live.title}
       ownerId={live.owner}
       ownerName={live.ownerName}
@@ -303,19 +302,14 @@ export function ShareDialog({ d, onClose }: { d: SharedDoc; onClose: () => void 
       allowedTeacherIds={allowedTeacherIds}
       extra={Object.entries(live.classes ?? {}).map(([k, c]) => ({ k, name: c.name, about: `Whole class, in a lesson · ${ROLES.find((r) => r.k === c.role)?.label.toLowerCase()}` }))}
       accessPanel={live.kind === 'doc' ? <DocumentLinkAccess d={live} org={org} /> : undefined}
-      onShare={async (people, role, tell, note) => {
-        if (allowedTeacherIds && people.some((p) => p.role === 'teacher' && !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.');
-        await shareWith(live, people, role);
-        if (tell && dir) {
-          try { await sendDocInChat(live, dir.me, people, note); }
-          catch (e) { console.error('Document access was granted, but the chat notification failed', e); return 'The document is shared, but we couldn’t send the message with its link. You can copy the link and send it yourself.'; }
-        }
-      }}
-      onSendCopy={live.kind === 'pd' || live.kind === 'file' ? undefined : async (people, note) => {
-        if (allowedTeacherIds && people.some((p) => !allowedTeacherIds.has(p.authUid || p.key))) throw new Error('Your organisation only allows sharing this document with its teachers.');
-        if (!dir) throw new Error('No directory yet');
-        await shareToRead(live, people);
-        await sendDocInChat(live, dir.me, people, note, true);
+      onShare={async (people, role) => { check(people); await shareWith(live, people, role); }}
+      onTell={(people, note, me, copy) => sendDocInChat(live, me, people, note, copy)}
+      onSendCopy={live.kind === 'pd' || live.kind === 'file' ? undefined : async (people) => { check(people); await shareToRead(live, people); }}
+      email={{
+        icon: live.kind, sub: live.kind === 'file' ? live.file?.name.split('.').pop() : undefined,
+        open: live.kind === 'doc' && live.link?.token ? live.link.mode : null,
+        link: async (people) => { check(people); await shareToRead(live, people); return { type: 'doc', id: live.id }; },
+        copies: copiesOfDoc(live), copyOf: { type: 'doc', id: live.id },
       }}
       onRole={(k, r) => void setMemberRole(live, k, r).catch(() => tell(`We couldn’t change what ${live.members?.[k]?.name ?? 'they'} can do just now. It’s as it was. Check your connection and try again.`))}
       onRemove={(k) => {
@@ -358,86 +352,3 @@ function DocumentLinkAccess({ d, org }: { d: SharedDoc; org: ReturnType<typeof u
   </GeneralAccess>;
 }
 
-export function SharePeople({ title: _title, itemName, ownerId, ownerName, members, extra = [], accessPanel, allowedTeacherIds, onShare, onSendCopy, onRole, onRemove, onClose, chatLabel = 'Notify people', teachersOnly, noRoles, roles = ROLES, link }: { roles?: typeof ROLES; teachersOnly?: boolean; noRoles?: boolean; title: string; itemName?: string; ownerId?: string; ownerName: string; members: SharedDoc['members']; extra?: { k: string; name: string; about: string }[]; accessPanel?: React.ReactNode; allowedTeacherIds?: Set<string>; onShare: (p: Person[], role: DocRole, tell: boolean, note: string) => Promise<void | string>; /** Sends each colleague a copy of their own, in a chat. */ onSendCopy?: (p: Person[], note: string) => Promise<void>; onRole?: (uid: string, r: DocRole) => void; onRemove: (uid: string) => void; onClose: () => void; chatLabel?: string; link?: string | (() => Promise<string>) }) {
-  void _title;
-  const dir = useDirectory();
-  const [picked, setPicked] = useState<Person[]>([]);
-  const [role, setRole] = useState<DocRole | 'copy'>('edit');
-  // A copy of their own is for colleagues: learners have no files to keep it in.
-  const canCopy = !!onSendCopy && picked.every((p) => p.role === 'teacher');
-  const copying = role === 'copy' && canCopy;
-  const [tell, setTell] = useState(true);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState('');
-  const [failed, setFailed] = useState('');
-  const people = useMemo(() => {
-    const all = new Map<string, Person & { where: string }>();
-    for (const g of dir?.groups ?? []) for (const p of g.people) if (p.key !== dir?.me.key && !all.has(p.key) && (!teachersOnly || p.role === 'teacher') && (p.role !== 'teacher' || !allowedTeacherIds || allowedTeacherIds.has(p.authUid || p.key))) all.set(p.key, { ...p, where: g.label });
-    return [...all.values()];
-  }, [dir, teachersOnly, allowedTeacherIds]);
-  const faceId = (memberId: string) => people.find((p) => p.authUid === memberId || p.key === memberId)?.key ?? memberId;
-  const go = async () => {
-    if (!picked.length) return;
-    setBusy(true); setFailed('');
-    try {
-      const names = picked.map((p) => p.name.split(' ')[0]).join(', ');
-      if (copying) {
-        await onSendCopy!(picked, note);
-        setDone(`Sent to ${names}. They get a copy of their own, and yours stays the same.`);
-      } else {
-        const result = await onShare(picked, role === 'copy' ? 'view' : role, tell, note);
-        setDone(result || `Shared with ${names}.`);
-      }
-      setPicked([]);
-      setNote('');
-    } catch (e) {
-      console.error(e);
-      setFailed(e instanceof Error && e.message.startsWith('Your organisation') ? e.message : 'We couldn’t share it just now. Check your connection and try again.');
-    }
-    setBusy(false);
-  };
-  const list = Object.entries(members ?? {});
-  const me = auth.currentUser?.uid;
-  const options = people.filter((p) => !members?.[p.authUid || p.key]).map((p) => ({ key: p.key, name: p.name, sub: `${p.role === 'teacher' ? 'Teacher' : 'Learner'} · ${p.where}`, face: <PersonFace id={p.key} name={p.name} size={36} /> }));
-  return (
-    <ShareShell name={itemName || 'this file'} onClose={onClose} link={link} actions={picked.length > 0 ? <>
-      <button type="button" className="btn" disabled={busy} onClick={() => (setPicked([]), setNote(''), setFailed(''))}>Cancel</button>
-      <button type="button" className="btn primary" disabled={busy} onClick={() => void go()}>{busy ? (copying ? 'Sending…' : 'Sharing…') : copying ? 'Send a copy' : tell ? 'Send' : 'Share'}</button>
-    </> : undefined}>
-      <AddPeople
-        placeholder={teachersOnly ? 'Add colleagues' : 'Add colleagues and learners'}
-        options={options}
-        loading={!!dir?.loading}
-        picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
-        onPick={(o) => { const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
-        onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}
-        roleSelect={noRoles ? undefined : <RoleMenu value={role === 'copy' && !canCopy ? 'view' : role} roles={[...roles.map((r) => ({ k: r.k as DocRole | 'copy', label: r.label })), ...(canCopy ? [{ k: 'copy' as const, label: 'Get a copy' }] : [])]} onChange={setRole} label="What they can do" />}
-      />
-      {dir?.error && <p className="s2-msg err" role="alert">{dir.error} <button type="button" className="s2-link" onClick={dir.retry}>Try again</button></p>}
-      {picked.length > 0 ? (
-        <div className="s2-send">
-          {!noRoles && <p className="s2-what" role="status">{copying ? 'They get a copy of their own to change. Yours stays the same.' : role === 'edit' ? `They change this same file, so you see their changes in yours.${canCopy ? ' To keep yours as it is, choose “Get a copy”.' : ''}` : role === 'suggest' ? 'They read it, comment and suggest changes for you to accept.' : role === 'comment' ? 'They read it and add comments. They can’t change it.' : 'They read it. They can’t change it.'}</p>}
-          {!copying && <label className="s2-check"><input type="checkbox" checked={tell} onChange={() => setTell((v) => !v)} />{chatLabel} <span className="s2-msg">in a chat with each of them</span></label>}
-          {(tell || copying) && <textarea className="s2-note" aria-label="Message" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Message" />}
-          {failed && <p className="s2-msg err" role="alert">{failed}</p>}
-        </div>
-      ) : (
-        <>
-          {done && <p className="s2-msg" role="status">{done}</p>}
-          <section>
-            <h3>People with access</h3>
-            <div className="s2-list">
-              <AccessRow face={<PersonFace id={ownerId} name={ownerName || 'You'} size={36} />} name={`${ownerName || 'You'}${ownerId && ownerId === me ? ' (you)' : ''}`} right={<span className="s2-fixed">Owner</span>} />
-              {list.map(([k, m]) => (
-                <AccessRow key={k} face={<PersonFace id={faceId(k)} name={m.name} size={36} />} name={`${m.name}${k === me ? ' (you)' : ''}`} sub={m.kind === 'learner' ? 'Learner' : 'Teacher'} right={noRoles ? <span className="s2-fixed">Editor</span> : <RoleMenu value={m.role} roles={roles.map((r) => ({ k: r.k, label: r.label }))} onChange={onRole ? (r) => onRole(k, r) : undefined} onRemove={() => onRemove(k)} label={`What ${m.name} can do`} />} />
-              ))}
-              {extra.map((x) => <AccessRow key={x.k} face={<span className="s2-class"><UiIcon name="groups" size={18} /></span>} name={x.name} sub={x.about} />)}
-            </div>
-          </section>
-          {accessPanel ?? <GeneralAccess open={false} about="Only people with access can open it with the link"><span className="s2-fixed" style={{ fontWeight: 600, color: 'var(--ink)', paddingLeft: 10 }}>Restricted</span></GeneralAccess>}
-        </>
-      )}
-    </ShareShell>
-  );
-}

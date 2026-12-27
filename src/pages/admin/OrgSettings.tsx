@@ -82,6 +82,9 @@ export function OrgRules({ d }: { d: OrgData }) {
         <Setting title="Colleagues outside the organisation" about={`Teachers in ${org.name} are always colleagues of each other. This decides whether they can also add others.`}>
           <Select value={org.outside ?? 'anyone'} options={[{ v: 'anyone', label: 'Allowed' }, { v: 'org', label: 'Not allowed' }]} onChange={(v) => void saveOutside(org, v as 'anyone' | 'org').then(() => d.note('Changed a rule', `Colleagues outside: ${v === 'org' ? 'not allowed' : 'allowed'}`))} label="Colleagues outside the organisation" />
         </Setting>
+        <Setting title="Stock pictures and videos" about="Teachers can search free pictures and videos from stock libraries. When this is off, what they’ve already added stays.">
+          <Switch on={p.stock !== false} onChange={(v) => set({ stock: v }, `Stock pictures and videos: ${on(v)}`)} label="Stock pictures and videos" />
+        </Setting>
         <Setting title="Ask teachers for a profile" about={`Teachers introduce themselves to each other. Only teachers in ${org.name} can see it.`}>
           <Switch on={!!p.profiles} onChange={(v) => set({ profiles: v }, `Teacher profiles: ${on(v)}`)} label="Ask teachers for a profile" />
         </Setting>

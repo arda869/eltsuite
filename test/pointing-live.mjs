@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const mark = '.pt-mark';
 const until = async (p, what, f, ms = 9000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f()) return; await p.waitForTimeout(60); } assert.fail(what); };
 
-export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async () => {}, shots } = {}) {
+export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async () => {}, shots, big = false } = {}) {
   await T.setViewportSize({ width: 1440, height: 900 });
   await T.evaluate(async (d) => {
     const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
@@ -37,6 +37,10 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   await T.locator('.mode-btn').click();
   await T.getByRole('menuitemradio', { name: /Teaching/ }).click();
   await T.locator('.live-panel').waitFor();
+  // big: the teacher teaches in full screen, where the task is larger. The list of copies and End the lesson are outside it.
+  const goBig = async () => { if (big) { await T.locator('body').press('f'); await T.locator('main.task-frame[data-big]').waitFor(); await T.waitForTimeout(400); } };
+  const outside = async (run) => { if (big) { await T.locator('body').press('Escape'); await T.locator('main.task-frame:not([data-big])').waitFor(); } await run(); if (big) await T.waitForTimeout(400); await goBig(); };
+  if (big) { await T.setViewportSize({ width: 1920, height: 1080 }); await goBig(); }
   const learner = async (name, width) => {
     const p = await ctx.newPage();
     await p.setViewportSize({ width, height: 820 });
@@ -161,7 +165,7 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   await square(M, 5).hover();
   await sees(L, square(L, 5), mia, 'Leo does not see the square Mia points at');
   await none(T, 'the teacher sees a group’s pointing without being in its copy');
-  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click(); await square(T, 5).waitFor();
+  await outside(() => T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click()); await square(T, 5).waitFor();
   await T.waitForTimeout(500); await square(T, 7).hover();
   await sees(L, square(L, 7), teacher, 'Leo does not see the square the teacher points at'); await sees(M, square(M, 7), teacher, 'Mia does not see the square the teacher points at');
   await square(M, 3).hover(); await sees(T, square(T, 3), mia, 'the teacher does not see the square Mia points at');
@@ -183,7 +187,7 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   // Two groups: neither sees the other, not even while the teacher is in one of them.
   await open('Two groups'); await option(M, 'To the harbour').hover(); await M.waitForTimeout(500);
   assert.deepEqual(await said(mia), [], 'Mia’s pointing is sent though nobody is in her group');
-  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click(); await T.waitForTimeout(600);
+  await outside(() => T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click()); await T.waitForTimeout(600);
   await option(M, 'To the market').hover(); await sees(T, option(T, 'To the market'), mia, 'the teacher in Mia’s group does not see her pointing');
   await option(T, 'At night').hover(); await sees(M, option(M, 'At night'), teacher, 'Mia does not see the teacher in her group'); await L.waitForTimeout(500);
   await none(L, 'Leo sees the other group’s pointing');
@@ -197,19 +201,20 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   assert.deepEqual([await said(mia), await said(leo)], [[], []], 'pointing in one version is sent to the other');
   await none(L, 'Leo sees pointing from another version'); await none(M, 'Mia sees pointing from another version');
   // The teacher in the group is on one version: only the learner with that version sees the teacher's pointing.
-  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click(); await T.waitForTimeout(700);
+  await outside(() => T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').click()); await T.waitForTimeout(700);
   await option(T, 'After lunch').hover(); await T.waitForTimeout(500);
   assert.deepEqual([(await M.locator(mark).count()), (await L.locator(mark).count())].sort(), [0, 1], 'the teacher’s pointing in one version shows in the other');
   await aside(M); await aside(L); await aside(T);
 
   // A test: nobody's pointing is sent, the teacher's in a learner's copy included.
   await open('Short test');
-  await T.locator('.copy-row', { hasText: 'Mia' }).locator('button').click(); await T.waitForTimeout(600);
+  await outside(() => T.locator('.copy-row', { hasText: 'Mia' }).locator('button').click()); await T.waitForTimeout(600);
   await wordAt(T, 'To the harbour'); await wordAt(M, 'Start the exam').catch(() => {}); await T.waitForTimeout(500);
   assert.deepEqual([await said(teacher), await said(mia)], [[], []], 'pointing is sent in a test');
 
   // The lesson ends: nothing more is said.
   await open('The harbour');
+  if (big) await T.locator('body').press('Escape');
   await T.getByRole('button', { name: 'End the lesson' }).first().click();
   await T.getByRole('dialog').getByRole('button', { name: /^End/ }).first().click();
   await M.waitForFunction(() => !document.querySelector('.cp-faces'));

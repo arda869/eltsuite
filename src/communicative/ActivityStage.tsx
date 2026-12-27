@@ -21,6 +21,7 @@ import { NSelect } from '../components/Select';
 import { DominoTable } from './Dominoes';
 import { BoardIcon, Die3D } from './BoardPieces';
 import { BoardDrawing } from './BoardDrawing';
+import { zoomOf } from '../lib/zoom';
 import { serverNow } from '../lib/serverTime';
 import { useClassTimer, type TimerRun } from './classTimer';
 import { cardWonBy } from './sameCard';
@@ -192,10 +193,10 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     const els = [...(flipBox.current?.querySelectorAll<HTMLElement>('[data-flip]') ?? [])];
     const next = new Map<string, DOMRect>();
     for (const el of els) {
-      const key = el.dataset.flip!, r = el.getBoundingClientRect(), was = lastRects.current.get(key);
+      const key = el.dataset.flip!, r = el.getBoundingClientRect(), was = lastRects.current.get(key), z = zoomOf(el);
       next.set(key, r);
       if (was && (Math.abs(was.top - r.top) > 1 || Math.abs(was.left - r.left) > 1) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        el.animate([{ transform: `translate(${was.left - r.left}px, ${was.top - r.top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        el.animate([{ transform: `translate(${(was.left - r.left) / z}px, ${(was.top - r.top) / z}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
     }
     lastRects.current = next;
   }, [order.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps

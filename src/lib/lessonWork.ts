@@ -43,7 +43,7 @@ export function tasksDone(units: WorkUnit[], answers: AnswerDoc[], learnerId?: s
 }
 /** The count in words. */
 export const tasksSay = ({ done, of }: { done: number; of: number }) =>
-  of === 1 ? (done ? 'Your task is done' : 'Your task isn’t done yet') : done === of ? `All ${of} tasks are done` : `${done} of ${of} tasks ${done === 1 ? 'is' : 'are'} done`;
+  of === 1 ? (done ? 'Your task is done' : 'Your task isn’t done yet') : done === of ? of === 2 ? 'Both tasks are done' : `All ${of} tasks are done` : `${done} of ${of} tasks ${done === 1 ? 'is' : 'are'} done`;
 
 /** The lesson says what there is to do in it as it is now. */
 export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;

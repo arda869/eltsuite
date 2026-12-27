@@ -19,8 +19,10 @@ import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
 import { newSharedDoc, removeSharedDoc, renameDoc, useMyDocs, KIND_LABEL, ROLES, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { MyFilesRow } from '../startPages/MyFilesRow';
-import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
-import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
+import { ShareDialog as DocShareDialog } from './DocPage';
+import { SharePeople } from '../components/SharePeople';
+import { copiesOfLesson } from '../lib/emailCopies';
+import { shareLesson, sendLessonInChat, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
 import { usePhone } from '../lib/useMedia';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -1487,15 +1489,20 @@ export function MediaArchive() {
     </Window>
       )}
       {sharingLesson && lessonWarned && dir && (
-        <DocSharePeople
+        <SharePeople
           teachersOnly
           noRoles
-          title={`Share “${sharingLesson.title}” with colleagues`}
           itemName={sharingLesson.title}
           ownerName={user?.displayName || 'You'}
           members={Object.fromEntries(Object.entries(sharingLesson.editors ?? {}).map(([k, n]) => [k, { role: 'edit' as const, name: n, kind: 'teacher' as const }]))}
-          chatLabel="Send them a message with the lesson"
-          onShare={(people, _r, tell, note) => shareLesson(sharingLesson, people, dir.me, tell, note)}
+          onShare={(people) => shareLesson(sharingLesson, people)}
+          onTell={(people, note, me) => sendLessonInChat(sharingLesson, me, people, note)}
+          email={{
+            icon: 'lesson', open: null, teachersOnly: true,
+            link: async (people) => { const fresh = people.filter((p) => !sharingLesson.editors?.[p.key]); if (fresh.length) await shareLesson(sharingLesson, fresh); return { type: 'lesson', classId: sharingLesson.classId, itemId: sharingLesson.itemId }; },
+            linkNote: 'They can change the lesson in the class itself.',
+            copies: copiesOfLesson(sharingLesson.classId, sharingLesson.itemId, sharingLesson.title), copyOf: { type: 'lesson', classId: sharingLesson.classId, itemId: sharingLesson.itemId },
+          }}
           onRemove={(k) => void unshareLesson(sharingLesson, k)}
           onClose={() => setSharingLesson(null)}
         />
