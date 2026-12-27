@@ -139,8 +139,8 @@ export function popupWorld(stage: Stage): World {
         d.g.position.x = HOLES[i][0] + shake; d.g.rotation.z = (api.calm ? 0 : Math.sin(now * 1.8 + i * 2) * 0.03) + shake * 0.4;
         // Tapped: flat for a moment under the blow, then down the burrow. Its word stays, with a small jump.
         const drop = d.hit < 0 ? 0 : clamp((d.hit - (api.calm ? 0 : 0.2)) / 0.22, 0, 1), jump = api.calm || d.hit < 0 || d.hit > 0.6 ? 0 : Math.sin((d.hit / 0.6) * Math.PI);
-        d.pal.position.y = -drop * drop * 2.6; d.pal.visible = drop < 1; d.sign.position.y = 0.7 + jump * 0.22;
-        { const k = Math.max(hammer && d === under ? down : 0, api.calm || d.hit < 0 || drop >= 1 ? 0 : hammer ? 0 : clamp((d.hit - 0.03) / 0.04, 0, 1)); d.pal.scale.set(1.36 * (1 + k * 0.2), 1.36 * (1 - k * 0.45), 1.36 * (1 + k * 0.2)); }
+        d.pal.position.set(d.pal.position.x, -drop * drop * 2.6, -drop * 0.4); d.pal.visible = drop < 1; d.sign.position.y = 0.7 + jump * 0.22;
+        { const k = Math.max(hammer && d === under ? down : 0, api.calm || d.hit < 0 || drop >= 1 ? 0 : hammer ? 0 : clamp((d.hit - 0.03) / 0.04, 0, 1)); d.pal.scale.set(1.36 * (1 + k * 0.2), 1.36 * (1 - k * 0.45), 1.36 * (1 - k * 0.15)); }
         d.pal.blink(!api.calm && (now + i * 1.1) % 3.9 > 3.78 ? 0.1 : 1);
       });
       if (!api.calm) flies.forEach(({ g: f, y }, i) => { const a = 0.5 + Math.sin(now * 9 + i) * 0.6; f.children[0].rotation.z = a; f.children[1].rotation.z = -a; f.position.y = y + Math.sin(now * 1.5 + i) * 0.2; });
