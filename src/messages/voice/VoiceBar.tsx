@@ -70,7 +70,7 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
   const press = () => { if (performance.now() - handled.current < 700) return; if (r.state === 'idle') void r.start(); };
   // Send comes up where the finger was: the tap that started a note isn't a press on it.
   // (It also stops the click that follows a finger's own press, below, from sending twice or reaching the microphone.)
-  const pressSend = () => { if (performance.now() - handled.current < 700) return; handled.current = performance.now(); void send(); };
+  const pressSend = (finger = false) => { if (performance.now() - handled.current < 700) return; if (finger) handled.current = performance.now(); void send(); };
   return { ...r, held, send: pressSend, cancel, down, press, open: r.open, busy: r.state !== 'idle' };
 }
 export type VoiceNoteMaker = ReturnType<typeof useVoiceNote>;
@@ -172,7 +172,7 @@ export function VoiceBar({ v }: { v: VoiceNoteMaker }) {
           <span className="vn-lock" style={{ transform: `translateY(${(v.held?.y ?? 0) / 3}px)` }} aria-hidden="true"><UiIcon name="lock" size={16} /><UiIcon name="prev" size={14} /></span>
           <span className="vn-thumb" style={{ transform: `translate(${off}px, ${v.held?.y ?? 0}px)` }} aria-hidden="true"><UiIcon name="mic" size={22} /></span>
         </>
-      ) : <button type="button" className="chat-send" disabled={!on && !paused} /* Right after a finger was held, the browser now and then makes no click of a tap: the finger itself counts. */ onPointerUp={(e) => { if (e.pointerType === 'touch') v.send(); }} onClick={v.send} aria-label="Send" data-tip="Send"><UiIcon name="send" size={17} /></button>}
+      ) : <button type="button" className="chat-send" disabled={!on && !paused} /* Right after a finger was held, the browser now and then makes no click of a tap: the finger itself counts. */ onPointerUp={(e) => { if (e.pointerType === 'touch') v.send(true); }} onClick={() => v.send()} aria-label="Send" data-tip="Send"><UiIcon name="send" size={17} /></button>}
       {/* The time isn't read out as it runs, only what changes. */}
       <span className="vn-sr" role="status">{on ? 'Recording' : paused ? 'Paused' : ''}{v.left > 0 && v.left % 10 === 0 ? `. ${v.left} seconds left` : ''}</span>
       {v.note && <span className="vn-note">{v.note}</span>}
