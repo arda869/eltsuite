@@ -240,6 +240,7 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await p.goto(`${BASE}/media/recording/new`);
       await p.locator('.rs-art').first().waitFor();
       if (await p.getByText(/stock/i).count()) throw Error('Recording mode must not offer stock');
+      return s;
     },
   };
 };
