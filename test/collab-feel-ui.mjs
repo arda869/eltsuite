@@ -83,6 +83,18 @@ try {
       await t.keyboard.press('Control+z'); await t.waitForTimeout(300); assert.deepEqual(await text(), [''], 'and in the other tab, what was written there');
       await t.keyboard.press('Control+y'); await t.waitForTimeout(300); assert.deepEqual(await text(), ['New words here']);
     },
+    'what is being read stays where it is: somebody else writes further up, and the page is zoomed': async () => {
+      const id = await fresh('Together', ...long(12)); await share(id, 't-lena', 'edit', 'Lena Park');
+      const l = await as('t-lena'); await open(l, id); await t.bringToFront(); await pick(t, 'View', 'Page layout', 'Pages'); await t.waitForTimeout(900);
+      await at('8.1'); await ed(t, (e) => e.commands.scrollIntoView()); await t.waitForTimeout(500);
+      const y = await caret();
+      for (let i = 0; i < 8; i++) { await ed(l, (e) => { let p = -1; e.state.doc.descendants((n, q) => { if (p < 0 && n.isText && n.text.startsWith('2.1')) p = q + n.text.length; }); e.chain().insertContentAt(p, ' More words from Lena, to make this paragraph longer than it was before.'.repeat(4)).run(); }); await t.waitForTimeout(250); }
+      assert.ok(Math.abs(await caret() - y) < 6, `the line being written stays: ${y}, now ${await caret()}`);
+      await t.keyboard.type('mine'); assert.ok((await text()).some((x) => x.endsWith('mine')));
+      const first = () => t.evaluate(() => { const top = parseFloat(getComputedStyle(document.querySelector('.cd-host')).getPropertyValue('--cd-bar-bottom')) + 40; return [...document.querySelectorAll('.cd-host .ProseMirror > *')].find((b) => b.getBoundingClientRect().bottom > top)?.textContent.slice(0, 5); }), was = await first();
+      for (const way of ['out', 'out', 'out', 'in', 'in']) { await t.getByRole('button', { name: 'Zoom ' + way }).click(); await t.waitForTimeout(250); assert.equal(await first(), was, 'zoom ' + way + ': the same lines are at the top'); }
+      await l.close();
+    },
     'renaming a tab: Enter goes on writing, Escape keeps the old name': async () => {
       await fresh('Names', P('Words.'));
       await tab('Tab 1').dblclick(); await t.getByLabel('Tab name').fill('Answers'); await t.keyboard.press('Enter'); await t.keyboard.type('X');

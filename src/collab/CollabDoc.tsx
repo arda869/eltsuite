@@ -847,7 +847,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const now = !threads[id]?.spot ? spots.find((x) => x.id === id) : undefined, spot = now && spotAt(editor, tabId, now.from, now.to);
     unmark(id);
     if (activeComment === id) setActiveComment(null);
-    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now(), ...(spot ? { spot } : {}) }).catch(() => { markAgain(id, spot); dismissUndo(); notDone('We couldn’t mark the comment as done'); });
+    update(collabRef(docKey, `c/${id}`), { resolved: true, resolvedBy: author.by, resolvedAt: Date.now(), ...(spot ? { spot } : {}) }).catch(() => { markAgain(id, spot ?? threads[id]?.spot); dismissUndo(); notDone('We couldn’t mark the comment as done'); });
   };
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => notDone('We couldn’t open the comment again'));
   const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }), text).then((ok) => { if (ok) tellNamed(text, id, (rid ? threads[id]?.r?.[rid] : threads[id])?.text); return ok; });
