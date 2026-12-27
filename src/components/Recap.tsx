@@ -1,7 +1,7 @@
 import './work-windows.css';
 import { copyText } from '../lib/copyText';
 import { Window } from './Window';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLearnerAvatars } from '../lib/avatars';
 import { Avatar } from './avatars';
 import { MoreButton } from './MoreButton';
@@ -95,7 +95,8 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
   );
   const list = drafts ?? [];
   const cur = list.find((r) => r.id === sel) ?? list[0];
-  useEffect(() => {
+  // Before the screen is drawn, so the comment of the learner before never shows.
+  useLayoutEffect(() => {
     setComment(cur?.comment ?? '');
     setLink('');
   }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
