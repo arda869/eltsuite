@@ -55,8 +55,9 @@ export type SavedTogether =
   | { clash: Merged; theirs: Known }
   | { clash: null; known: Known; /** Something of somebody else's is in it now. */ brought: boolean; keyChanged: boolean };
 
-/** Saves the task, unless somebody else has changed the same part: then nothing is saved. */
-export async function saveTogether(classId: string, itemId: string, taskId: string, given: Words, known: Known, by: string, norm: (c: JSONContent) => JSONContent): Promise<SavedTogether> {
+/** Saves the task, unless somebody else has changed the same part: then nothing is saved. `reworded`: only typing mistakes
+ *  were put right (lib/fixWords.ts), so every choice is still the same choice. */
+export async function saveTogether(classId: string, itemId: string, taskId: string, given: Words, known: Known, by: string, norm: (c: JSONContent) => JSONContent, reworded = false): Promise<SavedTogether> {
   const file = !!fileLessonOf(classId);
   if (hasUnresolvedActivities(given.content)) throw new Error('The activity cards are still loading. Wait for them to appear, then save again. Your saved cards have not changed.');
   const mine = file ? given : { ...given, content: await rehomeActivityPictures(given.content, classId) };
@@ -81,7 +82,7 @@ export async function saveTogether(classId: string, itemId: string, taskId: stri
       content = true; wrote = next;
       if (file) next.task.content = words.content;
       else {
-        const split = splitKey(words.content, false, withTakenOut(classId, itemId, taskId, contentOf(now)));
+        const split = splitKey(words.content, false, withTakenOut(classId, itemId, taskId, contentOf(now)), reworded);
         if (now.task.restricted) next.body = split.content; else next.task.content = split.content;
         next.key = split.key; next.nodes = split.activities;
         keyChanged = printOf(split.key) !== printOf(now.key);
