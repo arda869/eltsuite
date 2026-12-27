@@ -403,7 +403,7 @@ html:root[data-theme='dark'] :is(.gap-layer .gap-w, .rtt-ex):not(:hover, :focus-
 :root[data-theme='dark'] .pds :is(.qb-i, .qb-t).on { background: color-mix(in srgb, var(--app-c, var(--accent)) 38%, var(--paper)); color: #fff; }
 
 /* Highlight, Text box and Comment from the keyboard */
-.kp { position: absolute; z-index: 26; inset: 0; pointer-events: none; }
-.kp > i { position: absolute; }
-.kp-x { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 2px 100% no-repeat, linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 100% 2px no-repeat; }
-.kp-w { border-radius: 2px; outline: 2px solid var(--dp-deep, #1f6f6f); outline-offset: 1px; background: rgba(47, 111, 196, .22); }
+.pdf-kp { position: absolute; z-index: 26; inset: 0; pointer-events: none; }
+.pdf-kp > i { position: absolute; }
+.pdf-kp-x { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 2px 100% no-repeat, linear-gradient(var(--dp-deep, #1f6f6f), var(--dp-deep, #1f6f6f)) 50% / 100% 2px no-repeat; }
+.pdf-kp-w { border-radius: 2px; outline: 2px solid var(--dp-deep, #1f6f6f); outline-offset: 1px; background: rgba(47, 111, 196, .22); }

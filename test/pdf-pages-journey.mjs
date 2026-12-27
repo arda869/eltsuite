@@ -197,15 +197,16 @@ export async function pagesByKeyboard(s, base) {
   let stops = 0; for (; stops < 8; stops++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => document.activeElement.matches('.pdff-page'))) break; }
   assert.ok(stops < 4, `the pages are ${stops + 1} presses of Tab from the bar`);
   await tool(p, 'Highlight').focus(); await p.keyboard.press('Enter');
-  await p.locator('.kp-w').first().waitFor(); assert.equal(await p.evaluate(() => document.activeElement.matches('.pdff-page')), true);
+  await p.locator('.pdf-kp-w').first().waitFor(); assert.equal(await p.evaluate(() => document.activeElement.matches('.pdff-page')), true);
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowRight');
-  assert.equal((await p.locator('.kp [role=status]').innerText()).split(' ').length, 3, 'three words are said');
+  assert.equal((await p.locator('.pdf-kp [role=status]').innerText()).split(' ').length, 3, 'three words are said');
+  assert.equal(await p.locator('.pdf-kp').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)', 'the page is still seen');
   await shot(p, 'pdf-keyboard'); await p.keyboard.press('Enter');
   await until(async () => (await items(p, 'pdfMark')).length === 1, 'highlighted');
-  await p.keyboard.press('t'); await p.locator('.kp-x').waitFor(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  await p.keyboard.press('t'); await p.locator('.pdf-kp-x').waitFor(); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
   await p.locator('.pdf-box').waitFor(); await p.waitForTimeout(200); await p.keyboard.type('From the keyboard'); await p.locator('.pdf-box', { hasText: 'From the keyboard' }).waitFor();
   await p.keyboard.press('Escape');
-  await tool(p, 'Comment on the page').focus(); await p.keyboard.press('Enter'); await p.locator('.kp-x').waitFor(); await p.keyboard.press('Enter');
+  await tool(p, 'Comment on the page').focus(); await p.keyboard.press('Enter'); await p.locator('.pdf-kp-x').waitFor(); await p.keyboard.press('Enter');
   await p.locator('.cx-pop textarea').fill('By keyboard'); await p.keyboard.press('Enter'); await p.locator('.cx-dot').waitFor();
   return known(s);
 }

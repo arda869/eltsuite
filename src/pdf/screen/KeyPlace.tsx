@@ -78,9 +78,9 @@ export function KeyPlace({ stage, kind, editor, pages }: { stage: HTMLElement; k
   if (!stack) return null;
   const r = at && isWords(at) ? stack.getBoundingClientRect() : null;
   return createPortal(
-    <span className="kp" contentEditable={false} aria-hidden={at ? undefined : true}>
-      {at && !isWords(at) && <i className="kp-x" style={{ left: `${at.fx * 100}%`, top: `${at.fy * 100}%` }} />}
-      {r && at && isWords(at) && rowsBetween(wordsOn(stack.querySelectorAll<HTMLElement>('.pdf-pagewrap')[at.page], true), at.a, at.z).map((w, i) => <i key={i} className="kp-w" style={{ left: `${((w.l - r.left) / r.width) * 100}%`, top: `${((w.t - r.top) / r.height) * 100}%`, width: `${((w.r - w.l) / r.width) * 100}%`, height: `${((w.b - w.t) / r.height) * 100}%` }} />)}
+    <span className="pdf-kp" contentEditable={false} aria-hidden={at ? undefined : true}>
+      {at && !isWords(at) && <i className="pdf-kp-x" style={{ left: `${at.fx * 100}%`, top: `${at.fy * 100}%` }} />}
+      {r && at && isWords(at) && rowsBetween(wordsOn(stack.querySelectorAll<HTMLElement>('.pdf-pagewrap')[at.page], true), at.a, at.z).map((w, i) => <i key={i} className="pdf-kp-w" style={{ left: `${((w.l - r.left) / r.width) * 100}%`, top: `${((w.t - r.top) / r.height) * 100}%`, width: `${((w.r - w.l) / r.width) * 100}%`, height: `${((w.b - w.t) / r.height) * 100}%` }} />)}
       <span className="sr-only" role="status">{said}</span>
     </span>, stack);
 }
