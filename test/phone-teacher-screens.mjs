@@ -112,7 +112,51 @@ async function teaching(s, BASE, axe) {
   await f.context().close();
 }
 
+async function classPage(s, BASE, axe) {
+  const { demo: d } = s, C = `classes/${d.classId}`, url = `${BASE}/class/${d.classId}`;
+  const [first, second] = await s.p.evaluate(({ C, d }) => {
+    const fs = JSON.parse(localStorage.mockfs), L = Object.entries(fs).filter(([k]) => k.startsWith(`${C}/learners/`) && k.split('/').length === 4).map(([k, v]) => ({ id: k.split('/')[3], ...v })).sort((a, b) => a.displayName.localeCompare(b.displayName));
+    for (const k in fs) if (k.startsWith(`${C}/answers/`)) delete fs[k];
+    fs[`${C}/items/low`] = { type: 'homework', title: 'Words to know', topicId: null, order: 91, hidden: false, taskCount: 1 };
+    fs[`${C}/items/low/tasks/t1`] = { kind: 'task', title: 'Match the words', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'paragraph' }] } };
+    fs[`${C}/items/${d.itemId}`] = { ...fs[`${C}/items/${d.itemId}`], schedule: { at: new Date().setHours(23, 58, 0, 0) } };
+    fs[`${C}/answers/t1_${L[0].authUid}`] = { itemId: 'low', taskId: 't1', learnerUid: L[0].authUid, learnerId: L[0].id, learnerName: L[0].displayName, responses: { g: 'x' }, checked: true, score: 1, total: 4, submittedAt: Date.now() - 6e4, updatedAt: { __ts: Date.now() - 6e4 } };
+    localStorage.mockfs = JSON.stringify(fs); return L.map((l) => l.displayName);
+  }, { C, d });
+  const f = await device(s, 390, 844), top = f.locator('.suite-topbar'), press = (name) => f.getByRole('button', { name, exact: true }), sheet = (name) => f.getByRole('dialog', { name, exact: true }), where = async (small, big) => { await until(f, `the bar doesn’t say ${small}, ${big}: ${await top.innerText()}`, async () => (await top.locator('.suite-path').innerText()).trim() === small && (await top.locator('.suite-title').innerText()).trim() === big); };
+  await f.goto(url); await press('Add').waitFor(); const name = (await top.locator('.suite-title').innerText()).trim(); await where('Classes', name);
+  const inSight = (q) => f.locator(q).evaluateAll((l) => l.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).map((e) => e.innerText));
+  assert.deepEqual((await f.locator('.cw-tabs button').allInnerTexts()).map((t) => t.trim()), ['Lessons', 'Learners', 'Notebook', 'Discussion', 'Reports']); assert.deepEqual(await inSight('.cw-tabs button'), []);
+  await roomy(f, 'A class', '.suite-topbar button, .suite-topbar a, .cw-tabs button, .ch-next .btn, .cw-needs, .cw-more, .pho-main'); await pic(f, 'class-lessons'); await axe(f, 'A class on a phone');
+  // The last lesson scrolls clear of Add, which is only its icon on the way down.
+  await f.evaluate(() => { for (const e of [document.scrollingElement, document.querySelector('.page-frame')]) e?.scrollTo(0, 1e6); }); await f.waitForTimeout(500);
+  const gap = await f.evaluate(() => document.querySelector('.pho-main').getBoundingClientRect().top - [...document.querySelectorAll('.cw-row')].at(-1).getBoundingClientRect().bottom); assert.ok(gap >= 0, `the last lesson is ${Math.round(-gap)} px under Add`);
+  await press('Add').tap(); await f.getByRole('menuitem', { name: /^Online lesson/ }).waitFor(); await back(f); assert.equal(await f.getByRole('menuitem').count(), 0); assert.equal(at(f), `/class/${d.classId}`);
+  // Reports: a list, not a table.
+  await press('Reports').tap(); const list = f.getByRole('list', { name: 'Learners', exact: true }), row = (n) => list.getByRole('button', { name: new RegExp(`${n}`) }); await row(first).waitFor(); assert.equal(await f.locator('.rp-results, .pho-main').count(), 0);
+  assert.match(await row(first).innerText(), /Needs help[^]*Words to know · today[^]*25%/); assert.match(await row(second).innerText(), /Hasn’t started yet/); await pic(f, 'class-reports'); await axe(f, 'A class’s reports on a phone');
+  await roomy(f, 'Reports', '.rp-views button, .pc-row, .pc-line .sel, .pc-line .nsel');
+  // One learner, over the reports: the arrow and the phone's Back both go back to them.
+  await row(first).tap(); await where(`${name} · Reports`, first); assert.equal(await f.locator('.cw-tabs').isVisible(), false); await f.getByText('average', { exact: true }).waitFor(); await f.getByRole('list', { name: 'Activity' }).getByText('Handed in Words to know').waitFor();
+  assert.match(await f.getByRole('list', { name: 'Lessons and self-practice' }).locator('li').first().innerText(), /Words to know\s+Self-practice · 1 of 1 task\s+Needs help\s+25%/); await pic(f, 'one-learner'); await axe(f, 'One learner on a phone'); await roomy(f, 'One learner', '.pc-row, .suite-topbar button');
+  const more = press(`More for ${first}`), one = first.split(' ')[0]; await more.tap(); await sheet(first).waitFor(); assert.deepEqual((await sheet(first).locator('.pho-row').allInnerTexts()).map((t) => t.split('\n')[0]), ['Download the report', 'As a learner', 'Portfolio', `Message ${one}`]); await pic(f, 'one-learner-menu'); await axe(f, 'A learner’s menu on a phone');
+  await sheet(first).getByRole('button', { name: /^Download the report/ }).tap(); await sheet('Download the report').getByRole('button', { name: /^PDF/ }).waitFor(); await back(f); assert.equal(await f.locator('.pho-sheet').count(), 0); await where(`${name} · Reports`, first);
+  await more.tap(); await sheet(first).getByRole('button', { name: /^Portfolio/ }).tap(); await where(`${name} · ${first}`, 'Portfolio'); await press(`Back to ${first}`).tap(); await where(`${name} · Reports`, first);
+  await f.getByRole('list', { name: 'Lessons and self-practice' }).getByRole('button', { name: /^Words to know/ }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f); await f.getByRole('dialog').waitFor({ state: 'detached' }); await where(`${name} · Reports`, first);
+  await back(f); await where('Classes', name); await row(first).waitFor(); assert.equal(at(f), `/class/${d.classId}`); assert.deepEqual(await inSight('.cw-tabs .on'), []);
+  await press('Common mistakes').tap(); await where(`${name} · Reports`, 'Common mistakes'); await press('Back to Reports').tap(); await where('Classes', name);
+  await press('Learners').tap(); await f.locator('.lr-row').getByRole('button', { name: first, exact: true }).tap(); await where(`${name} · Learners`, first); await press('Back to Learners').tap(); await f.locator('.lr-row').first().waitFor();
+  await top.getByRole('button', { name: /^Search/ }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f);
+  // The narrowest phone, and on its side.
+  await f.setViewportSize({ width: 360, height: 640 }); await press('Reports').tap(); await row(first).waitFor(); await f.waitForTimeout(300); assert.deepEqual(await inSight('.cw-tabs .on'), []); await row(first).tap(); await where(`${name} · Reports`, first); assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(400); await roomy(f, 'One learner, sideways', '.pc-row, .suite-topbar button, .pho-bar > *');
+  await f.context().close();
+  // A computer keeps its table, its Add beside the heading and its words.
+  const p = s.p; await p.setViewportSize({ width: 1300, height: 900 }); await p.goto(url); await p.getByRole('button', { name: 'Class notebook', exact: true }).waitFor(); await p.locator('.cw-head').getByRole('button', { name: 'Add', exact: true }).waitFor(); await p.getByRole('button', { name: 'Reports', exact: true }).click(); await p.locator('.rp-results').getByRole('button', { name: first, exact: true }).waitFor(); assert.equal(await p.locator('.pho-bar, .pho-main, .pc-list').count(), 0);
+}
+
 export const phoneTeacherScreenJourneys = {
+  'A class on a teacher’s phone: five tabs, the next lesson, Reports as a list, and one learner with the way back': classPage,
   'Teaching with one thumb: Previous, Your class, Show answers, Tools and Next along the bottom, the notes over them, and who needs you at the top': teaching,
   'A teacher’s phone: Home, Classes, Calendar, People and Apps along the bottom, and Make above them': places,
 };

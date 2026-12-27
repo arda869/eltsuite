@@ -48,6 +48,7 @@ export type Here = {
   noApps?: boolean; // teaching live: no apps grid
   file?: boolean; // inside a file or lesson: no Search button (Ctrl+K still opens it)
   app?: string; // the app whose icon shows, when the address doesn't say (a file in /doc/…)
+  onUp?: () => void; // on a phone, the arrow closes what is open over this place (a learner, over a class's reports)
   kicker?: ReactNode; // in place of the path: teaching from a phone, “Live · 6 here”
   note?: ReactNode; // a few words after the path, such as whose file it is and what you can do
   // Inside a lesson or a document, as in Google Slides: its menus (File, Edit…) under its title, in
@@ -299,7 +300,7 @@ export function AccountMenu() {
 
 // Top left, one way everywhere: the app's icon, then a small line with the way here above this place's
 // name. The icon goes up one step, to the last place in the small line; Home shows ELT Suite's mark.
-export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker, heading }: Here) {
+export function AppMark({ title, path, file, app: appKey, note, menus, beside, look, kicker, onUp, heading }: Here) {
   const { pathname, state } = useLocation();
   // The tab shows the app's icon, as the page does.
   useEffect(() => {
@@ -331,7 +332,7 @@ export function AppMark({ title, path, file, app: appKey, note, menus, beside, l
   const handheld = usePhone() && !!user && !home && (!!file || (!learner && trail.length > 0));
   return (<>
     <div ref={mark} className={'suite-mark' + (home ? ' is-home' : '') + (menus !== undefined ? ' has-menus' : '')} style={user ? { ['--app' as string]: look?.colour ?? app.color } : undefined}>
-      {handheld ? <PhoneBack label={up.label} to={up.to} state={learner ? undefined : up.state} /> : <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
+      {handheld ? onUp ? <PhoneBack label={up.label} onClick={onUp} /> : <PhoneBack label={up.label} to={up.to} state={learner ? undefined : up.state} /> : <Link to={learner ? '/' : up.to} state={learner ? undefined : up.state} className={'suite-icon' + (back ? ' can-back' : '')} aria-label={home || learner ? 'ELT Suite Home' : `Back to ${up.label}`} data-tip={home ? 'Home' : learner ? 'Home' : `Back to ${up.label}`}>
         {icon}
         {back && <span className="suite-back" aria-hidden="true"><UiIcon name="back" size={16} /></span>}
       </Link>}

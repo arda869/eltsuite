@@ -42,6 +42,7 @@ import { VideoButton } from './VideoCall';
 import { WorksheetDialog } from './WorksheetDialog';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
+import { PhoneMain, usePhone } from './phone';
 import './class-page.css';
 export { MoreButton };
 
@@ -223,7 +224,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc;
 export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c: ClassDoc; topics: Topic[]; items: Item[]; learners?: Learner[]; onTab?: (tab: 'learners' | 'reports' | 'discussion', add?: boolean) => void; onResults?: (item: Item) => void }) {
   const navigate = useNavigate();
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
-  const folds = useFolds(c.id);
+  const folds = useFolds(c.id), phone = usePhone();
   const [adding, setAdding] = useState<Adding | null>(null);
   // The class's times: none, for a teacher without Calendar.
   const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
@@ -300,7 +301,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
         <>
           <div className="cw-head">
             <h2>Lessons</h2>
-            {teaches && <AddButton onOpen={add} />}
+            {teaches && (phone ? <PhoneMain label="Add" onClick={(e) => add(e.currentTarget)} /> : <AddButton onOpen={add} />)}
           </div>
           {sortedTopics.map((t) => {
             const list = byTopic(t.id), shut = folded(t);

@@ -9,7 +9,7 @@ import { ask, tell } from '../lib/ask';
 import { openAsLearner, openAsUser } from '../lib/proxy';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useClassAnswers } from '../lib/reports';
-import { piecesToMark, type Piece } from '../lib/markWork';
+import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
 import { looseName } from '../../functions/learning/learner-name.js';
 import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
 import { MoveLearner, RenameLearner } from './LearnerChange';
@@ -27,6 +27,7 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
+import type { Inside } from './PhoneClass';
 import { useAuth } from '../lib/auth';
 import { useMyOrg, useSuper } from '../lib/admin';
 import { chatError, openChat, sendMsg, type Chat } from '../lib/chat';
@@ -34,7 +35,7 @@ import { chatError, openChat, sendMsg, type Chat } from '../lib/chat';
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
 // manage: an organisation admin's view: add and remove learners and their PINs, nothing of their work.
-export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false, portfolio = false, onPortfolio }: { c: ClassDoc; learners: Learner[]; /** Moved to another class since; their work is still here. */ moved?: MovedLearner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean; /** Learners open at their portfolio. */ portfolio?: boolean; onPortfolio?: (on: boolean) => void }) {
+export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [], openId = '', onOpen, manage = false, startAdding = false, portfolio = false, onPortfolio, from, onInside }: { /** On a phone: the tab a learner was opened from, and what is open over the class's tabs. */ from?: string; onInside?: (x: Inside | null) => void; c: ClassDoc; learners: Learner[]; /** Moved to another class since; their work is still here. */ moved?: MovedLearner[]; pins: Record<string, string>; own?: Record<string, string>; items?: Item[]; openId?: string; onOpen?: (id: string) => void; manage?: boolean; startAdding?: boolean; /** Learners open at their portfolio. */ portfolio?: boolean; onPortfolio?: (on: boolean) => void }) {
   const isSuper = !!useSuper();
   const { user, profile } = useAuth();
   const presence = usePresence(manage ? '' : c.id);
@@ -52,7 +53,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const navigate = useNavigate();
   const answers = useClassAnswers(manage ? '' : c.id);
   const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, [...learners, ...moved])), [manage, user, c, answers, items, learners, moved]);
-  const [marking, setMarking] = useState<Piece | null>(null);
+  const [marking, setMarking] = useState<Piece | null>(null), [reading, setReading] = useState<Piece[] | null>(null);
   const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
   const waits = (l: Learner) => pieces.filter((x) => theirs(x, l)).length;
   const { byLearner: faces } = useLearnerAvatars(manage ? '' : c.id);
@@ -77,10 +78,32 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
     .filter((l) => l.displayName.toLowerCase().includes(search.trim().toLowerCase()));
 
+  const message = async (l: Learner) => {
+    if (!user) return;
+    try {
+      const id = await openChat({ key: user.uid, name: profile?.displayName || user.displayName || 'Teacher', role: 'teacher' }, [{ key: l.id, name: l.displayName, role: 'learner', classId: c.id, authUid: l.authUid }]);
+      navigate(`/people?c=${encodeURIComponent(id)}`);
+    } catch (e) {
+      void tell(chatError(e, `We couldn’t open your chat with ${l.displayName}. Try again.`));
+    }
+  };
   const opened = learners.find((l) => l.id === openId);
   const left = opened ? undefined : moved.find((l) => l.id === openId);
-  if (left) return <LearnerDetail key={left.id} c={c} learner={left} items={items} movedTo={left.toName} portfolio={portfolio} onPortfolio={onPortfolio} onBack={() => onOpen?.('')} />;
-  if (opened) return <LearnerDetail key={opened.id} c={c} learner={opened} items={items} pin={pins[opened.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={() => onOpen?.('')} />;
+  if (left || opened) {
+    const l = (opened ?? left)!, close = () => onOpen?.('');
+    // On a phone a lesson in their results opens their answers: to mark, or to read. Without any, the lesson.
+    const work = (item: Item) => {
+      const mark = pieces.find((x) => theirs(x, l) && x.item.id === item.id), read = mark || !user || !canEdit(c, user.uid) ? [] : answersToRead(answers, item, l);
+      return mark ? () => setMarking(mark) : read.length ? () => setReading(read) : undefined;
+    };
+    const phoneOnly = onInside ? { from, onInside, work, onMessage: opened ? () => void message(opened) : undefined } : {};
+    return <>
+      {left ? <LearnerDetail key={left.id} c={c} learner={left} items={items} movedTo={left.toName} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} {...phoneOnly} />
+        : <LearnerDetail key={l.id} c={c} learner={l} items={items} pin={pins[l.id]} portfolio={portfolio} onPortfolio={onPortfolio} onBack={close} {...phoneOnly} />}
+      {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
+      {reading && <Suspense fallback={null}><MarkWork c={c} pieces={reading} answers={answers} reading onClose={() => setReading(null)} /></Suspense>}
+    </>;
+  }
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -187,15 +210,6 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 
   const joinedIn = movedTo ?? c;
   const link = classJoinLink(joinedIn.classCode).replace(/^https?:\/\//, '');
-  const message = async (l: Learner) => {
-    if (!user) return;
-    try {
-      const id = await openChat({ key: user.uid, name: profile?.displayName || user.displayName || 'Teacher', role: 'teacher' }, [{ key: l.id, name: l.displayName, role: 'learner', classId: c.id, authUid: l.authUid }]);
-      navigate(`/people?c=${encodeURIComponent(id)}`);
-    } catch (e) {
-      void tell(chatError(e, `We couldn’t open your chat with ${l.displayName}. Try again.`));
-    }
-  };
   const seeAs = (l: Learner) => isSuper
     ? void openAsUser({ uid: l.authUid, name: l.displayName, path: '/' }).then((m) => m && void tell(m))
     : void (openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: l.id, name: l.displayName, pin: pins[l.id] ?? '' }) || tell('Your browser blocked the new tab. Allow pop-ups for this site.'));
