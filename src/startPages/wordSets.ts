@@ -132,6 +132,15 @@ read = Look at the words in a book.
 sing = Make music with your voice.
 draw = Make a picture with a pencil.
 dance = Move your body to music.`),
+  set('character', 'What are they like?', 'B1', MIDDLE, 'balloon', `
+generous = Happy to give time or money to others.
+patient = Able to wait without getting angry.
+stubborn = Never wants to change their mind.
+reliable = Always does what they promise.
+shy = Nervous about talking to new people.
+honest = Always tells the truth.
+bossy = Often tells other people what to do.
+ambitious = Wants very much to be successful.`),
   set('weather', 'What is it like outside?', 'A2', EASY, 'fruit', `
 fog = A thick cloud near the ground. You can’t see far.
 storm = Strong wind and heavy rain, often with thunder.
@@ -141,6 +150,15 @@ lightning = A sudden bright light in the sky.
 sunshine = Bright light and warmth on a clear day.
 ice = Water that is frozen hard.
 breeze = A light and pleasant wind.`),
+  set('money', 'Money matters', 'B1', MIDDLE, 'fruit', `
+bargain = Something good that costs less than usual.
+refund = The money a shop gives back to you.
+debt = Money that you owe to somebody.
+receipt = The piece of paper that shows what you paid for.
+salary = The money you earn from your job every month.
+budget = A plan for how to spend your money.
+tax = Money that everybody pays to the government.
+rent = What you pay every month to live in somebody’s flat.`),
   set('day', 'An ordinary day', 'A1', EASY, 'train', `
 I get up at seven. / At seven I get up. = the morning
 She has coffee for breakfast. / For breakfast she has coffee. = food and drink
@@ -238,11 +256,16 @@ Things you can’t buy = time
 Words that go with “make” = a decision
 Things people worry about = exams`),
 ];
-export const WORD_SETS: WordSetTemplate[] = [...WORDS,
+const ALL_SETS: WordSetTemplate[] = [...WORDS,
   ...MINI_SETS.map((s): WordSetTemplate => ({ app: 'minigames', id: s.id, name: s.name, level: s.level, group: s.level === 'B2' ? HIGH : s.level === 'B1' ? MIDDLE : EASY, game: s.game, items: s.items, settings: s.settings, about: `${s.about}. ${aboutOf(s.level, s.game, s.items)}` })),
 ];
 
+// The Minigames page offers two sets for every game, an easier one first. The other classroom sets are in the game's own list (Ready-made sets).
+const OFFERED = ['kitchen', 'feelings', 'town', 'travel', 'jobs', 'home', 'countable', 'verbs', 'weekend', 'character', 'weather', 'money', 'day', 'indirect', 'small-mistakes', 'email-mistakes', 'directions', 'fast', 'short-long', 'consonants', 'strong-syllable', 'stress-moves', 'topics', 'talking-topics',
+  'noughts-past', 'noughts-collocations', 'odd-everyday', 'odd-collocations', 'missing-bag', 'missing-taken', 'track-past', 'track-conditionals', 'ladder-first-english', 'ladder-mixed', 'double-comparing', 'double-phrasal-verbs'];
+export const WORD_SETS = ALL_SETS.filter((t) => OFFERED.includes(t.id));
+
 /** The sets that are a word and its meaning, as flashcards too. */
 const CLUE_GAMES: MiniKind[] = ['bridge', 'popup', 'maze', 'balloon', 'fruit'];
-export const CARD_SETS: CardSetTemplate[] = WORD_SETS.filter((t) => CLUE_GAMES.includes(t.game) && t.items.every((i) => i.w && i.c))
+export const CARD_SETS: CardSetTemplate[] = ALL_SETS.filter((t) => CLUE_GAMES.includes(t.game) && t.items.every((i) => i.w && i.c))
   .map(({ id, name, level, group, items }) => ({ app: 'flashcards', id, name, level, group, items, about: `${level}, ${items.length} cards` }));
