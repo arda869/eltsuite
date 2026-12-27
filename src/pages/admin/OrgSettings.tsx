@@ -28,6 +28,7 @@ import {
   saveOutside,
   savePerTeacher,
   savePolicy,
+  saveVoiceNotes,
   useFeatures,
   type OrgPolicy,
   type Plan,
@@ -92,6 +93,16 @@ export function OrgRules({ d }: { d: OrgData }) {
         {org.allow?.trainers && (
           <Setting title="Trainers can add teachers from outside" about={`Teacher trainers can always add teachers from ${org.name} to training classes. When this is on, they can add others by name too.`}>
             <Switch on={!!p.externalTrainees} onChange={(v) => set({ externalTrainees: v }, `Trainers add teachers from outside: ${on(v)}`)} label="Trainers can add teachers from outside" />
+          </Setting>
+        )}
+      </Panel>
+      <Panel title="Messages">
+        <Setting title="Voice notes in Messages" about="Teachers and learners can send short recordings of their voice. When this is off, older voice notes still play.">
+          <Switch on={p.voiceNotes !== false} onChange={(v) => void saveVoiceNotes(org, v).then(() => d.note('Changed a rule', `Voice notes in Messages: ${on(v)}`))} label="Voice notes in Messages" />
+        </Setting>
+        {p.voiceNotes !== false && (
+          <Setting title="Write down what is said" about="Each voice note is written down in English and its words light up as it plays. For this the sound goes to a transcription service. When this is off, it doesn’t.">
+            <Switch on={p.voiceWords !== false} onChange={(v) => set({ voiceWords: v }, `Write down what is said in voice notes: ${on(v)}`)} label="Write down what is said" />
           </Setting>
         )}
       </Panel>

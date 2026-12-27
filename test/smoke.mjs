@@ -17,6 +17,7 @@ import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
@@ -12209,6 +12210,7 @@ const J = {
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
   ...chatJourneys({ session, BASE }),
+  ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...gridJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   'An invitation that is gone': async (b) => {

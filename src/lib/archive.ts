@@ -152,7 +152,7 @@ export type Manifest = { /** It is in a lesson and still on its way up (lib/soun
 export const pieceIds = (id: string, m: { parts?: unknown; first?: unknown }) =>
   Array.from({ length: Number(m.parts ?? 0) || 0 }, (_, k) => `${id}_p${(Number(m.first ?? 0) || 0) + k}`);
 
-const toBase64 = (bytes: Uint8Array) => {
+export const toBase64 = (bytes: Uint8Array) => {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
@@ -200,11 +200,13 @@ const onTheWay = new Map<string, { m: Manifest; landed?: boolean }>();
 export const newMediaId = (classId: string) => doc(mediaCol(classId)).id;
 export function playFromHere(classId: string, id: string, blob: Blob, m: Pick<Manifest, 'title' | 'script' | 'duration'>) {
   onTheWay.set(classId + '/' + id, { m: { ...m, kind: 'audio', type: blob.type, size: 0, parts: 1, public: true } });
-  blobCache.set(`${classId}/${id}/0`, Promise.resolve(URL.createObjectURL(blob)));
+  hereNow(classId, id, blob);
 }
 /** Says that a sound is on its way, for everyone who has the lesson open, until the sound itself is saved in its place. */
 export const sayComing = (classId: string, id: string, title: string, late = false) =>
   setDoc(mediaRef(classId, id), { kind: 'audio', title, size: 0, public: true, coming: serverNow(), ...(late ? { late: true } : {}) } satisfies Manifest);
+/** A sound made on this page: it plays from here, with nothing to fetch. */
+export const hereNow = (classId: string, id: string, blob: Blob) => void blobCache.set(`${classId}/${id}/0`, Promise.resolve(URL.createObjectURL(blob)));
 function hereOr(key: string, stored: Manifest | null): Manifest | null {
   const here = onTheWay.get(key);
   if (!here) return stored;
