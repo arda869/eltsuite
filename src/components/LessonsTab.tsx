@@ -44,7 +44,7 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 type RowData = { edits: boolean; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
-const LIST = '.cw-row, .cw-topic-head';
+const LIST = '.cw-topic, .cw-row';
 const failed = (what: string) => void tell(`We couldn’t ${what} just now. Check your connection and try again. Nothing has changed.`);
 
 // A choice in a ⋯ that opens a second list in the same place.
@@ -289,7 +289,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             const list = byTopic(t.id), shut = folded(t);
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
-                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
+                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
                 {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );

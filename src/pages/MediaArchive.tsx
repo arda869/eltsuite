@@ -1104,7 +1104,7 @@ export function MediaArchive() {
       >
         <span role="gridcell" className="ma-lname" style={{ ['--depth' as string]: depth }}>
           {box('f:' + f, leafOf(f))}
-          {!phone && <button type="button" className="ma-ltw" aria-expanded={open} aria-label={`What’s in ${leafOf(f)}`} onClick={(e) => (e.stopPropagation(), rowsWillMove('[data-sel]'), setExpanded((x) => (x.has(f) ? new Set([...x].filter((y) => y !== f)) : new Set([...x, f]))))}><Chevron open={open} size={14} /></button>}
+          {!phone && <button type="button" className="ma-ltw" aria-expanded={open} aria-label={`What’s in ${leafOf(f)}`} onClick={(e) => (e.stopPropagation(), rowsWillMove('[data-sel]', true), setExpanded((x) => (x.has(f) ? new Set([...x].filter((y) => y !== f)) : new Set([...x, f]))))}><Chevron open={open} size={14} /></button>}
           <FolderIcon size={phone ? 24 : 18} locked={inClasses(f)} />
           {phone ? <span className="ma-lstack">{nameOf('f:' + f, leafOf(f), 'ma-lname-t')}<span className="ma-lmeta">Folder · {nItems(countIn(f))}</span></span> : nameOf('f:' + f, leafOf(f), 'ma-lname-t')}
         </span>

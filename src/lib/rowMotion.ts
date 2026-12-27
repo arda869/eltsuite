@@ -11,8 +11,9 @@ const MOST = 60; // rows moved at once; no screen shows more
 let stop = () => {};
 if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown', 'wheel'] as const) window.addEventListener(type, () => stop(), { capture: true, passive: true });
 
-/** Call just before the change. `rows` finds the rows of the list. */
-export function rowsWillMove(rows: string) {
+/** Call just before the change. `rows` finds the rows of the list, and the cards they are in, which move whole.
+ * `opens`: something unfolds or folds, so its room is there at once and only what is new fades in. */
+export function rowsWillMove(rows: string, opens = false) {
   if (typeof document === 'undefined') return;
   stop();
   const all = () => [...document.querySelectorAll<HTMLElement>(rows)].filter((r) => !r.closest('[data-leaving]'));
@@ -36,11 +37,17 @@ export function rowsWillMove(rows: string) {
     const { left, top } = root.getBoundingClientRect(), dx = left - home.left, dy = top - home.top;
     const places = now.map((r) => r.getBoundingClientRect());
     let n = 0;
+    const by = new Map<Element, [number, number]>();
     now.forEach((r, i) => {
       if (n >= MOST) return;
       const to = places[i], from = was.get(r);
       if (!from) { if (seen(to.top, to.bottom)) n++, moving.push(r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: T.show, easing: E.out })); return; }
-      const x = from.left + dx - to.left, y = from.top + dy - to.top;
+      if (opens) return;
+      let x = from.left + dx - to.left, y = from.top + dy - to.top;
+      by.set(r, [x, y]);
+      // Its card takes it most of the way.
+      const card = by.get(r.parentElement?.closest(rows) ?? r);
+      if (card && card !== by.get(r)) { x -= card[0]; y -= card[1]; }
       if (Math.abs(x) + Math.abs(y) < 1 || !(seen(to.top, to.bottom) || seen(from.top + dy, from.bottom + dy))) return;
       n++;
       moving.push(r.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: T.move, easing: E.move }));
