@@ -4081,6 +4081,7 @@ const J = {
 
   'On paper an activity stands where it is in its task, and picture credits come once, at the end': async (b) => {
     const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+    await p.locator('#root > *').first().waitFor(); // the first page has loaded before this one leaves it
     const seed = (density) => p.evaluate(({ classId, itemId, density }) => {
       const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}/tasks/`, src = '/test/fixtures/import-shapes.jpg';
       for (const k of Object.keys(fs)) if (k.startsWith(root)) delete fs[k];
@@ -4111,7 +4112,7 @@ const J = {
     await p.evaluate(() => (localStorage.setItem('ll.sheetView', ''), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'screen' }))));
     // While writing: nothing under the first task, and every credit under the last.
     const pick = (name) => p.locator('.task-row').filter({ hasText: name }).first().locator('button.task-pick').click();
-    await pick('One'); await p.locator('.frame-body .ProseMirror').filter({ hasText: 'Before it.' }).waitFor();
+    await pick('One'); await p.locator('.frame-body p:visible').filter({ hasText: 'Before it.' }).first().waitFor();
     if (await p.locator('.pic-credits').count()) throw Error('The credits stand under a task that isn’t the last');
     await pick('Two'); await p.locator('.pic-credits li').nth(1).waitFor();
     return s;
