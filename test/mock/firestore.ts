@@ -240,7 +240,7 @@ export async function updateDoc(r: DocRef, d: Data | FieldPath, value?: unknown)
   if (d instanceof FieldPath) d = { [d.parts.join('.')]: value };
   await beforeOperation('update', r.path); write([updOp(r, d)]); }
 export async function deleteDoc(r: DocRef) { await beforeOperation('delete', r.path); write([delOp(r)]); }
-export async function addDoc(c: CollRef, d: Data) { const r = doc(c); write([setOp(r, d)]); return r; }
+export async function addDoc(c: CollRef, d: Data) { const r = doc(c); await beforeOperation('add', r.path); write([setOp(r, d)]); return r; }
 export function writeBatch() {
   const ops: ((s: Record<string, Data>) => void)[] = [];
   let firstPath = '';

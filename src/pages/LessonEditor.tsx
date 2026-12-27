@@ -46,9 +46,9 @@ import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
-import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
@@ -61,7 +61,7 @@ import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
 import { deleteTaskWithUndo, madeWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
 import { useAhead } from '../lib/ahead';
-import { placeFor, tasksAhead, type TaskStep } from '../lib/taskAhead';
+import { placeFor, tasksAhead, type Keep, type TaskStep } from '../lib/taskAhead';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
@@ -288,7 +288,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The tasks as they are kept, and as the teacher has just made them (lib/taskAhead.ts): what is added, copied, moved,
   // hidden or deleted shows at once, and goes back with a message if it can't be kept.
   const [keptTasks, setTasks] = useState<Task[]>([]);
-  const { steps, run: keep } = useAhead<TaskStep>();
+  const { steps, run } = useAhead<TaskStep>();
+  // What is done to a task that is itself still on its way goes after it.
+  const keep = useCallback<Keep>((step, work, now) => run(step, work, now && ![...Object.keys(step.change ?? {}), ...(step.gone ?? [])].some((id) => making.current.has(id))), [run]);
   const rawTasks = useMemo(() => tasksAhead(keptTasks, steps), [keptTasks, steps]);
   useEffect(() => flagsShownBy((c, i, id, patch, write) => (c === classId && i === itemId ? keep({ change: { [id]: patch } }, write, true) : write())), [classId, itemId, keep]);
   // Tasks on their way to being kept: what is written in one waits for it.
@@ -393,16 +395,22 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return mains.flatMap((m) => [m, ...(m.variants ?? []).map((id) => withBodies.find((x) => x.id === id)).filter((x): x is Task => !!x)]);
   }, [withBodies]);
   // A task that has gone (deleted here or by a colleague, or never kept) leaves its place to the one after it.
-  const openAt = useRef({ scope: '', id: '', at: 0 });
+  // Loading the page again, or coming back to it, opens the task that was open.
+  const openAt = useRef({ scope: '', id: '', at: 0 }), herePlace = `ll.at:${classId}:${itemId}:${useLocation().key}`;
   useLayoutEffect(() => {
     const scope = `${classId}:${itemId}`, open = tasks.filter((t) => t.kind !== 'section');
     if (loadedTaskScope !== scope) return;
     const at = open.findIndex((t) => t.id === selected), was = openAt.current;
-    if (at >= 0) return void (openAt.current = { scope, id: selected, at });
+    if (at >= 0) {
+      openAt.current = { scope, id: selected, at };
+      try { sessionStorage.setItem(herePlace, selected); } catch { /* It opens at the start. */ }
+      return;
+    }
+    const before = was.scope === scope ? null : (() => { try { return sessionStorage.getItem(herePlace); } catch { return null; } })();
     if (selected && was.scope === scope && was.id !== selected && open.length) return; // made a moment ago: it is on its way into the list
     // It opens on the first task learners see: a page only the teacher sees (a Hub lesson's notes) comes after it.
-    setSelected((was.scope === scope && was.id ? open[Math.min(was.at, open.length - 1)] : open.find((t) => !t.hidden) ?? open[0])?.id ?? '');
-  }, [tasks, selected, loadedTaskScope, classId, itemId]);
+    setSelected((was.scope === scope && was.id ? open[Math.min(was.at, open.length - 1)] : open.find((t) => t.id === before) ?? open.find((t) => !t.hidden) ?? open[0])?.id ?? '');
+  }, [herePlace, tasks, selected, loadedTaskScope, classId, itemId]);
   // Keep the number of tasks on the lesson, so learner home screens can show progress.
   useEffect(() => {
     if (isFile || !item || !tasks.length) return;
@@ -1066,6 +1074,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (teachingHere) await toggleTeaching();
   }
   const notSavedYet = () => setCopyMsg('We couldn’t save your last change just now, so this can’t start yet. Check your connection and try again. Your work is still here.');
+  // Printing, the notebook and the like start from what is saved. A wait that shows says so, and one that can't end says why.
+  const whenSaved = async (run: () => void) => {
+    const wait = window.setTimeout(() => showToast('One moment…'), 600), ok = await flush();
+    window.clearTimeout(wait);
+    if (ok) run(); else notSavedYet();
+  };
   async function changeMode(m: Mode) {
     // Full screen while teaching fills the whole screen, like F11. It must be asked for straight away, inside the click.
     if (m === 'present' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -1323,6 +1337,29 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     place: (gameId: string) => (isFile ? { docId: itemId, taskId: linkTask, gameId } : { classId, itemId, taskId: linkTask, gameId }),
   } : undefined), [linkTask, linkUid, isFile, classId, itemId]);
 
+  // What was written in other tasks before the page was closed, and not kept then, goes in too. Not while this teacher
+  // has the lesson in another tab: it may be being written there now.
+  const sentLeft = useRef('');
+  useEffect(() => {
+    const scope = `${classId}:${itemId}`;
+    if (viewer || mode !== 'edit' || !editorKey || sentLeft.current === scope) return;
+    const t = window.setTimeout(() => {
+      sentLeft.current = scope;
+      if (others.current.some((o) => o.you)) return;
+      for (const x of keptTasks) {
+        if (x.id === openId.current || known.current.has(x.id)) continue;
+        try {
+          const words = JSON.parse(localStorage.getItem(draftStorageKey(x.id)) ?? 'null') as Draft | null, from = JSON.parse(localStorage.getItem(draftStorageKey(x.id) + ':from') ?? 'null') as Words | null;
+          if (typeof words?.title !== 'string' || words.content?.type !== 'doc' || !from?.content) continue;
+          known.current.set(x.id, { words: from, first: from, print: '' });
+          lastHere.current.set(x.id, words);
+          pending.current.set(x.id, words);
+        } catch { /* It is there when the task is opened. */ }
+      }
+      void flush(true);
+    }, 2500);
+    return () => window.clearTimeout(t);
+  }); // it waits for the page to be still
   const showStatus = () => setStatus(failed.current.size ? (navigator.onLine ? 'error' : 'waiting') : !pending.current.size && !sending.current.size ? 'saved' : navigator.onLine ? 'unsaved' : 'waiting');
   /** Saves everything written that isn't kept yet, task by task. `quietly`: by itself, so a task whose two ways the
    *  teacher left undecided isn't asked about again. True when all of it is in. */
@@ -1958,7 +1995,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // “Print…” in the right-click menus: the worksheet window, never a picture of the editor. Teaching live and as a
   // learner there is nothing to print.
-  const printLesson = canSendPdf(lessonMode) && !teachingHere && mode === 'edit' ? () => void flush().then((ok) => { if (ok !== false) setWorksheet(true); }) : null;
+  const printLesson = canSendPdf(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
   // The task being edited, in the digital view or on its worksheet page.
@@ -1966,7 +2003,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               <div className="frame-inner" data-spelling-editor="true" ref={frameInner} onKeyDown={headingKeys}>
                 <div className="frame-head">
                   {teachingHere && (
-                    <button type="button" className="btn small-btn done-edit" onClick={() => void flush().then(ok => { if (ok) setEditWhileTeaching(false); })}>
+                    <button type="button" className="btn small-btn done-edit" onClick={() => void whenSaved(() => { setEditWhileTeaching(false); })}>
                       Done editing
                     </button>
                   )}
@@ -2097,8 +2134,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </span>
       </button>}
       {phone && !teachScreen && <>
-        {canNotebook && <button role={role} onClick={() => { setExportOpen(false); void flush().then((ok) => { if (ok) nb.toggle(); }); }}>{nb.open ? 'Close the notebook' : 'Notebook'}</button>}
-        <button role={role} onClick={() => { setExportOpen(false); void flush().then((ok) => { if (ok !== false) navigate('/people'); }); }}>Messages</button>
+        {canNotebook && <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { nb.toggle(); }); }}>{nb.open ? 'Close the notebook' : 'Notebook'}</button>}
+        <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => { navigate('/people'); }); }}>Messages</button>
       </>}
       <span className="menu-label">Print and download</span>
       {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
@@ -2137,7 +2174,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
         ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
         ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : 'Full screen (F)', on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
-        ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void flush().then((ok) => { if (ok) nb.toggle(); })) }] : []),
+        ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void whenSaved(() => { nb.toggle(); })) }] : []),
       ]}
       inPane={toolsInPane}
       video={!toolsInPane && videoStart}
@@ -2250,7 +2287,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           ) : null;
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
-  const openTool = (tool: 'edit' | 'answers' | 'next') => void flush().then(ok => { if (ok !== false) setActionTool(tool); });
+  const openTool = (tool: 'edit' | 'answers' | 'next') => void whenSaved(() => { setActionTool(tool); });
   const editing = mode === 'edit' && !boardView && !nb.open;
   const actionTiles: ActionTile[] = [
     ...(editing ? [
@@ -2301,13 +2338,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     canTryAsLearner={canTryAsLearner(lessonMode)}
     isLesson={item.type === 'lesson'}
     view={{ editing: mode === 'edit' && !nb.open && !planShown, learner: mode === 'preview', paper: paperView, plan: planShown, taskList: panels.left, settings: panels.right && !settingsEmpty, noSettings: settingsEmpty, notes: notesPane.open && !planShown }}
-    plan={planOffered ? { show: showPlan, print: () => void flush().then(ok => { if (ok !== false) { flushNotes(); setPlanPrint(true); } }) } : undefined}
+    plan={planOffered ? { show: showPlan, print: () => void whenSaved(() => { flushNotes(); setPlanPrint(true); }) } : undefined}
     density={{ value: density, set: chooseDensity }}
     hasTask={!!task && task.kind !== 'section' && !nb.open}
     newTask={() => void insertAt(null, 'blank')}
     type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
-    worksheet={() => void flush().then(ok => { if (ok !== false) setWorksheet(true); })}
-    slides={() => void flush().then(ok => { if (ok !== false) setSlides(true); })}
+    worksheet={() => void whenSaved(() => { setWorksheet(true); })}
+    slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
     recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
     duplicateTask={() => { if (task) void duplicate(task); }}
@@ -2329,10 +2366,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     groups={!isFile ? () => setGroupsOpen(true) : undefined}
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
     rename={() => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); }}
-    copyLesson={file ? () => void flush().then(() => copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' })).then(() => showToast('Copied. The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
-    copyToClass={!isFile && !session ? () => void flush().then(() => setCopyingLesson(true)) : undefined}
-    share={!isFile && !session ? () => void flush().then(() => setSharingLesson(true)) : undefined}
-    versionHistory={task && draft ? () => void flush().then(ok => { if (ok !== false) setVersionsOpen(true); }) : undefined}
+    copyLesson={file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('Copied. The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('Copied. The copy is in this class, hidden until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy just now. Your lesson is unchanged. Try again.')) : undefined}
+    copyToClass={!isFile && !session ? () => void whenSaved(() => setCopyingLesson(true)) : undefined}
+    share={!isFile && !session ? () => void whenSaved(() => setSharingLesson(true)) : undefined}
+    versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
     deleteLesson={!isFile && !session ? () => void ask(`Delete “${item.title}”? Its tasks and your learners’ answers to it go too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson just now. Check your connection and try again.')); }) : undefined}
     taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
@@ -2372,7 +2409,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'Waiting for connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Retry save</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
-  const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void flush().then((ok) => { if (ok) nb.toggle(); })} />;
+  const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void whenSaved(() => { nb.toggle(); })} />;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <ToolRowContext.Provider value={toolRow ? rowHost : null}>
@@ -2387,7 +2424,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {!(menuBar && besideSlot) && besideName}
         {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' && !phone ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} selectedTask={task && task.kind !== 'section' ? task : undefined} beforeOpen={async () => { await flush(); }} onDraft={setFileDraft} onApplied={(id, kind) => void fileAiApplied(id, kind)} />}
-        <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void flush().then(ok => { if (ok) setWorksheet(true); }) : undefined} />
+        <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void whenSaved(() => { setWorksheet(true); }) : undefined} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
         {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
@@ -2423,7 +2460,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
           ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
             // Nothing live in a lesson with printouts: its main action is printing.
-            <button type="button" className="btn primary" onClick={() => void flush().then((ok) => { if (ok !== false) setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
+            <button type="button" className="btn primary" onClick={() => void whenSaved(() => { setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
           ) : (
             <ModeMenu
               primary
@@ -2550,7 +2587,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {isVariant(t) ? (
                     <span className="variant-label">{t.variant && /^[A-Z]$/.test(t.variant) ? <VersionName word="Version" v={t.variant} /> : t.variant}</span>
                   ) : (
-                    <span className={t.hidden ? 'hidden-title' : ''}>{t.id === selected && draft && editorKey.startsWith(t.id + ':') ? draft.title || 'Untitled task' : t.title || 'Untitled task'}</span>
+                    <span className={t.hidden ? 'hidden-title' : ''}>{t.id === selected && draft && editorKey.startsWith(t.id + ':') ? draft.title || 'Untitled task' : (unsaved(t.id) && lastHere.current.get(t.id)?.title) || t.title || 'Untitled task'}</span>
                   )}
                   {!isVariant(t) && (t.variants?.length ?? 0) > 0 && <span className="variant-count" title={`${(t.variants?.length ?? 0) + 1} versions`}>{vLabel(t)}</span>}
                   {!isVariant(t) && t.audience && t.audience.mode !== 'all' && <span className="state-mark aud-mark" title={tr('Only some learners see this')}>{PEOPLE}</span>}

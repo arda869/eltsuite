@@ -1,6 +1,5 @@
 import { AddIcon } from './AddIcon';
 import { Toast } from '../components/Window';
-import {insideCommunicativeActivity} from '../communicative/pictureContext';
 import { PageBreak } from '../collab/DocumentStructure';
 import { dropSourceNumbers } from '../lib/olNumbers';
 import { CommunicativeActivity, ActivityCardAttributes, COMMUNICATIVE_INSERTS, CUE_PAIR_INSERT } from '../communicative/ActivityEditor';
@@ -18,7 +17,6 @@ import type { SuiteScriptTypes } from '../lib/suiteScript';
 import { isOldScript, readOldScript } from '../lib/oldScript';
 import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
 import { OwnAiWindow } from './OwnAiWindow';
-import { imageToData } from '../lib/flash';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
@@ -90,8 +88,7 @@ import OrderedList from '@tiptap/extension-ordered-list';
 import ListItem from '@tiptap/extension-list-item';
 import { DialogueLine, DialogueNode, insertDialogue } from './Dialogue';
 import { EditorContextMenu } from './ContextMenu';
-import { Picture, PictureDialog, insertPictures } from './Picture';
-import { uploadActivityPicture, uploadPicture } from './PackNode';
+import { Picture, PictureDialog, addPictureFiles } from './Picture';
 import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
 import { FormatKeys, greyWords, HeadingSigns } from './formatKeys';
@@ -954,11 +951,12 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         copy: (view, e) => copyOut(view, e as ClipboardEvent, false),
         cut: (view, e) => copyOut(view, e as ClipboardEvent, true),
       },
-      handleDrop: (_view, e) => {
+      handleDrop: (view, e) => {
         const files = Array.from((e as DragEvent).dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
         if (!files.length || !classRef.current) return false;
         e.preventDefault();
-        pastePictures(files);
+        // Where they are let go, not where the cursor was.
+        pastePictures(files, view.posAtCoords({ left: (e as DragEvent).clientX, top: (e as DragEvent).clientY })?.pos);
         return true;
       },
     },
@@ -1001,25 +999,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     if (!clip.open || !(clip.open[0] || clip.open[1])) return void ed.chain().focus().insertContent(content.map(freshIds)).run();
     ed.chain().focus().command(({ tr, state }) => { tr.replaceSelection(new Slice(Fragment.fromJSON(state.schema, content.map(freshIds)), ...clip.open!)).scrollIntoView(); return true; }).run();
   }
-  async function pastePictures(files: File[]) {
-    const ed = editorRef.current;
-    if (!ed) return;
-    try {
-      const srcs: string[] = [];
-      const uid = auth.currentUser?.uid;
-      // Outside a class (notes, documents) the picture sits in the page; a copy goes into My files.
-      for (const f of files) {
-        if (classRef.current) srcs.push(insideCommunicativeActivity(ed)?await uploadActivityPicture(classRef.current,f):await uploadPicture(classRef.current,f));
-        else {
-          srcs.push(await imageToData(f, 1100));
-          if (uid) void uploadPicture('user:' + uid, f).catch(() => {});
-        }
-      }
-      insertPictures(ed, srcs);
-    } catch {
-      void tell('We couldn’t upload the picture. Try a smaller one.');
-    }
-  }
+  const pastePictures = (files: File[], at?: number) => { if (editorRef.current) addPictureFiles(editorRef.current, classRef.current, files, { at }); };
   async function copyText() {
     const ed = editorRef.current;
     if (!ed) return;

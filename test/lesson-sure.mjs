@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+
+// The lesson editor does what you did at once: tasks added, copied, moved, hidden and deleted, and going from one to
+// another, whatever the connection. What can't be kept goes back and says so, and nothing written is lost.
+const PM = '.ProseMirror[aria-label=Task]';
+export async function lessonSure(s, base) {
+  const p = s.p, { classId } = s.demo; await p.setViewportSize({ width: 1440, height: 900 });
+  const itemId = await p.evaluate(async (classId) => {
+    const { importLesson } = await import('/src/lib/textformat.ts'), { createLessonFromImport } = await import('/src/lib/transfer.ts');
+    return createLessonFromImport(classId, null, 'Sure lesson', importLesson('# Sure lesson\n\n' + [1, 2, 3, 4].map((i) => `## Task ${i}: Activity ${i}\nRead number ${i}.\n\nShe {{went}} to town.\n`).join('\n')).tasks);
+  }, classId);
+  const root = `classes/${classId}/items/${itemId}/tasks/`;
+  await p.goto(`${base}/class/${classId}/lesson/${itemId}`); await p.locator(PM).first().waitFor(); await p.waitForTimeout(1500);
+  const faults = (list) => p.evaluate((l) => sessionStorage.setItem('mockfs-faults', JSON.stringify(l)), list);
+  const writes = (more) => faults(['set', 'update', 'batch', 'transaction', 'delete'].map((op) => ({ op, path: '', count: 999, ...more })));
+  const row = (n) => p.locator('.task-row').nth(n), names = async () => (await p.locator('.task-row .task-pick').allInnerTexts()).map((t) => t.replace(/^\s*\d+\s*/, '').trim());
+  const shows = (t, timeout = 1500) => p.waitForFunction((t) => document.querySelector('input.task-title')?.value === t, t, { timeout });
+  const list = (want, timeout = 1500) => p.waitForFunction((w) => JSON.stringify([...document.querySelectorAll('.task-row .task-pick')].map((e) => e.innerText.replace(/^\s*\d+\s*/, '').trim())) === w, JSON.stringify(want), { timeout }).catch(async () => { throw Error(`The list is ${JSON.stringify(await names())}, not ${JSON.stringify(want)}`); });
+  const stored = (title) => p.evaluate(([root, title]) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith(root) && !k.slice(root.length).includes('/') && (!title || v.title === title)).map(([k, v]) => ({ ...v, id: k.slice(root.length) })).sort((a, b) => a.order - b.order), [root, title]);
+  const menu = async (n, item) => { await row(n).click({ button: 'right' }); await p.getByRole('menuitem', { name: item }).first().click(); };
+  const said = (text) => p.getByText(text).first().waitFor({ timeout: 8000 });
+  const A = ['Activity 1', 'Activity 2', 'Activity 3', 'Activity 4'];
+
+  // A slow connection: every write takes three seconds, and none of it is waited for.
+  await writes({ delay: 3000 });
+  await p.locator(PM + ' p').first().click(); await p.keyboard.press('End'); await p.keyboard.type(' First words.');
+  await row(1).locator('.task-pick').click(); await shows('Activity 2');
+  await row(0).locator('.task-pick').click(); await shows('Activity 1'); assert.match(await p.locator(PM).innerText(), /First words\./, 'opened again before it was kept, it has what was written');
+  await row(1).locator('.task-pick').click(); await shows('Activity 2');
+  await p.keyboard.press('Control+Alt+n'); await list(['Activity 1', 'Activity 2', 'New task', 'Activity 3', 'Activity 4']);
+  await p.keyboard.type('Warm up'); await shows('Warm up'); await list(['Activity 1', 'Activity 2', 'Warm up', 'Activity 3', 'Activity 4']);
+  await menu(0, /^Duplicate/); await list(['Activity 1', 'Activity 1 (copy)', 'Activity 2', 'Warm up', 'Activity 3', 'Activity 4']); await shows('Activity 1 (copy)');
+  assert.match(await p.locator(PM).innerText(), /First words\./, 'the copy has the words as they were on the screen');
+  await menu(5, /^Delete/); await p.locator('[role=dialog], [role=alertdialog]').last().getByRole('button', { name: 'Delete', exact: true }).click(); await list(['Activity 1', 'Activity 1 (copy)', 'Activity 2', 'Warm up', 'Activity 3']);
+  await menu(4, /^Move up/); await list(['Activity 1', 'Activity 1 (copy)', 'Activity 2', 'Activity 3', 'Warm up']);
+  await menu(0, /^Hide/); await row(0).locator('.task-pick').waitFor();
+  // … and all of it is kept in the end, just as it showed.
+  await p.waitForFunction((root) => { const l = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(root) && !k.slice(root.length).includes('/')).map(([, v]) => v).sort((a, b) => a.order - b.order); return l.map((t) => t.title).join() === 'Activity 1,Activity 1 (copy),Activity 2,Activity 3,Warm up' && l[0].hidden && l.slice(0, 2).every((t) => JSON.stringify(t.content).includes('First words.')); }, root, { timeout: 60000 }).catch(async () => { throw Error('Kept: ' + (await stored()).map((t) => `${t.order} ${t.title}${t.hidden ? ' (hidden)' : ''} ${JSON.stringify(t.content).includes('First words.')}`).join('; ')); });
+  await faults([]); await list(['Activity 1', 'Activity 1 (copy)', 'Activity 2', 'Activity 3', 'Warm up']);
+
+  // Refused: the list is as it was, and it says so.
+  await menu(0, /^Show|^Unhide/); await row(1).locator('.task-pick').click(); await shows('Activity 1 (copy)');
+  const now = await names();
+  await writes({ code: 'unavailable', delay: 200 });
+  for (const [what, item, text] of [['move', /^Move down/, /We couldn’t move/], ['hide', /^Hide/, /We couldn’t hide/], ['copy', /^Duplicate/, /We couldn’t copy/]]) {
+    await menu(1, item); await said(text); assert.deepEqual(await names(), now, `after a ${what} that wasn’t kept`); await p.getByRole('button', { name: 'Got it' }).click();
+  }
+  // An added task that couldn't be kept comes back with its words.
+  await p.keyboard.press('Control+Alt+n'); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await faults([]);
+  await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
+  // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
+  const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];
+  await menu(at, /^Delete/); await p.locator('[role=dialog], [role=alertdialog]').last().getByRole('button', { name: 'Delete', exact: true }).click(); await shows(after);
+  await p.getByRole('button', { name: 'Undo', exact: true }).first().click(); await shows('Kept name', 6000);
+
+  // The page loaded again opens the same task. Words not kept when it was closed go in, in every task they were written in.
+  await writes({ code: 'unavailable' });
+  await p.locator(PM + ' p').first().click(); await p.keyboard.type('Left behind. '); await p.waitForTimeout(300); p.once('dialog', (d) => void d.accept()); await p.reload(); await faults([]);
+  await shows('Kept name', 20000); await p.waitForFunction(() => localStorage.mockfs.includes('Left behind. '), null, { timeout: 20000 });
+  assert.equal((await stored('Kept name')).length, 1);
+  s.errors.length = 0; // the refusals above
+  assert.ok(A.length);
+}
+
+// Copying and pasting inside a task, and pictures on their way in.
+export async function lessonPaste(s, base) {
+  const p = s.p, { classId, itemId } = s.demo; await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await p.goto(`${base}/class/${classId}/lesson/${itemId}`); await p.locator(PM).first().waitFor(); await p.waitForTimeout(1500);
+  const words = () => p.evaluate((pm) => { const w = (n) => (n.type === 'text' ? n.text : `${n.type}(${(n.content ?? []).map(w).join('|')})`); return document.querySelector(pm).editor.getJSON().content.map(w).filter((x) => x !== 'paragraph()').join(' '); }, PM);
+  const put = (content) => p.evaluate(([pm, content]) => void document.querySelector(pm).editor.commands.setContent({ type: 'doc', content }), [PM, content]);
+  // Chooses the words `a` (or puts the cursor after them), as a drag of the mouse does.
+  const at = (a, choose) => p.evaluate(([pm, a, choose]) => { const e = document.querySelector(pm).editor; let from = 0; e.state.doc.descendants((n, x) => { if (n.isText && n.text.includes(a)) from = x + n.text.indexOf(a); }); e.commands.focus(); e.commands.setTextSelection(choose ? { from, to: from + a.length } : from + a.length); }, [PM, a, choose]);
+  const line = (...content) => ({ type: 'paragraph', content: content.map((x) => (typeof x === 'string' ? { type: 'text', text: x } : x)) });
+  const src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', gap = { type: 'gap', attrs: { id: 'g1', answers: ['went'] } };
+  const from = { sentence: [line('The big cat')], table: [{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [line('big')] }, { type: 'tableCell', content: [line('x')] }] }] }], 'a box': [{ type: 'textBox', content: [{ type: 'textBoxPart', content: [line('big')] }] }], list: [{ type: 'bulletList', content: [{ type: 'listItem', content: [line('big')] }] }], 'a picture’s description': [line({ type: 'picture', attrs: { src }, content: [{ type: 'text', text: 'big' }] })] };
+  for (const [name, content] of Object.entries(from)) {
+    await put([...content, line('A dog here')]); await at('big', true); await p.keyboard.press('Control+c'); await at('A ', false); await p.keyboard.press('Control+v');
+    await p.waitForFunction((pm) => document.querySelector(pm).innerText.includes('A bigdog here'), PM, { timeout: 3000 }).catch(async () => { throw Error(`A word from ${name}: ${await words()}`); });
+    assert.ok((await words()).endsWith('paragraph(A bigdog here)'), `a word from ${name} goes into the sentence`);
+  }
+  await put([line('She ', gap, ' home'), line('A dog here')]); await p.evaluate((pm) => document.querySelector(pm).editor.chain().focus().setTextSelection({ from: 5, to: 6 }).run(), PM); await p.keyboard.press('Control+c'); await at('A ', false); await p.keyboard.press('Control+v'); await p.waitForTimeout(200);
+  assert.ok((await words()).endsWith('paragraph(A |gap()|dog here)'), 'a gap goes into the sentence too');
+  // Typing with a whole question chosen goes after it: one key never takes it away.
+  await put([line('One'), { type: 'mcq', attrs: { id: 'q1', options: ['a', 'b'], correct: [0] } }, line('Two')]); await p.evaluate((pm) => document.querySelector(pm).editor.chain().focus().setNodeSelection(5).run(), PM); await p.keyboard.type('new');
+  assert.equal(await words(), 'paragraph(One) mcq() paragraph(new) paragraph(Two)');
+  // A picture that is cut and pasted is the same picture, with nothing beside it.
+  await put([line('One'), line({ type: 'picture', attrs: { src, w: 180, h: 100, mark: 'num', align: 'center' }, content: [{ type: 'text', text: 'Boats' }] }), line('Two')]);
+  await p.locator(PM + ' .pic').first().click(); await p.keyboard.press('Control+x'); await at('Two', false); await p.keyboard.press('Control+v'); await p.waitForTimeout(300);
+  assert.equal(await words(), 'paragraph(One) paragraph(Two|picture(Boats))');
+  assert.deepEqual(await p.evaluate((pm) => { let a; document.querySelector(pm).editor.state.doc.descendants((n) => { if (n.type.name === 'picture') a = n.attrs; }); return [a.w, a.h, a.mark, a.align]; }, PM), [180, 100, 'num', 'center']);
+
+  // A picture pasted on a slow connection: the panel shows it, writing goes on, and it goes in where it was pasted.
+  await put([line('One here'), line('Two')]); await at('One', false);
+  const paste = () => p.evaluate(async (pm) => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 200, 90); const b = await new Promise((r) => c.toBlob(r)), d = new DataTransfer(); d.items.add(new File([b], 'Street.png', { type: 'image/png' })); document.querySelector(pm).dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, PM);
+  const faults = (l) => p.evaluate((l) => sessionStorage.setItem('mockfs-faults', JSON.stringify(l)), l), panel = p.getByRole('region', { name: 'Uploads and downloads' });
+  await faults([{ op: 'add', path: '', count: 1, delay: 1500 }]); await paste(); await panel.getByText('Uploading 1 file').waitFor(); await at('Two', false); await p.keyboard.type(' and more');
+  await p.locator(PM + ' .pic').waitFor(); assert.equal(await words(), 'paragraph(One|picture()| here) paragraph(Two and more)'); await p.keyboard.type('!'); assert.ok((await words()).endsWith('(Two and more!)'), 'the cursor stayed where the teacher was writing');
+  // Refused: it says so in the panel, and Try again puts it in.
+  await faults(['add'].map((op) => ({ op, path: '', count: 1, code: 'unavailable' }))); await paste(); await panel.getByRole('button', { name: 'Try Street.png again' }).waitFor(); assert.equal(await p.locator(PM + ' .pic').count(), 1);
+  await faults([]); await panel.getByRole('button', { name: 'Try Street.png again' }).click(); await p.waitForFunction((pm) => document.querySelectorAll(pm + ' .pic').length === 2, PM);
+  s.errors.length = 0;
+}

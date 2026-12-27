@@ -83,13 +83,15 @@ export function copiesOf(classId: string, itemId: string, fam: Task[], order: nu
   const c = { ids: fam.map((t) => t.id), to: fam.map(() => doc(tasksCol(classId, itemId)).id), order };
   return { ...c, tasks: fam.map(({ id: _id, ...t }, i) => ({ id: c.to[i], ...asCopy(t, i, c) }) as Task) }; // eslint-disable-line @typescript-eslint/no-unused-vars
 }
-export async function duplicateTask(classId: string, itemId: string, copies: Copies, others: Record<string, number> = {}): Promise<void> {
+export async function duplicateTask(classId: string, itemId: string, copies: Copies & { tasks?: Task[] }, others: Record<string, number> = {}): Promise<void> {
   const { ids, to } = copies, refs = to.map((id) => doc(tasksCol(classId, itemId), id));
   const batch = writeBatch(db);
   for (const [i, id] of ids.entries()) {
     const [t, n] = await Promise.all([getDoc(doc(tasksCol(classId, itemId), id)), getDoc(notesRef(classId, itemId, id)).catch(() => null)]);
     if (!t.exists()) throw new Error('missing');
-    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), data = asCopy(d0, i, copies);
+    const { data: d0, ...more } = await partsOf(classId, itemId, id, t.data() as DocumentData, classId), shown = copies.tasks?.[i], data = asCopy(d0, i, copies);
+    // Hidden or locked as it was when it was copied, whatever was changed in the first one since.
+    if (shown) Object.assign(data, { hidden: !!shown.hidden, locked: !!shown.locked });
     writeTaskParts(batch, classId, itemId, refs[i].id, { ...more, data: {
       ...data,
       content: await rewriteCollab(data.content, 'copy'),

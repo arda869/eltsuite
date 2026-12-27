@@ -28,6 +28,7 @@ import { AddWindow } from '../components/AddWindow';
 import { PictureViewer } from '../components/PictureViewer';
 import { FileBrowser } from '../components/FileBrowser';
 import { leaveSelection } from './fromWords';
+import { uploadPictures } from './uploadPictures';
 import { NodeSelection } from '@tiptap/pm/state';
 import { registerElement, useElementChoice, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
@@ -578,17 +579,21 @@ export const Picture = Node.create({
 // The task instruction holds pictures too (pasted with Ctrl+V), saved as in the task.
 export const INSTR_PICTURES: InstrPictures = { node: Picture, upload: (classId, file) => uploadPicture(classId, file) };
 
-export function insertPictures(editor: Editor, srcs: string[], opts: { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string } = {}) {
+type PicLook = { size?: PicSize; mark?: PicMark; alt?: string; caption?: string; credit?: string };
+const pictureOf = (editor: Editor, src: string, opts: PicLook): JSONContent => {
   let mark: PicMark = opts.mark ?? '';
-  if (opts.mark === undefined)
-    editor.state.doc.descendants((n) => {
-      if (n.type.name === 'picture') mark = (n.attrs.mark as PicMark) ?? '';
-    });
+  if (opts.mark === undefined) editor.state.doc.descendants((n) => { if (n.type.name === 'picture') mark = (n.attrs.mark as PicMark) ?? ''; });
+  return { type: 'picture', attrs: { src, alt: opts.alt ?? '', credit: opts.credit ?? '', size: opts.size ?? 'm', mark }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) };
+};
+/** Pictures pasted, dropped or chosen on this device: they go in as they arrive, and the teacher goes on writing. */
+export const addPictureFiles = (editor: Editor, classId: string, files: File[], { quality, at, ...look }: PicLook & { quality?: PicQuality; at?: number } = {}) =>
+  uploadPictures(editor, classId, files, (src) => pictureOf(editor, src, look), { quality, at });
+export function insertPictures(editor: Editor, srcs: string[], opts: PicLook = {}) {
   leaveSelection(editor, 'image');
   editor
     .chain()
     .focus()
-    .insertContent(srcs.map((src) => ({ type: 'picture', attrs: { src, alt: opts.alt ?? '', credit:opts.credit??'', size: opts.size ?? 'm', mark }, ...(opts.caption?.trim() ? { content: [{ type: 'text', text: opts.caption.trim() }] } : {}) })))
+    .insertContent(srcs.map((src) => pictureOf(editor, src, opts)))
     .run();
 }
 
@@ -651,6 +656,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const upload = async (files: FileList | File[]) => {
     const list = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (!list.length) return;
+    if (!pick && editor) { onClose(); addPictureFiles(editor, classId, list, { quality, size, mark, alt, caption: alt }); return; }
     setBusy(list.length > 1 ? `Uploading ${list.length} pictures…` : 'Uploading…');
     try {
       const srcs: string[] = [];
