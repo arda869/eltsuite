@@ -32,7 +32,7 @@ export function LearnerDiscussion() {
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" />
+      <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" back={{ label: 'Home', to: '/' }} />
       <PageFrame kind="read">
         {c?.status === 'deleted' && <p className="placeholder">{tr(NOT_IN_CLASS)}</p>}
         {c && c.status !== 'deleted' && <DiscussionBoard c={c} me={{ uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false }} people={people} open={tid ?? null} onOpen={(id) => navigate(id ? `/discuss/${id}` : '/discuss')} threadLink={(id) => `/discuss/${id}`} />}

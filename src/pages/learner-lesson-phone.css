@@ -1,0 +1,32 @@
+/* A task on a learner's phone (LearnerLesson.tsx): where you are in one line, the task, and one row at the bottom. */
+html[data-phone] .lesson-layout.learner > .mobile-task-toggle { gap: 12px; min-height: 44px; padding: 0 8px 0 12px; border: 0; border-radius: 12px; background: none; }
+.lp-at.lp-at.lp-at { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lp-at > b { flex: none; font: 600 15px/1 var(--sans); }
+.lp-line { flex: 1; display: flex; gap: 4px; min-width: 0; }
+.lp-line > i { flex: 1 1 0; height: 6px; border-radius: 3px; background: var(--hair-strong); }
+.lp-line > .past { background: var(--accent); }
+.lp-line > .now { background: color-mix(in srgb, var(--accent) 55%, var(--page)); }
+html[data-phone] .lesson-layout.learner > .task-list.mobile-open .task-pick { min-height: 44px; }
+
+@media (orientation: portrait) {
+  html[data-phone] .lesson-layout.learner .frame-foot { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
+  html[data-phone] .lesson-layout.learner .frame-foot > :is(.hint, .score, .foot-status) { flex: none; max-width: none; white-space: normal; text-align: center; font: 500 15px/1.35 var(--sans); }
+  html[data-phone] .lesson-layout.learner .frame-foot > .score .big { font: inherit; font-weight: 700; color: var(--ink); }
+  html[data-phone] .lesson-layout.learner .frame-foot > .hint > b { color: var(--ink); font-weight: 700; }
+  html[data-phone] .lesson-layout.learner .frame-foot > :is(.hint, .foot-status):empty { display: none; }
+  html[data-phone] .lesson-layout.learner .frame-foot .foot-short { display: none; }
+  html[data-phone] .lesson-layout.learner .frame-foot .foot-long { display: inline; }
+  html[data-phone] .lesson-layout.learner .foot-acts { flex: none; flex-wrap: wrap; gap: 8px; margin: 0; }
+  html[data-phone] .lesson-layout.learner .foot-acts > .btn { flex: 1 1 0; height: 48px; min-height: 48px; border-radius: 12px; font: 600 16px/1.2 var(--sans); }
+  html[data-phone] .lesson-layout.learner .foot-acts > .nav-arrow.nav-arrow { width: 48px; height: 48px; min-width: 48px; border: 1px solid var(--hair-strong); border-radius: 12px; }
+  html[data-phone] .lesson-layout.learner .foot-acts > .saved-auto { order: -1; flex: 1 1 100%; }
+  html[data-phone] .lesson-layout.learner .foot-acts > .saved-auto:empty { display: none; }
+}
+html[data-phone] .foot-acts > .foot-on { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html[data-phone] .foot-acts.is-asking { display: flex; gap: 8px; }
+/* While the keyboard is open the row waits at the end of the task: only what is being written, and its keys. */
+html[data-phone][data-keyboard] .lesson-layout.learner .frame-foot { display: none; }
+
+/* What has no answer yet, after Check */
+[data-missing] :is(.drop-slot:not(.filled), .gap-input, .lg-slot) { outline: 2px dashed var(--accent-text); outline-offset: 1px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+[data-missing].match-q li:has(.match-slot:not(.filled)) > .match-item, [data-missing]:not(.gap-wrap, .match-q) { border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 10%, var(--paper)); }

@@ -4,8 +4,9 @@
 html[data-phone][data-phone-bar] { --phone-bar: calc(64px + env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 500px) { html[data-phone][data-phone-bar] { --phone-bar: calc(48px + env(safe-area-inset-bottom)); } }
 html[data-phone][data-keyboard] { --phone-bar: 0px; }
-html[data-phone-bar] body { padding-bottom: var(--phone-bar); }
-html[data-phone-main] body { padding-bottom: calc(var(--phone-bar) + 88px); }
+/* A page that scrolls inside itself (frame.css) ends above the bar, and its last row clear of the main button. */
+html[data-phone][data-phone-bar] body { --suite-dock-space: var(--phone-bar); }
+html[data-phone][data-phone-main] :is(.shell:not(.wide), .dp)::after { content: ''; flex: none; display: block; height: 88px; }
 
 /* The bar along the bottom */
 .pho-bar { position: fixed; inset: auto 0 0; z-index: 60; box-sizing: border-box; height: var(--phone-bar); padding: 6px max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left)); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: start; border-top: 1px solid var(--hair); background: var(--paper); }

@@ -40,7 +40,7 @@ export function LearnerNotebookPage() {
   if (!user || profile?.role !== 'learner') return null;
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
-      <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" />
+      <LearnerBar classId={classId} c={c} title="Notebook" on="notebook" back={{ label: 'Home', to: '/' }} />
       <PageFrame kind="plain" className="cw-page is-notebook">
         <h1 className="sr-only">Class notebook</h1>
         {c?.status === 'deleted' ? <p className="placeholder">{tr(NOT_IN_CLASS)}</p> : c ? <ClassNotebook classId={classId} me={{ uid: user.uid, name: profile.displayName, teacher: false }} lessons={lessons} away={away} lessonsReady={!!topics && !!items} archived={c.status !== 'active' || isProxyTab()}
