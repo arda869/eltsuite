@@ -81,11 +81,12 @@ export function MediaInput({ field, v, onSave, none = 'None' }: { field: Field; 
   );
 }
 
-// A text field with the lesson editor's language marks (src/editor/InstrEditor.tsx, its marks only).
-// The value stays plain text until a mark is added; then it is the marked document, and its words
-// are still what learners type.
-export function MarkedInput({ field, v, onSave, autoFocus }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; autoFocus?: boolean }) {
-  const pending = useRef<CardValue | undefined>(undefined);
+/**
+ * What is being typed in a card's field, saved after a short rest. Its own words coming back from saving never replace
+ * the letters typed since; a change from outside (Undo, a suggestion taken) does.
+ */
+export function useTyped(v: CardValue, onSave: (v: CardValue) => void) {
+  const pending = useRef<CardValue | undefined>(undefined), sent = useRef<CardValue | undefined>(undefined);
   const timer = useRef(0);
   const save = useRef(onSave);
   save.current = onSave;
@@ -94,13 +95,24 @@ export function MarkedInput({ field, v, onSave, autoFocus }: { field: Field; v: 
     if (pending.current === undefined) return;
     const x = pending.current;
     pending.current = undefined;
+    sent.current = x;
     save.current(x);
   };
+  useEffect(() => { sent.current = undefined; }, [v]);
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const type = (x: CardValue) => { pending.current = x; window.clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); };
+  return { v: pending.current ?? sent.current ?? v, waiting: () => pending.current !== undefined, type, flush };
+}
+
+// A text field with the lesson editor's language marks (src/editor/InstrEditor.tsx, its marks only).
+// The value stays plain text until a mark is added; then it is the marked document, and its words
+// are still what learners type.
+export function MarkedInput({ field, v, onSave, autoFocus }: { field: Field; v: CardValue; onSave: (v: CardValue) => void; autoFocus?: boolean }) {
+  const typed = useTyped(v, onSave);
   return (
     <span className="fs-marked">
-      <InstrEditor tools="marks" label={field.name} autoFocus={autoFocus} doc={isDoc(v) ? v : null} text={typeof v === 'string' ? v : ''} placeholder="Write here. Select words to mark stress, weak forms, linking…" onBlur={flush}
-        onChange={(d, text) => { pending.current = d ?? text; window.clearTimeout(timer.current); timer.current = window.setTimeout(flush, 700); }} />
+      <InstrEditor tools="marks" label={field.name} autoFocus={autoFocus} doc={isDoc(typed.v) ? typed.v : null} text={typeof typed.v === 'string' ? typed.v : ''} placeholder="Write here. Select words to mark stress, weak forms, linking…" onBlur={typed.flush}
+        onChange={(d, text) => typed.type(d ?? text)} />
     </span>
   );
 }

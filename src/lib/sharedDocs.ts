@@ -58,6 +58,7 @@ export type SharedDoc = {
   uploadStatus?: 'uploading' | 'ready';
   textSize?: number; // a Collab document made since they start at 10.5 pt (collab/documentLayout.ts); older files have none
   start?: number; // a document made from a Word file: parts of the text it starts with
+  flash?: Partial<import('./flash').FlashConfig>; // a set of flashcards: its fields and look, and what lists say about it
   mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
   tool?: ToolContent; // a map, a chart, an AI conversation, a writing task or a pronunciation practice (src/tools)
   used?: Record<string, UsedIn>; // the lessons it has been added to, by task

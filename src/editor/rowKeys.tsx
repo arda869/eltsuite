@@ -27,7 +27,9 @@ const siblings = (row: Element) => [...(row.parentElement?.children ?? [])].filt
 function focusSoon(find: () => HTMLElement | undefined, tries = 30) {
   const el = find();
   if (el) el.focus();
-  else if (tries) requestAnimationFrame(() => focusSoon(find, tries - 1));
+  // First as soon as this key is dealt with, so the next letter goes in the new row; then a little later, if it is slow.
+  else if (tries === 30) queueMicrotask(() => focusSoon(find, tries - 1));
+  else if (tries) window.setTimeout(() => focusSoon(find, tries - 1), 16);
 }
 
 function atEnd(el: HTMLElement) {

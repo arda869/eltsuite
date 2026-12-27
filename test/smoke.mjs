@@ -18,6 +18,7 @@ import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
+import { typingAhead } from './typing-ahead.mjs';
 import { minigamesHome, minigameFile, minigameLink, minigameTyping } from './minigames.mjs';
 import { filesSelect, filesSure, filesTold } from './files-select.mjs';
 import { lessonPaste, lessonSure } from './lesson-sure.mjs';
@@ -2401,6 +2402,7 @@ const J = {
   'Start pages: every minigame word set opens ready to play':async b=>{const s=await session(b);return startPagesTemplates(s,BASE,axe,A11Y_FOUND,'minigames');},
   'Minigames: the start page has a tile for every game, word sets to start from, and your own games':async b=>{const s=await session(b);return minigamesHome(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a game’s page, its words and settings, saved on their own, at every size':async b=>{const s=await session(b);return minigameFile(s,BASE,axe,A11Y_FOUND);},
+  'Fast typing: Enter and Tab go on to a new row or box, and no letter is lost':async b=>{const s=await session(b);return typingAhead(s,BASE);},
   'Minigames: typing and pasting a list, and changing game without losing it':async b=>{const s=await session(b);return minigameTyping(s,BASE);},
   'Minigames: one from My Files goes into a class lesson and a lesson file as a copy of its own':async b=>{const s=await session(b);return ownMinigames(s,BASE,axe,A11Y_FOUND);},
   'Minigames: a link to play without an account, its scores, and its QR code on paper':async b=>{const s=await session(b);return minigameLink(s,BASE,axe,A11Y_FOUND);},
@@ -5746,6 +5748,7 @@ const J = {
     // The icon at the top left goes back to Flashcards.
     await p.goto(BASE + '/flashcards');
     const row = p.locator('.af-row, .af-card').filter({ hasText: 'In the kitchen' }).first();
+    await row.filter({ hasText: '8 cards' }).waitFor();
     await row.click({ button: 'right' });
     await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
@@ -8305,7 +8308,7 @@ const J = {
     await axe(f, 'Practise', A11Y_FOUND);
     for (let n = 0; n < 60 && !(await f.locator('.fl-sum').count()); n++) {
       const kind = /k-(\w+)/.exec(await f.locator('.fl-q').getAttribute('class'))?.[1];
-      if (kind === 'flip') { await f.getByRole('button', { name: 'Turn it over', exact: true }).click(); await f.getByRole('button', { name: 'I know it', exact: true }).click(); }
+      if (kind === 'flip') { await see(f, '.fl-q-k:text-is("Look at the word, then turn the card over")', 'what to do with the card'); await f.getByRole('button', { name: 'Turn it over', exact: true }).click(); await see(f, '.fl-q-k:text-is("How well did you know it?")', 'what to do once it is turned'); await f.getByRole('button', { name: 'I know it', exact: true }).click(); }
       else if (kind === 'choose') { const t = (await f.locator('.fl-ask').innerText()).trim(); const right = { 'take off': 'leave the ground', 'look after': 'take care of', 'put off': 'make something happen later', 'give up': 'stop trying' }[t]; await f.locator('.st-opt', { hasText: right }).click(); await f.getByRole('button', { name: 'Continue', exact: true }).click(); }
       else {
         const t = (await f.locator('.fl-hint-m').innerText()).trim();

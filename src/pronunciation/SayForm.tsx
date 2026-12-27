@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { FeedbackChoice } from '../feedback/FeedbackChoice';
@@ -36,7 +37,7 @@ export function SayForm({ value: a, space, onChange, name, disabled }: { value: 
           <input value={p.a} maxLength={40} disabled={disabled} aria-label={`Words ${i + 1}, the first word`} placeholder="sit" onChange={(e) => pair(i, { a: e.target.value })} />
           <input value={p.b} maxLength={40} disabled={disabled} aria-label={`Words ${i + 1}, the second word`} placeholder="seat" onChange={(e) => pair(i, { b: e.target.value })} />
           <button type="button" className="icon-btn" aria-label={`Take out ${p.a || 'these words'}${p.b ? ` and ${p.b}` : ''}`} disabled={disabled} onClick={() => onChange({ pairs: a.pairs.filter((_, j) => j !== i) })}><UiIcon name="close" size={16} /></button></li>)}</ul>}
-        {!disabled && a.pairs.length < 12 && <div><button type="button" className="btn small-btn" onClick={() => { onChange({ pairs: [...a.pairs, { a: '', b: '' }] }); requestAnimationFrame(() => list.current?.querySelector<HTMLInputElement>('li:last-child input')?.focus()); }}><UiIcon name="plus" size={16} /> Add two words</button></div>}
+        {!disabled && a.pairs.length < 12 && <div><button type="button" className="btn small-btn" onClick={() => { flushSync(() => onChange({ pairs: [...a.pairs, { a: '', b: '' }] })); list.current?.querySelector<HTMLInputElement>('li:last-child input')?.focus(); }}><UiIcon name="plus" size={16} /> Add two words</button></div>}
       </div>
       <label className="field"><span>What learners record</span><textarea rows={2} value={a.text} maxLength={400} disabled={disabled} placeholder="They live near the station, but they leave early." onChange={(e) => onChange({ text: e.target.value })} /></label>
       {words.length > 1 && <label className="field"><span>The word that matters most</span><NSelect aria-label="The word that matters most" value={words.includes(a.main) ? a.main : ''} disabled={disabled} onChange={(e) => onChange({ main: e.target.value })}><option value="">None</option>{words.map((w) => <option key={w} value={w}>{w}</option>)}</NSelect></label>}

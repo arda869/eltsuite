@@ -18,7 +18,8 @@ export type FlashLook = { style: FlashStyle; font: 'serif' | 'sans' | 'rounded';
 // roles: what each card asks for, when the teacher chooses (src/flash/sides.ts works out the rest):
 // the expression learners write, its short meaning and the example sentence (null: none).
 export type FlashRoles = { target?: string; meaning?: string; example?: string | null };
-export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook; answers?: 'whole'; roles?: FlashRoles };
+export type FlashConfig = { fields: Field[]; front: string[]; back: string[]; look: FlashLook; answers?: 'whole'; roles?: FlashRoles; /** How many cards it has and its first word, for lists of files (briefOf). */ brief?: FlashBrief };
+export type FlashBrief = { n: number; first: string };
 export type { CardValue };
 // The words of the example that learners fill in: “put off” in “We had to put off the trip”. at is
 // where they start in the sentence, so the right ones are hidden when the words come twice.
@@ -93,11 +94,6 @@ export function useCards(setId?: string) {
 }
 
 export const saveConfig = (setId: string, flash: FlashConfig) => updateDoc(doc(db, 'sharedDocs', setId), { flash });
-export async function addCard(setId: string, order: number, f: Record<string, CardValue> = {}) {
-  const id = newId();
-  await setDoc(doc(cardsCol(setId), id), { order, f });
-  return id;
-}
 export const setCell = (setId: string, cardId: string, field: string, v: CardValue) => updateDoc(doc(cardsCol(setId), cardId), { [`f.${field}`]: v });
 // A card put back as it was: after Undo, or a copy of one.
 export const putCard = (setId: string, { id, ...card }: Card) => setDoc(doc(cardsCol(setId), id), Object.fromEntries(Object.entries(card).filter(([, v]) => v !== undefined)));
@@ -164,4 +160,14 @@ export async function imageToData(f: Blob, max = 720): Promise<string> {
 export { plainOf };
 // A tag column holds one or more tags, with commas between them.
 export const tagsOf = (v: CardValue) => plainOf(v).split(',').map((t) => t.trim()).filter(Boolean);
+/** What a list of files says about a set, saved on the file itself so no list has to read its cards. */
+export const briefOf = (cfg: Pick<FlashConfig, 'fields' | 'front'>, cards: Pick<Card, 'f'>[]): FlashBrief => {
+  const texts = [...cfg.front, ...cfg.fields.map((f) => f.id)].filter((id) => cfg.fields.some((f) => f.id === id && (f.type === 'text' || f.type === 'rich')));
+  const word = (c: Pick<Card, 'f'>) => texts.map((id) => plainOf(c.f[id] ?? null).trim()).find(Boolean) ?? '';
+  return { n: cards.length, first: (cards.map(word).find(Boolean) ?? '').slice(0, 60) };
+};
+/** “8 cards”, as Minigames says “6 words”; nothing for a set last changed before its file said. */
+export const cardsIn = (d?: { flash?: Partial<FlashConfig> }) => { const b = d?.flash?.brief; return !b ? '' : b.n ? `${b.n} ${b.n === 1 ? 'card' : 'cards'}` : 'No cards yet'; };
+/** A set's first word, for its picture in lists of files. */
+export const firstIn = (d?: { flash?: Partial<FlashConfig> }) => d?.flash?.brief?.first || undefined;
 export const sizeOfCards = (cards: Card[]) => cards.reduce((s, c) => s + JSON.stringify(c.f).length, 0);

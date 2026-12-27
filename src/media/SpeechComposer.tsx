@@ -5,6 +5,7 @@ import { NSelect } from '../components/Select';
 import { AiButton } from '../components/AiMark';
 import { useAiActivity } from '../components/AiActivity';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { AiActions, AiExamples } from '../ai/kit';
 import { AiLive, AiLiveLine } from '../ai/live/AiLive';
 import { useLiveAi, wasStopped } from '../ai/live/run';
@@ -169,8 +170,9 @@ function SpeechComposerPanel({ open, head, onInsert, onClose }: { open: boolean;
     if(lines.length>=40){setError('Use up to 40 lines in one dialogue.');return;}
     const current=lines[index],at=selection?.start??current.text.length;
     const row:Utterance={id:newId(),speaker:speakers[(speakers.findIndex(s=>s.id===current.speaker)+1)%speakers.length].id,text:current.text.slice(selection?.end??at),direction:''};
-    setLines([...lines.slice(0,index),{...current,text:current.text.slice(0,at)},row,...lines.slice(index+1)]);
-    requestAnimationFrame(()=>{const el=textAreas.current[row.id];el?.focus();el?.setSelectionRange(0,0);});
+    // The line is drawn at once and takes the cursor, so the next letter goes in it.
+    flushSync(()=>setLines([...lines.slice(0,index),{...current,text:current.text.slice(0,at)},row,...lines.slice(index+1)]));
+    const el=textAreas.current[row.id];el?.focus();el?.setSelectionRange(0,0);
   };
   const makeDialogue = async () => {
     if(lock.current || aiBusy)return;
