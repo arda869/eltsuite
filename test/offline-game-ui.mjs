@@ -38,6 +38,7 @@ async function opened(file, { size = { width: 1280, height: 800 }, plain = false
   const ctx = await browser.newContext({ offline: true, viewport: size, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await ctx.newPage(), errors = [], asked = []; p.setDefaultTimeout(60000);
   await p.addInitScript((plain) => {
     window.__miniQuality = 0; window.__miniScene = true; if (plain) window.__miniPlain = true;
+    window.__said = 0; const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.addEventListener('playing', () => { if (this.duration > 0.2) window.__said++; }, { once: true }); return play.call(this); };
     window.__played = 0; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && Math.abs(this.buffer.duration - 0.5) < 0.02) window.__played++; return start.apply(this, a); };
   }, plain);
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { if (!/^(file|data|blob):/.test(r.url())) asked.push(r.url()); });
@@ -91,6 +92,13 @@ const checks = {
     const { p, ready, end } = await opened(file, { size: { width: 390, height: 844 }, calm: true }), c = await cover(p); assert.equal(c.kicker, '', 'the game’s name stands twice'); await ready(); await fits(p, 'the start on a phone'); await axe(p, 'the start on a phone');
     await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.getByRole('button', { name: /^Listen/ }).first().click(); await until(p, 'the recording is not played', () => p.evaluate(() => window.__played > 0)); await fits(p, 'the game on a phone'); await axe(p, 'the game on a phone'); await p.screenshot({ path: `${OUT}/phone.png` }); await end();
   },
+  'a game with no recordings carries the AI voice, and says so when a sound couldn’t be had': async () => {
+    const game = { title: 'Sounds', mini: mini('echo', 'simple', ['I have a red bag.', 'She likes green tea.', 'They live by the sea.'].map((w) => ({ w, c: '' }))) };
+    const file = await made('echo-voice', game); assert.equal(Object.keys(file.data.voices).length, 3); assert.deepEqual(file.silent, []);
+    const { p, ready, end } = await opened(file); await ready(); await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.getByRole('button', { name: /^Listen/ }).first().click(); await p.getByRole('button', { name: 'Listen again', exact: false }).first().waitFor(); await end();
+    await source.evaluate(() => { localStorage.setItem('mockSpoken', 'down'); sessionStorage.clear(); }); await source.reload(); await source.evaluate(async () => { const { auth } = await import('/src/lib/firebase.ts'); auth.currentUser = { uid: 'offline-teacher', ...auth.currentUser, displayName: 'Elif Kaya' }; });
+    try { assert.equal((await made('echo-silent', game)).silent.length, 3); } finally { await source.evaluate(() => localStorage.removeItem('mockSpoken')); }
+  },
   'balloons in cut paper, played to the end': async () => {
     const file = await made('balloon-simple', { title: 'Shops', mini: mini('balloon', 'simple', WORDS.map(([w, c]) => ({ w, c }))) }), { p, ready, end } = await opened(file); await ready(); await p.getByRole('button', { name: 'Play', exact: true }).click();
     // On a slow machine a press can come between two questions: then, like anyone playing, it presses again.
@@ -103,11 +111,13 @@ const checks = {
     const all = await source.evaluate(async ({ lines, usual }) => { const { MINI_GAMES, newMini } = await import('/src/minigames/model.ts'), { MINI_SETS, setGame } = await import('/src/minigames/sets.ts'); return MINI_GAMES.map((g) => { const set = MINI_SETS.find((s) => s.game === g.k); if (!set) { const m = newMini(g.k); return { k: g.k, mini: { ...m, items: (lines[g.k] ?? usual).map(([w, c]) => ({ w, c })) } }; } const x = setGame(set); return { k: g.k, mini: { ...newMini(g.k), ...x, settings: { ...newMini(g.k).settings, ...x.settings } } }; }); }, { lines, usual });
     for (const [i, g] of all.entries()) {
       const look = ['young', 'adult', 'simple'][i % 3], file = await made('every', { title: 'Every game', mini: { ...g.mini, look } }), { p, ready, end } = await opened(file, { plain: look !== 'simple' }); assert.ok((await cover(p)).art >= 1000, g.k);
+      assert.equal(Object.keys(file.data.voices ?? {}).length > 0, ['safari', 'drums', 'train', 'bugs', 'echo'].includes(g.k), `${g.k}: its sounds in the file`);
       await ready(); await p.locator('.mini-go').first().click(); await p.locator('.mini-cover').waitFor({ state: 'detached' }); await p.waitForTimeout(500); assert.equal(await p.locator('.mini[data-game]').getAttribute('data-game'), g.k); await end().catch((e) => { throw Error(`${g.k}, ${look}: ${e.message}`); });
     }
   },
   'Go fish against the computer, to the end': async () => {
     const file = await made('goFish-young', { kind: 'goFish', look: 'young', title: 'Food' }), { p, ready, go, end } = await opened(file); assert.equal((await cover(p)).kicker, 'Go fish'); await ready(); await axe(p, 'the start'); await p.getByText('You play the computer.').waitFor();
+    assert.ok(Object.keys(file.data.voices).length > 20, 'the computer players’ lines are not in the file'); assert.deepEqual(file.silent, []);
     await p.getByRole('button', { name: 'Play', exact: true }).click(); await p.locator('.gft[data-ready]').waitFor(); await p.waitForTimeout(1500); await axe(p, 'at the table'); await p.screenshot({ path: `${OUT}/go-fish.png` });
     const items = file.data.table.content.map((x) => x.attrs), id = (x) => x.activityItemId, state = () => p.evaluate(() => JSON.parse(Object.entries(localStorage).find(([k]) => k.endsWith('.table'))[1]).fish);
     const type = async (words) => { await p.locator('.gft-type input').fill(words); await p.locator('.gft-type').getByRole('button').first().click(); }, after = (f) => until(p, `nothing happens after ${f.step}`, async () => (await state()).n > f.n, 60000); let reloaded = false;

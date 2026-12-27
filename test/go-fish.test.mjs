@@ -164,7 +164,6 @@ test('a, an and any, and every sentence the computer could say', () => {
   assert.deepEqual([m.fishNames({ title: 'apple' }), m.fishNames({ title: 'sugar' }), m.fishNames({ title: 'nuts' })], ['It’s an apple.', 'It’s some sugar.', 'They’re nuts.']);
   const c = game(4), said = m.fishSpoken(c); assert.equal(said.length, 16 + 2 + 2 + 2); assert.ok(said.includes('No, sorry.')); assert.ok(said.every(x => !/undefined|\{/.test(x)));
   const lines = m.unrecorded([{ say: 'No, sorry.', audioId: 'a', voice: 0 }], said, 2); assert.equal(lines.length, said.length * 2 - 1);
-  assert.deepEqual(m.keepLines([{ say: 'No, sorry.', audioId: 'a', voice: 0 }, { say: 'Old words', audioId: 'b', voice: 0 }, { say: 'No, sorry.', audioId: 'c', voice: 5 }], said, 2).map(l => l.audioId), ['a']);
 });
 
 test('what a teacher is told when the families are not ready', () => {

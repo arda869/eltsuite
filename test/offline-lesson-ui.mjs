@@ -1,7 +1,7 @@
 // Production HTML player, actual media engine and local file. Only source Firestore is simulated.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';import {spawn} from 'node:child_process';import {mkdirSync,writeFileSync} from 'node:fs';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
-const base='http://127.0.0.1:5344',server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5344','--host','127.0.0.1'],{stdio:'ignore',detached:true});let browser;
+const base=process.env.BASE_URL||'http://127.0.0.1:5344',server=process.env.BASE_URL?null:spawn(process.execPath,['node_modules/vite/bin/vite.js','--config','test/vite.config.ts','--port','5344','--host','127.0.0.1'],{stdio:'ignore',detached:true});let browser;
 const samples=24000*5,wav=Buffer.alloc(44+samples*2);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(24000,24);wav.writeUInt32LE(48000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(Math.sin(i*2*Math.PI*440/24000)*500),44+i*2);
 try{
  for(let i=0;i<120;i++){if(await fetch(base).then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,500));}
@@ -88,6 +88,18 @@ try{
  // A clue’s picture and its formatting are in the file.
  await g.waitForFunction(()=>{const e=document.querySelector('.mini-plate button[aria-label^="A drawing of a coin"] img');return e?.naturalWidth>0&&!!document.querySelector('.mini-plate .mini-ink :is(b,strong)');});
  await g.close();
+ // What the AI voice says is in the file, once each, and is heard with no network.
+ const spoken=await source.evaluate(async()=>{
+  const {doc,setDoc}=await import('/test/mock/firestore.ts'),{db}=await import('/src/lib/firebase.ts'),{makeOfflineFile}=await import('/src/offline/export.ts');
+  const root='classes/offline-voice/items/lesson';await setDoc(doc(db,'classes/offline-voice'),{lessonStyle:'adult',themeColor:'teal'});await setDoc(doc(db,root),{title:'Heard'});
+  await setDoc(doc(db,root+'/tasks/one'),{kind:'task',title:'Listen',instructions:'Listen and write.',order:0,content:{type:'doc',content:[{type:'pq',attrs:{id:'d',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:2,accent:'RP'}}},{type:'pq',attrs:{id:'e',kind:'dictation',data:{sentence:'The river had flooded twice.',replays:0,accent:'RP'}}}]}});
+  const made=await makeOfflineFile({lesson:{classId:'offline-voice',itemId:'lesson',className:'Test',title:'Heard',topic:'',at:0,editors:{}}});
+  return {...made,voices:JSON.parse(/<script id="offline-data" type="application\/json">(.*?)<\/script>/s.exec(made.html)[1]).voices};
+ });
+ assert.equal(Object.keys(spoken.voices).length,1);assert.deepEqual(spoken.silent,[]);
+ const voiceFile=resolve('outputs/friday/offline-voice.html');writeFileSync(voiceFile,spoken.html);const v=await context.newPage();v.setDefaultTimeout(30000);v.on('pageerror',e=>errors.push(e.message));v.on('request',r=>{if(/^https?:/.test(r.url()))remote.push(r.url());});
+ await v.goto(pathToFileURL(voiceFile).href,{waitUntil:'commit'});await v.locator('#offline-loading').waitFor();await v.locator('#offline-loading').waitFor({state:'detached'});
+ await v.getByRole('button',{name:'Listen',exact:true}).first().click();await v.getByText('1 play left',{exact:false}).first().waitFor();await v.close();
  assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
  console.log('PASS the opening before any script, a key goes in, whose work it is and About, Dense, answers one by one, timer, full screen, task list, no dead button, phone width, no network.');
-}finally{await browser?.close();try{process.kill(-server.pid,'SIGTERM');}catch{}}
+}finally{await browser?.close();try{server&&process.kill(-server.pid,'SIGTERM');}catch{}}
