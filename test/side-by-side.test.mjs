@@ -13,7 +13,7 @@ globalThis.document ??= Object.assign(new EventTarget(), { documentElement: { da
 globalThis.BroadcastChannel = class { postMessage() {} addEventListener() {} close() {} };
 const mock = (f) => new URL(`./mock/${f}`, import.meta.url).pathname;
 const alias = { 'firebase/app': mock('app.ts'), 'firebase/auth': mock('auth.ts'), 'firebase/firestore': mock('firestore.ts'), 'firebase/database': mock('database.ts'), 'firebase/functions': mock('functions.ts'), 'firebase-functions/v2/https': mock('server-shims.ts'), 'firebase-admin/firestore': mock('server-shims.ts'), 'firebase-admin/database': mock('server-shims.ts'), 'firebase-admin/auth': mock('server-shims.ts') };
-const out = await build({ stdin: { contents: `export { atOnce, inOrder } from './src/lib/atOnce.ts'; export { importBundle, lessonBundle } from './src/lib/fullcopy.ts'; export { addLearners } from './src/lib/learners.ts'; export { takeRooms } from './src/lib/calls.ts'; export { auth } from './src/lib/firebase.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, refreshShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export { prefetchKeys, cachedKey } from './src/lib/tasks.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
+const out = await build({ stdin: { contents: `export { atOnce, inOrder, oneByOne } from './src/lib/atOnce.ts'; export { importBundle, lessonBundle } from './src/lib/fullcopy.ts'; export { addLearners } from './src/lib/learners.ts'; export { takeRooms } from './src/lib/calls.ts'; export { auth } from './src/lib/firebase.ts'; export { copying, jobOf, jobsNow, NOT_COPIED } from './src/lib/fileJobs.ts'; export { copyLesson, copyTasks } from './src/lib/copy.ts'; export { gatherLesson, appendTasksFromImport } from './src/lib/transfer.ts'; export { createShare, refreshShare, shareTasks, stopShare, readShare, copyLessonInto } from './src/lib/sharing.ts'; export { addToClass } from './src/lib/lessonFiles.ts'; export { copySharedMaterial } from './src/lib/copySharedMaterial.ts'; export { prefetchKeys, cachedKey } from './src/lib/tasks.ts'; export * as fs from 'firebase/firestore';`, resolveDir: process.cwd() }, alias, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' }, define: { 'import.meta.env': '{}', __BUILD__: '""' }, logLevel: 'error', packages: 'external' });
 const file = new URL(`./.side-${process.pid}.mjs`, import.meta.url);
 await writeFile(file, out.outputFiles[0].text);
 let app; try { app = await import(file.href); } finally { await unlink(file); }
@@ -175,4 +175,14 @@ test('group rooms are asked for together', async () => {
   const whats = ['a', 'b', 'c'].map((g) => `breakout:one:${g}`), r = await rounds(() => app.takeRooms(whats));
   assert.equal(new Set(r.gave.map((x) => x.name)).size, 3);
   assert.deepEqual(await Promise.all(r.gave.map(async (x) => (await fs.getDoc(at('callRooms', x.name))).data().for)), whats);
+});
+test('files go up together, but take their names one after another, also past one that fails or needs none', async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), names = app.oneByOne(5), named = []; let now = 0;
+  await app.inOrder([20, 1, 1, 10, 1], async (ms, i) => {
+    try { await wait(ms); if (i === 1 || i === 2) return; await names.step(i, async () => { assert.equal(now++, 0, 'one at a time'); await wait(3); now--; named.push(i); }); } finally { names.past(i); }
+  });
+  assert.deepEqual(named, [0, 3, 4]);
+  const all = app.oneByOne(4), said = [];
+  await Promise.all([9, 1, 5, 1].map(async (ms, i) => { await wait(ms); if (i === 1) return all.past(i); await all.step(i, async () => { said.push(i); if (i === 0) throw new Error('no name'); }).catch(() => {}); }));
+  assert.deepEqual(said, [0, 2, 3]);
 });

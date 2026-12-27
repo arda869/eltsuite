@@ -2,13 +2,13 @@ import { uploadPicture } from './uploadPicture';
 import type { PicQuality } from './picturePrepare';
 import { archiveAdd, saveSound } from './archive';
 import { encodeSound, keepAsIs, type SoundQuality } from './audioEncode';
-import { MAX_FILE, saveAnyFile } from './fileStore';
+import { MAX_FILE, saveAnyFile, type InLine } from './fileStore';
 import { decodeSound } from './sound';
 import { CantAdd, type UploadKind } from './uploadPlan';
 
 // One file, kept in My Files as what it is: a picture, a PDF to write on, a sound or video to play, or the
 // file itself. What can't be taken says why (CantAdd). The PDF tools load only when there is a PDF.
-export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A file waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown> };
+export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A file waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown>; make?: InLine['make'] };
 export const MOST_VIDEO = 100 * 1024 * 1024, MOST_MINUTES = 20;
 const bare = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').trim();
 const big = (n: number) => new CantAdd(`it’s over ${n} MB, the most one file here can be. Make it smaller, then add it again.`);
@@ -25,7 +25,7 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
     if (kind === 'sound') return await saveSoundFile(f, space, o);
     if (kind === 'video') return await saveVideoFile(f, space, o);
     if (f.size > MAX_FILE) throw big(30);
-    return await saveAnyFile(o.me, f, o.folder, o.at, o.turn);
+    return await saveAnyFile(o.me, f, o.folder, o.at, o);
   } catch (e) {
     if ((e as { code?: string })?.code === 'permission-denied') throw new CantAdd('there may not be enough space left for it. Delete something you don’t need, then add it again.');
     throw e;
@@ -39,7 +39,7 @@ async function savePdf(f: File, o: SaveOptions) {
   await openPdf(bytes).then((p) => p.destroy?.()).catch((e: Error) => {
     throw new CantAdd(e?.name === 'PasswordException' ? 'it opens only with a password. Save a copy without the password, then add that.' : 'we couldn’t open it as a PDF. Check that it opens on your device, then add it again.');
   });
-  return newPdf(o.me, bare(f.name) || 'PDF', bytes, o.folder, o.at, o.turn);
+  return newPdf(o.me, bare(f.name) || 'PDF', bytes, o.folder, o.at, o);
 }
 
 async function saveSoundFile(f: File, space: string, o: SaveOptions) {

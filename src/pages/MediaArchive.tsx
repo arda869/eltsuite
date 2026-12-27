@@ -63,14 +63,14 @@ import { recordingEditorUrl } from '../lib/recordingScript';
 import { fmtTime } from '../lib/sound';
 import type { MediaTab } from '../media/MediaDialog';
 import { openMaker } from '../media/make/maker';
-import { MAX_FILE, downloadAnyFile, extOf, saveStart } from '../lib/fileStore';
+import { MAX_FILE, downloadAnyFile, extOf, saveStart, type InLine } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
 import { ask, tell } from '../lib/ask';
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { CantDownload, Stopped, leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
-import { inOrder } from '../lib/atOnce';
+import { inOrder, oneByOne } from '../lib/atOnce';
 import { addJobs, copying, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
 import { pageOf, pdfJob, type MadePdf } from '../lib/pdfJob';
 import { PdfPreview } from '../components/PdfPreview';
@@ -294,7 +294,7 @@ export function MediaArchive() {
     ids.forEach((id) => setJob(id, { stop: () => setJob(id, { state: 'stopped', stop: undefined }) }));
     const words: File[] = [];
     // One file, with its place in the panel. A file that failed is tried again the same way.
-    const one = async (f: File, id: number, ask = false, turn?: () => Promise<unknown>) => {
+    const one = async (f: File, id: number, ask = false, line: InLine = {}) => {
       if (jobOf(id)?.state === 'stopped') return;
       const kind = uploadKind(f);
       if (ask && kind === 'word' && f.size <= MAX_FILE && here.current) return void (words.push(f), dropJob(id));
@@ -302,7 +302,7 @@ export function MediaArchive() {
       setJob(id, { state: 'going', part: undefined, why: undefined, again: undefined, ...(canStop ? { stop: () => setJob(id, { state: 'stopped', stop: undefined }) } : { stop: undefined }) });
       let made = '';
       const at = (part: number): void => { if (jobOf(id)?.state === 'stopped') throw new Stopped(); setJob(id, part < 1 ? { part } : { part, says: 'Finishing…', stop: undefined }); };
-      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at, turn })) || ''; });
+      const left = await uploadEach([f], async () => { made = (await saveUpload(f, kind, { ...how, at, ...line })) || ''; });
       if (jobOf(id)?.state === 'stopped') return;
       if (left.length) return setJob(id, { state: 'failed', says: undefined, stop: undefined, why: left[0].why.charAt(0).toUpperCase() + left[0].why.slice(1), again: () => { setJob(id, { state: 'waiting', why: undefined, again: undefined }); inTurn(() => one(f, id)); } });
       setJob(id, { state: 'done', part: 1, says: undefined, stop: undefined, ...(made ? { open: () => navigate(`/doc/${made}`) } : {}) });
@@ -310,7 +310,8 @@ export function MediaArchive() {
     };
     const run = async () => {
       // Three at a time. Each is listed once those chosen before it are, so they keep the order they were chosen in.
-      const [id] = await inOrder(files, (f, i, turn) => one(f, ids[i], true, turn));
+      const names = oneByOne(files.length);
+      const [id] = await inOrder(files, (f, i, turn) => one(f, ids[i], true, { turn, make: (create) => names.step(i, create) }).finally(() => names.past(i)));
       if (alone && id && here.current) open(`/doc/${id}`);
       // The teacher has gone to another page, so nobody is there to ask: the Word files are kept as they are.
       if (!here.current) for (const f of words) await one(f, addJobs([{ way: 'up', name: f.name, state: 'waiting' }])[0]);

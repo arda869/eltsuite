@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { InLine } from '../lib/fileStore';
 import type { Editor } from '@tiptap/core';
 import * as Y from 'yjs';
 import { ySyncPluginKey, yUndoPluginKey } from 'y-prosemirror';
@@ -207,10 +208,10 @@ export function parsePages(text: string, count: number): number[] {
 }
 
 type Owner = { uid: string; name: string };
-export async function newPdf(owner: Owner, title: string, bytes: Uint8Array, path = '', at?: (part: number) => void, turn?: () => Promise<unknown>): Promise<string> {
-  const pages = await pageSizes(await openPdf(bytes)), id = await newSharedDoc(owner, 'pdf', title, path);
+export async function newPdf(owner: Owner, title: string, bytes: Uint8Array, path = '', at?: (part: number) => void, line: InLine = {}): Promise<string> {
+  const make = () => newSharedDoc(owner, 'pdf', title, path), pages = await pageSizes(await openPdf(bytes)), id = await (line.make ? line.make(make) : make());
   // Half a PDF is no use to anyone: if its pages can't all be kept, the file isn't left behind either.
-  try { await saveFilePdf(id, bytes, pages, 0, at, turn); } catch (e) { await dropFilePdf(id, bytes).catch(() => {}); throw e; }
+  try { await saveFilePdf(id, bytes, pages, 0, at, line.turn); } catch (e) { await dropFilePdf(id, bytes).catch(() => {}); throw e; }
   return id;
 }
 // Some pages as a new PDF file in Files (the pages only, without the notes).

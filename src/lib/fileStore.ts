@@ -41,10 +41,12 @@ export const fileKindName = (name: string) => {
 };
 export const sizeText = (n: number) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
-export async function saveAnyFile(owner: { uid: string; name: string }, f: File, folder = '', at?: (part: number) => void, /** Waited for before it is in the lists. */ turn?: () => Promise<unknown>): Promise<string> {
+/** Several files at once: `make` takes its name in its turn, and `turn` is waited for before it is in the lists. */
+export type InLine = { turn?: () => Promise<unknown>; make?: <T>(create: () => Promise<T>) => Promise<T> };
+export async function saveAnyFile(owner: { uid: string; name: string }, f: File, folder = '', at?: (part: number) => void, line: InLine = {}): Promise<string> {
   const bytes = new Uint8Array(await f.arrayBuffer());
   const hash = await sha256(bytes);
-  const id = await newSharedDoc(owner, 'file', f.name, folder);
+  const make = () => newSharedDoc(owner, 'file', f.name, folder), id = await (line.make ? line.make(make) : make());
   const n = Math.max(1, Math.ceil(bytes.length / PART));
   try {
     for (let k = 0; k < n; k += 4) {
@@ -54,7 +56,7 @@ export async function saveAnyFile(owner: { uid: string; name: string }, f: File,
       at?.(Math.min(1, (k + 4) / n)); // throws when the teacher cancels: what was sent is then taken away
     }
     const file: FileInfo = { name: f.name, type: f.type || 'application/octet-stream', bytes: bytes.length, parts: n, sha256: hash };
-    await turn?.();
+    await line.turn?.();
     // The record becomes visible only after every part has saved.
     await updateDoc(doc(db, 'sharedDocs', id), { file, uploadStatus: 'ready', size: Math.round((bytes.length * 4) / 3), updatedAt: serverTimestamp() });
     if (folder) await setDocPath(id, folder).catch(() => {});

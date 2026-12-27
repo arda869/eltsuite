@@ -47,3 +47,18 @@ export function inOrder<F, R>(files: readonly F[], send: (f: F, i: number, turn:
     return mine;
   }, most);
 }
+
+/** For things that go together but have one step that must be taken one after another, in their own order (a name in a
+ *  folder). `step(i, f)` waits for the steps of those before; `past(i)` says that number i has none left to take. */
+export function oneByOne(of: number) {
+  let before: Promise<unknown> = Promise.resolve();
+  const gates = Array.from({ length: of }, () => {
+    const wait = before; let past = () => {};
+    before = Promise.all([wait, new Promise<void>((r) => { past = r; })]);
+    return { wait, past };
+  });
+  return {
+    step: async <T,>(i: number, f: () => Promise<T>): Promise<T> => { await gates[i].wait; try { return await f(); } finally { gates[i].past(); } },
+    past: (i: number) => gates[i].past(),
+  };
+}
