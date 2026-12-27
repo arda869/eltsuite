@@ -68,7 +68,7 @@ export async function loadPins(classId: string, learnerIds: string[]) {
 // The tab is opened inside the click, so pop-up blockers allow it, and filled once the pass comes.
 export async function openAsUser(opts: { uid: string; name: string; path?: string }): Promise<string> {
   const w = window.open('about:blank', '_blank');
-  if (!w) return 'Your browser blocked the new tab. Allow pop-ups for this site.';
+  if (!w || w.closed) return 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.';
   try {
     w.document.title = 'One moment…';
     w.document.body.innerHTML = '<p style="font:16px system-ui;margin:40px;color:#555">Opening ' + opts.name.replace(/[<>&]/g, '') + '’s view…</p>';
@@ -77,19 +77,22 @@ export async function openAsUser(opts: { uid: string; name: string; path?: strin
   }
   try {
     const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([import('firebase/functions'), import('./firebase')]);
-    const r = await httpsCallable<{ uid: string }, { token: string; name: string }>(getFunctions(app, 'us-central1'), 'signInAs')({ uid: opts.uid });
+    const r = await httpsCallable<{ uid: string }, { token: string; name: string }>(getFunctions(app, 'us-central1'), 'signInAs', { timeout: 30000 })({ uid: opts.uid });
+    if (w.closed) return `The new tab was closed before ${opts.name}’s view was ready. Try again, and leave the tab open.`;
     w.sessionStorage.setItem(KEY, JSON.stringify({ token: r.data.token, name: r.data.name || opts.name, classId: '', path: opts.path ?? '/' } satisfies ProxyInfo));
     w.location.href = '/?as-user=1';
     return '';
   } catch (e) {
     w.close();
     const code = (e as { code?: string }).code ?? '';
-    if (code.includes('permission-denied')) return (e as Error).message || 'Only super admins can do this.';
     const msg = (e as Error).message || '';
-    if (code.includes('failed-precondition')) return msg;
+    if (code.includes('permission-denied')) return msg || 'Only super admins can do this.';
+    if (code.includes('invalid-argument')) return 'This is your own account. You’re signed in to it already.';
+    if (code.includes('unauthenticated')) return `Your own sign-in has run out. Sign out, sign in again, then open ${opts.name}’s view.`;
+    if (code.includes('failed-precondition')) return `We couldn’t sign you in as ${opts.name}. The server isn’t allowed to make the pass yet. Send this to support: ${msg}`;
     // Our own function's words, or no function there at all.
-    if (code.includes('not-found') && /account/.test(msg)) return 'There is no account like that any more.';
+    if (code.includes('not-found') && /account/.test(msg)) return `We couldn’t find a sign-in for ${opts.name}. The account may have been deleted. Reload the page to see who is here now.`;
     if (code.includes('functions/not-found')) return 'The ELT Suite server isn’t set up yet, so signing in as someone isn’t available. (functions/not-found)';
-    return `We couldn’t sign you in as ${opts.name}. Send this to support: ${code || 'no code'}${msg && msg !== code ? ` · ${msg}` : ''}`;
+    return `We couldn’t sign you in as ${opts.name} just now. Check your connection and try again. If it happens again, send this to support: ${code || 'no code'}${msg && msg !== code ? ` · ${msg}` : ''}`;
   }
 }

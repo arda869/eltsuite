@@ -11,7 +11,7 @@ import { Loader } from '../components/Loader';
 import { Select } from '../components/Select';
 import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
-import { codeState, useCodes } from '../lib/codes';
+import { useInvitationRequests } from '../lib/invitationRequests';
 import { WAIT_DAYS } from './admin/attention';
 import { daysSince, HqKicker, NotYours, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
@@ -186,14 +186,14 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
   const accounts = useAccounts(true);
   const classes = useAllClasses(true);
   const invites = useAllInvites(true);
-  const codes = useCodes(true);
-  const d: SuperData = { teachers: teachers ?? [], accounts, orgs: orgs ?? [], classes: classes ?? [], invites, loading: orgs === null || teachers === null || classes === null };
+  const asking = (useInvitationRequests(true) ?? []).filter((r) => !r.invited);
+  const d: SuperData = { asking, teachers: teachers ?? [], accounts, orgs: orgs ?? [], classes: classes ?? [], invites, loading: orgs === null || teachers === null || classes === null };
   const items: NavItem[] = [
     { k: 'overview', label: 'Overview', icon: 'home', keys: 'home start dashboard worth a look' },
     { k: 'activity', label: 'Activity', icon: 'timer', keys: 'usage sign-ins logins recent' },
     { k: 'teachers', label: 'Teachers', icon: 'person', n: teachers?.length, keys: 'accounts people plans pause space trainers' },
     { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
-    { k: 'codes', label: 'Invitations', icon: 'link', n: codes?.filter((c) => codeState(c) === 'open').length || undefined, keys: 'invite join sign up' },
+    { k: 'codes', label: 'Invitations', icon: 'link', n: asking.length || undefined, keys: 'invite join sign up' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },

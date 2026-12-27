@@ -21,7 +21,7 @@ import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
-import { WAIT_DAYS, givenGb, limitGbOf, teachesIn, usedOf } from './attention';
+import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedOf } from './attention';
 import { askAppOff } from './askAppOff';
 import { askTakeOut, takeOutFacts } from './askTakeOut';
 import { saveSuperWorkbook } from './sheets';
@@ -52,7 +52,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
     noclass: (t) => !stats(t).classes,
     full: (t) => !!accounts[t.uid]?.over,
     near: (t) => { const s = stats(t); return !accounts[t.uid]?.over && s.used >= s.of * 0.9; },
-    paused: (t) => !!accounts[t.uid]?.suspended,
+    paused: (t) => isPaused(accounts[t.uid]),
   };
   const pills = [
     { v: 'all', label: 'Everyone' },
@@ -76,7 +76,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   const chosen = teachers.filter((t) => sel.has(t.uid));
   const orgOf = (t: Teacher) => orgs.find((o) => o.id === accounts[t.uid]?.org) ?? null;
   const pause = async (on: boolean) => {
-    const list = chosen.filter((t) => !!accounts[t.uid]?.suspended !== on);
+    const list = chosen.filter((t) => !beingDeleted(accounts[t.uid]) && isPaused(accounts[t.uid]) !== on);
     if (!list.length) return say(on ? 'They’re already paused.' : 'None of them is paused.');
     if (!(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn them back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
     await Promise.all(list.map((t) => saveAccount(t, { suspended: on })));
@@ -144,7 +144,8 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
                       </button>
                       <span className="hq-roles">
                         {!a.org && a.teacherTrainer && <span className="hq-chip">Teacher trainer</span>}
-                        {a.suspended && <span className="hq-chip">Paused</span>}
+                        {beingDeleted(a) && <span className="hq-chip late">Being deleted</span>}
+                        {isPaused(a) && <span className="hq-chip">Paused</span>}
                         {a.over && <span className="hq-chip late">Full</span>}
                         {t.createdAt && daysSince(t.createdAt) < 7 && <span className="hq-chip">New</span>}
                       </span>
@@ -298,6 +299,8 @@ function TrainerAccess({ t, account, org, go }: { t: Teacher; account: import('.
 function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const a = d.accounts[t.uid] ?? {};
+  // It can take a few minutes, and nothing about the account can be changed meanwhile.
+  const going = beingDeleted(a);
   const org = d.orgs.find((o) => o.id === a.org) ?? null;
   const everyone = useFeatures();
   const mine = d.classes.filter((c) => teachesIn(c, t.uid));
@@ -320,7 +323,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       sub={t.email}
       pic={<Avatar k={t.avatar} name={name} size={46} />}
       onClose={onClose}
-      foot={
+      foot={going ? <p className="hint" role="status">This account is being deleted, with its classes and files. It can take a few minutes. It leaves the list when it’s gone.</p> : (
         <>
           <button type="button" className="btn" onClick={() => void openAsUser({ uid: t.uid, name }).then((m) => m && void tell(m))} data-tip="A new tab, signed in as them, to see ELT Suite as they do">
             Sign in as {name.split(' ')[0]}
@@ -330,11 +333,12 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           </button>
           <span className="hq-foot-more"><MoreButton label={`More for ${name}`} items={() => [{ label: 'Copy their email', onClick: () => void navigator.clipboard?.writeText(t.email) }, 'sep', { label: 'Delete the account…', danger: true, onClick: () => setDeleting(true) }]} /></span>
         </>
-      }
+      )}
     >
       {deleting && <DeleteAccountDialog target={{ uid: t.uid, email: t.email }} onClose={() => setDeleting(false)} />}
       <div className="hq-dsum">
-        {a.suspended && <span className="hq-chip">Paused</span>}
+        {going && <span className="hq-chip late">Being deleted</span>}
+        {isPaused(a) && <span className="hq-chip">Paused</span>}
         <p>{[t.createdAt ? `Joined ${dateStr(t.createdAt)}` : '', mine.length ? plural(mine.length, 'class', 'classes') : 'No classes yet', learners ? plural(learners, 'learner') : ''].filter(Boolean).join(' · ')}</p>
         <div className="hq-dspace">
           <Meter used={used} of={of * GB} />

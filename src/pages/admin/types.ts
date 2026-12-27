@@ -1,3 +1,4 @@
+import type { InvitationRequest } from '../../lib/invitationRequests';
 import type { Account, Org, OrgClass, OrgInvite, OrgLogEntry, DriveFolder, Teacher } from '../../lib/admin';
 
 // What every page of the admin areas is given.
@@ -18,4 +19,4 @@ export type OrgData = {
   allAccounts: Record<string, Account>;
   loading: boolean;
 };
-export type SuperData = { teachers: Teacher[]; accounts: Record<string, Account>; orgs: Org[]; classes: OrgClass[]; invites: OrgInvite[]; loading: boolean };
+export type SuperData = { asking: InvitationRequest[]; teachers: Teacher[]; accounts: Record<string, Account>; orgs: Org[]; classes: OrgClass[]; invites: OrgInvite[]; loading: boolean };
