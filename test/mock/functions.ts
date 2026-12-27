@@ -1,6 +1,8 @@
 import { learnerNamed } from '../../functions/learning/learner-name.js';
 import { suggestionKeeper } from '../../functions/collab/suggest-core.js';
 import { suggestStore } from './suggest';
+import { deletedComments } from '../../functions/collab/deleted-core.js';
+import { commentStore } from './deleted';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
@@ -29,6 +31,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (fault === 'refuse') return { data: { status: 'refused' } };
     keeper ??= suggestionKeeper(suggestStore());
     return { data: { status: await keeper(uid, d) } };
+  }
+  // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.
+  if (name === 'deletedComment') {
+    const { getAuth } = await import('./auth');
+    const uid = getAuth().currentUser?.uid, fault = sessionStorage.getItem('mockDeleted');
+    if (!uid) throw Error('Sign in first.');
+    if (navigator.onLine === false || fault === 'down') throw Error('internal');
+    if (Number(fault)) await new Promise((r) => setTimeout(r, Number(fault)));
+    return { data: await deletedComments(commentStore())(uid, d) };
   }
   // Resource Hub figures: only the daily totals teachers read for “Most used this month”.
   if (name === 'recordResourceHubMetric') {

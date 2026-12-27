@@ -22,10 +22,10 @@ import { UiIcon } from '../components/UiIcon';
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { useAhead } from '../lib/ahead';
 import { ask, askChoice, askText, tell } from '../lib/ask';
-import { copyFile } from '../lib/copyFile';
+import { copyBeside } from '../lib/copyFile';
 import { nameFailed } from '../lib/fileNames';
 import { libName, useAppOn, useDrive, useMyOrg } from '../lib/admin';
-import { download } from '../lib/fileJobs';
+import { copying as copyJob, download, setJob } from '../lib/fileJobs';
 import { KIND_LABEL, newSharedDoc, removeSharedDoc, renameDoc, restoreSharedDoc, useMyDocs, type DocKind, type SharedDoc } from '../lib/sharedDocs';
 import { archiveRemove, archiveRestore, archiveUpdate, downloadItem, findUses, useArchive, type ArchiveItem } from '../lib/archive';
 import { useStars, setStar } from '../lib/stars';
@@ -156,9 +156,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const starter = useMake();
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
-  const [doing, setBusy] = useState('');
   const offline = useOfflineGame();
-  const busy = starter.busy || doing || (offline.making ? MAKING_GAME : '');
+  const busy = starter.busy || (offline.making ? MAKING_GAME : '');
   const open = useOpenFile();
   const pdfs = usePdfMaking(starter);
   const scripts = useClassScripts(archive, !!q.trim());
@@ -291,11 +290,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     const name = (await askText('What should it be called?', d.title))?.trim();
     if (name && name !== d.title) await instant.run({ files: { [d.id]: { name } } }, () => renameDoc(d.id, name)).catch((e) => void tell(nameFailed(e)));
   };
-  const copy = async (d: SharedDoc) => {
-    setBusy(`Copying “${d.title}”…`);
-    await copyFile(d, { uid, name: user?.displayName || 'Teacher' }, null, `${d.title} (copy)`).catch(say(`copy “${d.title}”`));
-    setBusy('');
-  };
+  const copy = (d: SharedDoc) => void copyJob(d.title, () => copyBeside(d, { uid, name: user?.displayName || 'Teacher' }), (id, job) => setJob(job, { open: () => open(`/doc/${id}`) }));
   const renameMedia = async (e: Entry) => {
     const { item, project } = e.media!, was = e.title;
     const name = (await askText(e.media!.is === 'video' ? 'Name the video' : 'Name the recording', was, { ok: 'Rename' }))?.trim();

@@ -39,7 +39,7 @@ import { PageBreak, DocumentSection, DocumentIndent, DocTab, changeIndent, inser
 import { useDocumentHistory } from './DocumentHistory';
 import { documentClipboard } from './documentClipboard';
 import { ask, tell } from '../lib/ask';
-import { download, dropJob, jobsNow } from '../lib/fileJobs';
+import { download } from '../lib/fileJobs';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
@@ -50,7 +50,7 @@ import { db } from '../lib/firebase';
 import { openChat } from '../lib/chat';
 import { createPortal } from 'react-dom';
 import { AnswerKey } from './AnswerKey';
-import type { Thread } from './Comments';
+import { shownThreads, type Thread } from './Comments';
 import { colorOf } from './people';
 import { PersonFace } from '../components/avatars';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
@@ -101,6 +101,7 @@ import { SymbolTool } from '../editor/Symbols';
 import { EditorClassContext } from '../editor/context';
 import { KeepRedo } from './keepRedo';
 import { wholeText } from './versions';
+import { deleteComment, useDeleted } from '../comments/deleting';
 import { changesOf, DocComments, docNotes, useWriting, wholeChosen, wholeName } from '../comments/DocComments';
 import { CommentList } from '../comments/List';
 import { askedComment, mergePeople, namedIn, scrollerOf, type Who } from '../comments/model';
@@ -146,6 +147,7 @@ import { addTab, allTabsJSON, fieldOf, removeTab, tabFragments, unnamedTab, useD
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { yXmlFragmentToProsemirrorJSON } from 'y-prosemirror';
 import { PdfPreview } from '../components/PdfPreview';
+import { pageOf, pdfJob, savePdf } from '../lib/pdfJob';
 import { splitKey, type Responses } from '../lib/questions';
 
 // Comment on the selection: the key the document runs itself.
@@ -319,7 +321,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const profileTeacher = useAuth().profile?.role === 'teacher';
   const [side, setSide] = useState<'none' | 'notes' | 'people'>('none');
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
-  const [threads, setThreads] = useState<Record<string, Thread>>({});
+  const [everyThread, setThreads] = useState<Record<string, Thread>>({}), deleted = useDeleted();
+  // Without the ones this person has just deleted.
+  const threads = useMemo(() => shownThreads(everyThread, deleted), [everyThread, deleted]);
   const threadsIn = useRef(false); // the comments have been read
   const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
   const [draft, setDraft] = useState<{ /** a new one each time */ n: number; quote: string; /** where the words are, should the comment be sent from another tab */ tab?: string; spot?: Spot | null; from: number; to: number; about?: 'picture' | 'table' } | null>(null);
@@ -738,23 +742,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // The document as a PDF, opened in the viewer to save in My Files or download.
   const makePdf = async (o: ExportOpts, password = '', filled?: JSONContent, name = title) => {
     o = exportForRole(o, !!teacher);
-    const file = (name || 'Document') + '.pdf';
-    let bytes: Uint8Array | null = null;
     const make = async (at: (part?: number, says?: string) => void) => {
-      at(undefined, 'Getting it ready…');
       const [{ htmlToPdf }, { docBodyHtml, needsLogo, prepareDocumentPrint }, { orgMark }] = await Promise.all([import('../lib/folderExport'), import('./export'), import('../lib/brand')]);
       const content = filled ?? (allTabsJSON(session.doc, (f) => yXmlFragmentToProsemirrorJSON(f)) as JSONContent);
       await prepareDocumentPrint(content, mediaSpace || classId);
-      bytes = await htmlToPdf(docBodyHtml(content, name, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, name, { author: author0, space: mediaSpace || classId, at: (n, of) => at((n - 1) / of, `Page ${n} of ${of}`) });
+      return htmlToPdf(docBodyHtml(content, name, o), needsLogo(o.layout) ? await orgMark() : null, o.layout, name, { author: author0, space: mediaSpace || classId, at: pageOf(at) });
     };
     // With a password the window it was typed in says how it goes.
-    if (password) { await make(() => {}); return saveBytes(await (await import('./word/pdfLock')).lockPdf(bytes!, password), name || 'Document'); }
-    // It opens in the viewer when it is ready. Somewhere else by then: it is downloaded.
-    await download(file, async (at) => {
-      await make(at);
-      at(1);
-      if (aliveRef.current) { setPdfPrev({ bytes: bytes!, name: name || 'Document' }); window.setTimeout(() => jobsNow().forEach((j) => { if (j.name === file && j.state === 'done') dropJob(j.id); }), 0); } else saveBytes(bytes!, name || 'Document');
-    }, 'We couldn’t make the PDF just now. Your document is still here.');
+    if (password) return savePdf(await (await import('./word/pdfLock')).lockPdf(await make(() => {}), password), name || 'Document');
+    await pdfJob(name, make, (made) => (aliveRef.current && setPdfPrev(made), aliveRef.current));
   };
   // A Word file can keep comments and suggestions, for people who can comment here (word/DownloadWindow.tsx).
   const mayReview = allowed.some((m) => m !== 'view');
@@ -829,9 +825,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   useEffect(() => () => { const here = location.pathname, text = half.current; if (page && text.trim()) window.setTimeout(() => { if (location.pathname === here && !document.querySelector('.cd-host')) keepRefused(docKey, me.uid, text); }, 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const kept = (job: Promise<unknown>, text: string) => job.then(() => true, (e) => { if (wasDenied(e)) keepRefused(docKey, me.uid, text); else void tell('We couldn’t save that just now. Check your connection and try again. Your words are still here.'); return false; });
   const reply = (id: string, text: string) => kept(set(push(collabRef(docKey, `c/${id}/r`)), { by: author.by, name: author.name, color: author.color, text: text.trim(), at: Date.now() }), text).then((ok) => { if (ok) tellNamed(text, id); return ok; });
-  const unmark = (id: string) => {
-    if (teacher || modes.includes('edit')) unmarkComment(session.doc, id);
-  };
+  const unmark = (id: string) => (teacher || modes.includes('edit') ? unmarkComment(session.doc, id) : () => {});
   // Not saved after all: it is back as it was, on its words.
   const notDone = (what: string) => void tell(`${what} just now. It’s still here. Check your connection and try again.`);
   const markAgain = (id: string, spot?: Spot | null) => {
@@ -848,14 +842,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const reopen = (id: string) => update(collabRef(docKey, `c/${id}`), { resolved: false }).catch(() => notDone('We couldn’t open the comment again'));
   const editComment = (id: string, rid: string | null, text: string) => kept(update(collabRef(docKey, rid ? `c/${id}/r/${rid}` : `c/${id}`), { text, edited: Date.now() }), text).then((ok) => { if (ok) tellNamed(text, id, (rid ? threads[id]?.r?.[rid] : threads[id])?.text); return ok; });
   const reactTo = (id: string, rid: string | null, emoji: string | null) => void kept(set(collabRef(docKey, `${rid ? `c/${id}/r/${rid}` : `c/${id}`}/re/${me.uid}`), emoji), '');
-  const deleteComment = async (id: string, rid: string | null) => {
-    if (rid) return void set(collabRef(docKey, `c/${id}/r/${rid}`), null).catch(() => notDone('We couldn’t delete the reply'));
-    const n = Object.keys(threads[id]?.r ?? {}).length;
-    if (!(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete comment', danger: true }))) return;
-    const now = spots.find((x) => x.id === id), spot = now && spotAt(editor, tabId, now.from, now.to);
-    unmark(id);
+  const deleteThis = (id: string, rid: string | null) => {
+    const where = { kind: 'doc' as const, key: docKey };
+    if (rid) return deleteComment(where, { id, reply: rid }, 'reply');
+    const back = unmark(id);
     setActiveComment(null);
-    set(collabRef(docKey, `c/${id}`), null).catch(() => { markAgain(id, spot); notDone('We couldn’t delete the comment'); });
+    deleteComment(where, { id }, 'comment', { back });
   };
   // A comment’s words can be in another tab: it opens, and the conversation with it once its text is there.
   const openComment = (id: string) => {
@@ -1495,7 +1487,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {pageEl && !inRunning && <DocComments
           host={pageEl} page={!!page} editor={editor} aw={session.provider.awareness} me={{ id: me.uid, name: author.name }} notes={notes} spots={spots} sugg={sugg} people={everyone} typing={writingNow} viewing={viewing} docKey={docKey} tab={tabId}
           draft={draft && draft.tab === tabId ? { n: draft.n, quote: draft.quote || wholeName(draft.about), from: draft.from, to: draft.to } : null} text={draftText} setText={setDraftText} post={postComment} cancel={() => { setDraft(null); setDraftText(''); editor.commands.focus(); }} begin={startComment}
-          open={activeComment} setOpen={setActiveComment} reply={reply} edit={editComment} remove={(id, rid) => void deleteComment(id, rid)} react={reactTo} done={canComment ? resolve : undefined} reopen={canComment ? (id) => void reopen(id) : undefined}
+          open={activeComment} setOpen={setActiveComment} reply={reply} edit={editComment} remove={deleteThis} react={reactTo} done={canComment ? resolve : undefined} reopen={canComment ? (id) => void reopen(id) : undefined}
           accept={acceptChange} canComment={canComment} />}
         {pointed && pointed !== activeComment && <style>{`.cm-mark[data-comment="${pointed.replace(/[^\w-]/g, '')}"]{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }`}</style>}
         {inRunning && (docked || hf.pane) && <RunningPane hf={hf} docked={docked} />}
@@ -1579,7 +1571,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   return big ? createPortal(<div className="cd-overlay">{body}</div>, document.body) : body;
 }
 
-const saveBytes = (bytes: Uint8Array, name: string) => { const u = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a'); a.href = u; a.download = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document'}.pdf`; a.click(); window.setTimeout(() => URL.revokeObjectURL(u), 60_000); };
 
 function DownloadMenu({ onExport, teacher, size, review }: { size?: number; onExport: (kind: 'word' | 'pdf', o: ExportOpts, keep: boolean) => void; teacher: boolean; review: () => Review | null }) {
   const [keep, setKeep] = useState(false);

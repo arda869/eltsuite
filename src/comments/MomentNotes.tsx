@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { ask, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
+import { deleteComment, useDeleted } from './deleting';
 import { tellClass, useClassPeople } from './named';
 import { OnPage } from './OnPage';
 import { CommentList } from './List';
@@ -16,7 +17,7 @@ type Moment = { id: string; t: number; text: string; by: string; name: string; a
 const at = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export function MomentNotes({ classId, noteKey, time, seek, teacher, itemId, taskId }: { classId: string; noteKey: string; time: number; seek: (t: number) => void; teacher?: boolean; itemId?: string; taskId?: string }) {
-  const { user, profile } = useAuth(), [list, setList] = useState<Moment[]>([]), [open, setOpenNow] = useState<string | null>(null), [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const { user, profile } = useAuth(), [all, setList] = useState<Moment[]>([]), gone = useDeleted(), list = all.filter((m) => !gone.has(m.id)), [open, setOpenNow] = useState<string | null>(null), [root, setRoot] = useState<HTMLDivElement | null>(null);
   const key = `moment:${classId}/${noteKey}`, [text, setNow] = useState(() => unsentIn({ key }, 'draft')), setText = (t: string) => { keepUnsent({ key }, 'draft', t); setNow(t); };
   const col = collection(db, 'classes', classId, 'ttnotes', noteKey, 'c');
   useEffect(() => {
@@ -40,12 +41,7 @@ export function MomentNotes({ classId, noteKey, time, seek, teacher, itemId, tas
     reply: (id, t) => post(t, { t: list.find((m) => m.id === id)?.t ?? 0, parent: id }),
     react: (_, k, e) => void ok(updateDoc(doc(col, k), { [`re.${uid}`]: e ?? deleteField() })),
     edit: (_, k, t) => ok(updateDoc(doc(col, k), { text: t.slice(0, 1000), edited: Date.now() })),
-    remove: async (id, k) => {
-      const replies = k === id ? list.filter((m) => m.parent === id) : [], n = replies.length;
-      if (k === id && !(await ask(`Delete this comment? ${n ? `Its ${n === 1 ? 'reply goes' : `${n} replies go`} too. ` : ''}You can’t undo this.`, { ok: 'Delete comment', danger: true }))) return;
-      void ok(deleteDoc(doc(col, k)));
-      replies.filter((r) => teacher || r.by === uid).forEach((r) => void deleteDoc(doc(col, r.id)).catch(() => {}));
-    },
+    remove: (id, k) => deleteComment({ kind: 'video', classId, key: noteKey }, { id: k }, k === id ? 'comment' : 'reply'),
   };
   return (
     <div className="tn" ref={setRoot}>

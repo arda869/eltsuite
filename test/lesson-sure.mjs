@@ -18,6 +18,8 @@ export async function lessonSure(s, base) {
   const list = (want, timeout = 1500) => p.waitForFunction((w) => JSON.stringify([...document.querySelectorAll('.task-row .task-pick')].map((e) => e.innerText.replace(/^\s*\d+\s*/, '').trim())) === w, JSON.stringify(want), { timeout }).catch(async () => { throw Error(`The list is ${JSON.stringify(await names())}, not ${JSON.stringify(want)}`); });
   const stored = (title) => p.evaluate(([root, title]) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith(root) && !k.slice(root.length).includes('/') && (!title || v.title === title)).map(([k, v]) => ({ ...v, id: k.slice(root.length) })).sort((a, b) => a.order - b.order), [root, title]);
   const menu = async (n, item) => { await row(n).click({ button: 'right' }); await p.getByRole('menuitem', { name: item }).first().click(); };
+  // N with the keyboard in the list, then T: a task straight after the one that is open.
+  const newTask = async () => { await p.locator('.task-row.on .task-pick').first().focus(); await p.keyboard.press('n'); await p.getByRole('menuitem', { name: /^Task\b(?! with)/ }).waitFor(); await p.keyboard.press('t'); };
   const said = (text) => p.getByText(text).first().waitFor({ timeout: 8000 });
   const A = ['Activity 1', 'Activity 2', 'Activity 3', 'Activity 4'];
 
@@ -27,7 +29,7 @@ export async function lessonSure(s, base) {
   await row(1).locator('.task-pick').click(); await shows('Activity 2');
   await row(0).locator('.task-pick').click(); await shows('Activity 1'); assert.match(await p.locator(PM).innerText(), /First words\./, 'opened again before it was kept, it has what was written');
   await row(1).locator('.task-pick').click(); await shows('Activity 2');
-  await p.keyboard.press('Control+Alt+n'); await list(['Activity 1', 'Activity 2', 'New task', 'Activity 3', 'Activity 4']);
+  await newTask(); await list(['Activity 1', 'Activity 2', 'New task', 'Activity 3', 'Activity 4']);
   await p.keyboard.type('Warm up'); await shows('Warm up'); await list(['Activity 1', 'Activity 2', 'Warm up', 'Activity 3', 'Activity 4']);
   await menu(0, /^Duplicate/); await list(['Activity 1', 'Activity 1 (copy)', 'Activity 2', 'Warm up', 'Activity 3', 'Activity 4']); await shows('Activity 1 (copy)');
   assert.match(await p.locator(PM).innerText(), /First words\./, 'the copy has the words as they were on the screen');
@@ -47,7 +49,7 @@ export async function lessonSure(s, base) {
   }
   // An added task that couldn't be kept comes back with its words. It is refused once they are written.
   await writes({ code: 'unavailable', delay: 1500 });
-  await p.keyboard.press('Control+Alt+n'); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
+  await newTask(); await p.keyboard.type('Kept name'); await said(/We couldn’t add that/); await list(now); await shows('Activity 1 (copy)'); await faults([]);
   await p.getByRole('button', { name: 'Try again' }).click(); await shows('Kept name'); await p.waitForFunction((root) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(root) && v.title === 'Kept name'), root, { timeout: 15000 });
   // Deleting the open task goes to the one that takes its place, not to the start; Undo brings it back.
   const at = (await names()).indexOf('Kept name'), after = (await names())[at + 1];
