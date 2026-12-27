@@ -5794,6 +5794,7 @@ const J = {
     await see(p, 'text=Your teacher has your answers.', 'the text handed in');
     await p.goto(`${BASE}/writing-feedback/read/${s.demo.classId}/${itemId}/${at.taskId}/${at.qid}?as=teacher`);
     await p.locator('.chq-row').first().waitFor();
+    await p.evaluate((task) => { const uid = Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.includes(`/answers/${task}_`)).split(`${task}_`)[1]; localStorage.writingFixture = JSON.stringify({ [uid]: { marks: [{ quote: 'help', code: 'Agr', fix: 'helps', why: 'We add -s after “a park”.' }, { quote: 'go', code: 'Agr', fix: 'goes', why: '' }] } }); }, at.taskId);
     await p.getByRole('button', { name: 'Get a first draft' }).click();
     await p.locator('.chq-row').filter({ hasText: 'You give a clear reason' }).waitFor();
     await axe(p, 'Texts to read', A11Y_FOUND);
@@ -5803,6 +5804,11 @@ const J = {
     await p.locator('.chq-row').first().click();
     await p.getByRole('textbox', { name: 'What went well' }).fill('Your opinion is clear.');
     await axe(p, 'A learner’s text to read', A11Y_FOUND);
+    // A mark taken off goes at once, and Undo puts it back.
+    const codes = p.locator('.wfr .am-code'), had = await codes.count(); if (!had) throw Error('The first draft put no marks on the text');
+    await codes.first().click(); await p.getByRole('button', { name: 'Take it off', exact: true }).click();
+    await see(p, '.undo-toast:has-text("Deleted the mark.")', 'what was taken off, with Undo'); if ((await codes.count()) >= had) throw Error('The mark stayed on the text');
+    await p.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click(); await p.waitForFunction((n) => document.querySelectorAll('.wfr .am-code').length === n, had);
     await p.getByRole('button', { name: /^Send/ }).last().click();
     await see(p, 'text=Sent to Mia', 'the feedback sent');
     await learn();
