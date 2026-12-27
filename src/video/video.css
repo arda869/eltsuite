@@ -135,3 +135,6 @@
   .vx .daw-transport { flex-wrap: wrap; }
   .vf-two { grid-template-columns: 1fr; }
 }
+
+.vx-credit { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.vx-credit small { color: var(--soft); font-size: 12px; }

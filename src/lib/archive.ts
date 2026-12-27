@@ -35,6 +35,7 @@ export type ArchiveItem = {
   way?: Way; // how the AI voices in a recording speak
   script?: ScriptLine[]; // karaoke script for audio and video
   duration?: number;
+  credits?: string[]; // a finished video: a line for each credited picture and video in it
   videoProject?: string; // a finished video: the Media Editor project it was made from
   kept?: boolean; // a recording that keeps itself (src/media/SoundEditor.tsx): usedAt says every time it was picked for something
   usedAt?: number; // when it was last picked from My Files for a lesson or anything else
@@ -156,7 +157,7 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; credits?: string[]; way?: Way }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const ref = doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
@@ -554,7 +555,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | 
     for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
     throw e;
   }
-  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
+  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.credits ? { credits: meta.credits } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
   if (!item.id) return meta.title || item.name;
   // A new name, with a number after it when the folder has that name already. The recording is saved either way.
   if (meta.title && meta.title !== item.name) {

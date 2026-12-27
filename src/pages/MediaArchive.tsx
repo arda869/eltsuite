@@ -1589,6 +1589,13 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           />
         </span>
       </div>
+      {!!item.credits?.length && (
+        <div className="field">
+          <span>Credits</span>
+          <ul className="ma-credits">{item.credits.map((c) => <li key={c}>{c}</li>)}</ul>
+          <button type="button" className="btn small-btn" onClick={() => void navigator.clipboard.writeText(item.credits!.join('\n')).then(() => setDl('Credits copied.'), () => setDl('We couldn’t copy the credits. Select them and copy them instead.'))}>Copy the credits</button>
+        </div>
+      )}
       <span className="ma-detail-acts">
         <button
           type="button"

@@ -3929,6 +3929,8 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .mp-wave .wv { margin-top: 0 !important; }
 .mp-wave .wv:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .mp-wave .wv-flag { top: -6px; }
+.ma-credits { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
+.ma-detail .ma-credits + .btn { align-self: flex-start; }
 .ma-detail-acts { display: flex; gap: 6px; flex-wrap: wrap; }
 .ma-detail-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
 .kl.timed .kl-line.now { color: var(--accent-text); }

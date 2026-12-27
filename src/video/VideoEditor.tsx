@@ -27,7 +27,7 @@ import { KeptTakes, useKeptTakes, type KeptTake } from "../media/keptTakes";
 import { NewMedia, type NewKind } from "../media/NewMedia";
 import { askDiscard, askGoBack, askLeave, useUnloadWarning } from "../media/unsavedWork";
 import { archiveGet, loadManifest, useArchive, type ArchiveItem } from "../lib/archive";
-import { blankProject, clipFor, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
+import { blankProject, clipFor, creditsOf, duration, end, id as newId, length, splitClip, time, track, validProject, type VideoAsset, type VideoClip, type VideoProject, type VideoTrack } from "./model";
 import { assetBlob, loadProject, mediaAsset, mediaInfo, saveAsset, saveProject, shareAsset, useVideoLibrary } from "./library";
 import { addTake, detachAudio, insertPause, rippleDelete, cutStretch, keepStretch } from "./operations";
 import { VideoEngine } from "./engine";
@@ -133,7 +133,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     () =>
       (archive ?? [])
         .filter((a) => a.home && !a.link && !a.deletedAt && ["video", "audio", "image"].includes(a.kind))
-        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: a.kind as VideoAsset["kind"], type: "", size: a.size, parts: 1, duration: a.duration ?? 0, description: "", voice: "", org: "", readers: [], createdAt: 0, ready: true })),
+        .map((a) => ({ id: mediaAsset(a.home!.classId, a.home!.mediaId), owner: "", ownerName: "", name: a.name, kind: a.kind as VideoAsset["kind"], type: "", size: a.size, parts: 1, duration: a.duration ?? 0, description: "", voice: "", org: "", readers: [], createdAt: 0, ready: true, credit: a.credit })),
     [archive],
   );
   const assets = useMemo(() => [...library, ...filed], [library, filed]);
@@ -839,7 +839,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         setKept(true);
         if (projectRef.current === project) setDirty(false);
       }
-      const made = await makeVideo({ engine: engine.current, project, projectId, choices, uid, space: classId || `user:${uid}`, before, progress: (m) => alive.current && setMaking(m) });
+      const made = await makeVideo({ engine: engine.current, project, projectId, credits: creditsOf(project, assets), choices, uid, space: classId || `user:${uid}`, before, progress: (m) => alive.current && setMaking(m) });
       if (!alive.current) showToast(made.said);
       else {
         setMessage("");
@@ -1089,7 +1089,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       )}
       {begun && !adding && <EditorNote text={foot} busy={!!busy || (!!making && away)} act={doneTitle !== undefined && foot === doneText ? { label: "Open in My Files", go: showDone } : null} onClose={busy || (making && away) ? undefined : () => say("")} />}
       <span className="sr" role="status">{foot}</span>
-      {adding && <AddMedia uid={uid} from={adding} library={media} busy={busy || message} onFiles={(f) => void upload(f)} onItems={(i) => void addItems(i)} onAsset={(a) => { addAssets([a]); setAdding(""); }} onShare={(a) => { setSharing(a); setShareOrg(!!a.org); setReaders(a.readers); }} onClose={() => { setAdding(""); say(""); }} />}
+      {adding && <AddMedia uid={uid} from={adding} library={media} busy={busy || message} onFiles={(f) => void upload(f)} onItems={(i) => void addItems(i)} onAsset={(a) => { addAssets([a]); setAdding(""); }} onStock={(a) => { if (!alive.current) return; addAssets([a as VideoAsset]); setAdding(""); }} onShare={(a) => { setSharing(a); setShareOrg(!!a.org); setReaders(a.readers); }} onClose={() => { setAdding(""); say(""); }} />}
       {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       {finishing && <FinishWindow project={p} before={before} onMake={(c) => void finish(c)} onClose={() => setFinishing(false)} />}

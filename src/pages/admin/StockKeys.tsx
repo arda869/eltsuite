@@ -290,7 +290,7 @@ function ServiceRow({ service, onChange, onUnsure, say }: { service: Service; on
               </button>
             </div>
             <p className="hq-stock-meta">
-              Teachers can search it for pictures.
+              Teachers can search it for pictures and videos.
             </p>
             <p className="hq-stock-meta">
               {service.checkedAt ? <><UiIcon name="check" size={14} />{checkedOn(service.checkedAt)}</> : 'Not checked here yet. Choose Change and paste it again to check it.'}
