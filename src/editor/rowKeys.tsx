@@ -2,13 +2,13 @@ import { closeHistory } from '@tiptap/pm/history';
 import type { Editor } from '@tiptap/core';
 import type { ReactNode } from 'react';
 import { showUndo } from '../components/UndoToast';
-import { composing, keyLabel } from '../lib/keys';
+import { composing } from '../lib/keys';
 
 // Rows a teacher types one after another (pairs, words, options, cards), one set of keys for all of them:
 // Tab goes from field to field, never onto a button that takes the row away or changes it, and from the
 // last field to a new row where the list can grow (an empty last row lets Tab go on out of the list).
-// The row's buttons are reached with the right arrow at the end of its last field, and
-// Ctrl+Shift+Backspace removes the row from any of its fields. Removing offers Undo.
+// The row's buttons are reached with the right arrow at the end of its last field, and Enter on × removes the row and
+// goes on to the next one. Removing offers Undo.
 //
 // How a list says what it is: data-rows on the list, data-row on each row, data-row-add on its Add
 // button, RowRemove for ×, and tabIndex={-1} on any other button in a row. An activity's table
@@ -17,7 +17,6 @@ import { composing, keyLabel } from '../lib/keys';
 const ROW = '[data-row], .ig-row';
 const REMOVE = '[data-row-remove], .ig-x';
 const FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
-export const REMOVE_ROW_KEYS = 'Mod+Shift+Backspace';
 
 const mine = (row: Element, sel: string) => [...row.querySelectorAll<HTMLElement>(sel)].filter((el) => el.closest(ROW) === row);
 const fields = (row: Element) => mine(row, FIELD).filter((el) => el.offsetParent !== null);
@@ -56,11 +55,9 @@ function install() {
     const field = near && row.contains(near) ? near : null; // not the lesson's own editor, around the row
     const buttons = () => mine(row, 'button[tabindex="-1"]:not([disabled])').filter((b) => b.offsetParent !== null);
 
-    if (e.key === 'Backspace' && e.shiftKey && !e.altKey && (e.ctrlKey || e.metaKey)) {
-      const x = mine(row, REMOVE)[0] as HTMLButtonElement | undefined;
-      if (!x) return;
+    const x = !e.repeat && !e.ctrlKey && !e.metaKey && (e.key === 'Enter' || e.key === ' ') ? at.closest<HTMLButtonElement>(REMOVE) : null;
+    if (x && !x.disabled) {
       used();
-      if (x.disabled) return;
       const list = row.parentElement, i = siblings(row).indexOf(row), before = siblings(row).length;
       x.click();
       focusSoon(() => {
@@ -115,8 +112,8 @@ export function changeWithUndo(editor: Editor | undefined, message: string, chan
 /** The × that takes a row away, in every list of rows. name: “pair”, “option”. */
 export function RowRemove({ name, label, tip, onRemove, onUndo, disabled, className = 'icon-btn', children }: { name: string; label?: string; tip?: string; onRemove: () => void; /** Outside a lesson's editor: how to put it back. */ onUndo?: () => void; disabled?: boolean; className?: string; children?: ReactNode }) {
   return (
-    <button type="button" className={className} data-row-remove tabIndex={-1} disabled={disabled} aria-label={label ?? `Remove ${name}`} aria-keyshortcuts="Control+Shift+Backspace Meta+Shift+Backspace"
-      data-tip={tip ?? `Remove ${name} (${keyLabel(REMOVE_ROW_KEYS)})`}
+    <button type="button" className={className} data-row-remove tabIndex={-1} disabled={disabled} aria-label={label ?? `Remove ${name}`}
+      data-tip={tip ?? `Remove ${name}`}
       onClick={(e) => {
         const message = `${name[0].toUpperCase()}${name.slice(1)} removed.`;
         if (onUndo) { onRemove(); showUndo(message, onUndo); }

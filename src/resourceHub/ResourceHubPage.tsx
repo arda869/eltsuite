@@ -194,18 +194,6 @@ export function ResourceHubPage() {
   const openCollection = (id: string) => go({ collection: id });
   const toggleSaved = (activity: HubActivity) => { if (!hub.savedIds.includes(activity.id)) recordResourceMetric(activity.id, 'save'); hub.toggleSaved(activity.id); };
 
-  // “/” goes to the search box, as on other sites.
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
-      const box = document.querySelector<HTMLElement>('.hb-tools .af-q input');
-      if (box) { event.preventDefault(); box.focus(); }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
-
   const selectedActivity = activities.find(item => item.id === route.activity);
   const selectedCollection = collections.find(item => item.id === route.collection);
   useEffect(() => { if (selectedActivity) hub.recordViewed(selectedActivity.id); }, [selectedActivity?.id]); // eslint-disable-line react-hooks/exhaustive-deps

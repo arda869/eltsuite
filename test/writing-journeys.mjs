@@ -68,9 +68,9 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
           want(!/journey|luggage/.test(JSON.stringify(await json(s))), 'A new word box has sample words in it.');
           const grey = await p.locator('.tbox-node .tbox-content p').first().evaluate((el) => getComputedStyle(el, '::before').content);
           want(/for example/.test(grey), 'An empty word box has no grey example: ' + grey);
-          await p.waitForTimeout(1200); await p.keyboard.press('Control+Shift+P'); await p.locator('.task-view, .frame-body:not(:has(.task-editor))').first().waitFor(); await p.waitForTimeout(500);
+          await p.waitForTimeout(1200); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.locator('.document-menu-popup').getByText('As a learner', { exact: true }).click(); await p.locator('.task-view, .frame-body:not(:has(.task-editor))').first().waitFor(); await p.waitForTimeout(500);
           want(!await p.locator('.tbox').filter({ visible: true }).count(), 'Learners see an empty word box.');
-          await p.keyboard.press('Control+Shift+P'); await p.locator(body).waitFor(); await p.waitForTimeout(500);
+          await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.locator('.document-menu-popup').getByText('As a learner', { exact: true }).click(); await p.locator(body).waitFor(); await p.waitForTimeout(500);
           await empty(s); await slash(p, name);
         }
         await p.keyboard.type('zebra'); await p.waitForTimeout(150);

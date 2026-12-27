@@ -1,3 +1,4 @@
+import { pressed } from '../lib/shortcuts';
 import { useEffect, useRef, useState } from 'react';
 import { fromStack, toStack } from '../pdf/PdfStack';
 import type { PageSize } from '../pdf/pdfData';
@@ -39,7 +40,7 @@ export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placin
     const lines = chosen.lines.map((b) => { const a = frac(b.left, b.top + 1), z = frac(b.right, b.bottom - 1); return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }; }), first = frac(chosen.lines[0].left, chosen.lines[0].top + 1);
     start(chosen.quote, { page: first.page, x: first.x, y: first.y, lines });
   };
-  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM' && chosen) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (!e.repeat && pressed(e, 'comment', stack) && chosen) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
   const boxes = (s: Spot): Box[] => {
     const r = stack.getBoundingClientRect(), one = (x: number, y: number) => { const p = toStack(pages, s.page, x, y); return { left: r.left + (p.left / 100) * r.width, top: r.top + (p.top / 100) * r.height }; };
     if (s.lines?.length) return s.lines.map((l) => { const a = one(l.x, l.y), z = one(l.x + l.w, l.y + l.h); return { left: a.left, top: a.top, right: z.left, bottom: z.top }; });
@@ -50,7 +51,7 @@ export function PdfNotes({ talk, stack, pages, trail, rev, open, setOpen, placin
     key, me: { id: me.uid, name: me.name }, people, light: true, notes, ...acts,
     draft, text, setText, cancel: () => { setDraft(null); setText(''); },
     send: (t) => { const d = draft!; setDraft(null); setText(''); setChosen(null); window.getSelection()?.removeAllRanges(); void post(t, { spot: d.spot, rev, ...(d.quote ? { quote: d.quote } : {}) }).then((ok) => { if (!ok) { setDraft(d); setText(t); } }); },
-    chosen: !draft && chosen ? chosen.lines[0] : null, begin, open, setOpen,
+    chosen: !draft && chosen ? chosen.lines[0] : null, begin, beginKey: 'comment', open, setOpen,
     linesOf: (id) => { const s = id === 'draft' ? draft?.spot : spots.get(id); return s ? boxes(s) : []; },
     ground: () => {
       const wraps = [...stack.querySelectorAll('.pdf-pagewrap')].map((e) => e.getBoundingClientRect()), sheet = wraps[0] ?? stack.getBoundingClientRect(), side = scroller.current?.getBoundingClientRect(), limit = Math.min(document.documentElement.clientWidth, side?.right ?? 1e5);

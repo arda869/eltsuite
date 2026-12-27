@@ -3,7 +3,9 @@ import { Choice, Do, Flip, Row, StretchActions } from './PaneRows';
 import { ReadArt, SongArt, SpeechArt, UploadArt } from './startCards';
 import { MicWindow, ReadWindow, StartScreen } from './RecordingStart';
 import { NewMedia, type NewKind } from './NewMedia';
-import { keyHint, keyLabel } from '../lib/keys';
+import { keyLabel } from '../lib/keys';
+import { hintOf, pressed, tipOf, useShortcutPlace, type ShortcutId } from '../lib/shortcuts';
+import { openShortcuts } from '../components/Shortcuts';
 import { useThemePref } from '../lib/theme';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { SidePaneLayout, usePanels } from '../components/SidePane';
@@ -50,7 +52,7 @@ import { useAuth } from '../lib/auth';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
-import { EditorBar, useMediaPlace, type KeyGroup } from './EditorBar';
+import { EditorBar, useMediaPlace } from './EditorBar';
 import { EditorBusy, EditorNote } from './EditorNote';
 import { chooseStretch, ClipBox, HEAD_W, Playhead, PlayIcon, PlusIcon, Ruler, Stretch, short, TrackHead, Transport, zoomWheel } from './Timeline';
 
@@ -417,7 +419,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   // The silence tool: press where it goes and drag right; everything after it moves along as you drag.
   const [silMode, setSilMode] = useState(false);
   const [gap, setGap] = useState<{ t: number; d: number; track?: string } | null>(null);
-  const [keysOpen, setKeysOpen] = useState(false);
+  useShortcutPlace(['media']);
   // Where the keyboard is among the clips and lines: put back when the timeline is drawn again in another order.
   const root = useRef<HTMLDivElement>(null);
   const keyPlace = useRef('');
@@ -1067,7 +1069,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       // A question or a menu on top has the keys.
       if ([...document.querySelectorAll('.wn-back:not(.wn-hidden)')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
       const mod = e.metaKey || e.ctrlKey;
-      const k = e.key.toLowerCase();
       // While it counts in, Escape stops it and nothing else happens.
       if (e.key === 'Escape' && card && !document.querySelector('.sel-list')) {
         e.preventDefault(), e.stopPropagation();
@@ -1075,7 +1076,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       }
       if (el.closest('.sx-card') && !mod) return; // a card on top has its own keys
       if (count.left) return e.preventDefault(), e.stopPropagation(), void (e.key === 'Escape' && count.stop());
-      if (mod && k === 's') return e.preventDefault(), void (e.repeat || pressSave());
+      if (pressed(e, 'save')) return e.preventDefault(), void (e.repeat || pressSave());
       if (saving) return;
       if (e.key === 'Tab' || (e.key === 'Enter' && el.matches('.sx-tname, .sx-clip, .sx-line'))) delete root.current?.dataset.by;
       if (e.key === 'Tab' && !mod && !e.altKey) return tab(e, el);
@@ -1127,45 +1128,37 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         setMarker(pickedMarker.id, { t }, 'key:marker' + pickedMarker.id);
         return say(`${pickedMarker.name} at ${short(t)}.`);
       } else if (e.code === 'Space' && !rec && el.matches('button, summary, a') && el.matches(':focus-visible')) return; // Space works the button the keyboard is on
-      const edges = [0, ...p.tracks.flatMap((t) => t.clips.flatMap((c) => [c.at, clipEnd(c)])), ...p.lines.flatMap((l) => [l.a, l.b]), ...markers.map((m) => m.t)].sort((a, b) => a - b);
-      if (e.key === '?' || (mod && e.key === '/')) return e.preventDefault(), setKeysOpen((v) => !v);
-      if (e.code === 'Space' && e.shiftKey && sel && !rec) return e.preventDefault(), playFrom(sel.a, sel.b);
-      if (mod && k === 'a') return e.preventDefault(), setSel({ a: 0, b: total });
-      if (mod && e.shiftKey && k === 'x' && sel) return e.preventDefault(), keepRange(sel.a, sel.b);
-      if (!mod && k === 'g') return setSilMode((v) => !v);
-      if (!mod && k === 'p' && !rec) return e.repeat || !hasSound ? undefined : addMarker();
-      if (!mod && k === 'i') return setSel((x) => ({ a: head, b: Math.max(head + 0.05, x?.b ?? total) }));
-      if (!mod && k === 'o') return setSel((x) => ({ a: Math.min(x?.a ?? 0, head - 0.05), b: head }));
-      if (!mod && e.key === ',') return setHead((h) => Math.max(0, h - 0.1));
-      if (!mod && e.key === '.') return setHead((h) => Math.min(total, h + 0.1));
-      if (!mod && e.key === '[') return setHead((h) => [...edges].reverse().find((x) => x < h - 0.01) ?? 0);
-      if (!mod && e.key === ']') return setHead((h) => edges.find((x) => x > h + 0.01) ?? total);
-      if (!mod && e.key === '0') return view(1, 0);
-      if (!mod && k === 'z') return zoomFit();
-      if (!mod && k === 'f' && clipOf) return setClip(clipOf.t.id, clipOf.c.id, e.shiftKey ? { fadeOut: clipOf.c.fadeOut ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) } : { fadeIn: clipOf.c.fadeIn ? 0 : Math.min(0.5, clipLen(clipOf.c) / 3) });
-      if (e.key === 'Escape' && (silMode || keysOpen)) return setSilMode(false), setKeysOpen(false);
+      const is = (id: ShortcutId) => pressed(e, id, root.current), used = () => e.preventDefault();
+      if (is('playPart') && sel && !rec) return used(), playFrom(sel.a, sel.b);
+      if (is('wholePart')) return used(), setSel({ a: 0, b: total });
+      if (is('marker') && !rec) return used(), e.repeat || !hasSound ? undefined : addMarker();
+      if (is('partStart')) return used(), setSel((x) => ({ a: head, b: Math.max(head + 0.05, x?.b ?? total) }));
+      if (is('partEnd')) return used(), setSel((x) => ({ a: Math.min(x?.a ?? 0, head - 0.05), b: head }));
+      if (is('zoomAll')) return used(), view(1, 0);
+      if (e.key === 'Escape' && silMode) return setSilMode(false);
       // Before there is a sound, only the keys that make one.
-      if (atStart && !(k === 'r' && !mod) && !(rec && e.code === 'Space') && !(mod && 'zy'.includes(k))) return;
-      if (e.code === 'Space') e.preventDefault(), e.stopPropagation(), rec ? (cueLines.length ? nextCue() : stopRec()) : toggle();
-      else if (mod && k === 'z') e.preventDefault(), e.shiftKey ? redo() : undo();
-      else if (mod && k === 'y') e.preventDefault(), redo();
-      else if (mod && k === 'b') e.preventDefault(), split();
-      else if (mod && k === 'd') e.preventDefault(), duplicate();
-      else if (mod && k === 'c' && pickedClip && pickedTrack) copyClip();
-      else if (mod && k === 'x' && pickedClip && pickedTrack) copyClip(), removePicked();
-      else if (mod && k === 'v' && clipBoard.current) e.preventDefault(), pasteClip();
-      else if (e.key === 'Delete' || e.key === 'Backspace') e.preventDefault(), sel ? cutOut(sel.a, sel.b) : e.shiftKey && pickedClip ? removeAndClose() : pick && removePicked();
-      else if (e.key === 'Home') e.preventDefault(), setHead(0);
-      else if (e.key === 'End') e.preventDefault(), setHead(total);
-      else if (e.key === 'ArrowLeft') e.preventDefault(), nudge(e.shiftKey ? -5 : -1);
-      else if (e.key === 'ArrowRight') e.preventDefault(), nudge(e.shiftKey ? 5 : 1);
-      else if (e.key === '+' || e.key === '=') zoomBy(1.6);
-      else if (e.key === '-') zoomBy(1 / 1.6);
-      else if (k === 'l' && !mod) setLoop((v) => !v);
-      else if (k === 'm' && !mod && pickedTrack) setTrack(pickedTrack.id, { mute: !pickedTrack.mute });
-      else if (k === 's' && !mod && pickedTrack) setTrack(pickedTrack.id, { solo: !pickedTrack.solo });
-      else if (k === 'r' && !mod) rec ? stopRec() : void startRec();
-      else if (k === 't' && !mod) addLine();
+      if (atStart && !is('record') && !(rec && e.code === 'Space') && !is('undo') && !is('redo')) return;
+      if (e.code === 'Space' && !mod && !e.altKey) used(), e.stopPropagation(), rec ? (cueLines.length ? nextCue() : stopRec()) : toggle();
+      else if (is('undo')) used(), undo();
+      else if (is('redo')) used(), redo();
+      else if (is('split')) used(), split();
+      else if (is('duplicate')) used(), e.repeat || duplicate();
+      else if (is('copyClip')) pickedClip && pickedTrack && copyClip();
+      else if (is('cut')) pickedClip && pickedTrack && (copyClip(), removePicked());
+      else if (is('paste')) clipBoard.current && (used(), pasteClip());
+      else if (is('closeGap')) used(), pickedClip && !sel ? removeAndClose() : sel && cutOut(sel.a, sel.b);
+      else if (is('remove')) used(), sel ? cutOut(sel.a, sel.b) : pick && removePicked();
+      else if (is('toStart')) used(), setHead(0);
+      else if (is('toEnd')) used(), setHead(total);
+      else if (is('back')) used(), nudge(-1);
+      else if (is('on')) used(), nudge(1);
+      else if (is('backMore')) used(), nudge(-5);
+      else if (is('onMore')) used(), nudge(5);
+      else if (is('backTenth')) used(), nudge(-0.1);
+      else if (is('onTenth')) used(), nudge(0.1);
+      else if (is('zoomIn')) used(), zoomBy(1.6);
+      else if (is('zoomOut')) used(), zoomBy(1 / 1.6);
+      else if (is('record')) used(), e.repeat || (rec ? stopRec() : void startRec());
       else if (e.key === 'Escape') setSel(null), setPick(null), setTake(null);
     };
     window.addEventListener('keydown', key, true);
@@ -1504,17 +1497,17 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: 'Play from here', icon: 'present', onClick: () => playFrom(t) },
       { label: 'Play this clip', icon: 'present', onClick: () => playFrom(c.at, clipEnd(c)) },
       'sep',
-      { label: 'Split here', icon: 'videoSplit', hint: keyHint('Mod+B'), disabled: !inside, onClick: () => (setHead(t), split(t, c.id)) },
-      { label: 'Duplicate', icon: 'duplicate', hint: keyHint('Mod+D'), onClick: () => latest.current.duplicate() },
-      { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), onClick: () => ((clipBoard.current = { clip: c, kind: tr.kind }), latest.current.removePicked()) },
-      { label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => (clipBoard.current = { clip: c, kind: tr.kind }) },
+      { label: 'Split here', icon: 'videoSplit', hint: hintOf('split'), disabled: !inside, onClick: () => (setHead(t), split(t, c.id)) },
+      { label: 'Duplicate', icon: 'duplicate', hint: hintOf('duplicate'), onClick: () => latest.current.duplicate() },
+      { label: 'Cut', icon: 'cut', hint: hintOf('cut'), onClick: () => ((clipBoard.current = { clip: c, kind: tr.kind }), latest.current.removePicked()) },
+      { label: 'Copy', icon: 'copyall', hint: hintOf('copyClip'), onClick: () => (clipBoard.current = { clip: c, kind: tr.kind }) },
       'sep',
-      { label: c.fadeIn ? 'No fade in' : 'Fade in', icon: 'sync', hint: keyHint('F'), onClick: () => setClip(tr.id, c.id, { fadeIn: c.fadeIn ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
-      { label: c.fadeOut ? 'No fade out' : 'Fade out', icon: 'sync', hint: keyHint('Shift+F'), onClick: () => setClip(tr.id, c.id, { fadeOut: c.fadeOut ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
+      { label: c.fadeIn ? 'No fade in' : 'Fade in', icon: 'sync', onClick: () => setClip(tr.id, c.id, { fadeIn: c.fadeIn ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
+      { label: c.fadeOut ? 'No fade out' : 'Fade out', icon: 'sync', onClick: () => setClip(tr.id, c.id, { fadeOut: c.fadeOut ? 0 : Math.min(0.5, clipLen(c) / 3) }) },
       ...(tr.kind === 'voice' ? [{ label: 'Add 1 second of silence here', icon: 'silence', onClick: () => insertSilence(1, inside ? t : clipEnd(c), tr.id) } as MenuItem] : []),
       'sep',
-      { label: 'Delete', icon: 'trash', hint: keyHint('Delete'), danger: true, onClick: () => latest.current.removePicked() },
-      { label: 'Delete and close the gap', icon: 'trash', hint: keyHint('Shift+Delete'), danger: true, onClick: () => latest.current.removeAndClose() },
+      { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => latest.current.removePicked() },
+      { label: 'Delete and close the gap', icon: 'trash', hint: hintOf('closeGap'), danger: true, onClick: () => latest.current.removeAndClose() },
     ]);
   };
   // One track on its own, as an MP3 file: what that speaker (or the effects) says, nothing else.
@@ -1538,7 +1531,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     if (name !== null && name.trim()) setTrack(tr.id, { name: name.trim().slice(0, 40) });
   };
   const trackItems = (tr: Track): MenuItem[] => [
-    { label: tr.mute ? 'Unmute the track' : 'Mute the track', icon: 'beep', hint: keyHint('M'), onClick: () => setTrack(tr.id, { mute: !tr.mute }) },
+    { label: tr.mute ? 'Unmute the track' : 'Mute the track', icon: 'beep', onClick: () => setTrack(tr.id, { mute: !tr.mute }) },
     { label: trackBusy === tr.id ? 'Getting the track ready…' : `Download “${tr.name}” (MP3)`, icon: 'import', disabled: !tr.clips.length || !!trackBusy, onClick: () => void downloadTrack(tr) },
     { label: 'Rename the track', icon: 'rename', onClick: () => void renameTrack(tr) },
   ];
@@ -1556,18 +1549,18 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: 'Move the playhead here', icon: 'pointer', onClick: () => setHead(t) },
       'sep',
       ...(cb && into
-        ? [{ label: 'Paste here', icon: 'paste', hint: keyHint('Mod+V'), onClick: () => { const c = { ...cb.clip, id: newId(), at: t }; edit((x) => ({ ...x, tracks: x.tracks.map((k) => (k.id === into.id ? { ...k, clips: [...k.clips, c] } : k)) })); setPick({ kind: 'clip', track: into.id, id: c.id }); } } as MenuItem]
+        ? [{ label: 'Paste here', icon: 'paste', hint: hintOf('paste'), onClick: () => { const c = { ...cb.clip, id: newId(), at: t }; edit((x) => ({ ...x, tracks: x.tracks.map((k) => (k.id === into.id ? { ...k, clips: [...k.clips, c] } : k)) })); setPick({ kind: 'clip', track: into.id, id: c.id }); } } as MenuItem]
         : []),
       { label: 'Add 1 second of silence here', icon: 'silence', onClick: () => insertSilence(1, t, tr?.kind === 'voice' ? tr.id : undefined) },
-      { label: 'Add silence by dragging', icon: 'silence', hint: keyHint('G'), onClick: () => setSilMode(true) },
-      { label: 'Add a script line here', icon: 'script', hint: keyHint('T'), onClick: () => (setHead(t), window.setTimeout(() => addLine(tr?.kind === 'voice' ? tr.id : undefined), 0)) },
-      { label: 'Record from here', icon: 'mic', hint: keyHint('R'), onClick: () => (setHead(t), window.setTimeout(() => void startRec(), 0)) },
+      { label: 'Add silence by dragging', icon: 'silence', onClick: () => setSilMode(true) },
+      { label: 'Add a script line here', icon: 'script', onClick: () => (setHead(t), window.setTimeout(() => addLine(tr?.kind === 'voice' ? tr.id : undefined), 0)) },
+      { label: 'Record from here', icon: 'mic', hint: hintOf('record'), onClick: () => (setHead(t), window.setTimeout(() => void startRec(), 0)) },
       'sep',
-      { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: () => setSel({ a: 0, b: total }) },
-      ...(sel ? [{ label: 'Cut out the selection', icon: 'trash', hint: keyHint('Delete'), onClick: () => cutOut(sel.a, sel.b) } as MenuItem, { label: 'Keep only the selection', icon: 'pick', hint: keyHint('Mod+Shift+X'), onClick: () => keepRange(sel.a, sel.b) } as MenuItem] : []),
+      { label: 'Select all', icon: 'selectAll', hint: hintOf('wholePart'), onClick: () => setSel({ a: 0, b: total }) },
+      ...(sel ? [{ label: 'Cut out the selection', icon: 'trash', hint: hintOf('remove'), onClick: () => cutOut(sel.a, sel.b) } as MenuItem, { label: 'Keep only the selection', icon: 'pick', onClick: () => keepRange(sel.a, sel.b) } as MenuItem] : []),
       ...(tr ? (['sep', ...trackItems(tr)] as MenuItem[]) : []),
       'sep',
-      { label: 'Show every shortcut', icon: 'help', hint: keyHint('?'), onClick: () => setKeysOpen(true) },
+      { label: 'Show every shortcut', icon: 'help', hint: hintOf('shortcuts'), onClick: () => openShortcuts() },
     ]);
   };
   const silenceDown = (e: React.PointerEvent, track?: string) => {
@@ -2028,16 +2021,16 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     { label: 'Recording from a script', icon: 'script', disabled: off || transcribing, run: readFromScript },
     { label: 'Recording with others…', icon: 'groups', disabled: off, run: () => { stop(); setTogether(true); } },
     'sep',
-    { label: 'Script line', icon: 'edit', hint: keyHint('T'), disabled: off, run: () => addLine() },
-    { label: 'Silence', icon: 'silence', hint: keyHint('G'), disabled: noSound, run: () => setSilMode(true) },
-    { label: 'Marker', icon: 'flag', hint: keyHint('P'), disabled: noSound, run: () => addMarker() },
+    { label: 'Script line', icon: 'edit', disabled: off, run: () => addLine() },
+    { label: 'Silence', icon: 'silence', disabled: noSound, run: () => setSilMode(true) },
+    { label: 'Marker', icon: 'flag', hint: hintOf('marker'), disabled: noSound, run: () => addMarker() },
   ];
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
       { label: 'New…', icon: 'plus', disabled: off, run: () => setAsking(true) },
       { label: 'Open from the list…', icon: 'folder', disabled: off, run: () => goTo('/media?show=recordings') },
       'sep',
-      { label: 'Save', icon: 'check', hint: keyHint('Mod+S'), disabled: noSound || transcribing, run: pressSave },
+      { label: 'Save', icon: 'check', hint: hintOf('save'), disabled: noSound || transcribing, run: pressSave },
       { label: 'Save as a new recording…', icon: 'copyall', disabled: noSound || transcribing, run: () => void saveCopy() },
       ...(onSaveScript ? [{ label: 'Save only the script', icon: 'script', disabled: scriptSaving || transcribing || off, run: () => void saveScriptOnly() }] : []),
       { label: `Quality: ${q.label}`, icon: 'more', items: SOUND_QUALITY.map((x) => ({ label: x.label, checked: quality === x.k, hint: hasSound ? size(x.kbps) : undefined, run: () => setQuality(x.k) })) },
@@ -2052,19 +2045,19 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       { label: 'Discard changes', icon: 'trash', danger: true, disabled: !unsaved || !!saving, run: () => void discard() },
     ] },
     { label: 'Edit', items: [
-      { label: 'Undo', icon: 'undo', hint: keyHint('Mod+Z'), disabled: !past.current.length || off, run: undo },
-      { label: 'Redo', icon: 'redo', hint: keyHint('Mod+Shift+Z'), disabled: !future.current.length || off, run: redo },
+      { label: 'Undo', icon: 'undo', hint: hintOf('undo'), disabled: !past.current.length || off, run: undo },
+      { label: 'Redo', icon: 'redo', hint: hintOf('redo'), disabled: !future.current.length || off, run: redo },
       'sep',
-      { label: 'Cut', icon: 'cut', hint: keyHint('Mod+X'), disabled: !pickedClip, run: () => { if (copyClip()) removePicked(); } },
-      { label: 'Copy', icon: 'copy', hint: keyHint('Mod+C'), disabled: !pickedClip, run: () => void copyClip() },
-      { label: 'Paste', icon: 'paste', hint: keyHint('Mod+V'), disabled: !clipBoard.current || off, run: pasteClip },
-      { label: 'Duplicate', icon: 'duplicate', hint: keyHint('Mod+D'), disabled: !pickedClip, run: duplicate },
-      { label: 'Split at the playhead', icon: 'videoSplit', hint: keyHint('Mod+B'), disabled: noSound, run: () => split() },
+      { label: 'Cut', icon: 'cut', hint: hintOf('cut'), disabled: !pickedClip, run: () => { if (copyClip()) removePicked(); } },
+      { label: 'Copy', icon: 'copy', hint: hintOf('copyClip'), disabled: !pickedClip, run: () => void copyClip() },
+      { label: 'Paste', icon: 'paste', hint: hintOf('paste'), disabled: !clipBoard.current || off, run: pasteClip },
+      { label: 'Duplicate', icon: 'duplicate', hint: hintOf('duplicate'), disabled: !pickedClip, run: duplicate },
+      { label: 'Split at the playhead', icon: 'videoSplit', hint: hintOf('split'), disabled: noSound, run: () => split() },
       'sep',
-      { label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), disabled: noSound, run: () => setSel({ a: 0, b: total }) },
-      { label: 'Keep only the selection', icon: 'pick', hint: keyHint('Mod+Shift+X'), disabled: !sel || off, run: () => sel && keepRange(sel.a, sel.b) },
-      { label: 'Delete', icon: 'trash', hint: keyHint('Delete'), disabled: off || !(sel || pick), run: () => (sel ? cutOut(sel.a, sel.b) : removePicked()) },
-      { label: 'Delete and close the gap', icon: 'trash', hint: keyHint('Shift+Delete'), disabled: off || !pickedClip, run: removeAndClose },
+      { label: 'Select all', icon: 'selectAll', hint: hintOf('wholePart'), disabled: noSound, run: () => setSel({ a: 0, b: total }) },
+      { label: 'Keep only the selection', icon: 'pick', disabled: !sel || off, run: () => sel && keepRange(sel.a, sel.b) },
+      { label: 'Delete', icon: 'trash', hint: hintOf('remove'), disabled: off || !(sel || pick), run: () => (sel ? cutOut(sel.a, sel.b) : removePicked()) },
+      { label: 'Delete and close the gap', icon: 'trash', hint: hintOf('closeGap'), disabled: off || !pickedClip, run: removeAndClose },
     ] },
     { label: 'Add', items: adds },
   ];
@@ -2112,7 +2105,6 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         } } }}
         name={<FileName className="sx-name" label="Name" least={18} value={title} onType={(v) => { named.current = true; setTitle(v); }} placeholder="Name the recording" />}
         menus={menus} menusLabel="Recording menus"
-        keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
         save={{ disabled: noSound || transcribing || (!!replace && !unsaved && quality === openedQuality.current), onClick: pressSave }}
       />
       <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
@@ -2132,7 +2124,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       <Transport
         head={head} total={rec && head >= projectLen(p) ? null : projectLen(p)} playing={playing} meter={meter} 
         onStart={() => (setHead(0), playing && playFrom(0))} onNudge={nudge} onPlay={() => (rec ? stopRec() : toggle())}
-        record={{ on: !!rec, label: rec ? 'Stop recording' : 'Record a new track', tip: rec ? 'Stop recording (R)' : 'Record a new track from the playhead (R). Wear headphones.', note: rec ? `Recording ${short(recNow)}` : undefined, onClick: () => (rec ? stopRec() : void startRec()) }}
+        record={{ on: !!rec, label: rec ? 'Stop recording' : 'Record a new track', tip: rec ? tipOf('Stop recording', 'record') : `${tipOf('Record a new track from the playhead', 'record')}. Wear headphones.`, note: rec ? `Recording ${short(recNow)}` : undefined, onClick: () => (rec ? stopRec() : void startRec()) }}
         loop={{ on: loop, label: 'Loop the selection', onClick: () => setLoop((v) => !v) }}
         split={{ onClick: () => split() }}
         undo={{ disabled: !past.current.length, onClick: undo }}
@@ -2147,10 +2139,10 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
           let i = ls.findIndex((l) => t < l.b);
           if (i < 0) i = ls.length - 1;
           return (
-            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note="The script follows the old timing. Press R to stop." />
+            <Prompter lines={ls} now={i} reading={t >= ls[i].a && t < ls[i].b} note={`The script follows the old timing. ${hintOf('record') ? 'Press R to stop.' : 'Press Stop when you’re done.'}`} />
           );
         })()}
-        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? 'Last line. Press R to stop.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
+        {rec && cueLines.length > 0 && <Prompter lines={cueLines} now={Math.max(0, cue.current - 1)} note={cue.current >= cueLines.length ? hintOf('record') ? 'Last line. Press R to stop.' : 'Last line. Press Stop when you’re done.' : cue.current ? 'Space for the next line' : 'Press Space as you start the first line'} />}
         {/* The timeline */}
         <div className="sx-tl" ref={scroller} onScroll={(e) => setScroll((e.target as HTMLElement).scrollLeft)} onWheel={wheel}>
           <div className="sx-inner" style={{ width: width + HEAD_W }}>
@@ -2187,7 +2179,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
             (!tr.music || pv.lines.some((l) => lineTrack(l) === tr.id)) && <div className="sx-row sx-script" key={'s-' + tr.id}>
               <span className="sx-head-cell">
                 <b className="sx-tname">Script</b>
-                <button type="button" className="sx-addto" onClick={() => addLine(tr.id)} aria-label="Add a line" data-tip="Add a line at the playhead (T)"><PlusIcon /></button>
+                <button type="button" className="sx-addto" onClick={() => addLine(tr.id)} aria-label="Add a line" data-tip="Add a line at the playhead"><PlusIcon /></button>
               </span>
               <span className="sx-lane" data-script-track={tr.id} onPointerDown={backgroundDown}>
                 {pv.lines.filter((l) => lineTrack(l) === tr.id).sort((x, y) => x.a - y.a).map((l) => (
@@ -2231,7 +2223,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       </>}
 
       <span className="sr" role="status">{said}</span>
-      {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Escape to stop." />}
+      {count.left > 0 && <CountIn words="Recording starts in" left={count.left} note="Press Esc to stop." />}
       {!atStart && <EditorNote text={foot} busy={!silMode && !note && (!!importBusy || !recError && !error && transcribing)} act={foot === note ? noteAct : null} />}
       {saving && <EditorBusy words="Putting it in My Files…" done={saving.p} />}
       {micOpen && <MicWindow mic={mic} mics={mics} onMic={setMic} check={check} onOpen={setChecking} counting={counting} onCounting={setCounting} script={autoScript} onScript={setAutoScript} onClose={() => setMicOpen(false)} />}
@@ -2360,11 +2352,3 @@ function ClipView({ c, dips, db = 0, name, track, onKeys, kind, row = 0, src, so
   );
 }
 
-const KEYS: KeyGroup[] = [
-  ['Play and move', [['Space', 'Play or stop'], ['Shift Space', 'Play the selection'], ['Home', 'To the start'], ['End', 'To the end'], ['←', 'Back 1 second'], ['→', 'Forward 1 second'], ['Shift ←', 'Back 5 seconds'], ['Shift →', 'Forward 5 seconds'], [',', 'Back a tenth of a second'], ['.', 'Forward a tenth of a second'], ['[', 'To the edge or marker before'], [']', 'To the edge or marker after'], ['L', 'Loop the selection']]],
-  ['With the keyboard', [['Tab', 'To the tracks, the clips and the lines'], ['Enter', 'On a track: its first clip. On a clip or a line: its settings'], ['← →', 'On a clip: move it 0.1 second'], ['Shift ← →', 'On a clip: move it 1 second'], ['Esc', 'Back to the clip, then to its track']]],
-  ['Record', [['R', 'Record or stop'], ['Space', 'While reading a script: the next line'], ['T', 'Add a script line at the playhead'], ['P', 'Add a marker at the playhead']]],
-  ['Edit', [[keyLabel('Mod+B'), 'Split at the playhead'], ['Delete', 'Cut out the selection, or remove the picked clip'], ['Shift Delete', 'Remove the picked clip and close the gap'], [keyLabel('Mod+D'), 'Duplicate the clip'], [keyLabel('Mod+C'), 'Copy the clip'], [keyLabel('Mod+X'), 'Cut the clip'], [keyLabel('Mod+V'), 'Paste at the playhead'], [keyLabel('Mod+Shift+X'), 'Keep only the selection'], ['G', 'Add silence: press and drag right'], ['F', 'Fade the clip in'], ['Shift F', 'Fade the clip out'], [keyLabel('Mod+Z'), 'Undo'], [keyLabel('Mod+Shift+Z'), 'Redo']]],
-  ['Select and view', [[keyLabel('Mod+A'), 'Select all'], ['I', 'Selection starts here'], ['O', 'Selection ends here'], ['Esc', 'Leave a text box, or clear the selection'], ['M', 'Mute the track'], ['S', 'Solo the track'], ['+', 'Zoom in'], ['−', 'Zoom out'], ['Z', 'Zoom to the selection'], ['0', 'Show it all'], ['Alt', 'While dragging: no snapping']]],
-  ['File', [[keyLabel('Mod+S'), 'Save'], ['?', 'Show or hide these shortcuts']]],
-];

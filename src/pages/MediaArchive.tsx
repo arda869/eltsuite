@@ -1,7 +1,7 @@
 import { justMade, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { WAY_NAMES } from '../../functions/speech/ways.js';
-import { keyHint } from '../lib/keys';
+import { hintOf, pressed, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { FileFacts } from './FileFacts';
 import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { worldOf } from '../minigames/worlds';
@@ -11,7 +11,6 @@ import { MoveDialog } from '../components/MoveDialog';
 import { showToast, Window } from '../components/Window';
 import {useResourceColumns} from '../components/ResizableColumns';
 import { FileBin } from './FileBin';
-import { createPortal } from 'react-dom';
 import { useAccount, useSpaceLimit, noteSpace, useMyOrg, useAppOn, useDrive, libName, type DriveFolder } from '../lib/admin';
 import { copyBeside, copyFile } from '../lib/copyFile';
 import { NSelect } from '../components/Select';
@@ -30,7 +29,7 @@ import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
 import { TopBar, initials } from '../components/TopBar';
-import { usePicks } from '../lib/filePicks';
+import { carry, usePicks } from '../lib/filePicks';
 import { BarButton, FileTile, FolderTile, PickBox, PickHow, SelectionBar } from '../components/FileTile';
 import { setStar, useStars } from '../lib/stars';
 import { lessonStar } from '../lib/starKey';
@@ -66,7 +65,9 @@ import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { CantDownload, Stopped, leftOutLine, leftOutTitle, opensAlone, uploadEach, uploadKind } from '../lib/uploadPlan';
-import { addJobs, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
+import { addJobs, copying, download, dropJob, jobOf, setJob } from '../lib/fileJobs';
+import { pageOf, pdfJob, type MadePdf } from '../lib/pdfJob';
+import { PdfPreview } from '../components/PdfPreview';
 import { aheadOf, foldersAhead, useAhead } from '../lib/ahead';
 import { normalFileName, placeNamedFiles } from '../lib/fileNames';
 import { saveUpload } from '../lib/uploadToFiles';
@@ -451,7 +452,7 @@ export function MediaArchive() {
   };
 
   // ---------------------------------------------------------------- actions
-  const [busy, setBusy] = useState('');
+  const [pdf, setPdf] = useState<MadePdf | null>(null);
   const newFolder = async (inside = section === 'media' ? folder : '') => {
     if (!uid) return;
     let path: string | null;
@@ -567,12 +568,15 @@ export function MediaArchive() {
     });
   };
   const downloadDoc = (d: SharedDoc) => void download(dlName(d), () => downloadAnyFile(d.id, d.file ? { ...d.file, name: dlName(d) } : undefined, d.title));
+  // One document opens in the same viewer as from its own Download. Chosen with others it goes straight into the .zip.
+  const showPdf = (d: SharedDoc) => pdfJob(d.title, async (at) => (await import('../lib/folderExport')).documentPdf(d, pageOf(at)), (made) => (here.current && setPdf(made), here.current));
   const downloadAll = (list: Entry[], folders: string[] = []) => {
     const every = [...new Map([...list, ...entries.filter((e) => folders.some((f) => inTree(e.folder, f)))].filter(canDownload).map((e) => [e.key, e])).values()];
     if (!every.length) return void tell('There’s nothing here to download. Open a hand-in or a video being made to download it.');
     const alone = every.length === 1 && !folders.length ? every[0] : null;
     if (alone && (alone.cls || alone.doc?.kind === 'lesson')) return downloadOffline(alone);
     if (alone?.doc?.kind === 'file') return downloadDoc(alone.doc);
+    if (alone?.doc?.kind === 'doc') return void showPdf(alone.doc);
     if (alone?.item) return alone.item.link ? void downloadItem(alone.item).catch(() => {}) : void download(alone.name, () => downloadItem(alone.item!));
     const base = folders.length === 1 && !list.length ? folders[0] : folder;
     const zip = folders.length === 1 && !list.length ? leafOf(folders[0]) : folder ? leafOf(folder) : 'My Files';
@@ -665,11 +669,8 @@ export function MediaArchive() {
       const ids = sel.has(key) ? [...movable.map((x) => x.key), ...freeFolders.map((f) => 'f:' + f)] : [key];
       e.dataTransfer.setData(MOVE, JSON.stringify(ids));
       e.dataTransfer.effectAllowed = 'move';
-      // What is carried: the first one's name and how many, whatever the browser would have drawn.
-      const tag = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'drag-files' }));
-      tag.appendChild(Object.assign(document.createElement('span'), { textContent: ids.length > 1 ? nItems(ids.length) : key.startsWith('f:') ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '' }));
-      e.dataTransfer.setDragImage(tag, -12, 8);
-      window.setTimeout(() => { tag.remove(); setDragging(new Set(ids)); });
+      carry(e, ids.length > 1 ? nItems(ids.length) : key.startsWith('f:') ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '');
+      window.setTimeout(() => setDragging(new Set(ids)));
     },
     onDragEnd: () => { setDragging(new Set()); setDropOn(null); },
   });
@@ -704,15 +705,9 @@ export function MediaArchive() {
     const en = pool.find((x) => x.key === key);
     if (en) openE(en, e, section === 'home' ? homeOrder.current.flatMap((k) => pool.find((x) => x.key === k) ?? []) : undefined);
   };
-  const makeCopy = (d: SharedDoc) => copyBeside(d, { uid: uid!, name: user?.displayName || 'Teacher' }).catch(() => void tell(`We couldn’t make a copy of “${d.title}” just now. Check your connection and try again. Your file is unchanged.`));
+  const makeCopy = (d: SharedDoc) => void copying(d.title, () => copyBeside(d, { uid: uid!, name: user?.displayName || 'Teacher' }), (id, job) => setJob(job, { open: () => navigate(`/doc/${id}`) }));
   // A file in the organisation's library: its copy goes to the top of My Files, as from the library's folder.
-  const copyToMine = async (d: SharedDoc) => {
-    setBusy(`Copying ${d.title}…`);
-    const made = await copyFile(d, { uid: uid!, name: user?.displayName || 'Teacher' }, null).then(() => true, (e) => (console.error(e), false));
-    setBusy('');
-    if (made) showToast(`${d.title} is in My Files now.`);
-    else void tell('We couldn’t make the copy. Check how much space you have left, then try again.');
-  };
+  const copyToMine = (d: SharedDoc) => void copying(d.title, () => copyFile(d, { uid: uid!, name: user?.displayName || 'Teacher' }, null), () => showToast(`${d.title} is in My Files now.`));
   const saveFile = (en: Entry) => downloadDoc(en.doc!);
   const starRow = (keys: string[]): MenuItem => {
     const on = keys.every((k) => starred.includes(k));
@@ -755,8 +750,8 @@ export function MediaArchive() {
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
-        { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
-        ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
+        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
+        ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
@@ -766,7 +761,7 @@ export function MediaArchive() {
       ];
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
-      { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
+      { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
@@ -786,7 +781,7 @@ export function MediaArchive() {
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',onClick:()=>void pasteCut(f)} as MenuItem]:[]),
-    { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
+    { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
     { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void downloadAll([], [f]) },
     'sep',
@@ -862,21 +857,21 @@ export function MediaArchive() {
     'sep',
     ...newFileRows((k, mode) => void makeDoc(k, mode), { own: { recording: () => setDialog({ tab: 'record' }), video: () => open('/media/video/new') } }),
   ];
+  useShortcutPlace(['files', 'start']);
+  useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
   const emptyMenu: MenuItem[] = [
     ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, newMenu[1], { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(3)) } as MenuItem, 'sep' as const]),
-    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
-    ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
+    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:hintOf('paste'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
+    ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: hintOf('all'), onClick: picks.all } as MenuItem] : []),
   ];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || (section !== 'media' && section !== 'home') || editing || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], [role=separator], .wn-back')) return;
-      if ((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='x'&&(movable.length||freeFolders.length)){e.preventDefault();beginCut([...movable.map(x=>x.key),...freeFolders.map(f=>'f:'+f)]);}
-      else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='v'&&cutIds.length){e.preventDefault();void pasteCut();}
+      if (pressed(e, 'cut') && (movable.length || freeFolders.length)) { e.preventDefault(); beginCut([...movable.map((x) => x.key), ...freeFolders.map((f) => 'f:' + f)]); }
+      else if (pressed(e, 'paste') && cutIds.length) { e.preventDefault(); void pasteCut(); }
       else if (e.key === 'Escape') setCut([]);
-      else if (e.key === 'F2' && one && !fixedOne) {
-        e.preventDefault();
-        startRename(one);
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
+      else if (pressed(e, 'rename') && one && !fixedOne) { e.preventDefault(); startRename(one); }
+      else if (pressed(e, 'remove') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -1217,7 +1212,6 @@ export function MediaArchive() {
 
         {section === 'home' && (
           <main className="ma-main fh-main">
-            {busy && <BusyToast text={busy} onClose={() => setBusy('')} />}
             <HomeView
               head={<h1 className="sr-only">My Files</h1>}
               make={<MyFilesRow onUploadPdf={() => pdfIn.current?.click()} />}
@@ -1283,7 +1277,6 @@ export function MediaArchive() {
             </div>
             {acct?.over && <div className="ma-full" role="status"><b>Your space is full.</b> You can’t add new pictures, recordings or files until you delete some, or {quota.org ? `${quota.org} gives you more` : 'ask for more space'}.</div>}
             {notLoaded}
-            {busy && <BusyToast text={busy} onClose={() => setBusy('')} />}
             {/* The selection bar sits over the tools, so nothing below moves when files are picked. */}
             <div className="ma-toolline"><div className="ma-toolwrap">
             {cutIds.length>0&&<div className="ma-selbar" role="status"><span>{cutIds.length} {cutIds.length===1?'item is':'items are'} ready to move.{inClasses(folder)?' Choose a personal folder to paste.':''}</span><button type="button" className="btn small-btn" disabled={inClasses(folder)} onClick={()=>void pasteCut()}>Paste items here</button><button type="button" className="btn small-btn" onClick={()=>setCut([])}>Cancel cut</button></div>}
@@ -1460,6 +1453,7 @@ export function MediaArchive() {
         )}
         {exporting && <WorksheetDialog classId={exporting.classId} itemId={exporting.itemId} onClose={() => setExporting(null)} />}
         {dialog && space && <MediaDialog classId={space} tab={dialog.tab} file={dialog.file} folder={folder} noArchive onPictures={addFiles} onClose={() => setDialog(null)} onPick={() => setDialog(null)} />}
+        {pdf && <PdfPreview bytes={pdf.bytes} name={pdf.name} onClose={() => setPdf(null)} />}
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
           onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
@@ -1707,33 +1701,6 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
         </button>
       )}
     </aside>
-  );
-}
-
-// Work in progress, floating at the foot of the screen so nothing on the page moves: a spinner,
-// and a bar when the work is counted ("3 of 8"). A message that is not work in progress can be closed.
-function BusyToast({ text, onClose }: { text: string; onClose: () => void }) {
-  const m = text.match(/(\d+) of (\d+)/);
-  const working = text.includes('…');
-  const label = text.replace(/\s*\d+ of \d+$/, '');
-  const pct = m ? Math.min(100, (Number(m[1]) / Math.max(1, Number(m[2]))) * 100) : null;
-  return createPortal(
-    <div className={'busy-toast' + (working ? '' : ' done')} role="status" aria-live="polite">
-      {working && <span className="busy-spin" aria-hidden="true" />}
-      <span className="busy-body">
-        <span className="busy-row">
-          <b>{label}</b>
-          {m && <span className="hint">{m[1]} of {m[2]}</span>}
-        </span>
-        {working && <span className={'busy-bar' + (pct === null ? ' loose' : '')}><i style={pct === null ? undefined : { width: `${pct}%` }} /></span>}
-      </span>
-      {!working && (
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-          ×
-        </button>
-      )}
-    </div>,
-    document.body,
   );
 }
 

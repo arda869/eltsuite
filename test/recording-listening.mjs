@@ -31,8 +31,7 @@ export async function markers(s, base, axe, out) {
   await playhead(p, 7); await p.keyboard.press('p');
   await p.locator('.sx-flag[aria-label="Marker 1, marker at 0:07.0"]').waitFor();
   await p.keyboard.press('Escape');
-  await p.keyboard.press('Home'); for (let i = 0; i < 2; i++) await p.keyboard.press(']'); // the start of the first clip and its end…
-  for (let i = 0; i < 3 && await p.locator('.daw-lcd b').innerText() !== '0:07.00'; i++) await p.keyboard.press(']');
+  await p.keyboard.press('Home'); for (let i = 0; i < 7; i++) await p.keyboard.press('ArrowRight');
   await at(p, '0:07.00');
   // Cutting 0:02 to 0:04 moves it with everything else, and one Ctrl Z puts it back.
   await select(p, 2, 4); await p.keyboard.press('Delete'); await p.locator('.sx-flag[aria-label="Marker 1, marker at 0:05.0"]').waitFor();

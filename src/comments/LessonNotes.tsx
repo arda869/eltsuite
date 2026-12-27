@@ -65,7 +65,6 @@ export function LessonNotes({ talk, notes, lesson, open, setOpen }: { talk: File
     return () => document.removeEventListener('selectionchange', f);
   }, [frame, talk.canWrite]);
   const begin = () => { if (chosen && task) { setDraft({ n: Date.now(), quote: chosen.quote, nth: chosen.nth, task }); setOpen(null); } };
-  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM' && chosen) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
   const { people, post, acts } = fileTalk(talk, () => undefined), by = new Map(talk.list.map((c) => [c.id, c]));
   const words = (quote?: string, nth?: number): Box[] => { const root = quote && frame ? body() : null, r = root ? rangeOf(root, quote!, nth) : null; return r ? joinLines(r.getClientRects()) : []; };
   const place: Place = {

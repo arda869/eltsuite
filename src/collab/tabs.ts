@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 // tabs). The first tab is the text every document already has ('default'), so older documents open
 // as one tab and nothing moves. The list of tabs lives in a Y.Array of { id, title }.
 
-export type DocTab = { id: string; title: string };
+export type DocTab = { id: string; title: string; /** How many times it has been renamed: of two names given at once, the newer one shows. */ named?: number };
 export const FIRST_TAB: DocTab = { id: 'default', title: 'Tab 1' };
 /** A tab nobody has named yet: “Tab 2”. */
 export const unnamedTab = (title: string) => /^Tab \d+$/.test(title.trim());
@@ -15,12 +15,12 @@ const listOf = (doc: Y.Doc) => doc.getArray<DocTab>('tabList');
 
 export function readTabs(doc: Y.Doc): DocTab[] {
   // Two people changing the tabs at once can leave the same tab in the list twice. It is one tab, with one text, so
-  // it shows once: in its first place, under the name somebody gave it when only one of the two has one.
+  // it shows once: in its first place, under the name it was given last, or the one somebody gave it when only one has one.
   const list = new Map<string, DocTab>();
   for (const t of listOf(doc).toArray()) {
     if (!t || typeof t.id !== 'string') continue;
     const was = list.get(t.id);
-    if (!was || (unnamedTab(was.title) && !unnamedTab(t.title))) list.set(t.id, t);
+    if (!was || (t.named ?? 0) > (was.named ?? 0) || ((t.named ?? 0) === (was.named ?? 0) && unnamedTab(was.title) && !unnamedTab(t.title))) list.set(t.id, t);
   }
   return list.size ? [...list.values()] : [FIRST_TAB];
 }
@@ -74,17 +74,30 @@ export function renameTab(doc: Y.Doc, id: string, title: string) {
     if (i < 0) return;
     const was = a.get(i);
     drop(a, id);
-    a.insert(i, [{ ...was, title: t }]);
+    a.insert(i, [{ ...was, title: t, named: (readTabs(doc).find((x) => x.id === id)?.named ?? was.named ?? 0) + 1 }]);
   });
 }
 
-export function moveTab(doc: Y.Doc, id: string, by: number) {
-  const tabs = readTabs(doc), i = tabs.findIndex((t) => t.id === id), j = i + by;
-  if (i < 0 || j < 0 || j >= tabs.length) return;
+/** A tab goes before another one, or last (null). Only its place in the list changes, never its text. What comes back
+ *  puts it where it was, whatever else has changed in the list since. Null: it is there already. */
+export function placeTab(doc: Y.Doc, id: string, before: string | null): (() => void) | null {
+  const tabs = readTabs(doc), i = tabs.findIndex((t) => t.id === id), next = tabs[i + 1]?.id ?? null;
+  if (i < 0 || before === id || before === next || (before && !tabs.some((t) => t.id === before))) return null;
+  const prev = tabs[i - 1]?.id;
   edit(doc, (a, place) => {
     drop(a, id);
-    a.insert(place(tabs[j].id) + (by > 0 ? 1 : 0), [tabs[i]]);
+    a.insert(before ? place(before) : a.length, [tabs[i]]);
   });
+  return () => {
+    const now = readTabs(doc), after = now.findIndex((t) => t.id === prev);
+    if (!now.some((t) => t.id === id)) throw new Error('The tab has been deleted');
+    // Beside the tab it stood before, or the one it came after when that has gone.
+    placeTab(doc, id, next && now.some((t) => t.id === next) ? next : after >= 0 ? now.slice(after + 1).find((t) => t.id !== id)?.id ?? null : now.find((t) => t.id !== id)?.id ?? null);
+  };
+}
+export function moveTab(doc: Y.Doc, id: string, by: number) {
+  const tabs = readTabs(doc), i = tabs.findIndex((t) => t.id === id), j = i + by;
+  return i < 0 || j < 0 || j >= tabs.length ? null : placeTab(doc, id, tabs[by > 0 ? j + 1 : j]?.id ?? null);
 }
 
 // A copy of a tab: its text, with every element cloned, under the original.

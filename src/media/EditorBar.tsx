@@ -10,7 +10,6 @@ import { MessagesButton } from '../components/MessagesButton';
 import { AccountMenu, AppsGridButton, useAppColour } from '../components/TopBar';
 import './editor-bar.css';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
-import { WinCloseIcon } from '../components/Window';
 
 // The top bar of the Recording and Video editors, built the same way as every top bar (board 09):
 // where you are on the left, the tools for this editor next (every one 36 px high, its label beside
@@ -120,19 +119,17 @@ export function EditorBarYours() {
   );
 }
 
-export type KeyGroup = [string, [string, string][]];
 type MarkProps = Omit<Parameters<typeof EditorMark>[0], 'children'>;
 
 // The one bar of the Recording editor and video mode, its zones always in this order: where you are with its menus
 // under the name (File, Edit and Add), anything it has to say, this mode's tools, Save, then your things.
 // The shortcuts are in Edit and open with ?. children: what opens under the bar.
-export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, save, main, children }: {
+export function EditorBar({ mark, name, menus, menusLabel, status, tools, save, main, children }: {
   mark: MarkProps;
   name: ReactNode;
   menus: { label: string; items: DocumentMenuItem[] }[];
   menusLabel: string;
   status?: ReactNode;
-  keys: { open: boolean; set: (f: (v: boolean) => boolean) => void; groups: KeyGroup[] };
   tools?: ReactNode;
   save?: { disabled?: boolean; tip?: string; onClick: () => void };
   main?: { label: string; icon: string; tip: string; disabled?: boolean; onClick: () => void }; // comes last and is filled, in place of Save
@@ -140,7 +137,7 @@ export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, 
 }) {
   return (
     <div className="sx-bar">
-      <EditorMark {...mark} menus={<DocumentMenuBar label={menusLabel} menus={menus} onShortcuts={() => keys.set(() => true)} />}>{name}</EditorMark>
+      <EditorMark {...mark} menus={<DocumentMenuBar label={menusLabel} menus={menus} />}>{name}</EditorMark>
       <span className="sx-fill" />
       {status}
       <span className="sx-tools">
@@ -149,31 +146,6 @@ export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, 
         {main && <EditorTool primary {...main} />}
       </span>
       <EditorBarYours />
-      {keys.open && (
-        <div className="sx-keys" role="dialog" aria-label="Shortcuts">
-          <span className="sx-keys-h">
-            <strong>Shortcuts</strong>
-            <button type="button" className="sx-x" onClick={() => keys.set(() => false)} aria-label="Close" data-tip="Close (Esc)"><WinCloseIcon /></button>
-          </span>
-          <div className="sx-keys-grid">
-            {keys.groups.map(([g, list]) => (
-              <section key={g}>
-                <h5>{g}</h5>
-                {list.map(([k, what]) => (
-                  <span key={k + what} className="sx-key">
-                    <span className="sx-kbd">
-                      {k.split(/ |(?<=\w)\+/).map((x, i) => (
-                        <kbd key={i}>{x}</kbd>
-                      ))}
-                    </span>
-                    <span>{what}</span>
-                  </span>
-                ))}
-              </section>
-            ))}
-          </div>
-        </div>
-      )}
       {children}
     </div>
   );

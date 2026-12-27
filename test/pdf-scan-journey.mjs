@@ -196,7 +196,7 @@ export async function firstClickStays(s, base) {
   for (const [name, key] of [['Select', 'v'], ['Highlight', 'h'], ['Draw', 'd'], ['Text box', 't'], ['Edit text', 'w']]) for (const at of [0.3, 0.97]) {
     await openDoc(p, base, id);
     await p.locator('.pdf-doc[contenteditable="true"]').waitFor();
-    await p.keyboard.press(key);
+    if (key === 'w') await p.getByRole('button', { name: 'Edit text', exact: true }).click(); else await p.keyboard.press(key);
     if (key === 'w') await p.locator('.pte-block').first().waitFor({ timeout: 60000 });
     await p.locator('.pdff-page').hover(); await p.mouse.wheel(0, 1500);
     await p.waitForFunction(() => { const e = document.querySelector('.pdff-page'); const was = window.__top; window.__top = e.scrollTop; return e.scrollTop > 1000 && was === e.scrollTop; }, null, { polling: 300 });

@@ -10,7 +10,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '26 December 2026';
+export const TRUST_UPDATED = '27 December 2026';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -86,6 +86,7 @@ export const TRUST: TrustDoc[] = [
         <li>What stays after you delete your account: messages you sent to other people, work you added to other people’s files and classes, and records of calls. Ask us if you want these removed too.</li>
         <li>A class: until the teacher deletes it. A deleted class waits in Recently deleted for 30 days, then it goes for good.</li>
         <li>A class notebook: as long as its class. A page someone deletes waits in the notebook’s bin for 30 days, where teachers can put it back. Then it goes for good, with its pictures and files. Sound and video on a page are kept with the class, as in a lesson. While people write on a page, we also keep it as it was every ten minutes. Teachers can see these earlier versions, go back to one or delete them, and each one goes after 30 days. So what someone takes off a page can stay in its earlier versions until then. What a learner added stays in the notebook if they leave the class.</li>
+        <li>A comment you delete: it goes from everyone’s screen straight away. For an hour we keep it where nobody can read it, so that Undo can bring it back. After that it’s deleted for good within a day.</li>
         <li>A lesson taught live with a lesson code: the learners’ sign-ins are removed a few minutes after the lesson ends. The names they typed and their answers stay with the teacher for 30 days after it ends, then they’re deleted with the copy of the lesson.</li>
         <li>A minigame shared with a link: each nickname, score and time, with the words missed, stays with the teacher for 30 days, then it’s deleted. The teacher can delete them sooner. The link stops when the teacher turns it off, deletes the game or closes their account.</li>
         <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
@@ -222,7 +223,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Lesson code sign-in</td><td>When you join a live lesson with its code: your name, the lesson and its code, so you can follow your teacher. It stays in that one tab.</td><td>Until you leave the lesson or close the tab</td></tr>
         <tr><td>Your place in a lesson</td><td>For learners: the task you’re in, so you’re still there if the page reloads</td><td>In a live lesson, until it ends or for six hours. On your own, until you close the tab</td></tr>
         <tr><td>A minigame from a link</td><td>Your nickname, so your score has a name. It’s only on that page. We don’t keep it in your browser.</td><td>Until you close the page</td></tr>
-        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, whether a recording counts you in, that you’ve read the note about dictation, the sounds you added last, the emoji you used last and their skin tone, and similar settings</td><td>Until you change them or clear site data</td></tr>
+        <tr><td>Your choices</td><td>Appearance, paper size, sound volume, toolbar layout, the size of windows you pop out, whether a recording counts you in, that you’ve read the note about dictation, your keyboard shortcuts and which notes about them you’ve seen, the sounds you added last, the emoji you used last and their skin tone, and similar settings</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Your start pages</td><td>Whether the row of templates in Lessons, Collab and PDF is open or folded, and whether your files show as a list or as cards. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>What you add most</td><td>The things you starred in the Add window and the last six you added, so they come first. Also kept with your account, so they follow you.</td><td>Until you change them or clear site data</td></tr>
         <tr><td>Drafts and recovery</td><td>Keeps unsaved work safe if your connection drops</td><td>Until the work is saved</td></tr>

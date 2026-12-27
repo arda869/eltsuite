@@ -31,7 +31,7 @@ import { marksKept } from '../lib/markKeeping';
 import { auth } from '../lib/firebase';
 import { setCorrection, type Correction, type Mark } from '../lib/tasks';
 import { useAuth } from '../lib/auth';
-import { addAnnotation, removeAnnotation, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
+import { addAnnotation, removeMark, replyTo, DEFAULT_CODES, type Annotation, type Code } from '../lib/annotations';
 import { AnswerMarkup } from './AnswerMarkup';
 import { packLabel } from '../lib/pack';
 import { Link } from 'react-router-dom';
@@ -682,7 +682,7 @@ function WritingReview({ who, classId, itemId, taskId, learnerUid, uids, qid, te
   return (
     <div className="wr-teacher">
       {corr?.status === 'resubmitted' && <span className="mk-k">Before</span>}
-      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { twins(id).forEach((a) => removeAnnotation(classId, a.id)); }} />
+      <AnswerMarkup of={learnerUid + qid} talking={{ me: { id: user?.uid ?? 'teacher', name: user?.displayName || 'Teacher' }, reply: (id, t) => Promise.all(twins(id).map((a) => replyTo(classId, a.id, { by: 'teacher', name: 'Teacher', text: t, at: Date.now(), teacher: true }))) }} text={base} anns={anns} codes={codes} editable={!corr || corr.status === 'open'} onAdd={add} onRemove={(id) => { const all = twins(id); if (all.length) removeMark(classId, all[0], all.map((a) => a.id)); }} />
       {corr?.status === 'resubmitted' && (
         <>
           <span className="mk-k">After</span>

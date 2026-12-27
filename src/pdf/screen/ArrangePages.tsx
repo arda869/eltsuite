@@ -8,6 +8,7 @@ import { MAX_PDF, loadPdf, openPdf, pageSizes, type PageSize } from '../pdfData'
 import { photosToPdf, type PageOp } from '../pageTools';
 import type { Unit } from '../pagePlan';
 import { Ic, Panel } from './ui';
+import { hintOf, pressed } from '../../lib/shortcuts';
 
 // Arrange pages: every page as a small picture. Drag to move, choose several, and add pages from anywhere.
 export type Arrange = { src: string; rev: number; first: number; pages: PageSize[]; titles: Record<number, string>; units: Unit[]; setUnits: (u: Unit[]) => void; run: (op: PageOp, busy: string, done?: string) => Promise<boolean>; save: (pages: number[]) => void; busy: string; onClose: () => void; pick: number[]; setPick: (p: number[]) => void };
@@ -65,10 +66,11 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
   const swallow = useRef(false);
   const keys = (i: number) => (e: React.KeyboardEvent) => {
     const cells = [...(grid.current?.querySelectorAll<HTMLElement>('.arr-p') ?? [])], cols = cells.filter((c) => Math.abs(c.getBoundingClientRect().top - cells[0].getBoundingClientRect().top) < 40).length || 1;
-    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    const shift = pressed(e.nativeEvent, 'moveUp') ? -1 : pressed(e.nativeEvent, 'moveDown') ? 1 : 0;
+    const by = shift || { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key];
     if (by) {
       e.preventDefault();
-      if (e.altKey) { const from = pick.includes(i) ? pick : [i], a = Math.min(...from), z = Math.max(...from), to = by > 0 ? Math.min(pages.length, z + 1 + by) : Math.max(0, a + by); key.current = Math.max(0, Math.min(pages.length - 1, i + by)); void move(from, to); }
+      if (shift) { const from = pick.includes(i) ? pick : [i], a = Math.min(...from), z = Math.max(...from), to = by > 0 ? Math.min(pages.length, z + 1 + by) : Math.max(0, a + by); key.current = Math.max(0, Math.min(pages.length - 1, i + by)); void move(from, to); }
       else cells[Math.max(0, Math.min(cells.length - 1, i + by))]?.focus();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && S.length) { e.preventDefault(); del(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); setPick(pages.map((_, k) => k)); }
@@ -105,7 +107,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
             );
           })}
         </ol>
-        <p id="arr-help" className="sr-only">Press Space to choose the page. Hold Alt and press an arrow key to move it.</p>
+        <p id="arr-help" className="sr-only">Press Space to choose the page. Press {hintOf('moveUp') ?? 'Alt+↑'} or {hintOf('moveDown') ?? 'Alt+↓'} to move it earlier or later.</p>
       </div>
       {drag && <span className="arr-drag" style={{ left: drag.x + 12, top: drag.y + 12 }}>{drag.n === 1 ? 'Move 1 page' : `Move ${drag.n} pages`}</span>}
     </div>

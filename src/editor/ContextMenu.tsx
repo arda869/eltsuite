@@ -262,9 +262,9 @@ export function EditorContextMenu({
       { label: 'Bold', icon: 'bold', hint: keyHint('Mod+B'), run: run(() => editor.chain().focus().toggleBold().run()) },
       { label: 'Italic', icon: 'italic', hint: keyHint('Mod+I'), run: run(() => editor.chain().focus().toggleItalic().run()) },
       { label: 'Underline', icon: 'underline', hint: keyHint('Mod+U'), run: run(() => editor.chain().focus().toggleUnderline().run()) },
-      { label: 'Strikethrough', icon: 'strike', hint: keyHint('Mod+Shift+S'), run: run(() => editor.chain().focus().toggleStrike().run()) },
-      { label: 'Superscript', icon: 'superscript', hint: keyHint('Mod+.'), run: run(() => editor.chain().focus().toggleMark('superscript').run()), show: !!marks.superscript },
-      { label: 'Subscript', icon: 'subscript', hint: keyHint('Mod+,'), run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
+      { label: 'Strikethrough', icon: 'strike', run: run(() => editor.chain().focus().toggleStrike().run()) },
+      { label: 'Superscript', icon: 'superscript', run: run(() => editor.chain().focus().toggleMark('superscript').run()), show: !!marks.superscript },
+      { label: 'Subscript', icon: 'subscript', run: run(() => editor.chain().focus().toggleMark('subscript').run()), show: !!marks.subscript },
       { label: 'Change case', icon: 'changeCase', items: ([['sentence', 'Sentence case.'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Capitalise Each Word']] as const).map(([k, l]) => ({ label: l, icon: 'changeCase', run: run(() => { changeCase(editor, k); }) })) },
     ] },
     { label: 'Pronunciation', icon: 'ipa', show: has && !!actions.ipa, items: [

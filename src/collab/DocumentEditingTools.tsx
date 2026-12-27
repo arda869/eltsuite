@@ -8,6 +8,7 @@ import { WinCloseIcon } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { PAGE_FONTS } from './pages';
 import { findInDoc, FindError, hasFilter, replaceRange, replacementFor, type DocMatch, type FormatFilter } from './findText';
+import { placeNow, pressed } from '../lib/shortcuts';
 import './document-windows.css';
 
 const FORMATTING = ['bold', 'italic', 'underline', 'strike', 'textColor', 'highlight', 'fontStyle', 'superscript', 'subscript'];
@@ -28,20 +29,24 @@ export function findDocumentText(doc: ProseMirrorNode, query: string, matchCase:
 
 export function useDocumentTools(editor: Editor | null, canFormat: boolean, canReplace: boolean, canFind: boolean, defaultFont = 'Georgia') {
   const [findOpen, setFindOpen] = useState<false | 'find' | 'replace'>(false);
+  const isOpen = useRef(false);
+  isOpen.current = !!findOpen;
   const [format, setFormat] = useState<SavedMark[] | null>(null);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!editor || !canFind) return;
     const key = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      const k = e.key.toLowerCase();
-      if (k !== 'f' && k !== 'h') return;
+      // Again while our box is open: the browser's own Find.
+      if (!pressed(e, 'find') || isOpen.current) return;
       e.preventDefault();
-      setFindOpen(k === 'h' ? 'replace' : 'find');
+      setFindOpen('find');
     };
-    const root = editor.view.dom.closest('.cd') ?? editor.view.dom.closest('.task-editor');
+    const doc = editor.view.dom.closest('.cd'), root = doc ?? editor.view.dom.closest('.task-editor');
+    // In a document's own page it works with the cursor nowhere, too.
+    const anywhere = (e: KeyboardEvent) => { if (doc && e.target === document.body && placeNow().includes('collab')) key(e); };
     root?.addEventListener('keydown', key as EventListener);
-    return () => root?.removeEventListener('keydown', key as EventListener);
+    window.addEventListener('keydown', anywhere);
+    return () => { root?.removeEventListener('keydown', key as EventListener); window.removeEventListener('keydown', anywhere); };
   }, [editor, canFind]);
   const copyFormatting = () => {
     if (!editor || !canFormat) return;

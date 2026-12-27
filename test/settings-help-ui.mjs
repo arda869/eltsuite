@@ -26,15 +26,15 @@ export async function settingsFaults(s, BASE) {
   await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), { lessonBytes: 0 }, { merge: true }); });
   await card.getByText('Not counted yet', { exact: true }).waitFor({ state: 'detached' });
   need(!await card.getByText('a few times an hour').count(), 'The note about counting stays once the lessons are counted.');
-  // Two keys that are taken: which command has them, and still so when the wait for a second key is over.
-  await p.goto(BASE + '/settings#set-group-keys');
+  // A letter that is taken in the same list: which row has it.
+  await p.goto(BASE + '/settings#set-keyboard-shortcuts');
   const home = p.locator('.kys-row').filter({ has: p.getByText('Home', { exact: true }) });
-  await home.getByRole('button', { name: 'Change', exact: true }).click();
-  await p.keyboard.press('g'); await p.keyboard.press('c');
+  await home.getByRole('button', { name: 'Change the key: Home', exact: true }).click();
+  await p.keyboard.press('c');
   const why = home.getByRole('alert');
   await why.waitFor(); await p.waitForTimeout(1500);
-  need(await why.innerText() === 'G then C is already used for “Classes”. Press other keys, or change “Classes” first.', 'A taken shortcut gives the wrong reason: ' + await why.innerText());
-  await p.keyboard.press('g'); await p.keyboard.press('j');
+  need(await why.innerText() === 'C is already Classes. Press another letter, or change Classes first.', 'A taken shortcut gives the wrong reason: ' + await why.innerText());
+  await p.keyboard.press('j');
   await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1'].keys?.['go-home'] === 'G J');
   // Contact us is in your menu, and that page knows who is signed in.
   await p.getByRole('button', { name: 'Account', exact: true }).click();

@@ -42,7 +42,7 @@ import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
 import { ask, askChoice, tell } from '../lib/ask';
-import { mayCloseTask } from '../lib/closingExam';
+import { mayCloseTasks } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { usePhone } from '../lib/useMedia';
 import { PresenterNotes, useFoldEmpty, usePresenterNotes } from '../components/PresenterNotes';
@@ -64,9 +64,11 @@ import { DraftLine } from '../ai/DraftLine';
 import { aroundOf, putAiChange, type Around } from '../editor/aiChange';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
-import { changedWithUndo, deleteTaskWithUndo, madeWithUndo, movedWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { carry, usePicks } from '../lib/filePicks';
+import { BarButton, canHover, PickBox, PickHow, SelectionBar } from '../components/FileTile';
 import { useAhead } from '../lib/ahead';
-import { placeFor, tasksAhead, type Keep, type TaskStep } from '../lib/taskAhead';
+import { mainOf, placeFor, placesAfterMove, placesFor, tasksAhead, type Keep, type TaskStep } from '../lib/taskAhead';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
@@ -133,8 +135,9 @@ import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { kindOfItem } from '../lib/itemKind';
 import type { FoundTask } from '../components/TaskFinder';
-import { isMac as isMacKeys } from '../lib/keys';
-import { copiesOf, copyLesson, copyTask as copyTaskIn, duplicateTask, hasCollab } from '../lib/copy';
+import { lockWhileTeaching, typingIn } from '../lib/keys';
+import { covered, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
+import { copiesOf, copyLesson, copyTask as copyTaskIn, duplicateTasks, hasCollab } from '../lib/copy';
 import { copyBeside } from '../lib/copyFile';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
@@ -285,7 +288,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A setting shows at once (flagsShownBy above). One that can't be kept goes back, and it says so.
   const setFlags = (id: string, patch: Parameters<typeof setTaskFlags>[3]) => setTaskFlags(classId, itemId, id, patch).catch(() => setCopyMsg('We couldn’t save that just now. Check your connection and try again.'));
   const closeTask = async (t: Task, patch: { hidden?: boolean; locked?: boolean }) => {
-    if ((patch.hidden || patch.locked) && item && !(await mayCloseTask(classId, item, t, patch.locked ? 'Lock' : 'Hide'))) return;
+    if ((patch.hidden || patch.locked) && item && !(await mayCloseTasks(classId, item, [t], patch.locked ? 'Lock' : 'Hide'))) return;
     await setTaskFlags(classId, itemId, t.id, patch).catch(() => setCopyMsg(`We couldn’t ${'locked' in patch ? (patch.locked ? 'lock' : 'unlock') : patch.hidden ? 'hide' : 'show'} “${t.title || 'Untitled task'}” just now. Check your connection and try again.`));
   };
   // The lesson's type (lib/lessonMode): online, with devices or with printouts; null for self-practice and
@@ -538,11 +541,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A lesson file taught live, in its hidden class (lib/lessonSession.ts): the same screen, with a code for
   // learners to join, no video call, and an end that closes the code.
   const session = c?.session;
-  // The shortcuts panel (? or Ctrl+/) opens on the teaching keys while teaching.
-  useEffect(() => {
-    document.documentElement.dataset.keys = teachingHere ? 'teaching' : 'writing';
-    return () => void delete document.documentElement.dataset.keys;
-  }, [teachingHere]);
+  useShortcutPlace(teachingHere ? ['teaching'] : ['lesson', 'writing', 'paper']);
+  useEffect(() => { if (!teachingHere) return; lockWhileTeaching(true); return () => lockWhileTeaching(false); }, [teachingHere]);
   // Colleagues see that this teacher is in class while the lesson is live.
   useEffect(() => {
     if (!teachingHere || !c?.name) return;
@@ -620,7 +620,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const revealN = task ? revealedCount(live, itemId, task.id) : 0;
   const setReveal = (n: number) => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: n } });
   const revealNext = () => setReveal(revealN < 0 ? -1 : Math.min(qCount, revealN + 1));
-  const revealAll = () => setReveal(-1);
   const hideAnswers = () => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: 0 }, revealedQs: { ...(live?.revealedQs ?? {}), [task.id]: [] } });
   const singles = task ? revealedSingles(live, itemId, task.id) : [];
   const teachBodyRef = useRef<HTMLDivElement>(null);
@@ -663,8 +662,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
   const [paneTab, setPaneTab] = useState<PaneTab>('task');
   const [popTab, setPopTab] = useState<PaneTab>('task'); // the same tabs, in the live answers' own window
-  const [askTools, setAskTools] = useState(0);
-  const timerByKey = () => (setPaneTab('tools'), setAskTools((n) => n + 1), setTimerMenu(true));
   const toolsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!timerMenu && !toolsOpen) return;
@@ -967,39 +964,19 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     task && notesFor === task.id ? <NotesEditor key={task.id} className={cls} doc={notesDoc} text={notes} onChange={changeNotes} placeholder={placeholder} /> : <span className="hint">Loading…</span>;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === 'p' || e.key === 'P')) {
-        if (e.defaultPrevented) return;
-        e.preventDefault();
-        void flush(true);
-        setPreview(v => !v);
-        return;
-      }
-      if (e.code === 'KeyP' && e.altKey && !e.shiftKey && (isMacKeys ? e.metaKey : e.ctrlKey) && !phone && !viewer && (mode === 'edit' || mode === 'preview')) { e.preventDefault(); showPaper(planShown || !(sheet && mode === 'edit')); return; }
       // Escape leaves As a learner, also from an answer box, unless it is closing something on top.
       if (e.key === 'Escape' && preview && !viewer && !phone && !e.defaultPrevented && !document.querySelector('.wn-back:not(.wn-hidden), [role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); void changeMode('edit'); return; }
-      if (t.closest('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
-      // ? opens the app's shortcuts panel (components/Shortcuts), on the teaching keys here.
-      if (e.key === '?') return;
+      if (e.defaultPrevented || typingIn(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') return (present && changeMode('teach'), setInkMode('off'));
-      if (!teachingHere || (nb.open && !/^[stacn]$/i.test(e.key))) return; // the task's own keys wait while the notebook is open
-      if ((e.key === 'f' || e.key === 'F') && !editWhileTeaching) return (e.preventDefault(), changeMode(present ? 'teach' : 'present'));
+      if (!teachingHere || nb.open || covered()) return; // the task's own keys wait while the notebook is open
+      if (pressed(e, 'fullScreen') && !editWhileTeaching) return (e.preventDefault(), changeMode(present ? 'teach' : 'present'));
       const list = tasks.filter((x) => x.kind !== 'section');
       const i = list.findIndex((x) => x.id === selected);
-      if (e.key === 'ArrowRight' && i < list.length - 1) select(list[i + 1].id, true);
-      else if (e.key === 'ArrowLeft' && i > 0) select(list[i - 1].id, true);
-      else if (e.key === 's' || e.key === 'S') toggleSync();
-      else if (e.key === 'R') (revealN < 0 ? hideAnswers() : revealAll());
-      else if (e.key === 'r') (revealN < 0 || revealN >= qCount ? hideAnswers() : revealNext());
-      else if ((e.key === 'h' || e.key === 'H') && task) {
-        if (e.shiftKey) void closeTask(task, { hidden: !task.hidden });
-        else hideAnswers();
-      }
-      else if (e.key === 'c' || e.key === 'C') panels.toggleRight();
-      else if ((e.key === 'l' || e.key === 'L') && task) void closeTask(task, { locked: !task.locked });
-      else if (e.key === 't' || e.key === 'T') (live?.timer && (live.timer.up || live.timer.endsAt > serverNow()) ? stopTimer() : timerByKey());
-      else if (e.key === 'a' || e.key === 'A') setAnnouncing(true);
-      else if (e.key === 'n' || e.key === 'N') notesPane.toggle();
+      // Nothing here shows the class more by one plain key: the next answer is Shift+R, and the rest are buttons.
+      if (pressed(e, 'next')) { if (i < list.length - 1) select(list[i + 1].id, true); }
+      else if (pressed(e, 'previous')) { if (i > 0) select(list[i - 1].id, true); }
+      else if (pressed(e, 'nextAnswer')) { if (!e.repeat && revealN >= 0 && revealN < qCount) revealNext(); }
+      else if (pressed(e, 'hideAnswers')) { if (task) hideAnswers(); }
       else return;
       e.preventDefault();
     };
@@ -1667,24 +1644,36 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     showToast(chosen.length === 1 ? 'Task added from the Resource Hub.' : `${chosen.length} tasks added from the Resource Hub.`);
   }
   const newTask = () => insertAt(null, 'blank');
-  // Ctrl+Alt+N (⌘⌥N on a Mac): an empty task straight after the one being edited, even while typing in it.
-  const addAfterRef = useRef<() => void>(() => {});
-  addAfterRef.current = () => {
-    if (viewer || preview || teachingHere || mode !== 'edit') return;
+  // N with the keyboard in the task list: what can go into the lesson, straight after the task being edited.
+  const inTasks = (e: KeyboardEvent) => (e.target as Element | null)?.closest?.('.task-row, .task-list') ?? null;
+  const canAddHere = !viewer && !preview && !teachingHere && mode === 'edit';
+  const addAfter = (kind: InsertKind) => {
     const fam = task ? familyOf(tasks, task) : [];
     const last = fam.length ? Math.max(...fam.map(f => tasks.indexOf(f))) : tasks.length - 1;
-    const next = tasks.slice(last + 1).find(t => !isVariant(t));
-    void insertAt(next?.id ?? null, 'blank');
+    void insertAt(tasks.slice(last + 1).find(t => !isVariant(t))?.id ?? null, kind);
   };
+  useNewHere([
+    { label: 'Task', letter: 'T', icon: 'task', run: () => addAfter('blank') },
+    ...(canMakeHere ? [{ label: 'Task with AI', letter: 'A', icon: 'ai', run: () => addAfter('ai') }] : []),
+    { label: 'Section heading', letter: 'S', icon: 'textSize', run: () => addAfter('section') },
+  ], (e) => canAddHere && !!inTasks(e));
+  // In the task list, the keys that move a paragraph move the task.
+  const listKeys = useRef<(e: KeyboardEvent) => void>(() => {});
+  listKeys.current = (e) => {
+    const step = pressed(e, 'moveUp') ? -1 : pressed(e, 'moveDown') ? 1 : 0, row = step && canAddHere && !e.defaultPrevented ? (e.target as Element).closest?.('.task-row') : null;
+    if (!step || !row) return;
+    const at = document.activeElement as HTMLElement | null, t = tasks[[...document.querySelectorAll('.task-row')].indexOf(row)];
+    e.preventDefault();
+    if (t && !isVariant(t)) { stepOf(picks.sel.has(t.id) ? chosen : [t], step)?.(); window.setTimeout(() => at?.isConnected && at.focus(), 0); }
+  };
+  // Ctrl+S: everything is saved already, or on its way. This sends the last words now.
+  const saveNow = useRef(() => {});
+  saveNow.current = () => void flush();
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyN' || !e.altKey || e.shiftKey || !(isMacKeys ? e.metaKey : e.ctrlKey)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      addAfterRef.current();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    const onKey = (e: KeyboardEvent) => listKeys.current(e), save = () => saveNow.current();
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('elt:save-now', save);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('elt:save-now', save); };
   }, []);
   // A task found in Add a task (Search or From another lesson): copied in at the place chosen.
   async function addFound(found: FoundTask, before: string | null) {
@@ -1746,62 +1735,80 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     title.select();
   });
 
-  const [dragId, setDragId] = useState<string | null>(null);
+  // Several tasks chosen, the way files are in My Files (lib/filePicks.ts). A section heading is chosen on its own; a task
+  // takes its versions with it.
+  // Nothing stays chosen where it can't be seen: with the list folded away, for one.
+  const canPick = mode === 'edit' && !viewer && !teachingHere && !phone && canEdit && panels.left;
+  const rowIds = useMemo(() => tasks.filter((t) => mainOf(tasks, t) === t).map((t) => t.id), [tasks]);
+  const picks = usePicks(rowIds, (id) => { copies.open(null); void select(id); }, canPick, { opens: true, from: task ? mainOf(tasks, task).id : '' });
+  useEffect(() => {
+    if (!canPick) picks.clear();
+    else if ([...picks.sel].some((id) => !rowIds.includes(id))) picks.setSel(new Set([...picks.sel].filter((id) => rowIds.includes(id))));
+  }, [canPick, rowIds, picks.sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = tasks.filter((t) => picks.sel.has(t.id)), real = chosen.filter((t) => t.kind !== 'section');
+  const withVersions = (list: Task[]) => list.flatMap((t) => (t.kind === 'section' ? [t] : familyOf(tasks, t)));
+  /** “3 tasks”, “2 tasks and 1 section heading”; the name when it is one. */
+  const inWords = (list: Task[]) => {
+    const heads = list.filter((t) => t.kind === 'section').length, n = list.length - heads;
+    if (list.length === 1) return `“${list[0].title || 'Untitled task'}”`;
+    return [n && (n === 1 ? '1 task' : `${n} tasks`), heads && (heads === 1 ? '1 section heading' : `${heads} section headings`)].filter(Boolean).join(' and ');
+  };
+
+  const [drag, setDrag] = useState<string[]>([]);
   const [dropAt, setDropAt] = useState<number | null>(null);
 
-  // Drop a task at a new position and renumber the order of every task.
-  async function reorder(fromId: string, to: number) {
-    // A task moves together with its versions; versions can't be dropped between other tasks' versions.
-    const list = [...tasks];
-    const from = list.findIndex((t) => t.id === fromId);
-    if (from < 0) return;
-    const block = familyOf(tasks, list[from]).filter((t) => list.includes(t));
-    const start = list.indexOf(block[0]);
-    list.splice(start, block.length);
-    let at = to > start ? to - block.length : to;
-    while (at > 0 && at < list.length && isVariant(list[at])) at++;
-    list.splice(Math.max(0, at), 0, ...block);
-    const mains = list.filter((t) => !isVariant(t) || !list.some((m) => m.id === t.family));
-    const orderOf = (t: Task) => mains.indexOf(isVariant(t) ? mains.find((m) => m.id === t.family) ?? t : t);
-    const moved = list.filter((t) => t.order !== orderOf(t));
-    if (!moved.length) return;
-    const places = Object.fromEntries(moved.map((t) => [t.id, orderOf(t)]));
-    const forget = movedWithUndo(classId, itemId, block[0], Object.fromEntries(moved.map((t) => [t.id, t.order])), keep);
-    try {
-      await keep({ change: orders(places) }, () => { const batch = writeBatch(db); for (const [id, order] of Object.entries(places)) batch.update(taskRef(classId, itemId, id), { order }); return batch.commit(); }, true);
-    } catch { forget(); setCopyMsg(`We couldn’t move “${block[0].title || 'Untitled task'}” just now. Check your connection and try again.`); }
+  // Drops tasks and headings at a new position, each with its versions, and renumbers the others.
+  async function reorder(which: string[], to: number) {
+    const ids = [...new Set(tasks.filter((t) => which.includes(t.id)).map((t) => mainOf(tasks, t).id))], what = inWords(tasks.filter((t) => ids.includes(t.id))), places = placesAfterMove(tasks, ids, to);
+    if (!Object.keys(places).length) return;
+    const was = Object.fromEntries(tasks.filter((t) => t.id in places).map((t) => [t.id, { order: t.order }]));
+    const forget = severalWithUndo(classId, itemId, `Move ${what} back`, ids.length > 1 ? `Moved ${what}.` : '', was, keep);
+    try { await keep({ change: orders(places) }, () => settingsWritten(classId, itemId, orders(places), was), true); }
+    catch { forget(); setCopyMsg(`We couldn’t move ${what} just now. Check your connection and try again.`); }
   }
+  /** Hides or shows every task chosen, with its versions. */
+  async function hideChosen(hidden: boolean) {
+    const list = withVersions(real).filter((t) => !!t.hidden !== hidden), what = inWords(real);
+    if (!list.length || (hidden && item && !(await mayCloseTasks(classId, item, list, 'Hide')))) return;
+    const now = Object.fromEntries(list.map((t) => [t.id, { hidden }])), was = Object.fromEntries(list.map((t) => [t.id, { hidden: !!t.hidden }]));
+    const forget = severalWithUndo(classId, itemId, hidden ? `Show ${what} again` : `Hide ${what} again`, `${what} ${tr(hidden ? 'hidden from learners.' : 'shown to learners.')}`, was, keep);
+    try { await keep({ change: now }, () => settingsWritten(classId, itemId, now, was), true); }
+    catch { forget(); setCopyMsg(`We couldn’t ${hidden ? 'hide' : 'show'} ${what} just now. Check your connection and try again.`); }
+  }
+  /** Copies of all of them, together after the last one chosen. They are chosen next, ready to be moved. */
+  const copyChosen = () => void duplicate(chosen);
 
-  // A copy right under the task, at once, with Undo.
-  async function duplicate(t: Task) {
-    const fam = familyOf(tasks, t), ids = fam.map((f) => f.id);
-    const next = tasks.slice(Math.max(...fam.map((f) => tasks.indexOf(f))) + 1).find((x) => !isVariant(x));
-    const { order, others } = placeFor(tasks.filter((x) => !isVariant(x)), next?.id ?? null);
+  // A copy right under the task, at once, with Undo. Several are copied together, after the last of them.
+  async function duplicate(list: Task[]) {
+    const t = list[0], one = list.length === 1, fams = list.map((x) => (x.kind === 'section' ? [x] : familyOf(tasks, x))), ids = fams.flat().map((f) => f.id);
+    const next = tasks.slice(Math.max(...fams.flat().map((f) => tasks.indexOf(f))) + 1).find((x) => !isVariant(x));
+    const { orders: places, others } = placesFor(tasks.filter((x) => !isVariant(x)), next?.id ?? null, fams.length);
     // The words as they are on this screen, saved or not yet. A shared document in a task gets a copy of its own, so a
     // task with one opens when its copy is made.
     const keys: Record<string, AnswerKey> = {};
-    const now = fam.map((f) => {
+    const now = fams.map((fam) => fam.map((f) => {
       const d = f.id === openId.current ? draftRef.current : unsaved(f.id) ? lastHere.current.get(f.id) : null, key = cachedKey(classId, itemId, f.id);
       if (!d) { if (key) keys[f.id] = key; return f; }
       const split = isFile ? null : splitKey(d.content, false, f.content);
       if (split) keys[f.id] = withActivities({ ...split.key }, split.activities);
       return { ...f, title: d.title, instructions: d.instructions, instrDoc: d.instrDoc ?? null, content: split?.content ?? d.content };
-    });
-    const copies = copiesOf(classId, itemId, now, order), opens = !now.some((f) => hasCollab(f.content));
-    if (!isFile) ids.forEach((id, i) => keys[id] && rememberKey(classId, itemId, copies.to[i], keys[id], {}));
-    const work = keep({ add: copies.tasks, change: orders(others) }, async () => {
+    }));
+    const sets = now.map((fam, i) => copiesOf(classId, itemId, fam, places[i])), to = sets.flatMap((c) => c.to), opens = one && t.kind !== 'section' && !now.flat().some((f) => hasCollab(f.content));
+    if (!isFile) ids.forEach((id, i) => keys[id] && rememberKey(classId, itemId, to[i], keys[id], {}));
+    const work = keep({ add: sets.flatMap((c) => c.tasks), change: orders(others) }, async () => {
       for (const id of ids) if (!(await saveOne(id))) throw new Error('This task isn’t saved yet.');
-      await duplicateTask(classId, itemId, copies, others);
+      await duplicateTasks(classId, itemId, sets, others);
     });
-    beingMade(copies.to, work);
-    if (opens) setSelected(copies.to[0]);
-    const name = `“${t.title || 'Untitled task'}”`;
-    const forget = madeWithUndo(classId, itemId, `Take out the copy of ${name}`, `Copied ${name}. The copy is under it.`, copies.to, keep, () => { letGo(copies.to); setSelected(t.id); });
-    try { await work; if (!opens) setSelected(copies.to[0]); }
-    catch { forget(); letGo(copies.to); if (copies.to.includes(selectedNow.current)) setSelected(t.id); setCopyMsg('We couldn’t copy that just now. Check your connection and try again. Your lesson hasn’t changed.'); }
+    beingMade(to, work);
+    if (opens) setSelected(to[0]);
+    if (!one) picks.setSel(new Set(sets.map((c) => c.to[0])));
+    const name = inWords(list), from = selected, back = () => { if (one && t.kind !== 'section') setSelected(t.id); else if (to.includes(selectedNow.current)) setSelected(from); };
+    const forget = madeWithUndo(classId, itemId, one ? `Take out the copy of ${name}` : `Take out the copies of ${name}`, one ? `Copied ${name}. The copy is under it.` : `Copied ${name}. The copies are after them.`, to, keep, () => { letGo(to); back(); });
+    try { await work; if (one && !opens && t.kind !== 'section') setSelected(to[0]); }
+    catch { forget(); letGo(to); if (to.includes(selectedNow.current)) setSelected(one ? t.id : from); setCopyMsg('We couldn’t copy that just now. Check your connection and try again. Your lesson hasn’t changed.'); }
   }
   const copyRows = (t: Task): MenuItem[] => [
-    { label: 'Duplicate', icon: 'duplicate', onClick: () => void duplicate(t) },
+    { label: 'Duplicate', icon: 'duplicate', onClick: () => void duplicate([t]) },
     ...(!isFile && !session ? [{ label: 'Copy to another lesson…', icon: 'copyall', onClick: () => setCopyTask(t) }] : []),
   ];
 
@@ -1810,45 +1817,75 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     try { await deleteTaskWithUndo(classId, itemId, tasks, [t], t, keep, () => {}); }
     catch { setCopyMsg('We couldn’t remove that just now. Check your connection and try again.'); }
   }
-  // Up or down past one task (with its versions) or heading.
-  function moveRow(t: Task, step: -1 | 1) {
-    const at = tasks.indexOf(t), mains = tasks.filter((x) => !isVariant(x)), i = mains.indexOf(t) + step;
-    if (at < 0 || i < 0 || i >= mains.length) return;
-    const after = step < 0 ? mains[i] : mains[i + 1];
-    void reorder(t.id, after ? tasks.indexOf(after) : tasks.length);
+  // Up or down past one task (with its versions) or heading. Several go together.
+  function stepOf(list: Task[], step: -1 | 1) {
+    const mains = tasks.filter((x) => mainOf(tasks, x) === x), at = list.map((t) => mains.indexOf(t)), rest = mains.filter((x) => !list.includes(x));
+    const above = rest.filter((x) => mains.indexOf(x) < Math.min(...at)).at(-1), below = rest.find((x) => mains.indexOf(x) > Math.max(...at)), after = below && mains[mains.indexOf(below) + 1];
+    const to = (t?: Task) => void reorder(list.map((x) => x.id), t ? tasks.indexOf(t) : tasks.length);
+    return step < 0 ? above && (() => to(above)) : below && (() => to(after));
   }
-  function moveRows(t: Task): MenuItem[] {
-    const mains = tasks.filter((x) => !isVariant(x)), i = mains.indexOf(t);
+  function moveRows(list: Task[]): MenuItem[] {
+    const up = stepOf(list, -1), down = stepOf(list, 1);
     return [
-      { label: 'Move up', icon: 'moveUp', disabled: i <= 0, onClick: () => moveRow(t, -1) },
-      { label: 'Move down', icon: 'moveDown', disabled: i >= mains.length - 1, onClick: () => moveRow(t, 1) },
+      { label: 'Move up', icon: 'moveUp', disabled: !up, onClick: () => up?.() },
+      { label: 'Move down', icon: 'moveDown', disabled: !down, onClick: () => down?.() },
     ];
   }
   function sectionMenu(t: Task): MenuItem[] {
     if (preview || viewer || teachingHere) return [];
     return [
       { label: 'Rename', icon: 'rename', onClick: () => window.setTimeout(() => { const input = document.querySelector<HTMLInputElement>(`[data-section="${t.id}"]`); input?.focus(); input?.select(); }, 0) },
-      ...moveRows(t),
+      ...moveRows([t]),
       'sep',
       { label: 'Remove', icon: 'trash', danger: true, onClick: () => void removeSection(t) },
     ];
   }
 
+  // Deleted at once: Undo is the way back, and learners' answers come back with the task. Only an exam learners are
+  // writing now asks first, because Undo can't give them their time back.
   async function remove(t: Task) {
     const fam = familyOf(tasks, t);
-    const what = isVariant(t) ? `Delete version ${t.variant ?? ''} of “${t.title || 'Untitled task'}”?` : fam.length > 1 ? `Delete the task “${t.title || 'Untitled task'}” and its ${fam.length - 1} other ${fam.length === 2 ? 'version' : 'versions'}?` : `Delete the task “${t.title || 'Untitled task'}”?`;
-    if (!(await ask(`${what} You can bring it back with Undo until you leave this lesson.`, { ok: 'Delete', danger: true }))) return;
+    await takeOut(isVariant(t) ? [t] : fam, inWords([t]), (k, onBack) => deleteTaskWithUndo(classId, itemId, tasks, fam, t, k, onBack), t.id);
+  }
+  async function removeChosen() {
+    if (chosen.length === 1) return chosen[0].kind === 'section' ? removeSection(chosen[0]) : remove(chosen[0]);
+    const out = withVersions(chosen), name = inWords(chosen);
+    await takeOut(out, name, (k, onBack) => deleteSeveralWithUndo(classId, itemId, out, name, k, () => onBack('')), out.some((t) => t.id === selected) ? selected : '');
+  }
+  async function takeOut(list: Task[], name: string, run: (k: Keep, onBack: (id: string) => void) => Promise<void>, open: string) {
+    if (item && !isFile && !(await mayCloseTasks(classId, item, list, 'Delete'))) return;
     // Its last words are saved first, behind the screen, so that Undo brings them back. Not saved, Undo puts them in again.
-    const out = isVariant(t) ? [t.id] : fam.map((f) => f.id), left = new Map<string, Draft>();
+    const out = list.map((x) => x.id), left = new Map<string, Draft>();
     const first = async () => { for (const id of out) if (!(await saveOne(id).catch(() => false)) && lastHere.current.has(id)) left.set(id, lastHere.current.get(id)!); letGo(out); };
     try {
-      await deleteTaskWithUndo(classId, itemId, tasks, fam, t, (step, work, now) => keep(step, async () => { if (step.gone) await first(); return work(); }, now), (id) => {
+      await run((step, work, now) => keep(step, async () => { if (step.gone) await first(); return work(); }, now), () => {
         left.forEach((words, x) => { lastHere.current.set(x, words); pending.current.set(x, words); });
-        setSelected(id);
+        if (open) setSelected(open);
         if (left.size) timer.current = window.setTimeout(() => void flush(true), 700);
       });
-    } catch { setCopyMsg(`We couldn’t delete “${t.title || 'Untitled task'}” just now. Check your connection and try again.`); }
+    } catch { setCopyMsg(`We couldn’t delete ${name} just now. Check your connection and try again.`); }
   }
+  // Delete (Backspace too, as in My Files), anywhere but in the task itself: what is chosen. With nothing chosen, Delete: the task whose row has the keyboard.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const at = e.target as HTMLElement;
+      if (!pressed(e, 'remove') || (e.key === 'Backspace' && !picks.sel.size) || !canPick || e.defaultPrevented || (at !== document.body && !at.closest('.task-list')) || at.closest('input') || document.querySelector('.ctx-menu, .scrim')) return;
+      const own = tasks.find((t) => t.id === at.closest<HTMLElement>('.task-row')?.dataset.task);
+      if (picks.sel.size) void removeChosen(); else if (own && at.closest('.task-pick')) void remove(own); else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  // What can be done with everything that is chosen: in the bar, and with a right-click on one of them.
+  const allHidden = real.length > 0 && withVersions(real).every((t) => t.hidden), hideWords = allHidden ? tr('Show to learners') : tr('Hide from learners');
+  const chosenMenu = (): MenuItem[] => [
+    ...(!isFile && real.length ? [{ label: hideWords, icon: 'eye', onClick: () => void hideChosen(!allHidden) }, 'sep' as const] : []),
+    ...moveRows(chosen),
+    'sep',
+    { label: 'Duplicate', icon: 'duplicate', onClick: copyChosen },
+    { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeChosen() },
+  ];
 
   // Right-click on a task in the list: what its small buttons do, in words, and the way to give a learner another one.
   function rowMenu(t: Task): MenuItem[] {
@@ -1862,7 +1899,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       ...(!isFile ? [{ label: 'Who sees this…', icon: 'person', onClick: onIt('who') }, 'sep' as const,
         { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: 'eye', onClick: () => void closeTask(t, { hidden: !t.hidden }) },
         { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void closeTask(t, { locked: !t.locked }) }] : []),
-      ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows(t)] : []),
+      ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows([t])] : []),
       ...(!teachingHere ? ['sep' as const, ...(!isVariant(t) ? copyRows(t) : []), { label: 'Delete', icon: 'trash', danger: true, onClick: () => void remove(t) }] : []),
     ];
   }
@@ -2042,12 +2079,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // keep doing what they do there.
   const paperKeys = useRef<(e: KeyboardEvent) => void>(() => {});
   paperKeys.current = (e) => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+    const kind: PaperBreak | null = e.defaultPrevented ? null : pressed(e, 'columnBreak') ? 'column' : pressed(e, 'pageBreak') ? 'page' : null;
+    if (!kind) return;
     if (!sheet || mode !== 'edit' || !sheetData || !task || task.kind === 'section' || viewer) return;
     const at = e.target as HTMLElement | null;
     if (at?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], .ProseMirror')) return;
     e.preventDefault();
-    const kind: PaperBreak = e.shiftKey ? 'column' : 'page';
     setPaperBreak(task.id, task.print?.breakBefore === kind ? null : kind);
   };
   useEffect(() => {
@@ -2178,7 +2215,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           Groups
         </button>
       )}
-      <button role={role} className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts(teachingHere ? 'teaching' : 'writing'))}>
+      <button role={role} className="hide-phone" onClick={() => (setExportOpen(false), openShortcuts())}>
         Keyboard shortcuts
       </button>
       {!viewer && mode === 'edit' && (
@@ -2230,13 +2267,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     <ClassTools
       rootRef={toolsInPane ? toolsRef : undefined}
       tools={[
-        { id: 'timer', icon: 'timer', label: 'Timer', name: 'Timer (T)', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
+        { id: 'timer', icon: 'timer', label: 'Timer', on: timerOn || timerMenu, opens: timerMenu, onClick: () => { setExportOpen(false); setPollOpen(false); setTimerMenu((v) => !v); } },
         { id: 'pick', icon: 'pick', label: 'Pick', name: 'Pick a learner', on: !!picking, note: picking || undefined, onClick: pickLearner },
         { id: 'poll', icon: 'poll', label: 'Poll', name: pollNow ? 'Poll, open now' : 'Poll', on: pollNow || pollOpen, opens: pollOpen, onClick: () => { setTimerMenu(false); setExportOpen(false); setPollOpen((v) => !v); } },
         { id: 'race', icon: 'cards', label: 'Flashcards race', name: race ? 'Flashcards race, on now' : 'Flashcards race', on: !!race, onClick: useTool(() => setRaceOpen(true)) },
         ...(session ? [] : [{ id: 'announce', icon: 'announce', label: 'Tell your class', onClick: useTool(() => setAnnouncing(true)) }]),
         ...(c ? [{ id: 'code', icon: 'qr', label: session?.code ? `${session.code.slice(0, 3)} ${session.code.slice(3)}` : 'Code', name: session?.code ? `Lesson code ${session.code}. Show it large, with its QR code` : 'Show the class code large, with its QR code', onClick: useTool(() => setProjectQr(true)) }] : []),
-        ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : 'Full screen (F)', on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
+        ...(phone ? [] : [{ id: 'full', icon: present ? 'fullscreenOff' : 'fullscreen', label: present ? 'Leave' : 'Full screen', name: present ? 'Leave full screen (Esc)' : tipOf('Full screen', 'fullScreen'), on: present, onClick: useTool(() => void changeMode(present ? 'teach' : 'present')) }]),
         ...(canNotebook ? [{ id: 'notebook', icon: 'notebook', label: 'Notebook', on: nb.open, onClick: useTool(() => void whenSaved(() => { nb.toggle(); })) }] : []),
       ]}
       inPane={toolsInPane}
@@ -2259,7 +2296,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const toolsShown = !toolsInPane && (toolsOpen || timerMenu);
   const teachTools = teachScreen ? (
     <span className="tb-teach" role="group" aria-label="Teaching tools">
-      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely (S)` : 'Bring everyone to the task you’re on, and keep them with you (S)'}>
+      <button type="button" className={'tb-sync' + (live?.sync ? ' on' : '')} aria-pressed={!!live?.sync} aria-label="Follow me" onClick={toggleSync} data-tip={live?.sync ? `${followers} moves to each task with you. Click to let them move freely` : 'Bring everyone to the task you’re on, and keep them with you'}>
         <UiIcon name={live?.sync ? 'check' : 'followMe'} size={16} />
         <span className="tbar-label">Follow me</span>
       </button>
@@ -2410,7 +2447,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
     recap={!isFile && item.type === 'lesson' && c && hasReports(lessonMode) ? () => setRecapOpen(true) : undefined}
-    duplicateTask={() => { if (task) void duplicate(task); }}
+    duplicateTask={() => { if (task) void duplicate([task]); }}
     copyAsText={copyAsText}
     copyTask={!isFile && !session ? () => { if (task) setCopyTask(task); } : undefined}
     edit={() => (setPlanOpen(false), void changeMode('edit'))}
@@ -2557,7 +2594,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
             stage={callStage} setStage={setCallStage}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
-            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote} openTools={askTools}
+            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
             record={callOpen && <RecordButton call={callOpen} className="" />}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
           />
@@ -2586,6 +2623,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
       {item && (
         <LessonEditorShell still={teachScreen || present} context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
+            {canPick && <PickHow />}
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}
             {/* The lesson's title is in the top bar only (renamed there). */}
             {/* How the lesson is taught is in File › Lesson type, not here. */}
@@ -2593,28 +2631,38 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
               {draftInList===t.id&&fileDraft&&<DraftLine draft={fileDraft}/>}
               {!viewer&&!teachingHere&&!preview&&!isVariant(t)&&<TaskInsert label={'Insert before '+t.title} ai={canMakeHere} ownAi={canPutText()} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert===t.id} onOpenChange={open=>setOpenTaskInsert(open?t.id:null)} onChoose={(kind, placement)=>void insertAt(placement === 'end' ? null : t.id,kind)} onFound={(found, placement)=>addFound(found, placement === 'end' ? null : t.id)}/>}
               <div
-                className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected && !nb.open ? ' on' : '') + (dragId === t.id ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
+                data-sel={canPick ? mainOf(tasks, t).id : undefined} data-task={t.id}
+                className={'task-row' + (isVariant(t) ? ' variant-row' : '') + (t.id === selected && !nb.open ? ' on' : '') + (picks.sel.has(mainOf(tasks, t).id) ? ' chosen' : '') + (drag.includes(mainOf(tasks, t).id) ? ' dragging' : '') + (dropAt === i ? ' drop-before' : '') + (dropAt === tasks.length && i === tasks.length - 1 ? ' drop-after' : '')}
                 draggable={!isVariant(t)}
-                onContextMenu={(e) => { const input = (e.target as Element).closest('input'); if (input && (t.kind !== 'section' || input === document.activeElement)) return; openMenu(e, rowMenu(t)); }}
+                onContextMenu={(e) => {
+                  const input = (e.target as Element).closest('input'), id = mainOf(tasks, t).id;
+                  if (input && (t.kind !== 'section' || input === document.activeElement)) return;
+                  const several = picks.sel.size > 1 && picks.sel.has(id);
+                  if (canPick) picks.menu(id, (ev) => openMenu(ev, several ? chosenMenu() : rowMenu(t)))(e); else openMenu(e, rowMenu(t));
+                }}
+                // Ctrl, ⌘ or Shift on a heading chooses it; a click in its name writes there.
+                onMouseDown={(e) => { if (canPick && t.kind === 'section' && e.button === 0 && (e.ctrlKey || e.metaKey || e.shiftKey) && !(e.target as Element).closest('button')) { e.preventDefault(); picks.select(t.id, e); e.currentTarget.querySelector<HTMLElement>('.ma-pick')?.focus(); } }}
                 onDragStart={(e) => {
-                  setDragId(t.id);
+                  const ids = picks.sel.has(t.id) ? chosen.map((x) => x.id) : [t.id];
+                  if (ids.length > 1) carry(e, inWords(chosen)); else picks.clear();
+                  setDrag(ids);
                   e.dataTransfer.effectAllowed = 'move';
                   e.dataTransfer.setData('text/plain', t.id);
                 }}
                 onDragOver={(e) => {
-                  if (!dragId) return;
+                  if (!drag.length) return;
                   e.preventDefault();
                   const r = e.currentTarget.getBoundingClientRect();
                   setDropAt(e.clientY < r.top + r.height / 2 ? i : i + 1);
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  if (dragId && dropAt !== null) reorder(dragId, dropAt);
-                  setDragId(null);
+                  if (drag.length && dropAt !== null) void reorder(drag, dropAt);
+                  setDrag([]);
                   setDropAt(null);
                 }}
                 onDragEnd={() => {
-                  setDragId(null);
+                  setDrag([]);
                   setDropAt(null);
                 }}
               >
@@ -2641,7 +2689,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     )}
                   </span>
                 ) : (
-                <button type="button" className="task-pick" onClick={() => { copies.open(null); void select(t.id); }} onKeyDown={(e) => { if (e.key === 'Delete' && !preview && !teachingHere) { e.preventDefault(); void remove(t); } }} aria-keyshortcuts={!preview && !teachingHere ? 'Delete' : undefined}>
+                <button type="button" className="task-pick" {...(canPick ? { ...picks.press(mainOf(tasks, t).id, t.id), 'data-main': true, 'aria-describedby': 'file-how' } : { onClick: () => { copies.open(null); void select(t.id); } })} aria-keyshortcuts={canPick ? 'Delete' : undefined}>
                   {isVariant(t) ? (
                     <span className="n variant-n" aria-hidden="true">↳</span>
                   ) : (
@@ -2665,6 +2713,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   )}
                 </button>
                 )}
+                {canPick && !isVariant(t) && (canHover() || picks.sel.size > 0) && <PickBox id={t.id} name={t.title || 'Untitled task'} picks={picks} />}
                 {t.kind !== 'section' && !preview && !viewer && (
                   <span className="row-actions">
                     {!isFile && <><button type="button" className={'row-act' + (t.hidden ? ' on' : '')} title={t.hidden ? tr('Show to learners') : tr('Hide from learners')} aria-label={t.hidden ? tr('Show to learners') : tr('Hide from learners')} onClick={() => void closeTask(t, { hidden: !t.hidden })}>
@@ -2706,6 +2755,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </Fragment>))}
             {draftInList==='end'&&fileDraft&&<DraftLine draft={fileDraft}/>}
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={canMakeHere} ownAi={canPutText()} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
+            {/* What to do with the tasks chosen, over “Add a task”, so no row moves. In a long list it stays in view. */}
+            {canPick && picks.sel.size > 0 && <div className="ma-toolwrap task-picks">
+              <SelectionBar picks={picks}>
+                {!isFile && real.length > 0 && <BarButton icon="eye" label={hideWords} onClick={() => void hideChosen(!allHidden)} />}
+                <BarButton icon="duplicate" label="Duplicate" onClick={copyChosen} />
+                <BarButton icon="trash" label="Delete" onClick={() => void removeChosen()} />
+              </SelectionBar>
+            </div>}
           </nav>} settings={<>{/* The pane is closed: an element's small bar offers “Settings”, which opens it. */}<ElementPaneOpener open={settingsOpen && !panels.right && !panels.compact ? panels.toggleRight : null} floats={settingsEmpty && !panels.compact} />{callDocked && !popout && !phone ? <aside className="task-side live-panel rm-host" data-stage={callStage} aria-label="The call and live answers" ref={setCallPane} /> : liveReady && !(callDocked && phone && !popout) && (livePlace.page === 'window-note' ? <aside className="task-side live-panel live-popout-placeholder">{toolsInPane && classTools}<span className="live-popout-note"><b>{callDocked ? 'The call and live answers are in their own window.' : 'Live answers are in their own window.'}</b> Move it to your other screen. Put it back any time, and it opens here at the same place.</span><button type="button" className="btn small-btn" onClick={() => popout?.window.focus()}>Show the window</button><button type="button" className="btn small-btn" onClick={dock}>Put it back in the lesson</button></aside> : livePlace.page === 'share-note' ? <aside className="task-side live-panel live-popout-placeholder" aria-label="Live answers">{toolsInPane && classTools}<span className="live-popout-note"><b>Live answers are hidden while you share your screen.</b> Learners can’t see them. Open them in their own window to keep watching.</span><button type="button" className="btn small-btn" onClick={() => void popOut()}>Open in a separate window</button></aside> : livePlace.page === 'panel' ? livePanel : null)}
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
@@ -2907,7 +2964,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     end={sheetEdit ? <button type="button" className="btn small-btn" onClick={() => setSheetEdit(false)}>Expand page</button> : undefined}
                     focus={task.id}
                     onBlank={() => setSheetEdit(false)}
-                    onMove={(id, before) => void reorder(id, before ? tasks.findIndex((x) => x.id === before) : tasks.length)}
+                    onMove={(id, before) => void reorder([id], before ? tasks.findIndex((x) => x.id === before) : tasks.length)}
                     density={density}
                     onDensity={viewer ? undefined : chooseDensity}
                     onBreak={viewer ? undefined : setPaperBreak}

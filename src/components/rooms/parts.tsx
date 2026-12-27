@@ -1,3 +1,4 @@
+import { tipOf } from '../../lib/shortcuts';
 import { Component, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Avatar } from '../avatars';
@@ -95,8 +96,8 @@ export function CallControls({ s, call, onLeave, small, plain, record, more, can
   const share = canShare && !small && !!navigator.mediaDevices?.getDisplayMedia;
   return (
     <div className={'rm-ctl' + (small ? ' small' : '')} role="toolbar" aria-label="Call controls">
-      <button type="button" className={s.mic ? '' : 'off'} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? 'Microphone off (Ctrl D)' : 'Microphone on (Ctrl D)'} onClick={toggleMic}><Ic n={s.mic ? 'mic' : 'micOff'} s={z} /></button>
-      <button type="button" className={s.cam ? '' : small ? '' : 'off'} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={s.cam ? 'Camera off (Ctrl E)' : 'Camera on (Ctrl E)'} onClick={toggleCam}><Ic n={s.cam ? 'cam' : 'camOff'} s={z} /></button>
+      <button type="button" className={s.mic ? '' : 'off'} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'} onClick={toggleMic}><Ic n={s.mic ? 'mic' : 'micOff'} s={z} /></button>
+      <button type="button" className={s.cam ? '' : small ? '' : 'off'} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')} onClick={toggleCam}><Ic n={s.cam ? 'cam' : 'camOff'} s={z} /></button>
       {share && <button type="button" className={s.sharing ? 'on' : ''} aria-pressed={s.sharing} aria-label={s.sharing ? 'Stop sharing your screen' : 'Share your screen'} data-tip={s.sharing ? 'Stop sharing' : 'Share your screen'} onClick={toggleShare}><Ic n="share" s={z} /></button>}
       {extra}
       {/* Lesson recording mounts here: its button, beside the other call controls. */}

@@ -1,3 +1,4 @@
+import type { ShortcutId } from '../lib/shortcuts';
 import type { ReactNode } from 'react';
 import type { Box } from './placing';
 
@@ -34,7 +35,7 @@ export type Place = {
   /** The words being written about, before the comment is sent. `n` is new for each. */
   draft: { n: number; quote: string } | null; text: string; setText: (t: string) => void; send: (text: string) => void; cancel: () => void;
   /** Words are chosen and nothing is being written: the button to comment on them is shown beside this place. */
-  chosen: Box | null; begin: () => void;
+  chosen: Box | null; begin: () => void; /** The key that does it here, for its tip. */ beginKey?: ShortcutId;
   open: string | null; setOpen: (id: string | null) => void;
   /** Each line of its words on the screen; 'draft' for the ones being written about. */
   linesOf: (id: string) => Box[]; ground: () => Ground;
