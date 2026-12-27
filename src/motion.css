@@ -61,7 +61,7 @@ html:root :is(.set-toggle, .mode-switch, .pd-switch-k), html:root :is(.set-toggl
   html:root :is(.el-check, .check-row, .s2-check) > input[type='checkbox'] {
     --tick: var(--ink); --tick-on: var(--paper);
     appearance: none; -webkit-appearance: none; box-sizing: border-box; position: relative; flex: none; display: inline-grid; place-content: center; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0;
-    border: 1.5px solid color-mix(in srgb, var(--ink) 45%, var(--paper)); border-radius: 4px; background: var(--paper); cursor: pointer;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 65%, var(--paper)); border-radius: 4px; background: var(--paper); cursor: pointer;
     transition: background-color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move);
   }
   html:root .s2-check > input[type='checkbox'] { --tick: var(--accent-text); width: 18px; height: 18px; }

@@ -23,9 +23,9 @@ function pictureOf(el: HTMLElement, scrolled: At): { copy: HTMLElement; settle: 
     if (a instanceof HTMLInputElement && a.type !== 'file') { (b as HTMLInputElement).value = a.value; (b as HTMLInputElement).checked = a.checked; }
     else if (a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement) (b as HTMLSelectElement).value = a.value;
     else if (a instanceof HTMLCanvasElement && a.width && a.height) (b as HTMLCanvasElement).getContext('2d')?.drawImage(a, 0, 0);
-    // A name would join it to a group of radio buttons still on the page; an id would be found in place of the real one.
-    b.removeAttribute('name');
-    b.removeAttribute('id');
+    // A name would join it to a group of radio buttons still on the page; an id would be found in place of the real one,
+    // and so would a button that says it has a menu.
+    for (const x of ['name', 'id', 'aria-expanded', 'aria-haspopup', 'aria-controls']) b.removeAttribute(x);
   });
   copy.setAttribute('aria-hidden', 'true');
   copy.inert = true;
