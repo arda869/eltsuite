@@ -1,5 +1,5 @@
 import { full, short, stepsFor } from '../prizeRules';
-import { along, between, climber, HEAPS, piles } from '../prizeScene';
+import { along, between, climber, HEAPS, landed, piles } from '../prizeScene';
 import type { World } from '../world';
 import { friend } from './parts';
 import { C, scatter, shake, type Cutter, type Sheet } from './sheet';
@@ -31,8 +31,8 @@ export function ladder(s: Sheet): World {
       if (top) { if (next) s.put(s.label(full(p), 150, 40, { snug: true, most: 24, fill: C.yellow, sh: 2 }), x + 112, y - 28); return; }
       s.put(s.piece(['flag', p, got, next].join(), [-50, -66, 66, 14], (c) => { c.disc(0, 2, 15, C.kraft, 1, 8).strip('M0 0V-58', C.brick, 5, 1).cut('M0-62H78L66-44 78-26H0Z', got || next ? C.yellow : star ? C.lilac : C.cream, 1).words(short(p), star ? 26 : 32, -44, star ? 38 : 52, 28, { sans: true, most: 21, lines: 1 }); if (star) c.poly(STAR, C.hot, 0); }), x - 4, y, { size: next ? 0.86 + (calm ? 0 : Math.sin(now * 3) * 0.03) : 0.68 });
     });
-    const [x, y0] = between(place, v.on, v.falling ? 0 : -34), y = y0 - 40 - (calm || v.falling ? 0 : Math.abs(Math.sin(now * 2.6)) * 6);
-    s.put(s.piece('fox', [-100, -110, 100, 130], (c) => { friend(c, 'fox', 116); c.cut('M-48 52Q0 78 48 52L44 74Q0 96-44 74Z', C.teal, 1); }), x, y, { size: 0.36, turn: v.falling ? -0.25 : 0 });
+    const [x, y0] = between(place, v.on, v.falling ? 0 : -34), y = y0 - 40 + landed(v.land) * 26 - (calm || v.falling || v.held || v.out || v.land < 0.3 ? 0 : Math.abs(Math.sin(now * 2.6)) * 6);
+    s.put(s.piece('fox', [-100, -110, 100, 130], (c) => { friend(c, 'fox', 116); c.cut('M-48 52Q0 78 48 52L44 74Q0 96-44 74Z', C.teal, 1); }), x, y, { size: 0.36 * (1 - landed(v.land) * 0.6), turn: v.falling ? -0.25 : v.out ? -0.09 : 0 });
     if (v.money) s.put(s.label(full(v.money), 150, 44, { snug: true, most: 25, fill: C.yellow, sh: 2 }), x + 82, y - 8); if (v.won < 2) s.bits(x, y, v.won);
   } };
 }

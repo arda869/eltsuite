@@ -12,6 +12,10 @@ import type { TrackRef } from './trackStore';
 export type Draft = { id: string; uid: string; rec: string; at: number; title: string; project: Project; sounds: { id: string; name: string; len: number }[]; refs: TrackRef[]; rate: number };
 // A voice that is recorded but not sent yet (keptTakes.tsx), in the same place and for as long.
 export type KeptTake = { id: string; uid: string; where: string; at: number; name: string; blob: Blob; round?: number; start?: number; duration?: number; from?: number };
+// A listening or a song being made with AI (make/), in the same place and for as long: its words and choices, and beside
+// it each sound that was paid for, written once under what it was made from.
+export type KeptMake = { id: string; uid: string; kind: string; at: number; title: string; state: unknown };
+export type KeptSound = Blob | { samples: Float32Array; rate: number; transcript: string };
 export type DraftWork = Pick<Draft, 'title' | 'project' | 'refs' | 'rate'> & { sources: Record<string, Float32Array>; names: Record<string, string> };
 
 // Where drafts are kept: the browser's own database, or a stand-in for tests. A write that is refused throws.
@@ -23,12 +27,15 @@ export type DraftBox = {
 };
 
 export const KEEP_DAYS = 30;
-const D = 'draft|', S = 'sound|', V = 'take|';
+const D = 'draft|', S = 'sound|', V = 'take|', M = 'make|', P = 'paid|';
 const part = (s: string) => encodeURIComponent(s);
 const draftKey = (uid: string, rec: string, id: string) => D + [uid, rec, id].map(part).join('|');
 const soundKey = (uid: string, rec: string, id: string, src: string) => S + [uid, rec, id, src].map(part).join('|');
 
 const takeKey = (t: Pick<KeptTake, 'uid' | 'where' | 'id'>) => V + [t.uid, t.where, t.id].map(part).join('|');
+
+const makeKey = (m: Pick<KeptMake, 'uid' | 'kind' | 'id'>) => M + [m.uid, m.kind, m.id].map(part).join('|');
+const paidKey = (uid: string, id: string, what: string) => P + [uid, id, what].map(part).join('|');
 
 const to16 = (x: Float32Array) => {
   const out = new Int16Array(x.length);
@@ -54,7 +61,28 @@ export function draftStore(box: DraftBox) {
     await box.del(gone);
     gone.forEach((k) => written.delete(k));
   };
+  const dropMake = async (m: Pick<KeptMake, 'uid' | 'kind' | 'id'>) => {
+    const sounds = paidKey(m.uid, m.id, '');
+    await box.del((await box.keys()).filter((k) => k === makeKey(m) || k.startsWith(sounds)));
+  };
   return {
+    keepMake: (m: KeptMake) => box.put(makeKey(m), m),
+    dropMake,
+    // This teacher's unfinished listenings, or songs, newest first.
+    async makes(uid: string, kind: string): Promise<KeptMake[]> {
+      const from = M + part(uid) + '|' + part(kind) + '|';
+      const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(from)).map((k) => box.get(k)));
+      return (found.filter(Boolean) as KeptMake[]).sort((a, b) => b.at - a.at);
+    },
+    keepPaid: (uid: string, id: string, what: string, x: KeptSound) => box.put(paidKey(uid, id, what), x instanceof Blob ? x : { ...x, samples: to16(x.samples) }),
+    async paid(uid: string, id: string): Promise<Map<string, KeptSound>> {
+      const from = paidKey(uid, id, ''), out = new Map<string, KeptSound>();
+      for (const k of (await box.keys()).filter((x) => x.startsWith(from))) {
+        const x = await box.get(k) as Blob | { samples: Int16Array; rate: number; transcript: string } | undefined;
+        if (x) out.set(decodeURIComponent(k.slice(from.length)), x instanceof Blob ? x : { ...x, samples: from16(x.samples) });
+      }
+      return out;
+    },
     async save(d: Pick<Draft, 'uid' | 'rec' | 'id'>, w: DraftWork, now = Date.now()) {
       // Silence is made again when the draft is opened.
       const used = [...new Set(w.project.tracks.flatMap((t) => t.clips.map((c) => c.src)))].filter((s) => s !== 'silence' && w.sources[s]);
@@ -101,6 +129,11 @@ export function draftStore(box: DraftBox) {
         if (!t || now - t.at > KEEP_DAYS * 864e5) await box.del([k]);
         else takes++;
       }
+      for (const k of all.filter((x) => x.startsWith(M))) {
+        const m = (await box.get(k)) as KeptMake | undefined;
+        if (!m || now - m.at > KEEP_DAYS * 864e5) await (m ? dropMake(m) : box.del([k]));
+        else takes++;
+      }
       return takes + drafts.filter((d) => now - d.at <= KEEP_DAYS * 864e5).length;
     },
   };
@@ -142,9 +175,17 @@ export async function sweepDrafts() {
 
 // While an editor has a draft, no other tab offers it. The lock goes by itself when the tab closes.
 const lockName = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => 'elt-draft|' + draftKey(d.uid, d.rec, d.id);
-export function holdDraft(d: Pick<Draft, 'uid' | 'rec' | 'id'>): () => void {
+export const holdDraft = (d: Pick<Draft, 'uid' | 'rec' | 'id'>) => hold(lockName(d));
+export const holdMake = (m: Pick<KeptMake, 'uid' | 'kind' | 'id'>) => hold('elt-' + makeKey(m));
+export async function freeMakes(uid: string, kind: string): Promise<KeptMake[]> {
+  const all = await drafts.makes(uid, kind);
+  if (!all.length || !navigator.locks) return all;
+  const held = new Set((await navigator.locks.query()).held?.map((l) => l.name));
+  return all.filter((m) => !held.has('elt-' + makeKey(m)));
+}
+function hold(name: string): () => void {
   let freed = false, free = () => {};
-  if (navigator.locks) void navigator.locks.request(lockName(d), () => freed ? undefined : new Promise<void>((ok) => { free = ok; })).catch(() => {});
+  if (navigator.locks) void navigator.locks.request(name, () => freed ? undefined : new Promise<void>((ok) => { free = ok; })).catch(() => {});
   return () => { freed = true; free(); };
 }
 export async function freeDrafts(uid: string, rec: string): Promise<Draft[]> {

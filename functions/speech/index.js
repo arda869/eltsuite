@@ -17,11 +17,13 @@ export const recordingSpeech = onCall({ region: 'us-central1', secrets: [], maxI
   const uid = await authorizeTeacher(req);
   let request;
   try { request = validateSpeech(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
+  let charged = false; // said with a failure, so the page can say it too
   try {
     const model = await liveMediaModelFor('recording_speech', 'gpt-realtime-2.1-mini');
     if (request.expectedModel && request.expectedModel !== model) throw new HttpsError('failed-precondition', 'The voice model has changed. Reload the voice choices before creating this take.');
     await reserveSpeech(req.auth, 'speech');
+    charged = true;
     return await generateSpeech(undefined, request, { modelResolver: async () => model });
   }
-  catch (e) { if (e instanceof HttpsError) throw e; throw new HttpsError(e.code === 'speech-route-changed' ? 'failed-precondition' : 'unavailable', e.message); }
+  catch (e) { if (e instanceof HttpsError) throw e; throw new HttpsError(e.code === 'speech-route-changed' ? 'failed-precondition' : 'unavailable', e.message, { charged }); }
 });

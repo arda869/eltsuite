@@ -71,7 +71,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
     api.hits(boards.flatMap((b, l) => {
       const a = answers[l]; if (!a) return [];
       const s = b.g.scale.x, [w, h] = dress.size, p = stage.place(new T.Vector3(b.g.position.x - (w * s) / 2, b.g.position.y + (h * s) / 2, b.g.position.z)), q = stage.place(new T.Vector3(b.g.position.x + (w * s) / 2, b.g.position.y - (h * s) / 2, b.g.position.z));
-      return [{ id: 'l' + l, label: a.w, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, w: q.x - p.x, h: Math.max(0.2, q.y - p.y), key: String(l + 1) }];
+      return [{ id: 'l' + l, label: a.w, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, w: q.x - p.x, h: Math.max(0.2, q.y - p.y), key: String(l + 1), body: b.g }];
     }));
   };
   const settle = (l: Lane) => { told = true; through = l; api.reply(`g:${l}:${stars}`); };

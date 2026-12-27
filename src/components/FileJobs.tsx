@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { clearJobs, jobsTitle, running, useJobs, type Job } from '../lib/fileJobs';
 import { Chevron } from './Chevron';
+import { useCloseGuard } from './SaveState';
 import { UiIcon } from './UiIcon';
 import './file-jobs.css';
 
@@ -27,6 +28,8 @@ function Mark({ j }: { j: Job }) {
 export function FileJobs() {
   const jobs = useJobs(), [small, setSmall] = useState(false), [near, setNear] = useState(false);
   const busy = jobs.some(running), bad = jobs.some((j) => j.state === 'failed');
+  // A file still on its way up would be lost with the window: the browser asks first.
+  useCloseGuard(jobs.some((j) => j.way === 'up' && running(j)));
   useEffect(() => { if (bad) setSmall(false); }, [bad]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;

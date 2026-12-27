@@ -52,8 +52,9 @@ export const lyricsView = value => {
 };
 
 export const dialogueView = speakers => {
-  const names = new Map(speakers.map(s => [s.id, s.name]));
   return value => {
+    // A script can name its people itself; until it has, each goes by the name they were given.
+    const names = new Map(speakers.map(s => [s.id, text(list(value.people).find(p => p.id === s.id)?.name) || s.name]));
     const said = list(value.lines).filter(l => names.has(l.speaker) && text(l.text));
     return said.length ? page('', [{ title: '', content: { type: 'doc', content: said.map(l => line(strong(names.get(l.speaker) + ': '), words(text(l.text)))) } }]) : null;
   };

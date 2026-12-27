@@ -34,6 +34,7 @@ import { answersHidden, longerParagraph, questionSettings, searchMovesPages } fr
 import { boxDrawn } from './pdf-box-drawn.mjs';
 import { boxesOnGaps, gapsToLesson, learnersOnPdf } from './pdf-answers.mjs';
 import {chooseSelect} from './select.mjs';
+import {maker,main,line as makerLine,lineSettings,ownScript,ownLyrics,choose as makerChoose,more as makerMore,listening as makerListen,plays as makerPlays} from './makers.mjs';
 import {neverLost,invitation,uploadKept,controlsInReach,replacing,wav} from './recording-editor.mjs';
 import { fromTask, keepsItself, notKept, twoPlaces } from './recording-keeps.mjs';
 import { atThePlayhead, keyboardOnly, quickEdits, takes } from './recording-everyday.mjs';
@@ -46,6 +47,7 @@ import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
+import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
@@ -280,11 +282,11 @@ const savedFigures = (s) => s.p.evaluate(({ classId, itemId }) => (JSON.parse(lo
 
 async function openRecordingComposer(page, name) {
   // An empty recording offers both on its start screen; after that they are in the Add menu.
-  const start = page.getByRole('button', { name: name === 'Make song' ? 'Make a song' : name, exact: true }), add = page.getByRole('menuitem', { name: 'Add', exact: true });
+  const start = page.getByRole('button', { name, exact: true }), add = page.getByRole('menuitem', { name: 'Add', exact: true });
   await start.or(add).first().waitFor();
   if (await start.count()) return start.click();
   await add.click();
-  await page.getByRole('menuitem', { name: name === 'Make song' ? 'Song…' : 'Speech…', exact: true }).click();
+  await page.getByRole('menuitem', { name: name + '…', exact: true }).click();
 }
 async function axe(p, name, out) {
   if (!A11Y) return;
@@ -303,6 +305,7 @@ async function axe(p, name, out) {
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
+  ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
   'Wishes: deleting a Hub resource preserves its editions and other number claims': async b => {
@@ -5310,15 +5313,15 @@ const J = {
     const reopened=async()=>{await s.p.getByLabel('Backing volume',{exact:true}).waitFor({timeout:60000}).catch(async()=>{await s.p.screenshot({path:'outputs/song-stems-reopen-failure.png'});throw Error('Reopen failed at '+s.p.url()+'\n'+s.errors.join('\n')+'\nPending: '+[...pendingRequests].join(' ')+'\nDOM: '+(await s.p.locator('#root').innerHTML()).slice(0,1400));});};
     // Set before the page starts, so the first tracks are already slow.
     await s.p.addInitScript(()=>sessionStorage.setItem('mockStemDelayMs','1800'));await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher&savedStudio');
-    await openRecordingComposer(s.p, 'Make song');const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
-    await d.getByRole('radio',{name:'Adults',exact:true}).check();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('radio',{name:'30 seconds',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Lyrics',{exact:true}).fill('Hello, hello, sing with me.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await returnDuringAi(s.p,'Classroom song');
-    await d.getByText(/Preparing sing-along tracks/).waitFor();if(await d.getByRole('button',{name:'Add song to timeline'}).isEnabled())throw Error('Add should explain why tracks are not ready');
-    await d.getByRole('button',{name:'Sing-along · no vocals',exact:true}).click();const audio=d.locator('audio');
-    await audio.evaluate(el=>el.play());await s.p.waitForFunction(()=>document.querySelector('.song-dialog audio')?.currentTime>.1);await audio.evaluate(el=>el.pause());
+    await openRecordingComposer(s.p, 'Make a song');const d=maker(s.p,'Make a song');
+    await d.waitFor();await makerChoose(s.p,d,'Music style','Pop');await makerChoose(s.p,d,'Length','30 seconds');
+    await ownLyrics(d,'Hello, hello, sing with me.');await main(d,'Make the song').click();await returnDuringAi(s.p,'Your song');
+    await d.getByText(/Making the sing-along/).first().waitFor();if(await main(d,'Add to the recording').isEnabled())throw Error('Add should wait until the tracks are ready');
+    await d.getByText('Wait for the sing-along, or go on without it.',{exact:true}).waitFor();
+    await d.getByRole('button',{name:'Sing-along',exact:true}).click();await makerPlays(s.p,d);
     await s.p.setViewportSize({width:390,height:844});if(await d.evaluate(el=>el.scrollWidth>el.clientWidth+2))throw Error('Sing-along controls overflow on mobile');await axe(s.p,'Song stems phone preview',A11Y_FOUND);await s.p.setViewportSize({width:1300,height:900});
     await axe(s.p,'Song stems preview',A11Y_FOUND);if(process.env.SONG_STEMS_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_STEMS_SCREENSHOT});
-    await d.getByRole('button',{name:'Vocals only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await d.getByRole('button',{name:'Add song to timeline'}).click();await d.waitFor({state:'hidden'});
+    await d.getByRole('button',{name:'Singing only',exact:true}).click();await d.getByRole('button',{name:'Full song',exact:true}).click();await main(d,'Add to the recording').click();await d.waitFor({state:'hidden'});
     await s.p.getByRole('button',{name:'Mute Vocals',exact:true}).click();if(await s.p.getByRole('button',{name:'Mute Vocals'}).getAttribute('aria-pressed')!=='true')throw Error('Vocal mute failed');if(await s.p.locator('.sx-tname',{hasText:'Speaker 1'}).count())throw Error('The empty track a recording starts with stayed beside the song');
     // It is in My Files before it has a name; its two parts take the name it is given.
     await s.p.waitForFunction(()=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.includes('/media/')&&v.stems));
@@ -5390,54 +5393,58 @@ const J = {
   'Songs: topic-only lyric drafting and non-blocking AI activity': async(b)=>{const s=await session(b);await backgroundSongAudit(s,BASE,A11Y_FOUND,axe);return s;},
   'Songs: lesson-linked brief, music styles, exact lyrics and timeline': async (b) => {
     const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Make song');
-    const d=s.p.getByRole('dialog',{name:'Make a song for your class'});
-    await d.getByRole('radio',{name:'Young learners',exact:true}).check();
+    await openRecordingComposer(s.p, 'Make a song');
+    const d=maker(s.p,'Make a song');await d.waitFor();
     if(await d.getByRole('textbox',{name:'Language',exact:true}).count())throw Error('Language should be fixed to English');
     const names=await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));return {className:fs['classes/'+classId].name,title:fs['classes/'+classId+'/items/'+itemId].title};},s.demo);
-    await d.getByRole('button',{name:'Class',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(names.className)}).click();
-    await d.getByRole('button',{name:'Lesson',exact:true}).click();await s.p.getByRole('option',{name:names.title,exact:true}).click();
-    await d.locator('.song-linked').waitFor();
+    await d.getByRole('button',{name:'Who is it for?',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(names.className)}).click();
+    await makerMore(d);await makerChoose(s.p,d,'Lesson',names.title);
     if(process.env.SONG_LESSON_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_LESSON_SCREENSHOT});
     await axe(s.p,'Song learners and linked lesson',A11Y_FOUND);
-    await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Acoustic',exact:true}).check();await d.getByRole('radio',{name:'30 seconds',exact:true}).check();
+    await makerChoose(s.p,d,'Music style','Acoustic');await makerChoose(s.p,d,'Length','30 seconds');
     if(process.env.SONG_MUSIC_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_MUSIC_SCREENSHOT});
-    await axe(s.p,'Song music style cards',A11Y_FOUND);
-    await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('Song title',{exact:true}).fill('Morning song');
-    const words='  Wake up!\nWake up!\nLet’s go.  ';await d.getByLabel('Lyrics',{exact:true}).fill(words);
-    if(await d.getByRole('button',{name:'Make song',exact:true}).isEnabled())throw Error('Song started before lyric approval');
-    await d.getByText('Help me write the lyrics',{exact:true}).click();if(!await d.getByRole('button',{name:'Draft lyrics',exact:true}).isEnabled())throw Error('A linked lesson should be sufficient to draft lyrics');await d.getByRole('button',{name:'Draft lyrics',exact:true}).click();await reviewAi(s.p,'Classroom song');
-    await d.getByRole('button',{name:'Use these lyrics',exact:true}).waitFor();
+    await axe(s.p,'Song music style',A11Y_FOUND);
+    // Their own words first, then a draft from the lesson: the draft takes their place and theirs can be put back.
+    const words='  Wake up!\nWake up!\nLet’s go.  ',lyrics=d.getByRole('textbox',{name:'Lyrics',exact:true});
+    await ownLyrics(d,words);await d.getByRole('textbox',{name:'Title',exact:true}).fill('Morning song');
+    await d.getByRole('button',{name:'Topic, done',exact:true}).click();await d.getByRole('button',{name:'Write it with AI',exact:true}).click();
+    if(!await main(d,'Write the lyrics').isEnabled())throw Error('A linked lesson should be sufficient to write lyrics');await main(d,'Write the lyrics').click();await reviewAi(s.p,'Your song');
+    await d.getByRole('button',{name:'Put the last ones back',exact:true}).waitFor();
     const lyricRequest=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));
     if(lyricRequest.brief.lesson.classId!==s.demo.classId||lyricRequest.brief.lesson.itemId!==s.demo.itemId||lyricRequest.brief.language!=='English')throw Error('Lesson link did not reach lyric drafting');
-    if(await d.getByLabel('Lyrics',{exact:true}).inputValue()!==words)throw Error('AI replaced lyrics before teacher review');
-    await d.getByRole('button',{name:'Keep my current lyrics',exact:true}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();
-    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Pop',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    if(await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').isChecked())throw Error('Approval did not reset after a music change');
-    await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();
+    if(await lyrics.inputValue()===words)throw Error('The new words did not come');
+    await d.getByRole('button',{name:'Put the last ones back',exact:true}).click();if(await lyrics.inputValue()!==words)throw Error('The teacher’s own words did not come back');
+    await makerChoose(s.p,d,'Music style','Pop');
     if(/ChatGPT|Google|Lyria|OpenAI/.test(await d.innerText()))throw Error('Provider names leaked into song creation');
-    if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song lyric approval',A11Y_FOUND);
-    await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
-    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true)throw Error('Approved lyrics changed');
-    await d.getByRole('button',{name:'Add song to timeline',exact:true}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('tab',{name:'Script',exact:true}).click();await see(s.p,'textarea[aria-label^="Script at"]','song script');
+    if(process.env.SONG_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_SCREENSHOT});await axe(s.p,'Song words',A11Y_FOUND);
+    if((await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')))).name!=='recordingLyrics')throw Error('A song was made before the teacher pressed Make the song');
+    await main(d,'Make the song').click();await reviewAi(s.p,'Your song');await d.locator('.mp-play').waitFor();
+    const request=await s.p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')));if(request.name!=='recordingSong'||request.brief.lyrics!==words||request.approved!==true||!/^Pop/.test(request.brief.style))throw Error('The words the teacher read were changed');
+    await d.locator('button:not(:disabled)',{hasText:'Add to the recording'}).click();await d.waitFor({state:'hidden'});await s.p.getByRole('tab',{name:'Script',exact:true}).click();await see(s.p,'textarea[aria-label^="Script at"]','song script');
     const scriptLines=await s.p.locator('textarea[aria-label^="Script at"]').evaluateAll(els=>els.map(el=>el.value));
     if(scriptLines.join('\n')!==words.trim())throw Error('Timeline lost the lyric lines');return s;
   },
   'Songs: failures preserve words, completed previews recover and phone layout fits': async (b) => {
-    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Make song');let d=s.p.getByRole('dialog',{name:'Make a song for your class'});
-    await d.getByRole('radio',{name:'Adults',exact:true}).check();
+    const s=await session(b);await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');await openRecordingComposer(s.p, 'Make a song');let d=maker(s.p,'Make a song');await d.waitFor();
     const unavailable=await s.p.evaluate(({classId,itemId})=>{const fs=JSON.parse(localStorage.getItem('mockfs'));sessionStorage.setItem('mockSongLessonFailure','1');return {className:fs['classes/'+classId].name,title:fs['classes/'+classId+'/items/'+itemId].title};},s.demo);
-    await d.getByRole('button',{name:'Class',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(unavailable.className)}).click();await d.getByRole('button',{name:'Lesson',exact:true}).click();await s.p.getByRole('option',{name:unavailable.title,exact:true}).click();await d.getByRole('alert').waitFor();
-    if(await d.getByRole('button',{name:'Next: music'}).isEnabled())throw Error('An unresolved lesson error can strand the later steps');
-    await d.getByRole('button',{name:'Continue without a lesson'}).click();await d.getByRole('button',{name:'Next: music'}).click();await d.getByRole('radio',{name:'Custom style',exact:true}).check();await d.getByLabel('Custom music style',{exact:true}).fill('FAIL_TEST');await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await d.getByLabel('Song title',{exact:true}).fill('Travel song');await d.getByLabel('Lyrics',{exact:true}).fill('Where shall we go?\nTake a train.');await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.getByRole('alert').waitFor();
-    if(await d.getByLabel('Lyrics',{exact:true}).inputValue()!=='Where shall we go?\nTake a train.')throw Error('Failure lost lyrics');
-    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByLabel('Custom music style',{exact:true}).fill('Jazz');await d.getByRole('button',{name:'Next: lyrics'}).click();await d.getByLabel('I’ve reviewed the lyrics. Use these exact words.').check();await d.getByRole('button',{name:'Make song',exact:true}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
-    await s.p.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('ll.songDraft:')&&JSON.parse(sessionStorage.getItem(k)).savedSong));
-    await d.getByRole('button',{name:'Back',exact:true}).click();await d.getByRole('radio',{name:'Folk',exact:true}).check();await d.getByRole('button',{name:'Next: lyrics'}).click();
-    await s.p.reload();await openRecordingComposer(s.p, 'Make song');d=s.p.getByRole('dialog',{name:'Make a song for your class'});await d.getByRole('button',{name:'Get my song back'}).click();await reviewAi(s.p,'Classroom song');await d.locator('audio').waitFor();
-    if(!await d.locator('.song-brief-strip').getByText('Folk',{exact:true}).count())throw Error('Recovery overwrote a newer brief');
-    await d.getByRole('button',{name:'Use this song’s settings'}).click();await d.getByRole('button',{name:'Back',exact:true}).click();if(await d.getByLabel('Custom music style',{exact:true}).inputValue()!=='Jazz')throw Error('Preview settings were not restored');
+    await d.getByRole('button',{name:'Who is it for?',exact:true}).click();await s.p.getByRole('option',{name:new RegExp(unavailable.className)}).click();await makerMore(d);await makerChoose(s.p,d,'Lesson',unavailable.title);
+    await d.getByRole('alert').filter({hasText:'We couldn’t open that lesson.'}).waitFor();if(!/Any lesson/.test(await d.getByRole('button',{name:'Lesson',exact:true}).innerText()))throw Error('A lesson that can’t be opened stays chosen');
+    await makerChoose(s.p,d,'Music style','Your own style');await d.getByRole('textbox',{name:'Your own style',exact:true}).fill('FAIL_TEST');
+    const lyrics=()=>d.getByRole('textbox',{name:'Lyrics',exact:true}),jobs=()=>s.p.evaluate(()=>Object.values(JSON.parse(sessionStorage.getItem('mockSongs')||'{}')).filter(j=>j.kind==='song').length);
+    await ownLyrics(d,'Where shall we go?\nTake a train.');await d.getByRole('textbox',{name:'Title',exact:true}).fill('Travel song');await main(d,'Make the song').click();await reviewAi(s.p,'Your song');await d.getByRole('alert').waitFor();
+    if(!/No credit was used\./.test(await d.getByRole('alert').innerText()))throw Error('It doesn’t say whether a credit was used');
+    if(await lyrics().inputValue()!=='Where shall we go?\nTake a train.')throw Error('Failure lost lyrics');
+    await d.getByRole('textbox',{name:'Your own style',exact:true}).fill('Jazz');await main(d,'Make the song').click();await reviewAi(s.p,'Your song');await d.locator('.mp-play').waitFor();
+    // Newer settings, then the tab is closed: both are there afterwards, the song free.
+    await d.getByRole('button',{name:'Words, done',exact:true}).click();await makerChoose(s.p,d,'Music style','Folk');await s.p.waitForTimeout(1500);
+    await s.p.reload();await openRecordingComposer(s.p, 'Make a song');d=maker(s.p,'Make a song');await d.getByRole('button',{name:/^Carry on with “Travel song”/}).click();
+    await lyrics().waitFor();if(!/Folk/.test(await d.getByRole('button',{name:'Music style',exact:true}).innerText()))throw Error('Coming back lost the newer settings');
+    await d.getByRole('button',{name:'Listen',exact:true}).click();await d.locator('.mp-play').waitFor();if(await jobs()!==1)throw Error('The song was made again');
+    await d.getByRole('button',{name:'Use this song’s words and settings again',exact:true}).click();await d.getByRole('button',{name:'Words, done',exact:true}).click();if(await d.getByRole('textbox',{name:'Your own style',exact:true}).inputValue()!=='Jazz')throw Error('The song’s own settings were not restored');
+    // Closed while the song is being made: it is looked up again, never made twice.
+    await s.p.evaluate(()=>sessionStorage.setItem('mockSongDelayMs','1500'));await d.getByRole('button',{name:'Listen',exact:true}).click();await d.getByRole('button',{name:'Make another version',exact:true}).click();await s.p.waitForTimeout(3000);await s.p.reload();
+    await openRecordingComposer(s.p, 'Make a song');d=maker(s.p,'Make a song');await d.getByRole('button',{name:/^Carry on with “Travel song”/}).click();await d.locator('.mp-play').waitFor();if(await jobs()!==2)throw Error('A song that was on its way was asked for again');
+    await d.getByRole('button',{name:'Version',exact:true}).waitFor();
     await s.p.setViewportSize({width:390,height:844});await s.p.evaluate(()=>document.documentElement.dataset.theme='dark');
     if(await d.evaluate(el=>el.scrollWidth>el.clientWidth+2))throw Error('Song creator overflows on phone');await axe(s.p,'Song music on phone in dark mode',A11Y_FOUND);
     if(process.env.SONG_MOBILE_SCREENSHOT)await s.p.screenshot({path:process.env.SONG_MOBILE_SCREENSHOT});return s;
@@ -5454,21 +5461,23 @@ const J = {
     await voiceFile.setFiles({name:'Marin sample.wav',mimeType:'audio/wav',buffer:wav});
     await see(s.p,'.vp-row:has-text("Marin sample.wav") button:has-text("Listen")','the sample, with Listen',45000).catch(async e=>{throw Error(e.message+' '+(await s.p.locator('body').innerText()).slice(-2000)+' '+s.errors.join(';'));});
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Make speech');
-    await s.p.getByRole('button',{name:'Preview voice for Speaker A',exact:true}).click();
-    await see(s.p,'text=■ Stop','saved voice playback');
-    await s.p.getByRole('button',{name:'Speaker 1 accent'}).waitFor();
-    await s.p.getByLabel('Dialogue line 1',{exact:true}).fill('First take.');
-    await s.p.getByLabel('Dialogue line 1',{exact:true}).press('End');await s.p.getByLabel('Dialogue line 1',{exact:true}).press('Enter');
-    await s.p.getByLabel('Dialogue line 2',{exact:true}).fill('(laughs) Second take.');
-    await s.p.getByRole('button',{name:'Move line 2. Use Arrow Up or Arrow Down to reorder.',exact:true}).press('ArrowUp');
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='(laughs) Second take.',{},{timeout:5000});
-    if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='First take.')throw Error('Keyboard reorder lost the other line');
-    await s.p.locator('.speech-drag').first().dragTo(s.p.locator('.speech-drag').nth(1), { steps: 12 });
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Dialogue line 1"]')?.value==='First take.',{},{timeout:5000});
-    if(await s.p.getByLabel('Dialogue line 2',{exact:true}).inputValue()!=='(laughs) Second take.')throw Error('Drag reorder lost the other line');
-    await s.p.getByRole('button',{name:'Make the voice for line 1',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
-    await s.p.getByRole('button',{name:'Listen to line 1',exact:true}).click();
+    await openRecordingComposer(s.p, 'Make a listening');const d=maker(s.p,'Make a listening');
+    await ownScript(d,'');
+    await d.getByRole('button',{name:'Hear Speaker A’s voice',exact:true}).click();
+    await d.getByRole('button',{name:'Stop Speaker A’s voice',exact:true}).waitFor({timeout:15000});
+    await d.getByRole('button',{name:'Change Speaker A',exact:true}).click();await d.getByRole('button',{name:'Speaker A: accent',exact:true}).waitFor();
+    const one=makerLine(d,1),two=makerLine(d,2);
+    await one.fill('First take.');await one.press('End');await one.press('Enter');
+    await two.fill('(laughs) Second take.');await two.press('Alt+ArrowUp');
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Line 1"]')?.value==='(laughs) Second take.',{},{timeout:5000});
+    if(await two.inputValue()!=='First take.')throw Error('Keyboard reorder lost the other line');
+    await lineSettings(d,1).dragTo(lineSettings(d,2), { steps: 12 });
+    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Line 1"]')?.value==='First take.',{},{timeout:5000});
+    if(await two.inputValue()!=='(laughs) Second take.')throw Error('Drag reorder lost the other line');
+    await lineSettings(d,2).click();await main(d,'Move up').click();if(await one.inputValue()!=='(laughs) Second take.')throw Error('Move up didn’t');await main(d,'Move down').click();
+    await lineSettings(d,1).click();await main(d,'Hear this line').click();
+    await d.getByRole('button',{name:/^(Play|Stop) line 1$/}).waitFor();
+    if(await s.p.evaluate(()=>Number(localStorage.getItem('mockVoiceCallCount')))!==1)throw Error('Hearing one line made more than one voice');
     await axe(s.p,'Dialogue take table',A11Y_FOUND);
     return s;
   },
@@ -5480,49 +5489,47 @@ const J = {
     let providerPreviews = 0;
     await s.p.route('https://voices.example.test/alex.mp3', route => { providerPreviews++; return route.fulfill({ contentType: 'audio/wav', body: wav }); });
     await s.p.goto(BASE + '/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Make speech');
+    await openRecordingComposer(s.p, 'Make a listening');
+    const d = maker(s.p, 'Make a listening'), calls = () => s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0));
+    await ownScript(d, 'Speaker A: (whispers) Hello there.');
     // The window never names the service behind the voices: the voices themselves show which one it is.
-    const voiceShown = (name, what) => s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).filter({ hasText: name }).waitFor({ timeout: 15000 }).catch(() => { throw Error(what); });
+    const person = d.getByRole('group', { name: 'Speaker A', exact: true }), voiceShown = (name, what) => person.locator('small').filter({ hasText: name }).waitFor({ timeout: 15000 }).catch(() => { throw Error(what); });
     await voiceShown('Alex', 'The configured service’s voices did not load');
-    if (/ElevenLabs|OpenAI|Google/.test(await s.p.locator('.speech-dialog:not(.song-dialog)').innerText())) throw Error('The window names the service behind the voices');
-    if (!await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText().then(text => text.includes('Alex'))) throw Error('The provider’s actual voice name is missing');
-    if (await s.p.getByLabel('Speaker 1 native accent', { exact: true }).inputValue() !== 'British') throw Error('The native voice accent is missing');
-    if (await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).count()) throw Error('ElevenLabs must not offer unsupported accent overrides');
-    await s.p.getByRole('button', { name: 'Preview voice for Speaker A', exact: true }).click();
-    await s.p.waitForFunction(() => !document.querySelector('.speech-voice-preview')?.disabled);
+    if (/ElevenLabs|OpenAI|Google/.test(await d.innerText())) throw Error('The window names the service behind the voices');
+    await d.getByRole('button', { name: 'Change Speaker A', exact: true }).click();
+    await person.getByText('Accent: British', { exact: true }).waitFor();
+    if (await d.getByRole('button', { name: 'Speaker A: accent', exact: true }).count()) throw Error('A voice with its own accent must not offer another');
+    await d.getByRole('button', { name: 'Hear Speaker A’s voice', exact: true }).click();
+    await d.getByRole('button', { name: 'Hear Speaker A’s voice', exact: true }).waitFor();
     if (providerPreviews !== 1) throw Error('The preview must use the actual provider sample');
-    if (await s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0)) !== 0) throw Error('Preview must not generate paid speech');
-    await s.p.getByLabel('Dialogue line 1', { exact: true }).fill('(whispers) Hello there.');
-    await s.p.locator('.speech-line-settings summary').first().click();
-    if (!await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled()) throw Error('Unsupported delivery controls must be disabled');
-    await s.p.getByRole('button', { name: 'Make the voice for line 1', exact: true }).click();
-    await reviewAi(s.p, 'Speech and dialogue');
-    await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
+    if (await calls() !== 0) throw Error('Preview must not generate paid speech');
+    await lineSettings(d, 1).click();
+    if (await d.getByRole('button', { name: 'How to say it', exact: true }).count()) throw Error('Delivery is offered by voices that can’t follow it');
+    await main(d, 'Hear this line').click();
+    await d.getByRole('button', { name: /^(Play|Stop) line 1$/ }).waitFor();
     const request = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
     if (request.voice !== 'elevenlabs:fixture-voice-a' || request.expectedModel !== 'eleven_multilingual_v2' || request.text !== 'Hello there.' || request.accent || request.direction) throw Error('Speech used a remapped voice or unsupported directions: ' + JSON.stringify(request));
+    await main(d, 'All settings').click();
     await s.p.evaluate(() => { localStorage.setItem('mockVoiceOptionsError', '1'); window.dispatchEvent(new Event('focus')); });
     await see(s.p, 'text=Voice catalogue temporarily unavailable.', 'a voice refresh error');
-    if (await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Add to timeline', exact: true }).isDisabled()) throw Error('Finished audio must remain reusable when voice discovery fails');
+    if (await d.getByRole('button', { name: /^(Play|Stop) line 1$/ }).isDisabled() || await main(d, 'Listen to it').isDisabled()) throw Error('Finished audio must remain reusable when voice discovery fails');
     await s.p.evaluate(() => { localStorage.removeItem('mockVoiceOptionsError'); localStorage.setItem('mockSpeechModel', 'gpt-realtime-2.1-mini'); window.dispatchEvent(new Event('focus')); });
     await voiceShown('Marin', 'A changed service’s voices were not refreshed');
-    if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
-    if (!await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).isDisabled()) throw Error('An old provider take must not be marked ready for the new model');
-    await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).waitFor();
+    if (await makerLine(d, 1).inputValue() !== '(whispers) Hello there.') throw Error('Changing provider lost the script');
+    if (await d.getByRole('button', { name: /^(Play|Stop) line 1$/ }).count()) throw Error('A voice from before must not count as ready for the new voices');
+    await d.getByRole('button', { name: 'Change Speaker A', exact: true }).click(); await d.getByRole('button', { name: 'Speaker A: accent', exact: true }).waitFor();
     await s.p.evaluate(() => { localStorage.setItem('mockSpeechModel', 'gemini-3.8-flash-tts'); window.dispatchEvent(new Event('focus')); });
     await voiceShown('Kore', 'The third service’s own voices did not load');
-    if (!(await s.p.getByRole('button', { name: 'Speaker 1 voice', exact: true }).innerText()).includes('Kore')) throw Error('Google must expose its actual voice names');
-    if (!await s.p.getByRole('button', { name: 'Preview voice for Speaker A', exact: true }).isDisabled()) throw Error('A Google voice without a real sample must not play an OpenAI preview');
-    if (await s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }).isDisabled() || await s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }).isDisabled()) throw Error('Google voices must retain their supported performance controls');
-    if (await s.p.getByLabel('Dialogue line 1', { exact: true }).inputValue() !== '(whispers) Hello there.') throw Error('Changing to Google lost the script');
-    if (await s.p.evaluate(() => Number(localStorage.getItem('mockVoiceCallCount') || 0)) !== 1) throw Error('Provider changes must not generate paid speech');
-    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Line 1 delivery', exact: true }), 'Whisper');
-    await chooseSelect(s.p, s.p.getByRole('button', { name: 'Speaker 1 accent', exact: true }), 'British (southern England)');
-    await s.p.getByRole('button', { name: 'Make line 1 again', exact: true }).click();
-    await reviewAi(s.p, 'Speech and dialogue');
-    await s.p.getByRole('button', { name: 'Listen to line 1', exact: true }).waitFor();
+    if (!await d.getByRole('button', { name: 'Hear Speaker A’s voice', exact: true }).isDisabled()) throw Error('A voice without a real sample must not play another one');
+    if (await makerLine(d, 1).inputValue() !== '(whispers) Hello there.') throw Error('Another change lost the script');
+    if (await calls() !== 1) throw Error('Provider changes must not generate paid speech');
+    await makerChoose(s.p, d, 'Speaker A: accent', 'British (southern England)');
+    await lineSettings(d, 1).click(); await makerChoose(s.p, d, 'How to say it', 'Whisper');
+    await main(d, 'Hear this line').click();
+    await d.getByRole('button', { name: /^(Play|Stop) line 1$/ }).waitFor();
     const googleRequest = await s.p.evaluate(() => JSON.parse(localStorage.getItem('mockSpeechRequest')));
-    if (googleRequest.voice !== 'google:Kore' || googleRequest.expectedModel !== 'gemini-3.8-flash-tts' || !googleRequest.accent || !googleRequest.direction) throw Error('Google speech lost its native voice or supported performance controls');
-    if (await s.p.getByText('What was spoken', { exact: false }).count()) throw Error('Google audio without independent transcription must not invent a transcript');
+    if (googleRequest.voice !== 'google:Kore' || googleRequest.expectedModel !== 'gemini-3.8-flash-tts' || !googleRequest.accent || !googleRequest.direction) throw Error('Speech lost its native voice or supported performance controls');
+    if (await d.getByText('What was said', { exact: false }).count()) throw Error('Audio without its own transcript must not invent one');
     await axe(s.p, 'Routed speech voices', A11Y_FOUND);
     return s;
   },
@@ -5719,20 +5726,17 @@ const J = {
     await s.p.locator('.speak-class').getByRole('button',{name:'See learners',exact:true}).waitFor();
     await axe(s.p,'Speaking teacher setup',A11Y_FOUND);
     await s.p.goto(BASE+'/test/speech/fixture.html?as=teacher');
-    await openRecordingComposer(s.p, 'Make speech');
-    await s.p.getByRole('button',{name:'+ Add speaker',exact:true}).click();
-    await s.p.getByRole('button',{name:'Preview voice for Speaker C',exact:true}).click();
-    await s.p.getByLabel('Dialogue line 1',{exact:true}).fill('(hesitates) Is it Friday?');
-    await s.p.getByLabel('Dialogue line 1',{exact:true}).press('End');await s.p.getByLabel('Dialogue line 1',{exact:true}).press('Enter');
-    await s.p.getByLabel('Dialogue line 2',{exact:true}).fill('(laughs) Yes, Friday.');
-    await s.p.getByLabel('Dialogue line 2',{exact:true}).press('End');await s.p.getByLabel('Dialogue line 2',{exact:true}).press('Enter');
-    await s.p.getByLabel('Dialogue line 3',{exact:true}).fill('See you there.');
-    await s.p.getByLabel('Line 3 speaker',{exact:true}).click();
-    await s.p.getByRole('option',{name:'Speaker C',exact:true}).click();
-    await s.p.getByRole('button',{name:'Make the audio',exact:true}).click();await reviewAi(s.p,'Speech and dialogue');
-    await s.p.getByRole('button',{name:'Add to timeline',exact:true}).waitFor({state:'visible'});
-    await axe(s.p,'Dialogue composer',A11Y_FOUND);
-    await s.p.getByRole('button',{name:'Add to timeline',exact:true}).click();
+    await openRecordingComposer(s.p, 'Make a listening');const d=maker(s.p,'Make a listening');
+    await ownScript(d,'Speaker A: (hesitates) Is it Friday?\nSpeaker B: (laughs) Yes, Friday.');
+    await d.getByRole('button',{name:'Add a person',exact:true}).click();
+    await d.getByRole('button',{name:'Hear Speaker C’s voice',exact:true}).click();
+    await makerLine(d,2).press('End');await makerLine(d,2).press('Enter');
+    await makerLine(d,3).fill('See you there.');
+    await lineSettings(d,3).click();await makerChoose(s.p,d,'Who says it','Speaker C');
+    await axe(s.p,'Listening words, one line',A11Y_FOUND);
+    await main(d,'Make the voices').click();await makerListen(d);
+    await axe(s.p,'Listening, finished',A11Y_FOUND);
+    await main(d,'Add to the recording').click();
     await see(s.p,'text=Speaker A · Is it Friday?','clean spoken captions');
     await see(s.p,'text=Speaker C · See you there.','the third speaker track');
     return s;
@@ -6640,7 +6644,7 @@ const J = {
     // The rest is in its menus, in the same place as a document’s, and nothing in them is lost.
     const inMenu = async (menu, names) => { await p.locator('.sx-menus').getByRole('menuitem', { name: menu, exact: true }).click(); for (const name of names) await p.getByRole('menuitem', { name }).first().waitFor(); await p.keyboard.press('Escape'); };
     await inMenu('File', ['Update lessons…', 'Save as a new recording…', 'Download', 'Discard changes']);
-    await inMenu('Add', ['Speech…', 'Song…', 'Recording on a new track', 'Recording with others…', 'Marker']);
+    await inMenu('Add', ['Make a listening…', 'Make a song…', 'Recording on a new track', 'Recording with others…', 'Marker']);
     await axe(p, 'Recording editor top bar', A11Y_FOUND);
     // Narrower windows and tablets: labels give way to icons, and every control stays on the bar, in order.
     const fits = async (what) => {
@@ -8594,7 +8598,7 @@ const J = {
   'Windows keep one size: files, messages, the calendar, Resource Hub and phones': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Make a song', 'Make a dialogue', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Special characters (Collab)', 'Find and replace', 'Version history (Collab)', 'Share (Collab)', 'Search the menus', 'Calendar: add', 'Calendar: time zone list', 'New chat', 'New group', 'Templates', 'Move to a folder', 'Share (My Files)', 'Search everything (Ctrl+K)', 'Make a song', 'Make a listening', 'Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
     await p.setViewportSize({ width: 390, height: 800 });
     await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
     return s;
@@ -10303,7 +10307,7 @@ const J = {
     await see(p, 'text=Each service needs its own key. Teachers see stock only for the services with a key.', 'the line under the heading');
     if (await p.getByText(/switched on for teachers/).count()) throw Error('Teachers can search stock now: the page still says they can’t');
     await see(p, 'text=Safe search is always on in Pixabay', 'the safe search line');
-    await see(p, 'text=Sound effects come from our own library and music from Make song. They need no key.', 'the sounds and music row');
+    await see(p, 'text=Sound effects come from our own library and music from Make a song. They need no key.', 'the sounds and music row');
     if (await p.locator('.hq-stock [role="switch"], .hq-stock input[type="checkbox"]').count()) throw Error('Safe search must not have a switch');
     for (const [id, gives, href] of [['pexels', 'Pictures and videos', 'https://www.pexels.com/api/'], ['pixabay', 'Pictures, illustrations and videos', 'https://pixabay.com/api/docs/']]) {
       await row(id).getByText(gives, { exact: true }).waitFor();
@@ -10647,7 +10651,7 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, s.demo);
     await s.p.goto(BASE + '/learn/' + s.demo.itemId);
-    const toggle = s.p.getByRole('button', { name: /Tasks Two-part practice/ });
+    const toggle = s.p.getByRole('button', { name: /^Task 1 of 2/ });
     await toggle.waitFor();
     if (await toggle.getAttribute('aria-expanded') !== 'false') throw Error('Mobile tasks should start collapsed.');
     if (await s.p.locator('#learner-task-list').isVisible()) throw Error('Task list is visible before expanding.');

@@ -9,6 +9,7 @@ import { ArchivePicker } from '../editor/Picture';
 import { UiIcon } from '../components/UiIcon';
 import { AddWindow } from '../components/AddWindow';
 import type { SoundSource } from './SoundEditor';
+import type { MakeKind } from './make/maker';
 import { isVideoUrl } from './Player';
 import { later } from '../components/later';
 const SoundEditor = later(() => import('./SoundEditor').then((m) => m.SoundEditor), true);
@@ -19,16 +20,16 @@ const VideoEditor = lazy(() => import('../video/VideoEditor').then(m => ({ defau
 // or link to YouTube or a file on the web.
 
 // record and video open their editor straight away; the others are pages of the window.
-export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link';
+export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link' | MakeKind;
 export type Picked = { mediaId: string; archiveId: string; kind: 'audio' | 'video'; title: string };
 const MAX_MIN = 20;
 
-export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task' }: { classId: string; /** Where it goes, in words. */ into?: 'task' | 'page'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
+export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task', source: given, onMake }: { /** A recording that was made elsewhere, open in the editor. */ source?: SoundSource; /** Offers Make a listening and Make a song. */ onMake?: (kind: MakeKind) => void; classId: string; /** Where it goes, in words. */ into?: 'task' | 'lesson' | 'page' | 'message'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
   const { user } = useAuth();
   useReturnFocus();
   const [tab, setTab] = useState<MediaTab>(start);
   const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [source, setSource] = useState<SoundSource | null>(null);
+  const [source, setSource] = useState<SoundSource | null>(given ?? null);
   const [busy, setBusy] = useState('');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -63,7 +64,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
   const blank = (): SoundSource => ({ blank: true, recorded: true, name: 'Recording', buffer: new AudioBuffer({ length: 1, sampleRate: 48000 }) });
   const startedBlank = useRef(false);
   useEffect(() => {
-    if (start === 'record' && !dropped) (startedBlank.current = true), setSource(blank());
+    if (start === 'record' && !dropped && !given) (startedBlank.current = true), setSource(blank());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -95,12 +96,18 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
     }
   };
 
+  const makes: { k: MediaTab; label: string; icon: string; about: string; act: () => void }[] = onMake ? [
+    { k: 'listening', label: 'Make a listening', icon: 'announce', about: 'AI writes a script and reads it aloud.', act: () => { onClose(); onMake('listening'); } },
+    { k: 'song', label: 'Make a song', icon: 'music', about: 'AI writes lyrics and sings them.', act: () => { onClose(); onMake('song'); } },
+  ] : [];
   const TABS: { k: MediaTab; label: string; icon: string; about: string }[] = onPictures ? [
     { k: 'upload', label: 'Upload', icon: 'upload', about: 'Pictures, sounds or videos from your computer or phone.' },
+    ...makes,
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
   ] : [
     { k: 'archive', label: 'My Files', icon: 'folder', about: 'Recordings and videos you have used before. Opens where you were last time.' },
     { k: 'upload', label: 'Upload', icon: 'upload', about: 'A sound or a video from your computer or phone.' },
+    ...makes,
     { k: 'record', label: 'Record', icon: 'mic', about: 'Record your voice here and tidy it up.' },
     { k: 'link', label: 'YouTube or link', icon: 'link', about: 'Nothing is uploaded, so links take no space.' },
   ];
@@ -115,7 +122,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           backLabel={noArchive ? 'Back to My Files' : 'Back without adding it'}
           add={noArchive ? undefined : `Add to the ${into}`}
           /* Opened straight on this sound: leaving it goes back to where the teacher was, not to a window they never opened. */
-          onBack={() => ((source.blank && startedBlank.current) || (dropped && source.file === dropped) ? onClose() : setSource(null))}
+          onBack={() => (source === given || (source.blank && startedBlank.current) || (dropped && source.file === dropped) ? onClose() : setSource(null))}
           onSaved={(s) => onPick({ mediaId: s.mediaId, archiveId: s.archiveId, kind: 'audio', title: s.title })}
         />
       </div>,

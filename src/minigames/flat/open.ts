@@ -1,5 +1,6 @@
 import type { Engine, Room } from '../three/open';
 import { fonts, Sheet } from './sheet';
+import { bend, going, HELD, type Struck } from '../impact';
 
 // Draws a world of the simple look on a 2D canvas, behind the same interface as the 3D ones (three/open.ts): the size, and when
 // to draw at all. Nothing here needs graphics hardware, and nothing large is fetched.
@@ -10,14 +11,16 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   await fonts();
   const g = canvas.getContext('2d', { alpha: false }); if (!g) throw new Error('No canvas');
   const s = new Sheet<A>(g, api), upright = (r: Room) => r.frame.h > r.frame.w;
-  let at = room, box = { ...room.frame }, ratio = 1, sized = false, on = false, gone = false, raf = 0, last = 0;
+  let at = room, box = { ...room.frame }, ratio = 1, sized = false, on = false, gone = false, raf = 0, last = 0, struck: Struck[] = [], held = 0;
   const frame = (r: Room) => { s.tall = upright(r); s.w = own ? r.w : s.tall ? 750 : 1000; s.h = own ? r.h : s.tall ? 1000 : 750; };
   frame(room);
   const world = make(s);
-  const draw = (dt: number) => {
+  const draw = (dt: number, ms = performance.now()) => {
     const { w, h } = at, k = box.w / s.w;
     s.all = { l: -box.x / k, t: -box.y / k, r: (w - box.x) / k, b: (h - box.y) / k };
     // The pieces are cut for the size the frame comes to rest at, and only stretched on the way.
+    struck = struck.length ? going(struck, [], ms) : struck;
+    s.bends = struck.flatMap(({ hit, how, at: t, side }) => { const b = bend(how, (ms - t) / 1000, side); return b ? [{ ...b, x: hit.x * s.w, y: hit.y * s.h, w: hit.w * s.w, h: hit.h * s.h }] : []; });
     s.fresh((at.frame.w / s.w) * ratio);
     g.setTransform(ratio * k, 0, 0, ratio * k, ratio * box.x, ratio * box.y); g.imageSmoothingQuality = 'high'; world.tick(dt, now());
   };
@@ -31,16 +34,18 @@ export async function openFlat<A extends { calm: boolean }, W extends FlatWorld>
   const step = (ms: number) => {
     if (!on || gone) return;
     raf = requestAnimationFrame(step);
+    if (ms < held) { last = ms; return; }
     const gap = Math.min(last ? (ms - last) / 1000 : 0.016, 0.1); last = ms;
     // The frame goes to its place in a moment when only that changes (answers opened under it).
     const k = 1 - Math.exp(-gap * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
-    draw(gap);
+    draw(gap, ms);
   };
   setRoom(room);
   return {
     world,
     resize: (r) => { if (gone) return; setRoom(r); if (!on) draw(0); },
     run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
+    strike: (list) => { const ms = performance.now(), long = Math.max(0, ...list.map((x) => HELD[x.how] ?? 0)); struck = going(struck, list, ms); if (long && on) { draw(0, ms); held = ms + long * 1000; struck.forEach((x) => { x.at += long * 1000; }); } },
     dispose: () => { gone = true; on = false; cancelAnimationFrame(raf); world.dispose?.(); canvas.width = canvas.height = 1; },
   };
 }

@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { FIELD, PICKS, type Place } from '../more';
-import { choicesFor, wordsOf, type MiniMark } from '../rules';
+import { FIELD, pickPace, PICKS, type Place } from '../more';
+import { choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
 import { kindOf } from '../kinds';
 import type { Hit, World } from '../world';
 import { clamp, type Sign } from './kit';
@@ -31,7 +31,7 @@ export type PickLook = {
   /** Where the sign of choice i is this long after the word came. null: not in the picture. */
   at: (t: number, i: number, calm: boolean) => Place | null;
   /** Where it is when a wrong one goes, or the rest go when the word is over, q seconds since then. */
-  gone: (from: Place, q: number) => Place;
+  gone: (from: Place, q: number, i: number, wrong: boolean) => Place;
   /** The right one, q seconds after the word was over. It stands where it was. */
   won: (p: Choice, from: Place, q: number, dt: number) => void;
   /** A new word: everything as at the start. */
@@ -49,7 +49,7 @@ export const put = (g: T.Object3D, p: Place) => { g.position.set(p.x, p.y, p.z);
 
 export function pickWorld(stage: Stage, look: PickLook): World {
   const { api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(stage);
-  let index = -1, list: string[] = [], since = 0, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null;
+  let index = -1, list: string[] = [], since = 0, pace = 1, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null;
   const answer = () => kind.answer(words[index]);
   stand(stage);
   const over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
@@ -59,7 +59,7 @@ export function pickWorld(stage: Stage, look: PickLook): World {
       if (!p.g.visible || !list[i] || gone.has(list[i])) return;
       const [w, h] = p.sign.size, c = p.sign.getWorldPosition(new T.Vector3()); c.z += 0.1;
       const at = hitOf(stage, c, w + 0.12, h + 0.12);
-      if (at) out.push({ id: `pick${i}`, label: list[i], key: String(i + 1), ...at });
+      if (at) out.push({ id: `pick${i}`, label: list[i], key: String(i + 1), ...at, body: p.g });
     });
     tell(out);
   };
@@ -69,7 +69,7 @@ export function pickWorld(stage: Stage, look: PickLook): World {
     load: (i, from, mark) => {
       sent = '';
       index = i; since = from; end = null;
-      list = choicesFor(api.game, i, PICKS, api.seed); gone = new Map((mark.w ?? []).map((w) => [w, 99]));
+      list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(i), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99]));
       last = [];
       look.fresh();
       look.picks.forEach((p, n) => { p.g.visible = false; if (list[n]) p.sign.say(list[n]); });
@@ -100,9 +100,9 @@ export function pickWorld(stage: Stage, look: PickLook): World {
         if (q !== undefined || end) {
           const t = q ?? end!.q; p.g.visible = !!here && t < 1.2; if (!here) return;
           if (api.calm) { put(p.g, { ...here, size: Math.max(0.001, 1 - t * 2.5) }); return; }
-          put(p.g, look.gone(here, t)); return;
+          put(p.g, look.gone(here, t, i, q !== undefined)); return;
         }
-        const at = last[i] = look.at(Math.max(0, now - since), i, api.calm); p.g.visible = !!at; if (at) put(p.g, at);
+        const at = last[i] = look.at(Math.max(0, now - since) * pace, i, api.calm); p.g.visible = !!at; if (at) put(p.g, at);
       });
       hits();
     },

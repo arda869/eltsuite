@@ -64,9 +64,10 @@ export function useArchive(uid?: string | null, includeDeleted = false) {
   return useMemo(() => includeDeleted ? items : items?.filter((i) => !i.deletedAt) ?? null, [items, includeDeleted]);
 }
 
-export async function archiveAdd(uid: string, item: Omit<ArchiveItem, 'id' | 'createdAt'>) {
+export const newArchiveId = (uid: string) => doc(col(uid)).id;
+export async function archiveAdd(uid: string, item: Omit<ArchiveItem, 'id' | 'createdAt'>, /** Chosen before (newArchiveId). */ id?: string) {
   const clean = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined));
-  const r = doc(col(uid));
+  const r = id ? doc(col(uid), id) : doc(col(uid));
   await writeNamedFile(r, { owner: uid, path: item.folder }, item.name, { ...clean, createdAt: Date.now() }, true, true);
   markStep(item.kind === 'audio' || item.kind === 'video' ? 'record' : 'files');
   return r.id;
@@ -156,9 +157,9 @@ const toBase64 = (bytes: Uint8Array) => {
 };
 
 // project may still be on its way (its tracks are being kept): the sound goes up meanwhile, and the file is finished once it is here.
-export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way }, onProgress?: (p: number) => void) {
+export async function saveSound(classId: string, blob: Blob, meta: { title: string; script?: ScriptLine[]; duration?: number; stems?:SongStemIds; project?: string | Promise<string | undefined>; pauses?: PausePoint[]; video?: boolean; videoProject?: string; way?: Way; /** Chosen before (newMediaId). */ id?: string }, onProgress?: (p: number) => void) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const ref = doc(mediaCol(classId));
+  const ref = meta.id ? doc(mediaCol(classId), meta.id) : doc(mediaCol(classId));
   const parts = Math.max(1, Math.ceil(bytes.length / PART));
   let done = 0;
   onProgress?.(0);
@@ -191,15 +192,32 @@ export async function saveLink(classId: string, url: string, meta: { title: stri
   return r.id;
 }
 
+// A sound put in a lesson while it is still on its way up. In this tab it plays from here at once, and goes on playing
+// from here when the stored one arrives, so nothing stops in the middle.
+const onTheWay = new Map<string, { m: Manifest; landed?: boolean }>();
+export const newMediaId = (classId: string) => doc(mediaCol(classId)).id;
+export function playFromHere(classId: string, id: string, blob: Blob, m: Pick<Manifest, 'title' | 'script' | 'duration'>) {
+  onTheWay.set(classId + '/' + id, { m: { ...m, kind: 'audio', type: blob.type, size: 0, parts: 1, public: true } });
+  blobCache.set(`${classId}/${id}/0`, Promise.resolve(URL.createObjectURL(blob)));
+}
+function hereOr(key: string, stored: Manifest | null): Manifest | null {
+  const here = onTheWay.get(key);
+  if (!here) return stored;
+  if (!stored) return here.landed ? null : here.m;
+  here.landed = true;
+  return stored.v ? stored : { ...stored, parts: here.m.parts, script: stored.script ?? here.m.script };
+}
+
 export function useManifest(classId?: string, id?: string) {
   const [m, setM] = useState<Manifest | null | undefined>(undefined); // undefined while loading, null if missing
   useEffect(() => {
-    setM(undefined);
+    const key = classId + '/' + id;
+    setM(onTheWay.has(key) ? hereOr(key, null) ?? undefined : undefined);
     if (!classId || !id) return setM(null);
     return onSnapshot(
       mediaRef(classId, id),
-      (s) => setM(s.exists() ? (s.data() as Manifest) : null),
-      () => setM(null),
+      (s) => setM(hereOr(key, s.exists() ? (s.data() as Manifest) : null)),
+      () => setM(hereOr(key, null)),
     );
   }, [classId, id]);
   return m;

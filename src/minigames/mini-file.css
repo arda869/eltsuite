@@ -13,7 +13,7 @@ html:root .lesson-tools-row.mini-tools-row { flex: none; display: flex; align-it
 html:root[data-theme='dark'] .lesson-tools-row.mini-tools-row { --tools-pill: color-mix(in srgb, var(--app-c, #5856a8) 14%, var(--page)); --tools-pill-line: color-mix(in srgb, var(--app-c, #5856a8) 30%, var(--page)); --tools-pill-hover: color-mix(in srgb, var(--app-c, #5856a8) 22%, var(--page)); --tools-pill-on: var(--tools-pill-line); }
 @media (max-width: 640px) { html:root .lesson-tools-row.mini-tools-row { margin-inline: 8px; } }
 .mini-room { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; margin: 16px; container-type: size; }
-.mini-stage { width: min(100cqw, 160cqh); height: min(100cqh, 62.5cqw); overflow: hidden; border-radius: 16px; background: #1c1b4a; box-shadow: 0 1px 2px rgba(40, 34, 28, .16), 0 16px 40px -24px rgba(40, 34, 28, .5); }
+.mini-stage { width: min(100cqw, 160cqh); height: min(100cqh, 62.5cqw); overflow: hidden; border-radius: 16px; background: #17334a; box-shadow: 0 1px 2px rgba(40, 34, 28, .16), 0 16px 40px -24px rgba(40, 34, 28, .5); }
 /* While its file is being made. */
 .mini-making { position: absolute; z-index: 3; top: 16px; left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 99px; background: var(--paper); color: var(--ink); font: 600 14px/20px var(--sans); box-shadow: 0 1px 3px rgba(40, 34, 28, .2), 0 12px 32px -12px rgba(40, 34, 28, .4); white-space: nowrap; }
 .mini-offline { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); }
