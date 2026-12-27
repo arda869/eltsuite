@@ -7,7 +7,7 @@ import { TopBar } from '../components/TopBar';
 import { UiIcon } from '../components/UiIcon';
 import { Select } from '../components/Select';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
-import { usePhone } from '../lib/useMedia';
+import { PhoneSheet, usePhone } from '../components/phone';
 import { openMenuAt } from '../components/ContextMenu';
 import { useAuth } from '../lib/auth';
 import { useSuper } from '../lib/admin';
@@ -31,6 +31,7 @@ import { classFacts, classFit } from './classFit';
 import { LevelChip } from './LevelChip';
 import '../pages/files-home.css';
 import './hub.css';
+import './hub-phone.css';
 
 // The Resource Hub for teachers: ready activities, chosen and written by the ELT Suite team. The same
 // shell as My Files, in the Hub's plum: our own menu on the left (Home, Saved, In my classes, Recently
@@ -74,15 +75,19 @@ const cardMenu = ({ saved, onOpen, onAdd, onSave }: { saved?: boolean; onOpen: (
   { label: 'Add to a class…', icon: 'classes', onClick: onAdd },
 ];
 
+/** “B1 · 25 min · Pairs”, for a phone. */
+const shortFacts = (a: HubActivity, how = false) => [a.level.replace(/\s/g, ''), a.minutes > 0 ? `${a.minutes} min` : '', how ? grouping(a.interaction) : ''].filter(Boolean).join(' · ');
+
 /** An activity as a card: its first page from the first picture or board, the collection, the title, the language point, level and time. */
 function ActivityCard({ activity, collection, saved, onOpen, onAdd, onSave }: { activity: HubActivity; collection?: HubCollection; saved: boolean; onOpen: () => void; onAdd: () => void; onSave: () => void }) {
+  const phone = usePhone();
   return <article className="hb-card" data-hold onContextMenu={(e) => openMenu(e, cardMenu({ saved, onOpen, onAdd, onSave }))}>
     <div className="hb-card-art"><button type="button" className="hb-card-open" onClick={onOpen} tabIndex={-1} aria-hidden="true"><HubPagePic activity={activity} collection={collection} look="card" /></button></div>
     <div className="hb-card-body">
       {collection && <span className="hb-kicker">{collection.title}</span>}
       <h3><button type="button" onClick={onOpen}>{activity.title}</button></h3>
       {activity.focus && <p className="hb-card-do">{activity.focus}</p>}
-      <p className="hb-meta"><LevelChip level={activity.level} />{activity.minutes > 0 && <span><UiIcon name="timer" size={14} />{activity.minutes} min</span>}</p>
+      <p className="hb-meta">{phone ? shortFacts(activity) : <LevelChip level={activity.level} />}{!phone && activity.minutes > 0 && <span><UiIcon name="timer" size={14} />{activity.minutes} min</span>}</p>
     </div>
     <SaveMark saved={saved} title={activity.title} onSave={onSave} />
   </article>;
@@ -120,7 +125,7 @@ export function ResourceHubPage() {
   const live = useTeachLive();
   const [adding, setAdding] = useState<HubActivity | null>(null);
   const phone = usePhone();
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(false), [browsing, setBrowsing] = useState(false);
 
   const collections = useMemo(() => shownCollections(publishedCollections.items), [publishedCollections.items]);
   const collectionOf = (activity: HubActivity) => collections.find(collection => collection.id === activity.collectionId);
@@ -248,7 +253,7 @@ export function ResourceHubPage() {
   const find = <FindBox label={selectedCollection ? `Find in ${selectedCollection.title}` : 'Find an activity'} value={query} onChange={search} />;
   const tools = phone ? <div className="hb-tools ma-one fh-filters">
     {find}
-    <button type="button" className={'ma-tool' + (chosen ? ' on' : '')} aria-haspopup="dialog" onClick={() => setSheet(true)}><UiIcon name="filter" size={16} />Filters{chosen > 0 && <i>{chosen}</i>}</button>
+    <button type="button" className={'ma-tool' + (chosen ? ' on' : '')} aria-label={chosen ? `Filters, ${chosen} on` : 'Filters'} aria-haspopup="dialog" onClick={() => setSheet(true)}><UiIcon name="filter" size={18} />{chosen > 0 && <i>{chosen}</i>}</button>
   </div> : <div className="hb-tools fh-filters" role="toolbar" aria-label="Find and filter">
     {find}
     {CHOICES.map(item => <span key={item.key} className="hb-choice">{filter(item.key, item.label, item.options)}</span>)}
@@ -275,16 +280,42 @@ export function ResourceHubPage() {
     </>;
   };
 
+  const few = phone ? 2 : PICKED;
   const place = route.list ? 'list' : route.saved ? 'saved' : route.mine ? 'mine' : route.recent ? 'recent' : selectedCollection ? 'collection' : filtering ? 'search' : 'home';
   // Search and filters show when there is something to look through, or a filter to clear.
   const hasTools = published.items === null || scope.length > 0 || filtering;
   const placeTitle = place === 'list' ? (route.list === 'popular' ? 'Most used this month' : route.list === 'picked' ? `Picked for ${pickedClass?.name ?? 'your class'}` : 'New in the Hub')
     : place === 'saved' ? 'Saved' : place === 'mine' ? 'In my classes' : place === 'recent' ? 'Recently opened' : place === 'collection' ? selectedCollection!.title : '';
+  // On a phone the menu on the left is two rows to push along: the levels, then the class and the places.
+  const chip = (label: string, on: boolean, onClick: () => void, count = 0) => <button type="button" className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={onClick}>{label}{count > 0 && <em>{count}</em>}</button>;
+  const away = place !== 'home' && place !== 'search';
+  const phoneNav = phone && <nav className="hb-phone" aria-label="Resource Hub">
+    <div role="group" aria-label="Levels">{HUB_LEVELS.map(item => <button key={item} type="button" aria-pressed={route.level === item} onClick={() => change({ level: route.level === item ? '' : item })}>{item}</button>)}</div>
+    <div className="is-places">{away && chip('Start', false, () => go({}))}{classPicker}<button type="button" className={place === 'collection' ? 'on' : ''} aria-haspopup="dialog" onClick={() => setBrowsing(true)}>Collections</button>{chip('Saved', place === 'saved', () => go({ saved: '1' }), savedList.length)}{chip('In my classes', place === 'mine', () => go({ mine: '1' }), addedList.length)}{chip('Recently opened', place === 'recent', () => go({ recent: '1' }))}</div>
+  </nav>;
   let body: ReactNode;
   if (published.items === null) body = <p className="hb-loading" role="status">One moment…</p>;
   else if (place === 'home') {
     body = <>
-      {pick && pickActivity && <section className="hb-section" aria-labelledby="hb-pick-title">
+      {pick && pickActivity && phone && <section className="hb-section" aria-labelledby="hb-pick-week">
+        <h2 id="hb-pick-week" className="hb-phone-h">Pick of the week</h2>
+        <div className="hb-pick is-phone">
+          <button type="button" className="hb-pick-art" onClick={() => openActivity(pickActivity.id)} tabIndex={-1} aria-hidden="true"><HubPagePic activity={pickActivity} collection={collectionOf(pickActivity)} look="card" /></button>
+          <div className="hb-pick-copy">
+            {pickActivity.focus && <span className="hb-kicker">{pickActivity.focus}</span>}
+            <h3><button type="button" onClick={() => openActivity(pickActivity.id)}>{pickActivity.title}</button></h3>
+            {(pick.note || pickActivity.description || pickActivity.summary) && <p className="hb-pick-note">{pick.note || pickActivity.description || pickActivity.summary}</p>}
+            <p className="hb-meta">{shortFacts(pickActivity, true)}</p>
+          </div>
+          <div className="hb-actions">
+            <button type="button" className="hb-btn primary" onClick={() => add(pickActivity)}>Add to a class</button>
+            <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}>{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>
+            <button type="button" className="hb-btn is-more" aria-label={`More for ${pickActivity.title}`} aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Preview', icon: 'eye', onClick: () => openActivity(pickActivity.id) }, { label: hub.savedIds.includes(pickActivity.id) ? 'Remove from Saved' : 'Save', icon: 'bookmark', onClick: () => toggleSaved(pickActivity) }])}><UiIcon name="more" size={20} /></button>
+          </div>
+          {live.error?.id === pickActivity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
+        </div>
+      </section>}
+      {pick && pickActivity && !phone && <section className="hb-section" aria-labelledby="hb-pick-title">
         <span className="hb-kicker hb-section-kicker">Pick of the week</span>
         <div className="hb-pick">
           <button type="button" className="hb-pick-art" onClick={() => openActivity(pickActivity.id)} tabIndex={-1} aria-hidden="true"><HubPagePic activity={pickActivity} collection={collectionOf(pickActivity)} look="fan" /></button>
@@ -305,9 +336,9 @@ export function ResourceHubPage() {
       </section>}
       {(pickedClass || popular.length > 0) && <div className={'hb-two' + (pickedClass && popular.length ? '' : ' one')}>
         {pickedClass && <section className="hb-row" aria-labelledby="hb-row-picked">
-          <div className="hb-row-head"><h2 id="hb-row-picked" className="hb-kicker">Picked for {pickedClass.name}</h2>{picked.length > PICKED && <button type="button" className="hb-link" onClick={() => go({ list: 'picked' })}>See all</button>}</div>
+          <div className="hb-row-head"><h2 id="hb-row-picked" className="hb-kicker">Picked for {pickedClass.name}</h2>{picked.length > few && <button type="button" className="hb-link" onClick={() => go({ list: 'picked' })}>See all</button>}</div>
           {classFacts(pickedClass) && <p className="hb-row-sub">{classFacts(pickedClass)}</p>}
-          {picked.length ? <div className="hb-grid three">{picked.slice(0, PICKED).map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onAdd={() => add(item)} onSave={() => toggleSaved(item)} />)}</div> : <p className="hb-muted">Nothing in the Hub fits {pickedClass.name} yet. Try another class, or look through the collections.</p>}
+          {picked.length ? <div className="hb-grid three">{picked.slice(0, few).map(item => <ActivityCard key={item.id} activity={item} collection={collectionOf(item)} saved={hub.savedIds.includes(item.id)} onOpen={() => openActivity(item.id)} onAdd={() => add(item)} onSave={() => toggleSaved(item)} />)}</div> : <p className="hb-muted">Nothing in the Hub fits {pickedClass.name} yet. Try another class, or look through the collections.</p>}
         </section>}
         {popular.length > 0 && <section className="hb-row" aria-labelledby="hb-row-popular">
           <div className="hb-row-head"><h2 id="hb-row-popular" className="hb-kicker">Most used this month</h2>{popular.length > 5 && <button type="button" className="hb-link" onClick={() => go({ list: 'popular' })}>See all</button>}</div>
@@ -354,16 +385,17 @@ export function ResourceHubPage() {
       <div className="rh-content">
         {published.error && <p className="hb-disclosure" role="status">We couldn’t load the activities just now. Check your connection and reload the page.</p>}
         <div className="hb-frame">
-          {side}
+          {!phone && side}
           <div className="hb-panel">
-            <header className="hb-head">
+            {phone && tools}{phoneNav}
+            <header className={'hb-head' + (phone && !placeTitle ? ' hb-sr' : '')}>
               {place === 'collection' && selectedCollection ? <div className="hb-coll-head">
                 <img src={collectionArt(selectedCollection)} alt="" />
                 <div><span className="hb-kicker">A collection by ELT Suite</span><h1 id="hb-place-title">{selectedCollection.title}</h1><p>{selectedCollection.promise}</p></div>
               </div> : placeTitle ? <h1 id="hb-place-title">{placeTitle}</h1> : <div><h1>Ready activities for your classes</h1><p>Chosen and written by the ELT Suite team.</p></div>}
-              {classPicker}
+              {!phone && classPicker}
             </header>
-            {hasTools && tools}
+            {!phone && hasTools && tools}
             {body}
           </div>
         </div>
@@ -376,6 +408,9 @@ export function ResourceHubPage() {
       onOpen={id => { hub.recordViewed(id); change({ activity: id }); }} preferredClassId={preferredClass?.id} addClassId={preferredClass?.id || pickedClassId || undefined} classes={classes} pickedClassId={preferredClass?.id || pickedClassId}
       saved={hub.savedIds.includes(selectedActivity.id)} onSaveChange={() => toggleSaved(selectedActivity)} />
       : <Window size="sm" title="We couldn’t find this activity" onClose={closeActivity} actions={<button type="button" className="btn primary" data-autofocus="" onClick={closeActivity}>Go to the Resource Hub</button>}><p>It may have moved or been taken out of the Resource Hub. The collections have everything that’s here now.</p></Window>)}
+    {phone && browsing && <PhoneSheet title="Collections" className="hb-colls" onClose={() => setBrowsing(false)}>
+      {collections.map(collection => { const count = activities.filter(item => item.collectionId === collection.id).length; return <button key={collection.id} type="button" className="pho-row" aria-current={route.collection === collection.id ? 'page' : undefined} onClick={() => { setBrowsing(false); openCollection(collection.id); }}><img src={collectionArt(collection)} alt="" /><span>{collection.title}</span><em>{count || 'Soon'}</em></button>; })}
+    </PhoneSheet>}
     {phone && sheet && <Window title="Filters" size="sm" steady onClose={() => setSheet(false)} actions={<><button type="button" className="btn" disabled={!chosen} onClick={clear}>Clear</button><button type="button" className="btn primary" onClick={() => setSheet(false)}>{atLevel.length === 1 ? 'Show 1 activity' : `Show ${atLevel.length} activities`}</button></>}>
       <div className="ma-sheet">
         {CHOICES.map(item => item.key === 'lp' ? <section key={item.key}><h3>{item.label}</h3>{filter(item.key, item.label, item.options)}</section>

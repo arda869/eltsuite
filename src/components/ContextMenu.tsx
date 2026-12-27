@@ -1,3 +1,4 @@
+import { PHONE } from '../lib/useMedia';
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,7 +21,7 @@ import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer'
 export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
-const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
+const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 
 let setter: ((o: Open) => void) | null = null;
 

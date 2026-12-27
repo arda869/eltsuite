@@ -28,7 +28,7 @@ html:root .lib-shell.lib-shell .fh-side .ma-nav button.on.on :is(b, .ui-icon) { 
 .ma-sheet .picks button[aria-pressed='true'] { border-color: var(--app-deep); background: var(--row-on); font-weight: 600; }
 .ma-sheet .picks small { font: 13px var(--sans); color: var(--soft); }
 .ma-sheet .sel { width: 100%; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .lib-shell .ma-toolline.ma-toolline { display: block; margin: 0 0 12px; }
   .lib-shell .ma-main > .ma-head { margin-bottom: 12px; }
   .lib-shell .fh-main .ma-toolline.ma-toolline { margin-bottom: 20px; }
@@ -46,3 +46,4 @@ html:root .lib-shell.lib-shell .fh-side .ma-nav button.on.on :is(b, .ui-icon) { 
 .af-empty .hint { max-width: 52ch; }
 .af-empty .btn { margin-top: 8px; }
 .af-empty-ico { margin-bottom: 4px; }
+html[data-phone] .ma-places.ma-places.ma-places button, html[data-phone] .ma-one :is(.af-q, .ma-tool) { height: 44px !important; min-height: 44px; }

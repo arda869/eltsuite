@@ -52,3 +52,12 @@
 a.ftile-main:hover, a.ftile-main:hover .ftile-name { color: var(--ink); }
 /* On a phone every action stays in reach, on a second line when there are many. */
 @container (max-width: 640px) { .ma-toolwrap > .ma-selbar, .ma-main > .ma-toolwrap > .ma-selbar { flex-wrap: wrap; row-gap: 8px; height: auto; padding: 6px 8px; } }
+
+/* What is chosen, at the foot of a phone: how many, then what to do, each with its name. */
+.pho-picks { position: fixed; inset: auto 0 0; z-index: 61; box-sizing: border-box; padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); box-shadow: 0 -8px 24px -16px rgba(38, 36, 32, .4); color: var(--ink); }
+.pho-picks > div { display: flex; align-items: center; } .pho-picks b { flex: 1; font: 600 16px var(--sans); } .pho-picks .pho-x { margin: 0 4px 0 0; } .pho-picks .btn.link { min-height: 44px; padding: 0 12px; font-size: 15px; }
+.pho-picks > .pho-picks-acts { overflow-x: auto; scrollbar-width: none; }
+html:root .pho-picks-acts > .btn { flex: 1 0 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 64px; height: 56px; min-height: 56px; padding: 0 2px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--ink); font: 500 12.5px/1 var(--sans); }
+html:root .pho-picks-acts > .btn:active { background: var(--menu-hover); } .pho-picks-acts > .btn .ui-icon, .pho-picks-acts > .btn .ui-icon svg { width: 22px; height: 22px; color: inherit; }
+html[data-phone-picks] .pho-main { display: none; } html[data-phone-picks] body:has(.lib-shell) { padding-bottom: calc(116px + env(safe-area-inset-bottom)); } html[data-phone-picks] .page-frame::after { content: ''; flex: none; display: block; height: calc(116px + env(safe-area-inset-bottom)); }
+html[data-phone-picks] .undo-toast-wrap { bottom: calc(132px + env(safe-area-inset-bottom)); }

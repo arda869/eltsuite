@@ -4,6 +4,7 @@ import { openDocPicture } from '../lib/pictures';
 import { useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { UiIcon } from '../components/UiIcon';
+import { usePhone } from '../components/phone';
 import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
 import { firstIn } from '../lib/flash';
@@ -64,6 +65,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
     ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Delete “${d.title}” to the recycle bin? It can be restored for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];
+  const phone = usePhone();
   const picks = usePicks(shown.map((d) => d.id), (k, e) => { const d = shown.find((x) => x.id === k); if (d) openDoc(d, e); });
   const picked = shown.filter((d) => picks.sel.has(d.id)), chosen = picked.length === 1 ? picked[0] : null;
   return (
@@ -98,7 +100,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
           <BarButton icon="archive" label="Copy to My Files" onClick={() => void toMine(picked)} />
           {chosen && <BarButton icon="more" label="More" menu onClick={(e) => openMenuAt(e.currentTarget, menuFor(chosen))} />}
         </SelectionBar>
-        <div className={'ma-bar-row ma-tools' + (picks.sel.size ? ' under' : '')} aria-hidden={picks.sel.size ? true : undefined}>
+        <div className={'ma-bar-row ma-tools' + (picks.sel.size && !phone ? ' under' : '')} aria-hidden={picks.sel.size && !phone ? true : undefined}>
           <span className="ma-search-wrap">
             <UiIcon name="search" size={15} />
             <input aria-label="Filter these files" className="ma-search" type="search" value={q} placeholder="Filter these files" onChange={(e) => setQ(e.target.value)} />

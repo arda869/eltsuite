@@ -46,7 +46,6 @@ html:root .af > .af-busy:not(.on) { position: absolute; width: 1px; height: 1px;
 .af-star.on { color: #a8700f; }
 :root[data-theme='dark'] .af-star.on { color: #e0b05a; }
 
-.af-when-phone { display: none; font-style: normal; }
 
 /* As cards they are tiles: src/components/file-tile.css. */
 .af-bar.under { visibility: hidden; }
@@ -64,10 +63,21 @@ html:root .af > .af-busy:not(.on) { position: absolute; width: 1px; height: 1px;
   .af-list { border-top: 1px solid var(--hair); }
   .af-open { height: 60px; padding-left: 0; column-gap: 8px; }
   .af-where, .af-when { display: none; }
-  .af-when-phone { display: inline; }
   .af-acts { width: 76px; padding: 0; gap: 0; }
   .af-q { flex: 1 1 0; width: auto; min-width: 0; }
   .af-tabs { flex: 1 0 100%; margin-inline: -16px; padding-inline: 16px; }
   .af-bar .btn, .af-star, .af-more { min-height: 40px; }
 }
 @media (pointer: coarse) { .af-star, .af-more { width: 40px; height: 40px; } }
+
+/* A phone, either way up: the files only, one line each, with + Make over them. */
+html[data-phone] .af .af-bar { gap: 12px; } html[data-phone] .af-tabs { flex: 1 0 100%; margin-inline: -16px; padding-inline: 16px; box-sizing: content-box; }
+html:root[data-phone][data-app-bar] .af-shell .af-tabs button { height: 44px; border-radius: 22px; font-size: 15px; } html[data-phone] .af-bar .af-q { flex: 1 1 0; width: auto; min-width: 0; height: 44px; }
+html[data-phone] .af-table { --af-cols: minmax(0, 1fr); } html[data-phone] :is(.af-th, .af-where, .af-who, .af-when) { display: none; }
+html[data-phone] .af-list { border-top: 1px solid var(--hair); } html[data-phone] .af-row:not(.chosen) { background: var(--paper); } html[data-phone] .af-open, html[data-phone] .af-open:hover { color: var(--ink); } html[data-phone] .af-open { height: 64px; padding-left: 0; column-gap: 8px; }
+html[data-phone] .af-t b { font-size: 16px; } html[data-phone] .af-t > span { font-size: 14px; }
+html[data-phone] .af-acts { width: 44px; padding: 0; } html[data-phone] .af-more { width: 44px; height: 44px; }
+.af-starred { display: inline-grid; margin-left: 8px; vertical-align: -2px; color: #a8700f; } .af-starred svg { fill: currentColor; } :root[data-theme='dark'] .af-starred { color: #e0b05a; }
+/* The page scrolls in its frame, so the frame has the room at the foot that + Make needs. */
+html[data-phone-main] .page-frame.af::after { content: ''; flex: none; height: 72px; }
+html[data-phone-main] body:has(.af-shell) { padding-bottom: var(--phone-bar); }

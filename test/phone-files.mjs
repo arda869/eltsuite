@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 
-const until = async (p, what, f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
-const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
+export const until = async (p, what, f, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
+export const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 /** The same teacher on a phone, with a copy of what the first one has. */
 export async function phone(s, width, height, scheme = 'light') {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
@@ -15,19 +15,20 @@ export async function phone(s, width, height, scheme = 'light') {
 // The keyboard, as lib/viewport.ts reports it.
 const keyboard = (p, px) => p.evaluate((px) => { const h = document.documentElement; h.style.setProperty('--kb', `${px}px`); h.style.setProperty('--vv-h', `${innerHeight - px}px`); h.toggleAttribute('data-keyboard', px > 0); }, px);
 /** Every button in `box`: room for a finger, in sight, and nothing over it. */
-async function fingers(p, box, what) {
-  const bad = await p.locator(box).first().evaluate((el) => [...el.querySelectorAll('button, a')].filter((b) => b.offsetWidth && !b.disabled).flatMap((b) => {
+export async function fingers(p, box, what, self) {
+  const bad = await p.locator(box).first().evaluate((el, self) => (self ? [el] : [...el.querySelectorAll('button, a')]).filter((b) => b.offsetWidth && !b.disabled).flatMap((b) => {
     const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || !b.contains(top) ? [`${b.getAttribute('aria-label') || b.textContent} ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`] : [];
-  }));
+  }), !!self);
   assert.deepEqual(bad, [], what);
 }
-/** One finger, up or down the page. */
-async function drag(p, x, from, to) {
+/** One finger, up or down the page, or along it (`x` as [from, to]). */
+export async function drag(p, x, from, to) {
   const cdp = await p.context().newCDPSession(p), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-  await send('touchStart', [{ x, y: from }]); for (let i = 1; i <= 12; i++) { await send('touchMove', [{ x, y: from + ((to - from) * i) / 12 }]); await p.waitForTimeout(16); } await send('touchEnd', []);
+  const [a, b] = Array.isArray(x) ? x : [x, x], at = (i) => [{ x: a + ((b - a) * i) / 12, y: from + ((to - from) * i) / 12 }];
+  await send('touchStart', at(0)); for (let i = 1; i <= 12; i++) { await send('touchMove', at(i)); await p.waitForTimeout(16); } await send('touchEnd', []);
 }
-const wide = async (p, what) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: the page moves sideways`);
+export const wide = async (p, what) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: the page moves sideways`);
 
 async function reading(s, BASE, axe) {
   const id = await s.p.evaluate(async () => { const m = await import('/src/lib/sharedDocs.ts'); return m.newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Speaking club plan'); });
@@ -36,12 +37,12 @@ async function reading(s, BASE, axe) {
   await s.p.waitForTimeout(1500);
   for (const [w, h, scheme] of [[390, 844], [360, 740, 'dark'], [844, 390]]) {
     const at = `at ${w} px`, d = await phone(s, w, h, scheme), page = d.locator('.cd-host .ProseMirror'), bar = d.locator('.wbar'), edit = d.getByRole('button', { name: 'Edit', exact: true }), more = d.getByRole('button', { name: 'Menu', exact: true });
-    await d.goto(`${BASE}/collab`); await d.locator('.suite-title').first().waitFor(); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor();
+    await d.goto(`${BASE}/collab`); await d.locator('.af-row').first().waitFor({ timeout: 60000 }); await d.goto(`${BASE}/doc/${id}`); await page.waitFor(); await edit.waitFor();
     // To be read: nothing to write with, no keyboard, and the top line in reach.
     assert.equal(await page.getAttribute('contenteditable'), 'false', `it opens to be written in ${at}`); assert.equal(await bar.count(), 0);
     await fingers(d, '.dp-bar', `the top line ${at}`); await wide(d, at); await axe(d, `A document to read ${at}`); await pic(d, `read-${w}`);
     // Edit starts where they were reading, not at the top.
-await drag(d, w / 2, h * .7, h * .2); await until(d, `the page doesn’t move under a finger ${at}`, async () => (await page.locator('p').first().boundingBox()).y < 40);
+    await drag(d, w / 2, h * .7, h * .2); await until(d, `the page doesn’t move under a finger ${at}`, async () => (await page.locator('p').first().boundingBox()).y < 40);
     await d.waitForTimeout(400); await edit.tap(); await bar.waitFor(); assert.equal(await page.getAttribute('contenteditable'), 'true');
     assert.ok(await d.evaluate(() => document.activeElement?.closest('.ProseMirror')), `the writing has no cursor ${at}`);
     await keyboard(d, h > 500 ? 300 : 160); await d.keyboard.type(` Written ${w}.`); await d.waitForTimeout(300);

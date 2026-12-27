@@ -1,0 +1,10 @@
+/* Share and Delete under a file's row (RowSwipe.tsx) */
+:has(> .row-swipe) { position: relative; isolation: isolate; overflow-x: clip; }
+.row-swipe { position: absolute; right: 0; z-index: 0; display: flex; } .row-swipe[hidden] { display: none; }
+.row-swipe > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 44px; padding: 0; border: 0; background: var(--app-deep, var(--accent-strong)); color: #fff; font: 600 13px/1 var(--sans); }
+.row-swipe > button.danger { background: #a63d2f; }
+.row-swipe > button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+:has(> .row-swipe:not([hidden])) [data-sel] { z-index: 1; background: var(--paper); }
+:has(> .row-swipe:not([hidden])) [data-sel]:not(.af-row) { position: relative; }
+/* The page's main button isn't over them. */
+body:has(.row-swipe:not([hidden])) .pho-main { display: none; }

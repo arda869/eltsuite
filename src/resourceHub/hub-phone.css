@@ -1,0 +1,30 @@
+/* The Resource Hub on a phone: search, the levels, the class and the places in rows to push along, then the activities. */
+html[data-phone] .rh-app-shell .hb-frame { display: block; padding: 0; }
+html[data-phone] .rh-app-shell .hb-panel { padding: 14px 16px calc(24px + var(--phone-bar)); border: 0; border-radius: 0; background: none; }
+html[data-phone] .rh-app-shell .rh-content { padding-bottom: 0; scrollbar-gutter: auto; }
+html[data-phone] .hb-tools.hb-tools { display: flex; flex-wrap: nowrap; margin: 0 0 12px; } html[data-phone] .hb-tools .af-q { flex: 1; height: 48px; border-radius: 12px; background: var(--paper); }
+html[data-phone] .hb-tools .ma-tool { flex: none; justify-content: center; min-width: 48px; height: 48px; padding: 0 12px; border-radius: 12px; background: var(--paper); }
+.hb-phone { display: grid; gap: 12px; margin-bottom: 20px; }
+.hb-phone > div { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.hb-phone button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: none; color: var(--hb-ink); font: 500 15.5px var(--sans); white-space: nowrap; }
+.hb-phone [role='group'] button { flex: 1 0 60px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); font-weight: 600; }
+.hb-phone [role='group'] button[aria-pressed='true'], .rh-app-shell .hb-phone button.on { border-color: var(--hb-olive); background: var(--hb-olive); color: #fff; }
+.hb-phone em { font: 500 14px var(--sans); } .hb-phone .hb-for { flex: none; margin: 0; }
+.rh-app-shell .hb-phone .hb-for .ma-tool { height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--hb-olive) 14%, var(--paper)); color: var(--hb-olive-text); font: 600 15.5px var(--sans); } .hb-phone .hb-for .ma-tool > .ui-icon { display: none; }
+.hb-phone button:focus-visible { outline: 2px solid var(--hb-olive-text); outline-offset: -3px; } .hb-phone button:is(.on, [aria-pressed='true']):focus-visible { outline-color: #fff; }
+html[data-phone] .rh-app-shell :is(.hb-phone-h, .hb-row .hb-row-head h2.hb-kicker) { margin: 0 0 12px; font: 600 19px/1.3 var(--serif); } html[data-phone] .hb-link { min-height: 44px; margin-block: -12px; font-size: 15px; }
+html[data-phone] .hb-row-sub { display: none; }
+html[data-phone] .hb-pick.is-phone { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; height: auto; padding: 14px; overflow: visible; border-radius: 14px; background: var(--paper); }
+.is-phone .hb-pick-art { width: 104px; height: 132px; overflow: hidden; border: 1px solid var(--hair); border-radius: 10px; } .is-phone .hb-pick-copy { padding: 0; }
+.rh-app-shell .is-phone h3 { margin: 2px 0 4px; font: 600 20px/1.25 var(--serif); } .is-phone h3 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.is-phone .hb-kicker { font-size: 14px; } .is-phone .hb-pick-note { margin-bottom: 6px; font-size: 15px; line-height: 1.4; } .is-phone .hb-meta { font-size: 14px; }
+.is-phone .hb-actions { grid-column: 1 / -1; flex-wrap: nowrap; margin: 0; } .is-phone .hb-btn { flex: 1; min-width: 0; height: 46px; padding: 0 8px; border-radius: 12px; font-size: 15px; white-space: nowrap; } .is-phone .hb-btn.is-more { flex: none; width: 46px; }
+.is-phone .rll-error { grid-column: 1 / -1; margin: 0; }
+html[data-phone] .rh-app-shell :is(.hb-grid, .hb-grid.three) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-phone] .hb-card-art { height: 112px; } html[data-phone] .hb-card :is(.hb-kicker, .hb-card-do, .hb-save-mark) { display: none; }
+html[data-phone] .hb-card h3 { font-size: 17px; line-height: 1.25; } html[data-phone] .hb-card .hb-meta { margin-top: auto; padding: 0; font-size: 14px; }
+html[data-phone] .hb-lrow .hb-btn.sm { min-width: 44px; height: 44px; }
+.hb-colls .pho-row img { flex: none; width: 56px; height: 36px; border-radius: 8px; object-fit: cover; object-position: 50% 4%; } .hb-colls em { color: var(--muted); font: 14px var(--sans); } .hb-colls [aria-current] { font-weight: 700; }
+@media (orientation: landscape) and (max-height: 500px) { html[data-phone] .rh-app-shell :is(.hb-grid, .hb-grid.three) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* A page from its top, on white, as it prints. */
+html[data-phone] .hb-pic.is-card { background: #fff; } html[data-phone] .hb-pic.is-card .front { left: 0; right: 0; transform: none; }

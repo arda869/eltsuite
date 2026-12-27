@@ -11,6 +11,8 @@ import { CopyDialog } from '../components/CopyDialog';
 import { MainNav } from './ColleaguesPage';
 import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
+import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
+import { MakeSheet } from '../startPages/MakeSheet';
 import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
 import { typingIn } from '../lib/keys';
@@ -79,7 +81,7 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   lessons: { name: 'Lessons', kinds: ['lesson'], color: APP_COLOUR.lessons, empty: 'Lessons you make in your classes or on their own will appear here. Choose New lesson to start one.' },
   collab: { name: 'Collab', kinds: ['doc'], color: APP_COLOUR.collab, empty: 'Documents you write, on your own or with others, will appear here. Choose New document to start one.' },
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'The books and articles you read will appear here, with your notes and citations. Choose New Reading Journal to start one.' },
-  pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one, or drop it on this page.' },
+  pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'PDFs you add will appear here, ready to write on. Upload one to start.' },
   minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'The games you make will appear here. Choose New minigame to make your first one.' },
   flashcards: { name: 'Flashcards', kinds: ['flash'], color: APP_COLOUR.flashcards, empty: 'The sets you make will appear here. Choose one above to start.' },
   writing: { name: 'Writing feedback', kinds: ['write'], color: APP_COLOUR.writing, empty: 'The writing tasks you make will appear here, with how many texts are waiting for you. Choose one above to start.' },
@@ -148,7 +150,8 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
   const [sort, setSort] = useState<Sort | null>(null);
-  const { view, folded } = useStartPrefs();
+  const { view: asked, folded } = useStartPrefs(), handheld = usePhone(), view = handheld ? 'list' : asked;
+  const [makeOpen, setMakeOpen] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
   const [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
@@ -283,6 +286,8 @@ export function AppFiles({ app }: { app: AppKey }) {
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ];
 
+  // On a phone the files come first, and making one is a button that opens a sheet. A minigame is chosen from its pictures.
+  const sheeted = handheld && !!starts && starts !== 'minigames';
   const say = (what: string) => () => void tell(`We couldn’t ${what} just now. Check your connection and try again.`);
   const remove = (d: SharedDoc) => {
     const step = instant.run({ files: { [d.id]: { gone: true } } }, () => removeSharedDoc(d.id));
@@ -397,7 +402,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <TopBar {...(tool ? { kicker: <span className="suite-k">Extra tools</span> } : app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
-        {starts || app === 'media' ? (
+        {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : starts || app === 'media' ? (
           <MakeRow app={app} title={MAKE[starts ?? 'media']} cards={cards} busy={!!busy} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(tool?.things ? { things: tool.things } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={<span className="af-head">{buttons}</span>} />
         ) : (
           <header className="af-head">
@@ -412,7 +417,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           {picked.length > 1 && picked.every(mineToDelete) && <BarButton icon="trash" label="Delete" onClick={() => removeAll(picked.map((e) => e.doc!))} />}
           {one && <BarButton icon="more" label="More" menu onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(one))} />}
         </SelectionBar>
-        <div className={'af-bar' + (picks.sel.size ? ' under' : '')} aria-hidden={picks.sel.size > 0 || undefined}>
+        <div className={'af-bar' + (picks.sel.size && !handheld ? ' under' : '')} aria-hidden={(picks.sel.size > 0 && !handheld) || undefined}>
           <span className="af-tabs" role="tablist" aria-label="Which files">
             {tabs.map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => (setTab(k), setSort(null))}>
@@ -425,7 +430,7 @@ export function AppFiles({ app }: { app: AppKey }) {
             ))}
           </span>
           <FindBox label={FILTER[app]} value={q} onChange={setQ} />
-          <ViewSwitch value={view} onPick={(k) => setStartPrefs({ view: k === 'list' ? 'list' : 'cards' })} />
+          {!handheld && <ViewSwitch value={view} onPick={(k) => setStartPrefs({ view: k === 'list' ? 'list' : 'cards' })} />}
         </div>
         </div>
         <PickHow />
@@ -466,6 +471,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           </div>
         ) : shown.length ? (
           <div className="af-table">
+            {handheld && <RowSwipe menu={(k) => { const e = shown.find((x) => x.id === k); return e ? menuFor(e) : []; }} />}
             <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', tool ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
@@ -474,14 +480,14 @@ export function AppFiles({ app }: { app: AppKey }) {
                     {picks.sel.has(e.id) && <span className="sr-only">Chosen: </span>}
                     {icon(e)}
                     <span className="af-t">
-                      <b title={e.title}>{e.title}</b>
-                      <span>{[kindWord(e), wordsIn(e), e.media?.line, people(e.doc)].filter(Boolean).join(' · ')}{longOf(e) && <i className="af-when-phone"> · {longOf(e)}</i>}{e.at ? <i className="af-when-phone"> · {ago(e.at)}</i> : null}</span>
+                      <b title={e.title}>{e.title}{handheld && stars[e.star] && <span className="af-starred" role="img" aria-label="Starred"><UiIcon name="star" size={15} /></span>}</b>
+                      <span>{(handheld ? [a.kinds.length > 1 || e.lesson || e.doc?.mini ? kindWord(e) : '', longOf(e), e.at ? ago(e.at) : '', wordsIn(e), e.media?.line, people(e.doc)] : [kindWord(e), wordsIn(e), e.media?.line, people(e.doc)]).filter(Boolean).join(' · ')}</span>
                     </span>
                     {e.media ? <span className="af-where af-long">{longOf(e) && <><span className="sr-only">Length </span>{longOf(e)}</>}</span> : <span className="af-where">{whereText(e)}</span>}
                     <span className="af-who">{e.who || 'Me'}</span>
                     <span className="af-when" title={full(e.at)}>{e.at ? ago(e.at) : ''}</span>
                   </FileLink>
-                  <span className="af-acts">{star(e)}{more(e)}</span>
+                  <span className="af-acts">{!handheld && star(e)}{more(e)}</span>
                 </li>
               ))}
             </ul>
@@ -499,6 +505,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         )}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
+      {sheeted && makeOpen && <MakeSheet title={MAKE[starts!]} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : 3)} or={starts === 'pdf' ? 'Or start another way' : tool?.things ? `Or start from one of these ${tool.things}` : 'Or start from a template'} onAll={tool?.things ? undefined : () => setBrowsing(true)} goes={(c) => starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} busy={busy} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}

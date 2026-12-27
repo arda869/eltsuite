@@ -2764,7 +2764,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             {!viewer&&!teachingHere&&!preview&&<TaskInsert label="Add at the end" text="Add a task" ai={canMakeHere} ownAi={canPutText()} hub classes={!isFile} here={{classId,itemId}} open={openTaskInsert==='end'} onOpenChange={open=>setOpenTaskInsert(open?'end':null)} onChoose={kind=>void insertAt(null,kind)} onFound={found=>addFound(found, null)}/>}
             {/* What to do with the tasks chosen, over “Add a task”, so no row moves. In a long list it stays in view. */}
             {canPick && picks.sel.size > 0 && <div className="ma-toolwrap task-picks">
-              <SelectionBar picks={picks}>
+              <SelectionBar picks={picks} here>
                 {!isFile && real.length > 0 && <BarButton icon="eye" label={hideWords} onClick={() => void hideChosen(!allHidden)} />}
                 <BarButton icon="duplicate" label="Duplicate" onClick={copyChosen} />
                 <BarButton icon="trash" label="Delete" onClick={() => void removeChosen()} />

@@ -69,6 +69,7 @@ import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
+import { phoneStartJourneys } from './phone-start.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
@@ -1603,7 +1604,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneLearnerJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
   ...Object.fromEntries(Object.entries(firstHomeJourneys).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -6040,7 +6041,7 @@ const J = {
     await win.getByRole('button', { name: 'Cancel', exact: true }).click(); await isOne(['Term 1 materials', 'Unit 1', 'Unit 2', 'Unit 3'], 'Move to…');
     return s;
   },
-  'Collab document on a phone: the words fill the screen, one button for the outline, one for the menus, one line of tools, comments in a sheet': async (b) => {
+  'Collab document on a phone: the words fill the screen, one button for the menus and the outline, the tools over the keyboard, comments in a sheet': async (b) => {
     const s = await session(b); const p = s.p;
     const id = await p.evaluate(async () => {
       const { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { saveStart } = await import('/src/lib/fileStore.ts');
@@ -6051,28 +6052,30 @@ const J = {
     const fits = async (w, least, what) => { const g = await p.evaluate(() => { const r = document.querySelector('.cd-doc .ProseMirror p').getBoundingClientRect(); return { w: r.width, left: r.left, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }); if (g.w < least || g.left < 0 || g.over > 1) throw Error(`${what} at ${w} px: the text is ${Math.round(g.w)} px wide, and the page runs ${g.over} px over`); };
     for (const [w, h] of [[360, 740], [390, 844], [430, 932]]) {
       await p.setViewportSize({ width: w, height: h }); await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-doc .ProseMirror h2').first().waitFor(); await fits(w, w - 60, 'A document');
-      const bar = await p.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); const tools = document.querySelector('.cd-pagebar'); return { bar: r('.dp-bar').bottom, tools: [r('.cd-pagebar').top, r('.cd-pagebar').height, new Set([...tools.querySelectorAll('.tool')].map((x) => Math.round(x.getBoundingClientRect().top))).size], out: [...document.querySelectorAll('.dp-bar :is(button, .cd-saved)')].filter((x) => x.getClientRects().length && (x.getBoundingClientRect().right > innerWidth || x.getBoundingClientRect().bottom > r('.dp-bar').bottom + 1)).map((x) => x.textContent || x.ariaLabel) }; });
-      if (bar.tools[0] < bar.bar - 1 || bar.tools[1] > 48 || bar.tools[2] !== 1 || bar.out.length) throw Error(`At ${w} px the bars are wrong: ${JSON.stringify(bar)}`);
-      await p.getByRole('button', { name: 'Share', exact: true }).waitFor(); await p.locator('.cd-saved.saved').waitFor({ state: 'attached' });
+      // It opens to be read: one line at the top, nothing in it cut off, and no tools.
+      const bar = await p.evaluate(() => ({ high: document.querySelector('.dp-bar').offsetHeight, tools: [...document.querySelectorAll('.cd-pagebar, .wbar')].filter((x) => x.getClientRects().length).length, out: [...document.querySelectorAll('.dp-bar :is(button, a)')].filter((x) => x.getClientRects().length && x.getBoundingClientRect().right > innerWidth).length }));
+      if (bar.high > 64 || bar.tools || bar.out) throw Error(`At ${w} px the bar is wrong: ${JSON.stringify(bar)}`);
+      await p.getByRole('button', { name: 'Share', exact: true }).waitFor();
     }
     await axe(p, 'Collab document on a phone', A11Y_FOUND);
-    // The tabs and the outline, from one button; choosing a heading goes there and closes them.
+    // The tabs and the outline, from •••; choosing a heading goes there and closes them.
     const nav = p.getByRole('navigation', { name: 'Tabs and outline' }); if (await nav.count()) throw Error('The outline is over the page before it is asked for');
-    await p.getByRole('button', { name: 'Tabs and outline' }).click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
+    await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'Tabs and outline', exact: true }).click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
     // The menus, from one button, a level at a time.
     if (await p.locator('.document-menu-trigger').count()) throw Error('The menu words still show on a phone');
     await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
     await p.waitForTimeout(500); await fits(430, 370, 'A document set out in pages');
-    // Writing, then a comment in a sheet at the foot of the screen.
+    // Edit, writing, then a comment in a sheet at the foot of the screen.
+    await p.getByRole('button', { name: 'Edit', exact: true }).click(); await p.locator('.wbar').waitFor();
     await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
-    await p.locator('.cd-pagebar').getByRole('button', { name: 'Comment on the selection' }).click(); await p.keyboard.type('Say when');
+    await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: 'Insert', exact: true }).click(); await p.getByRole('menuitem', { name: 'Comment', exact: true }).click(); await p.keyboard.type('Say when');
     // It slides up: measured once it has stopped.
     await p.locator('.cx-foot').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const sheet = await p.locator('.cx-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
     if (sheet.join() !== '0,0,0,fixed') throw Error('Comments aren’t a sheet: ' + sheet);
     await p.locator('.cx-foot').getByRole('button', { name: 'Send', exact: true }).click(); await p.locator('.cd-host .cx-dot, .cx-layer .cx-dot').first().waitFor();
-    if (!(await p.locator('.cd-side').count())) await p.getByRole('button', { name: 'Comments and suggestions' }).click(); await p.locator('.cd-side', { hasText: 'Say when' }).waitFor();
-    await p.getByRole('button', { name: 'Close comments and suggestions' }).click(); await p.locator('.cd-side').waitFor({ state: 'detached' });
+    await p.locator('.document-menu-one').click(); await p.getByRole('menuitem', { name: /^Comments and suggestions/ }).click();
+    const notes = p.getByRole('dialog', { name: 'Comments and suggestions' }); await notes.getByText('Say when').waitFor(); await notes.getByRole('button', { name: 'Close', exact: true }).click(); await notes.waitFor({ state: 'detached' });
     // An upright tablet has room for the menu words, and the whole width for the text.
     await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
     await p.setViewportSize({ width: 768, height: 1024 }); await p.getByRole('menubar', { name: 'Document menus' }).waitFor(); await p.waitForTimeout(300); await fits(768, 640, 'A document');

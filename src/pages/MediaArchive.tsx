@@ -20,7 +20,7 @@ import { MyFilesRow } from '../startPages/MyFilesRow';
 import { ShareDialog as DocShareDialog, SharePeople as DocSharePeople } from './DocPage';
 import { shareLesson, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
-import { usePhone } from '../lib/useMedia';
+import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
@@ -941,9 +941,7 @@ export function MediaArchive() {
   // ---------------------------------------------------------------- Home and the shared tools row
   // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
   const addNew = inClasses(folder) ? null : phone ? (
-    <button type="button" className="ma-fab" aria-label="New" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, newMenu)}>
-      <UiIcon name="plus" size={24} />
-    </button>
+    <PhoneMain label="New" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} />
   ) : (
     <span className="ma-add">
       <button type="button" className="btn primary" onClick={(e) => openMenuAt(e.currentTarget, newMenu)} aria-haspopup="menu">
@@ -961,7 +959,7 @@ export function MediaArchive() {
   const find = <FindBox label="Filter these files" value={q} onChange={setQ} />;
   // One row: the box that finds, the filters, the order and how the files are shown. On a phone the filters are behind one button.
   const toolsRow = (home: boolean) => phone ? (
-    <div className={'ma-bar-row ma-tools ma-one' + (sel.size ? ' under' : '')} aria-hidden={sel.size > 0 || undefined}>
+    <div className="ma-bar-row ma-tools ma-one">
       {find}
       <button type="button" className="ma-tool" aria-haspopup="dialog" onClick={() => setSheet(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>Filter{nChosen > 0 && <i>{nChosen}</i>}</button>
       {sheet && <FilterSheet {...choices} count={home ? homeFiles.length : shown.length} order={sort} onOrder={(k) => setSort(k as Sort)} onClose={() => setSheet(false)} />}
@@ -1147,7 +1145,7 @@ export function MediaArchive() {
     <SelectionBar picks={picks}>
       {one && <BarButton icon="fullscreen" label="Open" onClick={() => openKey(one)} />}
       {oneEntry?.doc && !oneEntry.foreign && <BarButton icon="person" label="Share" onClick={() => setSharing(oneEntry.doc!)} />}
-      {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="cut" label="Cut" onClick={() => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)])} />}
+      {!phone && (movable.length > 0 || freeFolders.length > 0) && <BarButton icon="cut" label="Cut" onClick={() => beginCut([...movable.map((e) => e.key), ...freeFolders.map((f) => 'f:' + f)])} />}
       {movable.length + freeFolders.length > 0 && <BarButton icon="folder" label="Move to…" onClick={() => setMoving({ list: movable, folders: freeFolders })} />}
       {(selEntries.some(canDownload) || selFolders.some(countIn)) && <BarButton icon="import" label="Download" onClick={() => void downloadAll(selEntries, selFolders)} />}
       {(movable.length > 0 || freeFolders.length > 0) && <BarButton icon="trash" label="Delete" onClick={() => void removeAll(movable, freeFolders)} />}
@@ -1234,7 +1232,7 @@ export function MediaArchive() {
               ready={libraryReady}
               empty={filtering
                 ? <div className="ma-empty fh-empty"><strong>Nothing matches</strong><span className="hint">Try another type, person, time or class.</span><button type="button" className="btn" onClick={showEverything}>Show everything</button></div>
-                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">Files you make, add or teach appear here. Make one with + New, or drop files here to add them.</span></div>}
+                : <div className="ma-empty fh-empty"><strong>No files yet</strong><span className="hint">Files you make, add or teach appear here. {touch ? 'Make or add one with + New.' : 'Make one with + New, or drop files here to add them.'}</span></div>}
             />
           </main>
         )}
@@ -1298,10 +1296,11 @@ export function MediaArchive() {
                 <div className="ma-empty">
                   <UiIcon name="archive" size={28} />
                   <strong>{starredView && !filtering ? 'Nothing starred yet' : entries.length ? (filtering ? 'Nothing matches' : 'This folder is empty') : 'No files yet'}</strong>
-                  <span className="hint">{starredView && !filtering ? 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? 'Make something with + New, or drop files here to add them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
+                  <span className="hint">{starredView && !filtering ? touch ? 'Press ••• beside a file and choose Star. It’ll appear here, wherever it is.' : 'Right-click a file and choose Star. It’ll appear here, wherever it is.' : filtering ? 'Try another search, type, person, time, class or tag.' : entries.length ? touch ? 'Make or add something with + New.' : 'Make something with + New, or drop files here to add them.' : 'Pictures, recordings and videos you add to a task appear here. Save tasks here from any lesson, or make new ones, to use again in other lessons.'}</span>
                   {filtering && <button type="button" className="btn" onClick={showEverything}>Show everything</button>}
                 </div>
-              ) : view === 'list' ? (
+              ) : view === 'list' ? (<div className="ma-swipes">
+                {phone && <RowSwipe menu={(k) => { const e = shown.find((x) => x.key === k); return e ? entryMenu(e) : k.startsWith('f:') ? folderMenu(k.slice(2)) : []; }} />}
                 <div className={'ma-list' + (phone ? ' ma-phone' : '')} role="grid" aria-multiselectable="true" aria-label="Files" style={phone ? undefined : columns.style}>
                   {!phone && <span className="ma-lrow ma-lhead" role="row" onContextMenu={(e) => openMenu(e, [{ label: 'Reset column widths', icon: 'sync', onClick: columns.reset }])}>
                     {([['Name','name'],['Kind','type'],['Size','size'],['Folder',''],['Changed','new']] as [string,Sort|''][]).map(([label,by],i)=>{const on=!!by&&by===sort,up=by==='name'||by==='type'?!back:back;return <span key={label} role="columnheader" aria-sort={on?(up?'ascending':'descending'):undefined}>{by?<button type="button" className={'ma-sorter'+(on?' on':'')} onClick={()=>sortBy(by)}>{label}{on&&<Chevron open={up} size={13}/>}</button>:label}{columns.handle(i)}</span>;})}
@@ -1313,7 +1312,7 @@ export function MediaArchive() {
                       {list.map((en) => row(en))}
                     </span>
                   ))}
-                </div>
+                </div></div>
               ) : view === 'time' ? (
                 <div className="ma-time">
                   {months(shown).map(([m, list]) => (
