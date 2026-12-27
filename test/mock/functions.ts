@@ -452,6 +452,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { owner: c.teacherId } };
   }
   // The server's own code, over the stand-in database: what it refuses is refused here too.
+  if (name === 'learnerDiscussionTimeline') {
+    const [{ learnerDiscussionTimelineFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/discussion-timeline.js'), import('./quiz-admin'), import('./auth')]);
+    try { return { data: await learnerDiscussionTimelineFor(adminDb as never, { uid: getAuth().currentUser?.uid, token: {} } as never, d as never) }; }
+    catch (e) { throw Object.assign(e as Error, { code: 'functions/' + String((e as { code?: string }).code ?? 'internal').replace('functions/', '') }); }
+  }
   if (name === 'startChat') {
     const [{ startChatFor }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/messaging/start.js'), import('./quiz-admin'), import('./auth')]);
     const me = getAuth().currentUser;
@@ -462,7 +467,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };
     const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'reopen' ? A.reopenExam : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
-    try { return { data: await run(adminDb as never, auth as never, d as never, serverTime()) }; }
+    // A slow connection: the answer comes a while after the server did the work.
+    try { const data = await run(adminDb as never, auth as never, d as never, serverTime()); await new Promise((r) => setTimeout(r, Number(sessionStorage.getItem('mockAssessMs') || 0))); return { data }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   if (name === 'assessTask' && d.shared) {

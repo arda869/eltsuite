@@ -44,6 +44,7 @@ async function setDoc(path: string, v: Data, o?: { merge?: boolean; mergeFields?
   return fs.setDoc(r, v, o?.merge ? { merge: true } : undefined);
 }
 const colRef = (path: string): any => ({
+  get parent() { return path.includes('/') ? docRef(path.split('/').slice(0, -1).join('/')) : null; },
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
   path,
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
@@ -60,6 +61,11 @@ export const adminDb = {
   getAll: (...refs: {path:string}[]) => Promise.all(refs.map(r=>snap(r.path))),
   doc: docRef,
   collection: colRef,
+  // Every collection of this name, wherever it is.
+  collectionGroup: (name: string) => ({ where: (f: string, _op: '==', v: unknown) => ({ get: async () => {
+    const docs = await Promise.all(Object.entries(JSON.parse(localStorage.getItem('mockfs') ?? '{}') as Record<string, Data>).filter(([k, d]) => k.split('/').at(-2) === name && k.split('/').length % 2 === 0 && field(d, f) === v).map(([k]) => snap(k)));
+    return { docs };
+  } }) }),
   recursiveDelete: async (r: { path: string }) => {
     const all = Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k === r.path || k.startsWith(r.path + '/'));
     for (const k of all) await fs.deleteDoc(fs.doc({}, k) as never);
