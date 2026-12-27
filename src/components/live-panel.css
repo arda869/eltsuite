@@ -82,12 +82,12 @@
 .mk-codes > b { font: 600 13px/1.4 var(--sans); }
 .mk-codes > .hint { margin: 0; color: var(--accent-text); font: 600 13px/1.4 var(--sans); }
 .mk-codes-all { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.mk-codes.is-short .mk-codes-all { display: flex; flex-wrap: wrap; }
+.mk-codes.letters-only .mk-codes-all { display: flex; flex-wrap: wrap; }
 .mk-codes-all button { display: flex; align-items: center; gap: 8px; min-width: 36px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--muted); font: 13px/1 var(--sans); text-align: left; cursor: pointer; }
 .mk-codes-all button > b { color: #b04a33; font-weight: 700; } .mk-codes-all button.good > b { color: var(--right); }
 .mk-codes-all button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-codes-all button.plain { justify-content: center; background: rgba(250, 221, 90, .4); } .mk-codes-all button.plain > b { color: var(--ink); font-weight: 600; }
-.mk-codes.is-short .mk-codes-all button { justify-content: center; }
+.mk-codes.letters-only .mk-codes-all button { justify-content: center; }
 .mk-codes:not(.is-ready) button { opacity: .8; }
 .mk-codes.is-ready .mk-codes-all button { color: var(--ink); } .mk-codes.is-ready .mk-codes-all button:hover { border-color: currentColor; background: var(--menu-hover); }
 .mk-codes button:focus-visible, .mark-paper .am-text:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }

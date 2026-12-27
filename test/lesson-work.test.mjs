@@ -38,7 +38,7 @@ test('a learner’s count is said one way, without tasks that are closed or only
   const answers = [mia('a'), mia('b', { checked: false, responses: { h: 'x' } })];
   assert.deepEqual(tasksDone(units, answers, 'M'), { done: 2, of: 3 }, 'one that saves by itself counts');
   assert.deepEqual(tasksDone(units, answers, 'M', ['c']), { done: 2, of: 2 });
-  assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done']);
+  assert.deepEqual([[4, 5], [1, 5], [5, 5], [0, 1], [1, 1], [2, 2], [1, 2]].map(([done, of]) => tasksSay({ done, of })), ['4 of 5 tasks are done', '1 of 5 tasks is done', 'All 5 tasks are done', 'Your task isn’t done yet', 'Your task is done', 'Both tasks are done', '1 of 2 tasks is done']);
 });
 test('a lesson that doesn’t say, or a copy that says it of the first one, is counted as before', () => {
   const item = lesson({ id: 'a', content: read }, { id: 'b', content: gap('g') });

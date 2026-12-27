@@ -36,7 +36,7 @@ export function CodesPanel({ side, codes, ready, onComment, onLeave, first }: { 
   // The words stay chosen when a button is pressed with the mouse.
   const keep = (e: React.MouseEvent) => e.preventDefault();
   return createPortal(
-    <section className={'mk-codes' + (ready ? ' is-ready' : '') + (side.short ? ' is-short' : '')} aria-label="Codes">
+    <section className={'mk-codes' + (ready ? ' is-ready' : '') + (side.short ? ' letters-only' : '')} aria-label="Codes">
       <b>Codes</b>
       <p className={asked && !ready ? 'hint' : 'sr-only'} role="status">{ready ? 'Press a code to put it on the words.' : asked ? 'Select words first, then press a code.' : ''}</p>
       <div ref={list} className="mk-codes-all" role="group" aria-label="Correction codes" onKeyDown={key}>

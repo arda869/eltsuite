@@ -106,7 +106,7 @@ async function activities({ p: T, demo: d }, BASE) {
       for (const el of [...(() => { const up = []; for (let e = ca.parentElement; e; e = e.parentElement) up.push(e); return up; })(), ...ca.querySelectorAll('*')]) if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0] || el.tagName} scrolls by ${el.scrollHeight - el.clientHeight}`);
       const f = frame.getBoundingClientRect(), b = ca.getBoundingClientRect(); if (b.bottom > f.bottom + 1 || b.right > f.right + 1) out.push('the activity is past its frame');
       // The card of what to do holds its words.
-      for (const c of ca.querySelectorAll('.prc-card')) { const r = c.getBoundingClientRect(); for (const x of c.children) { const q = x.getBoundingClientRect(); if (q.height && q.bottom > r.bottom + 2) out.push('the card is too small for what is in it'); } }
+      for (const c of ca.querySelectorAll('.prc-card')) { const r = c.getBoundingClientRect(); for (const x of c.children) { const q = x.getBoundingClientRect(); if (x.textContent.trim() && (q.height < 8 || q.bottom > r.bottom + 2 || x.scrollHeight > x.clientHeight + 2)) out.push('the card is too small for what is in it'); } }
       return [...new Set(out)];
     });
     let found = await faults(); for (let i = 0; found.length && i < 12; i++) { await T.waitForTimeout(500); found = await faults(); }

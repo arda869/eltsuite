@@ -47,7 +47,7 @@ async function finish(s, BASE, axe) {
     assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started']); await pic(M, `${id}-half`);
     await M.getByRole('link', { name: /At the harbour/ }).click(); await gaps.first().fill('went'); await gaps.nth(1).fill('walk'); await M.getByRole('button', { name: /^Check/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor();
     await M.goto(`${BASE}/learn/${id}?task=${id}-b`); await M.waitForTimeout(1200); await end.click(); await head(M, 'Well done, Mia').waitFor();
-    await M.getByText('You’ve finished this self-practice. All 2 tasks are done. Your answers are saved.').waitFor();
+    await M.getByText('You’ve finished this self-practice. Both tasks are done. Your answers are saved.').waitFor();
     assert.deepEqual(await rows(M, 'Your answers'), ['At the harbour · 1 of 2 right', 'The way back · 2 of 3 right']); assert.ok(await fits(M)); await pic(M, `${id}-done`);
     await axe(M, `The end of self-practice (${id})`);
     await M.close();
