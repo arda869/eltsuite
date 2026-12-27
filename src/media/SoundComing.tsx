@@ -19,5 +19,5 @@ export function SoundComing({ classId, mediaId, m, teacher, inline }: { classId:
 /** Under a player that plays from this tab, when the sound couldn't go up: nobody else has it yet. */
 export function NotUpYet({ classId, mediaId }: { classId: string; mediaId: string }) {
   const mine = useSending(wayKey(classId, mediaId));
-  return mine?.failed ? <span className="mp-note" role="status">Only you can hear this for now. It didn’t go up. <Again on={mine.again} /></span> : null;
+  return mine?.failed ? <span className="mp-note" role="status">The upload didn’t finish. Only you can hear the sound for now. <Again on={mine.again} /></span> : null;
 }

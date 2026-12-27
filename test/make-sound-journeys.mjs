@@ -111,7 +111,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await mia.goto(`${BASE}/dev.html?as=Mia`); await mia.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); await mia.goto(`${BASE}/learn/${demo.itemId}`);
       const learner = mia.getByText(/^(The sound is coming…|This sound isn’t ready yet\. Ask your teacher\.)$/); await learner.waitFor({ timeout: 30000 }); await shot(mia, 'coming-learner'); assert.equal(await mia.getByText(/no longer in this class/).count(), 0);
       // It didn't arrive: said in the lesson, to the teacher with a way on.
-      const mine = p.locator('.task-editor .mp', { hasText: 'Only you can hear this for now. It didn’t go up.' }); await mine.waitFor({ timeout: 60000 }); await mine.evaluate((el) => el.scrollIntoView({ block: 'center' })); await shot(p, 'coming-mine'); await axe(p, 'A sound that didn’t go up');
+      const mine = p.locator('.task-editor .mp', { hasText: 'The upload didn’t finish. Only you can hear the sound for now.' }); await mine.waitFor({ timeout: 60000 }); await mine.evaluate((el) => el.scrollIntoView({ block: 'center' })); await shot(p, 'coming-mine'); await axe(p, 'A sound that didn’t go up');
       await teacher.getByText(/^“At the hotel” didn’t arrive\. Check your connection and try again\./).waitFor(); await teacher.getByRole('button', { name: 'Try again', exact: true }).waitFor(); await mia.getByText('This sound isn’t ready yet. Ask your teacher.', { exact: true }).waitFor();
       await mine.getByRole('button', { name: 'Try again', exact: true }).click(); await added(p); await mine.waitFor({ state: 'detached' });
       // It arrives for everyone without a reload.
