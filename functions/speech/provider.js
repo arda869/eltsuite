@@ -9,6 +9,7 @@ import { MEDIA_ACTIONS } from '../ai/models.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
 import { GenerationError } from '../ai/errors.js';
+import { trimTake, weakForms } from './talk.js';
 import { ELEVEN_SPEECH_MODELS, generateElevenSpeech, checkElevenSpeechModel } from './elevenlabs.js';
 
 export const SPEECH_MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'];
@@ -111,7 +112,13 @@ async function generateSpeechTake(key, request, { Socket = WebSocket, timeout = 
 }
 
 export async function generateSpeech(key, request, options) {
-  try { return await generateSpeechTake(key, request, options); }
+  try {
+    if (request.way !== 'messy') return await generateSpeechTake(key, request, options);
+    // Fast and messy: the voice is sent what is really said (gonna), and the quiet at the ends of a take goes, so people
+    // can talk over each other. The script everyone reads keeps its normal spelling.
+    const take = await generateSpeechTake(key, { ...request, text: weakForms(request.text) }, options);
+    return { ...take, pcm: trimTake(Buffer.from(take.pcm, 'base64')).toString('base64') };
+  }
   catch (error) { markCostFailure(); throw error; }
 }
 

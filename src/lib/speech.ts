@@ -2,7 +2,8 @@ import { spoken } from '../../functions/emoji/teaching.js';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 import { liveCallable } from '../ai/live/run';
-import type { Way } from '../../functions/speech/ways.js';
+import type { Begins, Way } from '../../functions/speech/ways.js';
+import type { CalmLine, MessyLine } from '../../functions/speech/messy.js';
 export const SPEECH_VOICES = ['marin', 'cedar', 'coral', 'ash', 'sage', 'verse', 'alloy', 'ballad', 'echo', 'shimmer'];
 export type SpeechRequest = { text: string; voice: string; accent: string; direction: string; expectedModel?: string; way?: Way };
 export type SpeechTake = { samples: Float32Array; rate: number; transcript: string };
@@ -36,4 +37,6 @@ export async function transcribeRecording(samples: Float32Array, rate: number) {
 }
 
 type DialogueBrief = {situation:string;focus:string;level:string;turns:number;way:Way;speakers:{id:string;name:string}[];context?:import('../media/DialogueAudience').DialogueContext};
-export const draftDialogue = liveCallable<DialogueBrief,{lines:{speaker:string;text:string;direction:string}[]}>('recordingDialogue',{timeout:240000});
+export const draftDialogue = liveCallable<DialogueBrief,{lines:{speaker:string;text:string;direction:string;begins?:Begins}[]}>('recordingDialogue',{timeout:240000});
+/** The same talk as a Fast and messy script. by code: AI couldn’t write one, so simple changes were made instead. */
+export const messyRewrite = async (lines: CalmLine[], keep: string[] = []) => (await httpsCallable<{ rewrite: { lines: CalmLine[]; keep: string[] } }, { lines: MessyLine[]; by: 'ai' | 'code' }>(getFunctions(app, 'us-central1'), 'recordingDialogue', { timeout: 240000 })({ rewrite: { lines, keep } })).data;

@@ -16,7 +16,7 @@ import { MEDIA_ACTIONS } from './models.js';
 import { generateSpeech } from '../speech/provider.js';
 import { putTogether, tracksOf } from '../speech/way-mix.js';
 import { againDone, againUndone, paidFor, takeId } from './listening-again.js';
-import { sameFillers } from '../speech/ways.js';
+import { sameSpoken } from '../speech/talk.js';
 import { getVoiceConfiguration } from '../speech/voices.js';
 import { canPlan } from './contract.js';
 import { mediaReservation, sameWords, wav } from './media-contract.js';
@@ -27,7 +27,7 @@ const PART=450*1024;
 export async function generateLessonSpeechTake(line, speech, voice, { generate = generateSpeech, way } = {}) {
  if(!MEDIA_ACTIONS.find(action=>action.id==='lesson_speech')?.models.includes(speech.model))throw Error('The selected model cannot verify automatic lesson speech.');
  const result=await generate(undefined,{text:line.text,voice,expectedModel:speech.model,accent:'',direction:speech.supportsDirections?way?'A classroom listening recording. Read only the supplied words.':'Natural conversational English for a classroom listening recording. Read only the supplied words.':'',...(way?{way}:{})},{action:'lesson_speech',modelResolver:async()=>speech.model});
- if(result.rate!==24000||typeof result.transcript!=='string'||!(way==='messy'?sameWords(sameFillers(line.text),sameFillers(result.transcript)):sameWords(line.text,result.transcript)))throw Error('The recording did not match its script.');
+ if(result.rate!==24000||typeof result.transcript!=='string'||!(way==='messy'?sameSpoken:sameWords)(line.text,result.transcript))throw Error('The recording did not match its script.');
  const pcm=Buffer.from(result.pcm,'base64');
  if(pcm.length<4800||pcm.length>2880000||pcm.length%2)throw Error('The recording returned invalid audio.');
  return pcm;
@@ -135,10 +135,10 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    takesOf=chunks;
    // An asset with no way (made before the choice) is put together as it always was.
    if(asset.way){
-    const mixed=putTogether(chunks,asset.lines,asset.way);
+    const mixed=putTogether(chunks,asset.lines,asset.way,undefined,asset.keep);
     bytes=wav(mixed.pcm);asset.script=preparedScript(asset.lines,durations,mixed.starts);asset.plain=mixed.plain;
     // Kept apart, so the teacher can turn the overlaps and the room sound down or off in Media Editor.
-    if(asset.way==='messy'&&!mixed.plain)asset.tracks=tracksOf({lines:asset.lines,durations,starts:mixed.starts,voices:asset.lines.map(line=>voices[speakers.indexOf(line.speaker)%voices.length]),way:asset.way,classId:asset.classId,mediaId:asset.round?`${mediaId}_r${asset.round}`:mediaId});
+    if(asset.way==='messy'&&!mixed.plain)asset.tracks=tracksOf({lines:asset.lines,durations,starts:mixed.starts,shapes:mixed.shapes,keep:asset.keep,voices:asset.lines.map(line=>voices[speakers.indexOf(line.speaker)%voices.length]),way:asset.way,classId:asset.classId,mediaId:asset.round?`${mediaId}_r${asset.round}`:mediaId});
    }
    else {bytes=wav(Buffer.concat(chunks.flatMap(pcm=>[pcm,Buffer.alloc(12000)])));asset.script=preparedScript(asset.lines,durations);}
   }

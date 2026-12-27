@@ -28,7 +28,7 @@ for(const schema of [outlineSchema,planSchema]) schema.properties.sourceEvidence
 export function generationSchema(schema) {
   const copy=structuredClone(schema);
   delete copy.properties.sourceEvidence;
-  const strict=node=>{if(node && typeof node==='object'){if(node.type==='object')node.required=Object.keys(node.properties);for(const value of Object.values(node))if(value&&typeof value==='object')strict(value);}};
+  const strict=node=>{if(node && typeof node==='object'){if(node.type==='object'){for(const [k,v] of Object.entries(node.properties))if(v.optional===true)delete node.properties[k];node.required=Object.keys(node.properties);}for(const value of Object.values(node))if(value&&typeof value==='object')strict(value);}};
   strict(copy);
   return copy;
 }

@@ -6,9 +6,12 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { putTogether, tracksOf } from '../functions/speech/way-mix.js';
+import { messyScript } from '../functions/speech/messy.js';
+import { guessSeconds } from '../functions/speech/talk.js';
+import { NOISE_GAIN } from '../functions/speech/ways.js';
 const dir = await mkdtemp(path.join(tmpdir(), 'remake-'));
 const load = async (file) => { const out = path.join(dir, path.basename(file) + '.mjs'); await build({ entryPoints: [file], outfile: out, bundle: true, platform: 'node', format: 'esm' }); return import(out); };
-const { againLines, freshAgain, overlaps, roomTrack, setOverlap, voicedLines, wayOf, wholeAgain } = await load('src/lib/remake.ts');
+const { againLines, calmLines, freshAgain, isMessyTalk, overlaps, roomTrack, setOverlap, voicedLines, wayOf, wholeAgain } = await load('src/lib/remake.ts');
 const { speechTimeline } = await load('src/lib/speechTimeline.ts');
 const { mixdown } = await load('src/lib/mix.ts');
 
@@ -79,4 +82,33 @@ test('a lesson’s Fast and messy listening keeps its tracks, as Media Editor do
   const saved = JSON.parse(JSON.stringify(tracksOf({ lines, durations, starts: at, voices: ['marin', 'cedar', 'marin', 'cedar', 'marin'], way: 'messy', classId: 'c', mediaId: 'm' })));
   assert.deepEqual(saved.project.tracks.map((t) => t.name), ['Maya', 'Leo', 'Room sound']); assert.equal(saved.sources.length, 5); assert.equal(saved.sources[2].mediaId, 'm_t2');
   assert(overlaps(saved.project)); assert.equal(wayOf(saved.project), 'messy'); const off = setOverlap(saved.project, 'off', id); off.lines.forEach((l, i) => i && assert(l.a >= off.lines[i - 1].b));
+});
+
+// The talk written again: more lines than there were, each on its speaker's track.
+const rewritten = () => {
+  const p = made(), calm = calmLines(p, voicedLines(p)).map((l) => ({ speaker: l.who, text: l.words })), script = messyScript(calm), rows = againLines(p, voicedLines(p), 'messy', ['marin', 'cedar'], script);
+  p.markers = [{ id: 'm', t: 4.5, name: 'Third line' }];
+  return { p, script, rows, project: wholeAgain(p, rows, rows.map((r) => take(guessSeconds(r.text))), 'messy', rate, id).project };
+};
+const lineAt = (p, l) => p.tracks.flatMap((t) => t.clips).find((c) => c.src === l.ai.src);
+test('a talk written again as Fast and messy: noises inside a line, people cut off, and the right voices', () => {
+  const { p, script, rows, project } = rewritten(), said = project.lines;
+  assert(script.length > SAID.length); assert.equal(said.length, script.length); assert(isMessyTalk(said)); assert(!isMessyTalk(p.lines));
+  rows.forEach((r) => assert.equal(r.voice, r.who === 'Maya' ? 'marin' : 'cedar')); assert.equal(project.tracks.filter((t) => !t.room).length, 2);
+  for (const l of said) { assert.equal(project.tracks.find((t) => t.id === l.track).name, l.who); const c = lineAt(project, l); near([l.a, l.b], [c.at, c.at + c.b]); }
+  const noise = said.find((l) => l.ai.begins === 'over'), cut = said.find((l) => l.ai.begins === 'cuts'), host = said.findLast((l) => l.a < noise.a && l.who !== noise.who), off = said.findLast((l) => l.a < cut.a && l.ai.begins !== 'over');
+  assert(noise.b < host.b); assert.equal(lineAt(project, noise).gain, NOISE_GAIN); assert(cut.a < off.b && cut.a >= off.b - 0.71); near([lineAt(project, off).fadeOut], [off.b - cut.a]);
+  near([project.markers[0].t], [said.find((l) => l.ai.from.n === 2).a]);
+});
+test('going back to Natural gives the first words, and a line the teacher changed is kept', () => {
+  const { project } = rewritten(), back = again(project, 'natural', 2).project;
+  assert.deepEqual(back.lines.map((l) => l.text), SAID.map((x) => x[1])); assert.deepEqual(back.lines.map((l) => l.who), SAID.map((x) => x[0])); near(starts(back), [0, 2.25, 4.5, 6.75, 9]); assert(back.tracks.flatMap((t) => t.clips).every((c) => c.gain === 1 && !c.fadeOut));
+  const at = project.lines.findIndex((l) => l.ai.from.n === 1 && l.ai.begins !== 'over'); project.lines[at] = { ...project.lines[at], text: 'The bus leaves at ten.' };
+  const changed = again(project, 'natural', 2).project.lines.map((l) => l.text); assert(changed.includes('The bus leaves at ten.')); assert(!changed.includes(SAID[1][1]));
+});
+test('a messy script said again keeps its words, and its overlaps can be turned down and back', () => {
+  const { project } = rewritten(), twice = again(project, 'messy', 2); assert.deepEqual(twice.rows.map((r) => r.text), project.lines.map((l) => l.text));
+  const full = starts(project), fades = project.tracks.flatMap((t) => t.clips.map((c) => +c.fadeOut.toFixed(2))), off = setOverlap(project, 'off', id), said = off.lines;
+  said.forEach((l, i) => i && assert(l.a >= Math.max(...said.slice(0, i).map((x) => x.b)) - 0.01)); assert(off.tracks.filter((t) => !t.room).flatMap((t) => t.clips).every((c) => !c.fadeOut));
+  const on = setOverlap(off, 'full', id); near(starts(on), full); near(on.tracks.flatMap((t) => t.clips.map((c) => c.fadeOut)), fades);
 });

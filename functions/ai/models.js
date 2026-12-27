@@ -109,6 +109,7 @@ export const JOB_MODEL = {
   learningReport: 'gpt-6.1-sol', // candidate: Terra
   song_lyrics: 'gpt-6.1-sol', // candidate: Terra
   teaching_dialogue: 'gpt-6.1-sol', // candidate: Terra
+  messy_script: 'gpt-6.1-sol', // rewrites a calm script as real talk; checked in code, with a version made in code behind it
   classroom_video_plan: 'gpt-6.1-sol', // candidate: Terra
   speaking_feedback: 'gpt-6.1-sol', // test both
   speaking_marks: 'gpt-6.1-sol', // test both; suggests a mark for each criterion, which the teacher can change
@@ -156,6 +157,7 @@ const actions = [
   ['learningReport', 'Learning reports', 'Summarise available learner evidence.', 'suite'],
   ['song_lyrics', 'Song lyrics', 'Write lyrics for teaching songs.', 'music'],
   ['teaching_dialogue', 'Teaching dialogues', 'Write dialogue scripts for recordings.', 'suite'],
+  ['messy_script', 'Fast and messy scripts', 'Rewrite a calm listening script as real, messy talk with the same facts.', 'suite'],
   ['classroom_video_plan', 'Video planning', 'Prepare the script and scene plan for a video.', 'suite'],
   ['speaking_feedback', 'Speaking feedback', 'Provide feedback on recorded speaking tasks.', 'suite'],
   ['speaking_marks', 'Speaking marks', 'Suggest a mark for each criterion after a conversation.', 'suite'],

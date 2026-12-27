@@ -85,8 +85,8 @@ try {
   await again(job, 'natural'); // while it is waiting
   assert.equal((await asset(job)).way, 'messy', 'the press while it works changes nothing'); assert.deepEqual((await sound(job)).wav, first.wav, 'the old sound is there meanwhile');
   let pressed; breaks = () => { pressed ??= again(job, 'messy'); return false; }; await work(job, 2); breaks = null; await pressed; // and while it is running
-  assert.equal(said.length, 5); assert.equal(await credits(), had + 1); const second = await sound(job); assert(second.m.v > 0); assert.equal((await asset(job)).round, 1); assert.equal((await asset(job)).before, undefined);
-  assert(second.script.some((l) => /^Um|I was—| er, /.test(l.text)), 'hesitations are added'); assert.equal(second.tracks.v, second.m.v);
+  assert.equal(said.length, (await asset(job)).lines.length, 'each line once, noises too'); assert.equal(await credits(), had + 1); const second = await sound(job); assert(second.m.v > 0); assert.equal((await asset(job)).round, 1); assert.equal((await asset(job)).before, undefined);
+  assert(second.script.some((l) => /^Um|I was—| er, /.test(l.text)), 'hesitations are added'); assert(second.script.some((l, i) => i && l.t > second.script[i - 1].t && l.e < second.script[i - 1].e), 'a noise inside somebody’s line'); assert.deepEqual((await asset(job)).calm, LINES); assert(said.some((x) => /gonna/.test(x.text)) && !second.script.some((l) => /gonna/.test(l.text)), 'said one way, written the other'); assert.equal(second.tracks.v, second.m.v);
   let files = await kept(job); assert.equal(files.filter((x) => !x.includes('_r1_')).length, 1 + second.m.parts, 'the first version’s pieces and tracks are gone: ' + files);
   await pass('Make it again: pressed twice and while it works, one new recording and one credit');
 
