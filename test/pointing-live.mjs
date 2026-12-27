@@ -53,8 +53,9 @@ export async function pointingLive({ ctx, p: T, demo: d }, BASE, { axe = async (
   const M = await learner('Mia', 1180), L = await learner('Leo', 900);
   const uid = (p) => p.evaluate(() => sessionStorage.getItem('mockuid')), [mia, leo] = [await uid(M), await uid(L)], teacher = await uid(T).then((u) => u ?? 'teacher1');
   const open = async (title) => {
+    // Until Start, a test shows a learner only its cover, with its name.
     // One after another: the stand-in database keeps only the last of two changes made at the same moment.
-    for (const p of [T, M, L]) { await p.locator('.task-list :is(.task-pick, button)', { hasText: title }).first().dispatchEvent('click'); await p.locator('.task-frame .task-title', { hasText: title }).waitFor(); await p.waitForTimeout(500); }
+    for (const p of [T, M, L]) { await p.locator('.task-list :is(.task-pick, button)', { hasText: title }).first().dispatchEvent('click'); await p.locator('.task-frame .task-title', { hasText: title }).or(p.locator('.task-frame').getByRole('heading', { name: title })).first().waitFor(); await p.waitForTimeout(500); }
   };
   const aside = (p) => p.mouse.move(4, 4);
   /** Whose mark lies on this thing here, whatever the size of the screen: on all of it, or round what it shows. */

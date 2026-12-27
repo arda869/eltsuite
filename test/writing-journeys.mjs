@@ -111,6 +111,7 @@ export const writingJourneys = ({ session, see, slash, BASE }) => {
           if (style === 'young') want(await p.locator('.frame-head .yl-activity-number').innerText() === n, 'The Young learner card has another number.');
           if (style === 'exam') want((await p.locator('.frame-head').innerText()).toLowerCase().includes('part ' + n), 'The Exam Prep card has another number.');
         }
+        await p.mouse.move(700, 5); // the pointer over a row shows its tick box in the number's place
         want(await p.locator('.task-row .n').last().innerText() === '2', 'The list’s last task is not 2.');
       }
       if (s.errors.length) throw Error(s.errors.join('; '));
