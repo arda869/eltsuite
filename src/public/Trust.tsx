@@ -94,6 +94,7 @@ export const TRUST: TrustDoc[] = [
         <li>A minigame shared with a link: each nickname, score and time, with the words missed, stays with the teacher for 30 days, then it’s deleted. The teacher can delete them sooner. The link stops when the teacher turns it off, deletes the game or closes their account.</li>
         <li>Recordings of online lessons: {RECORDING_DAYS} days, or until the teacher deletes them.</li>
         <li>In an online lesson’s call: whether a learner’s microphone works, how good their connection is, and who in their group has dropped out. Only their teacher sees it, and it goes when they leave or the lesson ends.</li>
+        <li>An email you send with a lesson or a file: we pass it to our email provider and don’t keep the addresses, the message or the copy. For two days we keep a note that it was sent and how many you sent that day, so nothing goes twice. Our email provider keeps its own delivery records. The person who gets the email keeps it, and can see your name and email address.</li>
         <li>Invitations: until they’re used or withdrawn.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Questions Schwa had no answer for: up to 90 days, with nothing to say who asked.</li>
@@ -299,7 +300,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Google (Gemini API)</td><td>Songs made with AI</td><td>United States</td></tr>
         <tr><td>Runway</td><td>Short video clips made with AI</td><td>United States</td></tr>
         <tr><td>Daily</td><td>Video calls and class rooms, and recordings of online lessons where they’re turned on</td><td>United States</td></tr>
-        <tr><td>Our email provider</td><td>Invitation and sign-in emails</td><td>Varies</td></tr>
+        <tr><td>Our email provider</td><td>Invitation and sign-in emails, and emails a teacher sends with a lesson or a file: the addresses, the message and any copy attached</td><td>Varies</td></tr>
         <tr><td>GIPHY</td><td>GIF search in Messages (G-rated only)</td><td>United States</td></tr>
         <tr><td>Google Fonts</td><td>Typefaces</td><td>United States</td></tr>
         <tr><td>YouTube</td><td>Videos a teacher adds from YouTube</td><td>United States</td></tr>

@@ -1,0 +1,4 @@
+/* Cards in a chat (MsgCards.tsx). */
+
+/* The time and the ticks of a card in a chat stand under it. */
+.bub-box:has(> .msg-file) > .bub-meta { position: static; display: block; margin-top: 4px; padding-right: 4px; text-align: right; }

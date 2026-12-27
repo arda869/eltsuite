@@ -1,3 +1,4 @@
+import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
@@ -243,7 +244,7 @@ function People() {
     key: c.id,
     name: chatTitle(c, me!.key),
     tag: isNew(c) && c.last?.mentions?.includes(me!.key) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me!.key ? `You: ${c.last.text}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : c.last.text) : 'No messages yet',
+    sub: c.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: faceOf(c),
     fresh: freshOf(c),
@@ -258,7 +259,7 @@ function People() {
   };
   const learnerRow = (p: Person, label: string, start?: boolean): Row => {
     const c = dms.get(p.key);
-    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${c.last.text}` : c.last.text) : label, time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)), menu: personMenu(p) };
+    return { key: 'l' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : c?.last ? (c.last.by === me!.key ? `You: ${lineOf(c.last)}` : lineOf(c.last)) : label, time: c?.last ? rowTime(c.lastAt) : undefined, face: <Face m={{ id: p.key, name: p.name }} size={40} />, fresh: freshOf(c), on: person?.key === p.key, busy: busy === p.key, open: () => (start ? void write(p) : openP(p.key)), menu: personMenu(p) };
   };
 
   const looking = q.trim().toLowerCase();

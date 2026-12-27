@@ -18,7 +18,7 @@ import { showUndo } from '../components/UndoToast';
 import { useAuth } from '../lib/auth';
 import { learnersGet, lostNames, movedMembers, movedWords } from '../lib/folderAccess';
 import { KIND_LABEL, rolesFor, moveBack, moveToFolder, newDocInFolder, setFolderRole, newFolder, removeFolder, restoreFolder, removeSharedDoc, restoreSharedDoc, renameFolder, sendFolderInChat, shareFolder, unshareFolder, useFolderDocs, useFolders, useMyDocs, type DocKind, type SharedDoc, type SharedFolder } from '../lib/sharedDocs';
-import { useDirectory } from '../lib/directory';
+import { SharePeople } from '../components/SharePeople';
 import { exportLesson } from '../lib/textformat';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { newFileRows } from '../lib/newFileMenu';
@@ -47,7 +47,6 @@ import { ShareDialog, type ShareWhat } from '../components/ShareDialog';
 import { colleagueLink, dropLink, forgetShare, makeColleagueLink, removeColleague, useColleagues, useMyLinks, useMyShares, useSharedWithMe, type Share } from '../lib/sharing';
 import { later } from '../components/later';
 const DocShareDialog = later(() => import('./DocPage').then((m) => m.ShareDialog));
-const SharePeople = later(() => import('./DocPage').then((m) => m.SharePeople));
 const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.CollabTask), true);
 
 // The archive's Tasks and Documents: every task and every shared document or deck in all
@@ -231,7 +230,6 @@ const tidy = (items: MenuItem[]) => items.filter((it, i, a) => it !== 'sep' || (
 
 function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string; onBack: () => void; folders: SharedFolder[] }) {
   const { user } = useAuth();
-  const dir = useDirectory();
   const docs = useFolderDocs(f, uid);
   const [sharing, setSharing] = useState(false);
   const own = f.owner === uid;
@@ -266,18 +264,16 @@ function FolderView({ f, uid, onBack, folders }: { f: SharedFolder; uid: string;
       {sharing && (
         <SharePeople
           roles={rolesFor('folder')}
-          title="Share folder"
           itemName={f.name}
           ownerId={f.owner}
           ownerName={f.ownerName}
           members={f.members ?? {}}
-          chatLabel="Send them a message about the folder"
-          onShare={async (people, role, tell, note) => {
-            await shareFolder(f, people, role, docs ?? []);
-            if (tell && dir) {
-              try { await sendFolderInChat(f, dir.me, people, docs ?? [], note); }
-              catch (e) { console.error('Folder access was granted, but the chat notification failed', e); return 'The folder is shared, but we couldn’t send the message about it.'; }
-            }
+          onShare={(people, role) => shareFolder(f, people, role, docs ?? [])}
+          onTell={(people, note, me) => sendFolderInChat(f, me, people, docs ?? [], note)}
+          email={{
+            icon: 'folder', open: null, teachersOnly: true, copies: [],
+            // Someone already in the folder keeps what they can do in it.
+            link: async (people) => { const fresh = people.filter((p) => !f.members?.[p.key]); if (fresh.length) await shareFolder(f, fresh, 'view', docs ?? []); return { type: 'folder', id: f.id }; },
           }}
           onRole={(k, role) => void setFolderRole(f, k, role, docs ?? []).then((left) => { if (left.length) void tell(`${f.members[k].name}’s role in the folder is changed, but not in these files. They were put in the folder before ELT Suite noted who the folder shared them with. To change one, open it and choose Share.`, { list: left }); }, () => tell('We couldn’t change the role just now. Check your connection and try again.'))}
           onRemove={(k) => void unshareFolder(f, k, docs ?? []).then((still) => { if (still.length) void tell(`${f.members[k].name} isn’t in the folder any more, but can still open these files. You shared them with ${f.members[k].name} by name. To stop that, open the file and choose Share.`, { list: still }); }, () => tell('We couldn’t change who is in the folder just now. Check your connection and try again.'))}

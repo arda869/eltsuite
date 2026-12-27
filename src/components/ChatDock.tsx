@@ -1,3 +1,4 @@
+import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
 import { E, T } from '../lib/motion';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -248,7 +249,7 @@ export function ChatDock() {
     chime('in');
     // On a phone, away from Messages: a banner at the top with the message.
     const c = fresh.sort((a, b) => b.lastAt - a.lastAt)[0];
-    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: c.last?.text ?? '' });
+    if (phoneRef.current && !onPeople(location.pathname) && !isProxyTab()) setBanner({ id: c.id, at: c.lastAt, title: chatTitle(c, me), name: c.kind === 'group' ? (c.last?.name ?? '').split(' ')[0] : '', text: lineOf(c.last) });
   }, [chats, me]);
   const [banner, setBanner] = useState<Banner | null>(null);
   const phoneRef = useRef(phone);
@@ -484,7 +485,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     key: c.id,
     name: chatTitle(c, me),
     tag: unreadIn(c, me) && c.last?.mentions?.includes(me) ? '@you' : undefined,
-    sub: c.last ? (c.last.by === me ? `You: ${c.last.text}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : c.last.text) : 'No messages yet',
+    sub: c.last ? (c.last.by === me ? `You: ${lineOf(c.last)}` : c.kind === 'group' ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : lineOf(c.last)) : 'No messages yet',
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: face(c, 40),
     fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,

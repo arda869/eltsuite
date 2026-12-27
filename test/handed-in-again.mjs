@@ -118,7 +118,7 @@ async function sentWithDone(s, BASE) {
   await M.goto(`${BASE}/learn/sent?task=sent-1`); await M.locator('.task-upload input[type=file]').first().setInputFiles({ name: 'mine.txt', mimeType: 'text/plain', buffer: Buffer.from('mine') });
   await M.getByText('Not handed in yet. Press “Hand in” when you’re ready.').waitFor(); await until(M, 'the file is not saved', async () => (await work(1))?.responses?.u?.files?.length === 1);
   await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await home.getByText('handed in mine.txt').count(), 0, 'Home says a file is handed in before it is');
-  await handIn.click(); await until(M, 'the file is not handed in', async () => (await work(1)).checked); assert.equal(await M.getByText('Not handed in yet', { exact: false }).count(), 0);
+  await handIn.click(); await until(M, 'the file is not handed in', async () => (await work(1)).checked); await until(M, 'it still says “Not handed in yet”', async () => !await M.getByText('Not handed in yet', { exact: false }).count());
   await T.goto(`${BASE}/`); await card.waitFor(); await toMark(); await file.first().click(); await box.fill('4'); await done(); await until(T, 'the file is not marked', async () => (await work(1)).marks?.u?.score === 4);
   await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await card.count(), 0, 'the card stays after the file is marked');
 

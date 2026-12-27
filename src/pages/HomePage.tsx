@@ -1,3 +1,4 @@
+import { lineOf } from '../lib/chatLast';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
 import { PageFrame } from '../components/PageFrame';
@@ -167,7 +168,7 @@ export function HomePage() {
       return [{ at: h.at, key: 'h' + c.id + h.id, icon: w.say ? 'mic' : 'upload', title: `${h.learner} ${w.say ? 'recorded' : 'handed in'} ${what}${w.again ? ' again' : ''}`, sub: `${c.name} · ${ago(h.at)}`, to: w.say ? sayPage(c.id, a, w.qid) : `/class/${c.id}` }];
     });
     return [
-      ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${c.last.text}` : 'New message', to: `/people?c=${c.id}` })),
+      ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : 'New message', to: `/people?c=${c.id}` })),
       ...work.sort((a, b) => b.at - a.at).slice(0, 4),
       ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${dayName(i.due!).replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);

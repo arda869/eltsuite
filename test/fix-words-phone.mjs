@@ -113,8 +113,8 @@ async function fits(s, BASE) {
   await tapOn(f, 'Before you raed'); await sheet.getByRole('textbox').fill('Before you read'); await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(400);
   assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you read'); await pic(f, 'on-its-side'); await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
   await until(f, 'the words are lost', async () => words((await x.task()).content.content[1]) === 'Before you read');
-  // The editor is here now, and Undo changes what it shows too.
-  await f.locator('.ProseMirror', { hasText: 'Before you read' }).first().waitFor({ state: 'attached' }); await x.undo.getByRole('button', { name: 'Undo' }).tap(); await f.locator('.ProseMirror', { hasText: 'Before you raed' }).first().waitFor({ state: 'attached' });
+  // On its side it is still a phone: the task shows the new words, and Undo changes them back there too.
+  await f.locator('.task-frame .task-body', { hasText: 'Before you read' }).first().waitFor({ state: 'attached' }); await x.undo.getByRole('button', { name: 'Undo' }).tap(); await f.locator('.task-frame .task-body', { hasText: 'Before you raed' }).first().waitFor({ state: 'attached' });
   await until(f, 'Undo is lost', async () => words((await x.task()).content.content[1]) === 'Before you raed');
   await x.ctx.close();
 }

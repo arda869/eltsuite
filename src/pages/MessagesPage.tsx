@@ -7,7 +7,7 @@ import '../components/message-windows.css';
 import './people/chat.css';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
-import { CallCard, FileCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
+import { CallCard, FileCard, PlaceCard, callOf, fileOf, sentAsCopy } from '../components/MsgCards';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
 import { tell } from '../lib/ask';
@@ -613,7 +613,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
   const [facing, setFacing] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
   const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message just now. Check your connection and try again.'));
-  const words = m.text && !gifAlone && !fileOf(m) && !callOf(m) ? m.text : '';
+  const words = m.text && !gifAlone && !fileOf(m) && !m.place && !callOf(m) ? m.text : '';
   const rows: MenuItem[] = [
     ...(!callOf(m) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
@@ -727,6 +727,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
                 <span className="hint bub-answers-note">{m.shareAnswers ? 'Answer to see everyone’s answers.' : `Only ${first1(who)} sees the answers.`}</span>
               ))}
               {fileOf(m) && <FileCard id={fileOf(m)!} hint={m.file} copy={!mine && sentAsCopy(m)} />}
+              {m.place && <PlaceCard place={m.place} />}
               {m.share && (
                 <button type="button" className="bub-share" onClick={() => onOpenShare(m.share!.id)}>
                   <FileIcon kind={(m.share.kind as FileKind) || 'lesson'} size={36} />
@@ -963,6 +964,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
           mentions: [],
           share: m.share ?? null,
           file: m.file ?? null,
+          place: m.place ?? null,
           fwd: m.fwd ?? { name: from.names[m.by] ?? m.name, at: m.at },
         });
         if (note.trim()) await sendMsg(to,me,{text:note.trim(),content:null});

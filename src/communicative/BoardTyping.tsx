@@ -130,7 +130,7 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
     }
     if (bar.current) { bar.current.style.top = `${Math.max(0, top - 44)}px`; bar.current.style.left = `${Math.max(0, Math.min(box.left, wrap.clientWidth - bar.current.offsetWidth))}px`; }
   });
-  useLayoutEffect(() => { const f = editing === null ? null : field.current; if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); } }, [editing]);
+  useLayoutEffect(() => { const f = editing === null ? null : field.current; if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); } }, [editing, !!box]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each square can be reached with the keyboard: Tab to it, Enter to type on it.
   useEffect(() => {
