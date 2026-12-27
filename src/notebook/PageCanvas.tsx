@@ -17,6 +17,9 @@ import { showNames } from './cursors';
 import { firstLine, onRow, ROW, rowAt } from './rows';
 import { inkColour, inkName, type Tool } from './tools';
 import type { Me, Page } from './data';
+import { isMac } from '../lib/keys';
+
+const sizeKeys = isMac ? 'Command and Shift' : 'Ctrl and Shift';
 
 export const TOP = 128; // the first note goes under the title and the date
 export const LEFT = 56;
@@ -134,14 +137,15 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     setSel([]);
   }, [page]);
   const itemKey = useCallback((e: React.KeyboardEvent, id: string) => {
-    const step = e.shiftKey ? 40 : 10, go = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
+    // Not Alt with an arrow: browsers go back and forward with it.
+    const sizing = e.shiftKey && (isMac ? e.metaKey : e.ctrlKey), step = e.shiftKey && !sizing ? 40 : 10, go = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, [number, number]>)[e.key];
     const ids = now.current.sel.includes(id) ? now.current.sel : [id];
     const only = page.get(id);
-    if (e.altKey && go && go[0] && ids.length === 1 && only && (only.k === 'note' || only.k === 'pic') && page.mayChange(only)) {
+    if (sizing && go && go[0] && ids.length === 1 && only && (only.k === 'note' || only.k === 'pic') && page.mayChange(only)) {
       e.preventDefault(); e.stopPropagation();
       const w = Math.max(only.k === 'note' ? 120 : 48, only.w + go[0]);
       page.patch({ [id]: only.k === 'pic' ? { w, h: Math.round((w * only.h) / only.w) } : { w } });
-    } else if (e.altKey && go && ids.length === 1 && only?.k === 'shape' && page.mayChange(only)) {
+    } else if (sizing && go && ids.length === 1 && only?.k === 'shape' && page.mayChange(only)) {
       e.preventDefault(); e.stopPropagation();
       page.patch({ [id]: { w: only.w + go[0], h: only.h + go[1] } });
     } else if (go) {
@@ -426,7 +430,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
             : i.k === 'file' ? <FileBox key={i.id} classId={classId} item={i} off={off(i.id)} chosen={sel.includes(i.id)} who={others.get(i.id)?.[0]} onDown={(e) => startMove(e, i.id)} hint={writes ? hint : undefined} onKey={(e) => itemKey(e, i.id)} />
             : <NoteBox key={i.id} page={page} item={i} user={user} writes={writes} mayMove={writes && page.mayChange(i)} active={active === i.id} selected={sel.includes(i.id)} others={others.get(i.id) ?? NONE}
             dx={off(i.id).dx} dy={off(i.id).dy} w={widen?.id === i.id ? widen.w : i.w} fresh={fresh === i.id} space={classId} teacher={me.teacher} lined={lined} onEditor={editing} onHeight={onHeight} onMove={startMove} onWiden={startWiden} hint={hint} onKey={itemKey} onLink={onLink} onPictures={pictureBy} />))}
-          <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. Alt with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
+          <span id={hint} hidden>Arrow keys move it, with Shift for bigger steps. {sizeKeys} with the left or right arrow makes it narrower or wider. Delete takes it away.</span>
           {drawn.length > 0 && <Drawings list={drawn} box={box} off={off} writes={writes} onChoose={setSel} onKey={itemKey} />}
           {/* The highlighter's strokes are apart, so the words under them stay as dark as they were. */}
           <svg className="cnb-ink is-marks" width={w} height={h} aria-hidden="true">
@@ -515,7 +519,7 @@ function Drawings({ list, box, off, writes, onChoose, onKey }: { list: (InkItem 
   return <>
     <div className="cnb-drawn" tabIndex={0} role="group" aria-roledescription="drawing" aria-label={said} aria-describedby={hint} style={{ left: b.x + o.dx, top: b.y + o.dy, width: b.w, height: b.h }}
       onFocus={() => { setAt(now.id); setHere(true); }} onBlur={() => { setHere(false); onChoose((s) => (s.length === 1 && s[0] === now.id ? [] : s)); }} onKeyDown={key} />
-    <span id={hint} hidden>Page Up and Page Down go to the other drawings.{writes ? ' Arrow keys move it, with Shift for bigger steps. Alt with an arrow key makes a shape bigger or smaller. Delete takes it away.' : ''}</span>
+    <span id={hint} hidden>Page Up and Page Down go to the other drawings.{writes ? ' Arrow keys move it, with Shift for bigger steps. ' + sizeKeys + ' with an arrow key makes a shape bigger or smaller. Delete takes it away.' : ''}</span>
     <span className="sr-only" role="status">{here ? said : ''}</span>
   </>;
 }

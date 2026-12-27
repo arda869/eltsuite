@@ -139,7 +139,7 @@ export async function keyboardOnly(s, base, axe, out) {
   assert(Math.abs(secs(await head(p)) - secs(was) - 1) < 0.011, 'the playhead moved a second'); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
   // Nor does its menu, closed with Escape, hand the clip to the arrows.
   await p.locator('.sx-clip').nth(1).click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await p.keyboard.press('Escape'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(150); await has(p, 'Maya, clip, 0:07.2 to 0:09.4');
-  await quiet(p); await p.keyboard.press('?'); assert.match(await p.locator('.sx-keys').innerText(), /With the keyboard[\s\S]*Remove the picked clip and close the gap[\s\S]*Zoom to the selection/i); await p.keyboard.press('Escape');
+  await quiet(p); await p.keyboard.press('?'); assert.match(await p.locator('.sc-panel').innerText(), /Split[\s\S]*Delete and close the gap[\s\S]*Show all of it/i); await p.keyboard.press('Escape');
 
   // Closing puts the keyboard on + New.
   while (await button(p, 'Undo').isEnabled()) await button(p, 'Undo').click();
@@ -165,10 +165,10 @@ export async function quickEdits(s, base, axe, out) {
   await tom.click(); await p.keyboard.press('Delete'); await p.waitForFunction(() => document.querySelectorAll('.sx-clip').length === 4); await has(p, 'Maya, clip, 0:15.0 to 0:19.0'); await p.keyboard.press('Control+z');
   await p.keyboard.press('Escape'); await tom.click({ button: 'right' }); await p.getByRole('menuitem', { name: /^Delete and close the gap/ }).click(); await has(p, 'Maya, clip, 0:11.0 to 0:15.0'); await p.keyboard.press('Control+z');
 
-  // Z with nothing chosen does nothing, and its button is off. A stretch fills the view, 0 shows it all.
+  // With nothing chosen the button that zooms to it is off. A stretch fills the view, 0 shows it all.
   await p.keyboard.press('Escape'); const zoom = button(p, 'Zoom to selection'), label = p.locator('.daw-zoom-n');
-  assert.equal(await zoom.getAttribute('aria-disabled'), 'true'); await p.keyboard.press('z'); assert.equal(await label.innerText(), 'All');
-  await select(p, 7, 9); assert.equal(await zoom.getAttribute('aria-disabled'), 'false'); await p.keyboard.press('z'); await p.waitForTimeout(200);
+  assert.equal(await zoom.getAttribute('aria-disabled'), 'true'); await p.keyboard.press('z'); await p.waitForTimeout(150); assert.equal(await label.innerText(), 'All');
+  await select(p, 7, 9); assert.equal(await zoom.getAttribute('aria-disabled'), 'false'); await zoom.click(); await p.waitForTimeout(200);
   const fills = () => p.evaluate(() => { const s = document.querySelector('.sx-sel, .sx-clip.picked').getBoundingClientRect(), v = document.querySelector('.sx-tl').getBoundingClientRect(); return { share: s.width / (v.width - 168), inside: s.left >= v.left + 167 && s.right <= v.right + 1 }; });
   let f = await fills(); assert(f.share >= 0.8 && f.inside, `the stretch fills ${Math.round(f.share * 100)}% of the view`);
   await axe(p, 'Recording editor: zoomed to a stretch', out);
@@ -269,7 +269,7 @@ export async function takes(s, base, axe, out) {
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); const clips = await p.locator('.sx-clip').count();
   await choose(p, 'Add', 'Recording on a new track'); const count = p.getByRole('switch', { name: 'Count in 3, 2, 1' }); assert.equal(await count.isChecked(), false); await count.click();
   await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('r');
-  const big = p.locator('.sx-count'); await big.waitFor(); assert.match((await big.innerText()).replace(/\s+/g, ' '), /^Recording starts in 3… Press Escape to stop\.$/); await axe(p, 'Recording editor: counting in', out);
+  const big = p.locator('.sx-count'); await big.waitFor(); assert.match((await big.innerText()).replace(/\s+/g, ' '), /^Recording starts in 3… Press Esc to stop\.$/); await axe(p, 'Recording editor: counting in', out);
   await p.waitForFunction(() => /2…/.test(document.querySelector('.sx-count')?.textContent)); await p.keyboard.press('Escape'); await big.waitFor({ state: 'detached' }); await p.waitForTimeout(500);
   assert.equal(await p.locator('.sx-clip').count(), clips); assert.equal(await button(p, 'Stop recording').count(), 0);
   const t0 = Date.now(); await p.keyboard.press('r'); await button(p, 'Stop recording').first().waitFor(); const waited = Date.now() - t0; assert(waited > 2700 && waited < 5000, `it waited ${waited} ms`);

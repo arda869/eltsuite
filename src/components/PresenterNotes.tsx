@@ -36,7 +36,7 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
   const [drag, setDrag] = useState(false);
   if (!pane.open)
     return (
-      <button type="button" className="pn-closed" onClick={pane.toggle} data-tip="Show your notes for this task (N)">
+      <button type="button" className="pn-closed" onClick={pane.toggle} data-tip="Show your notes for this task">
         <Chevron open className="pn-caret" />
         Notes{hasNotes ? <span className="pn-dot" aria-label="This task has notes" /> : null}
       </button>
@@ -63,7 +63,7 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
       <div className="pn-head">
         <span className="pn-label">Teacher’s notes</span>
         <span className="hint">Only you see these</span>
-        <button type="button" className="pn-fold" onClick={pane.toggle} aria-label="Hide the notes" data-tip="Hide the notes (N)">
+        <button type="button" className="pn-fold" onClick={pane.toggle} aria-label="Hide the notes" data-tip="Hide the notes">
           <Chevron />
         </button>
       </div>

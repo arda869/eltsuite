@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as KeyEvent, type MouseEvent as ClickEvent, type PointerEvent as PressEvent } from 'react';
+import { pressed } from './shortcuts';
 import { newTab, type Click } from './openFile';
 import { notice } from '../schwa/store';
 
@@ -110,7 +111,7 @@ export function usePicks(list: string[] | (() => string[]), open: (key: string, 
       const order = now();
       const inFiles = t === document.body || !!t.closest?.(SEL);
       if (e.key === 'Escape') return clear();
-      if ((e.metaKey || e.ctrlKey) && e.key === 'a') return e.preventDefault(), all();
+      if (pressed(e, 'all')) return e.preventDefault(), all();
       if (!inFiles || !order.length) return;
       if (e.key.startsWith('Arrow') && !e.altKey) {
         e.preventDefault();

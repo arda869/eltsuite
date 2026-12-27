@@ -1,3 +1,4 @@
+import { useShortcutPlace } from '../../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
@@ -153,16 +154,7 @@ function People() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const find = useRef<HTMLInputElement>(null);
-  // "/" goes to the find box, as in Files.
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || (e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"]') || !find.current?.offsetParent) return;
-      e.preventDefault();
-      find.current.focus();
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, []);
+  useShortcutPlace(['chats', 'start']);
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => void mainRef.current?.scrollTo?.({ top: 0 }), [inviting, home]);
 

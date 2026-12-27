@@ -1,5 +1,4 @@
 import { Window } from '../../components/Window';
-import { CALENDAR_KEYS } from '../../components/Shortcuts';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -137,34 +136,6 @@ export function ScopeAsk({ req, onDone }: { req: ScopeReq; onDone: () => void })
             </button>
           ))}
         </div>
-    </Window>
-  );
-}
-
-export function Shortcuts({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === '?' && (e.preventDefault(), onClose());
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  });
-  return (
-    <Window title="Keyboard shortcuts" label="Keyboard shortcuts" size="sm" className="ttb-keys" onClose={onClose}>
-      <dl>
-          {CALENDAR_KEYS.map(([keys, what]) => (
-            <div key={what}>
-              <dt>
-                {keys.map((k, i) => (
-                  <span key={k}>
-                    {i > 0 && <span className="ttb-or">or</span>}
-                    <kbd>{k}</kbd>
-                  </span>
-                ))}
-              </dt>
-              <dd>{what}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="hint">Drag across the hours to add a class over that time. Drag a session to move it, or its lower edge to change its length.</p>
     </Window>
   );
 }

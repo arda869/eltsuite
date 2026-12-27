@@ -27,7 +27,8 @@ import { ElementBar } from '../editor/ElementBar';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
 import { Guard, drawSafely, safeNodes } from '../editor/drawSafely';
 import { tell } from '../lib/ask';
-import { keyLabel, keyHint } from '../lib/keys';
+import { keyLabel } from '../lib/keys';
+import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { PDF_NODES, PEN_USED, pdfQuestions, pdfStore, setPdfTool, toolHint, TOOLS } from './PdfNodes';
 import type { Editor } from '@tiptap/core';
 import { filePdfInfo, type PageSize } from './pdfData';
@@ -202,8 +203,9 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
     f();
     return () => (window.clearTimeout(placeLater), aw.off('change', f));
   }, [editor, session, d.id, d.docKey, d.title, canEdit]);
+  useShortcutPlace(['pdf']);
   const escape = useRef<() => boolean>(() => false), pickRef = useRef<Pick>(() => {});
-  // Keys for the tools (V, T, H, D, E) when you aren't writing, and Esc to stop.
+  // Keys for the tools when you aren't writing, and Esc to stop.
   useEffect(() => {
     if (!editor || !canEdit) return;
     const key = (e: KeyboardEvent) => {
@@ -218,9 +220,8 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
         if (writing) return void (editor.commands.blur(), window.getSelection()?.removeAllRanges());
         return;
       }
-      if (writing) return;
-      const tool = TOOLS.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
-      if (tool?.k === 'edit' && isPhone()) return;
+      if (writing || e.defaultPrevented) return;
+      const tool = TOOLS.find((x) => x.key && pressed(e, x.key));
       if (tool) (e.preventDefault(), pickRef.current(tool.k));
     };
     window.addEventListener('keydown', key);
@@ -233,6 +234,9 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const slash = useSlash(editor, cmds, false, true, () => true);
   // Search (Ctrl+F): matches on every page, stepped through with Enter.
   const [findOpen, setFindOpen] = useState(false);
+  // Again while our box is open: the browser's own Find.
+  const finds = useRef(false);
+  finds.current = findOpen;
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[]>([]);
   const [hitAt, setHitAt] = useState(0);
@@ -241,7 +245,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const shownHit = useRef(false); // the first Enter goes to the first match, then on
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f' && !(e.target as HTMLElement).closest?.('.pdf-doc .pdf-box')) {
+      if (!e.defaultPrevented && pressed(e, 'find') && !finds.current && !covered() && !(e.target as HTMLElement).closest?.('.pdf-doc .pdf-box')) {
         e.preventDefault();
         setFindOpen(true);
         window.setTimeout(() => findInput.current?.select(), 0);
@@ -295,10 +299,11 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   useEffect(() => {
     if (!canEdit) return;
     const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || !/^[zy]$/i.test(e.key) || (e.target as HTMLElement).closest('input, textarea, .pte-box, .pdf-box, [role=dialog]')) return;
+      const back = pressed(e, 'undo');
+      if (!(back || pressed(e, 'redo')) || (e.target as HTMLElement).closest('input, textarea, .pte-box, .pdf-box, [role=dialog]')) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!e.repeat || !undoing) void undoRef.current(e.key.toLowerCase() === 'z' && !e.shiftKey);
+      if (!e.repeat || !undoing) void undoRef.current(back);
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -518,7 +523,7 @@ function Inner({ d, canEdit, canComment, me, known, onNamed, fileRows, menuSlot,
   const row = (m: Exclude<MenuItem, 'sep'>) => ({ label: m.label, icon: m.icon, drawn: m.drawn, run: m.onClick });
   const menus = [
     { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
-    { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: keyHint('Mod+F'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
+    { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: hintOf('find'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', run: () => { void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => { setTab('comments'); setDrawer(true); }); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', icon: 'comment', run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map(row) : []), ...(canEdit && sees ? [{ label: 'Question', icon: 'question', items: questionItems(pick).map(row) }] : []), ...(canEdit ? [{ label: 'Shape', icon: 'shape', items: shapeItems(editor, pick).map(row) }] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
     ...(canEdit ? [{ label: 'Format', items: [...(['bold', 'italic', 'underline'] as const).map((k) => C(k, () => { if (te.block) { const l = te.look(); te.dress(k === 'bold' ? { b: !l?.bold } : k === 'italic' ? { i: !l?.italic } : { u: !l?.u }); } else editor.chain().focus().toggleMark(k).run(); }, !inBox && !te.block))] }] : []),
@@ -622,8 +627,6 @@ function ShowGate({ ready, onClose, children }: { ready: boolean; onClose: () =>
   return on ? <>{children}</> : createPortal(<div className="sic wait" role="status"><p className="sic-say">Finding the exercises…</p><button type="button" className="btn" onClick={onClose}>Cancel</button></div>, document.body);
 }
 
-// On a phone a PDF's own words can be read, not changed: there is no room for the page and the controls.
-const isPhone = () => window.matchMedia('(max-width: 700px)').matches;
 function useToolName(editor: Editor | null) {
   const [, tick] = useState(0);
   useEffect(() => {

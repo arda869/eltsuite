@@ -1,3 +1,4 @@
+import { pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Annotation, Code } from '../lib/annotations';
 import { OnPage } from './OnPage';
@@ -23,6 +24,7 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
   const [root, setRoot] = useState<HTMLDivElement | null>(null), [open, setOpen] = useState<string | null>(null), [text, setNow] = useState(() => unsentIn({ key: of }, 'draft'));
   const setText = (t: string) => { keepUnsent({ key: of }, 'draft', t); setNow(t); };
   const [sel, setSel] = useState<{ start: number; end: number; quote: string } | null>(null), [draft, setDraft] = useState<{ n: number; start: number; end: number; quote: string } | null>(null), scroller = useRef<HTMLElement | null>(null);
+  useShortcutPlace(editable ? ['marking'] : null);
   if (root && !scroller.current) scroller.current = scrollerOf(root.parentElement);
   useEffect(() => {
     if (!root || !editable) return;
@@ -39,7 +41,7 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
     return () => document.removeEventListener('selectionchange', f);
   }, [root, editable]);
   const begin = () => { if (sel) { setDraft({ ...sel, n: Date.now() }); setOpen(null); } };
-  useEffect(() => { const f = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'KeyM' && sel) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (!e.repeat && pressed(e, 'comment', root) && sel) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
   const comments = anns.filter((a) => a.kind === 'comment'), me = talking?.me ?? { id: 'learner', name: 'You' };
   const end = () => { setDraft(null); setSel(null); setText(''); window.getSelection()?.removeAllRanges(); };
   const give = (g: Pick<Give, 'kind' | 'code' | 'comment'>) => { const { start, end: to, quote } = draft!; onAdd?.({ start, end: to, quote, ...g }); end(); };
@@ -48,7 +50,7 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
     notes: comments.map((a) => ({ id: a.id, colour: paperOf(a.replies[0]?.teacher && a.replies[0].by === 'teacher' ? me.id : a.replies[0]?.by ?? ''), quote: a.quote, said: a.replies.map((r, i) => ({ key: String(i), id: r.by === 'teacher' ? me.id : r.by, name: r.by === 'teacher' && talking ? me.name : r.name, text: r.text, at: r.at, mayDelete: !!editable && !!onRemove && i === 0 })) })),
     draft, text, setText, cancel: end, send: (t) => { give({ kind: 'comment', comment: t }); },
     codes: editable ? [...codes.map((c) => ({ ...c, give: () => give({ kind: 'code', code: c.code }) })), { code: 'Highlight', meaning: 'Highlight the words', give: () => give({ kind: 'highlight' }) }] : undefined,
-    chosen: sel && !draft && root ? lines(rangeOf(root, sel.start, sel.end))[0] ?? null : null, begin, open, setOpen,
+    chosen: sel && !draft && root ? lines(rangeOf(root, sel.start, sel.end))[0] ?? null : null, begin, beginKey: 'comment', open, setOpen,
     linesOf: (id) => { const a = id === 'draft' ? draft : comments.find((x) => x.id === id); return a && root ? lines(rangeOf(root, a.start, a.end)) : []; },
     ground: () => { const sheet = root!.getBoundingClientRect(), css = getComputedStyle(root!), win = root!.closest('.wn')?.getBoundingClientRect(); return { sheet, text: { left: sheet.left + parseFloat(css.paddingLeft), right: sheet.right - parseFloat(css.paddingRight), top: sheet.top, bottom: sheet.bottom }, limit: Math.min(document.documentElement.clientWidth, win?.right ?? 1e5) }; },
     typing: {}, setTyping: () => {}, reply: (id, t) => (talking?.reply ? talking.reply(id, t).then(() => true, () => false) : Promise.resolve(false)),

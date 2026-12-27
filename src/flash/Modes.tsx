@@ -1,3 +1,4 @@
+import { numberPressed, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NSelect } from '../components/Select';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -68,6 +69,7 @@ export function usePracticeTime(study: Study, on: boolean) {
 }
 
 export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes, at, scope = 'own', ask: askAs, title, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; learners?: ClassRecord[]; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule; onClose?: () => void }) {
+  useShortcutPlace(['flashcards']);
   const study = useProgress(set, at, scope);
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 && !ASKS.includes(modes[0]) ? modes[0] : null));
   // Opened straight into one way: closing that goes back to the set. After “All ways to study”, back to those.
@@ -305,12 +307,11 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
       // The card itself turns with Space too: with the cursor on it, that is once, not twice.
-      if (e.key === ' ') { e.preventDefault(); if (!(e.target as HTMLElement).closest('.fc')) setFlip((f) => !f); }
-      else if (track && (e.key === '1' || e.key === 'ArrowLeft')) sort(false);
-      else if (track && (e.key === '2' || e.key === 'ArrowRight')) sort(true);
-      else if (!track && e.key === 'ArrowRight') next();
-      else if (!track && e.key === 'ArrowLeft') next(-1);
-      else if (e.key.toLowerCase() === 's' && c) study.star(c.id);
+      const n = numberPressed(e);
+      if (pressed(e, 'turn')) { e.preventDefault(); if (!(e.target as HTMLElement).closest('.fc')) setFlip((f) => !f); }
+      else if (track && (n === 1 || n === 2)) sort(n === 2);
+      else if (!track && pressed(e, 'after')) next();
+      else if (!track && pressed(e, 'before')) next(-1);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
@@ -355,7 +356,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
         <button type="button" className={'btn small-btn' + (auto ? ' on' : '')} aria-pressed={auto} onClick={() => setAuto((v) => !v)}>{auto ? 'Stop playing' : 'Play on its own'}</button>
         <button type="button" className="btn small-btn" onClick={() => (setOrder(shuffle(list.map((x) => x.id))), setI(0), setFlip(false))}>Shuffle</button>
       </div>
-      <span className="hint">Space turns the card over. {track ? '1 or ← still learning, 2 or → I know it.' : 'The arrow keys move between cards.'} S stars a card.</span>
+      <span className="hint">Space turns the card over. {track ? '1 is Still learning, 2 is I know it.' : 'The arrow keys move between cards.'}</span>
     </div>
   );
 }
@@ -364,7 +365,7 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
 
 export function Options({ options, answer, picked, onPick }: { options: string[]; answer: string; picked: string | null; onPick: (o: string) => void }) {
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (picked !== null) return; const n = Number(e.key); if (n >= 1 && n <= options.length) onPick(options[n - 1]); };
+    const k = (e: KeyboardEvent) => { if (picked !== null) return; const n = numberPressed(e); if (n >= 1 && n <= options.length) onPick(options[n - 1]); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
@@ -763,8 +764,9 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
       if (!c) return;
+      const n = numberPressed(e);
       if (!shown && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setShown(true); }
-      else if (shown && ['1', '2', '3', '4'].includes(e.key)) rate(RATINGS[+e.key - 1].k);
+      else if (shown && n) rate(RATINGS[n - 1].k);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);

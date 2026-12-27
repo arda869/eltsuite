@@ -7,18 +7,20 @@ import { useDismiss } from '../lib/useDismiss';
 import { useMenuKeys } from './menuKeys';
 import { MenuSearch } from './MenuSearch';
 import { openMenuAt, type MenuItem } from './ContextMenu';
-import { openShortcuts, setMenuShortcuts } from './Shortcuts';
+import { openShortcuts } from './Shortcuts';
 import { command } from '../lib/editorCommands';
-import { isMac, composing, keyHint } from '../lib/keys';
+import { comboOf, hintOf, type ShortcutId } from '../lib/shortcuts';
+import { keysOf } from '../lib/shortcutTable';
+import { isMac } from '../lib/keys';
 import type { Editor } from '@tiptap/core';
 import { holdSelection } from '../editor/holdSelection';
 // One list of commands drives the menus, their keyboard shortcuts and Search the menus:
-// `keys` are other words that find a command, and `shortcut` ("Mod+Shift+H") is a key the menu bar
+// `keys` are other words that find a command, and `shortcut` names one (lib/shortcutTable.ts) that the menu bar
 // itself runs the command on, checking `disabled` at that moment, as clicking it would.
 // note: a line under the label that says what the row does.
 // drawn: an icon of the row's own, in place of a named one.
 // tone: the row's icon sits on its own colour and stays there, so a setting that is on is ticked on the right.
-export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; drawn?: ReactNode; tone?: string; danger?: boolean; keys?: string[]; shortcut?: string; note?: string };
+export type DocumentMenuCommand = { label: string; run: () => void; disabled?: boolean; checked?: boolean; hint?: string; icon?: string; drawn?: ReactNode; tone?: string; danger?: boolean; keys?: string[]; shortcut?: ShortcutId; note?: string };
 // A sub-menu: opens to the side on hover, click or →, and closes with ← or Escape.
 // panel: what the sub-menu shows in place of its rows, where there is room for it (the table size picker).
 export type DocumentSubmenu = { label: string; icon?: string; items: DocumentMenuItem[]; disabled?: boolean; panel?: (close: () => void) => ReactNode };
@@ -44,42 +46,27 @@ export function ItemIcon({ item }: { item: DocumentMenuCommand | DocumentSubmenu
 }
 // Commands with an icon of their own in CommandIcons; anything else keeps the icon it asks for.
 const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ label }) !== null;
-// Does a key press match "Mod+Shift+H"? Mod is ⌘ on a Mac and Ctrl elsewhere.
-export function comboMatches(e: KeyboardEvent, combo: string): boolean {
-  const parts = combo.split('+'), key = parts.pop()!.toLowerCase();
-  const want = { mod: parts.includes('Mod'), alt: parts.includes('Alt'), shift: parts.includes('Shift'), ctrl: parts.includes('Ctrl') };
-  const mod = isMac ? e.metaKey : e.ctrlKey;
-  if (mod !== want.mod || e.altKey !== want.alt || e.shiftKey !== want.shift || (isMac && e.ctrlKey !== want.ctrl)) return false;
-  const code = e.code.toLowerCase();
-  return e.key.toLowerCase() === key || code === `key${key}` || code === `digit${key}`;
-}
 // A command's shortcut as people read it: its own hint, or the shortcut the menu bar runs.
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
-const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: keyHint(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
-  // onShortcuts: an editor with a list of keys of its own opens that one.
-  // At the end of Tools (View or Edit where there is no Tools): search every command by name (Alt+/), and the
-  // keyboard shortcuts (Ctrl+/), which list these menus' shortcuts first, the same entries as here.
+const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: hintOf(i.shortcut) } : i));
+export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false }: { oneButton?: boolean; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
+  // At the end of Tools (View or Edit where there is no Tools): search every command by name, and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
   const menus = raw.map((m) => ({ ...m, items: withHints(m.label !== home ? m.items : [...m.items, 'sep',
     command('searchMenus', () => setSearch(true)),
-    command('keyboardShortcuts', onShortcuts ?? (() => openShortcuts('menus'))),
+    command('keyboardShortcuts', () => openShortcuts()),
   ]) }));
   const live = useRef(menus);
   live.current = menus;
   useEffect(() => {
-    setMenuShortcuts(() => live.current.map((m) => ({ title: m.label, rows: flatCommands([m]).filter(({ item }) => !!item.hint).map(({ item }) => [item.hint!, item.label.replace(/…$/, '')] as [string, string]) })));
-    return () => setMenuShortcuts(null);
-  }, []);
-  useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || composing(e)) return;
-      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === '/' || e.code === 'Slash')) { e.preventDefault(); setSearch(true); return; }
+      const combo = e.defaultPrevented ? '' : comboOf(e);
+      if (!combo) return;
       // The commands' own shortcuts, from the same list as the menus.
       for (const { item } of flatCommands(live.current)) {
-        if (!item.shortcut || !comboMatches(e, item.shortcut)) continue;
+        if (!item.shortcut || !keysOf(item.shortcut, isMac).includes(combo)) continue;
         e.preventDefault();
         if (!item.disabled) item.run();
         return;

@@ -91,7 +91,7 @@ import { EditorContextMenu } from './ContextMenu';
 import { Picture, PictureDialog, addPictureFiles } from './Picture';
 import { EditorClassContext, type EditorClass } from './context';
 import { Highlight, HighlightTool } from './Highlight';
-import { FormatKeys, greyWords, HeadingSigns } from './formatKeys';
+import { greyWords, HeadingSigns } from './formatKeys';
 import { ToolButton } from '../components/ToolButton';
 import { useHeldHeight } from '../components/heldHeight';
 import { Glyph } from '../components/CommandIcons';
@@ -860,7 +860,6 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       Definition,
       Highlight,
       TextColor,
-      FormatKeys,
       IconNode,
       EmojiText,
       SymNode,

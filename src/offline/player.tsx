@@ -1,3 +1,5 @@
+import { isMac } from '../lib/keys';
+import { isKey, type ShortcutId } from '../lib/shortcutTable';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
@@ -137,12 +139,9 @@ function Player({ data }: { data: OfflinePackage }) {
       if (e.key === 'Escape') return void (timerOpen ? setTimerOpen(false) : listOpen ? setListOpen(false) : full && fullScreen(false));
       const t = e.target as Element | null;
       if (about || t?.closest?.('input, textarea, select, [contenteditable="true"], [role="slider"], [role="dialog"], .mini, video')) return;
-      const does: Record<string, (() => void) | undefined> = {
-        ArrowRight: () => go(1), ArrowLeft: () => go(-1),
-        r: count ? () => (all ? hide() : showNext()) : undefined, R: count ? () => (now.n < 0 ? hide() : showAll()) : undefined, h: hide, H: hide,
-        f: () => fullScreen(!full), F: () => fullScreen(!full), t: () => (timerOn ? stopTimer() : setTimerOpen((o) => !o)),
-      };
-      const act = does[e.key] ?? (e.key === 'T' ? does.t : undefined);
+      const is = (id: ShortcutId) => isKey(e, id, isMac);
+      const act = is('next') ? () => go(1) : is('previous') ? () => go(-1) : is('nextAnswer') ? () => { if (count && !all && !e.repeat) showNext(); }
+        : is('hideAnswers') ? hide : is('fullScreen') ? () => fullScreen(!full) : null;
       if (!act) return;
       e.preventDefault();
       act();
@@ -192,7 +191,7 @@ function Player({ data }: { data: OfflinePackage }) {
         </div>
         <div className="right offline-acts">
           <span className="offline-timer">
-            <IconBtn icon="timer" label={timerOn ? 'Timer (T) · on' : 'Timer (T)'} active={timerOn || timerOpen} aria-expanded={timerOpen} onClick={() => setTimerOpen((o) => !o)} />
+            <IconBtn icon="timer" label={timerOn ? 'Timer · on' : 'Timer'} active={timerOn || timerOpen} aria-expanded={timerOpen} onClick={() => setTimerOpen((o) => !o)} />
             {timerOpen && <TimerMenu timer={timer} running={timerOn} up={!!timer?.up} onStart={startTimer} onCountUp={countUp} onAdd={addMinute} onStop={stopTimer} />}
           </span>
           <IconBtn icon="fullscreen" label="Full screen (F)" onClick={() => fullScreen(true)} />

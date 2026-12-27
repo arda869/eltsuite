@@ -7,7 +7,6 @@ import { uploadPicture } from '../editor/PackNode';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { PasteAfter } from '../editor/pasteAfter';
-import { FormatKeys } from '../editor/formatKeys';
 import Underline from '@tiptap/extension-underline';
 import { TABLE_NODES } from '../editor/tableKit';
 import Image from '@tiptap/extension-image';
@@ -97,7 +96,6 @@ export const DOC_NODES = [
   Underline,
   Highlight,
   TextColor.configure({ collab: true }),
-  FormatKeys,
   Definition,
   Ipa,
   Stress,

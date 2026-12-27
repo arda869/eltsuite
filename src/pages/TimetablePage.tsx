@@ -18,7 +18,9 @@ import { external, joinUrl, useVideoPrefs, videoLabel } from '../lib/meetings';
 import { callStartError, openCall, pointGuestLink, takeRoom } from '../lib/calls';
 import { joinClassVideo } from '../components/VideoCall';
 import { tell } from '../lib/ask';
-import { keyHint } from '../lib/keys';
+import { typingIn } from '../lib/keys';
+import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
+import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type ClassDoc } from '../lib/classes';
@@ -39,7 +41,7 @@ import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
 import { SessionDialog } from './timetable/SessionDialog';
-import { Pop, ScopeAsk, Shortcuts, ToastBar, type Anchor, type ScopeReq, type Toast } from './timetable/Pop';
+import { Pop, ScopeAsk, ToastBar, type Anchor, type ScopeReq, type Toast } from './timetable/Pop';
 import './timetable.css';
 
 // Timetable: classes and meetings by day, week, month or as a list. Class sessions open the
@@ -163,7 +165,6 @@ function Week() {
   const [editing, setEditing] = useState<Partial<Session> | null>(null);
   const [isNew, setIsNew] = useState(false); // from New: no day or time was chosen for it
   const [of, setOf] = useState<{ s: Session; week: number; start: number; which: 'one' | 'all' } | null>(null); // the repeating session being changed
-  const [help, setHelp] = useState(false);
   const [scope, setScope] = useState<ScopeReq | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const narrow = useNarrow();
@@ -380,41 +381,31 @@ function Week() {
     }
   };
 
-  // Keyboard shortcuts, as in Google Calendar.
+  // Its keys (lib/shortcutTable.ts), while nobody writes and no window is open.
+  useShortcutPlace(['calendar', 'start']);
+  useNewHere([{ label: 'Class or meeting', letter: 'C', icon: 'calendar', run: addNew }]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || covered() || document.querySelector('.sel-list, [role="menu"]')) return;
     const t = e.target as HTMLElement;
-    const typing = t instanceof HTMLInputElement ? !['checkbox', 'radio', 'button'].includes(t.type) : !!t.closest?.('textarea, select, [contenteditable="true"], .sel-list');
-    if (typing || editing || scope || help || grouping || document.querySelector('.wn-back:not(.wn-hidden), .sel-list')) return;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
-    const k = e.key;
-    const act: Record<string, () => void> = {
-      '?': () => (closeAll(), setHelp(true)),
-      t: () => jump(startOfDay(Date.now())),
-      j: () => go(1),
-      n: () => go(1),
-      k: () => go(-1),
-      p: () => go(-1),
-      c: addNew,
-      ...Object.fromEntries(VIEWS.map((v) => [v.key, () => setView(v.k)])),
-      ...(target ? { e: () => target.edit && edit(target), Delete: () => void takeOut(target), Backspace: () => void takeOut(target) } : {}),
+    const inCard = !!t.closest?.('.ttb-pop'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
+    const act = pressed(e, 'today') ? () => jump(startOfDay(Date.now()))
+      : view ? () => setView(view.k)
+      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'before') ? () => go(-1)
+      : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'after') ? () => go(1)
+      : target && pressed(e, 'remove') ? () => void takeOut(target)
       // Inside a card, the card handles Escape itself (an open drop-down closes first).
-      ...((pending || picked || more || phoning) && !t.closest?.('.ttb-pop') ? { Escape: closeAll } : {}),
-    };
-    const f = act[k] ?? act[k.toLowerCase()];
-    if (!f || (k.length === 1 && k !== k.toLowerCase() && k !== '?')) return;
+      : e.key === 'Escape' && (pending || picked || more || phoning) && !inCard ? closeAll : null;
+    if (!act) return;
     e.preventDefault();
-    f();
+    act();
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keys.current(e);
-    // ? comes here before the list for the whole site, which answers the same key.
-    const first = (e: KeyboardEvent) => e.key === '?' && keys.current(e);
-    window.addEventListener('keydown', first, true);
     window.addEventListener('keydown', h);
-    return () => (window.removeEventListener('keydown', first, true), window.removeEventListener('keydown', h));
+    return () => window.removeEventListener('keydown', h);
   }, []);
 
   // The second click of a double click on Add or Save lands on the hours behind, once the box has gone: it does nothing.
@@ -427,9 +418,9 @@ function Week() {
     const go = sessionGo(ev.o.s, itemOf(ev.o.s), teachesOnline(ev.o));
     return [
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
-      ...(ev.edit ? [{ label: 'Edit', icon: 'edit', hint: keyHint('E'), onClick: () => edit(ev) }] : []),
+      ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
       'sep',
-      ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Take out', icon: 'trash', hint: keyHint('Delete'), danger: true, onClick: () => void takeOut(ev) }] : []),
+      ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Take out', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void takeOut(ev) }] : []),
     ];
   };
   const onMenu = (e: React.MouseEvent) => {
@@ -524,12 +515,12 @@ function Week() {
             <span className="ttb-bar-r">
               <span className="seg ttb-views" role="radiogroup" aria-label="View">
                 {VIEWS.filter((v) => !narrow || v.k === 'day' || v.k === 'three-days' || v.k === 'schedule').map((v) => (
-                  <button key={v.k} type="button" role="radio" aria-checked={view === v.k} className={view === v.k ? 'on' : ''} onClick={() => setView(v.k)} data-tip={`${v.label} (${v.key})`}>
+                  <button key={v.k} type="button" role="radio" aria-checked={view === v.k} className={view === v.k ? 'on' : ''} onClick={() => setView(v.k)} data-tip={v.key ? tipOf(v.label, v.key) : v.label}>
                     {v.label}
                   </button>
                 ))}
               </span>
-              <IconBtn icon="keyboard" label="Keyboard shortcuts (?)" onClick={() => setHelp(true)} className="ttb-keysbtn" />
+              <IconBtn icon="keyboard" label={tipOf('Keyboard shortcuts', 'shortcuts')} onClick={() => openShortcuts()} className="ttb-keysbtn" />
             </span>
           </header>
           <div className="ttb-view" data-hold key={view}>
@@ -627,7 +618,6 @@ function Week() {
         />
       )}
       {scope && <ScopeAsk req={scope} onDone={() => setScope(null)} />}
-      {help && <Shortcuts onClose={() => setHelp(false)} />}
       {toast && <ToastBar toast={toast} onDone={() => setToast(null)} />}
     </div>
   );

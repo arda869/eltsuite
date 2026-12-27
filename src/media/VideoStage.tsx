@@ -1,3 +1,4 @@
+import { label, pressed, rowsOf, tipOf, type ShortcutId } from '../lib/shortcuts';
 import { FloatBy } from '../components/FloatBy';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Engine } from './Player';
@@ -18,11 +19,6 @@ const fmt = (s: number) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 };
 const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2];
-const KEYS: [string, string][] = [
-  ['Space or K', 'Play or pause'], ['J / L', 'Back or on 10 seconds'], ['← / →', 'Back or on 5 seconds'], ['↑ / ↓', 'Volume'],
-  ['M', 'Sound on or off'], ['C', 'Captions on or off'], ['H', 'Hide or show the picture'], ['F', 'Full screen'],
-  ['0–9', 'Jump to 0%–90%'], [', / .', 'One frame back or on (paused)'], ['[ / ]', 'Slower or faster'], ['A / B', 'Mark the start or end of a loop'], ['?', 'This list'],
-];
 
 function Ic({ d, size = 20, fill }: { d: string; size?: number; fill?: boolean }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -120,36 +116,24 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
     } catch { say('A still can’t be saved from this video'); }
   };
   const setCaptions = (on: boolean) => { setCc(on); try { localStorage.setItem('ll.vsCaptions', on ? '1' : '0'); } catch { /* fine */ } say(on ? 'Captions on' : 'Captions off'); };
-  const step = (dir: number) => { if (e.playing) return; e.seek(Math.max(0, Math.min(d, e.time + dir / 25))); };
-  const rateBy = (dir: number) => { const i = SPEEDS.indexOf(e.rate); const n = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 3 : i) + dir))]; e.setRate(n); say(`${n}×`); };
   const markA = () => { setLoop({ a: e.time, b: null }); say('Loop starts here'); };
-  const markB = () => { if (!loop) return say('Mark the start first (A)'); if (e.time <= loop.a + 0.3) return say('The end must come after the start'); setLoop({ a: loop.a, b: e.time }); e.seek(loop.a); say('Looping the part'); };
+  const markB = () => { if (!loop) return say('Mark the start first'); if (e.time <= loop.a + 0.3) return say('The end must come after the start'); setLoop({ a: loop.a, b: e.time }); e.seek(loop.a); say('Looping the part'); };
 
   const onKey = (ev: React.KeyboardEvent) => {
     if ((ev.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-    const k = ev.key;
+    const is = (id: ShortcutId) => pressed(ev.nativeEvent, id, ev.currentTarget as Element);
     const done = () => { ev.preventDefault(); ev.stopPropagation(); wake(); };
-    if (k === ' ' || k === 'k' || k === 'K') { done(); toggle(); }
-    else if (k === 'ArrowLeft') { done(); jump(-5); }
-    else if (k === 'ArrowRight') { done(); jump(5); }
-    else if (k === 'j' || k === 'J') { done(); jump(-10); }
-    else if (k === 'l' || k === 'L') { done(); jump(10); }
-    else if (k === 'ArrowUp') { done(); e.setVolume(Math.min(1, Math.round((e.volume + 0.1) * 10) / 10)); say(`Volume ${Math.round(Math.min(1, e.volume + 0.1) * 100)}%`); }
-    else if (k === 'ArrowDown') { done(); e.setVolume(Math.max(0, Math.round((e.volume - 0.1) * 10) / 10)); say(`Volume ${Math.round(Math.max(0, e.volume - 0.1) * 100)}%`); }
-    else if (k === 'm' || k === 'M') { done(); e.setMuted?.(!e.muted); say(e.muted ? 'Sound on' : 'Sound off'); }
-    else if (k === 'c' || k === 'C') { done(); if (timed.length) setCaptions(!cc); }
-    else if (k === 'h' || k === 'H') { done(); setHide((v) => !v); say(hide ? 'Picture on' : 'Picture hidden'); }
-    else if (k === 'f' || k === 'F') { done(); fullscreen(); }
-    else if (/^[0-9]$/.test(k) && !locked) { done(); e.seek((d * Number(k)) / 10); }
-    else if (k === ',') { done(); step(-1); }
-    else if (k === '.') { done(); step(1); }
-    else if (k === '[') { done(); rateBy(-1); }
-    else if (k === ']') { done(); rateBy(1); }
-    else if (k === 'a' || k === 'A') { done(); markA(); }
-    else if (k === 'b' || k === 'B') { done(); markB(); }
-    else if (k === '?') { done(); setMenu((m) => (m === 'keys' ? '' : 'keys')); }
-    else if (k === 'Escape' && menu) { done(); setMenu(''); }
+    // Space on one of the player's buttons presses that button.
+    if (is('play')) { if ((ev.target as HTMLElement).closest('button, a')) return; done(); if (!locked || e.playing) toggle(); }
+    else if (is('back')) { done(); jump(-5); }
+    else if (is('on')) { done(); jump(5); }
+    else if (is('toStart') && !locked) { done(); e.seek(0); }
+    else if (is('toEnd') && !locked) { done(); e.seek(d); }
+    else if (is('louder')) { done(); e.setVolume(Math.min(1, Math.round((e.volume + 0.1) * 10) / 10)); say(`Volume ${Math.round(Math.min(1, e.volume + 0.1) * 100)}%`); }
+    else if (is('quieter')) { done(); e.setVolume(Math.max(0, Math.round((e.volume - 0.1) * 10) / 10)); say(`Volume ${Math.round(Math.max(0, e.volume - 0.1) * 100)}%`); }
+    else if (is('fullScreen')) { done(); fullscreen(); }
+    else if (is('shortcuts')) { done(); setMenu((m) => (m === 'keys' ? '' : 'keys')); }
+    else if (ev.key === 'Escape' && menu) { done(); setMenu(''); }
   };
 
   // The timeline: click or drag to move, Shift-drag to choose a part to loop.
@@ -197,7 +181,7 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
       onPointerLeave={() => e.playing && setAwake(false)}
     >
       <div className="vs-screen" ref={e.host} />
-      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press H or the eye to show it.</span></div>}
+      {hide && <div className="vs-cover"><Ic d={P.eyeOff} size={30} /><b>Picture hidden</b><span>Listen first. Press the eye to show it.</span></div>}
       <div className="vs-hit" onClick={toggle} onDoubleClick={fullscreen} aria-hidden="true" />
       {!e.playing && e.ready && !locked && (
         <button type="button" className="vs-big" aria-label="Play" onClick={toggle}><Ic d={P.play} size={34} fill /></button>
@@ -239,11 +223,11 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
           )}
         </div>
         <div className="vs-row">
-          {btn(e.playing ? 'Pause (K)' : 'Play (K)', <Ic d={e.playing ? P.pause : P.play} fill />, toggle, false, locked && !e.playing)}
-          {btn('Back 10 seconds (J)', <span className="vs-skip"><Ic d={P.back} size={18} /><small>10</small></span>, () => jump(-10), false, locked)}
-          {btn('On 10 seconds (L)', <span className="vs-skip"><Ic d={P.fwd} size={18} /><small>10</small></span>, () => jump(10), false, locked)}
+          {btn(e.playing ? tipOf('Pause', 'play') : tipOf('Play', 'play'), <Ic d={e.playing ? P.pause : P.play} fill />, toggle, false, locked && !e.playing)}
+          {btn('Back 10 seconds', <span className="vs-skip"><Ic d={P.back} size={18} /><small>10</small></span>, () => jump(-10), false, locked)}
+          {btn('On 10 seconds', <span className="vs-skip"><Ic d={P.fwd} size={18} /><small>10</small></span>, () => jump(10), false, locked)}
           <span className="vs-vol">
-            {btn(e.muted || e.volume === 0 ? 'Sound on (M)' : 'Sound off (M)', <Ic d={e.muted || e.volume === 0 ? P.mute : P.vol} />, () => e.setMuted?.(!e.muted), e.muted)}
+            {btn(e.muted || e.volume === 0 ? 'Sound on' : 'Sound off', <Ic d={e.muted || e.volume === 0 ? P.mute : P.vol} />, () => e.setMuted?.(!e.muted), e.muted)}
             <input type="range" min={0} max={1} step={0.05} value={e.muted ? 0 : e.volume} aria-label="Volume" onChange={(ev) => { e.setMuted?.(false); e.setVolume(Number(ev.target.value)); }} />
           </span>
           <button type="button" className="vs-time" onClick={() => setRemaining((v) => !v)} aria-label={remaining ? 'Show the time played' : 'Show the time left'} data-tip={remaining ? 'Time left' : 'Time played'}>
@@ -252,9 +236,9 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
           <span className="vs-gap" />
           {tools}
           {timed.length > 1 && onLineStop && btn(lineStop ? 'Pausing after each line' : 'Pause after each line', <Ic d={P.lines} />, () => onLineStop(!lineStop), lineStop)}
-          {btn(loop ? 'Stop looping' : 'Loop a part: press A at the start and B at the end, or Shift-drag on the timeline', <Ic d={P.loop} />, () => (loop ? (setLoop(null), say('Loop off')) : markA()), !!loop)}
-          {timed.length > 0 && btn(cc ? 'Captions off (C)' : 'Captions on (C)', <Ic d={P.cc} />, () => setCaptions(!cc), cc)}
-          {btn(hide ? 'Show the picture (H)' : 'Hide the picture to listen first (H)', <Ic d={hide ? P.eyeOff : P.eye} />, () => setHide((v) => !v), hide)}
+          {btn(loop ? 'Stop looping' : 'Loop a part: press this at the start, then choose the end in More, or Shift-drag on the timeline', <Ic d={P.loop} />, () => (loop ? (setLoop(null), say('Loop off')) : markA()), !!loop)}
+          {timed.length > 0 && btn(cc ? 'Captions off' : 'Captions on', <Ic d={P.cc} />, () => setCaptions(!cc), cc)}
+          {btn(hide ? 'Show the picture' : 'Hide the picture to listen first', <Ic d={hide ? P.eyeOff : P.eye} />, () => setHide((v) => !v), hide)}
           <span className="vs-menu-wrap">
             <button type="button" className={'vs-b vs-rate' + (e.rate !== 1 ? ' on' : '')} aria-haspopup="menu" aria-expanded={menu === 'speed'} aria-label={`Speed ${e.rate}×`} data-tip="Speed" onClick={() => setMenu((m) => (m === 'speed' ? '' : 'speed'))}>{e.rate}×</button>
             {menu === 'speed' && (
@@ -268,21 +252,21 @@ export function VideoStage({ e, lines = [], title, locked, tools, inline, lineSt
             {btn('More', <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>, () => setMenu((m) => (m === 'more' ? '' : 'more')), menu === 'more')}
             {menu === 'more' && (
               <FloatBy className="vs-menu wide" role="menu">
-                <button type="button" role="menuitem" onClick={() => { setMenu(''); markA(); }}>Mark the start of a loop <kbd>A</kbd></button>
-                <button type="button" role="menuitem" disabled={!loop} onClick={() => { setMenu(''); markB(); }}>Mark the end of the loop <kbd>B</kbd></button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(''); markA(); }}>Mark the start of a loop</button>
+                <button type="button" role="menuitem" disabled={!loop} onClick={() => { setMenu(''); markB(); }}>Mark the end of the loop</button>
                 {html && <button type="button" role="menuitem" onClick={() => { setMenu(''); void still(); }}><Ic d={P.camera} size={16} /> Copy a still of this moment</button>}
                 {html && 'pictureInPictureEnabled' in document && <button type="button" role="menuitem" onClick={() => { setMenu(''); void pip(); }}><Ic d={P.pip} size={16} /> Picture in picture</button>}
                 <button type="button" role="menuitem" onClick={() => setMenu('keys')}><Ic d={P.keys} size={16} /> Keyboard shortcuts <kbd>?</kbd></button>
               </FloatBy>
             )}
           </span>
-          {btn(full ? 'Leave full screen (F)' : 'Full screen (F)', <Ic d={full ? P.unfull : P.full} />, fullscreen, false)}
+          {btn(full ? tipOf('Leave full screen', 'fullScreen') : tipOf('Full screen', 'fullScreen'), <Ic d={full ? P.unfull : P.full} />, fullscreen, false)}
         </div>
       </div>
       {menu === 'keys' && (
         <div className="vs-keys" role="dialog" aria-label="Keyboard shortcuts" onClick={(ev) => ev.stopPropagation()}>
           <header><b>Keyboard shortcuts</b><button type="button" className="vs-b" aria-label="Close" onClick={() => setMenu('')}>×</button></header>
-          <dl>{KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <dl>{rowsOf('player').map((r) => <div key={r.id}><dt>{r.keys.map(label).join(' ')}</dt><dd>{r.what}</dd></div>)}</dl>
         </div>
       )}
       {e.error && <p className="vs-error">{problem ?? e.error}</p>}

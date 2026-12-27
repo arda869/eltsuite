@@ -194,7 +194,7 @@ try {
   assert.match(await t.locator('.cnb-drawn').getAttribute('aria-label'), /^Ellipse, black\. Drawing 2 of 2$/);
   const oval = () => t.locator('.cnb-ink ellipse').evaluate((e) => [+e.getAttribute('cx'), +e.getAttribute('rx')]);
   const was = await oval();
-  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Alt+ArrowRight');
+  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Control+Shift+ArrowRight');
   assert.deepEqual(await oval(), [was[0] + 15, was[1] + 5]);
   await t.locator('.cnb-chosen').waitFor();
   await shot(t, 'drawing-keyboard');

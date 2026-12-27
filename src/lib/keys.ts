@@ -1,3 +1,5 @@
+import { comboFrom, leftToBrowser } from './shortcutTable';
+
 // Keys, the same everywhere: the Mac or Windows name of a shortcut, and a guard so that
 // typing with an input method (Chinese, Japanese, Cantonese, Korean) never sends, picks or closes
 // anything while a word is still being composed.
@@ -7,8 +9,8 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.
 // "Mod+Shift+K" → "⌘⇧K" on a Mac, "Ctrl+Shift+K" elsewhere.
 export function keyLabel(combo: string): string {
   const parts = combo.split('+').map((p) => p.trim());
-  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫', Delete: '⌫' };
-  const pc: Record<string, string> = { Mod: 'Ctrl', Up: '↑', Down: '↓', Left: '←', Right: '→' };
+  const mac: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Enter: '↩', Up: '↑', Down: '↓', Left: '←', Right: '→', Esc: 'Esc', Backspace: '⌫', Delete: '⌫', PageUp: 'Page Up', PageDown: 'Page Down' };
+  const pc: Record<string, string> = { Mod: 'Ctrl', Up: '↑', Down: '↓', Left: '←', Right: '→', PageUp: 'Page Up', PageDown: 'Page Down' };
   return isMac ? parts.map((p) => mac[p] ?? p).join('') : parts.map((p) => pc[p] ?? p).join('+');
 }
 
@@ -31,29 +33,39 @@ const GUARDED = new Set(['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown']);
 // arrows that belong to the IME never reach the app's own key handlers. The browser still
 // confirms or cancels the word, as nothing is prevented, only stopped on the way down.
 let installed = false;
-// More keys to hold in full screen: a teacher's own shortcuts on keys the browser normally keeps
-// (lib/shortcuts.ts). lockAll takes every key, for pressing one in Settings.
-let lockMore: () => string[] = () => [];
-let lockAll = false;
-export const lockKeysToo = (f: () => string[]) => { lockMore = f; };
-export const lockEveryKey = (on: boolean) => { lockAll = on; };
 type Lockable = Navigator & { keyboard?: { lock?: (keys?: string[]) => Promise<void>; unlock?: () => void } };
-/** In full screen, the keys the page has instead of the browser. `more`: others for now (Escape, while something is open over the page). */
+// In full screen while teaching live, Ctrl+W, T and N can't close or change the page by accident, where the browser
+// allows it (Keyboard Lock). Anywhere else they stay the browser's. Esc still leaves.
+let teachingLive = false;
+export function lockWhileTeaching(on: boolean) { teachingLive = on; lockKeys(); }
+/** `more`: others for now (Escape, while something is open over the page). */
 export function lockKeys(more: string[] = []) {
-  const kb = (navigator as Lockable).keyboard;
-  if (document.fullscreenElement) void kb?.lock?.(lockAll ? undefined : [...new Set(['KeyW', 'KeyT', 'KeyN', 'KeyR', 'KeyL', 'KeyQ', 'Tab', ...lockMore(), ...more])]).catch(() => {});
+  const kb = (navigator as Lockable).keyboard, held = [...(teachingLive ? ['KeyW', 'KeyT', 'KeyN'] : []), ...more];
+  if (document.fullscreenElement && held.length) void kb?.lock?.(held).catch(() => {});
   else kb?.unlock?.();
 }
+// Keys that belong to the browser (lib/shortcutTable.ts) go past everything on the page, the text editor's own keys
+// included, so nothing here can take one. Not while someone is choosing a key in Settings, which says why it can't be.
+let choosing = false;
+export const choosingKey = (on: boolean) => { choosing = on; };
+// Ctrl+Alt (⌘⌥ on a Mac) goes past everything too: with AltGr it types letters. `leftKey` may still say where an old one went.
+let told: ((e: KeyboardEvent) => void) | null = null;
+export const leftKey = (f: typeof told) => { told = f; };
+const leaveToBrowser = (e: KeyboardEvent) => {
+  const types = e.altKey && (isMac ? e.metaKey : e.ctrlKey);
+  if (choosing || !(types || leftToBrowser(comboFrom(e, isMac), isMac))) return;
+  e.stopImmediatePropagation();
+  if (types) told?.(e);
+};
 export function installImeGuard() {
   if (installed || typeof window === 'undefined') return;
   installed = true;
-  // In full screen (teaching, a video), the browser's own keys for tabs and windows can't close or
-  // change the page by accident, where the browser allows it (Keyboard Lock). Esc still leaves.
   document.addEventListener('fullscreenchange', () => lockKeys());
   window.addEventListener(
     'keydown',
     (e) => {
       if (composing(e)) e.stopImmediatePropagation();
+      else leaveToBrowser(e);
     },
     true,
   );

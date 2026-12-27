@@ -1,7 +1,8 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { keyLabel, keyHint } from '../lib/keys';
+import { isMac, keyLabel, keyHint } from '../lib/keys';
+import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useLongPress } from './longPress';
@@ -16,8 +17,8 @@ import { SpellingRows, spellingAt, type SpellingOffer } from '../spelling/offer'
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean } | 'sep'; // group: a small heading above this item, for the ones that belong together
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void } | null;
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; group?: string; next?: boolean; letter?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string } | null;
 // On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
 
@@ -50,6 +51,13 @@ export function usePagePrint(run: (() => void) | null, on = true) {
     PRINTS.push(mine);
     return () => void PRINTS.splice(PRINTS.indexOf(mine), 1);
   }, [on]);
+}
+/** What Ctrl+P does here: the page's own way to print, or nothing, and then the browser prints. */
+export const pagePrint = () => PRINTS.find((p) => p.run)?.run ?? null;
+
+/** The list that G or N opens, near the top of the page: a letter chooses at once, and the arrows and Enter as in every menu. */
+export function openLetters(title: string, items: Exclude<MenuItem, 'sep'>[]) {
+  setter?.({ x: Math.max(10, window.innerWidth / 2 - 130), y: Math.round(window.innerHeight * 0.16), anchorTop: 0, items, kbd: true, sheet: phoneSheet(), title });
 }
 
 // The second list of a menu (“New ›”): it comes where the first one was.
@@ -171,12 +179,25 @@ export function MenuHost() {
       window.removeEventListener('touchmove', close, true);
     };
   }, [open]);
+  // In a list that shows letters, a letter chooses. It is read before the menu's own keys, where one jumps to a row.
+  useEffect(() => {
+    if (!open?.title) return;
+    const key = (e: KeyboardEvent) => {
+      const combo = comboFrom(e, isMac), it = open.items.find((x) => x !== 'sep' && !!x.letter && x.letter === combo);
+      if (!combo || e.repeat) return;
+      if (it && it !== 'sep' && !it.disabled) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(null); it.onClick(); }
+      else if (/^(Shift\+)?[^+]$/.test(combo)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <>
     {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
-    <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '')} role="menu" style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '') + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
       {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
+      {open.title && <span className="ctx-group" role="presentation">{open.title}</span>}
       {open.items.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
@@ -189,6 +210,8 @@ export function MenuHost() {
             aria-checked={it.checked}
             className={'ctx-item' + (it.danger ? ' danger' : '')}
             disabled={it.disabled}
+            aria-label={it.hint ? it.label : undefined}
+            aria-keyshortcuts={it.letter ?? it.hint?.replace(/Ctrl/g, 'Control')}
             aria-haspopup={it.next ? 'menu' : undefined}
             onClick={() => {
               last = { x: open.x, y: open.y, anchorTop: open.anchorTop };
@@ -199,6 +222,7 @@ export function MenuHost() {
             <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.hint && <span className="ctx-hint">{it.hint}</span>}
+            {it.letter && <kbd className="ctx-letter">{it.letter}</kbd>}
             {it.next && <Chevron side size={12} />}
             {it.checked && (!it.drawn || it.tone) && <span className="ctx-tick"><UiIcon name="check" size={16} /></span>}
           </button>

@@ -64,7 +64,7 @@ try {
   await p.waitForTimeout(1200);
   await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-edit.png` });
   ok('Teacher editor opens in a young class');
-  await p.keyboard.press('Control+Shift+P');
+  await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.locator('.document-menu-popup').getByText('As a learner', { exact: true }).click();
   await p.locator('.task-frame .task-body .opt').first().waitFor();
   await p.locator('.task-frame .task-body .opt').nth(1).click();
   await p.waitForTimeout(300);
