@@ -4,11 +4,13 @@ import { NSelect } from '../components/Select';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { UiIcon } from '../components/UiIcon';
+import { Glyph } from '../components/CommandIcons';
 import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashCard';
 import { useCardSwipe } from './swipeCard';
-import { byTouch } from '../lib/touch';
+import { byTouch, useBackCloses } from '../lib/touch';
+import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
 import { PractiseSession, sessionReady } from './Session';
@@ -24,6 +26,7 @@ import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
 import { Ring } from './Hero';
 import './modes.css';
+import './phone-cards.css';
 
 // Studying a set: flashcards with know / still learning, Learn (rounds that move from choosing to
 // writing), Test, Match, Spell and Review (spaced repetition). Progress is saved for each person.
@@ -70,9 +73,9 @@ export function usePracticeTime(study: Study, on: boolean) {
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes, at, scope = 'own', ask: askAs, title, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; learners?: ClassRecord[]; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; done?: DoneRule; onClose?: () => void }) {
+export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes, at, scope = 'own', ask: askAs, title, name, done, onClose }: { set: string; cfg: FlashConfig; cards: Card[]; owner: boolean; learners?: ClassRecord[]; start?: Mode | null; modes?: Mode[]; at?: ProgressAt; scope?: ProgressScope; ask?: Ask; title?: string; /** What learners know the set as. */ name?: string; done?: DoneRule; onClose?: () => void }) {
   useShortcutPlace(['flashcards']);
-  const study = useProgress(set, at, scope);
+  const study = useProgress(set, at, scope), phone = usePhone();
   const [mode, setMode] = useState<Mode | null>(start ?? (modes?.length === 1 && !ASKS.includes(modes[0]) ? modes[0] : null));
   // Opened straight into one way: closing that goes back to the set. After “All ways to study”, back to those.
   const [straight, setStraight] = useState(!!start);
@@ -106,6 +109,8 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   const Asked = mode === 'learn' ? Learn : mode === 'write' ? Write : mode === 'spell' ? Spell : null;
   const asked = Asked && <MarksOf cfg={cfg} cards={cards}><Asked {...props} cards={pool.length ? pool : cards} onClose={leave} /></MarksOf>;
   if (asked && straight) return asked;
+  // On a phone the cards have the whole screen.
+  if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
   if (mode && !Asked) {
     return (
       <MarksOf cfg={cfg} cards={cards}>
@@ -273,10 +278,12 @@ function Done({ title, children, actions, art }: { title: string; children?: Rea
 
 // ------------------------------------------------------------------ flashcards
 
-function Flashcards({ cfg, cards, study, opts }: ModeProps) {
+function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a phone: the whole screen, with one top row. */ full?: { name?: string; back: string; leave: () => void } }) {
   const finger = byTouch(), place = useRef<HTMLDivElement>(null);
   // The last card sorted, as it was, so one answer can be taken back.
   const [last, setLast] = useState<{ id: string; i: number; was: CardProgress | undefined; round: { know: string[]; learn: string[] } } | null>(null);
+  const [more, setMore] = useState(false);
+  useBackCloses(!!full, () => full?.leave());
   const attempt = useAttempts(study, 'flashcards', opts.ask);
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);
@@ -325,9 +332,24 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   });
+  const restart = (to: string[]) => { setOrder(to); setI(0); setFlip(false); setRound({ know: [], learn: [] }); setLast(null); };
+  const framed = (inside: ReactNode) => (!full ? inside : <Full label={full.name ? `${full.name}. Flashcards` : 'Flashcards'} className="fcp" onClose={full.leave} head={
+    <header className="fcp-h">
+      <PhoneBack label={full.back} onClick={full.leave} />
+      <span className="fcp-t">{full.name && <small>{full.name}</small>}<h2>Flashcards</h2></span>
+      {c && <span className="fcp-n">{i + 1} of {list.length}</span>}
+      <button type="button" className="fcp-more" aria-label="More for these cards" aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)}><UiIcon name="more" size={22} /></button>
+    </header>}>
+    {inside}
+    {more && <PhoneSheet title="Flashcards" style={{ ['--app-deep' as string]: '#8a4f9e' }} onClose={() => setMore(false)}>
+      <SheetRow icon="cards" label="Sort the cards" hint="Into I know it and Still learning" checked={track} onClick={() => setTrack((v) => !v)} />
+      <SheetRow icon={<Glyph icon="play" size={22} />} label="Play on its own" hint="The cards turn and go on by themselves" checked={auto} onClick={() => setAuto((v) => !v)} />
+      <SheetRow icon="sync" label="Shuffle" hint="Start again in another order" onClick={() => { restart(shuffle(list.map((x) => x.id))); setMore(false); }} />
+    </PhoneSheet>}
+  </Full>);
   if (!c) {
     const learnIds = round.learn;
-    return (
+    return framed(
       <Done art={track ? <Ring known={round.know.length} learning={round.learn.length} total={Math.max(1, round.know.length + round.learn.length)} size={96} /> : undefined} title={track ? (round.learn.length ? 'You went through every card' : 'You know every card in this round') : 'That’s the end of the set'} actions={<>
         {track && learnIds.length > 0 && <button type="button" className="btn primary" onClick={() => (setOrder(learnIds), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Keep going with {learnIds.length} still learning</button>}
         <button type="button" className="btn" onClick={() => (setOrder(cards.map((x) => x.id)), setI(0), setRound({ know: [], learn: [] }), setLast(null))}>Start again</button>
@@ -338,6 +360,38 @@ function Flashcards({ cfg, cards, study, opts }: ModeProps) {
     );
   }
   const p = study.progress[c.id];
+  if (full) {
+    const nextCard = list[i + 1], was = last && cards.find((x) => x.id === last.id), knew = !!last && round.know.includes(last.id);
+    return framed(<>
+      <div className="st-table">
+        <div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / list.length) * 100}%` }} /></div>
+        <div className={'st-fc-card' + (list.length - i > 2 ? ' more2' : list.length - i > 1 ? ' more1' : '') + (fly ? ' fly-' + fly : '')} key={c.id} ref={place}>
+          <FlashCard cfg={shown} card={c} flipped={flip} onFlip={() => setFlip((f) => !f)} big sides={s ?? undefined} exId={rolesOf(cfg).example} />
+          {nextCard && <span className="st-under" aria-hidden="true" ref={(el) => { if (el) el.inert = true; }}><FlashCard cfg={shown} card={nextCard} flipped={false} big sides={promptOf(sidesOf(cfg, nextCard), opts.ask)} exId={rolesOf(cfg).example} /></span>}
+          {track && <><span className="st-way know" aria-hidden="true"><b><UiIcon name="check" size={18} />I know it</b></span><span className="st-way learn" aria-hidden="true"><b>Still learning</b></span></>}
+          <span className="st-fc-tools"><StarButton on={!!p?.star} onClick={() => study.star(c.id)} />{s && <SayButton s={s} side={flip ? 'back' : 'front'} accent={opts.accent} />}</span>
+        </div>
+        <div className="st-say-line">
+          {track && was
+            ? <span className="st-was" role="status"><span><b>{promptOf(sidesOf(cfg, was), opts.ask).front || 'The last card'}</b>: {knew ? 'I know it' : 'Still learning'}</span><button type="button" onClick={undo}><Glyph icon="undo" size={18} />Undo</button></span>
+            : <span className="st-rest">{track ? 'Tap to turn. Swipe right if you know it, left if you’re still learning.' : 'Tap to turn. Swipe to go from card to card.'}</span>}
+          {track && <span className="st-let know" aria-hidden="true">Let go to say you know it.</span>}
+          {track && <span className="st-let learn" aria-hidden="true">Let go to keep learning it.</span>}
+        </div>
+        {track ? (
+          <div className="st-sort">
+            <button type="button" className="st-sort-b learn" onClick={() => sort(false)}><span className="st-sort-n">{round.learn.length}</span> Still learning</button>
+            <button type="button" className="st-sort-b know" onClick={() => sort(true)}>I know it <span className="st-sort-n">{round.know.length}</span></button>
+          </div>
+        ) : (
+          <div className="st-sort">
+            <button type="button" className="btn" onClick={() => next(-1)} disabled={i === 0} aria-label="Previous card"><UiIcon name="prev" size={20} /></button>
+            <button type="button" className="btn" onClick={() => next()} aria-label="Next card"><UiIcon name="next" size={20} /></button>
+          </div>
+        )}
+      </div>
+    </>);
+  }
   return (
     <div className="st-fc">
       <div className="st-table">

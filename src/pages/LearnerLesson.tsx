@@ -605,10 +605,15 @@ export function LearnerLesson() {
     fbTimer.current = window.setTimeout(sendWaiting, 900);
   }
 
+  const phone = usePhone();
   // The marks fade in where the answers are, once, for the answers just checked (src/motion.css).
+  // On a phone a marked gap takes the room it had, so the lines stay where they were (learner-lesson-phone.css).
+  const gapSizes = useRef<Record<string, number>>({});
+  useLayoutEffect(() => { for (const el of bodyRef.current?.querySelectorAll<HTMLElement>('.gap-result[data-qid]') ?? []) { const w = gapSizes.current[el.dataset.qid!]; if (phone && w) el.style.setProperty('--gap-w', `${w}px`); } });
   const marking = () => {
     const sheet = bodyRef.current?.closest<HTMLElement>('.lesson-layout');
     if (!sheet) return;
+    if (phone) for (const el of sheet.querySelectorAll<HTMLElement>('.gap-wrap[data-qid]')) gapSizes.current[el.dataset.qid!] = el.getBoundingClientRect().width;
     sheet.dataset.marking = '';
     window.setTimeout(() => { delete sheet.dataset.marking; }, 600);
   };
@@ -870,7 +875,7 @@ export function LearnerLesson() {
 
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   // A phone: Check says first what has no answer. Those questions are marked until they have one.
-  const phone = usePhone(), [asked, setAsked] = useState<{ task: string; answered: number; open: boolean } | null>(null), justChecked = useRef(0);
+  const [asked, setAsked] = useState<{ task: string; answered: number; open: boolean } | null>(null), justChecked = useRef(0);
   const looking = !!asked && asked.task === current && !checked, askingNow = looking && asked!.open && asked!.answered === answered && answered < numbered;
   const checkFirst = () => { if (phone && counted && answered < numbered) setAsked({ task: current, answered, open: true }); else void check(); };
   const answerThem = () => {
@@ -1241,7 +1246,7 @@ export function LearnerLesson() {
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={checkFirst}>
-                        {busy ? 'One moment…' : handsIn(task.content, qs) ? 'Hand in' : (<span>Check<span className="foot-long"> answers</span></span>)}
+                        {busy ? 'One moment…' : handsIn(task.content, qs) ? 'Hand in' : (<span>Check{!phone && <span className="foot-long"> answers</span>}</span>)}
                       </button>
                     ))}
                   {canFinish ? (

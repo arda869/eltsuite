@@ -48,7 +48,7 @@ export function FlashItemTeacher({ c, item }: { c: ClassDoc | null; item: Item }
 export function FlashItemLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
   return (
     <div className="shell lesson-shell deck-shell is-learner" style={colour}>
-      <LearnerBar classId={c?.id ?? ''} c={c} title={item.title} />
+      <LearnerBar classId={c?.id ?? ''} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
       <main className="deck-page">
         <h1 className="sr-only">{item.title}</h1>
         {item.locked
