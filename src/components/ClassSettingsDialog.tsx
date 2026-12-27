@@ -5,7 +5,7 @@ import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
 import './class-windows.css';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
-import { TrainingProfileFields, profileFromClass } from '../training/TrainingProfileFields';
+import { TrainingProfileFields, courseForProfile, courseName, NO_COURSE, profileForCourse, profileFromClass } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
 import { NSelect } from './Select';
 import { UiIcon } from './UiIcon';
@@ -42,6 +42,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const [spelling,setSpelling]=useState<Spelling>(c.spelling??{});
   const [name, setName] = useState(c.name);
   const [level, setLevel] = useState(c.level);
+  // A language class has a level, a training class a course in its place: a class that changes kind starts with no course.
+  const [course, setCourse] = useState(c.kind === 'training' ? (c.trainingProfile ? c.level === NO_COURSE ? '' : c.level : courseName(c.level)) : '');
   const [start, setStart] = useState(c.dates?.start ?? '');
   const [end, setEnd] = useState(c.dates?.end ?? '');
   const [lessonStyle, setLessonStyle] = useState<LessonStyle>(lessonStyleOf(c));
@@ -89,7 +91,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const link = url.trim();
   const changes = () => ({
     name: name.trim() || c.name,
-    level,
+    level: kind === 'training' ? course.trim() || NO_COURSE : level,
     learningProfile,
     spelling,
     trainingProfile,
@@ -185,12 +187,12 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         ) : (
           <label className="field">
             Course
-            <input value={level} onChange={(e) => {setLevel(e.target.value);setTrainingProfile(profileFromClass(null,e.target.value));}} placeholder="For example: CELTA" />
+            <input value={course} onChange={(e) => {setCourse(e.target.value);setTrainingProfile(profileForCourse(trainingProfile,course,e.target.value));}} placeholder="For example: CELTA" />
           </label>
         )}
 
         {kind === 'language' && <ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}
-        {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setLevel(v.programme);}}/>}
+        {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(courseForProfile(course,trainingProfile,v));}}/>}
 
         </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-looks" aria-labelledby="cs-nav-looks" hidden={section !== 'looks'}>

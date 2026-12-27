@@ -7,7 +7,7 @@ import { closeUnlessTyped } from '../lib/ask';
 import { useAuth } from '../lib/auth';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
-import { TrainingProfileFields, profileFromClass, defaultTrainingProfile } from '../training/TrainingProfileFields';
+import { TrainingProfileFields, courseForProfile, defaultTrainingProfile, NO_COURSE, profileForCourse } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
 import { classDefaults, currentOrg, isTrainerIn, useAccount, type Account } from '../lib/admin';
 import { LimitError } from '../lib/limitError';
@@ -48,7 +48,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
     try {
       const org = currentOrg();
       const pol = org?.policy;
-      const id = await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || 'Teacher training' : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
+      const id = await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
       onCreated(id);
     } catch (err) {
       console.error(err);
@@ -73,7 +73,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       {/* The class as it will look on the Classes page, as the teacher types. */}
       <div className="nc-look" style={{ ['--accent' as string]: colour.accent, ['--accent-text' as string]: colour.text }} aria-hidden="true">
         <CoverArt cover={null} classId="" className="cw-cover-art" />
-        <span><b>{name.trim() || 'Your new class'}</b><small>{training ? course.trim() || 'Teacher training' : level}</small></span>
+        <span><b>{name.trim() || 'Your new class'}</b><small>{training ? course.trim() || NO_COURSE : level}</small></span>
       </div>
       <ClassNameField value={name} onChange={setName} autoFocus />
       {onlyTraining && <span className="hint">As a teacher trainer, you make teacher training classes. {currentOrg()?.name} makes the language classes.</span>}
@@ -81,7 +81,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       {!training ? <LevelPicker value={level} onChange={setLevel} /> : (
         <label className="field">
           Course
-          <SuggestionInput value={course} onChange={(next) => { setCourse(next); setTrainingProfile(profileFromClass(null, next)); }} suggestions={COURSES} />
+          <SuggestionInput value={course} onChange={(next) => { setCourse(next); setTrainingProfile(profileForCourse(trainingProfile, course, next)); }} suggestions={COURSES} />
         </label>
       )}
       <div className="field"><span>Colour</span>
@@ -96,7 +96,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       {more && <div className="nc-extra">
         <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
         <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} colour={themeColor} />
-        {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(v.programme); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
+        {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(courseForProfile(course, trainingProfile, v)); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
         {!onlyTraining && !trainer && pick}
       </div>}
     </Window>
@@ -109,7 +109,7 @@ export function trainingBlock(uid?: string, account?: Account | null): string {
   if (!account) return 'Checking teacher-training access…';
   if (!account.org) return account.teacherTrainer ? '' : 'Ask ELT Suite support to enable teacher-trainer access for your account. You don’t need an organisation.';
   if (!org || org.id !== account.org) return 'Loading your organisation’s teacher-training settings…';
-  if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes.`;
+  if (!org.allow?.trainers) return `${org.name} doesn’t have teacher training classes yet. Ask one of its admins to write to ELT Suite support, who can turn them on.`;
   if (!isTrainerIn(org, uid)) return `Ask an admin in ${org.name} to make you a teacher trainer.`;
   return '';
 }
