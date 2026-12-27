@@ -9,6 +9,7 @@ type Wait = { res: (v: unknown) => void; rej: (e: Error) => void; progress?: (p:
 class Helper {
   waiting = new Map<number, Wait>();
   private seq = 0;
+  private dead = false;
   private w: Worker;
   constructor(private lost: () => void) {
     this.w = new Worker(new URL('./soundWorker.ts', import.meta.url), { type: 'module' });
@@ -23,8 +24,10 @@ class Helper {
     };
     this.w.onerror = () => { this.fail(); this.lost(); };
   }
-  private fail() { this.waiting.forEach((w) => w.rej(new Error('worker'))); this.waiting.clear(); }
+  // One that never started (no connection) says so to whoever asks later, too: they would wait for ever.
+  private fail() { this.dead = true; this.waiting.forEach((w) => w.rej(new Error('worker'))); this.waiting.clear(); }
   run<T>(msg: Record<string, unknown>, transfer: Transferable[] = [], progress?: (p: number) => void): Promise<T> {
+    if (this.dead) return Promise.reject(new Error('worker'));
     const id = ++this.seq;
     return new Promise<T>((res, rej) => {
       this.waiting.set(id, { res: res as (v: unknown) => void, rej, progress });
