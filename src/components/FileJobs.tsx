@@ -4,12 +4,12 @@ import { Chevron } from './Chevron';
 import { UiIcon } from './UiIcon';
 import './file-jobs.css';
 
-// Uploads and downloads, at the bottom right of every page: each file with how far it is, Cancel while it can be
+// Uploads, downloads and copies being made, at the bottom right of every page: each file with how far it is, Cancel while it can be
 // stopped, and why it failed with Try again. It goes by itself a few seconds after everything worked.
 const SAYS: Record<Job['state'], (j: Job) => string> = {
   waiting: () => 'Waiting',
-  going: (j) => j.says ?? (j.part ? `${Math.round(j.part * 100)}%` : j.way === 'up' ? 'Uploading…' : 'Getting it ready…'),
-  done: (j) => (j.way === 'up' ? 'Added' : 'Downloaded'),
+  going: (j) => j.says ?? (j.part ? `${Math.round(j.part * 100)}%` : j.way === 'up' ? 'Uploading…' : j.way === 'copy' ? 'Making a copy…' : 'Getting it ready…'),
+  done: (j) => ({ up: 'Added', down: 'Downloaded', copy: 'Copy made' })[j.way],
   failed: (j) => j.why ?? '',
   stopped: () => 'Cancelled',
 };
