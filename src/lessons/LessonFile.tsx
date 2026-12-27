@@ -163,7 +163,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
-      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }, { label: 'Help', icon: 'help', onClick: () => { window.dispatchEvent(new Event('elt-open-help')); } }] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;

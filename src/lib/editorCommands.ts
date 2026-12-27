@@ -11,7 +11,7 @@ export type EditorCommandId =
   | 'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript' | 'highlight' | 'textColour' | 'clearFormat' | 'copyFormat' | 'applyFormat'
   | 'normalText' | 'heading1' | 'heading2' | 'heading3' | 'bulletList' | 'numberedList' | 'checklist'
   | 'elements' | 'link' | 'pageBreak' | 'picture' | 'table' | 'special' | 'footnote'
-  | 'fullscreen' | 'searchMenus' | 'keyboardShortcuts' | 'help';
+  | 'fullscreen' | 'searchMenus' | 'keyboardShortcuts';
 type Def = { label: string; icon: string; key?: string | (() => string); keys?: string[] };
 export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
   undo: { label: 'Undo', icon: 'undo', key: 'Mod+Z' },
@@ -54,7 +54,6 @@ export const EDITOR_COMMANDS: Record<EditorCommandId, Def> = {
   fullscreen: { label: 'Full screen', icon: 'fullscreen', key: 'F11' },
   searchMenus: { label: 'Search the menus', icon: 'search', key: 'Alt+/', keys: ['find a command', 'command search'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', icon: 'keyboard', key: 'Mod+/', keys: ['keys'] },
-  help: { label: 'Help', icon: 'help', keys: ['guide', 'how do i', 'support'] },
 };
 export const commandKeyOf = (id: EditorCommandId) => { const k = EDITOR_COMMANDS[id].key; return typeof k === 'function' ? k() : k; };
 // The shortcut as people read it on this computer ("Ctrl+Shift+H", "⌘⇧H").

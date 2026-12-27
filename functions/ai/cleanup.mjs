@@ -30,7 +30,7 @@ for (const owner of await db.collection('songPrivate').listDocuments()) {
   }
 }
 
-// Help feedback and fair-use counters have a bounded retention window too.
+// Help is gone. What it left (feedback and daily counters) still goes when its 30 days are up.
 for (const owner of await db.collection('helpPrivate').listDocuments()) {
   for (let page = 0; page < 20; page++) {
     const snapshot = await owner.collection('usage').where('expiresAt', '<=', cutoff).limit(400).get();

@@ -1,5 +1,4 @@
 import { wearAppColour } from '../lib/appTint';
-import { HelpMenu } from '../help/HelpMenu';
 import { SearchLauncher, SearchPill } from '../search/SearchLauncher';
 import { strongAccent } from '../lib/lessonStyle';
 import { isLearnerEmail } from '../lib/learners';
@@ -51,9 +50,9 @@ export type Here = {
   beside?: ReactNode;
   // A file that has an app of its own inside another's list (a flashcard set in My Files): its icon and colour.
   look?: { icon: IconName; colour: string };
-  end?: ReactNode; // teaching live: “End the lesson”, between Help and you
+  end?: ReactNode; // teaching live: “End the lesson”, before you
   heading?: boolean; // the title is this page's heading: nothing else on it is one (a lesson being written)
-  short?: boolean; // a lesson on a phone: Messages and Help are in its ••• menu, so its name has room
+  short?: boolean; // a lesson on a phone: Messages is in its ••• menu, so its name has room
 };
 
 // The app a bar belongs to: its key, name, colour and start page. An app's own key (a file in /doc/…)
@@ -70,7 +69,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
   const { pathname } = useLocation();
   const app = hereApp(pathname, here.app);
   const teacher = profile?.role === 'teacher';
-  // Start pages and places: Search in the middle, then Messages, Help, the apps and you. Inside a file or lesson,
+  // Start pages and places: Search in the middle, then Messages, the apps and you. Inside a file or lesson,
   // the same without Search (Ctrl+K still searches). Learners have a small Search button.
   const start = !!user && !!profile && teacher && !here.file;
   // A learner's bar is the same on every page (LearnerBar.tsx).
@@ -98,7 +97,6 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
       <div className="right">
         {user && profile && !here.file && !start && <SearchLauncher />}
         {!here.short && <MessagesButton />}
-        {!here.short && <HelpMenu />}
         {teacher && !!user && !here.noApps && <AppsGridButton current={app.k} />}
         {here.end}
         <AccountMenu />
@@ -272,9 +270,9 @@ export function AccountMenu() {
               <UiIcon name="signOut" size={15} />
               Sign out
             </button>
-            {/* Everything in a menu is a menu item, the legal links too. */}
-            <span className="menu-legal" role="group" aria-label="Privacy and terms">
-              <Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>
+            {/* Everything in a menu is a menu item, the small links too. */}
+            <span className="menu-legal" role="group" aria-label={isTeacher ? 'Contact, privacy and terms' : 'Privacy and terms'}>
+              {isTeacher && <><Link role="menuitem" to="/contact">Contact us</Link> · </>}<Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>
             </span>
           </div>
         )}

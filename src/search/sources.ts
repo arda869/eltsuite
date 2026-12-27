@@ -25,7 +25,6 @@ import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
 import { useThreads } from '../lib/discussion';
-import help from '../../functions/help/library.json';
 
 // Everything search looks through, for the person signed in. Names come from what the app already
 // loads. The words inside messages and documents are kept in the browser (kv.ts) and topped up with
@@ -70,7 +69,6 @@ const SETTINGS: [string, string, string][] = [
   ['Enter to send', '/settings#set-messages', 'Message settings, new line'],
   ['Message sounds', '/settings#set-messages', 'Message settings, chime'],
   ['Email me about unread messages', '/settings#set-messages', 'Message settings, notifications, emails'],
-  ['Feature tips', '/settings#set-feature-tips', 'Tips about features, quiet hours'],
 ];
 const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
 const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
@@ -291,7 +289,6 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         out.push({ key: 'hub:' + a.id, group: 'Resource Hub', title: a.title, sub: [a.level, `${a.minutes} min`, a.interaction].filter(Boolean).join(' · '), text: [a.summary, a.focus, a.tags.join(' '), a.worksheet.join(' ')].join('\n'), to: `/resource-hub?activity=${encodeURIComponent(a.id)}`, at: a.publishedAt, icon: 'resourcehub' });
       }
       out.push(...(has('classes') ? classEntries : []).map((e) => (switched[e.key] && e.icon !== 'lesson' ? { ...e, icon: MODE_ICON[switched[e.key]], file: { kind: 'lesson' as const, sub: switched[e.key] }, keys: modeKeys(MODE_ICON[switched[e.key]]) } : e)), ...(has('files', 'media') ? videoEntries : []));
-      for (const a of help.articles) if (!a.app || appOn(a.app)) out.push({ key: 'help:' + a.id, group: 'Help', title: a.title, sub: a.category, text: [a.summary, ...a.steps].join('\n'), keys: [a.questions.join(' '), a.keywords].join(' '), to: '', icon: 'help', help: a.id });
     } else {
       out.push(...classEntries);
       for (const t of threads) if (t.approved && !t.hidden) out.push({ key: 'thread:' + t.id, group: 'Discussions', title: t.title, text: t.body, to: `/discuss/${t.id}`, at: t.lastAt, icon: 'discussion' });

@@ -1,7 +1,6 @@
 import { getDoc, runTransaction, serverTimestamp, type DocumentData, type DocumentReference } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { rehomeActivityPictures } from '../communicative/privatePictures';
-import { noteFeature } from '../discovery/store';
 import { db } from './firebase';
 import { hasUnresolvedActivities, mergeKey, splitKey, type AnswerKey } from './questions';
 import { activityContentRef, bodyRef, fileLessonOf, keyRef, newSave, rememberKey, taskRef, withActivities, withTakenOut } from './tasks';
@@ -103,7 +102,6 @@ export async function saveTogether(classId: string, itemId: string, taskId: stri
   if (!out.clash && !file) {
     const at = wrote as Stored | null;
     if (at) rememberKey(classId, itemId, taskId, at.key, at.nodes);
-    if (JSON.stringify(out.known.words.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
   }
   return out;
 }

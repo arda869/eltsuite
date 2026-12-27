@@ -1,4 +1,3 @@
-import helpLibrary from '../../functions/help/library.json';
 import { learnerNamed } from '../../functions/learning/learner-name.js';
 import { suggestionKeeper } from '../../functions/collab/suggest-core.js';
 import { suggestStore } from './suggest';
@@ -637,14 +636,6 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     }
     const current=(await getDoc(ref)).data()??{};
     return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1'}};
-  }
-  if (name === 'helpAssistant') {
-    if (d.action === 'feedback') return { data: { saved: true } };
-    await new Promise(resolve => setTimeout(resolve, 350));
-    if (d.question.includes('FAIL_TEST')) throw Error('Test help unavailable.');
-    const q = d.question.toLowerCase();
-    const id = /record/.test(q) ? 'recordings' : /learner|join/.test(q) ? 'learners' : /lesson/.test(q) ? 'lessons' : /file/.test(q) ? 'files' : null;
-    return { data: { articleIds: id ? [id] : [], version: helpLibrary.version } };
   }
   if (name === 'recordingVoiceOptions') {
     if (localStorage.getItem('mockVoiceOptionsError')) throw Error('Voice catalogue temporarily unavailable.');

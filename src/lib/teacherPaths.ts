@@ -1,5 +1,4 @@
-// What a teacher can say they want to do first (`teacherGoal` on the profile). Discover's suggestions
-// use it.
+// What a teacher can say they want to do first (`teacherGoal` on the profile).
 export const TEACHER_PATHS = [
   { id: 'lesson' },
   { id: 'materials' },

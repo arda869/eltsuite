@@ -1574,7 +1574,6 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .sc-row dt { flex: 0 0 120px; display: flex; gap: 3px; align-items: center; font: 12px var(--sans); color: var(--muted); }
 .sc-row dd { margin: 0; font: 14px var(--sans); }
 kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--hair-strong); border-bottom-width: 2px; background: var(--paper); font: 600 12px var(--sans); color: var(--ink); }
-.icon-help { width: 30px; padding: 0; justify-content: center; font-weight: 700; }
 /* Moving inline items within a line */
 .drag-caret { position: fixed; z-index: 140; width: 3px; border-radius: 3px; background: var(--accent, #d98f63); pointer-events: none; opacity: 0; transition: left .09s, top .09s, height .09s, opacity .12s; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #d98f63) 18%, transparent); }
 .drag-caret.is-on { opacity: 1; }
@@ -6357,12 +6356,11 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
 .sx-tool.primary:hover:not(:disabled) { background: var(--app-deep, #3b754c); border-color: var(--app-deep, #3b754c); filter: brightness(.94); }
 .sx-tool .ui-chevron { color: var(--studio-dim); }
 .sx-dv { width: 1px; height: 24px; background: var(--studio-line); flex: none; }
-.sx-bar .sx-yours :is(.icon-tool, .help-menu-trigger) { width: 36px; height: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: var(--studio-dim); box-shadow: none; }
-.sx-bar .sx-yours :is(.icon-tool, .help-menu-trigger):hover, .sx-bar .sx-yours .icon-tool.on { background: var(--studio-field); color: var(--studio-ink); }
+.sx-bar .sx-yours .icon-tool { width: 36px; height: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: var(--studio-dim); box-shadow: none; }
+.sx-bar .sx-yours .icon-tool:is(:hover, .on) { background: var(--studio-field); color: var(--studio-ink); }
 /* The Recordings pages around the editor (upload, saved) have the same light bar, in the same order. */
 .studio-bar .studio-bar-done { height: 36px; min-height: 36px; }
 .studio-bar .sx-dv { background: var(--hair); }
-.studio-bar .sx-yours .help-menu-trigger { border-radius: 10px; }
 @media (max-width: 1179px) {
   .sx-tool:not(.primary) .sx-tool-l { display: none; }
   .sx-tool:not(.primary):not(.sx-tool-ic) { padding: 0 10px; gap: 4px; }
@@ -7069,14 +7067,14 @@ input.dg-cell-label:focus { outline: none; }
 .fcm-head { display: flex; align-items: center; gap: 8px; }
 .fcm-head b { flex: 1; font: 500 18px var(--serif); }
 .fcm-list { flex: 1; min-height: 0; margin: 0 -4px; padding: 4px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-/* Help and Comments sit beside the page, under its bar: the page narrows while one is open. */
+/* Comments sit beside the page, under its bar: the page narrows while they are open. */
 @media (min-width: 1101px) {
-  html:root:has(.help-panel, .fcm) { --side-panel: 384px; }
-  html:root:has(.help-panel, .fcm) .shell.shell:not(.dp .shell) { padding-right: calc(var(--suite-gutter) + var(--side-panel)); }
-  html:root:has(.help-panel, .fcm) .shell:not(.dp .shell) > .topbar.suite-topbar { width: calc(100% + 2 * var(--suite-gutter) + var(--side-panel)); margin-right: calc(-1 * (var(--suite-gutter) + var(--side-panel))); }
-  html:root:has(.help-panel, .fcm) .dp { box-sizing: border-box; padding-right: calc(var(--side-panel) + 12px); }
-  html:root:has(.help-panel, .fcm) .dp > .dp-bar { margin-right: calc(-1 * (var(--side-panel) + 12px)); }
-  .help-panel.help-panel, .fcm.fcm { box-shadow: 0 0 0 1px var(--hair); }
+  html:root:has(.fcm) { --side-panel: 384px; }
+  html:root:has(.fcm) .shell.shell:not(.dp .shell) { padding-right: calc(var(--suite-gutter) + var(--side-panel)); }
+  html:root:has(.fcm) .shell:not(.dp .shell) > .topbar.suite-topbar { width: calc(100% + 2 * var(--suite-gutter) + var(--side-panel)); margin-right: calc(-1 * (var(--suite-gutter) + var(--side-panel))); }
+  html:root:has(.fcm) .dp { box-sizing: border-box; padding-right: calc(var(--side-panel) + 12px); }
+  html:root:has(.fcm) .dp > .dp-bar { margin-right: calc(-1 * (var(--side-panel) + 12px)); }
+  .fcm.fcm { box-shadow: 0 0 0 1px var(--hair); }
 }
 /* Message tools in a chat window: smaller, and always inside the window */
 .dock-chat .bub-tools { left: auto !important; right: 2px !important; padding: 1px 3px; gap: 0; transform: none; }
@@ -9098,11 +9096,11 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 900px) { .suite-topbar .vc-soon { display: none; } }
 
 /* 1.20 One top bar (board 09): every control in the bar is 36 px high, in the same order on every screen:
-   the app and where you are, the tools for this screen, the view, the mode, then Search, Messages, Help,
+   the app and where you are, the tools for this screen, the view, the mode, then Search, Messages,
    Apps and you. Text size and reading live in your menu. */
 @media (min-width: 641px) {
-  .suite-topbar :is(.sp-launch, .msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .mode-go, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
-  .suite-topbar :is(.msgs-btn, .help-menu-trigger, .apps-btn, .avatar, .icon-tool) { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .suite-topbar :is(.sp-launch, .msgs-btn, .apps-btn, .avatar, .icon-tool, .btn, .lesson-support-tools > summary, .mode-btn, .mode-go, .sh-switch, .lf-header-view, .ts-ctl > button) { height: 36px; min-height: 36px; box-sizing: border-box; }
+  .suite-topbar :is(.msgs-btn, .apps-btn, .avatar, .icon-tool) { width: 36px; min-width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .suite-topbar .avatar { border-radius: 50%; }
   .suite-topbar .crumbs { min-width: 0; }
   .suite-topbar .crumbs + .save-state { flex: none; color: var(--soft); font-size: 12px; white-space: nowrap; }
@@ -9274,9 +9272,9 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 @media (max-width: 480px) { .nm { grid-template-columns: 1fr; } .nm-choice { flex-direction: row; align-items: center; } }
 html[data-theme='dark'] .live-chip { background: color-mix(in srgb, #c8402a 22%, var(--paper)); }
 html[data-theme='dark'] .live-chip b { color: #f0a998; }
-/* Teaching on a phone: End the lesson says it is live, and Help waits until the lesson is over. */
+/* Teaching on a phone: End the lesson says it is live. */
 @media (max-width: 640px) {
-  html:root .suite-topbar:has(.tb-teach) :is(.live-chip, .help-menu, .mode-btn .ui-chevron) { display: none; }
+  html:root .suite-topbar:has(.tb-teach) :is(.live-chip, .mode-btn .ui-chevron) { display: none; }
   html:root .suite-topbar:has(.tb-teach) .mode-btn { width: 36px; padding: 0; justify-content: center; }
   /* The task that is on, and how many are here, take the room of Messages and your picture until the lesson ends. */
   html:root .suite-topbar:has(.tb-teach) :is(.pml, .account-anchor) { display: none; }

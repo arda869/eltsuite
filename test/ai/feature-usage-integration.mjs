@@ -101,9 +101,9 @@ try{
  await assert.rejects(videoStudio.run({auth:teacher,data:{...video,requestId:'blocked-scene-12345678'}}),{code:'resource-exhausted'});assert.equal(videos,1);
  // Exercise real text and background-media reservation/settlement above both monthly caps.
  process.env.ELT_AI_ENABLED='true';process.env.ELT_AI_MODEL='gpt-6.1-sol';
- const {lessonAssistant}=await import('../../functions/ai/assistant.js'),{helpAssistant}=await import('../../functions/help/index.js'),{prepareLessonMedia}=await import('../../functions/ai/media-worker.js');
+ const {lessonAssistant}=await import('../../functions/ai/assistant.js'),{prepareLessonMedia}=await import('../../functions/ai/media-worker.js');
  const month=day.slice(0,7);
- for(const col of ['aiBudgets','aiAdminBudgets','helpBudgets','helpAdminBudgets'])await db.doc(col+'/'+month).set({committedMicroUsd:80000000});
+ for(const col of ['aiBudgets','aiAdminBudgets'])await db.doc(col+'/'+month).set({committedMicroUsd:80000000});
  await db.doc('classes/allowance-class').set({teacherId:'owner'});await db.doc('aiPilot/owner').set({enabled:true});
  const lessonBrief={topic:'',objectives:'Compare two travel options and agree on a choice.',context:'Adult group, pairs, board available.',level:'B1',methodology:'Task-based',duration:60};
  const outline=await lessonAssistant.run({auth:owner,data:{action:'outline',requestId:'admin-outline-12345678',classId:'allowance-class',brief:lessonBrief}});assert.equal(outline.outline.title,'Choose a trip');
@@ -117,10 +117,8 @@ try{
  const planRevision=await lessonAssistant.run({auth:owner,data:{action:'plan',requestId:'admin-plan-revision-12345678',classId:'allowance-class',brief:lessonBrief,revision:{instructions:'Change only the title.',current:plan}}});
  assert.equal(planRevision.plan.title,'A better travel choice');assert.equal(planRevision.plan.rationale,plan.rationale);assert.deepEqual(planRevision.plan.stages,plan.stages);
  assert.equal(researchCalls,researchBefore,'a saved-plan revision reuses verified evidence instead of researching the same topic again');
- await helpAssistant.run({auth:owner,data:{question:'How do I create a recording?'}});
  assert.ok((await db.doc('aiAdminBudgets/'+month).get()).get('committedMicroUsd')>80000000);
  assert.equal((await db.doc('aiBudgets/'+month).get()).get('committedMicroUsd'),80000000,'super admin does not consume ordinary shared budget');
- assert.equal((await db.doc('helpBudgets/'+month).get()).get('committedMicroUsd'),80000000);
  const media=db.doc('aiPrivate/owner/jobs/admin-media/media/picture');await media.set({status:'queued',kind:'image',classId:'allowance-class',title:'Test image',prompt:'An original cartoon robot'});
  await prepareLessonMedia.run({data:{after:await media.get()},params:{uid:'owner',jobId:'admin-media',assetId:'picture'}});
  assert.equal((await media.get()).get('status'),'ready');
@@ -139,4 +137,4 @@ try{
   else await rules.assertFails(client.getDoc(client.doc(c,'aiAllowances','teacher')));
  }
 }finally{await env.cleanup();await db.terminate();}
-console.log('PASS: all catalogued features, admin controls + version conflicts, zero/custom/unlimited, last-use concurrency, rollback, revocation, protected rules, real song/video/text/help callables, background media above monthly budgets + dedup and recovery. Provider responses mocked; no billable generation.');
+console.log('PASS: all catalogued features, admin controls + version conflicts, zero/custom/unlimited, last-use concurrency, rollback, revocation, protected rules, real song/video/text callables, background media above monthly budgets + dedup and recovery. Provider responses mocked; no billable generation.');

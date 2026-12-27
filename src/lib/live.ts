@@ -1,7 +1,6 @@
 import type { AnswerKey } from './questions';
 import { deleteField, doc, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
-import { noteFeature } from '../discovery/store';
 import { serverNow } from './serverTime';
 
 // Where the teacher is in a lesson. One document per class.
@@ -50,7 +49,6 @@ const LEFT_OVER = ['revealed', 'revealedQs', 'timer', 'picked', 'turns', 'spotli
 export async function setLive(classId: string, patch: Partial<LiveState>) {
   const starts = patch.teaching === true && !!patch.itemId;
   await setDoc(liveRef(classId), { ...(starts ? Object.fromEntries(LEFT_OVER.map((k) => [k, deleteField()])) : {}), ...patch, ...(starts ? { startedAt: serverTimestamp() } : {}), updatedAt: serverTimestamp() }, { merge: true });
-  if (starts) noteFeature('live', classId + ':' + patch.itemId);
 }
 
 // A lesson counts as live only while the teacher's teaching screen is open: it checks in every

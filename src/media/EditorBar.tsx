@@ -7,7 +7,6 @@ import { getClass } from '../lib/classes';
 import { Chevron } from '../components/Chevron';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { MessagesButton } from '../components/MessagesButton';
-import { HelpMenu } from '../help/HelpMenu';
 import { AccountMenu, AppsGridButton, useAppColour } from '../components/TopBar';
 import './editor-bar.css';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -107,14 +106,13 @@ export function EditorTool({ label, icon, iconNode, iconOnly, primary, active, d
   );
 }
 
-// Your things, at the right end of the bar, as inside every file: Messages, Help, the apps and you.
+// Your things, at the right end of the bar, as inside every file: Messages, the apps and you.
 export function EditorBarYours() {
   return (
     <>
       <span className="sx-dv" aria-hidden="true" />
       <span className="sx-yours">
         <MessagesButton />
-        <HelpMenu />
         <AppsGridButton current="media" />
         <AccountMenu />
       </span>
@@ -126,8 +124,8 @@ export type KeyGroup = [string, [string, string][]];
 type MarkProps = Omit<Parameters<typeof EditorMark>[0], 'children'>;
 
 // The one bar of the Recording editor and video mode, its zones always in this order: where you are with its menus
-// under the name (File, Edit, Add and Help), anything it has to say, this mode's tools, Save, then your things.
-// The shortcuts are in Help and open with ?. children: what opens under the bar.
+// under the name (File, Edit and Add), anything it has to say, this mode's tools, Save, then your things.
+// The shortcuts are in Edit and open with ?. children: what opens under the bar.
 export function EditorBar({ mark, name, menus, menusLabel, status, keys, tools, save, main, children }: {
   mark: MarkProps;
   name: ReactNode;

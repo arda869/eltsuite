@@ -145,9 +145,9 @@ export function ClassPage() {
   const appOn = useAppOn();
   const goLearners = (add = false) => { setAddNow(add); setLearnerOpen(''); setTab('learners'); };
   // Everything about the class that isn't one of its tabs. On a phone it sits in the bar, and
-  // holds Invite learners, Search and Help too, so the class's name has room.
+  // holds Invite learners and Search too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
-    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, { label: 'Help', icon: 'help', onClick: () => void window.dispatchEvent(new Event('elt-open-help')) }, 'sep' as const] : []),
+    ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, { label: 'Search', icon: 'search', onClick: () => openSearch() }, 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k, learners).then((to) => to && navigate(to))) }] : []),
     k.video?.url

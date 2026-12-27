@@ -251,5 +251,5 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'poll', keys: ['learner answers', 'insights'], run: c.insights }] : []),
     ] },
   ];
-  return <DocumentMenuBar className="lesson-menubar" label="Lesson menus" editor={ed} menus={menus} help={['sep', command('help', () => window.dispatchEvent(new Event('elt-open-help')))]} />;
+  return <DocumentMenuBar className="lesson-menubar" label="Lesson menus" editor={ed} menus={menus} />;
 }

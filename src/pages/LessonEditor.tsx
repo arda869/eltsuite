@@ -748,7 +748,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!exportOpen) return;
     const close = (e: MouseEvent) => !exportRef.current?.contains(e.target as Node) && !toolsRef.current?.contains(e.target as Node) && setExportOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setExportOpen(false);
-    // One menu at the top is open at a time: this one, the apps, Help or you.
+    // One menu at the top is open at a time: this one, the apps or you.
     window.dispatchEvent(new CustomEvent('top-menu', { detail: 'lesson-more' }));
     const other = (e: Event) => { if ((e as CustomEvent).detail !== 'lesson-more') setExportOpen(false); };
     window.addEventListener('top-menu', other);
@@ -1956,7 +1956,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {phone && !teachScreen && <>
         {canNotebook && <button role={role} onClick={() => { setExportOpen(false); void flush().then((ok) => { if (ok) nb.toggle(); }); }}>{nb.open ? 'Close the notebook' : 'Notebook'}</button>}
         <button role={role} onClick={() => { setExportOpen(false); void flush().then((ok) => { if (ok !== false) navigate('/people'); }); }}>Messages</button>
-        <button role={role} onClick={() => { setExportOpen(false); window.dispatchEvent(new Event('elt-open-help')); }}>Help</button>
       </>}
       <span className="menu-label">Print and download</span>
       {item?.type === 'lesson' && c && !session && hasReports(lessonMode) && (
@@ -2260,7 +2259,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {/* While teaching, AI tools move into ••• (board 09). Building the lesson, they are in Tools. */}
         {!preview && !teachScreen && !menuBar && <details className="lesson-support-tools" ref={aiMenuRef} onToggle={e => placeActionsMenu(e.currentTarget)}><summary aria-label="Actions" data-tip="Actions"><AiMark /> <span className="tbar-label">Actions</span></summary><div className="lesson-support-actions"><ActionsPanel tiles={actionTiles} onChosen={() => { if (aiMenuRef.current) aiMenuRef.current.open = false; }} footnote={mode === 'edit' && !boardView && !task ? 'Select a task to edit it, differentiate it or check how learners did on it.' : undefined} /></div></details>}
         {!menuBar && !teachScreen && !phone && notebookBtn}
-        {/* The ••• menu's rows are all in the lesson's menus (File, Teach, Language, Help) while building it. */}
+        {/* The ••• menu's rows are all in the lesson's menus (File, Teach, Language, Tools) while building it. */}
         {!menuBar && !teachScreen && <div className="menu-anchor" ref={exportRef}>
           <IconBtn icon="more" label="More: groups, export, shortcuts" aria-expanded={exportOpen} aria-haspopup="menu" active={exportOpen} onClick={() => setExportOpen((v) => !v)} />
           {exportOpen && (

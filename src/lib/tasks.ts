@@ -27,7 +27,6 @@ import type { Item } from './classes';
 import { mergeMark } from './markKeeping';
 import { newerOnly, type SaveChange } from './responseSaveQueue';
 import type { Audience, Dist } from './groups';
-import { noteFeature } from '../discovery/store';
 export * from './questions';
 
 export type Task = {
@@ -163,7 +162,6 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   batch.update(taskRef(classId, itemId, taskId), data);
   await batch.commit();
   if (split) rememberKey(classId, itemId, taskId, split.key, split.activities);
-  if (!file && patch.content && JSON.stringify(patch.content).includes('"text"')) noteFeature('lessons', classId + ':' + itemId);
 }
 
 export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>) =>
@@ -284,7 +282,6 @@ export async function saveMark(classId: string, taskId: string, learnerUid: stri
     if (both.clash) { theirs = there; return null; }
     return { ...now, marks: { ...now.marks, [qid]: both.mark } };
   });
-  if (!theirs && (mark.score !== null || mark.comment.trim())) noteFeature('assessment', classId + ':' + taskId + ':' + learnerUid);
   return theirs;
 }
 
@@ -332,7 +329,6 @@ export async function loadNotes(classId: string, itemId: string, taskId: string)
 }
 export async function saveNotes(classId: string, itemId: string, taskId: string, text: string, doc?: JSONContent | null) {
   await setDoc(notesRef(classId, itemId, taskId), { text, ...(doc ? { doc } : { doc: null }), updatedAt: serverTimestamp() });
-  if (text.trim() && !fileLessonOf(classId)) noteFeature('notes', classId + ':' + itemId + ':' + taskId);
 }
 // Rich notes: the formatted document plus plain text (used for export and the "has notes" dot).
 export async function loadNoteDoc(classId: string, itemId: string, taskId: string): Promise<{ text: string; doc: JSONContent | null }> {

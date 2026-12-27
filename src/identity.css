@@ -40,7 +40,7 @@ html:root .wordmark { gap: var(--id-gap); }
 /* What follows the name keeps the same rhythm */
 html:root .suite-topbar > .crumbs { margin-left: 4px; padding-left: 16px; border-left: 1px solid var(--hair); height: 28px; display: flex; align-items: center; }
 
-/* The right of every bar: Search on start pages and places, then Messages, Help and you */
+/* The right of every bar: Search on start pages and places, then Messages and you */
 html:root .account-anchor { position: relative; display: inline-flex; align-items: center; flex: none; }
 html:root .account-anchor > .avatar { width: 36px; height: 36px; min-width: 36px; }
 /* Your menu: you, your status on one line, then settings and signing out. */
@@ -69,7 +69,7 @@ html:root .menu-apps-list > .menu-app { display: flex; align-items: center; over
 html:root .menu-apps-list > .menu-app .app-logo { flex: none; }
 html:root .pml .icon-tool[aria-current='page'] { background: var(--tint, var(--surface)); color: var(--accent-text, var(--ink)); }
 
-/* A file: the same mark, then its tools, primary action last, then Messages, Help and you */
+/* A file: the same mark, then its tools, primary action last, then Messages and you */
 html:root .dp-bar { gap: var(--id-gap); padding-inline: var(--suite-gutter, 12px); }
 html:root .dp-bar > .dp-acts { margin-left: auto; gap: 8px; }
 html:root .dp-bar .dp-acts > .dp-slot { display: inline-flex; align-items: center; gap: 8px; }
@@ -135,7 +135,7 @@ html:root[data-app-bar] .topbar.suite-topbar::before { background: var(--app-tin
 html:root[data-app-bar] .dp-bar { box-shadow: none; }
 html:root[data-app-bar] :is(.topbar.suite-topbar, .dp-bar) :is(.menu, [role='menu'], [role='dialog']) { --hair: var(--page-hair); }
 
-/* A start page: the app and where you are, Search in the middle, then Messages, Help, the apps and you */
+/* A start page: the app and where you are, Search in the middle, then Messages, the apps and you */
 html:root .topbar.suite-topbar.is-start { display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; column-gap: 16px; align-items: center; }
 /* A small tablet, or a phone on its side: Search gives way before the app's name does. */
 @media (max-width: 960px) { html:root .topbar.suite-topbar.is-start { grid-template-columns: auto minmax(0, 560px) auto; justify-content: space-between; } }
@@ -334,13 +334,13 @@ html:root .tb-add.tb-box > svg { width: 14px; height: 14px; }
 /* `translate` and `scale` (not `transform`), so a pop-up placed with a transform keeps its place; only the
    start is filled, so nothing stays set once it has opened. Pop-ups that open upwards come up from below. */
 @keyframes suite-pop-in { from { opacity: 0; translate: 0 var(--pop-from, -4px); scale: .98; } }
-html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop) { animation: suite-pop-in 120ms ease-out backwards; }
+html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu) { animation: suite-pop-in 120ms ease-out backwards; }
 html:root :is(.sel-list.up, .ctx-menu.up, .slash-float.up) { --pop-from: 4px; }
 html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win) :is(.menu, .ctx-menu, [role='menu']) { animation: none; }
 html:root .ctx-menu.document-submenu { animation: suite-pop-in 120ms ease-out backwards; --pop-from: 0px; }
 /* Menus move the focus with the pointer, so the focused row is the one under it. When the keys move on
    while the pointer rests, only the focused row keeps the pill. */
-html:root:root :is(.ctx-menu, .tb-menu, .help-menu-pop):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
+html:root:root :is(.ctx-menu, .tb-menu):focus-within :is([role^='menuitem'], .ctx-item):hover:not(:focus, .ctx-sub.open) { background: transparent; }
 /* The same soft opening for every other pop-up: dialogs and windows (confirmations, Share, the Add window),
    the definition, footnote and extras pop-ups, and tooltips. Dialogs rise into place; a tooltip above its
    control comes up, one below comes down. Their backdrops only fade. */
@@ -352,7 +352,7 @@ html:root .wn-back { animation: suite-fade-in 120ms ease-out backwards; }
 /* A phone's action sheet keeps its own rise from the bottom edge. */
 html:root .ctx-menu.ctx-sheet { animation: ctx-rise .18s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .help-menu-pop, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
+  html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
 
 /* One highlight for "this one" in every menu and dropdown list: a faint ink pill, 8 px round, with the
@@ -367,11 +367,11 @@ html:root :is(
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row[aria-selected='true'], .ms-hit, .add-result, .wpp-opt, .sm-o,
   :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu) button,
-  .ma-add-menu > button, .help-menu-pop > :is(button, a), .tour-menu a
+  .ma-add-menu > button, .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;
 }
 /* The pill sits 4 px from the menu's sides. A phone's action sheet, the apps grid and Messages' settings
    (a form, not a list) keep their own space. */
-html:root :is(.menu:not(.apps-grid-menu, .msg-set-menu), .ctx-menu:not(.ctx-sheet), .sel-list, .slash, .sm-list, .ms-list, .help-menu-pop, .ma-filter-menu, .tp-menu) { padding: 4px; }
+html:root :is(.menu:not(.apps-grid-menu, .msg-set-menu), .ctx-menu:not(.ctx-sheet), .sel-list, .slash, .sm-list, .ms-list, .ma-filter-menu, .tp-menu) { padding: 4px; }
 html:root .sp-results { padding-inline: 4px; }

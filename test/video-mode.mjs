@@ -109,16 +109,15 @@ export async function features(s, base, axe, out) {
   assert.deepEqual(await p.locator('.sx-tools > *').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label'))), ['Save', 'Finish']);
   assert((await p.locator('.sx-bar .sx-tool').evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().height)))).every((h) => h === 36));
   for (const gone of ['Export', 'Add to library', 'Done', 'More tools']) assert.equal(await btn(p, gone).count(), 0, gone);
-  assert.deepEqual(await p.locator('.sx-yours button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).filter(Boolean).slice(0, 3)).then((l) => l.map((x) => x.replace(/ .*/, ''))), ['Messages', 'Help', 'All']);
+  assert.deepEqual(await p.locator('.sx-yours button').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')).filter(Boolean).slice(0, 2)).then((l) => l.map((x) => x.replace(/ .*/, ''))), ['Messages', 'All']);
   assert.doesNotMatch(await p.locator('.vx').innerText(), /[▾▴▸]/);
   assert.equal(await p.locator('.vx-centre button, .vx-centre select, .vx-centre input').count(), 0, 'nothing sits under the preview');
   await axe(p, 'Video mode with a project open', out);
   // The menus hold everything, with the mouse and with the keys alone.
   const items = async (m) => { const l = await (await menu(p, m)).getByRole('menuitem').evaluateAll((x) => x.map((e) => e.querySelector('.ctx-l').textContent)); await p.keyboard.press('Escape'); return l; };
   assert.deepEqual(await items('File'), ['New…', 'Open from the list…', 'Save', 'Save as a new video…', 'Video size and background…', 'Finish the video…', 'Discard changes']);
-  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Keep only the selection', 'Delete', 'Delete and close the gap']);
+  assert.deepEqual(await items('Edit'), ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Split at the playhead', 'Detach the sound', 'Keep only the selection', 'Delete', 'Delete and close the gap', 'Search the menus', 'Keyboard shortcuts']);
   assert.deepEqual(await items('Add'), ['Video, picture or sound…', 'Record a voice-over', 'Caption', 'Pause for a question', 'Video track', 'Sound track', 'Caption track']);
-  assert.deepEqual(await items('Help'), ['Search the menus', 'Keyboard shortcuts']);
   await p.locator('.sx-menus').getByRole('menuitem', { name: 'File', exact: true }).focus(); await p.keyboard.press('ArrowDown'); await p.locator('.document-menu-popup[aria-label="File"]').waitFor(); await p.keyboard.press('ArrowRight'); await p.locator('.document-menu-popup[aria-label="Edit"]').waitFor(); await p.keyboard.press('Escape');
   const pick = async (name, n = 0) => { await clips(p).filter({ hasText: name }).nth(n).click({ position: { x: 30, y: 20 } }); };
   const seek = async (t) => { await p.keyboard.press('Home'); for (let i = 0; i < Math.floor(t); i++) await p.keyboard.press('Shift+ArrowRight'); for (let i = 0; i < Math.round((t % 1) * 10); i++) await p.keyboard.press('ArrowRight'); };

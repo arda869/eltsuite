@@ -1,6 +1,5 @@
 import { writeNamedFile } from './fileNames';
 import { permissionUid } from './shareIdentity';
-import { noteFeature } from '../discovery/store';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from 'firebase/firestore';
 import { app, auth, db } from './firebase';
@@ -98,8 +97,6 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   }, true, true);
-  if (kind === 'doc') noteFeature('collab', r.id);
-  if (kind === 'pd') noteFeature('reading', r.id);
   return r.id;
 }
 

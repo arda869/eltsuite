@@ -57,7 +57,7 @@ test('answer checking and dialogue drafts retain only their narrow guidance',asy
 });
 
 test('faithful import, public research and unrelated jobs keep their own contracts',async()=>{
- for(const name of ['rebuild','importKinds','importSenseCheck','importRepair','importPictureCheck','research','research_review','help_selection']) {
+ for(const name of ['rebuild','importKinds','importSenseCheck','importRepair','importPictureCheck','research','research_review']) {
   const sent=await request(name);
   assert.equal(materialGuidanceFor(name,{}),'');
   assert.equal(sent.instructions,'Keep this action and output contract.');

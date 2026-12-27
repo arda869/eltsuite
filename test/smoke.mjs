@@ -278,13 +278,6 @@ async function axe(p, name, out) {
   out.push(...r.map((v) => ({ page: name, ...v })));
 }
 
-async function openAssistant(p, section = 'help') {
-  // Help is one press: a pane with Ask, Topics and Feature tips.
-  const pane = p.getByRole('dialog', { name: 'Help', exact: true });
-  if (!await pane.count()) await p.getByRole('button', { name: 'Help', exact: true }).click();
-  await pane.getByRole('navigation', { name: 'Help views' }).getByRole('button', { name: section === 'help' ? 'Ask' : 'Feature tips', exact: true }).click();
-}
-
 // ------------------------------------------------------------------ the journeys
 const A11Y_FOUND = [];
 const J = {
@@ -579,9 +572,9 @@ const J = {
     // apps: false for a start page in the newer shell (My Files' Home, SOW-029 14), which has no apps grid.
     const check = (r, oneLine = true, file = false, apps = true) => {
       if (r.off.length) throw Error(`${r.where}: every control in the top bar should be 36 px (the menus in their own row 24 px): ${r.off.join(', ')}`);
-      // An app's start page: Search in the middle (560 px), then Messages, Help, the apps grid and you. Inside a file
+      // An app's start page: Search in the middle (560 px), then Messages, the apps grid and you. Inside a file
       // or lesson, the same without Search (Ctrl+K still searches).
-      if (r.right.join(' ') !== (!apps ? 'pml help-menu account-anchor' : 'pml help-menu apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, Help, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
+      if (r.right.join(' ') !== (!apps ? 'pml account-anchor' : 'pml apps-grid-anchor account-anchor')) throw Error(`${r.where}: the right of the bar should be Messages, ${!apps ? '' : 'the apps grid, '}you: ${r.right.join(' ')}`);
       if (!file && (!r.pill || r.pill.w !== 560 || r.pill.h !== 36 || Math.abs(r.pill.mid) > 1)) throw Error(`${r.where}: Search should be a 560 px pill in the middle of the bar: ${JSON.stringify(r.pill)}`);
       if (file && r.pill) throw Error(`${r.where}: a file has no Search pill.`);
       // Every app's bar is a light tint of its colour, never plain white or the page.
@@ -4145,127 +4138,29 @@ const J = {
     await see(s.p, '.hm', 'retry reloads the real teacher profile');
     return s;
   },
-  'Feature discovery is optional, private and based on completed workflows': async (b) => {
-    const s = await session(b);
-    const saved = () => s.p.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs') || '{}')).find(([k]) => k.startsWith('featureDiscovery/'))?.[1]);
-    const usage = async () => (await saved())?.settings?.tracking === true;
-    // Help loads just after the page: pressed before it is there, it still opens.
-    await s.p.route('**/HelpAssistant*', async r => { await new Promise(done => setTimeout(done, 3000)); await r.continue(); });
-    await s.p.goto(BASE + '/');
-    await s.p.getByRole('button', { name: 'Help', exact: true }).click();
-    await s.p.getByRole('dialog', { name: 'Help', exact: true }).waitFor();
-    await s.p.unroute('**/HelpAssistant*');
-    await openAssistant(s.p, 'discovery');
-    // The tips are a plain list in Help: what each part does and its three steps, one open at a time.
-    const tips = s.p.locator('#elt-help-panel .tips > details');
-    await tips.first().waitFor();
-    if (await tips.count() < 5) throw Error('Feature tips lost some of its parts.');
-    if (!await tips.first().evaluate(d => d.open)) throw Error('The first tip should be open, to show what is inside.');
-    await tips.nth(1).locator('summary').click();
-    if (await s.p.locator('#elt-help-panel .tips > details[open]').count() !== 1) throw Error('One tip should be open at a time.');
-    if (await tips.nth(1).locator('li').count() !== 3) throw Error('A tip should have its three steps.');
-    if (await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Tips are off, so nothing should be counted or shown as not tried.');
-    if (await usage()) throw Error('Reading the tips turned counting on.');
-    await axe(s.p, 'Feature tips', A11Y_FOUND);
-    for (const width of [320, 390, 1280]) {
-      await s.p.setViewportSize({ width, height: 800 });
-      const fits = await s.p.locator('#elt-help-panel').evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
-      if (!fits) throw Error('Feature tips go off the screen at ' + width);
-    }
-    // One switch in Settings turns them on; only then is what you use counted.
-    await s.p.goto(BASE + '/settings#set-feature-tips');
-    const on = s.p.getByRole('switch', { name: 'Tips about features' });
-    if (await on.getAttribute('aria-checked') !== 'false') throw Error('Tips should be off until they are turned on.');
-    await on.click();
-    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'true');
-    await s.p.goto(BASE + '/');
-    const d = await newFile(s, 'Collab document');
-    await see(d, '.ProseMirror', 'created Collab document');
-    await d.close();
-    await openAssistant(s.p, 'discovery');
-    await tips.first().waitFor();
-    if (await tips.filter({ hasText: 'Collab' }).first().getByText('Not tried yet').count()) throw Error('Making a Collab document should count as trying it.');
-    if (!await s.p.locator('#elt-help-panel').getByText('Not tried yet').count()) throw Error('Parts not used yet should say so.');
-    await s.p.goto(BASE + '/settings#set-feature-tips');
-    await on.waitFor();
-    if (await on.getAttribute('aria-checked') !== 'true') throw Error('The choice was not kept.');
-    await s.p.getByRole('button', { name: 'Delete the counts', exact: true }).click();
-    await s.p.getByRole('dialog').getByRole('button', { name: /^Delete/ }).click();
-    await s.p.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Tips about features"]')?.getAttribute('aria-checked') === 'false');
-    if (Object.keys((await saved())?.usage ?? {}).length) throw Error('What was counted should be gone.');
-    return s;
-  },
-  'Help assistant: verified answers, browsing, fallback and phone layout': async (b) => {
-    const s = await session(b);
-    const panel = s.p.getByRole('dialog', { name: 'Help', exact: true });
-    // The questions offered first are about the app you're in, and each is answered from the library.
-    await s.p.goto(BASE + '/resource-hub');
-    await openAssistant(s.p);
-    await panel.getByRole('button', { name: 'How do I add a Resource Hub activity to my class?', exact: true }).click();
-    await panel.getByRole('heading', { name: 'Teach, print or add a Resource Hub activity' }).waitFor();
-    await s.p.goto(BASE + '/');
-    await openAssistant(s.p);
-    // A question the library answers word for word is answered at once: recording a lesson has its own answer now.
-    for (const q of ['How do I make a lesson?', 'How do I add learners?', 'How do I teach live?', 'How do I print a lesson?']) await panel.getByRole('button', { name: q, exact: true }).waitFor();
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('How do I record a lesson?');
-    const send = panel.getByRole('button', { name: 'Send', exact: true });
-    if (await send.evaluate((b) => { const r = b.getBoundingClientRect(); return [...b.children].some((c) => { const x = c.getBoundingClientRect(); return x.left < r.left || x.right > r.right || x.width < 12; }); })) throw Error('The send button in Help cuts off its arrow.');
-    await send.click();
-    await panel.getByRole('heading', { name: 'Record an online lesson' }).waitFor();
-    if (!await panel.getByText(/It’s off until ELT Suite and your organisation’s admins turn it on/).isVisible()) throw Error('Help should say that recording a lesson is off until it is turned on.');
-    await panel.getByRole('button', { name: 'Start again' }).click();
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('I want to record some listening');
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
-    await panel.locator('.help-thinking .ai-mark.is-working').waitFor();
-    await panel.getByRole('heading', { name: 'Make a listening recording' }).waitFor();
-    await panel.getByRole('heading', { name: 'Turn a script into AI speech' }).waitFor();
-    await panel.locator('.help-suggestion summary').click();
-    await panel.getByText(/choose Draft with AI/).waitFor();
-    if (await s.p.locator('.help-launch, .discovery-launch').count()) throw Error('Floating launchers still cover page content.');
-    if (!await panel.getByText(/To record a lesson you teach online/).isVisible()) throw Error('The way to recording a lesson was lost.');
-    await panel.getByRole('button', { name: 'Yes, this helped' }).click();
-    await panel.getByText('Thank you.', { exact: true }).waitFor();
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('FAIL_TEST');
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
-    // Without AI, Help shows the topics that fit best; with none, it says so and how to go on.
-    await panel.getByText('These topics fit your question best.', { exact: true }).waitFor();
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).fill('Who won the football?');
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
-    await panel.getByRole('heading', { name: 'We don’t have an answer to that yet' }).waitFor();
-    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
-    await panel.getByRole('searchbox').fill('files');
-    await panel.locator('summary').filter({ hasText: 'Keep your resources together' }).click();
-    await panel.getByRole('link', { name: /Open My Files/ }).waitFor();
-    await panel.getByRole('button', { name: 'Ask', exact: true }).click();
-    await panel.getByRole('button', { name: 'Start again' }).click();
-    await panel.getByRole('heading', { name: 'What would you like to do?' }).waitFor();
-    await axe(s.p, 'Help assistant desktop', A11Y_FOUND);
-    await s.p.setViewportSize({ width: 390, height: 844 });
-    await s.p.waitForTimeout(200);
-    if (await panel.getAttribute('aria-modal') !== 'true') throw Error('Phone help must be modal.');
-    const box = await panel.boundingBox();
-    if (!box || box.x < 0 || box.width > 391 || box.height > 845) throw Error('Phone help overflows the viewport.');
-    await axe(s.p, 'Help assistant phone', A11Y_FOUND);
-    await panel.getByRole('button', { name: 'Topics', exact: true }).click();
-    const category = panel.getByRole('button', { name: 'Category', exact: true });
-    await category.click();
-    const categoryMenu = s.p.locator('.sel-list:visible').last();
-    const categoryVisible = await categoryMenu.evaluate(el => { const r = el.getBoundingClientRect(); const target = document.elementFromPoint(r.left + r.width / 2, r.top + 20); return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 && !!target && el.contains(target); });
-    if (!categoryVisible) throw Error('Help category dropdown is clipped or covered on a phone');
-    await axe(s.p, 'Help category dropdown open on phone', A11Y_FOUND);
-    await category.press('Escape');
-    await category.click();
-    const chosenCategory = (await categoryMenu.getByRole('option').nth(1).innerText()).trim();
-    await categoryMenu.getByRole('option').nth(1).click();
-    if (!(await category.innerText()).includes(chosenCategory)) throw Error('Help category dropdown did not keep the chosen category');
-    await panel.getByRole('button', { name: 'Close help' }).click();
-    await s.p.getByRole('button', { name: 'Help', exact: true }).waitFor();
-    await s.p.setViewportSize({ width: 1280, height: 900 });
-    await openAssistant(s.p, 'discovery');
-    await panel.locator('.tips').waitFor();
-    await openAssistant(s.p);
-    await panel.locator('.tips').waitFor({ state: 'hidden' });
-    await panel.getByLabel('Ask how to use ELT Suite', { exact: true }).waitFor();
+  'Shortcuts and Contact us are where teachers look for them, and nothing offers the old Help': async (b) => {
+    const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+    const none = async (where) => {
+      for (const role of ['button', 'menuitem', 'link']) if (await p.getByRole(role, { name: /^(Help|Get help|Ask Help.*)$/ }).count()) throw Error(where + ' still offers Help.');
+    };
+    for (const at of ['/', '/my-files', `/class/${classId}`, '/media']) { await p.goto(BASE + at); await p.getByRole('button', { name: 'Account', exact: true }).waitFor(); await none(at); }
+    // Search the menus and the shortcuts close the lesson's Tools menu, and ? opens the same list.
+    await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
+    await p.getByRole('menuitem', { name: 'Tools', exact: true }).click(); await none('A lesson');
+    const rows = p.locator('.document-menu-popup').getByRole('menuitem');
+    if ((await rows.evaluateAll((l) => l.slice(-2).map((e) => e.querySelector('.ctx-l').textContent))).join('|') !== 'Search the menus|Keyboard shortcuts') throw Error('Tools should end with Search the menus and Keyboard shortcuts.');
+    await rows.last().click();
+    const list = p.getByRole('dialog', { name: 'Keyboard shortcuts', exact: true });
+    await list.waitFor(); await p.keyboard.press('Escape'); await list.waitFor({ state: 'detached' });
+    await p.goto(BASE + '/classes'); await p.getByRole('button', { name: 'Make a class', exact: true }).first().waitFor();
+    await p.keyboard.press('?'); await list.waitFor(); await p.keyboard.press('Escape');
+    // A page kept open from before may still call for Help: nothing happens, and nothing breaks.
+    await p.evaluate(() => { for (const e of ['elt-open-help', 'elt-open-discovery']) window.dispatchEvent(new Event(e)); });
+    // The old address leads to Contact, which is in your menu too.
+    await p.goto(BASE + '/help'); await p.waitForURL(BASE + '/contact');
+    await p.getByRole('heading', { name: 'We’d like to hear from you', level: 1 }).waitFor(); await none('Contact');
+    await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Account', exact: true }).click();
+    await p.getByRole('menuitem', { name: 'Contact us', exact: true }).click(); await p.waitForURL(BASE + '/contact');
     return s;
   },
 
@@ -4292,7 +4187,7 @@ const J = {
     if(await nav.locator('a[aria-current="page"]').innerText()!=='Tour')throw Error('Tour is not marked on the tour page');
     const foot=p.getByRole('navigation',{name:'Footer'});
     const cols=await foot.locator('.pub-footer-group').evaluateAll(gs=>gs.map(g=>[...g.querySelectorAll('strong,a')].map(e=>e.textContent.trim()).join('|')));
-    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Help|Contact|For schools / Trust|Trust and privacy|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
+    if(cols.join(' / ')!=='Explore|Resource Hub|Tour|Pricing / ELT Suite|About|Contact|For schools / Trust|Trust and privacy|AI and your teaching|Privacy|Terms|Cookie policy|Safeguarding|Accessibility')throw Error('Footer columns: '+cols.join(' / '));
     if(await foot.getByRole('link',{name:'For schools'}).getAttribute('href')!=='mailto:arda@eltsuite.com?subject=ELT%20Suite%20for%20schools')throw Error('For schools does not email us');
     await p.locator('.pub-footer').getByText('For schools: email us, and we’ll work out a plan with you.').waitFor();
     await p.locator('.pub-footer-bottom').getByText(new Date().getFullYear()+' ELT Suite').waitFor();
@@ -5128,7 +5023,6 @@ const J = {
       ['/schools','A shared space for your teaching team'],
       ['/pricing','Pricing'],
       ['/about','Created out of a love for English language teaching'],
-      ['/help','A little help to get you started'],
       ['/contact','We’d like to hear from you'],
       ['/ai-and-your-teaching','Useful support. Your judgement.'],
       ['/trust','Your work, your learners, your choices'],
@@ -6322,11 +6216,11 @@ const J = {
     await p.goto(`${BASE}/class/${classId}`);
     const row = p.locator(`#item-${itemId}`);
     await see(p, `#item-${itemId} .kind-tile[data-kind="online"]`, 'the online icon on the lesson, on a phone');
-    // The bar has room for the class's name and its ⋯, which holds Invite learners, Search and Help.
+    // The bar has room for the class's name and its ⋯, which holds Invite learners and Search.
     const places = await p.evaluate(() => ['.cw-bar-more button'].map((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getBoundingClientRect().width); const r = e?.getBoundingClientRect(); return r ? { q, left: r.left, right: r.right, on: e.contains(document.elementFromPoint(r.left + 6, r.top + r.height / 2)) } : { q }; }));
     if (places[0].left === undefined || places[0].left < 0 || places[0].right > 390 || !places[0].on) throw new Error('On a phone the class’s ⋯ is not in the bar: ' + JSON.stringify(places));
     await p.getByRole('button', { name: 'Class actions', exact: true }).click();
-    for (const name of ['Invite learners', 'Search', 'Help', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
+    for (const name of ['Invite learners', 'Search', 'Class settings']) await p.getByRole('menuitem', { name, exact: true }).waitFor();
     await p.keyboard.press('Escape');
     await row.getByRole('button', { name: /^More for / }).click();
     await p.getByRole('menuitem', { name: 'Change type…', exact: true }).click();
@@ -6663,7 +6557,7 @@ const J = {
     // Where you are: the kind and the save state sit beside the video's name, and its menus right under it, as in every file.
     const under = await p.evaluate(() => { const n = document.querySelector('.sx-bar .sx-name').getBoundingClientRect(), l = document.querySelector('.sx-bar .ed-line').getBoundingClientRect(), m = document.querySelector('.sx-bar .document-menu-trigger').getBoundingClientRect(); return { beside: Math.round(l.left - n.right), gap: Math.round(m.top - n.bottom), left: Math.round(m.left - n.left) }; });
     if (under.beside < 0 || under.beside > 12 || under.gap < -3 || under.gap > 0 || Math.abs(under.left) > 8) throw Error("The video's save state and menus are not beside and under its name: " + JSON.stringify(under));
-    if ((await p.locator('.sx-menus [role=menuitem]').allInnerTexts()).map((t) => t.trim()).join('|') !== 'File|Edit|Add|Help') throw Error('The video’s menus: ' + (await p.locator('.sx-menus').innerText()));
+    if ((await p.locator('.sx-menus [role=menuitem]').allInnerTexts()).map((t) => t.trim()).join('|') !== 'File|Edit|Add') throw Error('The video’s menus: ' + (await p.locator('.sx-menus').innerText()));
     await p.keyboard.press('?');
     await p.getByRole('dialog', { name: 'Shortcuts', exact: true }).waitFor();
     await p.keyboard.press('Escape');
@@ -6732,7 +6626,7 @@ const J = {
     for (const name of ['Class tools', 'Timer (T)', 'Notebook', 'Poll']) if (await bar.getByRole('button', { name, exact: true }).count()) throw Error(`${name} is in the top bar as well as the pane`);
     if (await bar.locator('.mode-btn').count()) throw Error('The mode menu is still in the bar while teaching');
     // Zones: where you are, then Follow me, then your things.
-    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.help-menu'), x('.end-lesson')]; });
+    const order = await p.evaluate(() => { const x = (sel) => document.querySelector('.suite-topbar ' + sel)?.getBoundingClientRect().left ?? -1; return [x('.suite-mark'), x('.live-chip'), x('.tb-sync'), x('.msgs-btn'), x('.end-lesson')]; });
     if (order.some((v) => v < 0) || order.some((v, i) => i && v <= order[i - 1])) throw Error('The teaching bar is not in board order: ' + order.join(', '));
     const overflow = await p.evaluate(() => [...document.querySelector('.suite-topbar').querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map((e) => e.className).slice(0, 3));
     if (overflow.length) throw Error('The teaching bar runs off the screen: ' + overflow.join(', '));
@@ -9256,7 +9150,7 @@ const J = {
     await axe(p, 'Settings: look and feel', A11Y_FOUND);
     return s;
   },
-  'Search: a learner finds their lessons and discussions, a teacher finds help, and the window keeps to its width': async (b) => {
+  'Search: a learner finds their lessons and discussions, a teacher finds settings and games, and the window keeps to its width': async (b) => {
     const s = await session(b); const p = s.p; const box = p.locator('.sp-input');
     const open = async () => { await p.keyboard.press('Control+k'); await box.waitFor(); };
     const found = (group, title) => p.locator(`.sp-group[aria-label="${group}"] .sp-row`, { hasText: title }).first();
@@ -9267,9 +9161,7 @@ const J = {
     }, s.demo);
     await p.goto(BASE + '/'); await p.locator('.suite-topbar .sp-pill').waitFor(); await open();
     const w = await p.locator('.sp-back > .sp').boundingBox(); if (w.width > 760) throw Error(`The search window should be 760 px wide, not ${w.width}.`);
-    await box.fill('How do I print a worksheet?'); await found('Help', 'Print or export a worksheet').click();
-    await p.locator('.help-panel').getByRole('heading', { name: 'Print or export a worksheet' }).waitFor(); await p.keyboard.press('Escape');
-    await open(); await box.fill('zebra quartz'); await p.getByRole('button', { name: 'Ask Help: “zebra quartz”' }).waitFor();
+    await box.fill('zebra quartz'); await p.getByText('Nothing found for “zebra quartz”.').waitFor(); if (await p.locator('.sp-hint button').count()) throw Error('Nothing found still offers a button.');
     for (const [q, row] of [['read receipts', 'Read receipts'], ['text size', 'Text size and reading']]) { await box.fill(q); await found('Settings', row).waitFor(); }
     // A game is found by what teachers call it, and opens Minigames on the games of its kind.
     for (const [q, row] of [['quiz show', 'Top prize'], ['quiz game', 'Top prize'], ['hangman', 'Word bridge']]) { await box.fill(q); await p.waitForFunction((n) => document.querySelector('.sp-group[aria-label="Apps"] .sp-row')?.textContent.includes(n), row, { timeout: 10000 }); }
@@ -9283,7 +9175,7 @@ const J = {
     await box.fill('Pack'); await axe(p, 'Learner’s search', A11Y_FOUND); await found('Lessons', 'Pack test').click(); await p.waitForURL(/\/learn\//);
     return s;
   },
-  'Settings and Help: finding on a phone, a taken shortcut, space not counted yet, Contact us while signed in, and signing out': async (b) => settingsFaults(await session(b), BASE),
+  'Settings: finding on a phone, a taken shortcut, space not counted yet, Contact us while signed in, and signing out': async (b) => settingsFaults(await session(b), BASE),
   'Task instruction: Tab shows where you are, a click does not': async (b) => instructionFocus(await session(b), BASE),
   'Organisation admin: a co-taught class takes learners, honest counts, Undo for the logo, Enter to invite, and copies from the library': async (b) => schoolFaults(await session(b), BASE),
   'Settings name change retries a failed profile sync before claiming success': async b => {
