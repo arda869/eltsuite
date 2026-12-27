@@ -7,29 +7,31 @@ const pic = async (p, name) => { if (process.env.CODE_SHOTS) { await p.waitForTi
 const STORY = 'Last summer I have gone to Japan with my cousin. We wanted to visit Kyoto, but we took the wrong train. It surprised me because the trains was very quiet and nobody spoke to us. After two hours we arrived in a small town near the sea.';
 
 async function codes(s, BASE, axe) {
-  const { p: T, ctx, demo: d } = s, C = `classes/${d.classId}`, at = `${C}/items/${d.itemId}/tasks`;
+  const { p: T, ctx, demo: d } = s, C = `classes/${d.classId}`;
   const write = (attrs) => ({ kind: 'task', title: 'A journey', instructions: 'Think of a journey you remember well.', order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w', minWords: 0, points: 10, rubric: 'none', criteria: [], ...attrs } }] } });
-  await T.evaluate(({ at, one, two }) => { const fs = JSON.parse(localStorage.mockfs); for (const k in fs) if (k.startsWith(at + '/')) delete fs[k]; for (const [id, t] of [['plain', one], ['scored', two]]) { fs[`${at}/${id}`] = t; fs[`${at}/${id}/private/key`] = {}; } localStorage.mockfs = JSON.stringify(fs); },
-    { at, one: write({}), two: { ...write({ criteria: [{ name: 'Task', max: 5 }, { name: 'Language', max: 5 }], rubric: 'custom' }), title: 'A second journey', order: 1 } });
+  // Two lessons of one task each: the first marked out of ten, the second with a mark for each criterion.
+  await T.evaluate(({ C, of, all }) => { const fs = JSON.parse(localStorage.mockfs); for (const [id, title, t] of all) { const at = `${C}/items/${id}`; fs[at] = { ...fs[`${C}/items/${of}`], title, type: 'lesson', order: 97, hidden: false, locked: false, topicId: null, schedule: null, taskCount: 1, work: null }; fs[`${at}/tasks/${id}-t`] = t; fs[`${at}/tasks/${id}-t/private/key`] = {}; } localStorage.mockfs = JSON.stringify(fs); },
+    { C, of: d.itemId, all: [['plain', 'A journey', write({})], ['scored', 'A second journey', write({ criteria: [{ name: 'Task', max: 5 }, { name: 'Language', max: 5 }], rubric: 'custom' })]] });
   const M = await ctx.newPage(); await M.goto(`${BASE}/dev.html?as=Mia`); await M.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
-  for (const id of ['plain', 'scored']) { await M.goto(`${BASE}/learn/${d.itemId}?task=${id}`); await M.locator('.writing-q textarea').fill(STORY); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await M.waitForTimeout(1500); }
+  for (const id of ['plain', 'scored']) { await M.goto(`${BASE}/learn/${id}`); await M.locator('.writing-q textarea').fill(STORY); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await M.waitForTimeout(1500); }
   await M.close();
   const notes = () => T.evaluate((C) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`${C}/annotations/`)).map(([, a]) => `${a.kind}${a.code ? ' ' + a.code : ''}: ${a.quote}${a.replies?.[0]?.text ? ' (' + a.replies[0].text + ')' : ''}`).sort(), C);
   const kept = (want) => until(T, `kept ${want}`, async () => { const n = await notes(); return JSON.stringify(n) === JSON.stringify([...want].sort()) || n; });
   const open = async (title) => { await T.goto(`${BASE}/class/${d.classId}?tab=reports`); await T.getByRole('tab', { name: /^To mark/ }).click({ timeout: 60000 }); await T.locator('.rp-marks button').filter({ hasText: title }).first().click(); await T.locator('.wn .am-text').first().waitFor(); await T.waitForTimeout(700); };
-  await T.setViewportSize({ width: 1280, height: 900 }); await open(/^(?!.*second).*A journey/s);
+  await T.setViewportSize({ width: 1280, height: 900 }); await open('A journey');
 
   const words = T.locator('.wn .am-text').first(), all = T.getByRole('group', { name: 'Correction codes' }), code = (name) => all.getByRole('button', { name, exact: true }), chosen = () => T.evaluate(() => getSelection().toString());
   // Dragged with the mouse, as a teacher does.
   const choose = async (quote) => {
-    const [a, b] = await words.evaluate((el, quote) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const i = n.data.indexOf(quote); if (i < 0) continue; const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + quote.length); const b = r.getBoundingClientRect(); return [[b.left + 1, b.top + b.height / 2], [b.right - 1, b.top + b.height / 2]]; } }, quote);
+    const [a, b] = await words.evaluate((el, quote) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const i = n.data.indexOf(quote); if (i < 0) continue; const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + quote.length); const all = [...r.getClientRects()], a = all[0], b = all.at(-1); return [[a.left + 1, a.top + a.height / 2], [b.right - 1, b.top + b.height / 2]]; } }, quote);
     await T.mouse.move(...a); await T.mouse.down(); await T.mouse.move(...b, { steps: 6 }); await T.mouse.up(); await until(T, `${quote} is chosen`, async () => (await chosen()).trim() === quote || chosen());
   };
   // The codes are there before anything is chosen, each with its meaning; a press then adds nothing and says what to do.
   await all.waitFor(); assert.equal(await all.getByRole('button').count(), 12); assert.match(await all.innerText(), /T\s*Tense[\s\S]*WW\s*Wrong word[\s\S]*Highlight/);
   const seen = await all.getByRole('button').evaluateAll((l) => l.every((b) => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom < innerHeight && b.contains(t) && b.scrollWidth <= b.clientWidth + 1; })); assert.ok(seen, 'a code is out of sight, covered or cut');
   await pic(T, 'before'); await axe(T, 'Marking with the codes beside the writing');
-  await code('Tense').click(); await T.getByText('Select words first, then press a code.').waitFor(); await T.getByRole('button', { name: 'Comment on these words' }).click(); assert.equal(await T.locator('.cx-foot, .cx-talk.is-new').count(), 0); await T.waitForTimeout(500); await kept([]);
+  // They say they are off until words are chosen, so the press is forced.
+  await code('Tense').click({ force: true }); await T.getByText('Select words first, then press a code.').waitFor(); await T.getByRole('button', { name: 'Comment on these words' }).click({ force: true }); assert.equal(await T.locator('.cx-foot, .cx-talk.is-new').count(), 0); await T.waitForTimeout(500); await kept([]);
 
   // Words, then a code: one press. Undo takes it back.
   await choose('have gone'); await pic(T, 'chosen'); await T.waitForTimeout(600); await kept([]); // choosing alone adds nothing

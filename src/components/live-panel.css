@@ -88,7 +88,7 @@
 .mk-codes-all button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-codes-all button.plain { justify-content: center; background: rgba(250, 221, 90, .4); } .mk-codes-all button.plain > b { color: var(--ink); font-weight: 600; }
 .mk-codes.is-short .mk-codes-all button { justify-content: center; }
-.mk-codes:not(.is-ready) button { opacity: .62; }
+.mk-codes:not(.is-ready) button { opacity: .8; }
 .mk-codes.is-ready .mk-codes-all button { color: var(--ink); } .mk-codes.is-ready .mk-codes-all button:hover { border-color: currentColor; background: var(--menu-hover); }
 .mk-codes button:focus-visible, .mark-paper .am-text:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .mk-codes > .btn { justify-content: center; margin-top: 4px; }

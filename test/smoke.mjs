@@ -7917,8 +7917,10 @@ const J = {
       localStorage.setItem('mockfs', JSON.stringify(fs)); return { id, was };
     }, s.demo);
     await s.p.goto(`${BASE}/`); await s.p.locator('.lh-carry', { hasText: '1 of 2 tasks is done' }).waitFor({ timeout: 30000 });
-    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`); await finish.click({ timeout: 30000 });
-    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor();
+    await s.p.goto(`${BASE}/learn/end-lesson?end=1`);
+    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor({ timeout: 30000 });
+    // Finish checks the last task, which has every answer.
+    await s.p.goto(`${BASE}/learn/end-lesson?task=end-lesson-g2`); await finish.click({ timeout: 30000 }); await s.p.getByText('All 2 tasks are done.', { exact: false }).waitFor();
     await s.p.evaluate(({ d, id, was: { g1, g2, task, ...rest } }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); Object.assign(fs, rest, { [id]: g1, [id.replace('-g1_', '-g2_')]: g2, [`classes/${d.classId}/items/end-lesson/tasks/end-lesson-g1`]: task }); localStorage.setItem('mockfs', JSON.stringify(fs)); }, { d: s.demo, ...at });
     // A teacher who is leading: no Finish, and the end screen gives way to the lesson.
     const live = (patch) => s.p.evaluate(({ classId, patch }) => { const fs = JSON.parse(localStorage.getItem('mockfs')); fs[`classes/${classId}/live/state`] = { itemId: 'end-lesson', taskId: 'end-lesson-g2', teacherName: 'Arda', ...patch }; localStorage.setItem('mockfs', JSON.stringify(fs)); }, { classId: s.demo.classId, patch });

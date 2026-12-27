@@ -46,7 +46,7 @@ export function AnswerNotes({ of, anns, codes, editable, onAdd, onRemove, talkin
   useEffect(() => { const f = (e: KeyboardEvent) => { if (!e.repeat && pressed(e, 'comment', root) && sel) { e.preventDefault(); begin(); } }; document.addEventListener('keydown', f, true); return () => document.removeEventListener('keydown', f, true); });
   const comments = anns.filter((a) => a.kind === 'comment'), me = talking?.me ?? { id: 'learner', name: 'You' };
   const end = () => { setDraft(null); setSel(null); setText(''); window.getSelection()?.removeAllRanges(); };
-  const give = (g: Pick<Give, 'kind' | 'code' | 'comment'>, on = draft!) => {
+  const give = (g: Pick<Give, 'kind' | 'code' | 'comment'>, on: { start: number; end: number; quote: string } = draft!) => {
     const keys = !!document.activeElement?.closest('.mk-codes');
     onAdd?.({ start: on.start, end: on.end, quote: on.quote, ...g });
     // A comment begun on other words keeps waiting.

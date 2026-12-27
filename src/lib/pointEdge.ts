@@ -60,7 +60,7 @@ export function edgeOf(thing: Element, word: boolean): Edge {
       if (own >= 0) { el = inner; line = own; most = r.width * r.height; }
     }
   }
-  if (el) { const z = zoomOf(el); return { el, line: line * z, corners: cornersOf(el).map((r) => (z === 1 || r.includes('%') ? r : `calc(${r} * ${z})`)), turn: turnOf(el), pad: [0, 0] }; }
+  if (el) { const z = zoomOf(el); return { el, line: line * z, corners: cornersOf(el).map((r) => (z === 1 ? r : r.replace(/([\d.]+)px/g, (_, n: string) => `${+n * z}px`))), turn: turnOf(el), pad: [0, 0] }; }
   if (thing.matches(CELL)) return { el: thing, line: 1, corners: ['3px'], turn: turnOf(thing), pad: [0, 0] };
   return { el: null, line: 0, corners: ['8px'], turn: 0, pad: [8, 4] };
 }

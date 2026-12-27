@@ -21,6 +21,8 @@ const TASKS = [
 ];
 const at = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; });
 const pt = (loc) => loc.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0].height; });
+// The title is one line, so its width says it best: a line's height is whole pixels.
+const wide = (loc) => loc.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; });
 const full = (T) => T.evaluate(() => !!document.fullscreenElement);
 
 async function larger({ ctx, p: T, demo: d }, BASE, axe) {
@@ -35,12 +37,12 @@ async function larger({ ctx, p: T, demo: d }, BASE, axe) {
   const M = await ctx.newPage(); await M.goto(`${BASE}/dev.html?as=Mia`); await M.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await M.goto(`${BASE}/learn/${d.itemId}?task=walk`);
   const gaps = (p) => p.locator('.task-frame .gap-input'), body = T.locator('.task-frame .frame-body'), text = body.getByText('When Leila moved'), title = T.locator('.task-frame .task-title').first(), foot = T.locator('.task-frame .frame-foot'), card = T.locator('main.task-frame');
   await gaps(M).first().waitFor({ timeout: 60000 }); await text.waitFor(); await T.waitForTimeout(500);
-  const before = { text: await pt(text), title: await pt(title), foot: (await at(foot)).h, learner: (await at(gaps(M).first())).h };
+  const before = { text: await pt(text), title: await wide(title), foot: (await at(foot)).h, learner: (await at(gaps(M).first())).h };
 
   // F, and everything in the card is half as large again; what stands round it is as it was.
   await T.locator('body').press('f'); await T.locator('main.task-frame[data-big]').waitFor(); await T.waitForTimeout(700); assert.equal(await full(T), true);
   const near = (a, b, what) => assert.ok(Math.abs(a / b - 1.5) < 0.06, `${what} is ${(a / b).toFixed(2)} times as large`);
-  near(await pt(text), before.text, 'the text'); near(await pt(title), before.title, 'the title');
+  near(await pt(text), before.text, 'the text'); near(await wide(title), before.title, 'the title');
   const f = await at(foot), c = await at(card); assert.ok(f.h / before.foot < 1.25, 'the foot grew too: ' + f.h); assert.ok(Math.abs(f.b - c.b) <= 2 && Math.abs(f.w - c.w) <= 4, 'the foot lies along the bottom of the card: ' + JSON.stringify([f, c]));
   assert.ok(await body.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'the task scrolls sideways'); assert.ok(c.r <= 1920 && c.b <= 1080);
   assert.equal(Math.round((await at(gaps(M).first())).h), Math.round(before.learner), 'a learner’s own page changed');
@@ -83,7 +85,38 @@ async function gameOnBoard({ ctx, p: T, demo: d }, BASE) {
   await M.close();
 }
 
+/** Every communicative activity, with the whole class: all of it in the card, nothing cut or on top of something else. */
+async function activities({ p: T, demo: d }, BASE) {
+  await T.addInitScript(() => { window.__miniQuality = 0; }); await T.setViewportSize({ width: 1920, height: 1080 });
+  const kinds = await T.evaluate(async (d) => {
+    const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts'), { OFFERED_KINDS } = await import('/src/communicative/model.ts');
+    const fs = JSON.parse(localStorage.mockfs), R = `classes/${d.classId}/items/${d.itemId}/tasks/`; for (const k of Object.keys(fs)) if (k.startsWith(R)) delete fs[k]; localStorage.mockfs = JSON.stringify(fs);
+    const all = OFFERED_KINDS.filter((k) => k !== 'speaking');
+    for (const [n, kind] of all.entries()) { const node = communicativeFixture(kind); node.attrs.id = 'big-' + kind; delete node.attrs.settings?.mode; await addTask(d.classId, d.itemId, n, 'task', { title: `Big ${kind}`, instructions: 'Work together.', content: { type: 'doc', content: [node] } }, { id: 'big-' + kind }); await setTaskFlags(d.classId, d.itemId, 'big-' + kind, { interaction: 'class' }); }
+    return all;
+  }, d);
+  await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=big-${kinds[0]}&teach=1`); await T.locator('.live-panel').waitFor({ timeout: 60000 }); await T.locator('body').press('f'); await T.locator('main.task-frame[data-big]').waitFor();
+  const wrong = [];
+  for (const [n, kind] of kinds.entries()) {
+    if (n) await T.locator('.frame-foot').getByRole('button', { name: 'Next task' }).click();
+    await T.locator('.task-frame .task-title', { hasText: `Big ${kind}` }).waitFor(); const start = T.getByRole('button', { name: 'Start the activity', exact: true }), there = T.locator(`.ca-kind-${kind}, .cal-pair`).first();
+    await Promise.race([there.waitFor({ timeout: 30000 }), start.waitFor({ timeout: 30000 }).then(() => start.click())]).catch(() => {}); await there.waitFor({ timeout: 30000 }); await T.waitForFunction(() => !document.querySelector('.gb-is-opening'), null, { timeout: 15000 }).catch(() => {});
+    const faults = () => T.evaluate(() => {
+      const out = [], ca = document.querySelector('.frame-body .ca, .frame-body .cal-pair'), frame = ca.closest('.frame-body');
+      for (const el of [...(() => { const up = []; for (let e = ca.parentElement; e; e = e.parentElement) up.push(e); return up; })(), ...ca.querySelectorAll('*')]) if (/(auto|scroll)/.test(getComputedStyle(el).overflowY) && el.scrollHeight - el.clientHeight > 1) out.push(`${String(el.className).split(' ')[0] || el.tagName} scrolls by ${el.scrollHeight - el.clientHeight}`);
+      const f = frame.getBoundingClientRect(), b = ca.getBoundingClientRect(); if (b.bottom > f.bottom + 1 || b.right > f.right + 1) out.push('the activity is past its frame');
+      // The card of what to do holds its words.
+      for (const c of ca.querySelectorAll('.prc-card')) { const r = c.getBoundingClientRect(); for (const x of c.children) { const q = x.getBoundingClientRect(); if (q.height && q.bottom > r.bottom + 2) out.push('the card is too small for what is in it'); } }
+      return [...new Set(out)];
+    });
+    let found = await faults(); for (let i = 0; found.length && i < 12; i++) { await T.waitForTimeout(500); found = await faults(); }
+    if (found.length) wrong.push(`${kind}: ${found.join('; ')}`); await pic(T, 'activity-' + kind);
+  }
+  assert.deepEqual(wrong, []);
+}
+
 export const fullScreenJourneys = {
+  'Full screen while teaching: every communicative activity is whole in the card': activities,
   'Full screen while teaching: the whole task is half as large again, names stand in their gaps, and F and Escape work': larger,
   'Full screen while teaching: a minigame with everyone is whole on the screen and its buttons answer': gameOnBoard,
   'Full screen while teaching: what the others point at lies where they point, in tasks and games': (s, BASE) => pointingLive(s, BASE, { big: true, shots: process.env.BIG_SHOTS }),

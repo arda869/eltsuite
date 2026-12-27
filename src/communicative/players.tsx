@@ -2,6 +2,7 @@ import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type 
 import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
 import { useClassAvatars } from '../lib/avatars';
+import { zoomOf } from '../lib/zoom';
 import './players.css';
 import './fitKinds.css';
 
@@ -191,7 +192,8 @@ export function useFitFrame(ref: RefObject<HTMLElement | null>, on = true) {
         }
         if (parent === frame) break;
       }
-      const top = el.getBoundingClientRect().top - frame.getBoundingClientRect().top + frame.scrollTop - frame.clientTop;
+      // On the screen the task may be drawn larger (its text size, full screen); every other size here is before that.
+      const top = (el.getBoundingClientRect().top - frame.getBoundingClientRect().top) / zoomOf(frame) + frame.scrollTop - frame.clientTop;
       const room = Math.floor(frame.clientHeight - top - after);
       const fit = Math.max(260, room);
       if (fit !== last) { last = fit; el.style.setProperty('--ca-fit', fit + 'px'); el.setAttribute('data-fit', room < 260 ? 'tight' : 'on'); }
