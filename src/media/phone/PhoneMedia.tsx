@@ -71,6 +71,6 @@ function LeftTakes({ uid }: { uid: string }) {
     return () => { alive.current = false; window.removeEventListener(LEFT, look); window.removeEventListener('online', look); };
   }, [uid, put]);
   return <KeptTakes list={left.map((x) => x.take)} again={put}
-    say={(t) => { const why = left.find((x) => x.take.id === t.id)!.why; return why === 'unread' ? 'We couldn’t hear anything in it.' : why === 'used' ? '' : NOT_KEPT[why]; }}
+    say={(t) => { const why = left.find((x) => x.take.id === t.id)!.why; return why === 'unread' ? 'We couldn’t hear anything in this recording.' : why === 'used' ? '' : NOT_KEPT[why]; }}
     drop={(t) => { setLeft((l) => l.filter((x) => x.take.id !== t.id)); void drafts.dropTake(t).catch(() => {}); }} />;
 }

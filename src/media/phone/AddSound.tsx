@@ -17,7 +17,7 @@ export default function AddSound({ uid, item, onClose }: { uid: string; item: Ar
       const name = c.lessons.find((l) => l.id === c.itemId)?.title;
       onClose();
       showToast(`Added to “${name}”, at the end.`);
-    } catch (e) { console.error(e); setError('We couldn’t add it to the lesson just now. Check your connection and try again. Your recording is safe.'); setBusy(false); }
+    } catch (e) { console.error(e); setError('We couldn’t add the recording to the lesson just now. Check your connection and try again. Your recording is safe.'); setBusy(false); }
   };
   return (
     <PhoneSheet title="Add to a lesson" onClose={onClose} className="pm-add">

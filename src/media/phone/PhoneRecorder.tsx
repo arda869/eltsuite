@@ -187,14 +187,14 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     <>
       <ListenView name={name} onName={(to) => { named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
         card={<SoundCard url={url} length={made.current?.duration ?? 0} />} script={script} writing={writing}
-        note={stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'It’s in your recordings. To cut it or add sounds, open it on a computer.' : 'One moment…'}
+        note={stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'This recording is in My Files. To cut the recording or add sounds, use a computer.' : 'One moment…'}
         onMenu={item ? extra.open : undefined} back={back} onAnother={another} onAdd={item ? extra.add : undefined} />
       {extra.windows}
     </>
   );
   if (step === 'unread') return (
     <div className="pm"><PhoneMediaBar title="Recording" {...back} />
-      <main className="pm-ready"><h2>We couldn’t hear anything in that</h2><p>It may be too short. Try again, or download what there is.</p>
+      <main className="pm-ready"><h2>We couldn’t hear anything in this recording</h2><p>The recording may be too short. Try again, or download the recording.</p>
         <button type="button" className="btn primary" onClick={() => { const n = now.current; if (n) throwAway(n); setStep('ready'); }}>Record again</button>
         <button type="button" className="btn" onClick={() => now.current && downloadTake(now.current.take)}>Download</button></main></div>
   );
@@ -223,7 +223,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       )}
       {leaving && <PhoneSheet title="Delete this recording?" onClose={carryOn} className="pm-ask">
         <p>The {spoken(secs)} you’ve recorded will go. You can’t undo this.</p>
-        <div><button type="button" className="btn pm-del" onClick={drop}>Delete it</button><button type="button" className="btn primary" onClick={carryOn}>Keep recording</button></div>
+        <div><button type="button" className="btn pm-del" onClick={drop}>Delete recording</button><button type="button" className="btn primary" onClick={carryOn}>Keep recording</button></div>
       </PhoneSheet>}
     </div>
   );
