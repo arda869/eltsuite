@@ -10,7 +10,7 @@ export async function learnerDiscussionTimelineFor(db, auth, data) {
   const { classId, learnerId, learnerUid } = data ?? {};
   if (![classId, learnerId, learnerUid].every(validId)) throw new HttpsError('invalid-argument', 'Choose a learner in a class.');
 
-  const [classSnap, learnerSnap] = await Promise.all([
+  const [classSnap, inClass] = await Promise.all([
     db.doc(`classes/${classId}`).get(),
     db.doc(`classes/${classId}/learners/${learnerId}`).get(),
   ]);
@@ -18,6 +18,8 @@ export async function learnerDiscussionTimelineFor(db, auth, data) {
   if (!c || (c.teacherId !== auth.uid && !['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role))) {
     throw new HttpsError('permission-denied', 'You cannot view this class.');
   }
+  // One who was moved to another class still has their posts here.
+  const learnerSnap = inClass.exists ? inClass : await db.doc(`classes/${classId}/movedLearners/${learnerId}`).get();
   if (!learnerSnap.exists || learnerSnap.get('authUid') !== learnerUid) {
     throw new HttpsError('not-found', 'This learner is no longer in the class.');
   }

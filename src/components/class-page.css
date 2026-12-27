@@ -241,6 +241,7 @@ li.lr-row .cw-note.wait { border: 0; min-height: 30px; padding: 0 12px; font-siz
 .lr-acts { flex: none; display: flex; gap: 4px; }
 section.lr-none { display: flex; align-items: center; gap: 16px; padding: 24px; color: var(--muted); }
 section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } section.lr-none .ui-icon { color: var(--accent-text); flex: none; }
+.lr-moved h3 { margin: 24px 0 12px; font: 700 15px/1.35 var(--sans); }
 .lr-form { display: flex; flex-direction: column; gap: 12px; }
 .lr-form textarea { padding: 12px; border: 1px solid var(--field-line); border-radius: 10px; font: 15px/1.7 var(--sans); resize: none; }
 .lr-how { margin: 0; }

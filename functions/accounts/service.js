@@ -3,6 +3,7 @@ import { FieldValue, FieldPath } from 'firebase-admin/firestore';
 import { ownsWords } from '../collab/owner.js';
 import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
+import { clearLeftClasses } from '../learners/delete.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
 export async function authorizeDeletion(db, auth, target, now = Date.now()) {
@@ -76,6 +77,7 @@ export async function processDeletion(db, identities, realtime, uid) {
           // Never delete a teacher attending a training course, or an unrelated identity.
           if (p.get('role') === 'learner' && p.get('classId') === c.id) {
             await ignoreMissing(() => identities.deleteUser(learnerUid));
+            await clearLeftClasses(db, p, learnerUid);
             await purge(p.ref);
           }
         }

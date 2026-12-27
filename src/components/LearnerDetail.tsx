@@ -38,7 +38,7 @@ const dayOf = (at: number) => {
 };
 const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
-export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPortfolio, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
+export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack }: { c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
   const { user } = useAuth();
   const presence = usePresence(c.id).find((p) => p.id === uid);
@@ -104,7 +104,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span className="ld-who">
           <h2>{learner.displayName}</h2>
-          {online ? (
+          {movedTo !== undefined ? <span className="hint">Moved to {movedTo}. This is their work in {c.name}.</span> : online ? (
             <span className="ld-now">
               <span className="online-dot" aria-hidden="true" />
               <b>Online now</b>
@@ -121,7 +121,7 @@ export function LearnerDetail({ c, learner, items, pin, portfolio = false, onPor
         </span>
         <span className="ld-acts">
           <ReportDownload make={report} disabled={!timeline} label="Report" />
-          {canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
+          {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={() => openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: learner.id, name: learner.displayName, pin: pin ?? '' }) || void tell('Your browser blocked the new tab. Allow pop-ups for this site.')}>
             As {first}
           </button>}
         </span>

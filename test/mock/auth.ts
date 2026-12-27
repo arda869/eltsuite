@@ -111,5 +111,6 @@ export async function reload() {}
 // The admin SDK's accounts, for the services that run in the browser here.
 export const mockIdentities = {
   createUser: async (u: { uid: string; email: string; password: string; displayName: string }) => { const all = users(); all[u.uid] = { ...u }; persist('mockauth', all); return u; },
+  updateUser: async (uid: string, patch: { password?: string }) => { const all = users(); if (!all[uid]) throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }); all[uid] = { ...all[uid], ...patch }; persist('mockauth', all); },
   deleteUser: async (uid: string) => { const all = users(); if (!all[uid]) throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' }); delete all[uid]; persist('mockauth', all); },
 };

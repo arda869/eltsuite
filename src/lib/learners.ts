@@ -153,6 +153,17 @@ export async function removeLearner(c: ClassDoc, learner: Learner, _pin: string)
   await batch.commit();
 }
 
+// A learner who was moved to another class: their work here keeps their name (classes/{c}/movedLearners).
+export type MovedLearner = Learner & { toClassId: string; toName: string; at: number };
+
+const ask = <T,>(name: string, data: object) => httpsCallable<object, T>(getFunctions(app, 'us-central1'), name)(data).then((r) => r.data);
+/** A new name, everywhere the class shows it (functions/learners/change.js). */
+export const renameLearner = (classId: string, learnerId: string, name: string) => ask<{ name: string }>('renameLearner', { classId, learnerId, name });
+/** A place in another class, with a new PIN. Safe to ask again. */
+export const moveLearner = (classId: string, learnerId: string, toClassId: string) => ask<{ name: string; pin: string }>('moveLearner', { classId, learnerId, toClassId });
+/** Why the server said no, in its own words; empty when it couldn't be reached. */
+export const changeProblem = (e: unknown) => (/(already-exists|failed-precondition|resource-exhausted|invalid-argument|permission-denied|not-found)$/.test((e as { code?: string })?.code ?? '') && /[ .]/.test((e as Error).message) ? (e as Error).message : '');
+
 export const learnersCol = (classId: string) => collection(db, 'classes', classId, 'learners');
 export const secretsCol = (classId: string) => collection(db, 'classes', classId, 'secrets');
 

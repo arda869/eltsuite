@@ -1105,6 +1105,11 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['own', 'kind', 'at'])
           && request.resource.data.own == true;
       }
+      // Who was moved to another class, so their work here keeps a name. Only the server writes it (functions/learners/change.js).
+      match /movedLearners/{learnerId} {
+        allow read: if viewsClass(classId);
+        allow write: if false;
+      }
       match /members/{memberUid} {
         allow read: if viewsClass(classId) || isSelf(memberUid) || runsClass(classId);
         allow write: if managesLearners(classId);

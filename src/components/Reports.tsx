@@ -57,7 +57,7 @@ function Cell({ v, late, status, toMark, game }: { /** What a minigame's score s
   return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
 }
 
-export function Reports({ c, items: all, learners, initialItem, start, onLearner }: { /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; learners: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
+export function Reports({ c, items: all, learners, moved = [], initialItem, start, onLearner }: { /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
   const kept = useClassAnswers(c.id);
   const attendance = useAttendance(c.id);
   // Speaking leaves no answer to read or mark: it counts in the results only.
@@ -73,7 +73,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const items = useMemo(() => all.filter((i) => hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id)), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i.type) === type).sort((a, b) => a.order - b.order), [items, type]);
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
+  const gone = moved.filter((l) => byLearner(l.authUid).length > 0).sort((a, b) => a.displayName.localeCompare(b.displayName));
   const avg = (uid: string) => {
     const rs = list.map((i) => itemResult(i, byLearner(uid))).filter((r) => r.pct !== null);
     return rs.length ? Math.round(rs.reduce((s, r) => s + (r.pct ?? 0), 0) / rs.length) : null;
@@ -82,10 +84,10 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
   const { user } = useAuth();
   const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   useKeptShared(c.id, canMark);
-  const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, learners) : []), [canMark, kept, all, learners]);
+  const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, everyone) : []), [canMark, kept, all, everyone]);
   const [marking, setMarking] = useState<Piece | null>(null);
   // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
-  const openLearner = (uid: string) => { const l = learners.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
+  const openLearner = (uid: string) => { const l = everyone.find((x) => x.authUid === uid); if (onLearner && l) onLearner(l.id); else { setLearnerId(uid); setView('learner'); } };
   const openItem = (id: string) => (setItemId(id), setView('item'));
   const [reading, setReading] = useState<Piece[] | null>(null);
   const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? kept.filter((a) => a.itemId === item.id && a.learnerUid === learner.authUid && a.taskId !== EXAM_MARKER && !a.survey && (a.checked || Object.keys(a.responses ?? {}).length > 0)) : [])
@@ -261,10 +263,10 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                   </tr>
                 </thead>
                 <tbody>
-                  {roster.map((l) => (
+                  {[...roster, ...gone].map((l) => (
                     <tr key={l.id}>
                       <td>
-                        <button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>
+                        <button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>{gone.includes(l) && <span className="hint"> · moved</span>}
                       </td>
                       <td><Pct v={avg(l.authUid)} /></td>
                       {shown.map((i) => {
@@ -308,7 +310,7 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
 
       {view === 'learner' && (
         <>
-          <Back onClick={() => setView('class')} title={roster.find((l) => l.authUid === learnerId)?.displayName ?? ''} />
+          <Back onClick={() => setView('class')} title={everyone.find((l) => l.authUid === learnerId)?.displayName ?? ''} />
           {learnerId && (
             <>
               <span className="rp-summary">
@@ -343,9 +345,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                           <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => openItem(i.id)}>{i.title}</button>
                         </td>
                         <td>
-                          {result(i, learners.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} />)}
+                          {result(i, everyone.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} />)}
                         </td>
-                        <td>{r.pct === null ? <span className="hint">–</span> : result(i, learners.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
+                        <td>{r.pct === null ? <span className="hint">–</span> : result(i, everyone.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
                         <td className="hint">{handedIn(r)}</td>
                       </tr>
                     );
@@ -393,9 +395,9 @@ export function Reports({ c, items: all, learners, initialItem, start, onLearner
                       </tr>
                     </thead>
                     <tbody>
-                      {rs.map(({ l, r }) => (
+                      {[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => (
                         <tr key={l.id}>
-                          <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button></td>
+                          <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>{gone.includes(l) && <span className="hint"> · moved</span>}</td>
                           <td>
                             {result(item, l, r, <StatusTag r={r} />)}
                           </td>

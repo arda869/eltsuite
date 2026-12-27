@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-26.tools-listening-say.1",
+  "version": "2026-12-27.learner-changes.1",
   "articles": [
     {
       "id": "navigation",
@@ -2002,20 +2002,24 @@
     {
       "id": "learner-pins",
       "category": "Learners and teaching",
-      "title": "Add learners and reset a PIN",
+      "title": "Add learners, reset a PIN, change a name or move a learner",
       "questions": [
         "How do I add learners?",
         "How do I reset a student PIN?",
-        "Can I print sign-in cards?"
+        "Can I print sign-in cards?",
+        "How do I change a learner’s name?",
+        "How do I move a learner to another class?"
       ],
-      "keywords": "add learners and reset a pin how do i add learners? how do i reset a student pin? can i print sign-in cards?",
+      "keywords": "add learners and reset a pin how do i add learners? how do i reset a student pin? can i print sign-in cards? change correct rename name spelling move learner another class level up switch class",
       "summary": "Learners use their class code, name and PIN. PIN details should be shared privately.",
       "steps": [
         "Open the class’s Learners tab and choose Add learners. Enter names using the available controls.",
         "Use Show for a learner’s PIN or Print PIN cards when needed. Give each learner only their own details.",
-        "For a forgotten class-managed PIN, use More → Reset PIN; the old PIN stops working. A learner who set up their own sign-in may have different controls."
+        "For a forgotten PIN, open the ••• menu beside the learner’s name and choose Give a new PIN. The old PIN stops working. A learner who set their own PIN or password keeps it.",
+        "To correct a name, open the same menu and choose Change the name. The new name shows on their past work, posts and chats too, and they sign in with it from then on. Their PIN stays the same.",
+        "To move a learner, choose Move to another class and pick one of your classes. Their work so far stays in the old class, under Moved to another class. They get a new class code and a new PIN, which you see straight away. They can’t be moved while they’re in the live lesson or in the middle of an exam."
       ],
-      "source": "src/components/LearnersTab.tsx; src/pages/LearnerJoin.tsx",
+      "source": "src/components/LearnersTab.tsx; src/components/LearnerChange.tsx; src/pages/LearnerJoin.tsx",
       "href": "/classes",
       "action": "Open Classes",
       "app": "classes",
