@@ -5,32 +5,28 @@
 //   await aloud.say('No, sorry.', 1);      // the second player's voice; done when it has been said
 //   aloud.on = false; aloud.stop(); aloud.close();
 //
-// The sentences of a game are a small known list, recorded once when the teacher asks for it (makeSpoken.ts,
-// spokenLines.ts). Nothing here ever makes a recording: a learner playing costs nothing. Where a line has no
-// recording, or it can't be fetched, the device's own voice says it, a different one for each player where it can.
-// The words are always on the screen too, so a silent device loses nothing.
-import { spoken } from '../../functions/emoji/teaching.js';
+// The sentences of a game are a small known list. Our AI voice says them (aiVoice.ts), in a voice of its own for each
+// player: they are fetched as the teacher sets the game up and as a learner opens it. A game made before that keeps the
+// recordings its teacher had made (spokenLines.ts), and they are played first. The words are always on the screen too,
+// so a line that can't be had loses nothing.
+import { soundFor, type ToSay } from './aiVoice';
 import { audioUrl } from './media';
-import { lineOf, sayOf, type SpokenLine } from './spokenLines';
+import { lineOf, sayOf, unrecorded, type SpokenLine } from './spokenLines';
+
+/** What the AI voice says in a game with this many computer players. */
+export const linesToSay = (lines: readonly SpokenLine[] | undefined, texts: readonly string[], voices: number): ToSay[] => unrecorded(lines, texts, voices).map(({ say, voice }) => ({ text: say, voice }));
 
 export type Load = (audioId: string) => Promise<string>;
 export const loadFrom = (space: string): Load => id => audioUrl(space, id);
-export type Said = 'recording' | 'device' | 'none';
-
-const synth = () => (typeof window === 'undefined' ? undefined : window.speechSynthesis);
-/** One of the device's English voices for each player: a different one while there are enough of them. */
-function deviceVoice(voice: number) {
-  const all = (synth()?.getVoices() ?? []).filter(v => /^en([-_]|$)/i.test(v.lang)), british = all.filter(v => /^en[-_]GB/i.test(v.lang));
-  const from = british.length > voice ? british : [...british, ...all.filter(v => !british.includes(v))];
-  return from.length ? { voice: from[voice % from.length], shared: from.length <= voice } : null;
-}
+export type Said = 'recording' | 'voice' | 'none';
+// A game goes on without a line that takes longer than this: its words are on the screen.
+const PATIENCE = 8000;
 
 export class SayAloud {
   private ctx: AudioContext | null = null;
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private end: (() => void) | null = null;
   private turn = 0;
-  private warmed = false;
   constructor(public lines: readonly SpokenLine[] | undefined, private load: Load, public on = true) {}
 
   /** From a press, so that the browser lets sound start later on. */
@@ -38,51 +34,37 @@ export class SayAloud {
     try {
       this.ctx ??= typeof AudioContext === 'undefined' ? null : new AudioContext();
       if (this.ctx?.state === 'suspended') void this.ctx.resume();
-      const s = synth();
-      if (s && !this.warmed) { this.warmed = true; const u = new SpeechSynthesisUtterance(''); u.volume = 0; s.speak(u); }
     } catch { this.ctx = null; }
   }
-  private clip(id: string) {
-    let clip = this.clips.get(id);
+  private clip(key: string, bytes: () => Promise<ArrayBuffer | null>) {
+    let clip = this.clips.get(key);
     if (!clip) {
-      clip = (async () => {
-        const url = await this.load(id);
-        return url && this.ctx ? this.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()) : null;
-      })().catch(() => null);
-      this.clips.set(id, clip);
-      void clip.then(b => { if (!b) this.clips.delete(id); });
+      clip = (async () => { const data = await bytes(); return data && this.ctx ? this.ctx.decodeAudioData(data) : null; })().catch(() => null);
+      this.clips.set(key, clip);
+      void clip.then(b => { if (!b) this.clips.delete(key); });
     }
     return clip;
   }
+  private recording(id: string) { return this.clip(id, async () => { const url = await this.load(id); return url ? (await fetch(url)).arrayBuffer() : null; }); }
+  private voice(text: string, voice: number, now: boolean) { return this.clip(`say ${voice} ${sayOf(text)}`, async () => { const got = await soundFor({ text: sayOf(text), voice }, { now }); return 'bytes' in got ? got.bytes.slice().buffer : null; }); }
   /** Fetches what may be said next. */
-  prepare(texts: readonly string[], voice: number) { if (this.ctx) for (const t of texts) { const l = lineOf(this.lines, t, voice); if (l) void this.clip(l.audioId); } }
+  prepare(texts: readonly string[], voice: number) { if (this.ctx) for (const t of texts) { const l = lineOf(this.lines, t, voice); void (l ? this.recording(l.audioId) : this.voice(t, voice, false)); } }
 
   async say(text: string, voice = 0): Promise<Said> {
     this.stop();
     if (!this.on || !sayOf(text)) return 'none';
-    const turn = this.turn, line = lineOf(this.lines, text, voice);
-    if (line) this.warm();
-    const clip = line && this.ctx?.state !== 'suspended' ? await Promise.race([this.clip(line.audioId), new Promise<null>(r => window.setTimeout(() => r(null), 4000))]) : null;
+    this.warm();
+    // Until somebody has pressed something the browser lets no sound start.
+    if (!this.ctx || this.ctx.state === 'suspended') return 'none';
+    const turn = this.turn, line = lineOf(this.lines, text, voice), late = new Promise<null>(r => window.setTimeout(() => r(null), PATIENCE));
+    const own = line ? await Promise.race([this.recording(line.audioId), late]) : null;
     if (turn !== this.turn) return 'none';
-    if (clip && this.ctx) {
-      const node = this.ctx.createBufferSource();
-      node.buffer = clip; node.connect(this.ctx.destination);
-      await this.until(clip.duration * 1000 + 400, done => { node.onended = done; node.start(); }, () => { try { node.stop(); } catch { /* it had ended */ } });
-      return 'recording';
-    }
-    return (await this.device(sayOf(text), voice)) ? 'device' : 'none';
-  }
-  private async device(text: string, n: number) {
-    const s = synth(), found = deviceVoice(n);
-    if (!s || !found) return false;
-    const u = new SpeechSynthesisUtterance(spoken(text));
-    u.lang = found.voice.lang; u.rate = 0.92;
-    // Only one English voice on this device: the players are told apart by a slightly higher or lower one.
-    if (found.shared) u.pitch = [1, 1.18, 0.86][n % 3];
-    try { u.voice = found.voice; } catch { /* a voice this browser can't use: its default reads instead */ }
-    let ok = true;
-    await this.until(1600 + text.length * 120, done => { u.onend = done; u.onerror = () => { ok = false; done(); }; s.speak(u); }, () => s.cancel());
-    return ok;
+    const clip = own ?? await Promise.race([this.voice(text, voice, true), late]);
+    if (turn !== this.turn || !clip || !this.ctx) return 'none';
+    const node = this.ctx.createBufferSource();
+    node.buffer = clip; node.connect(this.ctx.destination);
+    await this.until(clip.duration * 1000 + 400, done => { node.onended = done; node.start(); }, () => { try { node.stop(); } catch { /* it had ended */ } });
+    return own ? 'recording' : 'voice';
   }
   private until(most: number, start: (done: () => void) => void, halt: () => void) {
     return new Promise<void>(resolve => {

@@ -25,7 +25,7 @@ Fastest start: on the Classes page choose **Try a demo class** (or **Add a demo 
 - [ ] Draw a card, spin the wheel and open a box: change the look and card back; each card once and cards can repeat; start again when all are drawn.
 - [ ] Self-reflection and peer feedback with every rating type; peer feedback with "I pair them" and "Send the feedback to the classmate".
 - [ ] Message board and post-it wall: replies, reactions, anonymous, tagging on and off.
-- [ ] IPA with the chart (British and American), computer voice and your own recording.
+- [ ] IPA with the chart (British and American), the AI voice and your own recording.
 - [ ] Columns: equal, wide left, media + questions; scroll separately or together. On a phone the columns become tabs.
 - [ ] Task settings: hidden, locked, after checking (show answers / try again), show score, teacher notes, version history (restore an earlier version).
 - [ ] Preview as learner, check answers, try again.

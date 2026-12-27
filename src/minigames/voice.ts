@@ -1,3 +1,5 @@
+import { saysOf } from '../../functions/minigames/play.js';
+import { soundFor, type ToSay } from '../lib/aiVoice';
 import { audioUrl } from '../lib/media';
 import type { MiniGame, MiniItem, MiniSound } from './model';
 import { sentenceOf } from './sentences';
@@ -9,14 +11,14 @@ import { sentenceOf } from './sentences';
 // `sharedDocs/{id}/media`), so whoever can open the game can play it, and nothing else of the teacher's opens with it.
 // `audioId` is the name every copy looks for (fullcopy.ts), so copying a task, a lesson or a file brings its
 // recordings along. A recording is made once, when the teacher asks (voiceMake.ts). Playing never makes one.
-// Where a word has no recording, the device's own voice says it.
+// Where a word has no recording, the AI voice says it (src/lib/aiVoice.ts), without anybody asking for one.
 //
 // In a game:
-//   const voice = new MiniVoice(game.sounds, loadFrom(space));   // one for each play
+//   const voice = new MiniVoice(game.sounds, loadFrom(space), true, saysOf(game));   // one for each play
 //   voice.warm();                                                // in the press that starts the game: browsers ask for one
-//   await voice.play('ship');                                    // 'recording', 'device' or 'none', once it has been said
+//   await voice.play('ship');                                    // 'recording', 'voice' or 'none', once it has been said
 //   voice.on = false; voice.stop(); voice.close();
-// `how(text)` says beforehand which it will be. 'none' means this device can't say it at all: show it in writing.
+// 'none' means it couldn't be said just now: show it in writing.
 //
 // What a shared link must allow. A guest needs to read the media documents whose ids are in `game.sounds`, one at a
 // time and nothing more: no list, no writing, no other media, and only while the link is on. If the server hands a
@@ -35,6 +37,9 @@ export function withoutSound(game: MiniGame, text: string): MiniGame {
 /** What has no recording yet: each once, in order. */
 export const unrecorded = (sounds: MiniSound[] | undefined, texts: string[]) => [...new Set(texts.map(sayOf).filter(Boolean))].filter((t) => !soundOf(sounds, t));
 
+/** What the AI voice says in this game: every word with no recording of its own. */
+export const saidByVoice = (game: Pick<MiniGame, 'game' | 'items' | 'sounds'>): ToSay[] => saysOf(game).filter((x) => !soundOf(game.sounds, x.text ?? ''));
+
 /** Which games say their words aloud, and what they say. A game that isn't here says nothing. */
 export const SAYS: Record<string, (i: MiniItem) => string> = {
   safari: (i) => i.w,
@@ -48,79 +53,62 @@ export const saidIn = (game: Pick<MiniGame, 'game' | 'items'>): string[] => { co
 export type Load = (audioId: string) => Promise<string>;
 export const loadFrom = (space: string): Load => (id) => audioUrl(space, id);
 
-// The device's own voice ------------------------------------------------------------
-
-const synth = () => (typeof window === 'undefined' ? undefined : window.speechSynthesis);
-function deviceVoice(lang: string) {
-  const all = synth()?.getVoices() ?? [];
-  return all.find((v) => v.lang.replace('_', '-') === lang) ?? all.find((v) => /^en([-_]|$)/i.test(v.lang)) ?? null;
-}
-/** Whether this device can read English aloud. Its voices arrive a moment after the page opens. */
-export const deviceCanSpeak = () => !!deviceVoice('en-GB');
-export function onDeviceVoices(heard: () => void) { const s = synth(); s?.addEventListener?.('voiceschanged', heard); return () => s?.removeEventListener?.('voiceschanged', heard); }
-
-export type Heard = 'recording' | 'device' | 'none';
+export type Heard = 'recording' | 'voice' | 'none';
+// In a game that is running, a word that takes longer than this to come is shown instead.
+const PATIENCE = 12_000;
 export class MiniVoice {
   private ctx: AudioContext | null = null;
   private clips = new Map<string, Promise<AudioBuffer | null>>();
   private end: (() => void) | null = null;
   private turn = 0;
-  private spoken = false;
-  constructor(private sounds: MiniSound[] | undefined, private load: Load, public on = true, private lang: 'en-GB' | 'en-US' = 'en-GB') {}
+  constructor(private sounds: MiniSound[] | undefined, private load: Load, public on = true, private says: ToSay[] = []) {}
 
-  how(text: string): Heard { return soundOf(this.sounds, text) ? 'recording' : deviceCanSpeak() ? 'device' : 'none'; }
+  // What the game knows about a word (which way it is said, what it is heard beside) goes to the voice with it.
+  private toSay(text: string): ToSay { return this.says.find((x) => x.text && sayOf(x.text) === sayOf(text)) ?? { text: sayOf(text) }; }
   /** From a press, so the browser lets sound start later on. */
   warm() {
     try {
       this.ctx ??= typeof AudioContext === 'undefined' ? null : new AudioContext();
       if (this.ctx?.state === 'suspended') void this.ctx.resume();
-      const s = synth();
-      // An empty line said in the press lets the device's voice speak outside one.
-      if (s && !this.spoken) { this.spoken = true; const u = new SpeechSynthesisUtterance(''); u.volume = 0; s.speak(u); }
     } catch { this.ctx = null; }
   }
-  private clip(id: string) {
-    let c = this.clips.get(id);
+  private clip(key: string, bytes: () => Promise<ArrayBuffer | null>) {
+    let c = this.clips.get(key);
     if (!c) {
       c = (async () => {
-        const url = await this.load(id);
-        if (!url || !this.ctx) return null;
-        return this.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        const data = await bytes();
+        return data && this.ctx ? this.ctx.decodeAudioData(data) : null;
       })().catch(() => null);
-      this.clips.set(id, c);
+      this.clips.set(key, c);
       // One that didn't arrive is asked for again next time.
-      void c.then((b) => { if (!b) this.clips.delete(id); });
+      void c.then((b) => { if (!b) this.clips.delete(key); });
     }
     return c;
   }
-  /** Fetches recordings before they are needed. */
-  prepare(texts: string[]) { if (this.ctx) for (const t of texts) { const s = soundOf(this.sounds, t); if (s) void this.clip(s.audioId); } }
+  private recording(id: string) { return this.clip(id, async () => { const url = await this.load(id); return url ? (await fetch(url)).arrayBuffer() : null; }); }
+  private voice(text: string, now: boolean) {
+    return this.clip('say ' + sayOf(text), async () => { const got = await soundFor(this.toSay(text), { now }); return 'bytes' in got ? got.bytes.slice().buffer : null; });
+  }
+  /** Fetches what will be said before it is needed. */
+  prepare(texts: string[]) { if (this.ctx) for (const t of texts) { const s = soundOf(this.sounds, t); void (s ? this.recording(s.audioId) : sayOf(t) && this.voice(t, false)); } }
 
-  /** Says it, instead of anything still being said. Done when it has been said, or stopped. rate: 0.8 is a little slower. */
-  async play(text: string, rate = 1): Promise<Heard> {
+  /** Says it, instead of anything still being said. Done when it has been said, or stopped. rate: 0.8 is a little
+   *  slower. started: it has arrived and begins now. */
+  async play(text: string, rate = 1, started?: () => void): Promise<Heard> {
     this.stop();
     if (!this.on || !sayOf(text)) return 'none';
     this.warm();
-    const turn = this.turn, s = soundOf(this.sounds, text), clip = s ? await this.clip(s.audioId) : null;
+    const turn = this.turn, s = soundOf(this.sounds, text);
+    // A recording that can't be reached is said by the AI voice.
+    const own = s ? await this.recording(s.audioId) : null;
     if (turn !== this.turn) return 'none';
-    if (clip && this.ctx) {
-      const node = this.ctx.createBufferSource();
-      node.buffer = clip; node.playbackRate.value = rate; node.connect(this.ctx.destination);
-      await this.until((clip.duration / rate) * 1000 + 400, (done) => { node.onended = done; node.start(); }, () => { try { node.stop(); } catch { /* it had ended */ } });
-      return 'recording';
-    }
-    return (await this.device(sayOf(text), rate)) ? 'device' : 'none';
-  }
-  private async device(text: string, rate: number) {
-    const voice = deviceVoice(this.lang), s = synth();
-    if (!s || !voice) return false;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = voice.lang; u.rate = 0.9 * rate;
-    try { u.voice = voice; } catch { /* a voice this browser can't use: its default voice reads instead */ }
-    let ok = true;
-    // Some browsers never say that they have finished.
-    await this.until(1600 + text.length * 130, (done) => { u.onend = done; u.onerror = () => { ok = false; done(); }; s.speak(u); }, () => s.cancel());
-    return ok;
+    const clip = own ?? await Promise.race([this.voice(text, true), new Promise<null>((late) => window.setTimeout(() => late(null), PATIENCE))]);
+    if (turn !== this.turn || !clip || !this.ctx) return 'none';
+    const node = this.ctx.createBufferSource();
+    node.buffer = clip; node.playbackRate.value = rate; node.connect(this.ctx.destination);
+    started?.();
+    await this.until((clip.duration / rate) * 1000 + 400, (done) => { node.onended = done; node.start(); }, () => { try { node.stop(); } catch { /* it had ended */ } });
+    return own ? 'recording' : 'voice';
   }
   private until(most: number, start: (done: () => void) => void, halt: () => void) {
     return new Promise<void>((resolve) => {

@@ -23,7 +23,7 @@ import '../lessons/examLesson.css';
 import '../lessons/themeLayers.css';
 import '../lessons/density.css';
 import './player.css';
-import { withFiles } from './files';
+import { fileAt, withFiles } from './files';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { equationCss } from '../collab/math/equationCss';
 import { ActivityHalfContext } from '../communicative/wayContext';
@@ -315,6 +315,7 @@ document.head.append(eq);
 
 const data = JSON.parse(document.getElementById('offline-data')!.textContent!) as OfflinePackage;
 window.__eltGames = data.games;
+window.__eltVoice = (key) => { const at = data.voices?.[key]; return at ? fileAt(at) : ''; };
 if (data.terms) speakAs(data.terms);
 if (data.training) knowClassKind('offline:lesson', 'training');
 createRoot(document.getElementById('root')!).render(<MemoryRouter><Player data={data} /></MemoryRouter>);

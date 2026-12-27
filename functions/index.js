@@ -69,6 +69,7 @@ export { resourceLessonLive } from './resource-hub/live.js';
 export { lessonSession, tidyLessonSessions } from './resource-hub/session-endpoints.js';
 export { recordingLyrics, recordingSong, recordingSongResult, recordingSongLesson } from './songs/index.js';
 export { recordingSpeech, recordingTranscript, recordingVoiceOptions } from './speech/index.js';
+export { spokenWords } from './speech/spoken-words-call.js';
 export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { pronunciationSuggest, pronunciationTry } from './pronunciation/index.js';

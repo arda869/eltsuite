@@ -14,16 +14,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The browser journeys, a quarter on each of four machines: one machine doing all of them slowed down until
-  # journeys ran out of time. Every journey still runs once, and all four must pass before anything goes live.
+  # The browser journeys, a sixth on each of six machines: one machine doing all of them slowed down until
+  # journeys ran out of time. Every journey still runs once, and all six must pass before anything goes live.
   smoke:
-    name: Smoke and accessibility tests (${{ matrix.lane }} of 4)
+    name: Smoke and accessibility tests (${{ matrix.lane }} of 6)
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        lane: [1, 2, 3, 4]
+        lane: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -42,7 +42,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Smoke and accessibility tests
         env:
-          SMOKE_LANE: ${{ matrix.lane }}/4
+          SMOKE_LANE: ${{ matrix.lane }}/6
         run: |
           set +e
           npm run a11y 2>&1 | tee "$RUNNER_TEMP/smoke.log"
@@ -55,7 +55,7 @@ jobs:
       - name: Every game played with only the keyboard (Firebase simulated)
         timeout-minutes: 20
         run: |
-          case ${{ matrix.lane }} in 1) only=choose,move,type;; 2) only=tap,table,page,plain;; 3) only=lesson,adult;; 4) only=young;; esac
+          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap,table;; 3) only=lesson,adult;; 4) only=young;; 5) only=move,type;; 6) only=page,plain;; esac
           ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   deploy:
@@ -76,7 +76,7 @@ jobs:
       - name: Lesson AI checks
         run: node --test test/ai/*.test.mjs test/survey-integrity.mjs
       - name: Copies, sharing, menus, sounds and PDFs keep working
-        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs
+        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/communicative-same-card.test.mjs test/copy-file.test.mjs test/days.test.mjs test/due-late.test.mjs test/drafts.test.mjs test/schwa.test.mjs test/kept-places.test.mjs test/mark-keeping.test.mjs test/steady-keys.test.mjs test/task-merge.test.mjs test/folder-access.test.mjs test/items-on-paper.test.mjs test/lesson-elements.test.mjs test/live-place.test.mjs test/live-start-again.test.mjs test/menu-words.test.mjs test/new-ids.test.mjs test/on-its-way.test.mjs test/paste-after.test.mjs test/pdf-export.test.mjs test/practice-shared.test.mjs test/question-pack.test.mjs test/session-series.test.mjs test/shared-picks.test.mjs test/sound-versions.test.mjs test/task-renderer.test.mjs test/upload-plan.test.mjs test/files-ahead.test.mjs test/fix-words.test.mjs test/motion-times.test.mjs test/pdf-answers.test.mjs test/training-parts.test.mjs test/touch.test.mjs test/recording-keeper.test.mjs test/minigame-samples.test.mjs test/digest-files.test.mjs test/minigame-feel.test.mjs
       - name: Recording and speaking checks
         run: node --test test/speech/*.test.mjs
       - name: Push registration and delivery regression checks
@@ -124,7 +124,7 @@ jobs:
       - name: Recording a lesson, off until it is turned on
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
       - name: Class recording script privacy, QR access and migration
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-ordinary-media-script-privacy "node test/media-script-access.mjs && node test/deleted-recording-tracks.mjs && node test/lesson-code-access.mjs && node test/minigame-link-access.mjs && node test/spoken-words-access.mjs"
       - name: Learner discussion timeline and access
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-learning-timeline "node functions/test/learner-discussion-timeline.mjs"
       - name: Live classroom security boundaries
@@ -278,6 +278,8 @@ jobs:
         run: node test/offline-lesson-ui.mjs
       - name: Downloaded offline game, played to the end with no network (Firebase simulated)
         run: node test/offline-game-ui.mjs
+      - name: The AI voice in lessons, and Read aloud
+        run: node test/ai-voice-ui.mjs && node test/read-aloud-ui.mjs
       - name: Audio script visibility journey (Firebase simulated)
         run: node test/audio-script-ui.mjs
 
@@ -336,7 +338,7 @@ jobs:
           set -o pipefail
           # Google sometimes refuses one of many updates for a moment (its quota for a minute). One more go sends the same functions again.
           send() {
-            npx --yes firebase-tools@14 deploy --only functions:saveSuggestions,functions:deletedComment,functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:renameLearner,functions:moveLearner,functions:deleteClass,functions:deleteConversation,functions:startChat,functions:voiceNoteWritten,functions:voiceNoteWords,functions:lessonOpenedOrClosed,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:emailMaterial,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:openClassNotebook,functions:notebookLessonChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:convertVideo,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:askSchwa,functions:flashcardDrafts,functions:lessonPlanDraft,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:writingFeedback,functions:pronunciationSuggest,functions:pronunciationTry,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes,functions:minigameLink,functions:minigamePlay,functions:tidyMinigames,functions:mediaPage,functions:recordingBinned,functions:lessonRecording,functions:lessonSession,functions:tidyLessonSessions --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
+            npx --yes firebase-tools@14 deploy --only functions:saveSuggestions,functions:deletedComment,functions:deleteAccount,functions:finishAccountDeletion,functions:retryAccountDeletions,functions:deleteLearnerIdentity,functions:renameLearner,functions:moveLearner,functions:deleteClass,functions:deleteConversation,functions:startChat,functions:voiceNoteWritten,functions:voiceNoteWords,functions:spokenWords,functions:lessonOpenedOrClosed,functions:resolveLearnerSignIn,functions:requestInvitation,functions:requestAccountEmail,functions:deliverAccountEmail,functions:retryAccountEmails,functions:cleanAccountEmailJobs,functions:emailMaterial,functions:startCallRoom,functions:endCallRoom,functions:quizShow,functions:communicativeActivity,functions:recordResourceHubMetric,functions:resourceLessonLive,functions:classroomGameDraft,functions:appliedLinguistics,functions:appliedLinguisticsAnalysis,functions:observeLearnerResponses,functions:checkSubTask,functions:assessTask,functions:manageExam,functions:submitAnonymousSurvey,functions:resubmitCorrection,functions:claimLiveClass,functions:classTeachingAccessChanged,functions:openClassNotebook,functions:notebookLessonChanged,functions:buildLearningReport,functions:reportEndedLesson,functions:reportInactiveLessons,functions:briefImage,functions:adminAiUsage,functions:adminAiCosts,functions:adminAiRoutingLab,functions:recoverAiCosts,functions:videoStudio,functions:convertVideo,functions:refreshVideoJobs,functions:prepareLessonMedia,functions:lessonAssistant,functions:paperInstruction,functions:askSchwa,functions:flashcardDrafts,functions:lessonPlanDraft,functions:sendUnreadMessageSummaries,functions:sendPendingInvitations,functions:teachingDefinition,functions:recordingSpeech,functions:recordingTranscript,functions:recordingDialogue,functions:recordingLyrics,functions:recordingSong,functions:recordingSongResult,functions:recordingSongLesson,functions:speakingTask,functions:writingFeedback,functions:pronunciationSuggest,functions:pronunciationTry,functions:closeSpeakingAtDeadline,functions:makeLessonCode,functions:lessonCode,functions:clearLessonCodes,functions:minigameLink,functions:minigamePlay,functions:tidyMinigames,functions:mediaPage,functions:recordingBinned,functions:lessonRecording,functions:lessonSession,functions:tidyLessonSessions --project lesson-lit --non-interactive --force 2>&1 | tee "$RUNNER_TEMP/assistant-deploy.log"
           }
           send || { echo '::warning::Some functions were not updated. Trying once more in two minutes.'; sleep 120; send; }
           grep -q 'Deploy complete!' "$RUNNER_TEMP/assistant-deploy.log" || { echo '::error::Firebase did not confirm the assistant deployment completed.'; exit 1; }

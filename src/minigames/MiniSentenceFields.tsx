@@ -25,7 +25,7 @@ export function MiniSentenceNotes({ game }: { game: MiniGame }) {
 }
 
 /** space: where the game's media are kept (media.ts): a class's id, "user:…", "share:…" or "doc:…". With it, each
- * sentence can have a recording; without one the device's own voice reads it. */
+ * sentence can have a recording; without one the AI voice reads it. */
 export function MiniSentenceFields({ game, onChange, space }: { game: MiniGame; onChange: (g: MiniGame) => void; space?: string }) {
   const id = useId(), s = game.settings;
   if (!isSentenceGame(game.game)) return null;

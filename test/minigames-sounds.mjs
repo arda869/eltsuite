@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { HEARD } from './heard.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 // Sound safari, Stress drums and Hot potato, played on the page made for it (minigames.html): each in its world and
@@ -15,7 +16,7 @@ let errors = [];
 const open = async (query, { plain = false, size = [900, 700], ctx, calm = false } = {}) => {
   const c = ctx ?? await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await c.newPage();
   p.setDefaultTimeout(WAIT); p.on('pageerror', (e) => errors.push(e.message));
-  // The plainest drawing: these are journeys, not pictures. A browser here has no voice of its own.
+  // The plainest drawing: these are journeys, not pictures.
   await p.addInitScript((x) => { window.__miniQuality = 0; if (x) window.__miniPlain = true; }, plain);
   await p.goto(`${base}/test/minigames.html?${query}`); return p;
 };
@@ -60,8 +61,12 @@ const journeys = {
     await p.getByRole('button', { name: 'Show the word again' }).click(); await plateIs(p, 'ship');
     await p.getByRole('button', { name: 'Turn sound on' }).click(); await plateIs(p, 'Which word do you hear?');
     await p.getByRole('button', { name: 'Turn sound off' }).click(); await plateIs(p, 'This game needs sound.');
-    // No recording, and a device with no voice: the word is shown for a moment, by itself.
-    const q = await open('game=safari&words=ship:sheep|cup:cap'); await play(q); await plateIs(q, 'ship'); await plateIs(q, 'Find the word you saw.');
+    // No recording: the AI voice says it, told what it mustn't be taken for.
+    const q = await open('game=safari&words=ship:sheep|cup:cap'); await q.evaluate(HEARD); await play(q); await plateIs(q, 'Which word do you hear?');
+    await until(q, async () => (await q.evaluate(() => window.__spoken[0]?.[0])) === 'ship', 'the AI voice to say it');
+    same(await q.evaluate(() => window.__spokenWords.find((x) => x.text === 'ship').against), ['sheep'], 'What it is heard beside');
+    // The sound can't be had: the word is shown for a moment, by itself, so nobody loses a try for it.
+    await q.evaluate(() => localStorage.setItem('mockSpoken', 'down')); const r = await open('game=safari&words=ship:sheep|cup:cap', { ctx: q.context() }); await play(r); await plateIs(r, 'ship'); await plateIs(r, 'Find the word you saw.');
   },
   'Stress drums: tap the beats': async () => {
     const p = await open(DRUMS); await play(p); await plateIs(p, 'banana');
@@ -198,9 +203,9 @@ const journeys = {
     await p.getByText('Put the strong syllable in capitals.').waitFor();
     await p.getByRole('button', { name: 'Fill in the syllables of 3 words' }).click(); await p.getByText('We don’t know “zzyzx”.').waitFor();
     same(await items(), ['ba-NA-na', 'pho-TO-gra-pher', '', 'cat', 'wa-ter'], 'The syllables');
-    await p.getByText('No recordings yet.').waitFor(); await axe(p, 'The settings of Stress drums');
+    await p.getByText('Our AI voice says each word.', { exact: false }).waitFor(); await axe(p, 'The settings of Stress drums');
     const calls = () => p.evaluate(() => Number(localStorage.mockVoiceCallCount ?? 0)), before = await calls();
-    await p.getByRole('button', { name: 'Make recordings with our voices' }).click(); await p.getByRole('combobox', { name: 'Voice' }).or(p.getByLabel('Voice', { exact: true })).first().waitFor();
+    await p.getByRole('button', { name: 'Choose another voice' }).click(); await p.getByRole('combobox', { name: 'Voice' }).or(p.getByLabel('Voice', { exact: true })).first().waitFor();
     if (await calls() !== before) throw Error('Nothing is made before the teacher asks.');
     await p.getByRole('button', { name: /Make 5 recordings/ }).click(); await p.getByText('All 5 words have a recording.').waitFor();
     const sounds = await p.evaluate(() => window.miniGame.sounds); same(sounds.map((s) => s.say), ['banana', 'photographer', 'zzyzx', 'cat', 'water'], 'The recordings'); if (await calls() !== before + 5) throw Error('Each word is made once.');
@@ -229,7 +234,7 @@ const journeys = {
     if (process.env.SHOTS) await t.screenshot({ path: process.env.SHOTS + '/lesson-drums.png' });
     await win.getByRole('button', { name: 'Fill in the syllables of 1 word' }).click();
     await until(t, async () => /pho-TO-gra-pher/i.test(await kept('m-drums') ?? ''), 'the syllables to be kept with the task');
-    await win.getByRole('button', { name: 'Record 2 words' }).or(win.getByText('device', { exact: false })).first().waitFor();
+    await win.getByRole('button', { name: 'Record 2 words' }).or(win.getByText('Our AI voice says each word.', { exact: false })).first().waitFor();
     // A learner plays Hot potato alone; the round and its passes are kept with their answers, with no score.
     const a = await ctx.newPage(); a.setDefaultTimeout(WAIT * 2); a.on('pageerror', (e) => errors.push(e.message));
     await a.goto(`${base}/learn/${d.itemId}?as=Mia`);

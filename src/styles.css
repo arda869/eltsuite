@@ -1638,7 +1638,7 @@ body:has(.dock-bar .dock-win, .dock-faces) .toasts { top: calc(var(--suite-heade
 .teach-view [data-qid] { cursor: pointer; border-radius: 6px; transition: background var(--t-show) var(--e-move); }
 .teach-view [data-qid]:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent); }
 .teach-view input, .teach-view textarea, .teach-view select, .teach-view .opt, .teach-view [data-qid] button { pointer-events: none; }
-.teach-view .pk button, .teach-view .bd button, .teach-view .bd textarea, .teach-view .bd input, .teach-view .lesson-link, .teach-view .ipa-play, .teach-view .def-trigger { pointer-events: auto; }
+.teach-view .pk button, .teach-view .bd button, .teach-view .bd textarea, .teach-view .bd input, .teach-view .lesson-link, .teach-view .ipa-play, .teach-view .def-trigger, .teach-view [data-qid] :is(.pq-play, .pq-say):enabled { pointer-events: auto; }
 /* Collapsible side panels */
 .center-col { position: relative; }
 .panel-toggles { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
@@ -2783,6 +2783,7 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .pq-dict-exp .missed-word { color: var(--right); font-weight: 600; }
 .pq-pairs { display: flex; flex-direction: column; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .pq-pair-row { display: flex; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; flex-wrap: wrap; }
+.pq-nosound { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font: 13px/1.4 var(--sans); }
 .pq-say { color: var(--accent-text); }
 .pq-cw-wrap { display: flex; gap: calc(22px * var(--dn-space, 1)) 22px; flex-wrap: wrap; align-items: flex-start; }
 .pq-cw-grid, .pq-ws-grid { display: grid; gap: 2px; --cw-cell: 32px; }

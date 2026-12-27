@@ -1,4 +1,4 @@
-import { inWords, spoken } from '../../functions/emoji/teaching.js';
+import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useRef, useState } from 'react';
 import { listOf } from './refs';
 import { headList, listNodes, ListView } from './word/ListView';
@@ -9,7 +9,7 @@ import { onlySuggests } from './suggest';
 import { ParagraphFlow } from './paragraphFlow';
 
 // What Word has that Collab didn't: superscript and subscript, footnotes, a table of contents,
-// change case, bigger and smaller text, and reading aloud. Downloads and printing handle each
+// change case, and bigger and smaller text. Downloads and printing handle each
 // (see export.ts).
 
 // ---------------------------------------------------------------------------------- superscript, subscript
@@ -165,22 +165,6 @@ export function stepTextSize(editor: Editor, dir: 1 | -1, base = 11) {
   const next = dir > 0 ? SIZES.find((s) => s > now) ?? 96 : [...SIZES].reverse().find((s) => s < now) ?? 6;
   return editor.chain().focus().setMark('fontStyle', { ...editor.getAttributes('fontStyle'), pt: next }).run();
 }
-
-// ---------------------------------------------------------------------------------- read aloud
-// The selection (or the document from the cursor) read by the device's own voice. Nothing is sent anywhere.
-export function readAloud(editor: Editor): boolean {
-  const synth = window.speechSynthesis;
-  if (!synth) return false;
-  if (synth.speaking) { synth.cancel(); return true; }
-  const { from, to, empty } = editor.state.selection;
-  const text = editor.state.doc.textBetween(empty ? from : from, empty ? editor.state.doc.content.size : to, '\n', ' ').trim();
-  if (!text) return false;
-  const say = new SpeechSynthesisUtterance(spoken(text));
-  say.lang = 'en-GB';
-  synth.speak(say);
-  return true;
-}
-export const isReading = () => !!window.speechSynthesis?.speaking;
 
 // The document's words as a .txt file.
 export function downloadText(text: string, title: string) {

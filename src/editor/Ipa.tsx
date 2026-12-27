@@ -1,13 +1,17 @@
 import { justPasted } from './justPasted';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { updateKeep } from './keepSelected';
 import { elementAct, registerElement, useElementAct, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PSeg } from './ElementPanel';
 import { usePopPos } from './usePopPos';
 import { useEditorClass } from './context';
-import { MAX_AUDIO_BYTES, playAudio, saveAudio, speak } from '../lib/media';
+import { SayButton } from '../components/SayButton';
+import { usePrepare, WRITING, type ToSay } from '../lib/aiVoice';
+import { useSay } from '../lib/useSay';
+import { ipaSays } from '../lib/sayWhat';
+import { MAX_AUDIO_BYTES, playAudio, saveAudio } from '../lib/media';
 
 // IPA transcription shown like a dictionary entry: grey, between slashes.
 // The symbol picker follows the layout of Adrian Underhill's phonemic chart.
@@ -57,9 +61,15 @@ const SPEAKER = (
   </svg>
 );
 
-export function playListen(l: Listen, accent: Accent) {
-  if (l.mode === 'voice' && l.say?.trim()) speak(l.say, accent);
-  if (l.mode === 'audio' && l.audioId && l.classId) playAudio(l.classId, l.audioId);
+function IpaPlay({ say, own, children }: { say: ToSay; own?: () => void; children: ReactNode }) {
+  const { now, press, stop } = useSay();
+  usePrepare([say], { on: !own });
+  return (
+    <button type="button" className={'ipa ipa-play' + (now === 'getting' ? ' is-getting' : '')} lang="en-fonipa" title="Listen" aria-busy={now === 'getting' || undefined} onClick={() => (own ? own() : now ? stop() : void press(say))}>
+      {children}
+      {now === 'getting' ? <span className="ipa-spk say-wait" aria-hidden="true" /> : SPEAKER}
+    </button>
+  );
 }
 
 export function IpaText({ text, accent, showAccent, listen }: { text: string; accent: Accent; showAccent?: boolean; listen?: Listen }) {
@@ -77,10 +87,7 @@ export function IpaText({ text, accent, showAccent, listen }: { text: string; ac
       </span>
     );
   return (
-    <button type="button" className="ipa ipa-play" lang="en-fonipa" title="Listen" onClick={() => playListen(listen!, accent)}>
-      {inner}
-      {SPEAKER}
-    </button>
+    <IpaPlay say={ipaSays(listen!.say ?? '', text, accent)} own={listen!.mode === 'audio' ? () => void (listen!.classId && playAudio(listen!.classId, listen!.audioId!)) : undefined}>{inner}</IpaPlay>
   );
 }
 
@@ -285,7 +292,8 @@ function IpaPanel({ editor, node, pos, update }: ElementProps) {
   const accent = (node.attrs.accent ?? 'RP') as Accent;
   const listen = (node.attrs.listen ?? 'off') as Listen['mode'];
   const say: string = node.attrs.say ?? '';
-  // The word just before the IPA, used as the default for the computer voice.
+  usePrepare([listen === 'voice' ? ipaSays(say, String(node.attrs.text ?? ''), accent) : null], { wait: WRITING });
+  // The word just before the IPA, used as the default for the AI voice.
   const wordBefore = () => {
     const $p = editor.state.doc.resolve(pos);
     const before = $p.parent.textBetween(0, $p.parentOffset, ' ', ' ').trim();
@@ -299,15 +307,13 @@ function IpaPanel({ editor, node, pos, update }: ElementProps) {
           <PSeg
             label="Learners can listen"
             value={listen}
-            options={[['off', 'Off'], ['voice', 'Computer voice'], ...(classId ? ([['audio', 'My recording']] as const) : [])] as [Listen['mode'], string][]}
+            options={[['off', 'Off'], ['voice', 'AI voice'], ...(classId ? ([['audio', 'My recording']] as const) : [])] as [Listen['mode'], string][]}
             set={(k) => update({ listen: k, ...(k === 'voice' && !say ? { say: wordBefore() } : {}) })}
           />
           {listen === 'voice' && (
             <>
               <PField label="The word or phrase to say" value={say} placeholder="The word or phrase to say" set={(v) => update({ say: v })} />
-              <button type="button" className="btn small-btn" disabled={!say.trim()} onClick={() => speak(say, accent)}>
-                Try it
-              </button>
+              <SayButton className="btn small-btn" icon={12} disabled={!say.trim()} what={ipaSays(say, String(node.attrs.text ?? ''), accent)}>Try it</SayButton>
             </>
           )}
           {listen === 'audio' && <Recorder classId={classId} audioId={node.attrs.audioId || undefined} accent={accent} onSaved={(id) => update({ audioId: id })} />}
@@ -380,9 +386,7 @@ export function IpaField({ value, onChange, word }: { value: string; onChange: (
           Symbols
         </button>
         {word?.trim() && (
-          <button type="button" className="btn small-btn" onClick={() => speak(word, accent)} data-tip={`Hear “${word}” (${accentLabel(accent)})`}>
-            {SPEAKER} Listen
-          </button>
+          <SayButton className="btn small-btn" icon={12} what={ipaSays(word, bare, accent)} data-tip={`Hear “${word}” (${accentLabel(accent)})`}>Listen</SayButton>
         )}
       </span>
       {chart && (

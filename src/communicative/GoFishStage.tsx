@@ -4,13 +4,14 @@ import { canDraw } from '../lib/canDraw';
 import { zoomOf } from '../lib/zoom';
 import { canHear } from '../lib/hear';
 import { firstLetters } from '../lib/nounPhrase';
-import { loadFrom, SayAloud } from '../lib/sayAloud';
+import { usePrepare } from '../lib/aiVoice';
+import { linesToSay, loadFrom, SayAloud } from '../lib/sayAloud';
 import { namesFor } from '../lib/otherNames';
 import { heardOf, matchSpoken, saidWell, yesOrNo } from '../lib/spokenMatch';
 import { computerNumber } from './computerPlayer';
 import { FishBack, FishCard, fishOthers, FishPicture, FishSheet } from './FishCard';
 import { fishArt } from './fishPictures';
-import { FISH_HERE, FISH_WAIT, FISH_WHAT, FISH_WIN, fishMover, fishNames, fishNeeds, fishPlease, fishQuestion, fishQuestions, fishSetOf, fishWords, seatById, seatOf, type FishSeat, type FishState } from './goFish';
+import { FISH_HERE, FISH_WAIT, FISH_WHAT, FISH_WIN, fishMover, fishNames, fishNeeds, fishPlease, fishQuestion, fishQuestions, fishSetOf, fishSpoken, fishWords, seatById, seatOf, type FishSeat, type FishState } from './goFish';
 import type { ActivityConfig, ActivityItem } from './model';
 import { firstName, playerColour, PlayerPiece, usePinned } from './players';
 import type { ActivityAction, ActivityState } from './state';
@@ -84,6 +85,7 @@ export function GoFish({ c, s, selfId, teacher, canAct, send, classId, colours, 
   const aloud = useRef<SayAloud | null>(null), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), spoken = useRef(key);
   useEffect(() => { if (!alone || !drive) return; aloud.current = new SayAloud(c.settings.sounds, loadFrom(classId)); return () => { aloud.current?.close(); aloud.current = null; }; }, [alone, drive, classId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (aloud.current) { aloud.current.lines = c.settings.sounds; aloud.current.on = soundOn; if (!soundOn) aloud.current.stop(); } }, [c.settings.sounds, soundOn, alone]);
+  usePrepare(alone && drive ? linesToSay(c.settings.sounds, fishSpoken(c), f!.seats.filter(x => x.computer).length) : [], { on: soundOn });
   // What has just been said, by which seat.
   const line = useMemo((): { by: string; text: string } | null => {
     if (!f) return null;

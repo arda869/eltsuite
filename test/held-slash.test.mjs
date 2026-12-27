@@ -105,3 +105,15 @@ test('the sentence written since is kept when a later “/” is closed', () => 
   const gone = slashToClear({ from: 5, to: 9 }, text.length, text.length + 1);
   assert.equal(textOf(state.apply(state.tr.delete(gone.from, gone.to))), 'She goes / to school every day. ');
 });
+
+test('An editor that has just closed is left alone: nothing is added to it, and letting go does nothing', async () => {
+  const { build } = await import('esbuild');
+  // Only this file: the rest of the editor isn't needed, and is left out.
+  const alone = { name: 'alone', setup(b) { b.onResolve({ filter: /^\./ }, (a) => (a.kind === 'entry-point' || /fromWords|heldSlash/.test(a.path) ? null : { path: a.path, namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = {};', loader: 'js' })); } };
+  const out = await build({ stdin: { contents: "export { holdWordsForSlash } from './src/editor/fromWords.ts';", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node', plugins: [alone] });
+  const { holdWordsForSlash } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+  let added = 0;
+  const letGo = holdWordsForSlash({ isDestroyed: true, registerPlugin: () => { added++; throw new Error('the view is gone'); }, unregisterPlugin: () => { added++; } });
+  letGo();
+  assert.equal(added, 0);
+});

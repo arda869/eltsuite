@@ -10,7 +10,10 @@ import { useEditorClass } from './context';
 import { PIC_SIZES } from './Picture';
 import { Several } from './Several';
 import { usePackWriting } from './packWriting';
-import { speak } from '../lib/media';
+import { usePrepare, WRITING, type ToSay } from '../lib/aiVoice';
+import { sayOrTell } from '../lib/useSay';
+import { SayButton } from '../components/SayButton';
+import { dictationSays, pairSays } from '../lib/sayWhat';
 import { bareWord as bare, layoutCrossword, newPackData, tokenise, wordsAt, type PackKind } from '../lib/pack';
 import { layoutSnake } from '../lib/snake';
 import { pairedCrosswordFromWords } from '../communicative/TeamGameSettings';
@@ -89,10 +92,12 @@ function Speaking(f: Form) {
 }
 
 function Dictation({ d, set }: Form) {
+  const says: ToSay = dictationSays(d, d.sentence);
+  usePrepare([says], { wait: WRITING });
   return (
     <>
       <PField area rows={3} label="What they hear and type" aria="The sentence learners will hear and type." value={d.sentence ?? ''} set={(v) => set({ sentence: v })} placeholder="The river had already flooded twice that winter." />
-      <button type="button" className="btn small-btn el-wide" disabled={!String(d.sentence ?? '').trim()} onClick={() => speak(d.sentence ?? '', said(d.accent))}>Listen to it</button>
+      <SayButton className="btn small-btn el-wide" disabled={!String(d.sentence ?? '').trim()} what={says}>Listen to it</SayButton>
       <PSeg label="Accent" value={said(d.accent)} options={ACCENTS} set={(v) => set({ accent: v })} />
       <PSeg label="Times they can listen" value={String(d.replays ?? 2)} options={[['1', '1'], ['2', '2'], ['3', '3'], ['5', '5'], ['99', 'No limit']]} set={(v) => set({ replays: Number(v) })} />
     </>
@@ -223,6 +228,7 @@ function Matching(f: Form) {
 function Pairs({ d, set }: Form) {
   const items: { say: string; options: string[] }[] = d.items ?? [];
   const put = (i: number, p: Data) => set({ items: items.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+  usePrepare(items.filter((it) => it.say?.trim() && (it.options ?? []).length > 1).map((it) => pairSays(d, it)), { wait: WRITING });
   return (
     <>
       <PRows label="Words that sound alike, and the one they hear" add="Add a pair" onAdd={() => set({ items: [...items, { say: '', options: [] }] })}>
@@ -230,7 +236,7 @@ function Pairs({ d, set }: Form) {
           <PRow key={i} n={i + 1} name="pair" fixed={items.length <= 1} onRemove={() => set({ items: items.filter((_, k) => k !== i) })}>
             <span className="el-pair">
               <Several label={`Pair ${i + 1}`} value={it.options ?? []} placeholder="ship, sheep" set={(v) => put(i, { options: v, say: v.includes(it.say) ? it.say : v[0] ?? '' })} />
-              {(it.options ?? []).length > 0 && <span className="el-letters" role="radiogroup" aria-label={`The word they hear in pair ${i + 1}`}>{it.options.map((o, k) => <button key={k} type="button" role="radio" tabIndex={-1} aria-checked={it.say === o} className={it.say === o ? 'on' : ''} onClick={() => { put(i, { say: o }); speak(o, said(d.accent)); }}>{o}</button>)}</span>}
+              {(it.options ?? []).length > 0 && <span className="el-letters" role="radiogroup" aria-label={`The word they hear in pair ${i + 1}`}>{it.options.map((o, k) => <button key={k} type="button" role="radio" tabIndex={-1} aria-checked={it.say === o} className={it.say === o ? 'on' : ''} onClick={() => { put(i, { say: o }); void sayOrTell(pairSays(d, { say: o, options: it.options })); }}>{o}</button>)}</span>}
             </span>
           </PRow>
         ))}

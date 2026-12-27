@@ -40,6 +40,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   await clearChecks(db, classId, uid);
   await clearVoices(db, classId, uid);
   await clearLeftClasses(db, profile, uid);
+  await db.doc(`spokenWordUse/${uid}`).delete();
   return { deleted: true };
 }
 

@@ -684,6 +684,28 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const current=(await getDoc(ref)).data()??{};
     return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1'}};
   }
+  // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
+  // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
+  // sound takes. window.__spokenWords lists what was asked for.
+  if (name === 'spokenWords') {
+    const how = localStorage.getItem('mockSpoken') ?? '';
+    ((window as any).__spokenWords ??= []).push(...d.items.map((i: any) => ({ ...i, action: d.action, ...(d.code ? { code: d.code } : {}) })));
+    if (d.action === 'look' && how) return { data: { sounds: d.items.map(() => ({})) } };
+    if (/^\d+$/.test(how)) await new Promise((r) => setTimeout(r, Number(how)));
+    if (how === 'down') return { data: { sounds: d.items.map(() => ({ why: 'unavailable' })) } };
+    // A quarter of a second, a little longer for each new thing said: its length says which one it is (test/heard.mjs).
+    const saidBy: any[] = ((window as any).__saidBy ??= []);
+    const tone = (item: any) => {
+      const key = JSON.stringify(item); let at = saidBy.findIndex((x) => x && JSON.stringify(x) === key);
+      if (at < 0) { at = Math.max(1000, saidBy.length); saidBy[at] = item; }
+      const n = at * 4, wav = new DataView(new ArrayBuffer(44 + n * 2)), word = (p: number, w: string) => [...w].forEach((c, i) => wav.setUint8(p + i, c.charCodeAt(0)));
+      word(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); word(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 16000, true); wav.setUint32(28, 32000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); word(36, 'data'); wav.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) wav.setInt16(44 + i * 2, Math.sin(i / 6) * 3000, true);
+      let bytes = ''; for (const b of new Uint8Array(wav.buffer)) bytes += String.fromCharCode(b);
+      return btoa(bytes);
+    };
+    return { data: { sounds: d.items.map((i: any) => ({ sound: tone(i) })) } };
+  }
   if (name === 'recordingVoiceOptions') {
     if (localStorage.getItem('mockVoiceOptionsError')) throw Error('Voice catalogue temporarily unavailable.');
     const model = localStorage.getItem('mockSpeechModel') || 'gpt-realtime-2.1-mini';

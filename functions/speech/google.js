@@ -60,7 +60,7 @@ function verifyUsage(data) {
     || (usage.thoughtsTokenCount ?? 0) !== 0 || (usage.cachedContentTokenCount ?? 0) !== 0) throw new GenerationError('usage');
 }
 
-export async function generateGoogleSpeech(request, { model, fetchImpl = trackedFetch, tokenProvider = googleAccessToken, project, timeout = 70000 } = {}) {
+export async function generateGoogleSpeech(request, { model, action = 'recording_speech', fetchImpl = trackedFetch, tokenProvider = googleAccessToken, project, timeout = 70000 } = {}) {
   try {
     const body = googleSpeechBody(model, request);
     // UTF-8 bytes conservatively bound text tokens for this short utterance.
@@ -78,7 +78,7 @@ export async function generateGoogleSpeech(request, { model, fetchImpl = tracked
       response = await fetchImpl(`https://aiplatform.googleapis.com/v1/projects/${projectId}/locations/global/publishers/google/models/${model}:generateContent`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-        costMetadata: { action: 'recording_speech' },
+        costMetadata: { action },
       });
     } catch (error) {
       if (error?.code === 'resource-exhausted') throw error;
