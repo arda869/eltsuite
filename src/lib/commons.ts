@@ -1,9 +1,9 @@
 // Free pictures from Wikimedia Commons, each with its credit line: for the picture window and flashcards.
 
 /** `from`: the service, where a source has several. `by`: who made it, when the credit isn't shown whole. */
-export type WebPic = { from?: string; by?: string; id: string; title: string; thumb: string; url: string; credit: string; w?: number; h?: number; /** What our server needs to fetch it (stock pictures). */ copy?: { from: string; id: string } };
+export type WebPic = { from?: string; by?: string; id: string; title: string; thumb: string; url: string; credit: string; w?: number; h?: number; /** What our server needs to fetch it (stock pictures). */ copy?: { from: string; id: string }; /** A video: how long it is, and a small copy to look at. */ seconds?: number; preview?: string };
 const strip = (h = '') => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-export type PicKind = 'all' | 'photo' | 'drawing';
+export type PicKind = 'all' | 'photo' | 'drawing' | 'video';
 export type Found = { pics: WebPic[]; more: boolean };
 export async function searchPictures(q: string, page = 1, kind: PicKind = 'all'): Promise<Found> {
   const u = new URL('https://commons.wikimedia.org/w/api.php');

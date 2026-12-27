@@ -10447,7 +10447,7 @@ const J = {
     await pexels.locator('.hq-stock-dots code', { hasText: '7f2c' }).waitFor();
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
     await pexels.getByText('Checked on ' + today, { exact: true }).waitFor();
-    await pexels.getByText('Teachers can search it for pictures.', { exact: true }).waitFor();
+    await pexels.getByText('Teachers can search it for pictures and videos.', { exact: true }).waitFor();
     await p.locator('.hq-toast[role="status"]', { hasText: 'The Pexels key works and is saved.' }).waitFor();
     if (await pexels.getByLabel('Pexels key', { exact: true }).count()) throw Error('The field should go once the key is saved');
     if (!(await pexels.locator('.hq-stock-dots').innerText()).includes('••••')) throw Error('A saved key shows as dots');

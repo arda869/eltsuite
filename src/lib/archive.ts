@@ -35,6 +35,7 @@ export type ArchiveItem = {
   way?: Way; // how the AI voices in a recording speak
   script?: ScriptLine[]; // karaoke script for audio and video
   duration?: number;
+  credits?: string[]; // a finished video: a line for each credited picture and video in it
   videoProject?: string; // a finished video: the Media Editor project it was made from
   kept?: boolean; // a recording that keeps itself (src/media/SoundEditor.tsx): usedAt says every time it was picked for something
   usedAt?: number; // when it was last picked from My Files for a lesson or anything else
@@ -524,7 +525,7 @@ export const changedSince = async (classId: string, mediaId: string, opened: Man
 // blob null: the sound is as it was, and only its words, points or name change. expect: the version this one was made
 // from; when another has been kept since, nothing is changed (ChangedElsewhere).
 export class ChangedElsewhere extends Error { constructor() { super('A newer version of this recording has been kept.'); } }
-export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
+export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | null, meta: { title?: string; script: ScriptLine[]; duration: number; stemSource?:StemSource; project?: string; pauses?: PausePoint[]; videoProject?: string; credits?: string[]; way?: Way }, onProgress?: (p: number) => void, opts: { expect?: number; v?: number; tracks?: ArchiveItem['tracks'] } = {}): Promise<string> {
   const bytes = blob && new Uint8Array(await blob.arrayBuffer());
   const parts = bytes ? Math.max(1, Math.ceil(bytes.length / PART)) : 0;
   const places = placesOf(item);
@@ -572,7 +573,7 @@ export async function replaceSound(uid: string, item: ArchiveItem, blob: Blob | 
     for (const { classId, mediaId } of waiting) void drop(classId, pieceIds(mediaId, { parts, first: v }));
     throw e;
   }
-  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
+  const row = { ...(bytes ? { size: Math.round((bytes.length * 4) / 3) } : {}), ...(opts.tracks ? { tracks: opts.tracks } : {}), duration: meta.duration, script: meta.script, ...(meta.videoProject ? { videoProject: meta.videoProject } : {}), ...(meta.credits ? { credits: meta.credits } : {}), ...(meta.way || item.way ? { way: meta.way ?? deleteField() } : {}), updatedAt: Date.now() };
   if (!item.id) return meta.title || item.name;
   // A new name, with a number after it when the folder has that name already. The recording is saved either way.
   if (meta.title && meta.title !== item.name) {
