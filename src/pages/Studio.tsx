@@ -86,7 +86,7 @@ function SavedRecording() {
         if (m.kind === 'link' || m.video) return;
         // Saved with its tracks: open each track again, not the mix.
         let mixOnly = !!m.tracksComing && !m.project;
-        if (mixOnly) setStemWarning('It’s open as one track. What you change is kept as a new recording, and this one stays as it is.');
+        if (mixOnly) setStemWarning('The recording is open as one track. What you change is kept as a new recording, and the first recording stays as it is.');
         const saved = parseProject(m.project ?? (m.aiGenerated ? await lessonTracks(classId, mediaId, m) : undefined));
         if (saved) {
           try {
@@ -119,9 +119,9 @@ function SavedRecording() {
     ? <><h1>We couldn’t open this recording</h1><p>Check your connection and try again.</p></>
     : <><h1>This recording isn’t here any more</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
   if (coming && !manifest) return <div className="studio"><StudioBar title={archived?.name || 'Recording'} classId={classId} done={false} /><main className="dp-msg"><h1>The tracks of this recording are still arriving</h1>
-    <p>They’re coming from the browser it was made in. It opens here by itself when they’re all here.</p>
-    <p>If you don’t want to wait, open it as one track. What you change is then kept as a new recording, and this one stays as it is.</p>
-    <button type="button" className="btn" onClick={() => { setComing(false); setAsOne(true); }}>Open it as one track</button></main></div>;
+    <p>The tracks are coming from the browser the recording was made in. The recording opens here by itself when every track has arrived.</p>
+    <p>If you don’t want to wait, open the recording as one track. What you change is then kept as a new recording, and the first recording stays as it is.</p>
+    <button type="button" className="btn" onClick={() => { setComing(false); setAsOne(true); }}>Open as one track</button></main></div>;
   if (manifest && (manifest.kind === 'link' || manifest.video)) return <div className="studio"><StudioBar title={archived?.name || manifest.title || 'Script and timing'} kind={manifest.video ? 'video' : 'audio'} classId={classId} /><ScriptEditor embedded classId={classId} mediaId={mediaId} manifest={manifest} title={archived?.name || manifest.title} onSave={saveLines} onClose={finish} /></div>;
   return <div className="studio"><main className="studio-sound">{stemWarning&&<p className="hint" role="status">{stemWarning}</p>}{source && item && uid ? <SoundEditor
     source={source} classId={classId} rec={mediaId} folder={item.folder} backLabel={`Back to ${from?.label ?? 'Media Editor'}`} onBack={finish} onSaved={(s, __, going) => { showToast(s.mediaId ? `“${s.title}” is in My Files.` : `“${s.title}” is up to date.`); if (!going) finish(); }} onSaveScript={saveLines}

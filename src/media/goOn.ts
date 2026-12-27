@@ -60,7 +60,7 @@ export async function goOnKeeping(uid: string) {
     const free = holdDraft(d);
     let why: Why = 'failed';
     void goesOn({
-      name: d.title.trim() || 'Recording', mediaId: () => idOf(d), why: () => (why === 'used' ? 'Lessons use this recording now. Open it to see what you changed.' : NOT_KEPT[why]),
+      name: d.title.trim() || 'Recording', mediaId: () => idOf(d), why: () => (why === 'used' ? 'Lessons use this recording now. Open the recording to see what you changed.' : NOT_KEPT[why]),
       run: () => put(d).then(() => true, (e) => { console.warn(e); why = e instanceof Stuck ? e.why : navigator.onLine ? 'failed' : 'offline'; if (why === 'used' || why === 'changed' || why === 'gone') void drafts.stay(d).finally(free); return false; }),
       done: async () => { await drafts.remove(d); free(); now.delete(d.id); showToast(`“${d.title.trim() || 'Recording'}” is in My Files.`); },
     });

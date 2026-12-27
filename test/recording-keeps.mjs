@@ -127,7 +127,7 @@ export async function goesOnClosed(s, base, axe, out) {
   // The page it was made in never came back: one track, by choice, and beside the first, which stays as it is.
   await p.evaluate(({ at }) => { const all = JSON.parse(localStorage.getItem('mockfs')); delete all[at].project; all[at].tracksComing = true; localStorage.setItem('mockfs', JSON.stringify(all)); }, { at: `users/teacher1/media/${two.row.home.mediaId}` });
   const before = JSON.stringify((await kept(p))[0].m);
-  await q.goto(`${base}/media/recording/${two.id}?as=teacher`); await heading.waitFor({ timeout: 30000 }); await button(q, 'Open it as one track').click(); await editor(q);
+  await q.goto(`${base}/media/recording/${two.id}?as=teacher`); await heading.waitFor({ timeout: 30000 }); await button(q, 'Open as one track').click(); await editor(q);
   await q.getByText('What you change is kept as a new recording').waitFor(); await split(q);
   const pair = await until(p, (l) => l.length === 2 && l.some((x) => x.project), 'its own recording').catch(async () => kept(p)); assert.equal(pair.length, 2);
   assert.equal(JSON.stringify(pair.find((x) => x.id === two.id).m), before, 'the first is untouched'); await q.close();
