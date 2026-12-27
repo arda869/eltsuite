@@ -595,8 +595,13 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [teachingHere, selected]);
 
   const [params, setParams] = useSearchParams();
-  // Home shows the next lesson's pages: this one may change now.
-  useEffect(() => lessonOpened(itemId), [itemId]);
+  // Home and the lesson's card show its pages: this one may change until the teacher leaves it.
+  useEffect(() => {
+    const say = () => lessonOpened(itemId), away = () => { if (document.hidden) say(); };
+    say();
+    document.addEventListener('visibilitychange', away);
+    return () => { document.removeEventListener('visibilitychange', away); say(); };
+  }, [itemId]);
   useEffect(() => {
     const t = params.get('task');
     if (t && tasks.some((x) => x.id === t)) {

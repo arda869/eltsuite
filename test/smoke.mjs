@@ -63,6 +63,7 @@ import { moreJourneys } from './minigames-more-live.mjs';
 import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
+import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
@@ -1603,7 +1604,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)) }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -8746,13 +8747,19 @@ const J = {
     await card.getByRole('button', { name: `Open ${lesson}` }).waitFor();
     await s.p.waitForTimeout(200); if (await lines() !== '-L-') throw Error('Only the second time should have the lesson: ' + await lines());
     const itemAt = () => s.p.evaluate(({ classId, itemId }) => JSON.parse(localStorage.mockfs)[`classes/${classId}/items/${itemId}`].schedule?.at ?? null, demo);
-    const one = (await saved()).find((x) => x.itemId); if (await itemAt() !== one.start) throw Error('The lesson should show the date it was chosen for.');
+    const [one, ...more] = await saved(), second = new Date(one.start); second.setDate(second.getDate() + 7);
+    if (await itemAt() !== +second) throw Error('The lesson should show the date it was chosen for.');
+    if (more.length || one.itemId || one.repeat?.count !== 3) throw Error('Choosing a lesson for one time should leave the session as it is.');
     await s.p.locator('.ttb-toast').getByRole('button', { name: 'Undo' }).click();
     await s.p.waitForFunction(() => document.querySelectorAll('.ttb-srow').length === 3 && [...document.querySelectorAll('.ttb-srow')].every((x) => x.innerText.includes('No lesson yet')));
     if (await itemAt() !== null) throw Error('Undo should take the lesson’s date away again.');
     // Changing the time still asks which.
     await rows.nth(1).click(); await card.getByRole('button', { name: 'Edit', exact: true }).click(); await s.p.locator('.ttb-scope').waitFor(); await s.p.keyboard.press('Escape');
-    // Home: one button, which says where it goes, and the class's card says it has no lesson.
+    // Home: the next lesson in the list, offered and not saved.
+    await s.p.goto(BASE + '/'); await s.p.locator('.hm-desk').getByText('the next lesson in your list').waitFor(); await s.p.locator('.hm-acts').getByRole('link', { name: 'Open the lesson' }).waitFor();
+    if (await itemAt() !== null || (await saved()).some((x) => x.itemId)) throw Error('Home saved the lesson it only offers.');
+    // Without a lesson: one button, which says where it goes, and the class's card says it has no lesson.
+    await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); for (const k of Object.keys(fs)) if (k.startsWith(`classes/${classId}/items/`)) delete fs[k]; localStorage.mockfs = JSON.stringify(fs); }, demo);
     await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('link', { name: 'Open the class' }).waitFor();
     if (await s.p.locator('.hm-acts').getByRole('button').count()) throw Error('Home has a second button to the same class.');
     await s.p.locator('.hm-cards').getByText('No lesson yet', { exact: true }).waitFor();

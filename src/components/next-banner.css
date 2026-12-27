@@ -1,5 +1,6 @@
 /* The next lesson on its class's cover (NextBanner.tsx). */
 .ch-next { overflow: hidden; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
+.ch-next.is-coming { min-height: 212px; }
 .ch-next-main { position: relative; background: var(--cover-1, #ecebe7); }
 .ch-next-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; max-width: 58%; padding: 32px; }
 .ch-next-text p { margin: 0; }
@@ -21,6 +22,7 @@
 .ch-what:has(> :not(:only-child)) { display: flex; align-items: center; gap: 8px; }
 @media (max-width: 640px) {
   .ch-next-main .cw-cover-art { position: relative; inset: auto; display: block; width: 100%; height: 104px; } .ch-next-main .cw-cover-art::after { display: none; }
+  .ch-next.is-coming { min-height: 280px; }
   .ch-next-text { max-width: none; padding: 16px; } .ch-next h2 { font-size: 26px; } .ch-next-acts { width: 100%; margin-top: 16px; } .ch-next-acts .btn.btn { flex: 1 1 auto; height: 44px; justify-content: center; }
   .ch-later a { padding: 0 8px; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; }
 }
