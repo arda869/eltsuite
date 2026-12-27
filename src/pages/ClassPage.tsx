@@ -1,4 +1,3 @@
-import { CoverArt } from '../components/Covers';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
@@ -202,13 +201,7 @@ export function ClassPage() {
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
-          <header className="cw-cover">
-            <CoverArt cover={c.cover} classId={c.id} className="cw-cover-art" />
-            <div className="cw-cover-text">
-              <h1>{c.name}</h1>
-              <p>{[c.level, learners.length === 1 ? tr('1 learner') : `${learners.length} ${tr('learners')}`].filter(Boolean).join(' · ')}</p>
-            </div>
-          </header>
+          <h1 className="sr-only">{c.name}</h1>
           <div className="cw-top">
             <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
               {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (

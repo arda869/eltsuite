@@ -85,7 +85,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
   const goodUrl = !needsUrl || !!cleanUrl(vurl);
   const c = classes.find((x) => x.id === s.classId);
   const lessons = (items[s.classId ?? ''] ?? []).filter((i) => i.type === 'lesson');
-  const title = s.title?.trim() || (s.kind === 'class' ? lessons.find((l) => l.id === s.itemId)?.title || c?.name || '' : '');
+  const title = s.title?.trim() || (s.kind === 'class' ? (!rep && lessons.find((l) => l.id === s.itemId)?.title) || c?.name || '' : '');
   const ok = !!title && !!date && !!time && (s.kind === 'meeting' || !!c) && goodUrl;
   const mins = s.mins ?? 60;
   const changing = !!s.id || !!of;
@@ -129,7 +129,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
       let id = s.id;
       let undo: Undo | undefined;
       if (of?.which === 'one') ({ id, undo } = await replaceOccurrence(of.s, of.week, { ...base, live: null } as Omit<Session, 'id'>));
-      else if (id) undo = await saveSession(base as Session);
+      else if (id) undo = await saveSession(base as Session, true);
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
       if (kept.length && s.online && vk === 'eltsuite' && !init.guest) await guestLink({ id, title, guest: init.guest, live: init.live ?? null }, me.name).catch(() => '');
@@ -175,7 +175,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               <span>Lesson to teach</span>
               <Select label="Lesson" value={s.itemId ?? ''} options={[{ v: '', label: 'Choose later' }, ...lessons.map((l) => ({ v: l.id, label: l.title }))]} onChange={(v) => set({ itemId: v || null })} />
             </div>
-            <span className="hint ttb-span">With a lesson, Start teaching opens it live, and learners see its time.</span>
+            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : 'With a lesson, Start teaching opens it live, and learners see its time.'}</span>
           </div>
         ) : (
           <div className="field">

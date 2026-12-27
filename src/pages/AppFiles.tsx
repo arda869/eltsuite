@@ -43,6 +43,8 @@ import { KIND_LABEL as LESSON_LABEL, kindOfItem, type KindKey } from '../lib/ite
 import { KindTile } from '../components/LessonModeSwitch';
 import { cardsIn, firstIn } from '../lib/flash';
 import { FilePreview, ago } from './FilesHome';
+import { pageOfFile, pageOfLesson } from '../components/LessonPage';
+import type { CardLesson } from '../lib/lessonPages';
 import { MakeRow, type MakeCard } from '../startPages/MakeRow';
 import { BlankPage, GameWorld } from '../startPages/Preview';
 import { JoinPdfs, PdfDrop, PdfPicture, usePdfMaking, usePdfPages } from '../pdf/PdfList';
@@ -71,7 +73,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames' | ToolApp;
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
-type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; media?: Media };
+type Entry = { id: string; star: string; title: string; kind: FileKind; who: string; where?: string; at: number; to: string; doc?: SharedDoc; lesson?: KindKey; /** A lesson in a class of your own. */ inClass?: { classId: string; itemId: string }; /** A class lesson's first page. */ page?: CardLesson; media?: Media };
 // Media Editor's rows: a recording or a finished video (item), or a video being made (project).
 type Media = { is: 'audio' | 'video'; line: string; length: number; words: string; item?: ArchiveItem; project?: SavedProject };
 
@@ -167,7 +169,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const lists = useMemo(() => {
     const ofDoc = (d: SharedDoc): Entry => ({ id: d.id, star: d.id, title: d.title, kind: d.kind as FileKind, who: d.owner === uid ? '' : d.ownerName, at: ms(d), to: `/doc/${d.id}`, doc: d, ...(d.kind === 'lesson' ? { lesson: kindOfItem({ type: d.ltype, mode: d.mode }) } : {}) });
-    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
+    const ofLesson = (l: ClassLesson): Entry => ({ id: lessonStar(l.classId, l.itemId), star: lessonStar(l.classId, l.itemId), title: l.title, kind: 'lesson', who: l.owner ?? '', where: l.topic ? `${l.className}, ${l.topic}` : l.className, at: l.at, to: `/class/${l.classId}/lesson/${l.itemId}`, lesson: kindOfItem(l), page: pageOfLesson(l), ...(l.shared ? {} : { inClass: { classId: l.classId, itemId: l.itemId } }) });
     const ofItem = (r: ArchiveItem): Entry => {
       const is = r.kind as 'audio' | 'video';
       return { id: 'a:' + r.id, star: 'a:' + r.id, title: r.name, kind: is, who: '', at: r.updatedAt ?? r.createdAt, to: !r.home || r.link ? `/my-files?show=files&q=${encodeURIComponent(r.name)}` : is === 'audio' ? `/media/recording/${r.id}` : `/media/video/file-${r.id}`, media: { is, line: lineOf(r), length: r.duration ?? 0, words: (r.script ?? []).map((l) => l.text).join(' '), item: r } };
@@ -390,7 +392,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   );
   const more = (e: Entry) => <button type="button" className="af-more" aria-label={`More for ${e.title}`} aria-haspopup="menu" onClick={(ev) => openMenuAt(ev.currentTarget, menuFor(e))}><UiIcon name="more" size={18} /></button>;
   const icon = (e: Entry) => (e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={30} />);
-  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color, img: worldOf(e.doc), word: firstIn(e.doc) }} />;
+  const preview = (e: Entry) => <FilePreview p={{ kind: e.kind, title: e.title, colour: a.color, img: worldOf(e.doc), word: firstIn(e.doc), page: e.page ?? pageOfFile(e.doc) }} />;
   const things = FILTER[app].replace('Filter these ', '');
   return (
     <div className="shell af-shell" style={{ ['--app' as string]: a.color }}>

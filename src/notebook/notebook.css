@@ -238,12 +238,12 @@ html[data-theme='dark'] .cnb-text .cnb-theirs { background: color-mix(in srgb, v
 
 /* On the class's page: the notebook has the room the lists of lessons had. */
 .cw-page.is-notebook.is-notebook { display: flex; flex-direction: column; gap: 16px; padding-bottom: 16px !important; overflow: hidden; }
-/* The cover stays, so the tabs are where they were: on a low screen the page scrolls to give the notebook its room. */
+/* On a low screen the page scrolls to give the notebook its room. */
 .cw-page.is-notebook > .cnb { flex: 1 1 0; min-height: 0; }
 html:root .shell.shell:has(> .cw-page.is-notebook) { box-sizing: border-box; height: max(100dvh, 800px); min-height: 0; }
 
 @media (max-width: 640px) {
-  .cw-page.is-notebook > .cw-cover { display: none; } html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
+  html:root .shell.shell:has(> .cw-page.is-notebook) { height: 100dvh; }
   .cnb { border-radius: 12px; }
   .cw-page.is-notebook.is-notebook { padding-inline: 8px !important; }
   .cnb-bar-top { gap: 4px; padding: 0 8px; }

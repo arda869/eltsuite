@@ -1,29 +1,11 @@
-/* The Classes start page: the next lesson on its class's cover, then the classes. */
+/* The Classes start page: the next lesson (next-banner.css), then the classes. */
 .ch.home { gap: 32px; }
 .ch > main { gap: 24px; }
 .ch-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; }
 .ch-head h1 { margin: 0; }
 .ch-head p { margin: 4px 0 0; color: var(--muted); font: 14.5px/1.4 var(--sans); }
 .ch-acts { display: flex; align-items: center; gap: 8px; }
-.ch .btn.primary, .ch-next .btn { height: 36px; border-radius: 10px; }
-
-.ch-next { overflow: hidden; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); }
-.ch-next-main { position: relative; background: var(--cover-1, #ecebe7); }
-.ch-next-text { position: relative; display: flex; flex-direction: column; align-items: flex-start; max-width: 58%; padding: 32px; }
-.ch-next-text p { margin: 0; }
-.ch-when { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--accent-text) 88%, var(--ink)); font: 700 14px/1.4 var(--sans); }
-.ch-next h2 { margin: 4px 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
-.ch-what { color: var(--muted); font: 14.5px/1.4 var(--sans); }
-.ch-next-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-.ch-next-acts .btn:not(.primary) { background: var(--paper); }
-.ch-later { list-style: none; margin: 0; padding: 8px; }
-.ch-later li + li { border-top: 1px solid var(--hair); }
-.ch-later a { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 44px; padding: 0 24px; border-radius: 10px; color: var(--ink); font: 14.5px/1.4 var(--sans); text-decoration: none; }
-.ch-later a:hover { background: var(--menu-hover); }
-.ch-later b { font-variant-numeric: tabular-nums; }
-.ch-later span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-later small { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.ch-later i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.ch .btn.primary { height: 36px; border-radius: 10px; }
 
 .ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); gap: 16px; }
 .ch-card { position: relative; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--hair); border-radius: 20px; background: var(--paper); transition: border-color var(--t-show) var(--e-move), box-shadow var(--t-show) var(--e-move); }
@@ -55,8 +37,5 @@
 @media (max-width: 1100px) { .ch.home { flex-wrap: wrap; } .ch .attention { flex: 1 1 100%; max-width: none; } }
 @media (max-width: 640px) {
   .ch > main { gap: 16px; }
-  .ch-next-main .cw-cover-art { position: relative; inset: auto; display: block; width: 100%; height: 104px; } .ch-next-main .cw-cover-art::after { display: none; }
-  .ch-next-text { max-width: none; padding: 16px; } .ch-next h2 { font-size: 26px; } .ch-next-acts { width: 100%; margin-top: 16px; } .ch-next-acts .btn { flex: 1 1 auto; height: 44px; justify-content: center; }
-  .ch-later a { padding: 0 8px; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; }
   .ch .ch-acts .btn { height: 44px; }
 }

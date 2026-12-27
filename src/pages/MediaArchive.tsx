@@ -40,6 +40,7 @@ import { Chevron } from '../components/Chevron';
 import { FindBox, ViewSwitch, type FilesView } from '../components/FilesBar';
 import { firstIn } from '../lib/flash';
 import { FileFilters, FilterSheet, ORDERS, FilePreview, HomeView, SpaceBox, ago, ahead, changedSince, type Changed, type HomeFile, type HomeFolder } from './FilesHome';
+import { pageOfFile, pageOfLesson } from '../components/LessonPage';
 import { theme } from '../lib/themes';
 import { kindColour } from '../components/FileIcon';
 import { MainNav } from './ColleaguesPage';
@@ -1020,7 +1021,7 @@ export function MediaArchive() {
   );
   const previewOf = (e: Entry) => {
     const yt = e.item?.link && e.item.kind === 'video' && /youtu/.test(e.item.link) ? `https://img.youtube.com/vi/${/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/.exec(e.item.link)?.[1] ?? ''}/mqdefault.jpg` : undefined;
-    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), word: firstIn(e.doc), caption: e.item?.script?.[0]?.text };
+    return { kind: e.kind, sub: iconSub(e), title: e.name || kindOf(e), colour: (e.cls && classColour.get(e.cls.className)) || kindColour(e.kind), img: (e.item?.kind === 'image' ? e.item.thumb || e.item.link : undefined) || yt || worldOf(e.doc), word: firstIn(e.doc), caption: e.item?.script?.[0]?.text, page: e.cls ? pageOfLesson(e.cls) : pageOfFile(e.doc) };
   };
   // Suggested first: what is taught or due this week, then the latest. Never only this week’s, so the page always
   // shows files when there are any.

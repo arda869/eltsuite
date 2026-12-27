@@ -1,5 +1,4 @@
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { setDoc } from 'firebase/firestore';
 import { canTeachLive, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,7 +8,7 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, isNow, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind, type Undo } from '../lib/sessions';
+import { addSession, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionLive, setSessionZone, skipWeek, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
@@ -23,7 +22,7 @@ import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '.
 import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
-import { updateItem, type ClassDoc } from '../lib/classes';
+import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { TimeGrid, type GridEv } from './timetable/TimeGrid';
@@ -51,27 +50,26 @@ import './timetable.css';
 // A class session's lesson, taught live unless it is on paper (lib/lessonMode).
 // The video opens only when the class is taught online: the session is online, and its lesson, if it
 // has one, is an online lesson.
-async function classPlan(s: Session) {
-  if (!s.itemId) return { to: `/class/${s.classId}`, video: s.online };
-  const item = await getDoc(doc(db, 'classes', s.classId!, 'items', s.itemId)).then((d) => d.data(), () => undefined);
+function classPlan(s: Session, item?: Item) {
+  if (!item) return { to: `/class/${s.classId}`, video: s.online };
   const mode = modeOfItem(item);
-  return { to: `/class/${s.classId}/lesson/${s.itemId}${canTeachLive(mode) ? '?teach=1' : ''}`, video: s.online && hasVideoRoom(mode) };
+  return { to: `/class/${s.classId}/lesson/${item.id}${canTeachLive(mode) ? '?teach=1' : ''}`, video: s.online && hasVideoRoom(mode) };
 }
 
-// Starting, or joining, a session.
-export async function startSession(o: Occurrence, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void, inPerson = false) {
+// Starting, or joining, a session. item: the lesson of this time (lessonOf in lib/sessions), if it has one.
+export async function startSession(o: Occurrence, item: Item | undefined, c: ClassDoc | undefined, me: { uid: string; name: string }, go: (to: string) => void, inPerson = false) {
   const s = o.s;
   // In Google Meet, Teams, Zoom or another tool: that opens in its own tab (the lesson here).
   const link = joinUrl(s);
   // Already known to be face-to-face (the timetable has the lesson): no call opens.
   if (link && !inPerson) {
     window.open(link, '_blank', 'noopener');
-    if (s.kind === 'class' && s.classId) go((await classPlan(s)).to);
+    if (s.kind === 'class' && s.classId) go(classPlan(s, item).to);
     return;
   }
   if (external(s) && !inPerson) return void tell('The link for this session isn’t ready yet. It’s made when the session is saved, or for Google Meet when Google Calendar is connected.');
   if (s.kind === 'class' && s.classId) {
-    const plan = await classPlan(s);
+    const plan = classPlan(s, item);
     if (plan.video && c && !inPerson) await joinClassVideo(c, true);
     go(plan.to);
     return;
@@ -116,9 +114,10 @@ function useNarrow() {
   }, []);
   return n;
 }
-const copyOf = (s: Session): Omit<Session, 'id'> => {
+// One time of a session on its own, with the lesson and the name it has now.
+const copyOf = (s: Session, own: Pick<Session, 'itemId' | 'title'>): Omit<Session, 'id'> => {
   const { id: _id, at: _at, gcal: _g, ...rest } = s;
-  return { ...rest, live: null, skip: [], repeat: null, weeks: 1 };
+  return { ...rest, ...own, live: null, skip: [], repeat: null, weeks: 1 };
 };
 
 export function TimetablePage() {
@@ -188,7 +187,9 @@ function Week() {
   // Google Calendar: everything in this timetable, kept up to date while it is open.
   const gset = useGcalSetting(uid);
   const vprefs = useVideoPrefs(uid);
-  const lessonOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId)?.title : undefined);
+  const itemOf = (o: Pick<Occurrence, 's' | 'start'>) => (o.s.id.startsWith('i:') ? named(o.s) : lessonOf(o, items[o.s.classId ?? '']));
+  const named = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
+  const nameOf = (o: Occurrence) => titleOf(o, items[o.s.classId ?? ''], cls(o.s.classId)?.name);
   const sync = useGcalSync(
     uid,
     sessions.map((s) => {
@@ -199,7 +200,8 @@ function Week() {
         s,
         extras: {
           className: c?.name,
-          lessonTitle: lessonOf(s),
+          // One event there is every time of a series, and each time has its own lesson.
+          lessonTitle: isSeries(s) ? undefined : itemOf({ s, start: s.start })?.title,
           video: link ? { url: link, label: videoLabel(s.video?.kind) } : s.kind === 'class' && s.online && !external(s) && c?.video?.url ? { url: c.video.url, label: 'Class video room' } : null,
           conference: meet ? { createRequest: { requestId: `elt-${s.id}`, conferenceSolutionKey: { type: 'hangoutsMeet' } } } : null,
         },
@@ -209,41 +211,39 @@ function Week() {
   );
   const mine = (o: Occurrence) => o.s.owner === uid || !!cls(o.s.classId);
   const colorOf = (o: Occurrence) => (o.s.kind === 'class' ? theme(cls(o.s.classId)?.themeColor).accent : 'var(--ink)');
-  const itemOf = (s: Session) => (s.itemId ? (items[s.classId ?? ''] ?? []).find((i) => i.id === s.itemId) : undefined);
   // The class, or, when the session is named after its class, its lesson.
-  const lessonLine = (o: Occurrence) => (o.s.itemId ? itemOf(o.s)?.title ?? '' : o.end > Date.now() ? 'No lesson yet' : '');
-  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? (cls(o.s.classId)?.name === o.s.title ? lessonLine(o) : cls(o.s.classId)?.name ?? '') : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
+  const lessonLine = (o: Occurrence) => itemOf(o)?.title ?? (o.end > Date.now() ? 'No lesson yet' : '');
+  const subOf = (o: Occurrence) => (o.s.kind === 'class' ? (cls(o.s.classId)?.name === nameOf(o) ? lessonLine(o) : [cls(o.s.classId)?.name, itemOf(o)?.title !== nameOf(o) && itemOf(o)?.title].filter(Boolean).join(' · ')) : (o.s.attendees ?? []).length ? `Meeting with ${[o.s.owner !== uid ? o.s.ownerName : '', ...(o.s.attendees ?? []).filter((a) => a !== uid).map((a) => o.s.names?.[a] ?? 'a colleague')].filter(Boolean).join(', ')}` : 'Meeting');
   const shown = (o: Occurrence) => !hidden.includes(o.s.kind === 'meeting' ? 'meetings' : o.s.classId ?? '');
 
   const { from, to, days } = span(view, anchor);
   // Lessons with a time but no session yet show too, lightly.
   const loneIn = (a: number, b: number): Occurrence[] =>
     active.flatMap((c) =>
-      (items[c.id] ?? [])
-        .filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at >= a && i.schedule.at < b && !sessions.some((s) => s.itemId === i.id))
+      loneLessons(sessions, items[c.id], c.id, a, b)
         .map((i) => ({ s: { id: 'i:' + i.id, owner: uid, ownerName: '', kind: 'class' as SessionKind, title: i.title, classId: c.id, itemId: i.id, start: i.schedule!.at, mins: 60, online: hasVideoRoom(modeOfItem(i)) } as Session, start: i.schedule!.at, end: i.schedule!.at + 3600e3, week: 0 })),
     );
   const everything = [...occurrences(sessions, from, to), ...loneIn(from, to)];
   const all = everything.filter(shown);
   // What is next in every class and meeting, and who is waiting in the rooms about to be used.
   const coming = occurrences(sessions, Date.now() - 3 * 3600e3, Date.now() + 14 * 864e5).filter((o) => o.end > Date.now());
-  const teachesOnline = (o: Occurrence) => o.s.online && (o.s.kind === 'meeting' || !o.s.itemId || hasVideoRoom(modeOfItem(itemOf(o.s))));
+  const teachesOnline = (o: Occurrence) => o.s.online && (o.s.kind === 'meeting' || !itemOf(o) || hasVideoRoom(modeOfItem(itemOf(o))));
   const ownRoom = (o: Occurrence) => o.s.kind === 'class' && teachesOnline(o) && !external(o.s);
   const inVideo = useInVideo([...new Set([...coming.filter((o) => ownRoom(o) && o.start < Date.now() + 3600e3).map((o) => o.s.classId!), ...(picked && ownRoom(picked.ev.o) ? [picked.ev.o.s.classId!] : [])])]);
   // Where a class usually meets: as in its last session, or as its next lesson is taught.
   const meetsOnline = (id: string) => {
     const last = sessions.filter((s) => s.kind === 'class' && s.classId === id).sort((a, b) => b.start - a.start)[0];
-    if (last) return !!last.online && (!last.itemId || hasVideoRoom(modeOfItem(itemOf(last))));
+    if (last) return !!last.online && (!named(last) || hasVideoRoom(modeOfItem(named(last))));
     const next = nextLesson(items[id] ?? []);
     return !next || hasVideoRoom(modeOfItem(next));
   };
-  const start = (o: Occurrence) => void startSession(o, cls(o.s.classId), me, navigate, !teachesOnline(o));
+  const start = (o: Occurrence) => void startSession(o, itemOf(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
   // The time and place under a session's name: online, the room it is in, or who is waiting.
   const evs: GridEv[] = all.map((o) => {
     const color = colorOf(o);
     const waits = ownRoom(o) && isNow(o, 60) ? (inVideo[o.s.classId!] ?? []).length : 0;
-    return { o, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), deep: (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
+    return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), deep: (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   });
   const pickedKey = picked?.ev.key ?? null;
   // Dots in the small month: which days have something on.
@@ -276,13 +276,14 @@ function Week() {
   const addNew = () => (closeAll(), setIsNew(true), setEditing(fresh()));
   // Just added: Undo takes it out again. A lesson it was made for goes back to the date it had.
   const added = (title: string, s: Session) => {
-    const had = itemOf(s)?.schedule ?? null;
+    const had = named(s)?.schedule ?? null;
     say(`Added “${title}”`, async () => {
       await removeSession(s);
       if (s.classId && s.itemId && had) await updateItem(s.classId, s.itemId, { schedule: had });
     });
   };
-  const askScope = (verb: string, ev: GridEv) => new Promise<'one' | 'all' | null>((resolve) => setScope({ verb, title: ev.o.s.title || 'Untitled', day: shortDay(ev.o.start), resolve }));
+  const askScope = (verb: string, ev: GridEv) => new Promise<'one' | 'all' | null>((resolve) => setScope({ verb, title: ev.title, day: shortDay(ev.o.start), resolve }));
+  const asIs = (ev: GridEv) => ({ itemId: itemOf(ev.o)?.id ?? null, title: nameOf(ev.o) });
   // A repeating one asks first, as when it is dragged: this one, or every time?
   const edit = async (ev: GridEv) => {
     closeAll();
@@ -292,9 +293,9 @@ function Week() {
       if (!which) return;
       const { start } = ev.o;
       setOf({ s, week: ev.o.week, start, which });
-      return setEditing(which === 'one' ? { ...copyOf(s), start } : { ...s, start });
+      return setEditing(which === 'one' ? { ...copyOf(s, asIs(ev)), start } : { ...s, start });
     }
-    setEditing(s.id.startsWith('i:') ? { kind: 'class', classId: s.classId, itemId: s.itemId, title: s.title, start: ev.o.start, mins: 60, weeks: 1, online: s.online } : s);
+    setEditing(s.id.startsWith('i:') ? { kind: 'class', classId: s.classId, itemId: s.itemId, title: s.title, start: ev.o.start, mins: 60, weeks: 1, online: s.online } : { ...s, itemId: itemOf(ev.o)?.id ?? null });
   };
 
   // Moving a session, or making it longer or shorter. A weekly one asks: this one, or every week?
@@ -307,7 +308,10 @@ function Week() {
     const done = moved ? `Moved to ${whenText(start)}` : `Now ${mins} minutes`;
     try {
       if (s.id.startsWith('i:')) {
-        const had = itemOf(s)?.schedule;
+        const had = named(s)?.schedule;
+        // Dropped on a time its class has: it is that time's lesson now.
+        const there = occurrences(sessions.filter((x) => x.kind === 'class' && x.classId === s.classId), start, start).find((x) => x.start === start);
+        if (there && moved && !itemOf(there)) return say(done, await giveTime(there, { id: s.itemId! }));
         const id = await addSession({ owner: uid, ownerName: me.name, kind: 'class', title: s.title, classId: s.classId, itemId: s.itemId, start, mins, weeks: 1, online: s.online, live: null });
         return say(done, async () => {
           await removeSession({ id, classId: s.classId, itemId: s.itemId, start } as Session);
@@ -325,7 +329,7 @@ function Week() {
         const undo = await saveSession({ ...s, mins, ...(moved ? dragSeries(s, o.start, start) : {}) });
         say(isSeries(s) ? done + ', every time' : done, undo);
       } else {
-        const replacement = { ...copyOf(s), start, mins, weeks: 1 };
+        const replacement = { ...copyOf(s, asIs(ev)), start, mins, weeks: 1 };
         const { undo } = await replaceOccurrence(s, o.week, replacement);
         say(done + ', this time only', undo);
       }
@@ -338,16 +342,12 @@ function Week() {
   };
   // Choosing the lesson on a session's card: for that date only, whatever repeats, and the card stays.
   const giveLesson = async (ev: GridEv, at: Anchor, item: { id: string; title: string }) => {
-    const { s, week, start } = ev.o;
+    const { s, start } = ev.o;
     sync.wake();
     try {
-      let now: Session = { ...s, itemId: item.id }, undo: Undo;
-      if (isSeries(s)) {
-        const one = { ...copyOf(s), start, itemId: item.id }, made = await replaceOccurrence(s, week, one);
-        now = { ...one, id: made.id };
-        undo = made.undo;
-      } else undo = await saveSession(now);
-      setPicked((p) => (p?.ev.key === ev.key ? { at, ev: { ...ev, key: isSeries(s) ? now.id + ':0' : ev.key, o: { ...ev.o, s: now, week: isSeries(s) ? 0 : week } } } : p));
+      const now: Session = isSeries(s) ? s : { ...s, itemId: item.id };
+      const undo = isSeries(s) ? await giveTime(ev.o, item) : await saveSession(now, true);
+      setPicked((p) => (p?.ev.key === ev.key ? { at, ev: { ...ev, o: { ...ev.o, s: now } } } : p));
       say(`Lesson for ${shortDay(start)}: “${item.title}”`, async () => (setPicked(null), await undo()));
     } catch (e) {
       console.error(e);
@@ -415,7 +415,7 @@ function Week() {
   const onPick = (ev: GridEv, at: Anchor) => void (doubled() || (setPending(null), setMore(null), setPicked(picked?.ev.key === ev.key ? null : { ev, at })));
   // Right-click, or a long press: a session's menu does what its card does, an empty time what a click there does.
   const sessionMenu = (ev: GridEv): MenuItem[] => {
-    const go = sessionGo(ev.o.s, itemOf(ev.o.s), teachesOnline(ev.o));
+    const go = sessionGo(ev.o.s, itemOf(ev.o), teachesOnline(ev.o));
     return [
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
@@ -568,12 +568,13 @@ function Week() {
         </Pop>
       )}
       {picked && ps && (
-        <Pop key={picked.ev.key} at={picked.at} label={ps.title || 'Session'} onClose={() => setPicked(null)} width={380}>
+        <Pop key={picked.ev.key} at={picked.at} label={nameOf(picked.ev.o) || 'Session'} onClose={() => setPicked(null)} width={380}>
           <SessionPop
             o={picked.ev.o}
             c={cls(ps.classId)}
             uid={uid}
-            item={itemOf(ps)}
+            name={nameOf(picked.ev.o)}
+            item={itemOf(picked.ev.o)}
             online={teachesOnline(picked.ev.o)}
             waiting={isNow(picked.ev.o, 30) ? inVideo[ps.classId ?? ''] ?? [] : []}
             groupSetId={live[ps.classId ?? '']?.groupSetId ?? null}
@@ -581,7 +582,7 @@ function Week() {
             mine={picked.ev.edit}
             onClose={() => setPicked(null)}
             onStart={() => (setPicked(null), start(picked.ev.o))}
-            onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${ps.itemId}`)}
+            onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${itemOf(picked.ev.o)?.id}`)}
             onGroups={() => (setPicked(null), setGrouping({ classId: ps.classId!, back: picked }))}
             onLesson={(el) => chooseLesson(el, picked.ev, picked.at)}
             onEdit={() => edit(picked.ev)}

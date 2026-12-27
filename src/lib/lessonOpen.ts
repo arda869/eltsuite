@@ -16,10 +16,6 @@ export function carryOnOf<T extends { due?: number | null; status: string; at: n
   return open.filter((w) => isLate(now, w.due)).sort((a, b) => a.due! - b.due!)[0] ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0];
 }
 
-/** The next lesson with a date. One that began within the last hour is still the next. */
-export const nextLessonOf = (items: Item[], topics: Topic[], now: number): Item | undefined =>
-  shownItems(items, topics).filter((i) => i.type === 'lesson' && i.schedule?.at && i.schedule.at > now - 3600000).sort((a, b) => a.schedule!.at - b.schedule!.at)[0];
-
 export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
 export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');

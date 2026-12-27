@@ -6,7 +6,7 @@ import { openDocPicture } from '../lib/pictures';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { isNow, occurrences, saveMyZone, useTeacherSessionsState, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, saveMyZone, suggested, titleOf, useClassTopics, useTeacherSessionsState, whenNext, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { startSession } from './TimetablePage';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -24,7 +24,7 @@ import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
-import { isTaught, nextLesson } from '../lib/classList';
+import { isTaught } from '../lib/classList';
 import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
@@ -69,7 +69,7 @@ function useTaskNames(paths: string[]) {
   return names;
 }
 
-type Coming = { key: string; at: number; end: number; title: string; c?: ClassDoc; item?: Item; o?: Occurrence };
+type Coming = Next & { title: string; c?: ClassDoc };
 const colours = (c?: ClassDoc) => (c ? { ['--cc' as string]: theme(c.themeColor).accent, ['--accent' as string]: theme(c.themeColor).accent } : {}) as CSSProperties;
 const lessonAt = (c: ClassDoc, i: Item) => `/class/${c.id}/lesson/${i.id}`;
 
@@ -108,16 +108,16 @@ export function HomePage() {
   const { sessions: planned, loaded: plannedIn } = useTeacherSessionsState(uid, ids);
   const sessions = useMemo(() => (withCalendar ? planned.filter((x) => withClasses || !x.classId) : []), [planned, withCalendar, withClasses]);
   const coming = useMemo(() => {
-    const now = Date.now();
-    const fromCalendar: Coming[] = occurrences(sessions, now - 3 * 3600e3, now + 7 * 864e5).filter((o) => o.end > now).map((o) => {
-      const c = active.find((x) => x.id === o.s.classId), item = c && (items[c.id] ?? []).find((i) => i.id === o.s.itemId);
-      return { key: 's' + o.s.id + o.start, at: o.start, end: o.end, title: item?.title ?? o.s.title, c, item, o };
+    const mine = Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]));
+    return comingUp(sessions, mine).map((x): Coming => {
+      const c = active.find((k) => k.id === x.classId);
+      return { ...x, c, title: x.item?.title ?? (x.o ? titleOf(x.o, mine[x.classId ?? ''], c?.name) : '') };
     });
-    const planned = new Set(sessions.map((x) => x.itemId));
-    const lessons: Coming[] = active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && i.schedule?.at && !isTaught(i, now) && !planned.has(i.id)).map((i) => ({ key: 'l' + c.id + i.id, at: i.schedule!.at, end: i.schedule!.at + 2 * 3600e3, title: i.title, c, item: i })));
-    return [...fromCalendar, ...lessons].sort((a, b) => a.at - b.at);
   }, [active, items, sessions]);
   const next = coming[0] as Coming | undefined;
+  // A time without a lesson offers the next one in the class's list. It is only offered: nothing is saved.
+  const bare = next?.c && !next.item ? next.c : undefined, topics = useClassTopics(bare?.id);
+  const offered = bare && topics ? suggested(items[bare.id], topics) : undefined;
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // No lesson has a time: the newest one that hasn't been taught is on the desk.
   const newest = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson' && !isTaught(i)).map((i) => ({ c, item: i, at: (i as Item & { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0 }))).sort((a, b) => b.at - a.at)[0], [active, items]);
@@ -125,7 +125,7 @@ export function HomePage() {
   // and gone with the first one (a demo class being made keeps it until its own page opens).
   const first = withClasses && classes !== null && ((!classes.length && !coming.length && (!withCalendar || plannedIn)) || !!demo.step);
   // The calendar too: the desk never shows one lesson and then another.
-  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn);
+  const ready = classes !== null && every.every((c) => items[c.id]) && (!withCalendar || plannedIn) && (!bare || !!topics);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
 
@@ -184,7 +184,7 @@ export function HomePage() {
   const lessonActs = (c: ClassDoc, i: Item, o?: Occurrence) => {
     const mode = modeOfItem(i), teach = canTeachLive(mode);
     return <>
-      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
+      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       <Link className={'btn' + (teach ? '' : ' primary')} to={lessonAt(c, i)}>Open the lesson</Link>
       {canPrint(mode) && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
     </>;
@@ -211,9 +211,10 @@ export function HomePage() {
     if (next) {
       const now = next.o ? isNow(next.o) : next.at <= Date.now();
       const last = lastTime(next.c);
-      const kick = now ? `Now · ${time(next.at)}` : `Next · ${dayAndTime(next.at)}`;
+      const kick = whenNext(next);
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next.o)), pic: beside(next.c, next.item) };
-      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
+      if (next.c && offered) return { c: next.c, text: said(kick, offered.title, `${next.c.name} · ${FROM_LIST}`, lessonActs(next.c, offered, next.o)), pic: beside(next.c, offered) };
+      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, undefined, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
       if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
@@ -226,8 +227,8 @@ export function HomePage() {
     ? { text: <div className="hm-said" role="alert"><h2 id="hm-next">We couldn’t load your classes</h2><p>{classesError}</p><div className="hm-acts"><button type="button" className="btn primary" onClick={retryClasses}>Try again</button></div></div> }
     : ready ? desk() : null;
 
-  const cards = active.map((c) => ({ c, next: nextLesson(items[c.id] ?? []), session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
-    .sort((a, b) => (a.session?.at ?? a.next?.schedule?.at ?? Infinity) - (b.session?.at ?? b.next?.schedule?.at ?? Infinity));
+  const cards = active.map((c) => ({ c, session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
+    .sort((a, b) => (a.session?.at ?? Infinity) - (b.session?.at ?? Infinity));
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
@@ -291,8 +292,8 @@ export function HomePage() {
         {withClasses && active.length > 0 && (
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
-            <ul className="hm-cards">{cards.slice(0, 8).map(({ c, next: n, session, last }) => {
-              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : (n && { title: n.title, at: n.schedule!.at });
+            <ul className="hm-cards">{cards.slice(0, 8).map(({ c, session, last }) => {
+              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : undefined;
               return (
                 <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>
