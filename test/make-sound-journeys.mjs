@@ -63,7 +63,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       assert.deepEqual(now.map((x) => x.title ?? x).slice(0, 3), ['Before you listen', 'At the hotel', 'After you listen'], 'it goes in where the cursor was');
       const files = (await recordings(p)).filter((x) => x.name === 'At the hotel'); assert.equal(files.length, 1);
       const saved = Object.entries(await db(p)).find(([k]) => k.endsWith('/media/' + files[0].home.mediaId))[1];
-      assert.equal(saved.way, 'natural'); assert.equal(saved.script.length, 4); assert.equal(JSON.parse(saved.project).project.tracks.filter((t) => t.kind === 'voice').length, 2, 'each person has a track');
+      assert.equal(saved.way, 'natural'); assert.equal(Object.entries(await db(p)).find(([k]) => k.endsWith('/mediaScripts/' + files[0].home.mediaId))[1].script.length, 4); assert.equal(JSON.parse(saved.project).project.tracks.filter((t) => t.kind === 'voice').length, 2, 'each person has a track');
       // It is done with: nothing to carry on.
       await openFromMenu(p, 'Make a listening'); await maker(p, 'Make a listening').waitFor(); await p.waitForTimeout(500); assert.equal(await p.getByRole('button', { name: /^Carry on with/ }).count(), 0);
       return s;

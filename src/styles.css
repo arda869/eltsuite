@@ -5433,6 +5433,9 @@ html:root .sx-bar .sx-yours .avatar { background: var(--studio-edge); color: var
 .sp1 { --sp-bg: color-mix(in srgb, #4f7192 16%, var(--paper)); --sp-ink: #3f5f80; }
 .sp2 { --sp-bg: color-mix(in srgb, #7c6aa6 16%, var(--paper)); --sp-ink: #65558f; }
 .sp3 { --sp-bg: color-mix(in srgb, #8b6f4e 16%, var(--paper)); --sp-ink: #72593d; }
+:root[data-theme='dark'] .sp1 { --sp-ink: color-mix(in srgb, #4f7192 50%, #fff); }
+:root[data-theme='dark'] .sp2 { --sp-ink: color-mix(in srgb, #7c6aa6 50%, #fff); }
+:root[data-theme='dark'] .sp3 { --sp-ink: color-mix(in srgb, #8b6f4e 50%, #fff); }
 /* Names stand in one column, so the words of every line start at the same place. */
 .kl:has(> .has-who) { display: grid; grid-template-columns: fit-content(8em) minmax(0, 1fr); column-gap: 10px; align-content: start; }
 .kl:has(> .has-who) > .kl-line { grid-column: 1 / -1; }

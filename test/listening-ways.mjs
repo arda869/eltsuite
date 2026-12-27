@@ -1,6 +1,7 @@
 // How people speak in a listening: the choice, Make it again as…, turning the overlaps down, and hearing Fast and
 // messy before it goes into a lesson. Against stand-ins for Firebase and for the voices (a plain tone).
 // node test/listening-ways.mjs (port 6420)
+import { listening, main, maker, ownScript } from './makers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -33,29 +34,29 @@ try {
   const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
   const button = (name) => p.getByRole('button', { name, exact: true }), radio = (name) => p.getByRole('radio', { name, exact: true });
 
-  // ---------------------------------------------------- Make speech
+  // ---------------------------------------------------- Make a listening
   await p.goto(`${BASE}/media/recording/new?class=${encodeURIComponent(demo.classId)}`);
-  await button('Make speech').click();
-  const speech = p.getByRole('dialog', { name: 'Make speech' }), ways = speech.getByRole('radiogroup', { name: 'How people speak' });
+  await button('Make a listening').click();
+  const speech = maker(p, 'Make a listening'), ways = speech.getByRole('radiogroup', { name: 'How people speak' });
   await ways.waitFor();
   assert.deepEqual(await ways.getByRole('radio').allInnerTexts(), ['Careful', 'Natural', 'Fast and messy']); assert.equal(await ways.getByRole('radio', { name: 'Natural' }).getAttribute('aria-checked'), 'true');
   assert.match(await ways.innerText(), /For most listening tasks\./); assert.equal(await ways.locator('.way-seg').evaluate((e) => e.offsetHeight), 36);
   const LINES = ['I was going to call you about the train.', 'It leaves at half past nine on Friday.', 'We can meet at the station before that.', 'Good idea.'];
-  for (const [i, line] of LINES.entries()) { const box = speech.getByLabel(`Dialogue line ${i + 1}`, { exact: true }); await box.fill(line); if (i < 3) { await box.press('End'); await box.press('Enter'); } }
+  await ownScript(speech, LINES.join('\n'));
   await shot('1-the-choice');
-  await axe('.speech-dialog', 'the choice in Make speech');
-  await button('Make the audio').click(); await p.waitForFunction(() => /4 of 4 lines ready/.test(document.querySelector('.speech-feedback')?.textContent ?? ''));
+  await axe('.wn.mks', 'the choice in Make a listening');
+  await main(speech, 'Make the voices').click(); await listening(speech);
   assert.equal(JSON.parse(await stored('mockSpeechRequest')).way, 'natural');
   // Another way: the lines are made again, and Fast and messy is heard before it goes in.
+  await speech.getByRole('button', { name: 'Words, done', exact: true }).click();
   await ways.getByRole('radio', { name: 'Natural' }).press('ArrowRight'); assert.equal(await ways.getByRole('radio', { name: 'Fast and messy' }).getAttribute('aria-checked'), 'true');
-  await p.waitForFunction(() => /0 of 4 lines ready/.test(document.querySelector('.speech-feedback')?.textContent ?? ''));
-  await button('Make the audio').click(); await p.waitForFunction(() => /4 of 4 lines ready/.test(document.querySelector('.speech-feedback')?.textContent ?? ''));
+  await speech.getByText('This needs 4 new voices.', { exact: true }).waitFor();
+  await main(speech, 'Make the voices').click(); await listening(speech);
   assert.equal(JSON.parse(await stored('mockSpeechRequest')).way, 'messy');
-  assert(await button('Add to timeline').isDisabled(), 'Fast and messy is heard first'); assert.match(await p.locator('.speech-feedback').innerText(), /Listen to it before you add it/);
+  assert.equal(await main(speech, 'Add to the recording').count(), 0, 'Fast and messy is heard first'); assert.match(await speech.locator('.wn-note').innerText(), /listen before you add it/);
   await shot('2-listen-first');
-  await button('Listen to dialogue').click(); await p.waitForFunction(() => ![...document.querySelectorAll('.speech-dialog button')].find((b) => b.textContent === 'Add to timeline').disabled);
-  await button('Add to timeline').click(); await speech.waitFor({ state: 'hidden' });
-  pass('the choice in Make speech, sent to the voices, and Fast and messy is heard first');
+  await main(speech, 'Listen to it').click(); await main(speech, 'Add to the recording').click(); await speech.waitFor({ state: 'hidden' });
+  pass('the choice in Make a listening, sent to the voices, and Fast and messy is heard first');
 
   // ---------------------------------------------------- the recording's settings
   await tab(p, 'Sound').click();
@@ -144,12 +145,11 @@ try {
   assert.match(await check.innerText(), /We couldn’t put the voices over each other, so people take turns and there is no room sound\./); assert.match(await check.getByRole('alert').innerText(), /^We couldn’t make it again just now\. This one is still here\. If you try again, it won’t use another credit\.$/);
   await check.scrollIntoViewIfNeeded(); await shot('10-no-overlaps-in-a-task'); await axe('[role=dialog]', 'a listening that didn’t work out');
   // The same in Media Editor: there is no memory for the room sound, so the voices take turns.
-  await p.goto(`${BASE}/media/recording/new?class=${encodeURIComponent(demo.classId)}`); await button('Make speech').click(); await ways.getByRole('radio', { name: 'Fast and messy' }).click();
-  for (const [i, line] of LINES.entries()) { const box = speech.getByLabel(`Dialogue line ${i + 1}`, { exact: true }); await box.fill(line); if (i < 3) { await box.press('End'); await box.press('Enter'); } }
-  await button('Make the audio').click(); await p.waitForFunction(() => /4 of 4 lines ready/.test(document.querySelector('.speech-feedback')?.textContent ?? ''));
+  await p.goto(`${BASE}/media/recording/new?class=${encodeURIComponent(demo.classId)}`); await button('Make a listening').click(); await ways.getByRole('radio', { name: 'Fast and messy' }).click();
+  await ownScript(speech, LINES.join('\n'));
   await p.evaluate(() => { const Real = window.Float32Array; window.Float32Array = new Proxy(Real, { construct(target, args) { if (new Error().stack.includes('roomSound')) { window.stopped = (window.stopped ?? 0) + 1; throw RangeError('Array buffer allocation failed'); } return Reflect.construct(target, args); } }); });
-  await button('Listen to dialogue').click(); await p.waitForFunction(() => ![...document.querySelectorAll('.speech-dialog button')].find((b) => b.textContent === 'Add to timeline').disabled);
-  await button('Add to timeline').click(); await speech.waitFor({ state: 'hidden' });
+  await main(speech, 'Make the voices').click(); await listening(speech); await speech.getByText('We couldn’t put the voices over each other, so people take turns.', { exact: true }).waitFor();
+  await main(speech, 'Listen to it').click(); await main(speech, 'Add to the recording').click(); await speech.waitFor({ state: 'hidden' });
   await p.getByText('The speech is in your recording. We couldn’t put the voices over each other, so people take turns and there is no room sound.').first().waitFor(); assert(await p.evaluate(() => window.stopped) > 0); assert.equal(await over.count(), 0, 'nothing overlaps, so there is nothing to turn down');
   await shot('11-no-overlaps-in-media-editor');
   pass('no overlaps possible, or a new one that failed: the recording is there and the screen says so');

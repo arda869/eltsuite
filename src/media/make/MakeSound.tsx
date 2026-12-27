@@ -209,8 +209,8 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
         ? s.current ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button> : <AiButton type="button" className="btn primary mks-main" credits={1} disabled={off || !s.wordsReady} onClick={() => void s.run('song')}>Make the song</AiButton>
         : l.ready ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button>
           : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
-      : listenFirst && out ? <button type="button" className="btn primary mks-main" onClick={() => setPress((n) => n + 1)}>Listen to it</button>
-        : <button type="button" className="btn primary mks-main" disabled={off || !out || listenFirst || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{saving !== null ? `Saving… ${Math.round(saving * 100)}%` : place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
+      : listenFirst ? <button type="button" className="btn primary mks-main" disabled={off || !out} onClick={() => setPress((n) => n + 1)}>Listen to it</button>
+        : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{saving !== null ? `Saving… ${Math.round(saving * 100)}%` : place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
 
   const said = written(l.work.lines).length, problem = failed || mixing || error;
   const tell = problem ? '' : busy ? (song ? 'You can minimise this and carry on.' : run ? 'You can minimise this and carry on. Finished lines are kept.' : 'You can minimise this and carry on.')
@@ -265,7 +265,10 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
     </> : <p className="mks-hint" role="status">{mixing || 'One moment…'}</p>;
 
   return <Window title={title} steady className={'mks mks-' + kind + ' mks-at-' + step} bodyClassName="mks-body" hidden={activity.minimised} contained="keys" outsideCloses={false} onClose={() => void close()} initial=".mks-topic"
-    box={{ ref: (el) => { box.current = el; }, onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mks-main:not(:disabled)')?.click(); } if (e.key === ' ' && step === 2 && !(e.target as Element).closest('button, input, textarea, select, a, [role="slider"]')) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click(); } } }}
+    box={{ ref: (el) => { box.current = el; },
+      // The second click of a double click never spends: the button may already be asking for something else.
+      onClickCapture: (e) => { if (e.detail > 1 && (e.target as Element).closest('.ai-button')) { e.preventDefault(); e.stopPropagation(); } },
+      onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mks-main:not(:disabled)')?.click(); } if (e.key === ' ' && step === 2 && !(e.target as Element).closest('button, input, textarea, select, a, [role="slider"]')) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click(); } } }}
     headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise: keep it in the corner while you work"><WinMinimiseIcon /></button>}
     note={problem ? <span className="mks-problem" role="alert">{problem}</span> : <span role="status">{tell}</span>}
     actions={<>{step > 0 && !busy && <button type="button" className="btn" disabled={off} onClick={() => go((step - 1) as Step)}>Back</button>}{!(busy && step !== 0) && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{main}</span>}</>}>
