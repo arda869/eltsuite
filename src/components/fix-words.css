@@ -14,7 +14,7 @@ html:root body:has(.fix-sheet) .wn-toast-wrap { top: calc(64px + env(safe-area-i
 .fix-sheet {
   position: fixed; z-index: 1300; left: 0; right: 0; bottom: var(--kb, 0px); box-sizing: border-box; max-height: calc(var(--vv-h, 100dvh) - 8px); overflow-y: auto;
   display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  border-radius: 20px 20px 0 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 -16px 40px -16px rgba(40, 30, 20, .4); animation: fix-rise .2s cubic-bezier(.22, .8, .28, 1);
+  border-radius: 20px 20px 0 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 -16px 40px -16px rgba(40, 30, 20, .4); animation: fix-rise var(--t-move) var(--e-out);
 }
 html[data-keyboard] .fix-sheet { padding-bottom: 16px; }
 @keyframes fix-rise { from { transform: translateY(100%); } }
