@@ -3754,11 +3754,13 @@ const J = {
     if (await f.evaluate(() => getComputedStyle(document.querySelector('.picture-viewer-backdrop')).animationName) !== 'none') throw Error('The picture still fades in with reduced motion.');
     await axe(f, 'A picture from My Files on a phone', A11Y_FOUND);
     if (shots) await f.screenshot({ path: shots + '/view-2.png' });
-    const swipe = (from, to) => f.evaluate(([a, z]) => {
-      const el = document.querySelector('.picture-viewer-stage'), touch = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
-      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [touch(a)], changedTouches: [touch(a)] }));
-      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [touch(z)] }));
-    }, [from, to]);
+    // A real finger (src/lib/touch.ts follows it).
+    const finger = await phone.newCDPSession(f);
+    const swipe = async (from, to) => {
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 450 }] });
+      for (let i = 1; i <= 8; i++) { await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 8, y: 450 }] }); await f.waitForTimeout(20); }
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
     await swipe(320, 80);
     await f.getByRole('dialog', { name: 'Picture: Mountain walk', exact: true }).getByRole('img').waitFor();
     await swipe(80, 320);
