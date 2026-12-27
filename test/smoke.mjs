@@ -270,7 +270,7 @@ async function seedFigureTask(s, blank = false) {
 async function openFigure(s, kind) {
   const p = s.p, node = p.getByRole('button', { name: `Edit this ${kind}` });
   if (!await node.count()) {
-    await p.getByRole('button', { name: /Describe the figures/ }).first().click({ position: { x: 70, y: 14 } });
+    await p.locator('.task-row').filter({ hasText: 'Describe the figures' }).locator('button.task-pick').first().click(); // its middle: the box that chooses it is at its left
     await p.locator('.lesson-task-surface__preview').or(node).first().waitFor();
     if (!await node.count()) await p.locator('.lesson-task-surface__preview').click();
   }
@@ -4140,6 +4140,71 @@ const J = {
     await pick('One'); await p.locator('.frame-body p:visible').filter({ hasText: 'Before it.' }).first().waitFor();
     if (await p.locator('.pic-credits').count()) throw Error('The credits stand under a task that isn’t the last');
     await pick('Two'); await p.locator('.pic-credits li').nth(1).waitFor();
+    return s;
+  },
+  'Printed pages: picture credits take a page of their own only when they don’t fit, and the Paper view has the pages that print': async (b) => {
+    const s = await session(b), p = s.p, { classId, itemId } = s.demo;
+    const maze = await p.evaluate(async () => {
+      const { makeMaze, mazeSettingsOf } = await import('/src/communicative/maze.ts');
+      const words = ['went', 'bought', 'saw', 'ate', 'made', 'drank', 'ran'], wrong = ['go', 'eated', 'writed', 'swim', 'buyed', 'runned', 'see'], all = [...words, ...wrong], keys = all.map((_, i) => 'm' + i), label = Object.fromEntries(keys.map((k, i) => [k, all[i]]));
+      const layout = makeMaze({ kind: 'words', rows: 4, cols: 5, path: keys.slice(0, 7), wrong: keys.slice(7), label: (k) => label[k] }, 7);
+      return { type: 'communicativeActivity', attrs: { id: 'maze', kind: 'languageMaze', instruction: 'Find the way out.', settings: { mode: 'class', ...mazeSettingsOf(layout) } }, content: layout.cells.filter(Boolean).map((k) => ({ type: 'pickCard', attrs: { activityItemId: k, title: label[k] }, content: [{ type: 'paragraph' }] })) };
+    });
+    const lesson = (n, last) => {
+      const say = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] }), src = '/test/fixtures/import-shapes.jpg';
+      const pic = { type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt: 'Harbour', size: 's', credit: '“Harbour” by Ann Lee, CC BY 4.0, via Wikimedia Commons. Source: https://commons.wikimedia.org/?curid=1' } }] };
+      return [['one', [pic, ...Array.from({ length: n }, (_, i) => say(`Line ${i + 1} of the text.`))]], ...(last === 'wide' ? [['two', [maze]]] : [['two', [say('The last line.')]]])]
+        .map(([id, content]) => ({ id, title: id, instructions: 'Look.', content: { type: 'doc', content } }));
+    };
+    // The real print, laid out in a page of its own: its pages, and what is on each.
+    const sheet = await s.ctx.newPage(); await sheet.setViewportSize({ width: 900, height: 1200 });
+    await sheet.route('**/a-sheet', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })); await sheet.goto(`${BASE}/a-sheet`); // our own address, so our fonts load
+    const print = async (tasks, density, credits) => {
+      const html = await p.evaluate(async ({ tasks, density, credits }) => {
+        const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
+        return worksheetHtml('Pages', tasks.map((t) => { const task = flattenTask(t); if (!credits) delete task.credits; return { kind: 'task', task }; }), { header: true, key: false, notes: false, density, columns: density === 'dense' ? 2 : 1, origin: location.origin });
+      }, { tasks, density, credits });
+      await sheet.setContent(html, { waitUntil: 'domcontentloaded' }); await sheet.waitForFunction(() => window.__laidOut);
+      return sheet.evaluate(() => {
+        const pages = [...document.querySelectorAll('.page')], groups = [...pages.at(-1).querySelectorAll('.cols')], cols = [...groups.at(-1).querySelectorAll('.col')], unit = document.querySelector('.ws-credit');
+        const free = (c) => c.getBoundingClientRect().top + c.clientHeight - (c.lastElementChild?.getBoundingClientRect().bottom ?? c.getBoundingClientRect().top);
+        return { units: pages.map((x) => x.querySelectorAll('.unit').length), alone: !!unit && [...pages.at(-1).querySelectorAll('.unit')].every((u) => u === unit), high: unit?.getBoundingClientRect().height ?? 0, free: Math.max(...cols.map(free)), wide: !!pages.at(-1).querySelector('.unit[data-wide]') };
+      });
+    };
+    const MM = 96 / 25.4, app = [];
+    for (const density of ['cozy', 'dense']) for (const last of ['text', 'wide']) {
+      // Longer and longer, a line at a time near the foot of a page, until the credits have had to go on to a new one.
+      let crossed = 0, tight = null, step = 4;
+      for (let n = 0; n <= 260 && !crossed; n += step) {
+        const tasks = lesson(n, last), bare = await print(tasks, density, false), full = await print(tasks, density, true), at = `${density}, ${last}, ${n} lines`;
+        if (full.units.some((u) => !u) || bare.units.some((u) => !u)) throw Error(`${at}: a page prints with nothing on it (${full.units.join(', ')})`);
+        step = bare.free < 50 * MM ? 1 : 4;
+        if (full.units.length === bare.units.length + 1) { crossed++; if (full.alone && bare.free > full.high + 6 * MM) throw Error(`${at}: the credits (${Math.round(full.high / MM)} mm) have a page of their own with ${Math.round(bare.free / MM)} mm free before them`); }
+        else if (full.units.length !== bare.units.length) throw Error(`${at}: ${bare.units.length} pages without credits, ${full.units.length} with them`);
+        if (full.units.length === bare.units.length && bare.free - full.high < 10 * MM) tight = { density, last, tasks, pages: full.units.length };
+      }
+      if (tight) app.push(tight);
+      if (process.env.PAGES_LOG) console.log(density, last, 'crossed', crossed, 'tight', !!tight);
+    }
+    if (app.length < 4) throw Error(`Too few lessons ended close to the foot of a page to check (${app.length} of 4)`);
+    // The Paper view has the same pages. “Add a task” is under the last one when there is no room on it, in sight and in reach.
+    for (const { density, last, tasks, pages } of app) {
+      await p.evaluate(({ classId, itemId, density, tasks }) => {
+        const fs = JSON.parse(localStorage.getItem('mockfs')), root = `classes/${classId}/items/${itemId}`;
+        for (const k of Object.keys(fs)) if (k.startsWith(root + '/tasks/')) delete fs[k];
+        tasks.forEach(({ id, ...t }, order) => (fs[`${root}/tasks/${id}`] = { kind: 'task', ...t, order, hidden: false, locked: false }));
+        fs[root] = { ...fs[root], density }; localStorage.setItem('mockfs', JSON.stringify(fs)); localStorage.setItem('ll.sheetView', '1');
+      }, { classId, itemId, density, tasks });
+      await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`); await p.locator('.task-list').first().waitFor();
+      await p.evaluate(() => window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' })));
+      await p.waitForFunction(() => [...document.querySelectorAll('.sh-block')].some((e) => [...e.querySelectorAll('*')].some((x) => x.shadowRoot?.querySelector('.ws-credit'))));
+      await p.waitForTimeout(1200);
+      const seen = await p.evaluate(() => { const add = document.querySelector('.sh-after').getBoundingClientRect(), sheet = [...document.querySelectorAll('.sh-sheet')].at(-1).getBoundingClientRect(), paper = document.querySelector('.sh-paper').getBoundingClientRect(); return { pages: document.querySelectorAll('.sh-sheet').length, off: add.top >= sheet.bottom - 1, inside: add.bottom <= sheet.bottom, held: add.bottom <= paper.bottom + 1 }; });
+      if (seen.pages !== pages) throw Error(`${density}, ${last}: the Paper view has ${seen.pages} pages and ${pages} print`);
+      if (!seen.held || (!seen.off && !seen.inside)) throw Error(`${density}, ${last}: “Add a task” is cut off (${JSON.stringify(seen)})`);
+      if (process.env.PAGES_LOG) { console.log(density, last, JSON.stringify(seen)); await p.locator('.sh-after').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.PAGES_LOG}/6-add-a-task-${density}-${last}.png` }); }
+    }
+    await p.evaluate(() => localStorage.setItem('ll.sheetView', ''));
     return s;
   },
   'Hiding the title and menus is one smooth movement, in a lesson and a document': async (b) => {

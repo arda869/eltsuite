@@ -1638,7 +1638,7 @@ ${templates}
         // The last one on the measuring page has no space after it.
         if (i === units.length - 1 && i) pad = out.length ? out[out.length - 1].gap : 0;
         var head = u.classList.contains('section'), brk = u.getAttribute('data-break') || (force ? 'page' : null);
-        var one = { h: h, gap: pad, head: head, wide: TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
+        var one = { h: h, gap: pad, head: head, wide: u.classList.contains('ws-credit') && out.length ? out[out.length - 1].wide : TWO && u.getAttribute('data-wide') === '1', solid: solid, brk: brk };
         if (!cut) { out.push(one); return; }
         out.push({ h: h.map(function (x) { return x * cut; }), gap: pad, head: false, wide: one.wide, solid: solid, brk: brk }, { h: h.map(function (x) { return x * (1 - cut); }), gap: pad, head: false, wide: one.wide, solid: solid, brk: 'page' });
       });
@@ -1665,7 +1665,7 @@ ${templates}
       splits = plan.splits; pageNo = 0;
       if (plan.tight) units.forEach(function (u) { u.classList.add('t' + plan.tight); });
     }
-    var cols = newPage(bandId), ci = 0, wideNow = false, part = false;
+    var cols = newPage(bandId), ci = 0, wideNow = false, part = false, wasWide = false;
     // A wide task (a grid, a table, a maze) goes across the page, whatever the lesson's columns: under what
     // is on the page already if there is room for it there, else on a page of its own. What follows goes on in
     // columns under it. "part" says this is only a part of a page: a task that doesn't fit moves to the next page
@@ -1716,7 +1716,9 @@ ${templates}
         col = cols[ci];
       }
       if (!u.classList.contains('ws-force')) {
-        setWide(isWide(u) || (u.classList.contains('section') && isWide(units[i + 1])));
+        // The picture credits are as wide as the task above them: they never need new columns, or a page, of their own.
+        if (!u.classList.contains('ws-credit')) wasWide = isWide(u) || (u.classList.contains('section') && isWide(units[i + 1]));
+        setWide(wasWide);
         col = cols[ci];
       }
       // A page break in a task: what comes before it ends the page; the rest starts a new one.
@@ -1791,10 +1793,10 @@ ${templates}
     flow('u-key', 'band-key');
     COLS = lessonCols;
     ${teacher ? 'evenOut(Array.prototype.slice.call(pagesEl.querySelectorAll(\'.key-page\')).pop());' : ''}
-    ${opts.lessonStyle === 'young' ? `// A final split may advance to an unused column. Do not print an empty trailing sheet.
+    // A final split may advance to an unused column. Do not print an empty trailing sheet.
     Array.prototype.slice.call(pagesEl.querySelectorAll('.page:not(.ws-sheet)')).forEach(function (page) {
       if (!page.querySelector('.unit')) page.remove();
-    });` : ''}
+    });
     if (!preparing) { ${worksheetMeasurementScript(opts.fitReportId)} }
     // The lesson and the teacher's pages are numbered separately; each worksheet says its own number.
     var numbered = pagesEl.querySelectorAll('.page:not(.ws-sheet):not(.key-page)');

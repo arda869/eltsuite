@@ -8029,6 +8029,7 @@ html:root .is-sized :is(.ProseMirror, .cd-view, .pg-hf) table:is(.look-simple, :
 .sh-edit .ProseMirror, .sh-edit .instr-editor { font-family: 'WsFraunces', Georgia, serif; font-size: 10.2pt; line-height: 1.5; color: #262420; }
 .sh-hidden { padding: 2mm 3mm; border: 1px dashed #cfcac3; border-radius: 1.5mm; font: 9pt var(--sans); color: #66615b; }
 .sh-after { margin-top: 2mm; }
+.sh-after.off-page > .sh-add { background: #fff; }
 /* Density (DensityControl.tsx): in the Paper view's bar and on the Print screen. */
 .density-ctl { display: inline-flex; align-items: center; gap: 8px; }
 .density-k { font: 600 12.5px var(--sans); color: var(--muted); }
