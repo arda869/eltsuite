@@ -23,6 +23,8 @@
 .lg-done { position: absolute; left: 12px; top: 19px; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); background: var(--right); color: #fff; }
 .lg-done svg { width: 8px; height: 8px; stroke-width: 2.6; }
 :root[data-theme='dark'] .lg-done { color: #17201a; }
+/* By touch the whole row opens that learner's answers (LivePanel.tsx): a mark on its own is too small for a finger. */
+@media (pointer: coarse) { .lgrid .lg-name { min-height: 44px; } }
 /* Under the learner's name, so the name keeps its place in a narrow pane. */
 .lgrid .lg-name:has(.lg-tomark) { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 4px 0; }
 .lgrid .lg-name:has(.lg-tomark) .lg-first { flex: 1 1 0; min-width: 0; }

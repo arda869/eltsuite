@@ -453,7 +453,7 @@ export function Reports({ c, items: all, learners, moved = [], initialItem, star
             </div>
           )}
           {(liveItems.length > 0 || goneLive > 0) && <span className="rp-foot">
-            <span className="hint">{tr(`Minutes a learner was in the lesson while it was live.${canMark ? ' Click a number or a dash to change it.' : ''}`)}</span>
+            <span className="hint">{tr(`Minutes a learner was in the lesson while it was live.${canMark ? ' Choose a number or a dash to change it.' : ''}`)}</span>
           </span>}
         </>
       )}
@@ -519,13 +519,13 @@ function AttendanceCell({ classId, itemId, learner, a, length }: { classId: stri
     );
   if (!a)
     return (
-      <button type="button" className="rp-absent" aria-label={`${learner.displayName}: not recorded`} title="Not recorded. Click to add the minutes" onClick={() => open('')}>
+      <button type="button" className="rp-absent" aria-label={`${learner.displayName}: not recorded`} title="Not recorded. Add the minutes" onClick={() => open('')}>
         –
       </button>
     );
   const m = Math.round(minutesOf(a));
   return (
-    <button type="button" className={'rp-min-btn' + (a.corrected != null ? ' corrected' : '')} title={(a.note ? a.note[0].toUpperCase() + a.note.slice(1) + '. ' : '') + 'Click to change it'} onClick={() => open(String(m))}>
+    <button type="button" className={'rp-min-btn' + (a.corrected != null ? ' corrected' : '')} title={(a.note ? a.note[0].toUpperCase() + a.note.slice(1) + '. ' : '') + 'Change it'} onClick={() => open(String(m))}>
       {m} min
     </button>
   );
