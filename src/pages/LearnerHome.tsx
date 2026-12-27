@@ -41,6 +41,8 @@ import { itemResult, learnerStatusText, useMyAnswersState } from '../lib/reports
 import { tasksSay } from '../lib/lessonWork';
 import { useTasksDone } from '../lib/learnerCount';
 import type { AnswerDoc } from '../lib/tasks';
+import { shortDay } from '../pdf/given/words';
+import { PdfTile } from '../pdf/given/PdfTile';
 
 function whenText(at: number) {
   return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
@@ -117,10 +119,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // Self-practice with a date (older homework without one too) and exams that still need doing,
   // soonest first; done ones stay for a week, and practice and flashcards leave a week after their date.
   const todo = visible
-    .filter((i) => i.type === 'homework' || i.type === 'exam' || (isSelfPractice(i.type) && !!i.due && i.due > Date.now() - 7 * 86400000))
+    .filter((i) => !i.givenPdf && (i.type === 'homework' || i.type === 'exam' || (isSelfPractice(i.type) && !!i.due && i.due > Date.now() - 7 * 86400000)))
     .map((i) => ({ i, r: itemResult(i, answers, learnerId) }))
     .filter(({ i, r }) => r.status !== 'marked' && !(r.status === 'submitted' && (!i.due || Date.now() - i.due > 7 * 86400000) && i.type !== 'exam'))
     .sort((a, b) => (a.i.due ?? Infinity) - (b.i.due ?? Infinity));
+  // A PDF the teacher gave the class has its own card: what is still to do first, and what was handed in for a week.
+  const fromTeacher = visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
+    .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)
+    .sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? b.at - a.at : (a.i.due ?? Infinity) - (b.i.due ?? Infinity)));
   const firstName = name.split(' ')[0];
   // Progress: lessons worked on and where to carry on. Scores stay in teacher reports.
   const lessons = visible.filter((i) => i.type === 'lesson' && !onPaper(i));
@@ -133,7 +139,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
-  const carryOn = carryOnOf(visible.filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
+  const carryOn = carryOnOf(visible.filter((i) => !i.givenPdf && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
@@ -339,6 +345,20 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
             </Link>
+          )}
+
+          {answersLoaded && fromTeacher.length > 0 && (
+            <section className="lh-card gv-from">
+              <h2>From your teacher</h2>
+              <ul>
+                {fromTeacher.map(({ i, r, done }) => (
+                  <li key={i.id}><Link to={`/learn/${i.id}`}>
+                    <PdfTile />
+                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Started'}</small></span>
+                  </Link></li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {todo.length > 0 && (

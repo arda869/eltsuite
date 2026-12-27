@@ -29,9 +29,10 @@ export function wordsOf(items) {
   return out.filter(w => w.t);
 }
 const has = (text, answer) => !!answer && ` ${text} `.includes(` ${answer} `);
+const bare = s => plain(s).replace(/ /g, ''), times = (s, v) => s.split(v).length - 1;
 const inside = (w, b) => { const x = w.x + w.w / 2, y = w.y + w.h / 2; return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; };
 
-/** What is wrong with a learner's copy, or '' when it holds no answers. `read`: { pages: [{ items }], more: other words
+/** What is wrong with a learner's copy, or '' when it holds no answers. `read`: { pages: [{ items, all }], more: other words
  *  in the file (its details, notes, links and attachments), files: how many files are inside it, scripts }.
  *  `boxes`: the answer boxes with their answers. `hidden`: the boxes only teachers see: { page, x, y, w, h, text }. */
 export function answerLeft(read, boxes, hidden = []) {
@@ -39,12 +40,15 @@ export function answerLeft(read, boxes, hidden = []) {
   const answers = [];
   const look = (n, at) => { const a = n?.attrs ?? {}; for (const v of [...(Array.isArray(a.answers) ? a.answers : []), a.answer, a.model]) if (typeof v === 'string' && plain(v)) answers.push({ v: plain(v), at }); n?.content?.forEach(c => look(c, at)); };
   for (const b of boxes) look(b, b.attrs ?? {});
+  // What a page draws and doesn't show: the letters it has more of than can be read on it.
+  const seen = read.pages.map(p => bare(p.items.map(i => i.s).join(''))), drawn = read.pages.map(p => bare(p.all ?? ''));
   const pages = read.pages.map(p => wordsOf(p.items)), more = plain((read.more ?? []).join(' '));
   for (const { v, at } of answers) {
     const words = pages[at.page] ?? [], place = { x: Number(at.x), y: Number(at.y), w: Number(at.w), h: Number(at.h) };
     if (has(words.filter(w => inside(w, place)).map(w => w.t).join(' '), v)) return 'answer';
-    // Beside the page, where nobody would see it.
-    if (pages.some(ws => has(ws.filter(w => !inside(w, { x: 0, y: 0, w: 1, h: 1 })).map(w => w.t).join(' '), v))) return 'answer';
+    // Beside the page, where nobody would see it. A word of one or two letters is in too many others to tell.
+    const one = v.replace(/ /g, '');
+    if (one.length > 2 && drawn.some((d, k) => times(d, one) > times(seen[k], one))) return 'beside';
     if (v.length > 2 && has(more, v)) return 'details';
   }
   for (const b of hidden) {
@@ -72,6 +76,7 @@ export function boxesHoldAnswers(content) {
 const MAX_PARTS = 80, SAY = {
   files: 'This PDF has other files inside it, so we can’t be sure the answers aren’t in them. Nothing was given to the class.',
   answer: 'An answer is still on the learners’ page, so nothing was given to the class. Open Make gaps, look at your gaps and try again.',
+  beside: 'An answer is on a part of this PDF that doesn’t show, such as beyond the edge of a page, so nothing was given to the class. Save the PDF again without that part, or take that gap out.',
   details: 'An answer is in the details of this PDF, such as its notes or title, so nothing was given to the class.',
   teacher: 'Something only you should see is still on the learners’ page, so nothing was given to the class. Look at your boxes for teachers and try again.',
 };
