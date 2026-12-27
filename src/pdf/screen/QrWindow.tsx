@@ -27,7 +27,7 @@ export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code
   return (
     <AddWindow title="Add a sound or video as a QR code" source={from} onSource={(k) => { setFrom(k); setError(''); }} onClose={onClose} status={busy || error || undefined}
       sources={[{ k: 'files', label: 'My Files', icon: 'folder', about: 'Your recordings and videos.' }, { k: 'link', label: 'A link', icon: 'link', about: 'A page on the web: a video, a song or a recording.' }]}
-      options={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>Put it on the page</button></>}>
+      options={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>Add the code</button></>}>
       {from === 'files' && !item ? <ArchivePicker uid={uid} kind="sound" busy={!!busy} onPick={(l) => { if (l[0]) { setItem(l[0]); setTitle(l[0].name.replace(/\.\w{2,4}$/, '')); } }} /> : (
         <div className="qrw">
           <div className="qrw-f">

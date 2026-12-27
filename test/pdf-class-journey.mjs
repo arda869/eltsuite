@@ -1,7 +1,7 @@
 // A PDF given to a class: the teacher gives it from Share, each learner writes and draws on a copy of their own and hands
 // it in, and the teacher reads it, uses the red pen and gives it back. The answers never reach a learner. For test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { known, openDoc, seedPdf } from './pdf-edit-journey.mjs';
+import { known, openDoc, seedPdf, tool } from './pdf-edit-journey.mjs';
 import { sheet, RIGHT } from './pdf-answers.mjs';
 
 const shot = async (p, n) => { if (process.env.SHOT_DIR) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SHOT_DIR}/${n}.png` }); } };
@@ -22,7 +22,7 @@ export async function givenToClass(s, base, axe, found) {
   }, { spots, RIGHT });
   await until(async () => await p.locator('.pdf-box').count() === 7, 'the boxes are on the page');
   // And a word of the page itself taken out: it must leave the learners' file too.
-  await p.getByRole('button', { name: 'Make gaps', exact: true }).click(); await p.getByRole('button', { name: 'Make a gap: sushi', exact: true }).first().click({ timeout: 60000 }); await p.locator('.pds-key li').first().waitFor({ timeout: 30000 }); await p.keyboard.press('Escape');
+  await tool(p, 'Make gaps').click(); await p.getByRole('button', { name: 'Make a gap: sushi', exact: true }).first().click({ timeout: 60000 }); await p.locator('.pds-key li').first().waitFor({ timeout: 30000 }); await p.keyboard.press('Escape');
   assert.equal(await p.getByRole('tab', { name: 'Learners' }).count(), 0, 'Learners is there once it is given to a class');
 
   // Share → the class → what to do and by when.

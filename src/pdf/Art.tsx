@@ -60,7 +60,7 @@ export const placeArt = (editor: Editor, art: Art, page: number, pages: PageSize
   placeBox(editor, { art }, [w, h], page, pages);
 };
 /** Words in a text box of their own, such as today's date. */
-export const placeWords = (editor: Editor, words: string, page: number, pages: PageSize[]) => { const size = pages[page]; if (size) placeBox(editor, { fs: 12 }, [Math.min(0.9, (words.length * 6.4 + 12) / size.w), 20 / size.h], page, pages, words); };
+export const placeWords = (editor: Editor, words: string, page: number, pages: PageSize[]) => { const size = pages[page]; if (size) placeBox(editor, { fs: 12 }, [Math.min(0.9, (words.length * 8 + 24) / size.w), 20 / size.h], page, pages, words); };
 function placeBox(editor: Editor, attrs: { art?: Art; fs?: number }, [w, h]: [number, number], page: number, pages: PageSize[], words = '') {
   const block = editor.state.doc.firstChild, size = pages[page];
   if (!block || !size) return;

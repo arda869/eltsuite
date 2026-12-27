@@ -35,7 +35,7 @@ type Right = Record<string, boolean | boolean[]>;
 /** Right and wrong for the page to draw, without the right answers: none of them is known here. What is wrong gets an
  *  answer nobody can give, and `hideAnswers` never shows it. */
 const NONE = '\u0000', NO = 9999;
-function asKey(right: Right, responses: Responses, content: JSONContent): AnswerKey {
+function asKey(right: Right, responses: Responses, content: JSONContent | null): AnswerKey {
   const key: AnswerKey = {};
   const go = (n: JSONContent) => {
     const id = n.attrs?.id as string | undefined, ok = id ? right[id] : undefined, r = id ? responses[id] : undefined;
@@ -48,7 +48,7 @@ function asKey(right: Right, responses: Responses, content: JSONContent): Answer
     }
     n.content?.forEach(go);
   };
-  go(content);
+  if (content) go(content);
   return key;
 }
 

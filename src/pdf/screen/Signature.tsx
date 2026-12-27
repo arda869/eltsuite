@@ -64,11 +64,11 @@ export function SignatureWindow({ uid, name, onAdd, onClose }: { uid: string; na
     } catch (e) { console.error('signature', e); setBusy(false); setError('We couldn’t save your signature just now. Check your connection and try again, or turn off “Keep the signature for next time”.'); }
   };
   return (
-    <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Put it on the page'}</button></>}>
+    <Window title="Your signature" onClose={onClose} note={error ? <span role="alert">{error}</span> : undefined} actions={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!some || busy} onClick={() => void add()}>{busy ? 'One moment…' : 'Add the signature'}</button></>}>
       <div className="sgn">
-        <Seg label="How" value={how} set={setHow} options={[{ k: 'draw', label: 'Write it' }, { k: 'type', label: 'Type it' }]} />
+        <Seg label="How" value={how} set={setHow} options={[{ k: 'draw', label: 'Write' }, { k: 'type', label: 'Type' }]} />
         {how === 'draw' ? <div className="sgn-pad">
-          <canvas ref={pad} width={W * 2} height={H * 2} role="img" aria-label={lines.length ? 'Your signature' : 'Write your signature here with a mouse, a finger or a pen. To use the keyboard, choose Type it.'}
+          <canvas ref={pad} width={W * 2} height={H * 2} role="img" aria-label={lines.length ? 'Your signature' : 'Write your signature here with a mouse, a finger or a pen. To use the keyboard, choose Type.'}
             onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); line.current = [at(e)]; }}
             onPointerMove={(e) => { if (!line.current) return; line.current.push(at(e)); paint([...lines, line.current]); }}
             onPointerUp={() => { const l = line.current; line.current = null; if (l) setLines((all) => [...all, l]); }} onPointerCancel={() => { line.current = null; paint(lines); }} />

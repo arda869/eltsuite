@@ -44,11 +44,11 @@ export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onT
             <p className="pte-lead">Click any line on this scanned page and type.</p>
             <p className="hint">The old words are covered with the colour of the paper, and yours are written on top in a font like theirs. Words you don’t change stay as they were scanned.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' A dotted line shows words we may have read wrongly.' : ''}</p>
           </div>
-        ) : <p className="pte-lead">Click any words on the page and type. If they get too long for their place, we make the letters a little smaller.</p>}
+        ) : <p className="pte-lead">Click any words on the page and type. If the words get too long for their place, we make the letters a little smaller.</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
           {sees && te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}
-          <p className="hint">The PDF you uploaded is kept as it was, and people you share this file with may still be able to get it. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture, under the cover. ' : ''}Don’t use Edit text to hide private details.</p>
+          <p className="hint">We keep the PDF you uploaded as it was. People you share this file with may still be able to get the uploaded PDF. {here?.kind === 'scan' ? 'On a scan, the old words are still in the picture, under the cover. ' : ''}Don’t use Edit text to hide private details.</p>
         </footer>
       )}
     </aside>

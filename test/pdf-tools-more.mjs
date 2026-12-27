@@ -104,7 +104,7 @@ export async function pictureAndCode(s, base, axe, found) {
   if (!(await cls.inputValue())) await cls.selectOption({ index: 1 });
   if (axe) await axe(p, 'PDF: a sound as a QR code', found);
   await shot(p, 'qr-window');
-  await tool(p, 'Put it on the page').click();
+  await tool(p, 'Add the code').click();
   await p.locator('.pdf-stack .pdf-art.qr[data-ready]').waitFor({ timeout: 30000 });
   assert.match(await p.locator('.pdf-stack .pdf-art.qr').innerText(), /scan to listen\s*At the station/i);
   // A picture, from the same window as everywhere else; moved by the keyboard.

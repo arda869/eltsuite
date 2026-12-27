@@ -20,16 +20,19 @@ export async function layoutAndSignature(s, base, axe, found) {
   await p.getByRole('button', { name: 'Hide the pages' }).click(); await p.getByRole('button', { name: 'Hide the side panel' }).click(); await pages.waitFor({ state: 'hidden' }); await openDoc(p, base, id); assert.equal(await pages.isVisible(), false, 'folded is remembered');
   await p.getByRole('button', { name: 'Show the pages' }).click(); await p.getByRole('button', { name: 'Show the side panel' }).click(); await pages.waitFor();
   // Words chosen leave no mark at the edge of the page.
-  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.textLayer br'), '::selection').backgroundColor), 'rgba(0, 0, 0, 0)');
+  await toTools(p); await bar('Select').click(); const pg = await p.locator('.pdf-pagewrap').first().boundingBox(), clip = { x: pg.x + 1, y: pg.y, width: 5, height: 160 }, clear = await p.screenshot({ clip });
+  const spans = p.locator('.pdf-pagewrap .textLayer span[role=presentation]'), [c, d] = [await spans.nth(2).boundingBox(), await spans.nth(4).boundingBox()];
+  await p.mouse.move(c.x + 20, c.y + c.height / 2); await p.mouse.down(); await p.mouse.move(d.x + 30, d.y + d.height / 2, { steps: 8 }); await p.mouse.up();
+  assert.ok((await p.evaluate(() => getSelection().toString())).length > 10, 'words are chosen'); assert.ok(clear.equals(await p.screenshot({ clip })), 'no blue mark at the edge'); await p.keyboard.press('Escape');
   // Today's date, then the signature, by name first (the keyboard's way) and kept for next time.
   const add = async (n) => { await quick.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: n }).click(); };
   await add('Today’s date'); const today = await p.evaluate(() => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
   const date = p.locator('.pdf-box', { hasText: today }); await date.waitFor(); assert.ok((await date.boundingBox()).height >= 14, 'the date is large enough to read');
   await add('Your signature'); const win = p.getByRole('dialog', { name: 'Your signature' }); await win.waitFor();
-  const [a, b] = [await win.getByRole('button', { name: 'Cancel' }).boundingBox(), await win.getByRole('button', { name: 'Put it on the page' }).boundingBox()]; assert.ok(Math.abs(a.y - b.y) < 2 && b.width < 260, 'the buttons stand side by side');
-  assert.equal(await win.getByRole('button', { name: 'Put it on the page' }).isDisabled(), true);
+  const [a, b] = [await win.getByRole('button', { name: 'Cancel' }).boundingBox(), await win.getByRole('button', { name: 'Add the signature' }).boundingBox()]; assert.ok(Math.abs(a.y - b.y) < 2 && b.width < 260, 'the buttons stand side by side');
+  assert.equal(await win.getByRole('button', { name: 'Add the signature' }).isDisabled(), true);
   if (axe) await axe(p, 'PDF: your signature', found);
-  await win.getByRole('radio', { name: 'Type it' }).click(); await win.locator('.sgn-type input').fill('Arda'); await win.getByRole('button', { name: 'Put it on the page' }).click(); await win.waitFor({ state: 'detached' });
+  await win.getByRole('radio', { name: 'Type' }).click(); await win.locator('.sgn-type input').fill('Arda'); await win.getByRole('button', { name: 'Add the signature' }).click(); await win.waitFor({ state: 'detached' });
   const signed = p.locator('.pdf-box img'); await signed.first().waitFor(); assert.equal(await signed.count(), 1); await shot(p, 'pdf-signed');
   await add('Your signature'); await p.waitForFunction(() => document.querySelectorAll('.pdf-box img').length === 2); assert.equal(await win.count(), 0, 'kept: no window the second time');
   await p.waitForTimeout(1500); await openDoc(p, base, id); await p.waitForFunction(() => document.querySelectorAll('.pdf-box img').length === 2);
