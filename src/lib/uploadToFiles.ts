@@ -7,7 +7,7 @@ import { CantAdd, type UploadKind } from './uploadPlan';
 
 // One file, kept in My Files as what it is: a picture, a PDF to write on, a sound or video to play, or the
 // file itself. What can't be taken says why (CantAdd). The PDF tools load only when there is a PDF.
-export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void };
+export type SaveOptions = { me: { uid: string; name: string }; folder: string; picture: PicQuality; sound: SoundQuality; at?: (part: number) => void; /** A picture waits for this before it is listed, so it comes after those chosen before it. */ turn?: () => Promise<unknown> };
 export const MOST_VIDEO = 100 * 1024 * 1024, MOST_MINUTES = 20;
 const bare = (name: string) => name.replace(/\.[a-z0-9]+$/i, '').trim();
 const big = (n: number) => new CantAdd(`it’s over ${n} MB, the most one file here can be. Make it smaller, then add it again.`);
@@ -17,7 +17,7 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
   try {
     if (kind === 'picture') {
       await createImageBitmap(f).then((b) => b.close()).catch(() => { throw new CantAdd('we couldn’t open it as a picture. Save it as a JPG or PNG, then add it again.'); });
-      await uploadPicture(space, f, o.picture, undefined, o.folder, true);
+      await uploadPicture(space, f, o.picture, undefined, o.folder, true, o.turn);
       return;
     }
     if (kind === 'pdf') return await savePdf(f, o);

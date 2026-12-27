@@ -44,11 +44,12 @@ export async function uploadActivityPicture(classId: string, file: File | Blob, 
 }
 // Every picture a teacher uploads also goes into their resources library, to use again anywhere.
 // Sizes in the archive are the space the picture takes as stored (a third more than the file).
-export async function uploadPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string, folder = '', mustList = false) {
+export async function uploadPicture(classId: string, file: File | Blob, quality: PicQuality = 'standard', name?: string, folder = '', mustList = false, turn?: () => Promise<unknown>) {
   const r = await uploadPictureFull(classId, file, quality);
   const u = auth.currentUser;
   if (u && !isLearnerEmail(u.email)) {
     const destination = await resourceFolderForClass(u.uid,classId,folder);
+    await turn?.();
     await archiveAdd(u.uid, {
       kind: 'image',
       name: (name ?? (file instanceof File ? file.name : '')).replace(/\.[a-z0-9]+$/i, '').trim() || 'Picture',
