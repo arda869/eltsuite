@@ -1,7 +1,13 @@
+import { PHONE } from './useMedia';
+
 // The part of the screen you can see, kept in CSS variables: when the on-screen keyboard opens on a
 // phone, the visible area shrinks (and on iPhones, moves), but the page does not. Full-screen views
 // such as an open chat use --vv-h and --vv-top, so what you type stays just above the keyboard.
+// html[data-phone] is a phone (PHONE in useMedia.ts), html[data-keyboard] one with its keyboard open.
 export function startViewport() {
+  const m = window.matchMedia(PHONE), phone = () => document.documentElement.toggleAttribute('data-phone', m.matches);
+  phone();
+  m.addEventListener('change', phone);
   const vv = window.visualViewport;
   if (!vv) return;
   const h = document.documentElement;
