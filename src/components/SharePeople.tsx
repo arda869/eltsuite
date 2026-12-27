@@ -92,7 +92,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
     }
     if (telling) await send(to, words, copy, `Shared with ${firsts(to)}.`);
     else setDone(`Shared with ${firsts(to)}. ${to.length > 1 ? 'They haven’t' : 'This person hasn’t'} been sent a message.`), setAgain(null);
-    setPicked([]); setNote(''); setBusy('');
+    setPicked([]); setNote(''); setTell(true); setBusy('');
   };
   const retry = async () => {
     if (!again || busy) return;

@@ -59,7 +59,7 @@ export function checkFiles(files) {
     if (typeof data !== 'string' || !data.length || data.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) refuse('invalid-argument', 'The copy didn’t arrive whole. Try again.');
     size += (data.length / 4) * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
     if (size > MOST_BYTES) refuse('invalid-argument', 'The copy is too big to email. The most is 10 MB. Send a link instead.');
-    const whole = line(f.name, 200).replace(/[\\/:*?"<>|]+/g, ' ').replace(/^\.+/, '').trim(), ext = (/\.([a-z0-9]{1,5})$/i.exec(whole)?.[1] ?? '').toLowerCase();
+    const whole = line(f.name, 200).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').trim(), ext = (/\.([a-z0-9]{1,5})$/i.exec(whole)?.[1] ?? '').toLowerCase();
     const kind = Object.hasOwn(KINDS, ext) ? KINDS[ext] : null;
     if (!kind || !kind[1](atob(data))) refuse('invalid-argument', 'This kind of file can’t be emailed. Send a link instead.');
     out.push({ filename: `${whole.slice(0, -ext.length - 1).trim().slice(0, 100) || 'File'}.${ext}`, content: data, encoding: 'base64', contentType: kind[0], contentDisposition: 'attachment' });
