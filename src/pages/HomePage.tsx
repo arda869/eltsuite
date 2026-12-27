@@ -29,6 +29,7 @@ import { canPrint, canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
+import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { useMyDocs, newSharedDoc, KIND_LABEL, type DocKind } from '../lib/sharedDocs';
 import { chatTitle, useChats, unreadIn } from '../lib/chat';
 import { useHandIns } from '../lib/classFiles';
@@ -134,7 +135,7 @@ export function HomePage() {
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   const make = async (k: DocKind) => {
-    if (!user) return;
+    if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
     const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k);
     open(`/doc/${id}`);
   };

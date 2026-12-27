@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { lockKeysToo, typingIn } from '../lib/keys';
+import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { COMMANDS, canRunHere, comboOf, isWorkPage, keysNow, loadKeys, lockCodesNow, type Cmd } from '../lib/shortcuts';
 import { newSharedDoc } from '../lib/sharedDocs';
 
@@ -22,6 +23,7 @@ export function ShortcutRunner() {
     const run = async (c: Cmd) => {
       if (c.id === 'copy-suite-script') { window.dispatchEvent(new Event('ll:copy-as-text')); return; }
       if (c.make && user) {
+        if (c.make === 'lesson' && lessonNeedsRoom()) return;
         const id = await newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, c.make);
         return navigate('/doc/' + id);
       }
