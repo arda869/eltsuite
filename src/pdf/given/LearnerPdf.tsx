@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onSnapshot } from 'firebase/firestore';
 import { BarIcon } from '../../components/barIcons';
+import { Chevron } from '../../components/Chevron';
 import { LearnerBar } from '../../components/LearnerBar';
 import { Loader } from '../../components/Loader';
 import { TaskRenderer } from '../../components/TaskRenderer';
