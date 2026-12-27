@@ -2619,6 +2619,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     disabled={!preview && !copies.canType}
                     layout={task.layout ?? 'single'}
                     colScroll={task.colScroll ?? 'separate'}
+                    gaps={task.print?.gap}
                     teacher
                     revealed={!preview && previewKey ? revealedSubset(previewKey.key, questionIds(previewKey.content), revealN, singles) : null}
                     revealedBeside={!!copies.visited}

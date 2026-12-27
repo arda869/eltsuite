@@ -17,6 +17,7 @@ import { tasksCol } from '../lib/tasks';
 import { defaultTerms, termsOf, type Terms } from '../lib/terms';
 import { theme } from '../lib/themes';
 import { gatherLesson } from '../lib/transfer';
+import { gapLength } from '../lib/gapLength';
 import { gapFor, lostSound, noteNode, videoGap, type OfflineNoteAttrs } from './gaps';
 import { offlineHtml } from './html';
 import { CantDownload, dataUrl, face, FACE, fetched, fileNameOf, holder, inside, part, saveOfflineFile } from './pack';
@@ -156,7 +157,7 @@ export async function makeOfflineFile(source: OfflineSource): Promise<{ name: st
     const [content, instrDoc] = kind === 'section' ? [null, null] : await Promise.all([node(t.content || { type: 'doc' }, lesson.space), t.instrDoc ? node(t.instrDoc, lesson.space) : null]);
     ready.push({
       id: String(t.id), kind, title: t.title, instructions: t.instructions || '', content: content ?? { type: 'doc' }, ...(instrDoc ? { instrDoc } : {}),
-      layout: t.layout as OfflineTask['layout'], colScroll: t.colScroll, ylIcon: t.ylIcon as OfflineTask['ylIcon'], identity: t.identity ?? null, anchor: t.anchor ?? null, family: t.family ?? null, variant: t.variant ?? null,
+      layout: t.layout as OfflineTask['layout'], colScroll: t.colScroll, gaps: gapLength(t.print?.gap), ylIcon: t.ylIcon as OfflineTask['ylIcon'], identity: t.identity ?? null, anchor: t.anchor ?? null, family: t.family ?? null, variant: t.variant ?? null,
     });
   }
 

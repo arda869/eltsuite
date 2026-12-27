@@ -17,6 +17,8 @@ export type OfflineTask = {
   content: JSONContent;
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   colScroll?: 'separate' | 'together';
+  /** The length chosen for its gaps (src/lib/gapLength.ts). */
+  gaps?: string;
   ylIcon?: YoungIconSetting;
   identity?: ActivityIdentity | null;
   anchor?: string | null;

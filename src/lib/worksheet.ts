@@ -28,8 +28,9 @@ import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './cl
 import { FACES, isScored, optionLetter, THUMBS } from './surveyScore';
 import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
+import { cellWideGaps, GAP_BLANK, gapLength } from './gapLength';
 import { dropSourceNumbers } from './olNumbers';
-import { NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
+import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
 import type { JSONContent } from '@tiptap/react';
 import { boxPhoto, boxWords, emptyWordBox, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
 import { resolveTable, type TableLike } from './tableModel';
@@ -68,6 +69,7 @@ export function picPaperSize(a: Record<string, any>): { size: string; w?: number
 export type Run = {
   t?: string;
   blank?: number;
+  wide?: number; // a gap as wide as its table cell, less this much (em) for what is before it on its line
   options?: string[];
   stack?: string[];
   stackRuns?: (Run[] | null)[]; // the options with their marks, printed in place of the plain ones
@@ -170,7 +172,16 @@ const UP = 'ABCDEFGHIJKLMNOP';
 const text = (n?: JSONContent): string => (n ? (n.text ?? '') + (n.content ?? []).map(text).join('') : '');
 
 // Gap lengths a teacher can choose for paper (in the units the print uses for a blank).
-const GAP: Record<string, number> = { short: 8, medium: 18, long: 36 };
+/** For questions with no answer of their own to print: said once for the task. */
+export const OWN_ANSWERS = 'Learners’ own answers.';
+/** Whether any of these tasks has an answer to print. */
+export const hasRealAnswers = (tasks: { answers: { text: string }[] }[]) => tasks.some((t) => t.answers.some((a) => a.text.trim()));
+/** A task's answers as the teacher's pages say them: a question without one is left out, and a task with none says so
+ * once, or nothing when no task has any (`any`). */
+export const keyLines = (answers: WsTask['answers'], any = true): WsTask['answers'] => {
+  const told = answers.filter((a) => a.text.trim());
+  return told.length || !answers.length || !any ? told : [{ n: 0, label: '', text: OWN_ANSWERS }];
+};
 /** Every question with an id, so its number can be looked up (older and imported tasks can have some without). */
 function withIds(content: JSONContent): JSONContent {
   let k = 0;
@@ -217,6 +228,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   const bank: string[] = [];
   // Keep answer spaces consistent within this task. Use the average space needed
   // by its printable gaps; an explicit teacher-selected paper size still wins.
+  const chosen = gapLength(t.print?.gap), chosenGap = chosen && GAP_BLANK[chosen], wideGaps = cellWideGaps(t.content, chosen);
   const neededGapWidths: number[] = [];
   const measureGaps = (node: JSONContent) => {
     if (!node.attrs?.example && (node.type === 'gap' || node.type === 'dropgap') && !(node.type === 'gap' && node.attrs?.letters && node.attrs?.pattern)) {
@@ -279,6 +291,10 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
             if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
             break;
           }
+          if (isTickBox(node)) {
+            out.push({ t: `${own(a.id)?.picks?.length ? '☑' : '☐'} ${((a.options ?? []) as string[]).find((o) => o?.trim())!.trim()}` });
+            break;
+          }
           if (node.type === 'choice') {
             numbered(a);
             const opts: string[] = a.options ?? [];
@@ -300,7 +316,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           const said = own(a.id)?.text;
           if (said) out.push(...numOf(a), { t: said, italic: true, u: true, ex: true });
           else if (a.letters && a.pattern) out.push(...numOf(a), { letters: String(a.pattern), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
-          else out.push(...numOf(a), { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
+          else out.push(...numOf(a), { blank: chosenGap ?? averageGapWidth, ...(wideGaps.has(String(a.id)) ? { wide: wideGaps.get(String(a.id))! + (numbering.listed.has(a.id) ? 0 : 1.6) } : {}), ...keyed(a, { ans: String((a.answers ?? [])[0] ?? '') }) });
           if (a.stem) out.push({ t: ' ' }, { t: String(a.stem), bold: true, kw: true, stem: true }, { t: ' ' });
           break;
           }
@@ -314,7 +330,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
           answer(a, a.answer ?? '');
           const said = own(a.id)?.text;
           if (said) out.push(...numOf(a), { t: said, italic: true, u: true, ex: true });
-          else out.push(...numOf(a), { blank: GAP[String(t.print?.gap)] ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }), ...(t.keyed ? { drop: true } : {}) });
+          else out.push(...numOf(a), { blank: chosenGap ?? averageGapWidth, ...keyed(a, { ans: String(a.answer ?? '') }), ...(t.keyed ? { drop: true } : {}) });
           break;
         }
         case 'inlineMedia':
@@ -1062,7 +1078,8 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
     let to = i + 1;
     while (line && answers[to]?.line === line) to++;
     const said = answers.splice(i + 1, to - i - 1).reduce((all, a) => [...all, a.text], [answers[i].text]);
-    answers[i].text = said.join(said.some((x) => x.includes(',')) ? '; ' : ', ');
+    const told = said.filter((x) => x.trim());
+    answers[i].text = told.join(told.some((x) => x.includes(',')) ? '; ' : ', ');
   }
   answers.forEach((a) => delete a.line);
   if (glossary.length) blocks.push({ kind: 'glossary', items: glossary.map(({ word, d }) => ({ word: word.trim(), d })) });
@@ -1465,6 +1482,7 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
     keyParas.push(new Paragraph({ children: [new TextRun({ text: 'FOR THE TEACHER', font: SANS, size: S(15), bold: true, color: ACC, characterSpacing: 40 })] }));
     keyParas.push(new Paragraph({ children: [new TextRun({ text: opts.key && withNotes ? 'Answer key and notes' : opts.key ? 'Answer key' : 'Teacher’s notes', font: SERIF, size: S(40), bold: true })], border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACC, space: 6 } }, spacing: { after: 200 } }));
     let keyNo = 0;
+    const anyAnswers = hasRealAnswers(tasks);
     const numbered = new Set<string>();
     tasks.forEach((t) => {
       const again = !!t.family && inVersions.has(t.family) && numbered.has(t.family);
@@ -1472,12 +1490,12 @@ export async function lessonDocx(title: string, items: WsItem[], opts: Options):
       if (t.family) numbered.add(t.family);
       const ti = keyNo - 1;
       const which = t.family && inVersions.has(t.family) && t.variant ? ` · ${t.variant}` : '';
-      const answers = opts.key ? t.answers : [];
+      const answers = opts.key ? keyLines(t.answers, anyAnswers) : [];
       const notes = withNotes ? t.notes?.trim() ?? '' : '';
       const scripts = opts.key ? (t.media ?? []).filter((id) => opts.sounds?.[id]?.script.length).map((id) => ({ ...opts.sounds![id], label: numbers[id]?.label ?? '' })) : [];
       if (!answers.length && !notes && !scripts.length) return;
       keyParas.push(new Paragraph({ keepNext: true, spacing: { before: 160, after: 60 }, children: [new TextRun({ text: `${ti + 1}  `, bold: true, color: ACC, font: SANS }), new TextRun({ text: t.title + which, bold: true, font: SERIF })] }));
-      answers.forEach((a) => keyParas.push(new Paragraph({ children: [new TextRun({ text: `${a.label ?? a.n}   `, bold: true, font: SANS, size: S(18), color: ACC }), new TextRun({ text: a.text, font: SERIF })] })));
+      answers.forEach((a) => keyParas.push(new Paragraph({ children: [...(a.label === '' ? [] : [new TextRun({ text: `${a.label ?? a.n}   `, bold: true, font: SANS, size: S(18), color: ACC })]), new TextRun({ text: a.text, font: SERIF })] })));
       scripts.forEach((m) =>
         keyParas.push(
           new Paragraph({ spacing: { before: 60, after: 20 }, children: [new TextRun({ text: (m.label ? m.label.toUpperCase() + ' · ' : '') + (m.video ? 'VIDEO SCRIPT' : 'AUDIOSCRIPT') + '  ', bold: true, font: SANS, size: S(14), color: ACC, characterSpacing: 30 }), new TextRun({ text: m.title, font: SANS, size: S(16), color: '8A847D' })] }),

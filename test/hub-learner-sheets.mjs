@@ -5,6 +5,7 @@
 //   BASE=http://127.0.0.1:5305 SHOTS=dir node …  uses a running one and saves pictures
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const port = Number(process.env.HUB_SHEETS_PORT || 5297), base = process.env.BASE || `http://127.0.0.1:${port}`, shots = process.env.SHOTS || '';
@@ -112,6 +113,39 @@ try {
   assert.equal((await pagesOf(page, cut.said)).length, 2, 'a task with an instruction keeps its page'); assert.equal((await pagesOf(page, cut.page)).length, 1, 'the page alone still prints when it is chosen');
   assert.match((await pagesOf(page, cut.two)).map((p) => p.body).join(), /Worksheet 1.*Worksheet 2/, 'two sets of cards keep their numbers');
   pass('a worksheet that is only cards prints the cards and no page about them');
+
+  // The length chosen for a task's gaps goes with it when it is published, the same on paper and as a learner. A length
+  // that fits the answers is never sent, so nothing about an answer can be read from it.
+  const gaps = await page.evaluate(async (file) => {
+    const [{ parsePreparedLesson, loadPreparedLesson }, { publishFromLesson }, { publishedResourceToActivity }, P, { collectionFor }] = await Promise.all([import('/src/resourceHub/preparedLesson.ts'), import('/src/resourceHub/hubLessonLink.ts'), import('/src/resourceHub/usePublishedHubResources.ts'), import('/src/resourceHub/ResourceLessonPdf.ts'), import('/src/resourceHub/catalog.ts')]);
+    const own = JSON.parse(file);
+    const words = (...content) => ({ type: 'paragraph', content: content.map((c) => (typeof c === 'string' ? { type: 'text', text: c } : c)) }), gap = (id, ...answers) => ({ type: 'gap', attrs: { id, answers } });
+    const row = (type, ...cells) => ({ type: 'tableRow', content: cells.map((c) => ({ type, attrs: { colwidth: [340] }, content: [words(...[c].flat())] })) });
+    const doc = (...content) => ({ type: 'doc', content });
+    own.hub.title = own.lesson.title = 'Long lines'; own.hub.number = '997';
+    own.lesson.tasks = [
+      { title: 'Names', instructions: 'Write.', print: { gap: 'long' }, content: doc({ type: 'table', attrs: { fit: 'page' }, content: [row('tableHeader', 'Name', 'Price'), row('tableCell', gap('g1'), ['£ ', gap('g2')])] }, words('My name is ', gap('g3'), '.')) },
+      { title: 'Verbs', instructions: 'Complete.', print: { gap: 'fit' }, content: doc(words('She ', gap('g4', 'understands'), ' it.')) },
+    ];
+    const draft = await loadPreparedLesson(parsePreparedLesson(JSON.stringify(own)), { uid: 'teacher1', name: 'Teacher' });
+    await publishFromLesson(draft, draft.revision, 'teacher1');
+    const edition = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => /^resourceHubPublished\/[^/]+$/.test(k)).map(([, v]) => v).find((v) => v.title === 'Long lines'), activity = publishedResourceToActivity(edition), collection = collectionFor(edition.collectionId);
+    return { number: activity.id, paper: edition.sections.filter((x) => x.audience === 'learner').map((x) => x.suiteScriptTaskMeta?.paper ?? null), html: await P.learnerSheetHtml(activity, collection), notes: await P.teacherSheetHtml(activity, collection) };
+  }, await readFile(new URL('../resource-hub/prepared/uncontrolled-practice-003-when-can-we-meet.json', import.meta.url), 'utf8'));
+  assert.deepEqual(gaps.paper, [{ gap: 'long' }, null], 'only a chosen length is published');
+  const drawn = await page.evaluate(async (html) => {
+    const f = Object.assign(document.createElement('iframe'), { srcdoc: html }); f.style.cssText = 'width:900px;height:1200px;position:fixed;left:-2000px'; document.body.append(f);
+    await new Promise((ok) => { f.onload = ok; }); for (let i = 0; i < 100 && !f.contentWindow.__laidOut; i++) await new Promise((ok) => setTimeout(ok, 100));
+    const out = [...f.contentDocument.querySelectorAll('.page .blank')].slice(0, 3).map((b) => ({ em: b.getBoundingClientRect().width / parseFloat(getComputedStyle(b).fontSize), cell: b.closest('td') && b.getBoundingClientRect().width / b.closest('td').clientWidth, lines: b.closest('td')?.getBoundingClientRect().height })); f.remove(); return out;
+  }, gaps.html);
+  assert.ok(drawn[0].cell > .75 && drawn[1].cell > .7, 'a long gap alone in a table cell is as wide as the cell: ' + JSON.stringify(drawn)); assert.ok(Math.abs(drawn[1].lines - drawn[0].lines) < 2, 'and stays on its line'); assert.ok(Math.abs(drawn[2].em - 7.2) < .1, JSON.stringify(drawn));
+  await page.goto(`${base}/resource-hub?activity=${gaps.number}`); await page.getByRole('radio', { name: 'As a learner', exact: true }).click();
+  await page.locator('.hb-pv-left.is-learner .gap-input').first().waitFor(); await shot('6-long-gaps');
+  const typed = await page.locator('.hb-pv-left.is-learner').evaluate((el) => [...el.querySelectorAll('.gap-input')].map((x) => ({ em: x.offsetWidth / parseFloat(getComputedStyle(x).fontSize), cell: x.closest('td') && x.offsetWidth / x.closest('td').clientWidth })));
+  assert.ok(typed[0].cell > .75 && typed[1].cell > .7, JSON.stringify(typed)); assert.ok(typed[2].em >= 7.1, JSON.stringify(typed)); assert.ok(typed[3].em < 7.1, 'a gap that fits its answer is like every other on screen');
+  pass('long gaps are as long in the Hub as in the lesson, on paper and on screen, and say nothing about the answers');
+  assert.match(gaps.notes, /understands/); assert.equal(gaps.notes.match(/Learners’ own answers\./g)?.length, 1, 'open questions are said once in the teacher’s notes');
+  pass('a task with no answers of its own says “Learners’ own answers.” once');
 
   // One accent colour on a sheet: its numbers, speech bubbles and page number take the colour of its level, as its header does.
   const colours = await page.evaluate(async () => {

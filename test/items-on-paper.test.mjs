@@ -148,3 +148,22 @@ test('shapes, pictures and codes on a PDF page print with it, and the answer key
   assert.deepEqual(drawn.map((d) => [d.type, d.kind ?? d.art.title]), [['pdfShape', 'tick'], ['pdfBox', 'Listen']]);
   assert.doesNotMatch(JSON.stringify(flat), /the answers|KEY/);
 });
+
+test('the key leaves out questions without an answer: a task with none says so once, or nothing when no task has any', () => {
+  const open = (id) => ({ type: 'gap', attrs: { id, answers: [] } }), row = (n, ...c) => ({ type: 'tableRow', content: [String(n), ...c].map((x) => ({ type: 'tableCell', content: [P(x)] })) });
+  const own = { ...task({ type: 'table', attrs: {}, content: [row(1, open('a'), open('b')), row(2, open('c'), open('d'))] }), id: 'own' }, right = { ...task(P('She ', G('e', 'has'), ' gone and ', open('f'), '.')), id: 'right' };
+  const key = (tasks, o) => M.worksheetHtml('Lesson', tasks.map((t) => ({ kind: 'task', task: M.flattenTask(t) })), { header: true, key: true, ...o });
+  for (const o of [{}, { notes: true, guide: { facts: [] } }]) {
+    const both = key([own, right], o), units = [...both.matchAll(/<div class="unit key[^]*?<\/div><\/div>/g)].map((m) => m[0]).join('');
+    assert.equal(both.match(/Learners’ own answers\./g)?.length, 1);
+    assert.doesNotMatch(units, /<\/b>[\s,;]*<\/p>/, 'no number or comma stands alone'); assert.match(units, /has/);
+    assert.doesNotMatch(key([own], o), /Learners’ own answers/);
+  }
+});
+
+test('a box to tick prints as a box, with no number and no answer', () => {
+  const tick = (id, text) => ({ type: 'choice', attrs: { id, options: [text, ''], correct: [], multi: true, display: 'radio' } });
+  const flat = M.flattenTask(task(P(tick('t1', 'dance')), P(tick('t2', 'sing')), P('I ', G('g1', 'can'), ' and ', G('g2', 'will'), '.')));
+  assert.match(M.inlineWorksheetHtml(flat, {}), /☐ dance.*☐ sing/s);
+  assert.deepEqual(flat.answers.map((a) => [a.n, a.text]), [[1, 'can'], [2, 'will']]);
+});

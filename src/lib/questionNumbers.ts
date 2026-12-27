@@ -17,6 +17,10 @@ export const NUMBERED_TYPES = ['gap', 'mcq', 'choice', 'match', 'dropgap', 'orde
 // A clock that only shows a time, or a calendar to read, is something to read, not a question.
 export const readOnlyClock = (n: JSONContent) => (n.type === 'clock' && n.attrs?.mode === 'show') || (n.type === 'calendar' && (n.attrs?.mode ?? 'read') === 'read');
 
+/** A box to tick: circles or boxes with more than one answer allowed, and only one option written. It is not a
+ * question, so it takes no number. */
+export const isTickBox = (n: JSONContent) => n.type === 'choice' && !n.attrs?.example && !!n.attrs?.multi && n.attrs.display === 'radio' && ((n.attrs.options ?? []) as string[]).filter((o) => o?.trim()).length === 1;
+
 /** The numbered line a question is in. `label`: the line's number ('' for a part with one question, whose
  * letter is enough); `at` and `of`: which of the line's questions it is. */
 export type QuestionLine = { key: number; label: string; at: number; of: number };
@@ -30,7 +34,7 @@ export type QuestionNumbers = {
   starts: WeakMap<object, number>; // each numbered list's first number
 };
 
-const isQuestion = (node: JSONContent) => !!node.attrs?.id && !node.attrs.example && NUMBERED_TYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node);
+const isQuestion = (node: JSONContent) => !!node.attrs?.id && !node.attrs.example && NUMBERED_TYPES.includes(node.type ?? '') && !(node.type === 'pq' && node.attrs.kind === 'speaking') && !readOnlyClock(node) && !isTickBox(node);
 /** How many numbers a question takes: a matching set and minimal pairs have one for each row. */
 export const rowsOf = (node: JSONContent): number => {
   const a = node.attrs ?? {};
@@ -139,6 +143,7 @@ export function numberQuestions(content: JSONContent | null | undefined, { asExa
       return;
     }
     if (node.attrs?.example && NUMBERED_TYPES.includes(node.type ?? '')) hasExample = true;
+    if (isTickBox(node) && node.attrs?.id) listed.add(String(node.attrs.id));
     if (isQuestion(node)) {
       const id = String(node.attrs!.id), mark = typed.get(node);
       let at = line;

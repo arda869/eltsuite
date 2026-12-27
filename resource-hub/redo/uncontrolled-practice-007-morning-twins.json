@@ -59,7 +59,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ get up"
+               "text": "a. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap1",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "get up"
               }
              ],
              "attrs": {
@@ -105,7 +119,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ have a shower"
+               "text": "b. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap2",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "have a shower"
               }
              ],
              "attrs": {
@@ -151,7 +179,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ drink something"
+               "text": "c. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap3",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "drink something"
               }
              ],
              "attrs": {
@@ -197,7 +239,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ have breakfast"
+               "text": "d. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap4",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "have breakfast"
               }
              ],
              "attrs": {
@@ -243,7 +299,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ look at your phone"
+               "text": "e. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap5",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "look at your phone"
               }
              ],
              "attrs": {
@@ -289,7 +359,21 @@
              "content": [
               {
                "type": "text",
-               "text": "____ leave home"
+               "text": "f. "
+              },
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t1-gap6",
+                "answers": []
+               }
+              },
+              {
+               "type": "hardBreak"
+              },
+              {
+               "type": "text",
+               "text": "leave home"
               }
              ],
              "attrs": {
@@ -713,24 +797,158 @@
      "type": "doc",
      "content": [
       {
-       "type": "paragraph",
+       "type": "table",
+       "attrs": {
+        "lines": "none",
+        "padY": 4,
+        "padX": 0,
+        "fit": "page"
+       },
        "content": [
         {
-         "type": "text",
-         "text": "My morning twin is ________________ ."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "content": [
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             160
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "My morning twin is"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             520
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t3-gap1",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
         {
-         "type": "text",
-         "text": "We both ____________________________ and ____________________________ ."
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             160
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "We both"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             520
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t3-gap2",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "tableRow",
+         "content": [
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             160
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "text",
+               "text": "and"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "tableCell",
+           "attrs": {
+            "colwidth": [
+             520
+            ]
+           },
+           "content": [
+            {
+             "type": "paragraph",
+             "content": [
+              {
+               "type": "gap",
+               "attrs": {
+                "id": "u007-t3-gap3",
+                "answers": []
+               }
+              }
+             ]
+            }
+           ]
+          }
+         ]
         }
        ]
       }
      ]
+    },
+    "print": {
+     "gap": "long"
     }
    },
    {

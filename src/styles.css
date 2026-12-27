@@ -418,6 +418,10 @@ a.btn.primary { color: #ffffff; }
   background: transparent; color: var(--ink); vertical-align: baseline;
   transition: border-color 0.15s, background-color 0.15s;
 }
+/* Long gaps: as long as they print, or as wide as their table cell (src/lib/gapLength.ts). */
+.gap-wrap.long .gap-input { min-width: 7.2em; }
+.gap-wrap.cell-wide { display: inline-flex; align-items: baseline; max-width: 100%; }
+.gap-wrap.cell-wide .gap-input { flex: 1 1 auto; min-width: 0; }
 .gap-input:hover { border-bottom-color: #868686; }
 .gap-input:focus { outline: none; background: var(--paper-soft); border-bottom: 1.5px solid var(--accent); padding-bottom: 0.5px; }
 .gap-input:not(:placeholder-shown) { border-bottom-color: #868686; }
@@ -641,6 +645,7 @@ a.btn.primary { color: #ffffff; }
 .slash-opt { margin: 0; padding: 0 5px; }
 .slash-sep { margin: 0 1px; }
 .stacked-choice { display: flex; gap: calc(6px * var(--dn-space, 1)) 6px; margin: calc(4px * var(--dn-space, 1)) 0 2px; align-items: flex-start; }
+.tick-choice .opt { display: inline-flex; gap: 8px; text-align: start; }
 .stacked-choice .stack { display: flex; flex-direction: column; gap: 2px; }
 .stacked-choice .opt { display: inline-flex; align-items: center; gap: 10px; padding: 2px 0; }
 .stack-num { min-width: 12px; padding-top: 2px; }

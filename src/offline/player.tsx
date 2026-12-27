@@ -243,7 +243,7 @@ function Player({ data }: { data: OfflinePackage }) {
                 <div ref={body} tabIndex={0} className="frame-body teach-view" onClick={showOne}>
                   <LocalActivityMode.Provider value={true}><ActivityHalfContext.Provider value={halves(steps[at]) ? half : undefined}><MiniStyle.Provider value={miniLookOf(data)}><OfflineAnswers.Provider value={together}><RefsContext.Provider value={refs}>
                     <TaskRenderer
-                      content={content} responses={{}} disabled teacher classId={classId} layout={task.layout ?? 'single'} colScroll={task.colScroll ?? 'separate'}
+                      content={content} responses={{}} disabled teacher classId={classId} layout={task.layout ?? 'single'} colScroll={task.colScroll ?? 'separate'} gaps={task.gaps}
                       revealed={revealedSubset(key, questions, now.n, now.singles)} onOpenTask={open} taskState={missing}
                       shared={now.picks} pickTogether
                       onSharedDraw={(id, next, seq) => change((s) => ({ picks: { ...s.picks, [id]: { taskId: task.id, pickId: id, h: next.h, b: next.b, seq, by: '' } } }))}

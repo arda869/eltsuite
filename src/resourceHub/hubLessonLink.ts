@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import { collection, deleteDoc, doc, getDoc, getDocs, type DocumentReference } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { familyOf, isVariant } from '../lib/groups';
+import { gapLength } from '../lib/gapLength';
 import { mediaDoc } from '../lib/media';
 import type { MiniGame } from '../minigames/model';
 import type { Task } from '../lib/tasks';
@@ -14,6 +15,12 @@ import { getResourceDraft, publishResource, saveResourceDraft, validateResource,
 
 const blankDoc = (): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const paragraphs = (text: string): JSONContent => ({ type: 'doc', content: text.split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })) });
+/** How the task prints that its copy keeps: where, and the length chosen for its gaps. A length that fits the answers
+ * stays behind: nothing measured from an answer is published. */
+const paperOf = (task: Task) => {
+  const gap = gapLength(task.print?.gap), paper = { ...(task.print?.place ? { place: task.print.place } : {}), ...(gap ? { gap } : {}) };
+  return Object.keys(paper).length ? paper : undefined;
+};
 /** “Learner A” for a lettered version, or the name the teacher gave it. */
 const versionName = (task: Task) => { const name = task.variant?.trim() || 'A'; return /^[A-Z]$/.test(name) ? `Learner ${name}` : name; };
 const hasText = (node: JSONContent | null | undefined): boolean => !!node && ((typeof node.text === 'string' && !!node.text.trim()) || (!!node.attrs?.id && !['doc', 'paragraph'].includes(node.type ?? '')) || !!node.content?.some(hasText));
@@ -73,7 +80,7 @@ export async function sectionsFromLesson(fileId: string): Promise<{ title: strin
   let waiting: HubEditorSection[] = [];
   for (const [index, task] of ordered.entries()) {
     const content = task.content?.type === 'doc' ? await carryPictures(task.content, owner, task.title?.trim() || 'Task') : blankDoc();
-    const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined], ['paper', task.print?.place ? { place: task.print.place } : undefined]] as const).filter(([, value]) => value !== undefined));
+    const meta = Object.fromEntries(([['layout', task.layout], ['afterCheck', task.afterCheck], ['showScore', task.showScore], ['colScroll', task.colScroll], ['anchor', task.anchor ?? undefined], ['paper', paperOf(task)]] as const).filter(([, value]) => value !== undefined));
     if (!task.hidden) sections.push({
       id: task.id, title: task.title?.trim() || 'Task', audience: 'learner', kind: 'task',
       instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null,

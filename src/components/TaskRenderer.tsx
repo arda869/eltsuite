@@ -10,6 +10,7 @@ import { boxesOf } from '../collab/box';
 import { DocLook } from '../collab/word/docLook';
 import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
+import { cellWideGaps, gapLength } from '../lib/gapLength';
 import { gapKeys } from '../lib/gapKeys';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { MiniTask } from '../minigames/MiniTask';
@@ -101,7 +102,7 @@ import { heldAt, shownAnswers, shownContent, shownKeyOf, turner } from '../lib/k
 import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
-import { NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
+import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import type { SharedPick } from '../lib/picks';
 import type { SentFeedback } from '../lib/feedback';
 
@@ -120,6 +121,8 @@ type Props = {
   disabled?: boolean;
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   colScroll?: 'separate' | 'together';
+  /** The length chosen for the task's gaps (`print.gap`), the same as on paper. */
+  gaps?: string;
   revealed?: AnswerKey | null; // answers the teacher has revealed to the class
   revealedBeside?: boolean; // the teacher is in a learner's or a group's copy: revealed answers go beside what they wrote, as they see them, never over it
   flags?: string[]; // questions the learner flagged to come back to
@@ -280,7 +283,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -391,6 +394,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   // Numbered lists carry on through the task, so no two questions share a number.
   const { numbers, listed, starts: listStart } = numbering;
   const plainExamples = numberedExamples(content);
+  const wideGaps = cellWideGaps(content, gaps), longGaps = gapLength(gaps) === 'long';
   const said = (id: string) => saidNumber(numbering, id);
   // Questions whose number is drawn at the start of their sentence (see 'paragraph').
   const leadNum = new Set<string>();
@@ -535,7 +539,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         </span>
       );
     return (
-      <span key={key} className="gap-wrap" data-qid={id}>
+      <span key={key} className={'gap-wrap' + (wideGaps.has(id) ? ' cell-wide' : longGaps ? ' long' : '')} style={wideGaps.has(id) ? { width: `calc(100% - ${wideGaps.get(id)}em)` } : undefined} data-qid={id}>
         {num(id)}
         <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
@@ -630,6 +634,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         </span>
       );
     }
+    if (isTickBox(node)) return <span key={key} className="tick-choice" data-qid={id}>{choiceOptions(id, options, true, 'radio', a)}</span>;
     if (display === 'radio')
       return (
         <span key={key} className="stacked-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>

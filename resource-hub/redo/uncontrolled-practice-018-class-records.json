@@ -722,7 +722,7 @@
      ]
     },
     "print": {
-     "gap": "medium"
+     "gap": "long"
     }
    },
    {
@@ -783,7 +783,7 @@
        "type": "table",
        "attrs": {
         "look": "grid",
-        "padY": 7,
+        "padY": 12,
         "fit": "page"
        },
        "content": [
@@ -1694,7 +1694,7 @@
      ]
     },
     "print": {
-     "gap": "short"
+     "gap": "long"
     }
    },
    {
@@ -2418,7 +2418,7 @@
      ]
     },
     "print": {
-     "gap": "medium"
+     "gap": "long"
     }
    }
   ]

@@ -1,6 +1,6 @@
 // A lesson's tasks as slides: a title, a slim slide for each section, then each task with its number and
 // instruction, split over as many slides as it needs, each followed by the same slide with its answers.
-import type { WsItem, WsTask, Run } from '../lib/worksheet';
+import { keyLines, type WsItem, type WsTask, type Run } from '../lib/worksheet';
 import { taskNumbers } from '../lib/worksheetHtml';
 import { versionLetter } from '../lib/identity';
 import type { LessonStyle } from '../lib/lessonStyle';
@@ -85,7 +85,7 @@ function instruction(th: Theme, runs: Run[], P: number, w: number): Para[] {
   return at([full, 20].find((size) => linesOf(at(size)[0], w).length <= 3) ?? LEAST);
 }
 
-const answersIn = (t: WsTask) => t.answers.map((a) => [a.label ?? (a.n ? String(a.n) : ''), a.text].filter(Boolean).join('  ')).filter((x) => x.trim());
+const answersIn = (t: WsTask) => keyLines(t.answers).map((a) => [a.label ?? (a.n ? String(a.n) : ''), a.text].filter(Boolean).join('  ')).filter((x) => x.trim());
 const notesText = (t: WsTask): string[] => {
   const walk = (n: { type?: string; text?: string; content?: unknown[] }): string => n.text ?? ((n.content ?? []) as { type?: string; text?: string; content?: unknown[] }[]).map(walk).join(['paragraph', 'heading'].includes(n.type ?? '') ? '' : '\n');
   return (t.notes?.trim() ? t.notes : t.notesDoc ? walk(t.notesDoc as never) : '').split('\n').map((x) => x.trim()).filter(Boolean);

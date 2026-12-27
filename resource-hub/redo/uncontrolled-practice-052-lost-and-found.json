@@ -918,7 +918,62 @@
        "content": [
         {
          "type": "text",
-         "text": "My things are numbers ____ , ____ , ____ , ____ and ____ ."
+         "text": "My things are numbers "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t3-gap1",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t3-gap2",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t3-gap3",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t3-gap4",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": " and "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t3-gap5",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
         }
        ]
       },
@@ -2354,7 +2409,62 @@
        "content": [
         {
          "type": "text",
-         "text": "My things are numbers ____ , ____ , ____ , ____ and ____ ."
+         "text": "My things are numbers "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t6-gap1",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t6-gap2",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t6-gap3",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": ", "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t6-gap4",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": " and "
+        },
+        {
+         "type": "gap",
+         "attrs": {
+          "id": "u052-t6-gap5",
+          "answers": []
+         }
+        },
+        {
+         "type": "text",
+         "text": "."
         }
        ]
       },

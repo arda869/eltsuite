@@ -1073,6 +1073,7 @@ export function LearnerLesson() {
                   hideAnswers={task.afterCheck === 'retry'}
                   layout={task.layout ?? 'single'}
                   colScroll={task.colScroll ?? 'separate'}
+                  gaps={task.print?.gap}
                   flags={flags}
                   teacherMarks={sealed ? {} : marks}
                   versions={sealed || copies.shared ? undefined : versions}

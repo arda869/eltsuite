@@ -49,7 +49,8 @@ import { inWords } from '../../functions/emoji/teaching.js';
 import { emojiHtml } from '../emoji/pictures';
 import { Sym } from '../editor/Symbols';
 import { byTask, liftParts, linesHtml, noteParts, partBlocks, type NotePart } from './teacherNotes';
-import { codeHeading, flattenTask, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
+import { blankEm } from './gapLength';
+import { codeHeading, flattenTask, hasRealAnswers, keyLines, mediaNumbers, type Block, type BoxPiece, type FormItem, type MediaNumber, type Options, type Run, type WsItem, type WsTask } from './worksheet';
 import { layoutOf } from '../editor/diagramTree';
 
 // The printed worksheet or test, laid out like a coursebook photocopiable: a grey header band
@@ -145,7 +146,7 @@ function runs(rs: Run[]): string {
       if (r.num !== undefined) return `<b class="qn">${esc(String(r.num))}</b>`;
       if (r.ol) return `<b class="ml">${esc(r.ol)}</b>`;
       if (r.letters) return `<span class="lgp">${r.letters.split(' ').map((w) => `<span class="lgp-w">${Array.from(w).map((c) => (c === '_' ? '<i></i>' : `<b>${esc(c)}</b>`)).join('')}</span>`).join('')}</span>`;
-      if (r.blank) return `<span class="blank" style="width:${Math.min(8, Math.max(2.6, r.blank * 0.2)).toFixed(1)}em"></span>`;
+      if (r.blank) return `<span class="blank" style="width:${r.wide === undefined ? `${blankEm(r.blank).toFixed(1)}em` : `calc(100% - ${(r.wide + 0.5).toFixed(1)}em)`}"></span>`;
       // A learner's own copy rings the options they chose.
       if (r.options) return `<span class="opts">${r.options.map((o, i) => (r.picked?.includes(i) ? `<span class="pick">${esc(o)}</span>` : esc(o))).join(' / ')}</span>`;
       if (r.stack) {
@@ -1219,7 +1220,7 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
     lines.forEach((l, n) => told.set(n, [...(told.get(n) ?? []), ...l]));
     place(intro.title ? heading(intro.title) : '', rest.flatMap(partBlocks));
   }
-  const done = new Set<number>();
+  const done = new Set<number>(), anyAnswers = hasRealAnswers(tasks);
   for (const t of tasks) {
     const n = numOf.get(t)!;
     if (done.has(n)) continue;
@@ -1229,14 +1230,16 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
       ...(told.has(n) ? [{ role: 'plain' as const, label: '', lines: told.get(n)! }] : []),
       ...only(set.flatMap((x) => (x.notes ? tidy(partsOf({ text: x.notes, doc: x.notesDoc })) : []))),
     ];
-    const keyOf = (x: WsTask) => x.answers.map((a) => `${a.label ?? a.n} ${a.text}`).join('|');
-    let answered = opts.key ? set.filter((x) => x.answers.length) : [];
+    // Notes that give the answers themselves need no line to say there are none.
+    const said = parts.some((p) => p.role === 'answers'), linesOf = (x: WsTask) => keyLines(x.answers, anyAnswers && !said);
+    const keyOf = (x: WsTask) => linesOf(x).map((a) => `${a.label ?? a.n} ${a.text}`).join('|');
+    let answered = opts.key ? set.filter((x) => linesOf(x).length) : [];
     const oneKey = answered.length === set.length && new Set(answered.map(keyOf)).size === 1; // every version has the same answers
     if (oneKey) answered = answered.slice(0, 1);
     const answers = answered.map((x) => {
-      const short = Math.max(...x.answers.map((a) => a.text.length)) <= 44;
+      const short = Math.max(...linesOf(x).map((a) => a.text.length)) <= 44;
       const which = set.length > 1 && !oneKey && x.variant ? (versionLetter(x.variant) ? `Learner ${versionLetter(x.variant)}` : x.variant) : '';
-      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${x.answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}</div></div>`;
+      return `<div class="tn-answers"><span class="tn-label">Answers${which ? ` · ${esc(which)}` : ''}</span><div class="tn-ans${short ? ' run' : ''}">${linesOf(x).map((a) => `<p>${a.label === '' ? '' : `<b class="qn">${esc(String(a.label ?? a.n))}</b>`}${esc(keyText(a))}</p>`).join('')}</div></div>`;
     });
     const scripts = opts.key ? set.flatMap((x) => x.media ?? []).filter((id) => SOUNDS[id]?.script.length).flatMap((id) => {
       const m = SOUNDS[id], label = MEDIA_NO[id]?.label ?? '';
@@ -1369,18 +1372,19 @@ function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]
   if (closing) units.push(closing);
 
   // For the teacher: each exercise's answers and, when chosen, its teacher's notes.
+  const anyAnswers = hasRealAnswers(tasks);
   const keyUnits =
     teacher ? teacherUnits(items, numOf, opts)
     : opts.key || opts.notes || alone
       ? tasks
           .map((t, i) => {
-            const answers = opts.key ? t.answers : [];
+            const answers = opts.key ? keyLines(t.answers, anyAnswers) : [];
             const scripts = opts.key ? (t.media ?? []).filter((id) => SOUNDS[id]?.script.length).map((id) => ({ ...SOUNDS[id], label: MEDIA_NO[id]?.label ?? '' })) : [];
             // The words to call or explain are only ever here, with the teacher's notes.
             const callWords = (opts.notes && !opts.learner) || alone ? teacherPieces(t).map((p) => `<div class="tcalls">${p.html}</div>`).join('') : '';
             if (!answers.length && !scripts.length && !callWords) return '';
             const sc = scripts.map((m) => `<div class="tscript"><span class="tnotes-h">${m.label ? `${m.label} · ` : ''}${m.video ? 'Video script' : 'Audioscript'} <i>${esc(m.title)}</i></span>${m.script.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
-            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p><b class="qn">${esc(String(a.label ?? a.n))}</b>${esc(keyText(a))}</p>`).join('')}${sc}${callWords}</div></div>`;
+            return `<div class="unit key"><div class="ex-head"><b class="ex-n">${numOf.get(t) ?? i + 1}</b><span class="ex-text">${esc(t.instructions?.trim() || t.title || t.activities?.map((c) => ACTIVITY_LABELS[c.kind]).join(', ') || '')}</span></div><div class="ex-body">${answers.map((a) => `<p>${a.label === '' ? '' : `<b class="qn">${esc(String(a.label ?? a.n))}</b>`}${esc(keyText(a))}</p>`).join('')}${sc}${callWords}</div></div>`;
           })
           .filter(Boolean)
       : [];
