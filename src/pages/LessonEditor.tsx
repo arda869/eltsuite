@@ -484,7 +484,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A lesson file taught live, in its hidden class (lib/lessonSession.ts): the same screen, with a code for
   // learners to join, no video call, and an end that closes the code.
   const session = c?.session;
-  useShortcutPlace(teachingHere ? ['teaching', 'calls'] : ['lesson', 'writing', 'paper']);
+  useShortcutPlace(teachingHere ? ['teaching'] : ['lesson', 'writing', 'paper']);
   useEffect(() => { if (!teachingHere) return; lockWhileTeaching(true); return () => lockWhileTeaching(false); }, [teachingHere]);
   // Colleagues see that this teacher is in class while the lesson is live.
   useEffect(() => {
@@ -563,7 +563,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const revealN = task ? revealedCount(live, itemId, task.id) : 0;
   const setReveal = (n: number) => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: n } });
   const revealNext = () => setReveal(revealN < 0 ? -1 : Math.min(qCount, revealN + 1));
-  const revealAll = () => setReveal(-1);
   const hideAnswers = () => task && setLive(classId, { revealed: { ...(live?.revealed ?? {}), [task.id]: 0 }, revealedQs: { ...(live?.revealedQs ?? {}), [task.id]: [] } });
   const singles = task ? revealedSingles(live, itemId, task.id) : [];
   const teachBodyRef = useRef<HTMLDivElement>(null);
@@ -604,8 +603,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The tab of the pane while teaching, and a count that goes up when a key asks for the tools.
   const [paneTab, setPaneTab] = useState<PaneTab>('task');
   const [popTab, setPopTab] = useState<PaneTab>('task'); // the same tabs, in the live answers' own window
-  const [askTools, setAskTools] = useState(0);
-  const timerByKey = () => (setPaneTab('tools'), setAskTools((n) => n + 1), setTimerMenu(true));
   const toolsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!timerMenu && !toolsOpen) return;
@@ -1511,7 +1508,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     await insertAt(null, 'blank');
   }
   // N with the keyboard in the task list: what can go into the lesson, straight after the task being edited.
-  const inTasks = (e: KeyboardEvent) => (e.target as Element | null)?.closest?.('.task-row, .lesson-tasks, .tasks-pane') ?? null;
+  const inTasks = (e: KeyboardEvent) => (e.target as Element | null)?.closest?.('.task-row, .task-list') ?? null;
   const canAddHere = !viewer && !preview && !teachingHere && mode === 'edit';
   const addAfter = (kind: InsertKind) => {
     const fam = task ? familyOf(tasks, task) : [];
@@ -1520,8 +1517,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   };
   useNewHere([
     { label: 'Task', letter: 'T', icon: 'task', run: () => addAfter('blank') },
-    ...(canMakeHere ? [{ label: 'Task with AI', letter: 'A', icon: 'sparkle', run: () => addAfter('ai') }] : []),
-    { label: 'Section heading', letter: 'S', icon: 'heading', run: () => addAfter('section') },
+    ...(canMakeHere ? [{ label: 'Task with AI', letter: 'A', icon: 'ai', run: () => addAfter('ai') }] : []),
+    { label: 'Section heading', letter: 'S', icon: 'textSize', run: () => addAfter('section') },
   ], (e) => canAddHere && !!inTasks(e));
   // In the task list, the keys that move a paragraph move the task.
   const listKeys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -2315,7 +2312,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             pane={callEditing ? callPane : !callDocked ? null : popout ? callWindow : phone ? null : callPane} strip={callDocked && phone && !popout ? callStrip : null} center={callDocked ? callCenter : null}
             stage={callStage} setStage={setCallStage}
             onNext={(id) => { void select(id, true); void setLive(classId, { sync: true, show: 'task', compare: null }); }}
-            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote} openTools={askTools}
+            tools={toolsInPane && !popout ? classTools : undefined} toolsNote={toolsNote}
             record={callOpen && <RecordButton call={callOpen} className="" />}
             onAnnounce={() => setAnnouncing(true)} onAddTime={() => addTime(120)} onPopOut={() => void popOut()}
           />

@@ -50,14 +50,13 @@ const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ lab
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: hintOf(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false, onShortcuts }: { oneButton?: boolean; onShortcuts?: () => void; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
-  // onShortcuts: an editor with a list of keys of its own opens that one.
+export function DocumentMenuBar({ menus: raw, help = [], editor, className = '', label = 'Document menus', oneButton = false }: { oneButton?: boolean; menus: { label: string; items: DocumentMenuItem[] }[]; help?: DocumentMenuItem[]; editor?: Editor | null; className?: string; label?: string }) {
   // Help, as in Google Docs: search every command by name, and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const given = raw.map((m) => ({ ...m, items: withHints(m.items) }));
   const menus = [...given, { label: 'Help', items: [
     command('searchMenus', () => setSearch(true)),
-    command('keyboardShortcuts', onShortcuts ?? (() => openShortcuts())),
+    command('keyboardShortcuts', () => openShortcuts()),
     ...withHints(help),
   ] as DocumentMenuItem[] }];
   const live = useRef(menus);

@@ -78,7 +78,8 @@ export const SHORTCUTS = T({
   columnBreak: { places: ['paper'], label: 'Start the task in the next column', keys: ['Mod+Shift+Enter'] },
   comment: { places: ['marking', 'pdf'], label: 'Comment on the chosen words', keys: ['C'] },
   // In class
-  next: { places: ['teaching', 'pdfShow', 'quizHost'], label: 'Next', keys: ['Right', 'PageDown'] },
+  next: { places: ['teaching', 'pdfShow'], label: 'Next', keys: ['Right', 'PageDown'] },
+  quizNext: { places: ['quizHost'], label: 'Go on, between questions', keys: ['Right', 'PageDown', 'Space', 'Enter'] },
   previous: { places: ['teaching', 'pdfShow'], label: 'Previous', keys: ['Left', 'PageUp'] },
   nextAnswer: { places: ['teaching', 'pdfShow', 'quizHost'], label: 'Show the next answer', keys: ['Shift+R'], toClass: 'more' },
   hideAnswers: { places: ['teaching', 'pdfShow'], label: 'Hide the answers', keys: ['H'], toClass: 'less' },
@@ -138,7 +139,7 @@ export const PLACES: Record<PlaceId, { title: string; note?: string }> = {
   marking: { title: 'Marking' },
   teaching: { title: 'Teaching', note: 'Follow me, the lock, the timer and the rest are buttons, so no key does them by accident.' },
   calls: { title: 'Calls', note: 'The microphone key only turns it off. Turn it on with its button.' },
-  quizHost: { title: 'Running a quiz', note: 'The next key never ends a question or the game.' },
+  quizHost: { title: 'Running a quiz', note: 'While a question is open, only Shift+R shows its answer.' },
   pdf: { title: 'PDF files' },
   pdfShow: { title: 'Showing a PDF in class', note: 'A clicker’s next button turns the page and never shows an answer.' },
   notebook: { title: 'Class notebook' },
@@ -203,6 +204,8 @@ export function comboFrom(e: Press, mac: boolean): string {
   return [mac && e.ctrlKey && 'Ctrl', mod && 'Mod', !mac && e.metaKey && 'Win', e.altKey && 'Alt', shift && 'Shift', k].filter(Boolean).join('+');
 }
 export const keysOf = (id: ShortcutId, mac: boolean): string[] => { const s: Shortcut = SHORTCUTS[id]; return (mac && s.mac) || s.keys; };
+/** Is this key press the shortcut? For a page with no account behind it; everywhere else, `pressed` in lib/shortcuts.ts. */
+export const isKey = (e: Press, id: ShortcutId, mac: boolean) => { const c = comboFrom(e, mac), s: Shortcut = SHORTCUTS[id]; return !!c && (keysOf(id, mac).includes(c) || !!s.also?.includes(c)); };
 /** A letter, a number or a sign pressed alone or with Shift: what the switch in Settings turns off. */
 export const isLetterKey = (combo: string) => /^(Shift\+)?[^+\s]$|^\+$/.test(combo);
 

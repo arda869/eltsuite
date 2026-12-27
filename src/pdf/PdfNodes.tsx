@@ -1,3 +1,4 @@
+import { hintOf, tipOf, type ShortcutId } from '../lib/shortcuts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { LearnerBox, SeesAnswers, hasQuestion } from './learnerBox';
 import { Node, mergeAttributes, type Editor } from '@tiptap/core';
@@ -338,14 +339,14 @@ const Ic = ({ d }: { d: string }) => (
   </svg>
 );
 // Edit text (the PDF’s own words) is only in the PDF app: in a lesson, a PDF is a copy.
-export const TOOLS: { k: PdfTool; label: string; key: string; tip: string; icon: string; hint: string }[] = [
-  { k: 'select', label: 'Select', key: 'V', tip: 'Select: write in boxes, move them by their handle', icon: 'M5 3l13 8-6 1.5L9 19z', hint: '' },
-  { k: 'text', label: 'Text', key: 'T', tip: 'Text box: then click on the page where it goes', icon: 'M5 6V4h14v2M12 4v16M9 20h6', hint: 'Click on the page where the text box goes.' },
-  { k: 'edit', label: 'Edit text', key: 'W', tip: 'Edit text: change the words of the PDF itself', icon: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3M12 20h8', hint: '' },
-  { k: 'mark', label: 'Highlight', key: 'H', tip: 'Highlight: then drag across the words', icon: 'M4 20h16M7 16l2-6 7-7 3 3-7 7-6 2zM13 6l3 3', hint: 'Drag across the words you want to highlight.' },
-  { k: 'draw', label: 'Draw', key: 'D', tip: 'Draw freely on the page', icon: 'M4 20c3-1 4-4 6-7s4-7 7-8c2-1 3 1 2 3-2 4-8 6-11 9-1.5 1.5-2 3-4 3z', hint: 'Draw on the page with the mouse, a pen or your finger.' },
-  { k: 'shape', label: 'Shapes', key: 'S', tip: 'Shapes and stamps: arrows, lines, boxes, circles, ticks, crosses and Learner A or B', icon: 'M3.5 13.5h7v7h-7zM17 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM13.5 20.5l7-7', hint: 'Drag on the page for a line, arrow, box or circle. Click once for a tick, cross or Learner sign.' },
-  { k: 'erase', label: 'Eraser', key: 'E', tip: 'Eraser: click a drawn line to remove it', icon: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 19H8.5z', hint: 'Click a line you drew to rub it out.' },
+export const TOOLS: { k: PdfTool; label: string; key?: ShortcutId; tip: string; icon: string; hint: string }[] = [
+  { k: 'select', label: 'Select', key: 'pdfSelect', tip: 'Select: write in boxes, move them by their handle', icon: 'M5 3l13 8-6 1.5L9 19z', hint: '' },
+  { k: 'text', label: 'Text', key: 'pdfText', tip: 'Text box: then click on the page where it goes', icon: 'M5 6V4h14v2M12 4v16M9 20h6', hint: 'Click on the page where the text box goes.' },
+  { k: 'edit', label: 'Edit text', tip: 'Edit text: change the words of the PDF itself', icon: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5zM14.5 6l3 3M12 20h8', hint: '' },
+  { k: 'mark', label: 'Highlight', key: 'pdfHighlight', tip: 'Highlight: then drag across the words', icon: 'M4 20h16M7 16l2-6 7-7 3 3-7 7-6 2zM13 6l3 3', hint: 'Drag across the words you want to highlight.' },
+  { k: 'draw', label: 'Draw', key: 'pdfDraw', tip: 'Draw freely on the page', icon: 'M4 20c3-1 4-4 6-7s4-7 7-8c2-1 3 1 2 3-2 4-8 6-11 9-1.5 1.5-2 3-4 3z', hint: 'Draw on the page with the mouse, a pen or your finger.' },
+  { k: 'shape', label: 'Shapes', tip: 'Shapes and stamps: arrows, lines, boxes, circles, ticks, crosses and Learner A or B', icon: 'M3.5 13.5h7v7h-7zM17 3.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM13.5 20.5l7-7', hint: 'Drag on the page for a line, arrow, box or circle. Click once for a tick, cross or Learner sign.' },
+  { k: 'erase', label: 'Eraser', key: 'pdfErase', tip: 'Eraser: click a drawn line to remove it', icon: 'M8 20h12M4.5 15.5l9-9a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3L13 19H8.5z', hint: 'Click a line you drew to rub it out.' },
 ];
 export const toolHint = (e: Editor) => {
   const s = pdfStore(e);
@@ -361,7 +362,7 @@ export function ToolButtons({ editor, options = true, labels = true, words = fal
   return (
     <span className="pdf-tool-seg" role="radiogroup" aria-label="Tool">
       {TOOLS.filter((t) => words || t.k !== 'edit').map((t) => (
-        <button key={t.k} type="button" role="radio" aria-checked={store.tool === t.k && !store.pending} aria-keyshortcuts={t.key} aria-label={t.label} className={'pdf-tb' + (t.k === 'edit' ? ' edit' : '') + (store.tool === t.k && !store.pending ? ' on' : '')} data-tip={`${t.tip} (${t.key})`} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, t.k)}>
+        <button key={t.k} type="button" role="radio" aria-checked={store.tool === t.k && !store.pending} aria-keyshortcuts={t.key && hintOf(t.key)} aria-label={t.label} className={'pdf-tb' + (t.k === 'edit' ? ' edit' : '') + (store.tool === t.k && !store.pending ? ' on' : '')} data-tip={t.key ? tipOf(t.tip, t.key) : t.tip} onMouseDown={(e) => e.preventDefault()} onClick={() => setPdfTool(editor, t.k)}>
           <Ic d={t.icon} />
           {labels && <span className="pdf-tb-l">{t.label}</span>}
         </button>

@@ -60,7 +60,6 @@ type Props = {
   onPopOut: () => void;
   tools?: ReactNode; // the class's tools, in a tab of their own
   toolsNote?: ReactNode; // the time left, beside that tab's name
-  openTools?: number; // goes up when a key opens one of them (T)
   record?: ReactNode; // the lesson recording button (src/components/LessonRecording.tsx)
 };
 
@@ -91,7 +90,6 @@ export function LessonCall(p: Props) {
   const videoHost = useVideoHost(p.own);
   const [shownTab, setTab] = useState<PaneTab>('people');
   const tab = shownTab === 'tools' && !p.tools ? 'people' : shownTab;
-  useEffect(() => { if (p.openTools) setTab('tools'); }, [p.openTools]);
   const [now, setNow] = useState(serverNow());
   useEffect(() => {
     const t = window.setInterval(() => setNow(serverNow()), 1000);

@@ -1,4 +1,4 @@
-import { isMac, typingIn } from './keys';
+import { isMac, keyLabel, typingIn } from './keys';
 import { comboOf, covered, placeNow } from './shortcuts';
 import { SHORTCUTS, keysOf, type PlaceId, type ShortcutId } from './shortcutTable';
 
@@ -11,6 +11,7 @@ export const OLD_KEYS: Old[] = [
   { at: 'all', key: 'Mod+/', say: 'Press ? to see the shortcuts, when you’re not writing.' },
   { at: 'all', key: 'Alt+/', say: 'Search the menus is in the menus at the top.' },
   { at: 'all', key: 'Mod+\\', say: 'Clear text formatting is in the Format menu.' },
+  { at: ['start', 'chats'], key: '/', say: `Press ${keyLabel('Mod+K')} to search everything, or click the find box.` },
   { at: ['lesson'], key: 'Mod+Alt+N', say: 'Press N in the task list to add a task.' },
   { at: ['lesson'], key: 'Mod+Alt+P', say: 'Paper view is in the View menu.' },
   { at: ['collab', 'lesson', 'pdf', 'marking'], key: 'Mod+Alt+M', say: 'To comment, press the button beside the words you choose.' },

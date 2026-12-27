@@ -7,7 +7,7 @@ import { addCard, addCards, configOf, patchCards, plainOf, putCard, removeCard, 
 import { newId } from '../lib/tasks';
 import { command, commandTip } from '../lib/editorCommands';
 import { ask, tell } from '../lib/ask';
-import { keyHint } from '../lib/keys';
+import { useShortcutPlace } from '../lib/shortcuts';
 import { AiButton, AiMark, CreditCost } from '../components/AiMark';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -337,6 +337,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
 
   const modeItem = (m: Mode, label: string): DocumentMenuItem => ({ label, icon: MODES.find((x) => x.k === m)!.icon, disabled: !cards.length || (m === 'match' && cards.length < 2), run: () => setOpen(m) });
   const accents: [Accent, string][] = [['en-GB', 'British voice'], ['en-US', 'American voice'], ['en-AU', 'Australian voice']];
+  useShortcutPlace(['flashset']);
   const setAccent = (a: Accent) => { keep.set('ll.flashStudy', JSON.stringify({ ...studyOptions(), accent: a })); redraw(); };
   const practiseMenu: DocumentMenuItem[] = [
     { label: 'Practise', icon: 'check', disabled: !cards.length, run: practise, keys: ['study', 'learn', 'mixed'] },
@@ -358,11 +359,11 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { ...command('undo', () => step('undo')), disabled: !canText('undo') && !past.current.length },
       { ...command('redo', () => step('redo')), disabled: !canText('redo') && !future.current.length },
       'sep',
-      { label: 'Find a word', icon: 'find', run: find, shortcut: 'Mod+F' },
+      { label: 'Find a word', icon: 'find', run: find },
       'sep',
       { label: 'Duplicate card', icon: 'copy', disabled: !card, run: () => card && void duplicate(card) },
-      { label: 'Move up', icon: 'moveUp', disabled: !card, run: () => card && move(card.id, -1), shortcut: 'Alt+ArrowUp', hint: keyHint('Alt+Up') },
-      { label: 'Move down', icon: 'moveDown', disabled: !card, run: () => card && move(card.id, 1), shortcut: 'Alt+ArrowDown', hint: keyHint('Alt+Down') },
+      { label: 'Move up', icon: 'moveUp', disabled: !card, run: () => card && move(card.id, -1), shortcut: 'moveUp' },
+      { label: 'Move down', icon: 'moveDown', disabled: !card, run: () => card && move(card.id, 1), shortcut: 'moveDown' },
       'sep',
       { label: 'Delete card', icon: 'trash', danger: true, disabled: !card, run: () => card && remove(card) },
       ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); }) }] : []),
@@ -391,7 +392,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'Practise', items: practiseMenu },
   ] : [
     { label: 'File', items: [{ label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards') }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list') }] }] },
-    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find, shortcut: 'Mod+F' }, { label: 'Card settings', checked: panels.right, run: panels.toggleRight }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
+    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find }, { label: 'Card settings', checked: panels.right, run: panels.toggleRight }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
     { label: 'Practise', items: practiseMenu },
   ];
   const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, onClick: 'run' in i ? i.run : () => {} }));

@@ -1,3 +1,4 @@
+import type { ShortcutId } from '../../lib/shortcutTable';
 // Dates for the timetable, in the viewer's own clock. Days start at midnight; minutes are set
 // with setHours so a day with a clock change still lands on the right wall-clock time.
 
@@ -6,12 +7,12 @@ import { dayDiff, startOfDay } from '../../lib/days';
 export const DAY = 864e5;
 export const SNAP = 15; // minutes
 export type View = 'day' | 'three-days' | 'week' | 'month' | 'schedule';
-export const VIEWS: { k: View; label: string; key: string }[] = [
-  { k: 'day', label: 'Day', key: 'd' },
-  { k: 'three-days', label: '3 days', key: '3' },
-  { k: 'week', label: 'Week', key: 'w' },
-  { k: 'month', label: 'Month', key: 'm' },
-  { k: 'schedule', label: 'Schedule', key: 'a' },
+export const VIEWS: { k: View; label: string; key?: ShortcutId }[] = [
+  { k: 'day', label: 'Day', key: 'day' },
+  { k: 'three-days', label: '3 days' },
+  { k: 'week', label: 'Week', key: 'week' },
+  { k: 'month', label: 'Month', key: 'month' },
+  { k: 'schedule', label: 'Schedule' },
 ];
 const SCHEDULE_DAYS = 28;
 

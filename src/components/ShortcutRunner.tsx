@@ -21,7 +21,7 @@ export function ShortcutRunner() {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const teacher = profile?.role === 'teacher';
-  useEffect(() => { keysForLearner(profile?.role === 'learner'); }, [profile?.role]);
+  useEffect(() => { keysForLearner(profile?.role !== 'teacher'); }, [profile?.role]);
   useEffect(() => {
     if (!user || !teacher) return;
     void loadKeys(user.uid).then(() => {

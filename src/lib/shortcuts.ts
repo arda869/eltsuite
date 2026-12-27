@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { hasKeyboard, isMac, keyLabel, typingIn } from './keys';
-import { COMMANDS, SHORTCUTS, choices, comboFrom, isLetterKey, keysOf, whyNot, type CmdId, type PlaceId, type Shortcut, type ShortcutId } from './shortcutTable';
+import { COMMANDS, SHORTCUTS, choices, comboFrom, isKey, isLetterKey, keysOf, whyNot, type CmdId, type PlaceId, type Shortcut, type ShortcutId } from './shortcutTable';
 
 // The shortcuts at work: reading a key press against the one list (lib/shortcutTable.ts), the words for a tip or a
 // menu, the keys teachers chose themselves (Settings, users/{uid}.keys) and the switch for letters (users/{uid}.letterKeys).
@@ -13,12 +13,13 @@ export const comboOf = (e: KeyboardEvent) => comboFrom(e, isMac);
 export const label = (combo: string) => combo.split(' ').map(keyLabel).join(' ');
 export const keyOf = (id: ShortcutId) => keysOf(id, isMac)[0];
 /** The key as people read it on this computer, for a tip or a menu. Nothing where the key wouldn't work. */
-export const hintOf = (id: ShortcutId): string | undefined => (hasKeyboard() && (lettersOn || !isLetterKey(keyOf(id))) ? label(keyOf(id)) : undefined);
+export const hintOf = (id: ShortcutId): string | undefined => (hasKeyboard() && (!learner || (SHORTCUTS[id] as Shortcut).all) && (lettersOn || !isLetterKey(keyOf(id))) ? label(keyOf(id)) : undefined);
 export const tipOf = (words: string, id: ShortcutId) => { const h = hintOf(id); return h ? `${words} (${h})` : words; };
 
 // ------------------------------------------------------------ is this key for us?
 
-let learner = false;
+// Until we know this is a teacher, letters wait: a guest in a call or a lesson has none.
+let learner = true;
 export const keysForLearner = (on: boolean) => { learner = on; if (on) lettersOn = true; };
 /** A window, a question or a full-page view over the page. `within`: the part that asks, which may be in one itself. */
 export function covered(within?: Element | null): boolean {
@@ -30,25 +31,35 @@ export const letterFree = (e: KeyboardEvent, within?: Element | null) => letters
 /** Is this key press the shortcut? Everything the rules ask for is checked here, so no page has to. */
 export function pressed(e: KeyboardEvent, id: ShortcutId, within?: Element | null): boolean {
   const s: Shortcut = SHORTCUTS[id], combo = comboOf(e);
-  if (!combo || !(keysOf(id, isMac).includes(combo) || s.also?.includes(combo))) return false;
+  if (!isKey(e, id, isMac)) return false;
   if (learner && !s.all) return false;
   return !isLetterKey(combo) || letterFree(e, within);
 }
 
+/** The number of an answer, 1 to 4, or 0. The cards may fill the window themselves. */
+export const numberPressed = (e: KeyboardEvent) => (pressed(e, 'answer', document.querySelector('.fl-full')) ? Number(comboOf(e)) : 0);
+
 // ------------------------------------------------------------ where the person is
 
-let places: { at: PlaceId[] }[] = [];
-/** A page says which place it is, for the ? panel: the last one to come is where the person is. */
-export function useShortcutPlace(at: PlaceId[] | null) {
+let places: { at: PlaceId[]; beside: boolean }[] = [];
+/** A page says which place it is, for the ? panel: the last one to come is where the person is. `beside`: it goes with any page (a call). */
+export function useShortcutPlace(at: PlaceId[] | null, beside = false) {
   const key = at?.join(' ') ?? '';
   useEffect(() => {
     if (!key) return;
-    const mine = { at: key.split(' ') as PlaceId[] };
+    const mine = { at: key.split(' ') as PlaceId[], beside };
     places = [...places, mine];
     return () => { places = places.filter((x) => x !== mine); };
-  }, [key]);
+  }, [key, beside]);
 }
-export const placeNow = (): PlaceId[] => places.at(-1)?.at ?? ['start'];
+export const placeNow = (): PlaceId[] => [...new Set([...(places.filter((x) => !x.beside).at(-1)?.at ?? (['start'] as PlaceId[])), ...places.filter((x) => x.beside).flatMap((x) => x.at)])];
+
+/** The rows of one place, as this person has them: none they can't use, and no letters when letters are off. */
+export function rowsOf(place: PlaceId, search = keyFor('search')): { id: string; keys: string[]; what: string }[] {
+  return (Object.keys(SHORTCUTS) as ShortcutId[]).filter((id) => { const s: Shortcut = SHORTCUTS[id]; return s.places.includes(place) && (!learner || s.all); })
+    .map((id) => ({ id, keys: (id === 'search' && search ? [search] : keysOf(id, isMac)).filter((k) => lettersOn || (SHORTCUTS[id].places as PlaceId[]).includes('writing') || !isLetterKey(k)), what: SHORTCUTS[id].label }))
+    .filter((r) => r.keys.length);
+}
 
 /** What N offers here besides the four that are everywhere. `when`: inside a file, where N works at all (the lesson's task list). */
 export type NewHere = { label: string; letter: string; icon?: string; run: () => void };

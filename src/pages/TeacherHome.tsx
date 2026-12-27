@@ -1,3 +1,4 @@
+import { useNewHere } from '../lib/shortcuts';
 import { PageFrame } from '../components/PageFrame';
 import { asHandedIn, type Versioned } from '../lib/versions';
 import { isTrainerIn, useMyOrg } from '../lib/admin';
@@ -99,6 +100,7 @@ export function TeacherHome() {
   const myOrg = useMyOrg();
   const trainer = isTrainerIn(myOrg, user?.uid);
   const canCreate = myOrg?.policy?.createClasses !== false || trainer; // a teacher trainer makes training classes
+  useNewHere(canCreate ? [{ label: 'Class', letter: 'C', icon: 'classes', run: () => setCreating(true) }] : []);
   const classes = mine.classes;
   const invites = useInvites(user?.email);
   // Learners see their teacher's name in Messages.

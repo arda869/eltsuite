@@ -1,8 +1,8 @@
 import {captureFieldSelection,editFieldClipboard} from '../lib/fieldClipboard';
 import { copyText } from '../lib/copyText';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { keyLabel, keyHint } from '../lib/keys';
-import { comboOf } from '../lib/shortcuts';
+import { isMac, keyLabel, keyHint } from '../lib/keys';
+import { comboFrom } from '../lib/shortcutTable';
 import { tell } from '../lib/ask';
 import { useMenuKeys } from './menuKeys';
 import { useLongPress } from './longPress';
@@ -183,7 +183,7 @@ export function MenuHost() {
   useEffect(() => {
     if (!open?.title) return;
     const key = (e: KeyboardEvent) => {
-      const combo = comboOf(e), it = open.items.find((x) => x !== 'sep' && !!x.letter && x.letter === combo);
+      const combo = comboFrom(e, isMac), it = open.items.find((x) => x !== 'sep' && !!x.letter && x.letter === combo);
       if (!combo || e.repeat) return;
       if (it && it !== 'sep' && !it.disabled) { e.preventDefault(); e.stopImmediatePropagation(); setOpen(null); it.onClick(); }
       else if (/^(Shift\+)?[^+]$/.test(combo)) { e.preventDefault(); e.stopImmediatePropagation(); }

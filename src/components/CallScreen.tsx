@@ -1,6 +1,6 @@
 import { copyText } from '../lib/copyText';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { typingIn } from '../lib/keys';
+import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';
 import { createPortal } from 'react-dom';
 import { callLinkUrl, leaveCall, popOutCall, ringPerson, useOpenCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
@@ -483,10 +483,10 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
   const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phoneNow();
   return (
     <div className="ks-ctrl" role="toolbar" aria-label="Call controls">
-      <button type="button" className={'ks-b' + (s.mic ? '' : ' off')} onClick={toggleMic} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? 'Microphone off (Ctrl D)' : 'Microphone on (Ctrl D)'}>
+      <button type="button" className={'ks-b' + (s.mic ? '' : ' off')} onClick={toggleMic} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'}>
         <I n={s.mic ? 'mic' : 'micOff'} />
       </button>
-      <button type="button" className={'ks-b' + (s.cam ? '' : ' off')} onClick={toggleCam} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={s.cam ? 'Camera off (Ctrl E)' : 'Camera on (Ctrl E)'}>
+      <button type="button" className={'ks-b' + (s.cam ? '' : ' off')} onClick={toggleCam} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')}>
         <I n={s.cam ? 'cam' : 'camOff'} />
       </button>
       {!compact && canShare && (
@@ -526,16 +526,16 @@ function Controls({ s, call, people, setPeople, compact }: { s: EngineState; cal
 
 // Shared by the call window and a lesson that shows its call inside the page.
 export function useCallKeys(call: OpenCall | null, s: EngineState) {
-  // Ctrl or Cmd + D: microphone; + E: camera (as in Google Meet), except while typing.
+  // Teachers' own keys. The microphone's only turns it off, so a key never lets the class hear you.
+  useShortcutPlace(call ? ['calls'] : null, true);
+  const mic = useRef(s.mic);
+  mic.current = s.mic;
   useEffect(() => {
     if (!call) return;
     const key = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-      // Not while typing (a chat message, a note): the keys then belong to the text and the browser.
-      if (typingIn(e.target)) return;
-      const k = e.key.toLowerCase();
-      if (k === 'd') (e.preventDefault(), toggleMic());
-      if (k === 'e') (e.preventDefault(), toggleCam());
+      if (e.defaultPrevented || e.repeat) return;
+      if (pressed(e, 'mute')) { e.preventDefault(); if (mic.current) toggleMic(); }
+      else if (pressed(e, 'camera')) { e.preventDefault(); toggleCam(); }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

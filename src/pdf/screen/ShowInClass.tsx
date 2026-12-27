@@ -7,6 +7,7 @@ import { TimerChip, TimerMenu } from '../../components/LiveExtras';
 import { openPdf } from '../pdfData';
 import { learnersCopy, type CopyOf } from './copies';
 import type { Exercise } from './exercises';
+import { pressed, useShortcutPlace } from '../../lib/shortcuts';
 import { Ic } from './ui';
 
 // Show in class: one exercise, large, on this screen only. The page is the learner's copy, so the
@@ -24,21 +25,23 @@ export function ShowInClass({ of, list, start, title, onClose }: { of: CopyOf; l
   const show = (n: number) => { const g = ex?.gaps[n]; if (g) setSome((s) => ({ ...s, [ex.key]: [...(s[ex.key] ?? []), g.id] })); };
   const cover = () => { setOpen((s) => ({ ...s, [ex.key]: 0 })); setSome((s) => ({ ...s, [ex.key]: [] })); };
   const go = (d: number) => setAt((i) => Math.max(0, Math.min(list.length - 1, i + d)));
-  // → or a remote's button: the next answer, then the next exercise. ← goes back the same way.
-  const act = useRef<(k: string) => boolean>(() => false);
-  act.current = (k) => {
-    if (['ArrowRight', 'PageDown', ' '].includes(k)) { if (next >= 0) show(next); else go(1); return true; }
-    if (['ArrowLeft', 'PageUp'].includes(k)) { const l = some[ex.key] ?? []; if (l.length) setSome((s) => ({ ...s, [ex.key]: l.slice(0, -1) })); else if (open[ex.key]) setOpen((s) => ({ ...s, [ex.key]: 0 })); else go(-1); return true; }
-    if (k === 'ArrowDown') { go(1); return true; }
-    if (k === 'ArrowUp') { go(-1); return true; }
-    if (k === 'Escape') { if (menu) setMenu(false); else if (ink !== 'off') setInk('off'); else onClose(); return true; }
+  // → or a clicker's next button: the next exercise. An answer shows only with Shift+R or its button.
+  useShortcutPlace(['pdfShow']);
+  const act = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  act.current = (e) => {
+    if (e.key === 'Escape') { if (menu) setMenu(false); else if (ink !== 'off') setInk('off'); else onClose(); return true; }
+    if (pressed(e, 'next')) { go(1); return true; }
+    if (pressed(e, 'previous')) { go(-1); return true; }
+    if (pressed(e, 'nextAnswer', root.current)) { if (!e.repeat && next >= 0) show(next); return true; }
+    if (pressed(e, 'hideAnswers', root.current)) { if (ex) cover(); return true; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { root.current?.querySelector('.sic-stage')?.scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * window.innerHeight * 0.4 }); return true; }
     return false;
   };
   useEffect(() => {
     was.current = document.activeElement;
     root.current?.focus();
     void root.current?.requestFullscreen?.().catch(() => { /* it fills the window instead */ });
-    const key = (e: KeyboardEvent) => { if (document.querySelector('.timer-fill[open]') || (e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === ' ' && (e.target as HTMLElement).closest('button')) return; if (act.current(e.key)) { e.preventDefault(); e.stopPropagation(); } };
+    const key = (e: KeyboardEvent) => { if (document.querySelector('.timer-fill[open]') || (e.target as HTMLElement).closest('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === ' ' && (e.target as HTMLElement).closest('button')) return; if (act.current(e)) { e.preventDefault(); e.stopPropagation(); } };
     const left = () => { if (!document.fullscreenElement && full) onClose(); };
     let full = false;
     const on = () => { if (document.fullscreenElement) full = true; else left(); };

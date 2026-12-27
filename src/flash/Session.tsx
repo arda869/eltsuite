@@ -1,3 +1,4 @@
+import { numberPressed, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, FlashConfig } from '../lib/flash';
 import { MarksOf } from './CardText';
@@ -47,6 +48,7 @@ export function planSession(cards: Card[], study: Pick<Study, 'progress'>, can: 
 }
 
 export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onClose, standalone }: { cfg: FlashConfig; cards: Card[]; all: Card[]; study: Study; opts: Opts; ways: Mode[]; title?: string; onClose: () => void; standalone?: boolean }) {
+  useShortcutPlace(['flashcards']);
   usePracticeTime(study, !!standalone);
   const voice = useVoice();
   const onFront = !cfg.back.includes(rolesOf(cfg).target ?? '') || cfg.front.includes(rolesOf(cfg).target ?? '');
@@ -138,9 +140,9 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (kind !== 'flip' || (e.target as HTMLElement).closest('input')) return;
-      if (e.key === ' ' && !(e.target as HTMLElement).closest('button, .fc')) { e.preventDefault(); setTurned((x) => !x); }
-      else if (turned && (e.key === '1' || e.key === 'ArrowLeft')) sortCard(false);
-      else if (turned && (e.key === '2' || e.key === 'ArrowRight')) sortCard(true);
+      const n = numberPressed(e);
+      if (pressed(e, 'turn') && !(e.target as HTMLElement).closest('button, .fc')) { e.preventDefault(); setTurned((x) => !x); }
+      else if (turned && (n === 1 || n === 2)) sortCard(n === 2);
     };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);

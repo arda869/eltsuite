@@ -1,7 +1,7 @@
 import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
 import { gameOfFile } from '../offline/gameSource';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile } from '../lib/openFile';
@@ -12,6 +12,8 @@ import { Loader } from '../components/Loader';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { BarButton, FileTile, PickHow, SelectionBar } from '../components/FileTile';
 import { usePicks } from '../lib/filePicks';
+import { typingIn } from '../lib/keys';
+import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { Chevron } from '../components/Chevron';
 import { PageFrame } from '../components/PageFrame';
@@ -323,14 +325,14 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', onClick: () => setSharingMedia(m.item!) }] : []),
-        { label: 'Rename', icon: 'rename', onClick: () => void renameMedia(e) },
+        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
-        { label: 'Delete', icon: 'trash', danger: true, onClick: () => void removeMedia(e) },
+        { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
         { label: 'Share…', icon: 'person', onClick: () => setSharing(d) },
-        { label: 'Rename', icon: 'rename', onClick: () => void rename(d) },
+        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
@@ -339,13 +341,24 @@ export function AppFiles({ app }: { app: AppKey }) {
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
         'sep' as const,
-        { label: 'Delete', icon: 'trash', danger: true, onClick: () => remove(d) },
+        { label: 'Delete', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => remove(d) },
       ] : []),
     ];
   };
   // What several files have in common: a star, and deleting your own.
   const mineToDelete = (e: Entry) => !e.media && !!e.doc && e.doc.owner === uid && !(e.doc.folder && inLib.has(e.doc.folder));
   const removeAll = (list: SharedDoc[]) => void Promise.all(list.map((d) => removeSharedDoc(d.id))).then(() => { picks.clear(); showUndo(`Deleted ${list.length} files.`, async () => { for (const d of list) await restoreSharedDoc(d); }); }, say('delete all of those'));
+  // F2 and Delete, as in My Files: what the menu of the chosen files offers.
+  useShortcutPlace(['start', 'files']);
+  const fileKeys = useRef<(e: KeyboardEvent) => void>(() => {});
+  fileKeys.current = (e) => {
+    const what = pressed(e, 'rename') ? 'Rename' : pressed(e, 'remove') ? 'Delete' : '';
+    if (!what || !picked.length || e.defaultPrevented || typingIn(e.target) || covered() || (e.target as Element).closest?.('[role=menu], [role=separator]')) return;
+    if (picked.length > 1) { if (what === 'Delete' && picked.every(mineToDelete)) { e.preventDefault(); removeAll(picked.map((x) => x.doc!)); } return; }
+    const row = menuFor(picked[0]).find((x) => x !== 'sep' && x.label === what);
+    if (row && row !== 'sep') { e.preventDefault(); row.onClick(); }
+  };
+  useEffect(() => { const key = (e: KeyboardEvent) => fileKeys.current(e); window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, []);
   const allStarred = picked.length > 0 && picked.every((e) => stars[e.star]);
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');

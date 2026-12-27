@@ -1,3 +1,4 @@
+import { hintOf, pressed, tipOf, useShortcutPlace, type ShortcutId } from "../lib/shortcuts";
 import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -10,13 +11,13 @@ import { type DocumentMenuItem } from "../components/DocumentMenuBar";
 import { showToast } from "../components/Window";
 import type { From } from "../lib/openFile";
 import { useLeaveGuard } from "../lib/leaveGuard";
-import { isMac, keyLabel, keyHint } from "../lib/keys";
+import { keyLabel } from "../lib/keys";
 import { ask, askText } from "../lib/ask";
 import { useAuth } from "../lib/auth";
 import { useMyOrg } from "../lib/admin";
 import { useColleagues } from "../lib/sharing";
 import { appAt, setAppFavicon } from "../components/AppGrid";
-import { EditorBar, useMediaPlace, type KeyGroup } from "../media/EditorBar";
+import { EditorBar, useMediaPlace } from "../media/EditorBar";
 import { fitStretch, keepPlace } from "../lib/timelineEdits";
 import { useEditorLeft } from "../media/returnFocus";
 import { chooseStretch, ClipBox, HEAD_W, Playhead, Ruler, Stretch, TrackHead, short, Transport, zoomWheel } from "../media/Timeline";
@@ -48,13 +49,6 @@ type Props = {
   onSaved?: (s: { mediaId: string; archiveId: string; title: string }) => void;
   onBack?: () => void;
 };
-const MOD = isMac ? "⌘" : "Ctrl";
-const KEYS: KeyGroup[] = [
-  ["Playing", [["Space", "Play or pause"], ["← →", "Move 0.1 second"], ["Shift ← →", "Move 1 second"], ["Home End", "Go to the start or the end"], ["Shift Space", "Play the selection"], ["L", "Loop the selection, the clip you picked, or the whole video"], ["+ −", "Zoom the timeline"], ["Z", "Zoom to the selection or the picked clip"]]],
-  ["Clips", [[`${MOD} B`, "Split at the playhead"], [`${MOD} D`, "Duplicate the clip"], [`${MOD} C X V`, "Copy, cut or paste a clip"], ["Drag on the ruler", "Select a stretch"], ["Delete", "Cut out the selection, or delete the clip"], [`${MOD} Shift X`, "Keep only the selection"], ["Esc", "Clear the selection"], ["Shift Delete", "Delete the clip and close the gap on its track"]]],
-  ["Making", [["R", "Record a voice-over, and stop"], ["C", "Add a caption"], ["M", "Mute the track"], ["S", "Hear only this track"]]],
-  ["This video", [[`${MOD} S`, "Save"], [`${MOD} E`, "Finish the video"], [`${MOD} Z`, "Undo"], [`${MOD} Y`, "Redo"], ["Alt /", "Search the menus"], ["?", "Every shortcut"]]],
-];
 const plainName = (n: string) => n.replace(/\.(mp4|m4v|mov|webm|mp3|m4a|wav|ogg|png|jpe?g|webp|gif)$/i, "");
 // A new video has one track of each kind. More come from Add.
 // Our own words are shown as they are. An error from the browser or the network is said in plain ones.
@@ -121,7 +115,6 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     [paneTab, setPaneTab] = useState<"video" | "picked">("video"),
     [adding, setAdding] = useState<MediaFrom | "">(""), // the add window, and where it opens
     [begun, setBegun] = useState(() => !!given || (!!routeId && routeId !== "new") || !!fromFile), // until the first clip there is only the start
-    [keysOpen, setKeysOpen] = useState(false),
     [asking, setAsking] = useState(false),
     [together, setTogether] = useState(false),
     [finishing, setFinishing] = useState(false),
@@ -131,6 +124,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     [sharing, setSharing] = useState<VideoAsset | null>(null),
     [shareOrg, setShareOrg] = useState(false),
     [readers, setReaders] = useState<string[]>([]);
+  useShortcutPlace(["media"]);
   const sizes = useStudioPanels(true), panels = usePanels("ll.video", 900);
   const { items: library, error: libraryError } = useVideoLibrary(uid, org?.id || "");
   const archive = useArchive(uid);
@@ -541,14 +535,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     openMenu(e, [
       { label: "Play from here", icon: "present", disabled: !ready || recording, onClick: () => playFrom(at) },
       "sep",
-      { label: "Split here", icon: "videoSplit", hint: keyHint("Mod+B"), disabled: locked || !inside, onClick: () => { seek(at); now.current.split(at); } },
-      { label: "Duplicate", icon: "duplicate", hint: keyHint("Mod+D"), disabled: locked, onClick: () => now.current.duplicate() },
-      { label: "Cut", icon: "cut", hint: keyHint("Mod+X"), disabled: locked, onClick: () => now.current.cut() },
-      { label: "Copy", icon: "copyall", hint: keyHint("Mod+C"), onClick: () => now.current.copy() },
+      { label: "Split here", icon: "videoSplit", hint: hintOf("split"), disabled: locked || !inside, onClick: () => { seek(at); now.current.split(at); } },
+      { label: "Duplicate", icon: "duplicate", hint: hintOf("duplicate"), disabled: locked, onClick: () => now.current.duplicate() },
+      { label: "Cut", icon: "cut", hint: hintOf("cut"), disabled: locked, onClick: () => now.current.cut() },
+      { label: "Copy", icon: "copyall", hint: hintOf("copyClip"), onClick: () => now.current.copy() },
       ...(t.kind === "video" && assets.find((a) => a.id === c.asset)?.kind === "video" ? ["sep" as const, { label: "Detach the sound", icon: "videoDetach", disabled: locked, onClick: () => now.current.detach() } as MenuItem] : []),
       "sep",
-      { label: "Delete", icon: "trash", hint: keyHint("Delete"), danger: true, disabled: locked, onClick: () => now.current.remove() },
-      { label: "Delete and close the gap", icon: "videoRipple", hint: keyHint("Shift+Delete"), danger: true, disabled: locked, onClick: () => now.current.ripple() },
+      { label: "Delete", icon: "trash", hint: hintOf("remove"), danger: true, disabled: locked, onClick: () => now.current.remove() },
+      { label: "Delete and close the gap", icon: "videoRipple", hint: hintOf("closeGap"), danger: true, disabled: locked, onClick: () => now.current.ripple() },
     ]);
   };
   const drag = (
@@ -870,61 +864,54 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const on = e.target as HTMLElement;
-      if (sharing || adding || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full, .sx-keys")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
-      const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]");
-      if (mod && k === "s") {
+      if (sharing || adding || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
+      const field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]"), is = (id: ShortcutId) => pressed(e, id, root.current);
+      if (is("save")) {
         e.preventDefault();
-        if (locked) return;
+        if (locked || e.repeat) return;
         if (busySaving.current || !ready) void saveKey();
         else void pressSave();
         return;
       }
-      if (mod && k === "e") {
-        e.preventDefault(), e.stopPropagation();
-        openFinish();
-        return;
-      }
       if (field && e.key === "Escape" && on.closest(".sx-pane")) return e.preventDefault(), e.stopPropagation(), on.blur(); // the words stay, and the keys are the editor's again
-      if (field || e.altKey) return;
-      if (e.key === "Escape") return setKeysOpen(false), setSel(null);
+      if (field) return;
+      if (e.key === "Escape") return setSel(null);
       // An open list, the menus, a slider and the edges of the panels have their own arrows, Home and End.
       if (on.closest("[role=listbox], [aria-haspopup=listbox][aria-expanded=true]")) return;
       if (/^(Arrow|Home$|End$)/.test(e.key) && on.closest("input, [role=separator], [role=menubar]")) return;
-      if (!mod && (k === "r" || (recording && k === " " && !on.closest("button, a")))) {
+      if (is("record") || (recording && is("play") && !on.closest("button, a"))) {
         e.preventDefault(), e.stopPropagation();
-        void record();
+        if (!e.repeat) void record();
         return;
       }
       if (locked) return;
       let handled = true;
-      if (mod && k === "z") e.shiftKey ? redo() : undo();
-      else if (mod && k === "y") redo();
-      else if (mod && k === "b") split();
-      else if (mod && k === "d") duplicate();
-      else if (mod && e.shiftKey && k === "x") keepPart();
-      else if (mod && k === "c") copy();
-      else if (mod && k === "x") cut();
-      else if (mod && k === "v") paste();
-      else if (mod) handled = false;
-      else if (e.key === " ") {
+      if (is("undo")) undo();
+      else if (is("redo")) redo();
+      else if (is("split")) split();
+      else if (is("duplicate")) e.repeat || duplicate();
+      else if (is("copyClip")) copy();
+      else if (is("cut")) cut();
+      else if (is("paste")) paste();
+      else if (is("wholePart")) long && setSel({ a: 0, b: long });
+      else if (is("partStart")) setSel((x) => ({ a: head, b: Math.max(head + 0.05, x?.b ?? long) }));
+      else if (is("partEnd")) setSel((x) => ({ a: Math.max(0, Math.min(x?.a ?? 0, head - 0.05)), b: head }));
+      else if (is("play") || is("playPart")) {
         const button = on.closest("button, a, summary, input");
         if (button && !button.classList.contains("sx-clip")) return;
         if (e.shiftKey && sel) playFrom(sel.a, sel.b);
         else play();
-      } else if (e.key === "Home") seek(0);
-      else if (e.key === "End") seek(long);
-      else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        seek(head + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
-      } else if (e.key === "Delete" || e.key === "Backspace") sel ? cutPart() : e.shiftKey ? ripple() : remove();
-      else if (k === "c") addCaption();
-      else if (k === "l") setLoop((v) => !v);
-      else if (k === "m" || k === "s") {
-        const t = pickedTrack || p.tracks.find((x) => x.id === selectedTrack);
-        if (t && t.kind !== "caption") setTrack(t.id, k === "m" ? { mute: !t.mute } : { solo: !t.solo });
-      } else if (e.key === "+" || e.key === "=") zoomTo(1.6);
-      else if (e.key === "-") zoomTo(1 / 1.6);
-      else if (k === "z") zoomFit();
-      else if (e.key === "?") setKeysOpen((v) => !v);
+      } else if (is("toStart")) seek(0);
+      else if (is("toEnd")) seek(long);
+      else if (is("back")) seek(head - 1);
+      else if (is("on")) seek(head + 1);
+      else if (is("backMore")) seek(head - 5);
+      else if (is("onMore")) seek(head + 5);
+      else if (is("closeGap")) sel ? cutPart() : ripple();
+      else if (is("remove")) sel ? cutPart() : remove();
+      else if (is("zoomIn")) zoomTo(1.6);
+      else if (is("zoomOut")) zoomTo(1 / 1.6);
+      else if (is("zoomAll")) zoomTo(0);
       else handled = false;
       if (handled) e.preventDefault(), e.stopPropagation();
     };
@@ -944,7 +931,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     if (!panels.right) panels.toggleRight();
   };
   const recordOff = locked && !recording;
-  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: keyHint("R"), icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
+  const recordTool = { label: recording ? "Stop recording" : "Record a voice-over", hint: hintOf("record"), icon: recording ? "videoStop" : "mic", disabled: recordOff, run: () => void record() };
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: "File", items: [
       ...(onSaved ? [] : [
@@ -952,32 +939,32 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         { label: "Open from the list…", icon: "folder", run: () => goTo("/media?show=videos") },
         "sep" as const,
       ]),
-      { label: "Save", icon: "check", hint: keyHint("Mod+S"), disabled: !ready || locked || saving || !begun, run: () => void pressSave() },
+      { label: "Save", icon: "check", hint: hintOf("save"), disabled: !ready || locked || saving || !begun, run: () => void pressSave() },
       { label: "Save as a new video…", icon: "copyall", disabled: !ready || locked || saving || !begun, run: () => void saveAsNew() },
       { label: "Video size and background…", icon: "landscape", disabled: locked || !begun, run: showSize },
-      { label: "Finish the video…", icon: "export", hint: keyHint("Mod+E"), disabled: !ready || locked || !long, run: openFinish },
+      { label: "Finish the video…", icon: "export", disabled: !ready || locked || !long, run: openFinish },
       "sep",
       { label: "Discard changes", icon: "trash", danger: true, disabled: locked || (kept && !dirty), run: () => void discard() },
     ] },
     { label: "Edit", items: [
-      { label: "Undo", icon: "undo", hint: keyHint("Mod+Z"), disabled: locked || !past.current.length, run: undo },
-      { label: "Redo", icon: "redo", hint: keyHint("Mod+Y"), disabled: locked || !future.current.length, run: redo },
+      { label: "Undo", icon: "undo", hint: hintOf("undo"), disabled: locked || !past.current.length, run: undo },
+      { label: "Redo", icon: "redo", hint: hintOf("redo"), disabled: locked || !future.current.length, run: redo },
       "sep",
-      { label: "Cut", icon: "cut", hint: keyHint("Mod+X"), disabled: locked || !picked, run: cut },
-      { label: "Copy", icon: "copy", hint: keyHint("Mod+C"), disabled: !picked, run: copy },
-      { label: "Paste", icon: "paste", hint: keyHint("Mod+V"), disabled: locked || !clipboard.current, run: paste },
-      { label: "Duplicate", icon: "duplicate", hint: keyHint("Mod+D"), disabled: locked || !picked, run: duplicate },
-      { label: "Split at the playhead", icon: "videoSplit", hint: keyHint("Mod+B"), disabled: locked || !canSplit, run: () => split() },
+      { label: "Cut", icon: "cut", hint: hintOf("cut"), disabled: locked || !picked, run: cut },
+      { label: "Copy", icon: "copy", hint: hintOf("copyClip"), disabled: !picked, run: copy },
+      { label: "Paste", icon: "paste", hint: hintOf("paste"), disabled: locked || !clipboard.current, run: paste },
+      { label: "Duplicate", icon: "duplicate", hint: hintOf("duplicate"), disabled: locked || !picked, run: duplicate },
+      { label: "Split at the playhead", icon: "videoSplit", hint: hintOf("split"), disabled: locked || !canSplit, run: () => split() },
       { label: "Detach the sound", icon: "videoDetach", disabled: locked || !canDetach, run: detach },
       "sep",
-      { label: "Keep only the selection", icon: "pick", hint: keyHint("Mod+Shift+X"), disabled: locked || !sel, run: keepPart },
-      { label: "Delete", icon: "trash", hint: keyHint("Delete"), disabled: locked || !(picked || sel), run: () => (sel ? cutPart() : remove()) },
-      { label: "Delete and close the gap", icon: "videoRipple", hint: keyHint("Shift+Delete"), keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
+      { label: "Keep only the selection", icon: "pick", disabled: locked || !sel, run: keepPart },
+      { label: "Delete", icon: "trash", hint: hintOf("remove"), disabled: locked || !(picked || sel), run: () => (sel ? cutPart() : remove()) },
+      { label: "Delete and close the gap", icon: "videoRipple", hint: hintOf("closeGap"), keys: ["ripple delete", "remove"], disabled: locked || !picked, run: ripple },
     ] },
     { label: "Add", items: [
       { label: "Video, picture or sound…", icon: "picture", keys: ["upload", "media", "my files"], disabled: !ready || locked, run: () => setAdding("files") },
       recordTool,
-      { label: "Caption", icon: "videoCaptions", hint: keyHint("C"), disabled: locked || !begun, run: addCaption },
+      { label: "Caption", icon: "videoCaptions", disabled: locked || !begun, run: addCaption },
       { label: "Pause for a question", icon: "videoPause", disabled: locked || !long || p.tracks.length > 28, run: () => void freezeFrame() },
       "sep",
       ...(["video", "audio", "caption"] as const).map((kind) => ({ label: `${KIND_NAMES[kind]} track`, icon: kind === "video" ? "video" : kind === "audio" ? "music" : "videoCaptions", disabled: locked || !begun || p.tracks.length >= 30, run: () => addTrack(kind) })),
@@ -1029,9 +1016,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
         }}
         name={<FileName className="sx-name" label="Video name" least={8} value={p.title} disabled={locked} onType={(title) => edit({ ...p, title }, "title")} />}
         menus={menus} menusLabel="Video menus"
-        keys={{ open: keysOpen, set: setKeysOpen, groups: KEYS }}
-        save={{ disabled: !ready || locked || saving || !dirty, tip: `Save (${keyLabel("Mod+S")})`, onClick: () => void pressSave() }}
-        main={{ label: "Finish", icon: "export", tip: `Finish the video (${keyLabel("Mod+E")})`, disabled: !ready || locked || !long, onClick: openFinish }}
+        save={{ disabled: !ready || locked || saving || !dirty, tip: tipOf("Save", "save"), onClick: () => void pressSave() }}
+        main={{ label: "Finish", icon: "export", tip: "Finish the video", disabled: !ready || locked || !long, onClick: openFinish }}
       />
       <input ref={sourceInput} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { void upload(Array.from(e.target.files || [])); e.target.value = ""; }} />
       {!recording && ready && <KeptTakes list={voices.list.filter((t) => t.id !== addingTake)} say={() => "It isn’t in the video yet. We’ve kept it in this browser."} again={locked ? undefined : (t) => void addVoice(t)} againLabel="Add it" drop={(t) => void voices.drop(t)} />}
@@ -1045,7 +1031,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       </main>
       <StudioDivider label="Resize timeline" orientation="horizontal" value={sizes.sizes.timeline} min={150} max={sizes.limits.timeline} direction={-1} onChange={(n) => sizes.change("timeline", n)} onReset={() => sizes.change("timeline", Math.round(window.innerHeight * 0.32))} />
       <Transport
-        head={head} total={long} playing={playing} stopWord="Pause" nudgeKeys={false} disabled={!ready || locked || !long} meter={meter}
+        head={head} total={long} playing={playing} stopWord="Pause" disabled={!ready || locked || !long} meter={meter}
         onStart={() => seek(0)} onNudge={(s) => seek(head + s)} onPlay={play}
         record={{ on: recording, busy: !ready || recordOff, label: recording ? "Stop recording" : "Record a voice-over", tip: recording ? "Stop recording (R)" : "Record a voice-over (R)", note: recording ? `Recording ${time((Date.now() - takeAt) / 1000)}` : undefined, onClick: () => void record() }}
         loop={{ on: loop, label: sel ? "Loop the selection" : picked ? "Loop the clip" : "Loop the video", onClick: () => setLoop((v) => !v) }}

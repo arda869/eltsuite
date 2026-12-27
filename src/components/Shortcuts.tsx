@@ -1,20 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { isMac, keyLabel } from '../lib/keys';
-import { COMMANDS, label, pressed, placeNow, useKeys, type PlaceId, type ShortcutId } from '../lib/shortcuts';
-import { PLACES, SHORTCUTS, isLetterKey, keysOf, type Shortcut } from '../lib/shortcutTable';
+import { keyLabel } from '../lib/keys';
+import { COMMANDS, label, pressed, placeNow, rowsOf, useKeys, type PlaceId } from '../lib/shortcuts';
+import { PLACES } from '../lib/shortcutTable';
 import { useAuth } from '../lib/auth';
 import { Window } from './Window';
 
 // The one “Keyboard shortcuts” window: ? anywhere nobody is writing, or its row in a menu. It shows the place the person
 // is in, and every other place below when asked. Its rows come from lib/shortcutTable.ts. Mounted once, by AskHost.
 
-type Row = { id: string; keys: string[]; what: string };
-/** The rows of one place, as this person has them: none they can't use, and no letters when letters are off. */
-export function rowsOf(place: PlaceId, { learner = false, letters = true, search = '' } = {}): Row[] {
-  return (Object.keys(SHORTCUTS) as ShortcutId[]).filter((id) => { const s: Shortcut = SHORTCUTS[id]; return s.places.includes(place) && (!learner || s.all); })
-    .map((id) => ({ id, keys: (id === 'search' && search ? [search] : keysOf(id, isMac)).filter((k) => letters || SHORTCUTS[id].places.includes('writing') || !isLetterKey(k)), what: SHORTCUTS[id].label }))
-    .filter((r) => r.keys.length);
-}
 export const Keys = ({ keys }: { keys: string[] }) => <>{keys.map((k, i) => <span key={k} className="sc-keys">{i > 0 && <span className="sc-or">or</span>}{k.split(' ').map((x) => <kbd key={x}>{keyLabel(x)}</kbd>)}</span>)}</>;
 
 const LEARNER_PLACES: PlaceId[] = ['everywhere', 'writing', 'chats', 'player', 'flashcards', 'games'];
@@ -34,7 +27,7 @@ export function ShortcutsHost() {
     const key = (e: KeyboardEvent) => {
       // A place with a list of its own (a video) answers first.
       if (e.defaultPrevented || e.repeat) return;
-      if (shown.current ? e.key === '?' && !!document.querySelector('.sc-panel') : pressed(e, 'shortcuts')) { e.preventDefault(); if (shown.current) setOpen(null); else show(placeNow()); }
+      if (shown.current ? e.key === '?' && !!document.querySelector('.sc-panel') : pressed(e, 'shortcuts', document.querySelector('.sx-full, .fl-full, .sic'))) { e.preventDefault(); if (shown.current) setOpen(null); else show(placeNow()); }
     };
     window.addEventListener('keydown', key);
     return () => { window.removeEventListener('keydown', key); opener = null; };
@@ -50,7 +43,7 @@ export function ShortcutsHost() {
   const rest = (learner ? LEARNER_PLACES : (Object.keys(PLACES) as PlaceId[])).filter((p) => !here.includes(p));
   const own = COMMANDS.filter((c) => c.id !== 'search' && combo[c.id]);
   const section = (p: PlaceId) => {
-    const rows = rowsOf(p, { learner, letters, search: combo.search });
+    const rows = rowsOf(p, combo.search);
     if (p === 'everywhere') rows.push(...own.map((c) => ({ id: c.id, keys: [combo[c.id]!], what: c.group === 'Go to' ? `Go to ${c.label}` : c.group === 'New' ? `New: ${c.label}` : c.label })));
     if (!rows.length) return null;
     return (

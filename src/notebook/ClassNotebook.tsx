@@ -19,6 +19,7 @@ import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { ask, askText, tell } from '../lib/ask';
 import { keyLabel } from '../lib/keys';
+import { pressed, useShortcutPlace } from '../lib/shortcuts';
 import { theme } from '../lib/themes';
 import type { RtdbProvider } from '../collab/provider';
 import { COLOURS, DEEPEST, addPage, addSection, colourOf, deletePage, deleteSection, lessonSection, matchLessons, movePage, renamePage, restorePage, setPage, setPageLevel, setSection, tabsOf, useNotebookAccess, useTree, withSubpages, type Lesson, type Me, type Page, type Tab } from './data';
@@ -198,26 +199,18 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
     ];
   };
 
-  // The pointer's key works wherever the focus is.
-  const canPoint = teacher && !!page && !bin;
-  useEffect(() => {
-    if (!canPoint) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyP' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
-      e.preventDefault();
-      setTool((t) => ({ k: t.k === 'laser' ? 'type' : 'laser' }));
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [canPoint]);
-
+  useShortcutPlace(['notebook', 'writing'], true);
+  const finds = useRef(false);
+  finds.current = !!find;
   // Ctrl+P prints the notebook, not the screen it is on, and Ctrl+F finds in all of it.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      if ((k !== 'p' && k !== 'f') || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || document.querySelector('[role=dialog]')) return;
+      const print = pressed(e, 'print');
+      if (!(print || pressed(e, 'find')) || document.querySelector('[role=dialog]')) return;
+      // Find again while our box is open: the browser's own.
+      if (!print && finds.current) return;
       e.preventDefault(); e.stopPropagation();
-      if (k === 'p') setPrint('page');
+      if (print) setPrint('page');
       else { setBin(false); setFind(true); root.current?.querySelector<HTMLInputElement>('.cnb-find input')?.select(); }
     };
     window.addEventListener('keydown', key, true);
@@ -226,9 +219,10 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
 
   // Ctrl+Z is the page's own, wherever the cursor is in it.
   const keys = (e: React.KeyboardEvent) => {
-    if (!page || !(e.ctrlKey || e.metaKey) || e.altKey || (e.target as Element).closest('input, textarea, [role=dialog]')) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' || (k === 'y' && !e.shiftKey)) { e.preventDefault(); e.stopPropagation(); if (!mayWrite) return; if (k === 'y' || e.shiftKey) page.undo.redo(); else page.undo.undo(); }
+    const back = pressed(e.nativeEvent, 'undo');
+    if (!page || !(back || pressed(e.nativeEvent, 'redo')) || (e.target as Element).closest('input, textarea, [role=dialog]')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (mayWrite) { if (back) page.undo.undo(); else page.undo.redo(); }
   };
 
   // The sliding lists take the focus while they are open, and give it back.

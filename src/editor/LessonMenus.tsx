@@ -1,5 +1,4 @@
 import { tr } from '../lib/terms';
-import { keyHint } from '../lib/keys';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
 import { MODES, type LessonMode } from '../lib/lessonMode';
@@ -171,9 +170,9 @@ export function LessonMenus(c: LessonMenuContext) {
     ] },
     { label: 'View', items: [
       { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
-      ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, hint: keyHint('Mod+Shift+P'), keys: ['preview'], run: c.asLearner }] : []),
+      ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
-      { label: 'Paper view', checked: c.view.paper, hint: keyHint('Mod+Alt+P'), keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      { label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
       ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),

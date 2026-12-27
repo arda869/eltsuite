@@ -4,25 +4,25 @@ const textOf = (children: ReactNode): string =>
   Children.toArray(children)
     .filter((c) => typeof c === "string" || typeof c === "number")
     .join("");
-const tools: [RegExp, string, string?][] = [
-  [/^Save project$/, "videoSave", "⌘/Ctrl S"],
+const tools: [RegExp, string][] = [
+  [/^Save project$/, "videoSave"],
   [/^Save/, "videoSave"],
-  [/^Export/, "export", "⌘/Ctrl E"],
+  [/^Export/, "export"],
   [/^Upload/, "upload"],
   [/^Record voice/, "mic"],
   [/^Stop recording/, "videoStop"],
-  [/^Play$/, "videoPlay", "Space"],
-  [/^Pause$/, "videoPause", "Space"],
-  [/^Start$/, "prev", "Home"],
-  [/^Undo$/, "videoUndo", "⌘/Ctrl Z"],
-  [/^Redo$/, "videoRedo", "⌘/Ctrl Shift Z"],
-  [/^Split/, "videoSplit", "⌘/Ctrl B"],
-  [/^Delete and close/, "videoRipple", "Shift Delete"],
-  [/^Duplicate/, "copyall", "⌘/Ctrl D"],
+  [/^Play$/, "videoPlay"],
+  [/^Pause$/, "videoPause"],
+  [/^Start$/, "prev"],
+  [/^Undo$/, "videoUndo"],
+  [/^Redo$/, "videoRedo"],
+  [/^Split/, "videoSplit"],
+  [/^Delete and close/, "videoRipple"],
+  [/^Duplicate/, "copyall"],
   [/^Detach/, "videoDetach"],
-  [/^Add caption$/, "videoCaptions", "C"],
+  [/^Add caption$/, "videoCaptions"],
   [/caption/i, "videoCaptions"],
-  [/^Remove clip/, "trash", "Delete"],
+  [/^Remove clip/, "trash"],
   [/^Remove/, "trash"],
   [/^Pause for/, "videoPause"],
   [/^Share/, "groups"],
@@ -52,7 +52,7 @@ export function VideoButton({
   const label = textOf(children),
     item = tools.find(([re]) => re.test(label)),
     name = icon || item?.[1] || "videoAction",
-    hint = shortcut || item?.[2];
+    hint = shortcut;
   if (
     props.className?.includes("vx-clip") ||
     props.className?.includes("vx-card")
@@ -77,23 +77,3 @@ export function VideoButton({
     </button>
   );
 }
-export const VIDEO_SHORTCUTS = [
-  ["Space", "Play / pause"],
-  ["Home / End", "Go to start / end"],
-  ["← / →", "Move 0.1 second"],
-  ["Shift ← / →", "Move 1 second"],
-  ["⌘/Ctrl S", "Save project"],
-  ["⌘/Ctrl E", "Export video"],
-  ["⌘/Ctrl B", "Split at playhead"],
-  ["⌘/Ctrl D", "Duplicate selected clip"],
-  ["⌘/Ctrl C / X / V", "Copy / cut / paste a clip"],
-  ["⌘/Ctrl Z", "Undo"],
-  ["⌘/Ctrl Shift Z", "Redo"],
-  ["Delete / Backspace", "Remove selected clip"],
-  ["Shift Delete", "Remove and close the gap on this track"],
-  ["C", "Add a caption"],
-  ["M", "Mute / unmute selected track"],
-  ["+ / −", "Zoom timeline"],
-  ["?", "Show keyboard shortcuts"],
-  ["Escape", "Close a menu or dialog"],
-];

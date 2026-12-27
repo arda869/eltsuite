@@ -1,5 +1,5 @@
 import { WAY_NAMES } from '../../functions/speech/ways.js';
-import { keyHint } from '../lib/keys';
+import { hintOf, pressed, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { FileFacts } from './FileFacts';
 import { libraryCopyRows, newFileRows } from '../lib/newFileMenu';
 import { worldOf } from '../minigames/worlds';
@@ -751,7 +751,7 @@ export function MediaArchive() {
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: 'Share…', icon: 'person', onClick: () => setSharing(en.doc!) },
-        { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
+        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
@@ -762,7 +762,7 @@ export function MediaArchive() {
       ];
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
-      { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => setRenaming(en.key) },
+      { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
@@ -782,7 +782,7 @@ export function MediaArchive() {
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',onClick:()=>void pasteCut(f)} as MenuItem]:[]),
-    { label: 'Rename', icon: 'rename', hint: keyHint('F2'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
+    { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
     { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void downloadAll([], [f]) },
     'sep',
@@ -861,21 +861,21 @@ export function MediaArchive() {
     { label: 'Recording', drawn: <FileIcon kind="audio" size={22} />, onClick: () => setDialog({ tab: 'record' }) },
     { label: 'Video', drawn: <FileIcon kind="video" size={22} />, onClick: () => open('/media/video/new') },
   ];
+  useShortcutPlace(['files', 'start']);
+  useNewHere(inClasses(folder) ? [] : [{ label: 'Folder', letter: 'F', icon: 'folder', run: () => void newFolder() }]);
   const emptyMenu: MenuItem[] = [
     ...(inClasses(folder) ? [] : [{ label: 'New folder', icon: 'folder', onClick: () => void newFolder() }, newMenu[1], { label: 'New', icon: 'plus', next: true, onClick: () => openNext(newMenu.slice(3)) } as MenuItem, 'sep' as const]),
-    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:keyHint('Mod+V'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
-    ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: keyHint('Mod+A'), onClick: picks.all } as MenuItem] : []),
+    ...(cutIds.length?[{label:'Paste items here',icon:'folder',hint:hintOf('paste'),disabled:inClasses(folder),onClick:()=>void pasteCut()} as MenuItem]:[]),
+    ...(order.length ? [{ label: 'Select all', icon: 'selectAll', hint: hintOf('all'), onClick: picks.all } as MenuItem] : []),
   ];
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || (section !== 'media' && section !== 'home') || editing || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true], [role=separator], .wn-back')) return;
-      if ((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='x'&&(movable.length||freeFolders.length)){e.preventDefault();beginCut([...movable.map(x=>x.key),...freeFolders.map(f=>'f:'+f)]);}
-      else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='v'&&cutIds.length){e.preventDefault();void pasteCut();}
+      if (pressed(e, 'cut') && (movable.length || freeFolders.length)) { e.preventDefault(); beginCut([...movable.map((x) => x.key), ...freeFolders.map((f) => 'f:' + f)]); }
+      else if (pressed(e, 'paste') && cutIds.length) { e.preventDefault(); void pasteCut(); }
       else if (e.key === 'Escape') setCut([]);
-      else if (e.key === 'F2' && one && !fixedOne) {
-        e.preventDefault();
-        startRename(one);
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
+      else if (pressed(e, 'rename') && one && !fixedOne) { e.preventDefault(); startRename(one); }
+      else if (pressed(e, 'remove') && (selEntries.length || selFolders.length)) e.preventDefault(), void removeAll(selEntries, selFolders);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);

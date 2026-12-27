@@ -1,6 +1,8 @@
 // A game's big screen: the lobby with the join code, then each question with a countdown, a
 // timer and answers coming in, the reveal, the leaderboard and, at the end, the podium. The host runs
 // it with one button (or the space bar); everything else happens on its own.
+import { typingIn } from '../lib/keys';
+import { covered, pressed, useShortcutPlace } from '../lib/shortcuts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
@@ -145,15 +147,19 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest('input,textarea,select,button,[contenteditable]')) return;
-      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        next();
-      }
+      if (e.defaultPrevented || e.repeat || covered() || typingIn(e.target)) return;
+      // Space and Enter on a button press that button.
+      if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement)?.closest?.('button, a')) return;
+      // Going on never ends a question, or the game: only Shift+R shows the answer while a question is open.
+      const go = pressed(e, 'quizNext') ? phase === 'lobby' || phase === 'reveal' || phase === 'board' : pressed(e, 'nextAnswer') && phase === 'question';
+      if (!go) return;
+      e.preventDefault();
+      next();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [next]);
+  }, [next, phase]);
+  useShortcutPlace(['quizHost']);
 
   const end = async () => {
     if (!(await ask('End this game? Players can’t join or answer after this. Everyone’s answers are kept.', { ok: 'End game' }))) return;

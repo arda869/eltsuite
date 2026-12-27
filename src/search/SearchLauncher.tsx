@@ -53,10 +53,10 @@ function SearchHostOn() {
 export function SearchLauncher() {
   const keys = useKeys();
   return (
-    <button type="button" className="sp-launch" onClick={() => openSearch()} aria-label="Search ELT Suite" data-tip={`Search ELT Suite (${label(keys.search || 'Mod+K')})`}>
+    <button type="button" className="sp-launch" onClick={() => openSearch()} aria-label="Search ELT Suite" data-tip={`Search ELT Suite (${label(keys.combo.search!)})`}>
       <UiIcon name="search" size={16} />
       <span className="sp-launch-label">Search</span>
-      <kbd>{label(keys.search || 'Mod+K')}</kbd>
+      <kbd>{label(keys.combo.search!)}</kbd>
     </button>
   );
 }
@@ -66,7 +66,7 @@ export function SearchLauncher() {
 export function SearchPill() {
   const words = 'Search ELT Suite';
   const keys = useKeys();
-  const combo = label(keys.search || 'Mod+K');
+  const combo = label(keys.combo.search!);
   return (
     <button type="button" className="sp-pill" onClick={() => openSearch()} aria-label={words} data-tip={`${words} (${combo})`}>
       <UiIcon name="search" size={16} />

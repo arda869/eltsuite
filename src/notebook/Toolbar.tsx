@@ -57,7 +57,7 @@ export function NotebookBar({ page, editor, writes, tool, setTool, tab, setTab, 
         </div>
         <span className="cnb-bar-end">
           {end}
-          {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point (Alt+P). Escape puts it away" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
+          {points && <ToolButton label="Pointer" tip="Pointer: everyone on this page sees where you point. Escape puts it away" className="cnb-laser-btn" on={tool.k === 'laser'} disabled={!page} onClick={() => setTool({ k: tool.k === 'laser' ? 'type' : 'laser' })}><NbIcon name="laser" /></ToolButton>}
         </span>
       </div>
       {!empty && <div className="cnb-tools ne-bar" id="cnb-tools" role="toolbar" aria-label={TABS.find(([k]) => k === on)![1]}>
