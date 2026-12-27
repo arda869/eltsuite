@@ -477,8 +477,9 @@ jobs:
           if-no-files-found: ignore
 
       # Last, so a failure here can't stop the site, rules, indexes or other functions. It runs once
-      # adminStockKeys is deployed, reads its runtime identity, makes the two empty stock key slots
-      # and lets that callable manage their versions. It never reads or sets a key.
+      # adminStockKeys and stockSearch are deployed, reads their runtime identities, makes the two empty
+      # stock key slots, lets adminStockKeys manage their versions and stockSearch read them (on those
+      # slots only). It never reads or sets a key.
       - name: Prepare the stock key slots
         if: ${{ !cancelled() && steps.server-functions.outcome == 'success' }}
         env:
