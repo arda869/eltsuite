@@ -67,8 +67,8 @@ export const SHORTCUTS = T({
   indent: { places: ['writing'], label: 'Indent', keys: ['Tab'], all: true, listed: true },
   outdent: { places: ['writing'], label: 'Less indent', keys: ['Shift+Tab'], all: true, listed: true },
   newLine: { places: ['writing', 'chats'], label: 'New line', keys: ['Shift+Enter'], all: true, listed: true },
-  moveUp: { places: ['writing', 'flashset'], label: 'Move it up', keys: ['Alt+Up'], mac: ['Ctrl+Mod+Up'], all: true },
-  moveDown: { places: ['writing', 'flashset'], label: 'Move it down', keys: ['Alt+Down'], mac: ['Ctrl+Mod+Down'], all: true },
+  moveUp: { places: ['writing', 'flashset', 'pdf'], label: 'Move it up', keys: ['Alt+Up'], mac: ['Ctrl+Mod+Up'], all: true },
+  moveDown: { places: ['writing', 'flashset', 'pdf'], label: 'Move it down', keys: ['Alt+Down'], mac: ['Ctrl+Mod+Down'], all: true },
   toBar: { places: ['writing'], label: 'From a field in the settings to its formatting bar', keys: ['Alt+F10'], listed: true },
   // Files
   save: { places: ['lesson', 'collab', 'pdf', 'notebook', 'flashset', 'media'], label: 'Save now', keys: ['Mod+S'], all: true },

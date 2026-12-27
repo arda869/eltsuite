@@ -169,7 +169,7 @@ try {
   const typed = t.locator('.cnb-note', { hasText: 'By keyboard' });
   await t.keyboard.press('Escape');
   const from = await typed.boundingBox();
-  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Shift+ArrowDown'); await t.keyboard.press('Alt+ArrowLeft');
+  await t.keyboard.press('ArrowRight'); await t.keyboard.press('Shift+ArrowDown'); await t.keyboard.press('Control+Shift+ArrowLeft');
   const to = await typed.boundingBox();
   assert.deepEqual([to.x - from.x, to.y - from.y, to.width - from.width].map(Math.round), [10, 40, -10]);
   await t.keyboard.press('Delete');

@@ -246,7 +246,7 @@ export async function controlsInReach(s, base, axe, out) {
   for (const b of await invite.locator('button:not(:disabled), h2, h3, label > span, .hint').all()) if (await b.isVisible() && (await b.innerText()).trim()) assert.ok(await contrast(b) >= 4.5, `Record together: “${await b.innerText()}” has a contrast of ${(await contrast(b)).toFixed(2)}`);
   await axe(p, 'Recording editor: Record together', out);
   await p.keyboard.press('Escape'); await invite.waitFor({ state: 'detached' });
-  await body(p); await p.keyboard.press('?'); await p.locator('.sx-keys').waitFor(); await axe(p, 'Recording editor: shortcuts', out); await p.keyboard.press('Escape');
+  await body(p); await p.keyboard.press('?'); await p.locator('.sc-panel').waitFor(); await axe(p, 'Recording editor: shortcuts', out); await p.keyboard.press('Escape');
 
   // Ctrl S asks only what to call it, the first time, and nothing else. Saved, it is back in the list.
   await openNew(p, base, demo, { name: 'Recording', seconds: 4 }); await editor(p); await body(p);

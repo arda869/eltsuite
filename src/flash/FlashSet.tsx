@@ -320,6 +320,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const showPane = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
+  useShortcutPlace(['flashset']);
   if (!cards) return <div className="dp-msg">Opening the cards…</div>;
   const title = d.title || 'Flashcards';
   const opts = studyOptions();
@@ -337,7 +338,6 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
 
   const modeItem = (m: Mode, label: string): DocumentMenuItem => ({ label, icon: MODES.find((x) => x.k === m)!.icon, disabled: !cards.length || (m === 'match' && cards.length < 2), run: () => setOpen(m) });
   const accents: [Accent, string][] = [['en-GB', 'British voice'], ['en-US', 'American voice'], ['en-AU', 'Australian voice']];
-  useShortcutPlace(['flashset']);
   const setAccent = (a: Accent) => { keep.set('ll.flashStudy', JSON.stringify({ ...studyOptions(), accent: a })); redraw(); };
   const practiseMenu: DocumentMenuItem[] = [
     { label: 'Practise', icon: 'check', disabled: !cards.length, run: practise, keys: ['study', 'learn', 'mixed'] },
