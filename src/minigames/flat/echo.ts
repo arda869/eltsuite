@@ -84,7 +84,7 @@ export function echo(s: Sheet): World {
       // Whoever plays, and the horn they call through.
       const hop = over === 'right' && !calm ? Math.abs(Math.sin(g * 6)) * 16 : 0, more = heard < plays && !over, fy = foot - 62 * k - hop, hx = cx + 8 * k, hy = fy + 8 * k, beat = calling ? 1.05 + (calm ? 0 : 0.05 * Math.sin(g * 18)) : more && !calm ? 1 + 0.03 * Math.sin(g * 3.4) : 0.96;
       if (calling && t > BREATH) for (let i = 0; i < 3; i++) { const q = calm ? (i + 0.6) / 3 : (t * 1.1 + i / 3) % 1; s.at(hx + 118 * k, hy - 14 * k, () => { const { g: x } = s; x.strokeStyle = C.cream; x.lineWidth = 8; x.lineCap = 'round'; x.beginPath(); x.arc(0, 0, 40 + q * 120, -0.75, 0.5); x.stroke(); }, { alpha: (1 - q) * 0.9 }); }
-      s.put(s.face(api.me, 70), cx - 62 * k, fy - 4 * k, { size: k * (1 + air * 0.12), turn: -air * 0.08 + calm ? 0 : Math.sin(g * 1.6) * 0.02 }); s.put(horn(), hx, hy, { size: k * beat, turn: -0.14 });
+      s.put(s.face(api.me, 70), cx - 62 * k, fy - 4 * k, { size: k * (1 + air * 0.12), turn: calm ? 0 : Math.sin(g * 1.6) * 0.02 - air * 0.08 }); s.put(horn(), hx, hy, { size: k * beat, turn: -0.14 });
       // How many times it can still be heard, and what to press.
       const ly = foot + 4; if (more && !calling) { s.put(s.label('Listen', 170, 46, { most: 34, sh: 2, fill: '#fbdf9b' }), cx, ly); if (plays > 1) for (let i = 0, m = Math.min(plays, 5); i < m; i++) if (i < plays - heard) s.put(s.piece('dot', [-8, -8, 8, 8], (c) => c.disc(0, 0, 7.5, C.yellow, 1)), cx + (i - (m - 1) / 2) * 24, ly + 36); }
       const [b, whole] = bits(); strip(s, P.board, b, whole);

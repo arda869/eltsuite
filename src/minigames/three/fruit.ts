@@ -78,7 +78,7 @@ function orchard(stage: Stage): FruitDress {
     const b = kit.bake(g); b.rotation.y = ry; b.position.set(x, high(x, z), z); return b;
   };
   // The fruit is thrown up out of these two.
-  const from = ([-1, 1] as const).map((s) => { const c = crate(s * 3.5, -1.5, s * -0.12, s < 0 ? 0 : 1); c.scale.setScalar(1.7); c.position.y = floor + 0.02; scene.add(c); return c; }) as [T.Object3D, T.Object3D];
+  const from = ([-1, 1] as const).map((s) => { const c = crate(s * 3.5, -1.5, s * -0.12, s < 0 ? 0 : 1); c.scale.setScalar(1.7); c.position.y = floor + 0.02; scene.add(c); return c; }) as unknown as [T.Object3D, T.Object3D];
   scene.add(crate(-2.2, 6.4, 0.3, 0), crate(2.5, 7.3, -0.35, 1), crate(-1.4, 9.4, -0.1, 2));
   const mate = kit.pal({ body: '#ff8fb8', belly: '#fff0f6', ears: 'bunny' }); mate.scale.setScalar(0.95); mate.arms('cheer'); scene.add(at(mate, 0.4, high(0.4, 6.2), 6.2, -0.2));
   // The one with the basket, held up over the head.
