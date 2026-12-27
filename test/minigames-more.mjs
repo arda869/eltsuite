@@ -119,7 +119,7 @@ for (const kind of Object.keys(GAMES)) {
       await page.addInitScript(() => { window.miniClock = 1e12; window.__miniIntro = false; });
       await open(page, kind, `&look=${look}`); assert.equal(await page.locator('.mini').getAttribute('data-look'), look);
       const at = async (seconds) => { await page.evaluate((s) => { window.miniClock = 1e12 + s * 1000; }, seconds); let was = ''; for (let i = 0; i < 60; i++) { await wait(400); const now = JSON.stringify(await page.evaluate(() => { const f = document.querySelector('.mini-frame').getBoundingClientRect(); return [...document.querySelectorAll('.mini-hit')].map((e) => { const b = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), e.dataset.point, ...[(b.x - f.x) / f.width, (b.y - f.y) / f.height, b.width / f.width, b.height / f.height].map((v) => Math.round(v * 200) / 200)]; }); })); if (now === was) return JSON.parse(now); was = now; } throw new Error('the picture does not settle'); };
-      const places = []; for (const s of [4, 5.5, 7, 9]) places.push(await at(s));
+      const places = []; for (const s of [3, 4, 5.5, 7, 8, 9]) places.push(await at(s));
       // How fast things go depends on the question, so the clock is moved on until the wrong one is up.
       for (let s = 9.5; s < 20 && !(await hit(page, wrong).count()); s += 0.5) await at(s);
       await hit(page, wrong).waitFor(); await hit(page, wrong).click({ force: true }); await until(page, 'the wrong answer', async () => (await log(page)).length === 1);
